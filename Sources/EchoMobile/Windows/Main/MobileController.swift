@@ -52,6 +52,7 @@ final class MobileController {
     let paired = search.directory.paired
     return MobilePresenter.state(
       macs: search.directory.listed,
+      paired: paired,
       facts: facts,
       looks: preferences.looks,
       chosen: chosen,

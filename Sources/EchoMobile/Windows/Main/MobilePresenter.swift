@@ -4,7 +4,8 @@ import EchoUI
 import Foundation
 
 /// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
-/// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs.
+/// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
+/// reach with no route kept says how to reach it away from its network.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -12,6 +13,7 @@ enum MobilePresenter {
   ///
   /// - Parameters:
   ///   - macs: The Macs listed, as found.
+  ///   - paired: The paired Macs, with the routes kept for each.
   ///   - facts: What the Macs' pages say beyond their rows.
   ///   - looks: The names shown.
   ///   - chosen: The row the person chose, if any.
@@ -23,6 +25,7 @@ enum MobilePresenter {
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
+    paired: [PairedMac],
     facts: PageFacts,
     looks: MacLooks,
     chosen: Chosen?,
@@ -59,7 +62,10 @@ enum MobilePresenter {
       let row = rows.first(where: { $0.id == id })
     {
       let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0) }
-      let shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
+      var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
+      if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
+        shown.note = MobileWords.noRouteAway(row.name)
+      }
       stage = .mac(shown, naming: field)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }

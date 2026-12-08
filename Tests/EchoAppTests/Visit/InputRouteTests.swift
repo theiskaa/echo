@@ -25,6 +25,7 @@ struct InputRouteTests {
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
+      routed: false,
       keys: ControlShortcut.standard.shown,
       keysCapped: ControlShortcut.standard.capped
     )

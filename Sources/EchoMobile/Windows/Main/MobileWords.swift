@@ -35,6 +35,16 @@ enum MobileWords {
     comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
   )
 
+  static func noRouteAway(_ name: String) -> String {
+    String(
+      localized: """
+        Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open it \
+        once from its network.
+        """,
+      comment: "iPad: under Open, on the page of a paired Mac out of reach with no Tailscale route kept"
+    )
+  }
+
   static func seesAs(_ name: String) -> String {
     String(
       localized: "\(name) will see this iPad as",

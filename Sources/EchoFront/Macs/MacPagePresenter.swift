@@ -4,8 +4,8 @@ import EchoUI
 /// A Mac's page, as every front end shows it beside its row.
 package enum MacPagePresenter {
   /// A Mac's page, in the order the row decides its state: being opened, open here, answering with another key,
-  /// offline, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached, and when it was
-  /// last opened, or for one never paired, that opening it asks.
+  /// offline, out of reach, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached,
+  /// and when it was last opened, or for one never paired, that opening it asks.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as found.
@@ -53,6 +53,8 @@ package enum MacPagePresenter {
       (page.badge, page.line, page.open, page.note) = (caution, row.detail, row.open, nil)
     } else if mac.online == false {
       (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.offlineButton, MacWords.wakeIt)
+    } else if mac.isOutOfReach {
+      (page.badge, page.line) = (away, row.detail)
     } else if mac.sharing == false {
       (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.notSharingButton, row.hint)
     } else if mac.sharing == true {

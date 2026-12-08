@@ -564,10 +564,22 @@ final class ViewerController {
           self?.redraw()
         }
       )
-      if let ending, let self, self.visit?.serial == visit.serial {
-        self.end(ending)
+      guard let ending, let routed = await self?.routed(visit), let self, self.visit?.serial == visit.serial else {
+        return
       }
+      self.state.routed = routed
+      self.end(ending)
     }
+  }
+
+  // Whether the Mac the session pins has a route into the tailnet stored, so its dials were also tried there.
+  private func routed(_ visit: Visit) async -> Bool {
+    let store = thisMac.store
+    let pinned = if let key = visit.key { key } else { await store.key(at: visit.address) }
+    guard let pinned else {
+      return false
+    }
+    return await store.mac(with: pinned)?.routes.isEmpty == false
   }
 
   // One session, from its link to its end, on the standby the last one handed over if it did; nil when the visit was
@@ -842,6 +854,7 @@ final class ViewerController {
       stillWaiting: state.stillWaiting,
       passingNote: state.passingNote,
       pairAgainFailed: state.pairAgainFailed,
+      routed: state.routed,
       keys: preferences.controlShortcut.shown,
       keysCapped: preferences.controlShortcut.capped
     )

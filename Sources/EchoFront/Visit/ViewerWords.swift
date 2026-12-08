@@ -135,6 +135,13 @@ package enum ViewerWords {
     )
   }
 
+  static func cantReachRoutedBody(_ name: String) -> String {
+    String(
+      localized: "\(name) may be asleep, or Tailscale may be off on it.",
+      comment: "Viewer: under Can't reach, for a Mac also tried over Tailscale"
+    )
+  }
+
   static func lost(_ name: String) -> String {
     String(localized: "Lost the connection to \(name)", comment: "Viewer: two minutes of tries after a drop ran out")
   }
@@ -410,7 +417,9 @@ package enum ViewerWords {
 
   static func lockedBody(_ name: String) -> String {
     String(
-      localized: "Unlock it on \(name) and the picture comes back by itself.",
+      localized: """
+        Echo can't unlock \(name) from here. Once someone unlocks it at \(name), the picture comes back by itself.
+        """,
       comment: "Viewer: under the other Mac is locked"
     )
   }

@@ -5,6 +5,10 @@ package enum MacWords {
   package static let sharing = String(localized: "Sharing", comment: "Panel: a Mac that can be opened")
   package static let notSharing = String(localized: "Not sharing", comment: "Panel: a Mac online but not shared")
   package static let offline = String(localized: "Offline", comment: "Panel: a Mac the tailnet sees offline")
+  package static let cantReach = String(
+    localized: "Can't reach",
+    comment: "Panel: a paired Mac that didn't answer and that nothing shows online or offline; it can still be opened"
+  )
   package static let looking = String(localized: "Looking…", comment: "Panel: a Mac not yet checked")
   package static let connecting = String(localized: "Connecting…", comment: "Panel: the Mac being opened")
   package static let otherKey = String(

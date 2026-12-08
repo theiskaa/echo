@@ -204,7 +204,7 @@
       device: "macstudio",
       badge: ViewerBadge(symbol: "lock.fill", tone: .waiting),
       title: "Studio is locked",
-      body: "Unlock it on Studio and the picture comes back by itself.",
+      body: "Echo can't unlock Studio from here. Once someone unlocks it at Studio, the picture comes back by itself.",
       waiting: "Waiting for Studio to unlock…"
     )
 

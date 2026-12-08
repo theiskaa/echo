@@ -24,7 +24,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
   public var id: String
   /// Its name.
   public var name: String
-  /// "Sharing", "Not sharing", "Offline", "Connecting…", "Open here".
+  /// "Sharing", "Not sharing", "Offline", "Can't reach", "Connecting…", "Open here".
   public var detail: String
   /// The symbol for its kind of Mac.
   public var symbol: String

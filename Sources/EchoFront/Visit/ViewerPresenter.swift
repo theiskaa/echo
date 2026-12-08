@@ -20,6 +20,8 @@ package enum ViewerPresenter {
   ///   - stillWaiting: Whether the wait shown has lasted long enough to say what to check.
   ///   - passingNote: A note shown for a few seconds, if any.
   ///   - pairAgainFailed: Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
+  ///   - routed: Whether the other Mac has a route into the tailnet stored, so a dial that found nobody was also tried
+  ///     there.
   ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
   ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
   /// - Returns: What the window draws around and over the picture.
@@ -34,6 +36,7 @@ package enum ViewerPresenter {
     stillWaiting: Bool,
     passingNote: String?,
     pairAgainFailed: String?,
+    routed: Bool,
     keys: String,
     keysCapped: String
   ) -> ViewerChromeState {
@@ -139,6 +142,7 @@ package enum ViewerPresenter {
         here: macs.here,
         macs: figures,
         pairAgainFailed: pairAgainFailed,
+        routed: routed,
         &state
       )
       state.message?.escape = .close
@@ -214,6 +218,7 @@ package enum ViewerPresenter {
     here: Here,
     macs: (other: String, here: String),
     pairAgainFailed: String?,
+    routed: Bool,
     _ state: inout ViewerChromeState
   ) -> ViewerMessage {
     switch ending {
@@ -229,11 +234,12 @@ package enum ViewerPresenter {
       )
     case .cantReach(let afterDrop):
       state.status = afterDrop ? ViewerWords.lostState : ViewerWords.cantReachState
+      let never = routed ? ViewerWords.cantReachRoutedBody(name) : ViewerWords.cantReachBody(name)
       return ViewerMessage(
         device: macs.other,
         badge: grey(ViewerFigure.noSignal),
         title: afterDrop ? ViewerWords.lost(name) : ViewerWords.cantReach(name),
-        body: afterDrop ? ViewerWords.lostBody(name) : ViewerWords.cantReachBody(name),
+        body: afterDrop ? ViewerWords.lostBody(name) : never,
         secondary: close,
         action: next(ViewerWords.tryAgain, .again)
       )

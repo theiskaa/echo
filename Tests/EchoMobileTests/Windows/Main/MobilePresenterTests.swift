@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import EchoWire
 import Foundation
 import Testing
 
@@ -19,12 +20,14 @@ struct MobilePresenterTests {
 
   private func state(
     _ macs: [ListedMac],
+    paired: [PairedMac] = [],
     chosen: Chosen? = nil,
     looking: Bool = false,
     naming: String? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
+      paired: paired,
       facts: PageFacts(here: .iPad),
       looks: MacLooks(),
       chosen: chosen,
@@ -77,5 +80,25 @@ struct MobilePresenterTests {
       return
     }
     #expect(paired == nil)
+  }
+
+  @Test("a paired Mac with no route says how to get one")
+  func noRouteAway() throws {
+    let key = KeyHash(bytes: Data("Studio".utf8))
+    var away = studio
+    (away.online, away.sharing, away.pairedKey) = (nil, false, key)
+    var paired = PairedMac(name: "Studio", address: "Studio.local", key: key, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: away.choiceID)
+    guard case .mac(let page, _) = state([away], paired: [paired], chosen: chosen).stage else {
+      Issue.record("the Mac's page didn't show")
+      return
+    }
+    #expect(page.note == MobileWords.noRouteAway("Studio"))
+    paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    guard case .mac(let routed, _) = state([away], paired: [paired], chosen: chosen).stage else {
+      Issue.record("the Mac's page didn't show")
+      return
+    }
+    #expect(routed.note == MacWords.notOpened(.iPad))
   }
 }

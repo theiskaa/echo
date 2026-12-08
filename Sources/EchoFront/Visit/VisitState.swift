@@ -22,6 +22,9 @@ package struct VisitState {
   package var stillWaiting = false
   /// Why Pair Again… couldn't forget the Mac at that address, as the sentence a person reads.
   package var pairAgainFailed: String?
+  /// Whether the other Mac had a route into the tailnet stored as the visit ended, so a dial that found nobody was also
+  /// tried there.
+  package var routed = false
   /// While a reconnect is under way, the picture it paused and whether the person was controlling: the paused picture
   /// stays until the new session draws a frame, and control comes back with it.
   package var paused: (picture: Watching, mode: ViewerMode)?

@@ -40,6 +40,7 @@ struct ViewerPresenterTests {
     still: Bool = false,
     note: String? = nil,
     pairAgainFailed: String? = nil,
+    routed: Bool = false,
     keys: String = "⌘Esc",
     keysCapped: String = "⌘ Esc",
     here: Here = .mac
@@ -57,6 +58,7 @@ struct ViewerPresenterTests {
       stillWaiting: still,
       passingNote: note,
       pairAgainFailed: pairAgainFailed,
+      routed: routed,
       keys: keys,
       keysCapped: keysCapped
     )
@@ -120,6 +122,7 @@ struct ViewerPresenterTests {
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
+      routed: false,
       keys: "⌘Esc",
       keysCapped: "⌘ Esc"
     )
@@ -179,6 +182,16 @@ struct ViewerPresenterTests {
     #expect(lost.message?.title == ViewerWords.lost("work"))
     #expect(lost.message?.body == ViewerWords.lostBody("work"))
     #expect(lost.message?.action == never.message?.action)
+  }
+
+  @Test("a dial that found nobody names Tailscale when the Mac has a route")
+  func cantReachRouted() {
+    let never = chrome(.ended(.cantReach(afterDrop: false)))
+    #expect(never.message?.body == ViewerWords.cantReachBody("work"))
+    let routed = chrome(.ended(.cantReach(afterDrop: false)), routed: true)
+    #expect(routed.message?.title == never.message?.title)
+    #expect(routed.message?.body == ViewerWords.cantReachRoutedBody("work"))
+    #expect(chrome(.ended(.cantReach(afterDrop: true)), routed: true).message?.body == ViewerWords.lostBody("work"))
   }
 
   @Test("a Mac that didn't allow this one offers Ask Again as the default")

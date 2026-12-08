@@ -1,5 +1,6 @@
 import EchoLink
 import EchoUI
+import Foundation
 import Testing
 
 @testable import EchoFront
@@ -51,6 +52,30 @@ struct MacRowPresenterTests {
     #expect(shown.map { $0.detail(hovering: true) } == hints)
     #expect(shown.map { $0.detail(hovering: false) } == [MacWords.offline, MacWords.notSharing, MacWords.sharing])
     #expect(shown.map(\.canOpen) == [false, false, true])
+  }
+
+  @Test("a paired Mac nothing lists and that didn't answer reads Can't reach and can be opened")
+  func outOfReach() {
+    var mac = listed("Studio", at: "Studio.local", online: nil, sharing: false)
+    mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
+    let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
+    #expect(row.detail == MacWords.cantReach)
+    #expect(row.canOpen)
+    #expect(!row.isDimmed)
+    let facts = PageFacts(here: .mac)
+    let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil)
+    #expect(page.line == MacWords.cantReach)
+    #expect(page.open == MacWords.open("Studio"))
+    #expect(page.canOpen)
+  }
+
+  @Test("a Mac the tailnet shows online that didn't answer still reads Not sharing")
+  func onlineNotSharing() {
+    var mac = listed("Studio", at: "studio.ts.net", online: true, sharing: false)
+    mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
+    let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
+    #expect(row.detail == MacWords.notSharing)
+    #expect(!row.canOpen)
   }
 
   @Test("a Mac with another key shows a caution and Check…")

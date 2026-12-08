@@ -43,6 +43,13 @@
       edit: "Edit Name and Icon…"
     )
 
+    static var cantReachPage: MacPageState {
+      var page = sharingPage
+      page.badge = ViewerBadge(symbol: "minus", tone: .ended)
+      page.line = "Can't reach"
+      return page
+    }
+
     static let notSharingPage = MacPageState(
       id: "work",
       symbol: "laptopcomputer",
@@ -81,7 +88,8 @@
     }
 
     static let macPages = [
-      sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, notSharingPage, notPairedPage,
+      sharingPage, editingPage, notAskedPage, neverPairedPage, offlinePage, cantReachPage, notSharingPage,
+      notPairedPage,
     ]
 
     static let noMacsPage = EmptyPageState(
