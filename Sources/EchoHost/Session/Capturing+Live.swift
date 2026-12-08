@@ -27,6 +27,7 @@ extension Capturing {
       blocked: { picture.blocked(at: $0) },
       sideSent: { picture.sideSent($0, at: $1) },
       keyFrame: { picture.keyFrame(for: $0) },
+      cap: { picture.cap($0) },
       finish: {
         watch.stop()
         await picture.finish()

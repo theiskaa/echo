@@ -19,6 +19,8 @@ struct Capturing: Sendable {
   var sideSent: @Sendable (_ bytes: Int, _ at: UInt64) -> Void
   /// The next frame of this stream decodes alone.
   var keyFrame: @Sendable (_ generation: UInt32) -> Void
+  /// The most new pictures a second the viewer asks for, from now on.
+  var cap: @Sendable (FrameCap) -> Void = { _ in }
   /// Stops the picture and ends `frames` and `notices`.
   var finish: @Sendable () async -> Void
   /// Encoded frames, in order.

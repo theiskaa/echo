@@ -166,4 +166,52 @@ struct FrameScheduleTests {
       return
     }
   }
+
+  @Test("a viewer capped at 30 gets new pictures and sharpening steps 33 ms apart, and a key frame it asks for at once")
+  func capped() {
+    let gap: UInt64 = 1_000_000_000 / 30
+    var schedule = FrameSchedule(pixels: screen)
+    schedule.cap(.thirty)
+    schedule.captured(changed: 1_000, at: 0)
+    _ = schedule.next(at: 0)
+    schedule.encoded(id: 1, bytes: 2_000, qp: 18, changed: 1_000, sharpened: false, key: true, at: 0)
+    schedule.acknowledged(1, received: millisecond, at: millisecond)
+    schedule.captured(changed: 1_000, at: millisecond)
+    #expect(schedule.next(at: millisecond) == .wait(until: gap))
+    guard case .new(_, key: false) = schedule.next(at: gap) else {
+      Issue.record("the picture didn't go once the gap had passed")
+      return
+    }
+    schedule.encoded(id: 2, bytes: 2_000, qp: 40, changed: 1_000, sharpened: false, key: false, at: gap)
+    schedule.acknowledged(2, received: gap + millisecond, at: gap + millisecond)
+    let still = gap + Sharpening.stillFor
+    #expect(schedule.next(at: still) == .sharpen(qp: Sharpening.sharp))
+    schedule.encoded(id: 3, bytes: 2_000, qp: Sharpening.sharp, changed: 0, sharpened: true, key: false, at: still)
+    schedule.acknowledged(3, received: still + millisecond, at: still + millisecond)
+    schedule.requestKeyFrame()
+    guard case .new(_, key: true) = schedule.next(at: still + millisecond) else {
+      Issue.record("the key frame asked for waited for the gap")
+      return
+    }
+  }
+
+  @Test("a picture kept for the next session drops the cap, as every session starts at 60 until its viewer says")
+  func keptDropsCap() {
+    var schedule = FrameSchedule(pixels: screen)
+    schedule.cap(.fifteen)
+    schedule.captured(changed: 1_000, at: 0)
+    _ = schedule.next(at: 0)
+    schedule.encoded(id: 1, bytes: 10_000, qp: 30, changed: 1_000, sharpened: false, key: true, at: 0)
+    schedule.linkChanged()
+    schedule.viewerShows()
+    schedule.captured(changed: 1_000, at: millisecond)
+    _ = schedule.next(at: millisecond)
+    schedule.encoded(id: 2, bytes: 10_000, qp: 30, changed: 1_000, sharpened: false, key: true, at: millisecond)
+    schedule.acknowledged(2, received: 2 * millisecond, at: 2 * millisecond)
+    schedule.captured(changed: 1_000, at: 2 * millisecond)
+    guard case .new(_, key: false) = schedule.next(at: 2 * millisecond) else {
+      Issue.record("the next session's picture waited for the old cap")
+      return
+    }
+  }
 }

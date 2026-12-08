@@ -288,8 +288,8 @@ enum HostSession {
         }
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
-      case .frameCap:
-        break
+      case .frameCap(let cap):
+        capturing.cap(cap)
       case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,
         .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus:
         throw .garbled

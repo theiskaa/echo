@@ -13,6 +13,7 @@ final class FakeScreen: Sendable {
   let blocked = Mutex<[UInt64]>([])
   let sideSent = Mutex(0)
   let keyFrames = Mutex<[UInt32]>([])
+  let caps = Mutex<[FrameCap]>([])
   let starts = Mutex(0)
   /// How many times the picture was kept for a next session, and how many sessions took it over.
   let kept = Mutex(0)
@@ -66,6 +67,7 @@ final class FakeScreen: Sendable {
       blocked: { at in self.blocked.withLock { $0.append(at) } },
       sideSent: { bytes, _ in self.sideSent.withLock { $0 += bytes } },
       keyFrame: { generation in self.keyFrames.withLock { $0.append(generation) } },
+      cap: { cap in self.caps.withLock { $0.append(cap) } },
       finish: {
         self.finished.withLock { $0 = true }
         self.output.finish()

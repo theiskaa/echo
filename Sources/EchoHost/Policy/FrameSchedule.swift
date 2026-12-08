@@ -1,8 +1,11 @@
+import EchoWire
+
 /// What the shared Mac sends next, and at what quality: the rules together, as values, so they can be tested without
 /// a screen or an encoder. `Picture` asks it and does what it says.
 ///
 /// A new picture goes when the window lets it, at the finest quantizer that fits; while none is waiting, a still
-/// picture is sharpened. One encode is out at a time, since a second would only wait inside the encoder.
+/// picture is sharpened. One encode is out at a time, since a second would only wait inside the encoder. A viewer
+/// that caps its frames gets new pictures and sharpening steps at least a gap apart; a key frame goes at once.
 struct FrameSchedule {
   /// What to do now.
   enum Step: Equatable {
@@ -20,6 +23,9 @@ struct FrameSchedule {
   private var pixels: Int
   private var waiting: Int?
   private var lastNew: UInt64 = 0
+  // The least time between steps the viewer's cap asks for, and when the last step went.
+  private var gap: UInt64 = 0
+  private var lastStep: UInt64?
   private var encoding = false
   private(set) var keyNext = true
   // Kept for the next session, which hasn't said what it shows.
@@ -66,6 +72,8 @@ struct FrameSchedule {
     next.pacer = pacer
     next.pacer.restarted()
     next.quality = quality
+    next.gap = gap
+    next.lastStep = lastStep
     self = next
   }
 
@@ -74,6 +82,15 @@ struct FrameSchedule {
   mutating func linkChanged() {
     pacer.linkChanged()
     held = true
+    gap = 0
+  }
+
+  /// The viewer asks for at most this many new pictures a second: they and sharpening steps go a second over it
+  /// apart. At 60 nothing more is kept, as capture never comes faster.
+  ///
+  /// - Parameter cap: The most new pictures a second.
+  mutating func cap(_ cap: FrameCap) {
+    gap = cap == .sixty ? 0 : 1_000_000_000 / UInt64(cap.rawValue)
   }
 
   /// The session the picture was kept for says what it shows: its first frame is a key frame, as it has none of what
@@ -128,6 +145,9 @@ struct FrameSchedule {
     }
     let rate = pacer.link.bytesPerSecond
     if let changed = waiting {
+      if !keyNext, let due = capped(at: now) {
+        return .wait(until: due)
+      }
       let area = keyNext ? pixels : changed
       let qp =
         keyNext
@@ -137,19 +157,33 @@ struct FrameSchedule {
       }
       encoding = true
       waiting = nil
+      lastStep = now
       defer { keyNext = false }
       return .new(qp: qp, key: keyNext)
     }
     let still = now > lastNew ? now - lastNew : 0
     // A still picture adds nothing to a queue and finds nothing to probe for: its steps go at what the link carries.
     if let qp = sharpening.next(still: still, now: now, quality: quality, bytesPerSecond: pacer.link.carried),
-      let area = sharpening.coarse?.area,
-      pacer.mayEncode(quality.predicted(changed: area, qp: qp), at: now)
+      let area = sharpening.coarse?.area
     {
-      encoding = true
-      return .sharpen(qp: qp)
+      if let due = capped(at: now) {
+        return .wait(until: due)
+      }
+      if pacer.mayEncode(quality.predicted(changed: area, qp: qp), at: now) {
+        encoding = true
+        lastStep = now
+        return .sharpen(qp: qp)
+      }
     }
     return .wait(until: wakeUp(still: still, now: now))
+  }
+
+  // When the viewer's cap lets the next step go, if not now.
+  private func capped(at now: UInt64) -> UInt64? {
+    guard let lastStep, now < lastStep + gap else {
+      return nil
+    }
+    return lastStep + gap
   }
 
   /// The encoder made the frame of the last step.

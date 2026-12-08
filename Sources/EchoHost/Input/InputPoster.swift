@@ -159,10 +159,15 @@ actor InputPoster {
       event = at.flatMap {
         InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
       }
+    case .text(let text):
+      for event in InputEvents.text(text.text, source: source) {
+        event.post(tap: .cgSessionEventTap)
+      }
+      return
     case .letGo:
       release()
       return
-    case .frameAck, .clipboard, .draggedOut, .text:
+    case .frameAck, .clipboard, .draggedOut:
       return
     }
     event?.post(tap: .cgSessionEventTap)

@@ -7,6 +7,9 @@ import EchoWire
 enum InputEvents {
   // macOS posts trackpad scrolls with 10 points to a line; the line fields carry points over this.
   private static let pointsPerLine = 10.0
+  // UTF-16 units a key event carries. AppKit text took 400 whole from one event, measured; some apps are said to keep
+  // only the first 20 of what arrives, and smaller pieces cost nothing where text arrives whole.
+  static let textPiece = 20
 
   /// A key going down or up, with exactly its modifiers: macOS would otherwise add its own, such as Fn on arrow keys,
   /// and they stick.
@@ -15,6 +18,43 @@ enum InputEvents {
     event?.flags = flags(key.modifiers)
     event?.setIntegerValueField(.keyboardEventAutorepeat, value: repeating ? 1 : 0)
     return tagged(event)
+  }
+
+  /// Typed text as key events that carry it, a key down and up for each piece: with no modifier, so a modifier the
+  /// viewer holds never turns letters into shortcuts.
+  static func text(_ text: String, source: CGEventSource) -> [CGEvent] {
+    let pieces = pieces(of: text)
+    return pieces.flatMap { piece in
+      let units = Array(piece.utf16)
+      return [true, false].compactMap { down in
+        let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+        event?.flags = []
+        // Unsafe: the units outlive the call, which copies them, and their count is the length given.
+        unsafe event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+        return tagged(event)
+      }
+    }
+  }
+
+  /// Text cut into pieces of at most ``textPiece`` UTF-16 units, only between characters: a character longer than
+  /// that goes whole, on its own.
+  static func pieces(of text: String) -> [Substring] {
+    var pieces: [Substring] = []
+    var start = text.startIndex
+    var units = 0
+    for index in text.indices {
+      let length = text[index].utf16.count
+      if units + length > textPiece, index > start {
+        pieces.append(text[start..<index])
+        start = index
+        units = 0
+      }
+      units += length
+    }
+    if start < text.endIndex {
+      pieces.append(text[start...])
+    }
+    return pieces
   }
 
   /// The pointer moving to `point`, a drag while a button is held.

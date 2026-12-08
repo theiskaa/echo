@@ -251,6 +251,26 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("the frame cap a viewer asks for reaches the picture")
+  func frameCap() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: screen.capturing,
+      posting: FakeHands().posting,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    try await viewer.control.send(.frameCap(.fifteen))
+    await eventually { screen.caps.withLock { $0 } == [.fifteen] }
+    #expect(screen.caps.withLock { $0 } == [.fifteen])
+    close()
+    _ = await session
+  }
+
   @Test("a viewer that sends what only the shared Mac may ends its session, and the picture stops")
   func wrongSender() async throws {
     let (viewer, host, _) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

@@ -24,6 +24,7 @@ actor Picture {
     case blocked(at: UInt64)
     case sideSent(Int, at: UInt64)
     case keyFrame(UInt32)
+    case cap(FrameCap)
   }
 
   // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke.
@@ -331,6 +332,14 @@ actor Picture {
     send.yield(.keyFrame(generation))
   }
 
+  /// The viewer asks for at most this many new pictures a second, from now on; a kept picture's next session starts at
+  /// 60. Handed over without waiting, as key frame requests are.
+  ///
+  /// - Parameter cap: The most new pictures a second.
+  nonisolated func cap(_ cap: FrameCap) {
+    send.yield(.cap(cap))
+  }
+
   // A window opening or closing that shows another Mac's screen changes what the picture leaves out at once.
   private func watchHidden() {
     guard watching == nil else {
@@ -467,6 +476,8 @@ actor Picture {
         return
       }
       schedule.requestKeyFrame()
+    case .cap(let cap):
+      schedule.cap(cap)
     }
     proceed()
   }

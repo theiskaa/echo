@@ -12,6 +12,25 @@ struct InputEventsTests {
     try #require(CGEventSource(stateID: .privateState))
   }
 
+  @Test(
+    "typed text goes as key downs and ups with no modifier, tagged, 20 UTF-16 units at most, cut between characters"
+  )
+  func text() throws {
+    let family = "👨‍👩‍👧‍👦"
+    let text = String(repeating: "a", count: 15) + family + "b"
+    #expect(InputEvents.pieces(of: text) == [Substring(String(repeating: "a", count: 15)), Substring(family + "b")])
+    let accented = InputEvents.pieces(of: "a" + String(repeating: "e\u{301}", count: 15))
+    #expect(accented.map(\.utf16.count) == [19, 12])
+    let events = InputEvents.text(text, source: try source())
+    #expect(events.map { $0.type } == [.keyDown, .keyUp, .keyDown, .keyUp])
+    var units = [UniChar](repeating: 0, count: InputEvents.textPiece)
+    var length = 0
+    events[2].keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
+    #expect(String(utf16CodeUnits: units, count: length) == family + "b")
+    #expect(events.allSatisfy { $0.flags.isDisjoint(with: InputEvents.flags([.shift, .control, .option, .command])) })
+    #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
+  }
+
   @Test("a trackpad scroll goes in points, with its line fields a tenth of them, as macOS's own trackpad sends")
   func trackpadScroll() throws {
     var remainder = (x: 0.0, y: 0.0)
