@@ -10,8 +10,6 @@ import Observation
 /// and the banner ask, and holds what each of them draws.
 @Observable
 final class EchoController {
-  private static let probesAtOnce = 4
-
   private(set) var sharing = false
   // Services still winding down after sharing was switched off, whose sessions may still post until they end.
   private var stopsUnderway = 0
@@ -33,7 +31,9 @@ final class EchoController {
   }
   private(set) var host = HostState()
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
-  private(set) var directory = MacDirectory()
+  var directory: MacDirectory {
+    search.directory
+  }
   private(set) var failure: Problem?
   /// What went wrong, else that the Macs paired before must pair again.
   var problem: Problem? {
@@ -50,7 +50,9 @@ final class EchoController {
     reopening || closedForUpdate
   }
   /// Whether a look is under way.
-  private(set) var isLooking = false
+  var isLooking: Bool {
+    search.isLooking
+  }
   /// When the Mac using this one came in.
   private(set) var personSince: Date?
   /// When the Mac asking now began to ask.
@@ -58,7 +60,7 @@ final class EchoController {
 
   @ObservationIgnored private let thisMac: ThisMac?
   @ObservationIgnored private let tailnet: Tailnet
-  @ObservationIgnored private let nearby: Nearby
+  @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: Preferences
   // The main window while it shows a visit, and the drop's panel, which the picture this Mac shares leaves out.
   @ObservationIgnored private let hidden: HiddenWindows
@@ -67,7 +69,6 @@ final class EchoController {
   // Where files another Mac drops arrive, and where they stay once handed over.
   @ObservationIgnored private let arrivals: URL
   @ObservationIgnored private let kept: URL
-  @ObservationIgnored private var looking: Task<Void, Never>?
   @ObservationIgnored private var service: HostService?
   @ObservationIgnored private var sharingTask: Task<Void, Never>?
   @ObservationIgnored private(set) var viewer: ViewerController?
@@ -156,7 +157,7 @@ final class EchoController {
     self.arrivals = arrivals
     self.kept = kept
     HostService.clearArrivals(arrivals, kept: kept)
-    self.nearby = nearby
+    search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
     self.preferences = preferences
     self.hidden = hidden
@@ -511,56 +512,10 @@ final class EchoController {
   /// Looks for the other Macs once: the tailnet's list and the local network's, then whether each answers as sharing.
   /// Called as the panel opens; a look under way is not started again.
   func lookForMacs() {
-    guard let thisMac, looking == nil else {
+    guard let thisMac else {
       return
     }
-    isLooking = true
-    // Unstructured: one look, which the panel's next opening may repeat. The paired Macs are asked at once, where each
-    // was opened, while Tailscale is asked for the tailnet's Macs and the local network is browsed; those are asked as
-    // each list comes.
-    looking = Task {
-      async let networkMacs = nearby.macs()
-      let paired = directory.paired.compactMap(\.address)
-      async let pairedAsked: Void = ask(paired, as: thisMac.identity)
-      directory.onTailnet = await tailnet.macs()
-      // The local network's Macs from the last look are asked with the tailnet's, as they are most likely still there.
-      let first = directory.toAsk(besides: Set(paired))
-      await ask(first, as: thisMac.identity)
-      await pairedAsked
-      directory.onNetwork = await networkMacs
-      let then = directory.toAsk(besides: Set(paired + first))
-      await ask(then, as: thisMac.identity)
-      directory.forgetAnswers(besides: Set(paired + first + then))
-      let asked = paired.count + first.count + then.count
-      let onTailnet = directory.onTailnet.count
-      let nearby = directory.onNetwork.count
-      Log.finding.info("Found \(onTailnet) on the tailnet, \(nearby) nearby; asked \(asked)")
-      looking = nil
-      isLooking = false
-    }
-  }
-
-  // Asks each Mac whether it is sharing, four at a time, so a large tailnet never opens dozens of handshakes at once;
-  // each answer shows as it comes.
-  private func ask(_ macs: [String], as identity: Identity) async {
-    var waiting = macs[...]
-    await withTaskGroup(of: (String, KeyHash?).self) { group in
-      func next() {
-        guard let asking = waiting.popFirst() else {
-          return
-        }
-        group.addTask {
-          (asking, await LinkDialer.sharingKey(asking, identity: identity))
-        }
-      }
-      for _ in 0..<Self.probesAtOnce {
-        next()
-      }
-      for await (address, answered) in group {
-        directory.answered(address, with: answered)
-        next()
-      }
-    }
+    search.look(as: thisMac.identity)
   }
 
   /// Opens the Mac at `address` on the main window's card.
@@ -576,7 +531,7 @@ final class EchoController {
     guard let thisMac else {
       return
     }
-    directory.paired = await thisMac.store.macs
+    search.paired(await thisMac.store.macs)
     var looks = preferences.looks
     looks.adopt(directory.paired)
     // Set only when it changes: each set writes the user defaults.

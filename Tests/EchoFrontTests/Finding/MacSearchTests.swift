@@ -1,0 +1,145 @@
+import EchoLink
+import EchoTestSupport
+import Foundation
+import Security
+import Testing
+
+@testable import EchoFront
+
+@MainActor
+struct MacSearchTests {
+  private let key = KeyHash(bytes: Data(repeating: 1, count: 32))
+
+  private func identity() throws -> Identity {
+    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
+    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
+    return try #require(Identity(privateKey: key, name: "home", counter: .unsaved()))
+  }
+
+  private func paired(_ addresses: [String]) -> [PairedMac] {
+    addresses.enumerated()
+      .map { index, address in
+        PairedMac(
+          name: address,
+          address: address,
+          key: KeyHash(bytes: Data(repeating: UInt8(index), count: 32)),
+          mayConnectHere: true
+        )
+      }
+  }
+
+  private func search(
+    tailnet: @escaping @Sendable () async -> [FoundMac] = { [] },
+    nearby: @escaping @Sendable () async -> [FoundMac] = { [] },
+    ask: @escaping MacSearch.Ask
+  ) -> MacSearch {
+    MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: tailnet), ask: ask)
+  }
+
+  @Test("each answer shows as it comes")
+  func answersAsTheyCome() async throws {
+    let (slow, answer) = AsyncStream<Void>.makeStream()
+    let key = key
+    let search = search { address, _ in
+      if address == "b" {
+        for await _ in slow {}
+      }
+      return key
+    }
+    search.paired(paired(["a", "b"]))
+    search.look(as: try identity())
+    await eventually { search.directory.isSharing("a") == true }
+    #expect(search.directory.isSharing("b") == nil)
+    #expect(search.isLooking)
+    answer.finish()
+    await eventually { !search.isLooking }
+    #expect(search.directory.isSharing("b") == true)
+  }
+
+  @Test("the paired Macs are asked at once, before the lists come")
+  func pairedFirst() async throws {
+    let (lists, come) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<String>()
+    let search = search(
+      tailnet: {
+        for await _ in lists {}
+        return []
+      },
+      ask: { address, _ in
+        asked.record(address)
+        return nil
+      }
+    )
+    search.paired(paired(["a", "b"]))
+    search.look(as: try identity())
+    await eventually { asked.all.sorted() == ["a", "b"] }
+    come.finish()
+    await eventually { !search.isLooking }
+  }
+
+  @Test("a look under way is not started again")
+  func oneLook() async throws {
+    let (lists, come) = AsyncStream<Void>.makeStream()
+    let looks = Recorder<Int>()
+    let search = search(
+      tailnet: {
+        looks.record(1)
+        for await _ in lists {}
+        return []
+      },
+      ask: { _, _ in nil }
+    )
+    let identity = try identity()
+    search.look(as: identity)
+    search.look(as: identity)
+    come.finish()
+    await eventually { !search.isLooking }
+    #expect(looks.all.count == 1)
+    search.look(as: identity)
+    await eventually { !search.isLooking }
+    #expect(looks.all.count == 2)
+  }
+
+  @Test("no more than four are asked at once")
+  func fourAtOnce() async throws {
+    let addresses = ["a", "b", "c", "d", "e", "f"]
+    let gates = Dictionary(uniqueKeysWithValues: addresses.map { ($0, AsyncStream<Void>.makeStream()) })
+    let asked = Recorder<String>()
+    let search = search { address, _ in
+      asked.record(address)
+      if let gate = gates[address] {
+        for await _ in gate.stream {}
+      }
+      return nil
+    }
+    search.paired(paired(addresses))
+    search.look(as: try identity())
+    await eventually { asked.all.count == 4 }
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(asked.all.count == 4)
+    gates[asked.all[0]]?.continuation.finish()
+    await eventually { asked.all.count == 5 }
+    for gate in gates.values {
+      gate.continuation.finish()
+    }
+    await eventually { !search.isLooking }
+    #expect(asked.all.sorted() == addresses)
+  }
+
+  @Test("answers from addresses no longer asked are forgotten")
+  func forgetsAnswers() async throws {
+    let key = key
+    let search = search { _, _ in key }
+    let identity = try identity()
+    search.paired(paired(["old"]))
+    search.look(as: identity)
+    await eventually { !search.isLooking }
+    #expect(search.directory.isSharing("old") == true)
+    search.paired([])
+    search.look(as: identity)
+    await eventually { !search.isLooking }
+    #expect(search.directory.isSharing("old") == nil)
+  }
+}
