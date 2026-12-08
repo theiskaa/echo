@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
@@ -40,7 +41,9 @@ enum PanelPresenter {
       problemLine: problem.flatMap(line),
       person: person(host, since: since ?? now, looks: looks),
       section: MenuWords.yourMacs,
-      macs: macs.map { row($0, look: looks.look(of: $0), opening: connection.opening, visiting: visiting) },
+      macs: macs.map {
+        MacRowPresenter.row($0, look: looks.look(of: $0), opening: connection.opening, visiting: visiting)
+      },
       isLooking: looking && macs.isEmpty,
       lookingTitle: MenuWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
@@ -128,35 +131,5 @@ enum PanelPresenter {
 
   private static func line(_ problem: Problem) -> String? {
     callout(problem) == nil ? problem.description : nil
-  }
-
-  private static func row(_ mac: ListedMac, look: MacLook, opening: String?, visiting: String?) -> PanelMac {
-    let name = look.shownName(own: mac.name)
-    var row = PanelMac(
-      id: mac.id,
-      name: name,
-      detail: MenuWords.looking,
-      symbol: look.shownIcon(own: mac.name).symbol,
-      dot: nil,
-      hint: nil,
-      isDimmed: mac.online == false,
-      reach: .open,
-      // While a Mac is open here, opening another leaves it.
-      open: visiting == nil ? MenuWords.open : MenuWords.switchTo
-    )
-    if opening == mac.id {
-      (row.detail, row.reach) = (MenuWords.connecting, .opening)
-    } else if visiting == mac.id {
-      (row.detail, row.dot, row.open) = (MenuWords.openHere, .open, MenuWords.show)
-    } else if mac.otherKey {
-      (row.detail, row.dot, row.open) = (MenuWords.otherKey, .caution, MenuWords.check)
-    } else if mac.online == false {
-      (row.detail, row.hint, row.reach) = (MenuWords.offline, MenuWords.offlineHint, .closed)
-    } else if mac.sharing == false {
-      (row.detail, row.hint, row.reach) = (MenuWords.notSharing, MenuWords.turnOnSharing(name), .closed)
-    } else if mac.sharing == true {
-      (row.detail, row.dot) = (MenuWords.sharing, .live)
-    }
-    return row
   }
 }

@@ -1,7 +1,7 @@
 import EchoUI
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct MacIconGuessTests {

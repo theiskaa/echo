@@ -1,3 +1,5 @@
+import EchoFront
+
 /// What the menu bar, Setup, Settings, the main window, the prompt and the banner ask of the app.
 enum EchoAction: Equatable {
   /// Turns sharing on or off.

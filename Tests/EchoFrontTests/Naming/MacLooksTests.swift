@@ -2,7 +2,7 @@ import EchoLink
 import Foundation
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct MacLooksTests {

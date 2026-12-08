@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// A Mac's name and icon while the person changes them: which Mac, where, and the draft, which every place the Mac

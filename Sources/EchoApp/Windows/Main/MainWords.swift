@@ -27,50 +27,6 @@ enum MainWords {
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")
   static let hideSidebar = String(localized: "Hide Sidebar", comment: "Main window and View menu: hides the sidebar")
-  static let offlineButton = String(localized: "Offline", comment: "Main window: Open, on the page of a Mac offline")
-  static let notSharingButton = String(
-    localized: "Not Sharing",
-    comment: "Main window: Open, on the page of a Mac that isn't shared"
-  )
-  static let wakeIt = String(
-    localized: "Wake it, or check Tailscale.",
-    comment: "Main window: under Open, on the page of a Mac offline"
-  )
-
-  static func open(_ name: String) -> String {
-    String(localized: "Open \(name)", comment: "Main window: opens the Mac whose page shows; the name is that Mac's")
-  }
-
-  static func show(_ name: String) -> String {
-    String(
-      localized: "Show \(name)",
-      comment: "Main window: shows the Mac open here on the card; the name is that Mac's"
-    )
-  }
-
-  static func asksToAllow(_ name: String) -> String {
-    String(
-      localized: "Opening it asks \(name) to allow this Mac.",
-      comment: "Main window: under Open, on the page of a Mac never paired; the name is that Mac's"
-    )
-  }
-
-  static let notOpened = String(
-    localized: "Not opened from this Mac yet",
-    comment: "Main window: under Open, on the page of a paired Mac never opened from this one"
-  )
-  static let openedYesterday = String(
-    localized: "Last opened yesterday",
-    comment: "Main window: under Open, when the Mac was last opened from this one"
-  )
-  static let reachedOverTailscale = String(
-    localized: "Reached over Tailscale",
-    comment: "Main window: under a Mac's name, when it was found on the tailnet"
-  )
-  static let onThisNetwork = String(
-    localized: "On this network",
-    comment: "Main window: under a Mac's name, when it was found on the local network"
-  )
   static let takesControl = String(
     localized: "takes control",
     comment: "Main window: the hint as a visit's picture arrives, after the control shortcut, ⌘ Esc unless changed"
@@ -80,20 +36,6 @@ enum MainWords {
     localized: "Switch",
     comment: "Main window: leaves the Mac open for the one picked, from the switch prompt"
   )
-
-  static func openedToday(_ time: String) -> String {
-    String(
-      localized: "Last opened today at \(time)",
-      comment: "Main window: under Open, when the Mac was last opened from this one; the time is today's"
-    )
-  }
-
-  static func openedOn(_ day: String) -> String {
-    String(
-      localized: "Last opened on \(day)",
-      comment: "Main window: under Open, when the Mac was last opened from this one; a weekday or a date"
-    )
-  }
 
   static func leave(_ open: String, for picked: String) -> String {
     String(

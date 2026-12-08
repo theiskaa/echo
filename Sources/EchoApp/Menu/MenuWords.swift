@@ -27,20 +27,6 @@ enum MenuWords {
     localized: "Looking for your Macs…",
     comment: "Panel: the Mac list is empty while a look is under way"
   )
-  static let sharing = String(localized: "Sharing", comment: "Panel: a Mac that can be opened")
-  static let notSharing = String(localized: "Not sharing", comment: "Panel: a Mac online but not shared")
-  static let offline = String(localized: "Offline", comment: "Panel: a Mac the tailnet sees offline")
-  static let looking = String(localized: "Looking…", comment: "Panel: a Mac not yet checked")
-  static let connecting = String(localized: "Connecting…", comment: "Panel: the Mac being opened")
-  static let otherKey = String(
-    localized: "Not the Mac you paired",
-    comment: "Panel: a paired Mac answering with another key"
-  )
-  static let offlineHint = String(
-    localized: "Offline. Wake it, or check Tailscale.",
-    comment: "Panel: an offline Mac's row, under the pointer"
-  )
-  static let openHere = String(localized: "Open here", comment: "Panel: the Mac open in Echo on this Mac")
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",
     comment: "Setup and Settings: Reopen failed"
@@ -85,16 +71,6 @@ enum MenuWords {
   )
   static let inUse = String(localized: "In use by another Mac", comment: "Menu bar item, spoken: someone uses this Mac")
   static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
-  static let open = String(localized: "Open", comment: "Panel: opens a Mac here")
-  static let switchTo = String(
-    localized: "Switch",
-    comment: "Panel: leaves the Mac open here and opens this one instead"
-  )
-  static let show = String(localized: "Show", comment: "Panel: brings the window of the Mac open here forward")
-  static let check = String(
-    localized: "Check…",
-    comment: "Panel: opens a Mac that answered with another key, which explains"
-  )
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
   static let settings = String(localized: "Settings…", comment: "Panel: opens Settings")
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
@@ -123,13 +99,6 @@ enum MenuWords {
     String(
       localized: "Watching only · since \(time)",
       comment: "Panel: a Mac allowed to control that only watches, as Accessibility is off here, and since when"
-    )
-  }
-
-  static func turnOnSharing(_ name: String) -> String {
-    String(
-      localized: "Turn on sharing on \(name) to open it",
-      comment: "Panel: a Mac not sharing, under the pointer; the name is that Mac's"
     )
   }
 

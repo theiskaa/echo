@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// The two Macs a visit is between, as it names and draws them.

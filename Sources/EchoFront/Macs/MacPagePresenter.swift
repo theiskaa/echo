@@ -1,0 +1,72 @@
+import EchoLink
+import EchoUI
+
+/// A Mac's page, as every front end shows it beside its row.
+package enum MacPagePresenter {
+  /// A Mac's page, in the order the row decides its state: being opened, open here, answering with another key,
+  /// offline, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached, and when it was
+  /// last opened, or for one never paired, that opening it asks.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac, as found.
+  ///   - row: Its row, from ``MacRowPresenter/row(_:look:opening:visiting:)``.
+  ///   - facts: What the page says beyond its row.
+  ///   - opening: The address of the Mac being opened, if any.
+  ///   - visiting: The address of the Mac open here, if any.
+  ///   - edit: What the pencil beside its name says; nil draws no pencil.
+  /// - Returns: The page.
+  package static func page(
+    _ mac: ListedMac,
+    row: PanelMac,
+    facts: PageFacts,
+    opening: String?,
+    visiting: String?,
+    edit: String?
+  ) -> MacPageState {
+    let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
+    let note =
+      facts.unpaired.contains(mac.id)
+      ? MacWords.asksToAllow(row.name, here: facts.here)
+      : LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar)
+    let route = facts.routes[mac.id].map(Self.route)
+    var page = MacPageState(
+      id: mac.id,
+      symbol: row.symbol,
+      badge: nil,
+      name: row.name,
+      line: nil,
+      // While another Mac is open here, opening this one leaves it, as the panel's row says.
+      open: visiting == nil ? MacWords.open(row.name) : row.open,
+      canOpen: row.canOpen,
+      isDimmed: row.isDimmed,
+      note: note,
+      edit: edit
+    )
+    let ready = ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
+    let away = ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
+    let caution = ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
+    if opening == mac.id {
+      (page.badge, page.line, page.canOpen) = (ready, route, false)
+    } else if visiting == mac.id {
+      (page.badge, page.line, page.open) = (ready, route, MacWords.show(row.name))
+    } else if mac.otherKey {
+      (page.badge, page.line, page.open, page.note) = (caution, row.detail, row.open, nil)
+    } else if mac.online == false {
+      (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.offlineButton, MacWords.wakeIt)
+    } else if mac.sharing == false {
+      (page.badge, page.line, page.open, page.note) = (away, row.detail, MacWords.notSharingButton, row.hint)
+    } else if mac.sharing == true {
+      (page.badge, page.line) = (ready, route)
+    } else {
+      page.line = row.detail
+    }
+    return page
+  }
+
+  private static func route(_ route: MacRoute) -> String {
+    switch route {
+    case .tailnet: MacWords.reachedOverTailscale
+    case .network: MacWords.onThisNetwork
+    }
+  }
+}

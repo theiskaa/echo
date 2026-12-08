@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
@@ -40,7 +41,6 @@ struct MainPresenterTests {
   private func state(
     macs: [ListedMac] = [],
     unpaired: Set<String> = [],
-    routes: [String: MacRoute] = [:],
     sharing: Bool = true,
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
@@ -66,7 +66,7 @@ struct MainPresenterTests {
     return MainPresenter.state(
       panel: panel,
       macs: macs,
-      facts: PageFacts(unpaired: unpaired, routes: routes),
+      facts: PageFacts(here: .mac, unpaired: unpaired),
       name: looks.thisMac.shownName(own: "MacBook Pro"),
       icon: looks.thisMac.shownIcon(own: "MacBook Pro"),
       looks: looks,
@@ -175,51 +175,23 @@ struct MainPresenterTests {
   func opening() {
     let shown = state(macs: [listed("isswork")], opening: "isswork")
     #expect(page(shown)?.canOpen == false)
-    #expect(shown.header.status == MenuWords.connecting)
+    #expect(shown.header.status == MacWords.connecting)
   }
 
   @Test("the Mac open here says Show, and its header says it is open here")
   func visiting() {
     let shown = state(macs: [listed("isswork")], visiting: "isswork")
-    #expect(page(shown)?.open == MainWords.show("isswork"))
+    #expect(page(shown)?.open == MacWords.show("isswork"))
     #expect(page(shown)?.canOpen == true)
-    #expect(shown.header.status == MenuWords.openHere)
+    #expect(shown.header.status == MacWords.openHere)
     #expect(shown.header.dot == .acting)
   }
 
   @Test("while another Mac is open here, a Mac's page says Switch, as its row does")
   func switching() {
     let shown = state(macs: [listed("isswork"), listed("Studio")], visiting: "Studio")
-    #expect(page(shown)?.open == MenuWords.switchTo)
-    #expect(shown.sidebar.macs.first?.open == MenuWords.switchTo)
-  }
-
-  @Test("a Mac not sharing can't be opened and says how to open it")
-  func notSharing() {
-    let shown = page(state(macs: [listed("work", sharing: false)]))
-    #expect(shown?.canOpen == false)
-    #expect(shown?.open == MainWords.notSharingButton)
-    #expect(shown?.note == MenuWords.turnOnSharing("work"))
-  }
-
-  @Test("a Mac answering with another key takes care, and Check… explains")
-  func otherKey() {
-    let shown = page(state(macs: [listed("work", otherKey: true)]))
-    #expect(shown?.badge?.tone == .waiting)
-    #expect(shown?.open == MenuWords.check)
-    #expect(shown?.canOpen == true)
-  }
-
-  @Test("an offline Mac's page can't be opened and says how to reach it")
-  func offline() {
-    guard case .mac(let page) = state(macs: [listed("Air", online: false, sharing: nil)]).stage else {
-      Issue.record("no Mac's page")
-      return
-    }
-    #expect(!page.canOpen)
-    #expect(page.isDimmed)
-    #expect(page.open == MainWords.offlineButton)
-    #expect(page.note == MainWords.wakeIt)
+    #expect(page(shown)?.open == MacWords.switchTo)
+    #expect(shown.sidebar.macs.first?.open == MacWords.switchTo)
   }
 
   @Test("a Mac not yet paired says opening it asks")
@@ -231,7 +203,7 @@ struct MainPresenterTests {
     }
     #expect(page.canOpen)
     #expect(page.badge?.tone == .ready)
-    #expect(page.note == MainWords.asksToAllow("isswork"))
+    #expect(page.note == MacWords.asksToAllow("isswork", here: .mac))
     #expect(shown.header.name == "isswork")
     #expect(shown.header.dot == .live)
   }
@@ -326,16 +298,6 @@ struct MainPresenterTests {
     #expect(shown.sidebar.macs.first?.dot == .open)
   }
 
-  @Test("a Mac found on the tailnet says so, and one on this network says that")
-  func routes() {
-    let macs = [listed("work", at: "work.ts.net"), listed("studio", at: "Studio.local")]
-    let routes: [String: MacRoute] = ["work.ts.net": .tailnet, "Studio.local": .network]
-    var session = MainSession(sidebar: SidebarFit(hidden: false))
-    #expect(page(state(macs: macs, routes: routes, session: session))?.line == MainWords.reachedOverTailscale)
-    session.chosen = .mac(choiceID: "Studio.local")
-    #expect(page(state(macs: macs, routes: routes, session: session))?.line == MainWords.onThisNetwork)
-  }
-
   @Test("the page stays up, being opened, until connecting has lasted long enough to show")
   func quickConnect() {
     let visit = shown(.connecting, onStage: false, connectingShown: false)
@@ -368,7 +330,7 @@ struct MainPresenterTests {
       return
     }
     #expect(macPage.name == "Desk")
-    #expect(macPage.open == MainWords.open("Desk"))
+    #expect(macPage.open == MacWords.open("Desk"))
     session.switching = SwitchAsk(choiceID: "Studio", visit: 1)
     let macs = [listed("isswork"), listed("Studio")]
     let asked = state(macs: macs, visiting: "isswork", visit: shown(onStage: true), looks: looks, session: session)

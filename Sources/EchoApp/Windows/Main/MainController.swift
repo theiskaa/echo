@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 import Observation
 
@@ -100,6 +101,7 @@ final class MainController {
         .map { (mac.id, $0) }
     }
     return PageFacts(
+      here: .mac,
       unpaired: Set(echo.otherMacs.map(\.id)),
       routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
       lastOpened: preferences.lastOpened

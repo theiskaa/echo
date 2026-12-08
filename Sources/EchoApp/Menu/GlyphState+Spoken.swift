@@ -1,3 +1,5 @@
+import EchoFront
+
 extension GlyphState {
   /// What VoiceOver says of the menu bar item, after its name.
   var spoken: String {
@@ -5,11 +7,11 @@ extension GlyphState {
     case .idle:
       MenuWords.off
     case .sharing:
-      MenuWords.sharing
+      MacWords.sharing
     case .inUse:
       MenuWords.inUse
     case .connecting:
-      MenuWords.connecting
+      MacWords.connecting
     }
   }
 }

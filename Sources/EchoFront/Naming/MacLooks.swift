@@ -2,16 +2,19 @@ import EchoLink
 
 /// Every name and icon chosen on this Mac: this Mac's own, and each other Mac's by its ``ListedMac/choiceID``, its
 /// paired key once paired, else its address.
-struct MacLooks: Equatable, Codable {
+package struct MacLooks: Equatable, Codable {
   /// This Mac's.
-  var thisMac = MacLook()
+  package var thisMac = MacLook()
   private var others: [String: MacLook] = [:]
+
+  /// Creates looks with nothing chosen.
+  package init() {}
 
   /// A Mac's look.
   ///
   /// - Parameter id: Its ``ListedMac/choiceID``.
   /// - Returns: Its look; empty when nothing is chosen.
-  func look(_ id: String) -> MacLook {
+  package func look(_ id: String) -> MacLook {
     others[id] ?? MacLook()
   }
 
@@ -20,7 +23,7 @@ struct MacLooks: Equatable, Codable {
   /// - Parameters:
   ///   - look: The look.
   ///   - id: Its ``ListedMac/choiceID``.
-  mutating func keep(_ look: MacLook, for id: String) {
+  package mutating func keep(_ look: MacLook, for id: String) {
     others[id] = look.isEmpty ? nil : look
   }
 
@@ -29,7 +32,7 @@ struct MacLooks: Equatable, Codable {
   /// - Parameters:
   ///   - id: Its ``ListedMac/choiceID``.
   ///   - address: Where it was opened, if anywhere.
-  mutating func forget(_ id: String, at address: String?) {
+  package mutating func forget(_ id: String, at address: String?) {
     others[id] = nil
     if let address {
       others[address] = nil
@@ -41,7 +44,7 @@ struct MacLooks: Equatable, Codable {
   /// Mac found at that address later, or Echo there installed again with a new key, never takes the name.
   ///
   /// - Parameter paired: The paired Macs.
-  mutating func adopt(_ paired: [PairedMac]) {
+  package mutating func adopt(_ paired: [PairedMac]) {
     for mac in paired {
       let id = ListedMac.choiceID(key: mac.key)
       guard others[id] == nil, let address = mac.address, let named = others.removeValue(forKey: address) else {

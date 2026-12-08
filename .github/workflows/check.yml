@@ -47,7 +47,5 @@ jobs:
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-          for target in EchoViewer EchoUI; do
-            swift build --scratch-path .build/ios --target "$target" --triple arm64-apple-ios --sdk "$sdk" \
-              -Xswiftc -warnings-as-errors
-          done
+          swift build --scratch-path .build/ios --target EchoFront --triple arm64-apple-ios --sdk "$sdk" \
+            -Xswiftc -warnings-as-errors

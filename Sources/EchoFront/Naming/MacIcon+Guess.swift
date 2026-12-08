@@ -6,7 +6,7 @@ extension MacIcon {
   ///
   /// - Parameter name: The name shown.
   /// - Returns: The icon to draw it with.
-  static func guess(_ name: String) -> MacIcon {
+  package static func guess(_ name: String) -> MacIcon {
     let words = name.lowercased()
       .split { !$0.isLetter && !$0.isNumber }
       .map(String.init)

@@ -19,8 +19,8 @@ public struct MacPageState: Equatable, Sendable {
   public var isDimmed: Bool
   /// "Last opened today at 20:47", or what opening it does.
   public var note: String?
-  /// "Edit Name and Icon…", the pencil beside its name.
-  public var edit: String
+  /// "Edit Name and Icon…", the pencil beside its name; nil draws none.
+  public var edit: String?
   /// Its name and icon while they are being changed from its page, if they are.
   public var editor: MacEditorState?
 
@@ -35,7 +35,7 @@ public struct MacPageState: Equatable, Sendable {
     canOpen: Bool,
     isDimmed: Bool,
     note: String?,
-    edit: String,
+    edit: String?,
     editor: MacEditorState? = nil
   ) {
     self.id = id

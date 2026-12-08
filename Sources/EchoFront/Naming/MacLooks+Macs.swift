@@ -5,7 +5,7 @@ extension MacLooks {
   ///
   /// - Parameter mac: The Mac.
   /// - Returns: Its look.
-  func look(of mac: ListedMac) -> MacLook {
+  package func look(of mac: ListedMac) -> MacLook {
     look(mac.choiceID)
   }
 
@@ -13,7 +13,7 @@ extension MacLooks {
   ///
   /// - Parameter mac: The Mac.
   /// - Returns: Its look.
-  func look(of mac: PairedMac) -> MacLook {
+  package func look(of mac: PairedMac) -> MacLook {
     look(ListedMac.choiceID(key: mac.key))
   }
 
@@ -21,7 +21,7 @@ extension MacLooks {
   ///
   /// - Parameter key: Its key.
   /// - Returns: Its look.
-  func look(ofKey key: KeyHash) -> MacLook {
+  package func look(ofKey key: KeyHash) -> MacLook {
     look(ListedMac.choiceID(key: key))
   }
 }

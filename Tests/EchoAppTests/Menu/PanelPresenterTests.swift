@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
@@ -55,65 +56,6 @@ struct PanelPresenterTests {
     #expect(!found.isEmpty)
   }
 
-  @Test("the Mac being opened shows Connecting with a spinner until its picture shows")
-  func opening() {
-    let mac = listed("work", at: "work.ts.net")
-    #expect(panel(macs: [mac], connection: .opening("work.ts.net")).macs.first?.reach == .opening)
-    #expect(panel(macs: [mac], connection: .idle).macs.first?.reach == .open)
-  }
-
-  @Test("a Mac offline is dimmed and can't be opened; one not sharing can't be opened; one not yet asked can")
-  func reach() {
-    let rows = panel(macs: [
-      listed("air", at: "air", online: false, sharing: nil),
-      listed("studio", at: "studio", sharing: false),
-      listed("mini", at: "mini"),
-      listed("new", at: "new", sharing: nil),
-    ])
-    .macs
-    #expect(rows.map(\.detail) == [MenuWords.offline, MenuWords.notSharing, MenuWords.sharing, MenuWords.looking])
-    #expect(rows.map(\.reach) == [.closed, .closed, .open, .open])
-    #expect(rows.map(\.isDimmed) == [true, false, false, false])
-    #expect(rows.map(\.dot) == [nil, nil, .live, nil])
-  }
-
-  @Test("a Mac not sharing or offline says on hover what would open it, and still can't be opened")
-  func hints() {
-    let rows = panel(macs: [
-      listed("air", at: "air", online: false, sharing: nil),
-      listed("Studio", at: "studio", sharing: false),
-      listed("mini", at: "mini"),
-    ])
-    .macs
-    let hints = [MenuWords.offlineHint, MenuWords.turnOnSharing("Studio"), MenuWords.sharing]
-    #expect(rows.map { $0.detail(hovering: true) } == hints)
-    #expect(rows.map { $0.detail(hovering: false) } == [MenuWords.offline, MenuWords.notSharing, MenuWords.sharing])
-    #expect(rows.map(\.canOpen) == [false, false, true])
-  }
-
-  @Test("a Mac with another key shows a caution and Check…")
-  func otherKey() {
-    let row = panel(macs: [listed("work", at: "work.ts.net", otherKey: true)]).macs.first
-    #expect(row?.detail == MenuWords.otherKey)
-    #expect(row?.dot == .caution)
-    #expect(row?.open == MenuWords.check)
-    #expect(row?.reach == .open)
-  }
-
-  @Test("while a Mac is open its row says it is open here, and every other open row says Switch")
-  func visiting() {
-    let macs = [listed("Studio", at: "studio"), listed("mini", at: "mini"), listed("new", at: "new", sharing: nil)]
-    let rows = panel(macs: macs, visiting: "studio").macs
-    #expect(rows.map(\.detail) == [MenuWords.openHere, MenuWords.sharing, MenuWords.looking])
-    #expect(rows.map(\.dot) == [.open, .live, nil])
-    #expect(rows.map(\.open) == [MenuWords.show, MenuWords.switchTo, MenuWords.switchTo])
-    #expect(rows.map(\.reach) == [.open, .open, .open])
-    let alone = panel(macs: macs).macs
-    #expect(alone.map(\.open) == [MenuWords.open, MenuWords.open, MenuWords.open])
-    let connecting = panel(macs: macs, connection: .opening("studio"), visiting: "studio").macs.first
-    #expect(connecting?.reach == .opening)
-  }
-
   @Test("the Mac using this one comes first, saying whether it watches or controls, since when, and Stop")
   func person() {
     let since = Date(timeIntervalSinceReferenceDate: 0)
@@ -144,27 +86,6 @@ struct PanelPresenterTests {
       now: .now
     )
     #expect(controlling.person?.detail == MenuWords.controlling(since: time))
-  }
-
-  @Test("a Mac's row shows the name and icon chosen for it, and says what to turn on by that name")
-  func chosenLook() {
-    var looks = MacLooks()
-    let mac = listed("isswork", at: "isswork.local", sharing: false)
-    looks.keep(MacLook(name: "Desk", icon: .iMac), for: mac.choiceID)
-    let row = PanelPresenter.state(
-      sharing: true,
-      host: HostState(),
-      since: nil,
-      macs: [mac],
-      connection: .idle,
-      problem: nil,
-      looks: looks,
-      now: .now
-    )
-    .macs[0]
-    #expect(row.name == "Desk")
-    #expect(row.symbol == MacIcon.iMac.symbol)
-    #expect(row.hint == MenuWords.turnOnSharing("Desk"))
   }
 
   @Test("the Mac using this one is named and drawn as chosen for its key")

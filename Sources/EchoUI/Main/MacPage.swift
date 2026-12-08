@@ -15,16 +15,18 @@ struct MacPage: View {
         .accessibilityAddTraits(.isHeader)
         // Beside the name without moving it off the page's middle.
         .overlay(alignment: .trailing) {
-          Button {
-            send(.edit(.mac(page.id), .onPage))
-          } label: {
-            Image(systemName: "pencil")
+          if let edit = page.edit {
+            Button {
+              send(.edit(.mac(page.id), .onPage))
+            } label: {
+              Image(systemName: "pencil")
+            }
+            .buttonStyle(.circle(.quiet, .small))
+            .help(edit)
+            .accessibilityLabel(edit)
+            .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
+            .offset(x: ControlLayout.smallButton + MainLayout.pencilGap)
           }
-          .buttonStyle(.circle(.quiet, .small))
-          .help(page.edit)
-          .accessibilityLabel(page.edit)
-          .macEditor(page.editor, for: .mac(page.id), at: .onPage, arrowEdge: .trailing) { send(.editor($0)) }
-          .offset(x: ControlLayout.smallButton + MainLayout.pencilGap)
         }
         .padding(.top, MainLayout.pageTitleGap)
       if let line = page.line {

@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 import EchoUI
 
@@ -44,63 +45,15 @@ extension MainPresenter {
       leave: nil,
       pulse: 0
     )
-    return (header, .mac(macPage(mac, row: row, facts: facts, opening: opening, visiting: visiting)))
-  }
-
-  // A Mac's page, in the order the panel's row decides its state: being opened, open here, answering with another key,
-  // offline, not shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached, and when it was
-  // last opened, or for one never paired, that opening it asks.
-  private static func macPage(
-    _ mac: ListedMac,
-    row: PanelMac,
-    facts: PageFacts,
-    opening: String?,
-    visiting: String?
-  ) -> MacPageState {
-    let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
-    let note =
-      facts.unpaired.contains(mac.id)
-      ? MainWords.asksToAllow(row.name) : LastOpenedWords.note(opened, now: facts.now, calendar: facts.calendar)
-    let route = facts.routes[mac.id].map(Self.route)
-    var page = MacPageState(
-      id: mac.id,
-      symbol: row.symbol,
-      badge: nil,
-      name: row.name,
-      line: nil,
-      // While another Mac is open here, opening this one leaves it, as the panel's row says.
-      open: visiting == nil ? MainWords.open(row.name) : row.open,
-      canOpen: row.canOpen,
-      isDimmed: row.isDimmed,
-      note: note,
+    let page = MacPagePresenter.page(
+      mac,
+      row: row,
+      facts: facts,
+      opening: opening,
+      visiting: visiting,
       edit: NamingWords.editLook
     )
-    let ready = ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
-    let away = ViewerBadge(symbol: ViewerFigure.away, tone: .ended)
-    let caution = ViewerBadge(symbol: ViewerFigure.caution, tone: .waiting)
-    if opening == mac.id {
-      (page.badge, page.line, page.canOpen) = (ready, route, false)
-    } else if visiting == mac.id {
-      (page.badge, page.line, page.open) = (ready, route, MainWords.show(row.name))
-    } else if mac.otherKey {
-      (page.badge, page.line, page.open, page.note) = (caution, row.detail, row.open, nil)
-    } else if mac.online == false {
-      (page.badge, page.line, page.open, page.note) = (away, row.detail, MainWords.offlineButton, MainWords.wakeIt)
-    } else if mac.sharing == false {
-      (page.badge, page.line, page.open, page.note) = (away, row.detail, MainWords.notSharingButton, row.hint)
-    } else if mac.sharing == true {
-      (page.badge, page.line) = (ready, route)
-    } else {
-      page.line = row.detail
-    }
-    return page
-  }
-
-  private static func route(_ route: MacRoute) -> String {
-    switch route {
-    case .tailnet: MainWords.reachedOverTailscale
-    case .network: MainWords.onThisNetwork
-    }
+    return (header, .mac(page))
   }
 
   private static func dot(_ dot: PanelMac.Dot) -> ViewerDot {

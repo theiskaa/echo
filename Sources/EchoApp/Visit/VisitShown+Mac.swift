@@ -1,3 +1,4 @@
+import EchoFront
 import EchoLink
 
 extension VisitShown {
