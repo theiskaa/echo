@@ -80,13 +80,22 @@ extension Identity {
     }
   }
 
+  // What a new key may do: on iOS, where it is made in the Secure Enclave, it must be allowed to sign.
+  private static var usage: SecAccessControlCreateFlags {
+    #if os(iOS)
+      .privateKeyUsage
+    #else
+      []
+    #endif
+  }
+
   private static func newKey(in place: KeychainPlace) -> SecKey? {
     var keyAttributes: [CFString: Any] = [
       kSecAttrIsPermanent: true,
       kSecAttrApplicationTag: tag,
     ]
     if place == .dataProtection {
-      keyAttributes[kSecAttrAccessControl] = SecAccessControlCreateWithFlags(nil, KeychainPlace.accessible, [], nil)
+      keyAttributes[kSecAttrAccessControl] = SecAccessControlCreateWithFlags(nil, KeychainPlace.accessible, usage, nil)
     }
     var attributes: [CFString: Any] = [
       kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
@@ -95,6 +104,10 @@ extension Identity {
       kSecPrivateKeyAttrs: keyAttributes,
     ]
     attributes.merge(place.query) { _, new in new }
+    #if os(iOS)
+      // Made in the Secure Enclave, so the key can only ever sign on this device and can't be copied off it.
+      attributes[kSecAttrTokenID] = kSecAttrTokenIDSecureEnclave
+    #endif
     var error: Unmanaged<CFError>?
     // Unsafe: Security writes the error through a pointer to `error`, which lives for the call.
     let key = unsafe SecKeyCreateRandomKey(attributes as CFDictionary, &error)

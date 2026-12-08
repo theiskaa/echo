@@ -1,8 +1,9 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Levels, enforced by each target's dependencies: Wire and UI (0), Link (1), Host and Viewer (2), Front (3), the app
-// (4). Wire, UI, Link, Viewer and Front also build for iOS; Host and the app are the Mac's alone.
+// Levels, enforced by each target's dependencies: Wire and UI (0), Link (1), Host and Viewer (2), Front (3), the front
+// ends (4): the Mac's app and the iPad's Mobile. Wire, UI, Link, Viewer, Front and Mobile also build for iOS; Host and
+// the Mac's app are the Mac's alone.
 let concurrency: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
   .enableUpcomingFeature("InferIsolatedConformances"),
@@ -18,6 +19,7 @@ let package = Package(
   products: [
     .executable(name: "Echo", targets: ["EchoApp"]),
     .library(name: "EchoUI", targets: ["EchoUI"]),
+    .library(name: "EchoMobile", targets: ["EchoMobile"]),
   ],
   targets: [
     .target(name: "EchoWire", swiftSettings: nonisolated),
@@ -31,6 +33,7 @@ let package = Package(
       dependencies: ["EchoUI", "EchoLink", "EchoHost", "EchoViewer", "EchoFront"],
       swiftSettings: mainActor
     ),
+    .target(name: "EchoMobile", dependencies: ["EchoUI", "EchoFront"], swiftSettings: mainActor),
     .target(
       name: "EchoTestSupport",
       dependencies: ["EchoLink"],
@@ -62,6 +65,11 @@ let package = Package(
     .testTarget(
       name: "EchoFrontTests",
       dependencies: ["EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestSupport"],
+      swiftSettings: tests
+    ),
+    .testTarget(
+      name: "EchoMobileTests",
+      dependencies: ["EchoMobile", "EchoFront", "EchoLink", "EchoUI", "EchoTestSupport"],
       swiftSettings: tests
     ),
     .testTarget(

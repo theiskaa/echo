@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// The iPad's sidebar: its Macs, each as the Mac's sidebar draws it, and "Add a Mac…".
+struct MobileSidebar: View {
+  let state: MobileMainState
+  let send: (MobileEvent) -> Void
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: MainLayout.rowGap) {
+        if state.isLooking {
+          LookingRow(title: state.lookingTitle)
+        }
+        ForEach(state.macs) { mac in
+          SidebarRow(isSelected: state.selected == .mac(mac.id)) {
+            send(.main(.select(.mac(mac.id))))
+          } content: {
+            MacRowLabel(
+              symbol: mac.symbol,
+              name: mac.name,
+              detail: mac.detail,
+              dot: mac.dot?.color,
+              isDimmed: mac.isDimmed
+            )
+          }
+        }
+        AddMacRow(title: state.add, isSelected: state.selected == .add) {
+          send(.main(.select(.add)))
+        }
+      }
+      .padding(.horizontal, MainLayout.sidebarInset)
+    }
+    .navigationTitle(state.macsHeading)
+  }
+}
+
+#if DEBUG
+  #Preview("Macs, and looking") {
+    HStack(alignment: .top, spacing: 0) {
+      ForEach(PreviewStates.mobileMains, id: \.name) { sample in
+        MobileSidebar(state: sample.state) { _ in }
+          .frame(width: MainLayout.sidebarWidth)
+      }
+    }
+  }
+#endif

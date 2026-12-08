@@ -43,7 +43,7 @@ enum MainPresenter {
     // The visit's Mac by its row, found by what stays the same as a look finds it at another address.
     let visitRow = visit.map { visit in macs.first(where: visit.visits)?.id ?? visit.address }
     // A visit whose picture has the card keeps its Mac chosen until it is left.
-    let selected = onStage ? visitRow.map(SidebarItem.mac) : selection(session.chosen, in: macs)
+    let selected = onStage ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
     let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
     // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
@@ -192,23 +192,6 @@ enum MainPresenter {
     var visit = visit
     ViewerPresenter.labelFullScreenButton(&visit.chrome, isFullScreen: isFullScreen)
     return visit.page
-  }
-
-  /// The row chosen: the person's choice while it is still listed, wherever a look found it, else the first Mac,
-  /// else none.
-  ///
-  /// - Parameters:
-  ///   - chosen: The person's choice.
-  ///   - macs: The Macs listed.
-  /// - Returns: The row, a Mac by its row's id.
-  static func selection(_ chosen: Chosen?, in macs: [ListedMac]) -> SidebarItem? {
-    if chosen == .add {
-      return .add
-    }
-    if case .mac(let choice) = chosen, let mac = macs.first(where: { $0.choiceID == choice }) {
-      return .mac(mac.id)
-    }
-    return macs.first.map { .mac($0.id) }
   }
 
   // This Mac: shared or not, or, while shared, what it still needs, which a click opens Settings for; then the person

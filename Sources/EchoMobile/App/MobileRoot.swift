@@ -1,0 +1,28 @@
+import EchoFront
+import EchoLink
+import EchoUI
+import SwiftUI
+
+/// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says.
+struct MobileRoot: View {
+  @State private var controller = Self.controller()
+  @Environment(\.scenePhase) private var phase
+
+  var body: some View {
+    MobileMainView(state: controller.state, send: controller.send)
+      .onChange(of: phase, initial: true) {
+        controller.enter(phase)
+      }
+  }
+
+  // This iPad's key and paired Macs, the look for Macs on this network, and the person's choices. iOS can't list
+  // Tailscale's devices, so the tailnet lists none.
+  private static func controller() -> MobileController {
+    let preferences = MobilePreferences()
+    return MobileController(
+      device: Result { () throws(LinkError) in try MobileContainer(name: preferences.shownName) },
+      search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
+      preferences: preferences
+    )
+  }
+}

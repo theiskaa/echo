@@ -153,25 +153,6 @@ struct MainPresenterTests {
     #expect(full.header.controls?.fullScreenSymbol != windowed.header.controls?.fullScreenSymbol)
   }
 
-  @Test("the first Mac is chosen until the person chooses another, and again once theirs is gone")
-  func selection() {
-    let macs = [listed("isswork"), listed("Studio")]
-    #expect(MainPresenter.selection(nil, in: macs) == .mac("isswork"))
-    #expect(MainPresenter.selection(.mac(choiceID: "Studio"), in: macs) == .mac("Studio"))
-    #expect(MainPresenter.selection(.mac(choiceID: "gone"), in: macs) == .mac("isswork"))
-    #expect(MainPresenter.selection(.add, in: macs) == .add)
-    #expect(MainPresenter.selection(nil, in: []) == nil)
-  }
-
-  @Test("a paired Mac chosen stays chosen when a look finds it at another address")
-  func stableChoice() {
-    let key = KeyHash(bytes: Data(repeating: 7, count: 32))
-    let before = listed("Studio", at: "studio.ts.net", key: key)
-    let after = listed("Studio", at: "Studio.local", key: key)
-    let choice = Chosen.mac(choiceID: before.choiceID)
-    #expect(MainPresenter.selection(choice, in: [listed("isswork"), after]) == .mac("Studio.local"))
-  }
-
   @Test("the Mac being opened keeps its page, with Open greyed out until connecting shows")
   func opening() {
     let shown = state(macs: [listed("isswork")], opening: "isswork")

@@ -1,0 +1,32 @@
+import Foundation
+
+/// The iPad window's words. A Mac's row and page say what the Mac's window says (``MacWords``).
+enum MobileWords {
+  static let iPad = String(localized: "iPad", comment: "iPad: what the Macs call this iPad until it is named")
+  static let yourMacs = String(localized: "Your Macs", comment: "iPad: the sidebar's title over the person's Macs")
+  static let looking = String(
+    localized: "Looking for your Macs…",
+    comment: "iPad: in the sidebar and on the page for adding a Mac, while a look finds none yet"
+  )
+  static let addMac = String(localized: "Add a Mac…", comment: "iPad: the sidebar's last row")
+  static let addMacTitle = String(localized: "Add a Mac", comment: "iPad: the page for adding a Mac")
+  static let getEcho = String(
+    localized: "Echo needs to be open on your Mac too. Get it at echotail.net.",
+    comment: "iPad: on the page for adding a Mac, above Share"
+  )
+  static let share = String(
+    localized: "Share",
+    comment: "iPad: shares where Echo for the Mac is downloaded, to send it to the Mac"
+  )
+  static let pairNearby = String(
+    localized: "Pair while you're near your Mac: someone at it needs to click Allow.",
+    comment: "iPad: on the page for adding a Mac, above the Macs found on this network"
+  )
+  static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
+  static let lookAgain = String(localized: "Look Again", comment: "iPad: looks for the Macs again")
+  static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
+  static let keyUnreadable = String(
+    localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
+    comment: "iPad: what to do when its key can't be read"
+  )
+}

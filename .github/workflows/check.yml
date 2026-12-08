@@ -36,7 +36,7 @@ jobs:
           swift --version
       - name: format
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift format lint --strict -rs Sources Tests Package.swift
+        run: swift format lint --strict -rs Sources Tests Package.swift Mobile
       - name: tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: swift test
@@ -47,5 +47,10 @@ jobs:
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-          swift build --scratch-path .build/ios --target EchoFront --triple arm64-apple-ios --sdk "$sdk" \
+          swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
             -Xswiftc -warnings-as-errors
+      - name: iPad app
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
+            -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet

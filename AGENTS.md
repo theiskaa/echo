@@ -33,13 +33,14 @@ Four things decide every change, in this order when they conflict:
   depends only on lower levels; Host and Viewer never on each other; only `EchoFront`, the front ends and the icon
   tool use `EchoUI`, which imports SwiftUI alone. A target is created in the change that first puts real code
   in it; none exists empty.
-- Each front end is its own level-4 executable target over the same levels below it: `EchoApp`, the app with its
-  window and its menu bar item, today; a terminal viewer joins beside it as `EchoTerminal`. Everything a front end
-  shares lives below level 4: the wire, the link, trust and identity in `EchoLink`, in `EchoViewer` the session,
-  decoding and pacing, and in `EchoFront` the presenters and words. What a front end owns stays in it: AppKit input
-  (`InputMapping`, `KeyCapture`) and the picture's pane in the app, terminal input and drawing in the terminal. A
-  front end draws through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input messages, so nothing below level 4
-  knows which one it serves.
+- Each front end is its own level-4 target over the same levels below it: `EchoApp`, the Mac app with its window and
+  menu bar item, an executable; `EchoMobile`, the iPad app, a library that the Xcode project in `Mobile/` runs from a
+  shell holding only `@main`, its plist, its privacy manifest and its icon; a terminal viewer joins as
+  `EchoTerminal`. Everything a front end shares lives below level 4: the wire, the link, trust and identity in
+  `EchoLink`; the session, decoding and pacing in `EchoViewer`; the presenters, the words, the look and the visit's
+  values in `EchoFront`. What a front end owns stays in it: its input, its picture's view, its windows and its
+  platform's calls. A front end draws through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input messages, so
+  nothing below level 4 knows which one it serves.
 - `EchoWire` is pure: no IO, no framework but Foundation. A change to a message's bytes raises the
   version, writes its fixtures into `Tests/EchoWireTests/Fixtures/` (by `internal/fixtures/wire/make-v3.py` or
   its successor, from `internal/docs/wire.md` alone), and updates `internal/docs/wire.md`, in the same change. What
@@ -55,7 +56,7 @@ Four things decide every change, in this order when they conflict:
 
 - Swift 6 language mode, macOS 26. The app target defaults to `MainActor` and marks what leaves it
   `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
-- `EchoWire`, `EchoUI`, `EchoLink`, `EchoViewer` and `EchoFront` also build for iOS 26. What only a Mac has goes inside
+- `EchoWire`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26. What only a Mac has goes inside
   `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own version in the change that first
   needs it.
 - Values by default. An `actor` when state is shared. A `class` only where AppKit or a C callback
@@ -131,7 +132,7 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   unstructured `Task`, unsafe code only in allowed files and no stale entry, and no number but 0, 1 or 2
   in a view;
 - `swift test` and a release build, warnings as errors;
-- the iOS build of `EchoFront` and every level under it, warnings as errors;
+- the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
@@ -143,9 +144,11 @@ Without `internal/`, run the same checks but the rules:
 swift test
 swift build -c release -Xswiftc -warnings-as-errors
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-swift build --scratch-path .build/ios --target EchoFront --triple arm64-apple-ios --sdk "$sdk" \
+swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
   -Xswiftc -warnings-as-errors
-swift format lint --strict -rs Sources Tests Package.swift
+xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
+  -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
+swift format lint --strict -rs Sources Tests Package.swift Mobile
 ```
 
 Unit checks are not proof. A change a person can see or feel is run between two Macs before it is called done, and a
