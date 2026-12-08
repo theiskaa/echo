@@ -1,7 +1,7 @@
 import EchoFront
 import EchoUI
 
-@testable import EchoApp
+@testable import EchoFront
 
 extension VisitMacs {
   /// Two Macs with nothing chosen for either: each named and drawn as its own name says.
@@ -11,7 +11,8 @@ extension VisitMacs {
       ownName: name,
       icon: .guess(name),
       thisMac: thisMac,
-      thisMacIcon: .guess(thisMac)
+      thisMacIcon: .guess(thisMac),
+      here: .mac
     )
   }
 }

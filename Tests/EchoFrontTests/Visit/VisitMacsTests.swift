@@ -1,8 +1,7 @@
-import EchoFront
 import EchoUI
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct VisitMacsTests {
@@ -11,7 +10,15 @@ struct VisitMacsTests {
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk", icon: .macMini), for: "key AAAA")
     looks.thisMac = MacLook(icon: .macPro)
-    let macs = VisitMacs(own: "isswork", id: "key AAAA", thisMac: "Home", looks: looks)
-    #expect(macs == VisitMacs(name: "Desk", ownName: "isswork", icon: .macMini, thisMac: "Home", thisMacIcon: .macPro))
+    let macs = VisitMacs(own: "isswork", id: "key AAAA", thisMac: "Home", looks: looks, here: .mac)
+    let shown = VisitMacs(
+      name: "Desk",
+      ownName: "isswork",
+      icon: .macMini,
+      thisMac: "Home",
+      thisMacIcon: .macPro,
+      here: .mac
+    )
+    #expect(macs == shown)
   }
 }

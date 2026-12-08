@@ -1,4 +1,3 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
@@ -6,11 +5,12 @@ import EchoWire
 import Foundation
 
 /// What a visit shows on the main window's card and in its header, from where the visit has got to.
-enum ViewerPresenter {
+package enum ViewerPresenter {
   /// The chrome.
   ///
   /// - Parameters:
-  ///   - macs: The two Macs' names and icons; this Mac's name is for a fix the person at the other Mac makes.
+  ///   - macs: The two Macs' names and icons, and the device this is; this Mac's name is for a fix the person at the
+  ///     other Mac makes.
   ///   - phase: Where the visit has got to.
   ///   - mode: Watching or controlling, as the person chose; while the picture is paused, what comes back with it.
   ///   - scale: Fit or 100%.
@@ -20,9 +20,10 @@ enum ViewerPresenter {
   ///   - stillWaiting: Whether the wait shown has lasted long enough to say what to check.
   ///   - passingNote: A note shown for a few seconds, if any.
   ///   - pairAgainFailed: Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
-  ///   - shortcut: The shortcut that takes control and gives it back.
+  ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
+  ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
   /// - Returns: What the window draws around and over the picture.
-  static func chrome(
+  package static func chrome(
     macs: VisitMacs,
     phase: ViewerPhase,
     mode: ViewerMode,
@@ -33,7 +34,8 @@ enum ViewerPresenter {
     stillWaiting: Bool,
     passingNote: String?,
     pairAgainFailed: String?,
-    shortcut: ControlShortcut
+    keys: String,
+    keysCapped: String
   ) -> ViewerChromeState {
     let name = macs.name
     var state = ViewerChromeState(
@@ -65,7 +67,7 @@ enum ViewerPresenter {
       note: nil,
       controlNote: ControlNote(
         lead: ViewerWords.controlNote(name),
-        keys: shortcut.capped,
+        keys: keysCapped,
         tail: ViewerWords.givesBack
       ),
       statsLines: []
@@ -84,12 +86,15 @@ enum ViewerPresenter {
       state.trailing = ViewerWords.cancel
       // Pairing names the other Mac as it names itself, as its own screen does.
       state.message =
-        matched ? allowThere(macs.ownName, device: figures.other, code: code) : compare(macs.ownName, code: code)
+        matched
+        ? allowThere(macs.ownName, device: figures.other, code: code)
+        : compare(macs.ownName, code: code, here: macs.here)
     case .connected(let watching):
       picture(
         &state,
         watching,
         name: name,
+        here: macs.here,
         macs: figures,
         mode: mode,
         passingNote: passingNote,
@@ -116,6 +121,7 @@ enum ViewerPresenter {
         &state,
         watching,
         name: name,
+        here: macs.here,
         macs: figures,
         mode: .watching,
         passingNote: nil,
@@ -130,6 +136,7 @@ enum ViewerPresenter {
         ending,
         name: name,
         thisMac: macs.thisMac,
+        here: macs.here,
         macs: figures,
         pairAgainFailed: pairAgainFailed,
         &state
@@ -138,8 +145,8 @@ enum ViewerPresenter {
     }
     // The shortcut is named only while it does something; greyed out, Control says why, as the note does.
     if state.canControl {
-      state.watchHelp = ViewerWords.modeHelp(state.watch, keys: shortcut.shown)
-      state.controlHelp = ViewerWords.modeHelp(state.control, keys: shortcut.shown)
+      state.watchHelp = ViewerWords.modeHelp(state.watch, keys: keys)
+      state.controlHelp = ViewerWords.modeHelp(state.control, keys: keys)
     } else if let note = state.note {
       state.controlHelp = note
     }
@@ -175,7 +182,7 @@ enum ViewerPresenter {
   /// - Parameters:
   ///   - state: The chrome.
   ///   - isFullScreen: Whether the window is in full screen.
-  static func labelFullScreenButton(_ state: inout ViewerChromeState, isFullScreen: Bool) {
+  package static func labelFullScreenButton(_ state: inout ViewerChromeState, isFullScreen: Bool) {
     state.fullScreen = isFullScreen ? ViewerWords.exitFullScreen : ViewerWords.fullScreen
     state.fullScreenSymbol = isFullScreen ? leaveSymbol : enterSymbol
   }
@@ -191,7 +198,7 @@ enum ViewerPresenter {
   ///   - phase: Where the visit has got to.
   ///   - paused: The picture a reconnect paused, while one is under way.
   /// - Returns: The phase the window shows.
-  static func shown(_ phase: ViewerPhase, paused: Watching?) -> ViewerPhase {
+  package static func shown(_ phase: ViewerPhase, paused: Watching?) -> ViewerPhase {
     guard case .connected(let watching) = phase, let paused, !watching.pictureShown, watching.pictureProblem == nil,
       !watching.cantDecode
     else {
@@ -204,6 +211,7 @@ enum ViewerPresenter {
     _ ending: ViewerEnding,
     name: String,
     thisMac: String,
+    here: Here,
     macs: (other: String, here: String),
     pairAgainFailed: String?,
     _ state: inout ViewerChromeState
@@ -234,7 +242,7 @@ enum ViewerPresenter {
       return ViewerMessage(
         device: macs.other,
         badge: grey(ViewerFigure.notAllowed),
-        title: ViewerWords.notAllowed(name),
+        title: ViewerWords.notAllowed(name, here: here),
         body: ViewerWords.notAllowedBody(name),
         secondary: close,
         action: next(ViewerWords.askAgain, .again)
@@ -245,7 +253,7 @@ enum ViewerPresenter {
         device: macs.other,
         badge: grey(ViewerFigure.unpaired),
         title: ViewerWords.lostPairing(name),
-        body: ViewerWords.lostPairingBody(name, thisMac),
+        body: ViewerWords.lostPairingBody(name, thisMac, here: here),
         secondary: close,
         action: next(ViewerWords.tryAgain, .again),
         help: ViewerWords.onMac(name),
@@ -270,9 +278,10 @@ enum ViewerPresenter {
         device: macs.here,
         badge: grey(ViewerFigure.download),
         title: ViewerWords.newerThere(name),
-        body: ViewerWords.newerThereBody(name),
+        body: ViewerWords.newerThereBody(name, here: here),
         secondary: close,
-        action: next(ViewerWords.downloadUpdate, .download)
+        // Until Echo is listed in the App Store, an iPad has nowhere to download it from.
+        action: here == .mac ? next(ViewerWords.downloadUpdate, .download) : nil
       )
     case .otherVersion(newer: false):
       state.status = ViewerWords.otherVersionState
@@ -280,7 +289,7 @@ enum ViewerPresenter {
         device: macs.other,
         badge: grey(ViewerFigure.download),
         title: ViewerWords.olderThere(name),
-        body: ViewerWords.olderThereBody(name),
+        body: ViewerWords.olderThereBody(name, here: here),
         secondary: close,
         action: next(ViewerWords.tryAgain, .again)
       )
@@ -290,7 +299,7 @@ enum ViewerPresenter {
       return ViewerMessage(
         device: macs.here,
         badge: grey(ViewerFigure.failed),
-        title: ViewerWords.cantDrawTitle,
+        title: ViewerWords.cantDrawTitle(here),
         body: ViewerWords.cantDraw(name),
         action: next(ViewerWords.close, .close)
       )
@@ -300,7 +309,7 @@ enum ViewerPresenter {
         device: macs.other,
         badge: grey(ViewerFigure.differ),
         title: ViewerWords.nothingShared,
-        body: ViewerWords.codesDifferBody(name),
+        body: ViewerWords.codesDifferBody(name, here: here),
         secondary: ViewerAction(title: ViewerWords.tryAgain, event: .again),
         action: next(ViewerWords.close, .close)
       )
@@ -311,6 +320,7 @@ enum ViewerPresenter {
     _ state: inout ViewerChromeState,
     _ watching: Watching,
     name: String,
+    here: Here,
     macs: (other: String, here: String),
     mode: ViewerMode,
     passingNote: String?,
@@ -366,10 +376,10 @@ enum ViewerPresenter {
       state.message = ViewerMessage(
         device: macs.here,
         badge: grey(ViewerFigure.failed),
-        title: ViewerWords.cantDecode(name),
+        title: ViewerWords.cantDecode(name, here: here),
         body: ViewerWords.cantDecodeBody,
         action: next(ViewerWords.tryAgain, .retryPicture),
-        help: ViewerWords.cantDecodeHelp
+        help: ViewerWords.cantDecodeHelp(here)
       )
       return
     }
@@ -413,11 +423,11 @@ enum ViewerPresenter {
     )
   }
 
-  private static func compare(_ name: String, code: PairingCode) -> ViewerMessage {
+  private static func compare(_ name: String, code: PairingCode, here: Here) -> ViewerMessage {
     ViewerMessage(
       title: ViewerWords.checkCode(name),
-      body: ViewerWords.checkCodeBody(name),
-      codeLabel: ViewerWords.thisMacShows,
+      body: ViewerWords.checkCodeBody(name, here: here),
+      codeLabel: ViewerWords.thisDeviceShows(here),
       code: code.grouped,
       secondary: ViewerAction(title: ViewerWords.theyDontMatch, event: .codesDiffer),
       action: next(ViewerWords.codesMatch, .codesMatch)

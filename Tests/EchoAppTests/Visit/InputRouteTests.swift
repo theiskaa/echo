@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -24,7 +25,8 @@ struct InputRouteTests {
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
-      shortcut: .standard
+      keys: ControlShortcut.standard.shown,
+      keysCapped: ControlShortcut.standard.capped
     )
   }
 

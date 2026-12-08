@@ -6,14 +6,14 @@ import Synchronization
 /// took over from, never draws there afterwards. Only sending a picture to the screen holds a gate, never waiting for a
 /// drawable, so shutting one never stalls on a layer that holds its drawables back; a picture ready after it shut is
 /// dropped.
-final class PictureGate: Sendable {
+package final class PictureGate: Sendable {
   private let open = Mutex(true)
   private let outer: PictureGate?
 
   /// A gate, open until shut, and only while `outer` is open too when there is one.
   ///
   /// - Parameter outer: The gate this one opens within, as a session's within its visit's.
-  init(within outer: PictureGate? = nil) {
+  package init(within outer: PictureGate? = nil) {
     self.outer = outer
   }
 
@@ -21,7 +21,7 @@ final class PictureGate: Sendable {
   ///
   /// - Parameter renderer: What draws the pictures.
   /// - Returns: The gated sink.
-  func sink(_ renderer: PictureRenderer) -> PictureSink {
+  package func sink(_ renderer: PictureRenderer) -> PictureSink {
     renderer.sink { [self] present in passes(present) }
   }
 
@@ -29,7 +29,7 @@ final class PictureGate: Sendable {
   ///
   /// - Parameter present: The step that sends it.
   /// - Returns: Whether it went.
-  nonisolated func passes(_ present: () -> Void) -> Bool {
+  package nonisolated func passes(_ present: () -> Void) -> Bool {
     open.withLock { isOpen in
       guard isOpen else {
         return false
@@ -43,7 +43,7 @@ final class PictureGate: Sendable {
   }
 
   /// Shuts the gate: nothing more reaches the screen through it.
-  func shut() {
+  package func shut() {
     open.withLock { $0 = false }
   }
 }

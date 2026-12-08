@@ -1,11 +1,11 @@
-import EchoFront
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewerPresenterTests {
@@ -40,10 +40,14 @@ struct ViewerPresenterTests {
     still: Bool = false,
     note: String? = nil,
     pairAgainFailed: String? = nil,
-    shortcut: ControlShortcut = .standard
+    keys: String = "⌘Esc",
+    keysCapped: String = "⌘ Esc",
+    here: Here = .mac
   ) -> ViewerChromeState {
-    ViewerPresenter.chrome(
-      macs: .plain("work", thisMac: "home iMac"),
+    var macs = VisitMacs.plain("work", thisMac: "home iMac")
+    macs.here = here
+    return ViewerPresenter.chrome(
+      macs: macs,
       phase: phase,
       mode: mode,
       scale: .fit,
@@ -53,7 +57,8 @@ struct ViewerPresenterTests {
       stillWaiting: still,
       passingNote: note,
       pairAgainFailed: pairAgainFailed,
-      shortcut: shortcut
+      keys: keys,
+      keysCapped: keysCapped
     )
   }
 
@@ -93,7 +98,7 @@ struct ViewerPresenterTests {
     let message = state.message
     #expect(message?.device == nil)
     #expect(message?.code == "599 397")
-    #expect(message?.codeLabel == ViewerWords.thisMacShows)
+    #expect(message?.codeLabel == ViewerWords.thisDeviceShows(.mac))
     #expect(message?.secondary == ViewerAction(title: ViewerWords.theyDontMatch, event: .codesDiffer))
     #expect(message?.action == ViewerAction(title: ViewerWords.codesMatch, event: .codesMatch, isDefault: true))
     #expect(state.dot == .waiting)
@@ -115,7 +120,8 @@ struct ViewerPresenterTests {
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
-      shortcut: .standard
+      keys: "⌘Esc",
+      keysCapped: "⌘ Esc"
     )
     #expect(state.name == "Desk")
     #expect(state.message?.title == ViewerWords.checkCode("work"))
@@ -179,7 +185,7 @@ struct ViewerPresenterTests {
   func notAllowed() {
     let state = chrome(.ended(.notApproved))
     #expect(state.status == ViewerWords.notAllowedState)
-    #expect(state.message?.title == ViewerWords.notAllowed("work"))
+    #expect(state.message?.title == ViewerWords.notAllowed("work", here: .mac))
     #expect(state.message?.action == ViewerAction(title: ViewerWords.askAgain, event: .again, isDefault: true))
     #expect(state.message?.secondary?.event == .close)
   }
@@ -187,7 +193,7 @@ struct ViewerPresenterTests {
   @Test("a lost pairing names this Mac to forget there, with the path as a help line")
   func lostPairing() {
     let message = chrome(.ended(.lostPairing)).message
-    #expect(message?.body == ViewerWords.lostPairingBody("work", "home iMac"))
+    #expect(message?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .mac))
     #expect(message?.help == ViewerWords.onMac("work"))
     #expect(message?.helpPath == ViewerWords.forgetPath("home iMac"))
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
@@ -222,10 +228,43 @@ struct ViewerPresenterTests {
     #expect(older.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
+  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers no download")
+  func onAnIPad() {
+    let code = chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
+    #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
+    #expect(code?.body == ViewerWords.checkCodeBody("work", here: .iPad))
+    #expect(chrome(.ended(.notApproved), here: .iPad).message?.title == ViewerWords.notAllowed("work", here: .iPad))
+    let lost = chrome(.ended(.lostPairing), here: .iPad).message
+    #expect(lost?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .iPad))
+    let newer = chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
+    #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
+    #expect(newer?.action == nil)
+    let older = chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
+    #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
+    #expect(chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))
+    #expect(chrome(.ended(.codesDiffer), here: .iPad).message?.body == ViewerWords.codesDifferBody("work", here: .iPad))
+    var failed = watching()
+    failed.couldntDecode()
+    let undecoded = chrome(.connected(failed), here: .iPad).message
+    #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .iPad))
+    #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.iPad))
+    let differs = { (words: (Here) -> String) in words(.mac) != words(.iPad) }
+    #expect(differs(ViewerWords.thisDeviceShows))
+    #expect(differs { ViewerWords.checkCodeBody("work", here: $0) })
+    #expect(differs { ViewerWords.notAllowed("work", here: $0) })
+    #expect(differs { ViewerWords.lostPairingBody("work", "home iMac", here: $0) })
+    #expect(differs { ViewerWords.newerThereBody("work", here: $0) })
+    #expect(differs { ViewerWords.olderThereBody("work", here: $0) })
+    #expect(differs(ViewerWords.cantDrawTitle))
+    #expect(differs { ViewerWords.codesDifferBody("work", here: $0) })
+    #expect(differs { ViewerWords.cantDecode("work", here: $0) })
+    #expect(differs(ViewerWords.cantDecodeHelp))
+  }
+
   @Test("a Mac this one can't draw offers Close only")
   func cantDraw() {
     let message = chrome(.ended(.cantDraw)).message
-    #expect(message?.title == ViewerWords.cantDrawTitle)
+    #expect(message?.title == ViewerWords.cantDrawTitle(.mac))
     #expect(message?.device == here)
     #expect(message?.secondary == nil)
     #expect(message?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
@@ -277,8 +316,7 @@ struct ViewerPresenterTests {
 
   @Test("Watch, Control and the control note name the shortcut chosen, Watch and Control only while it switches")
   func modeHelp() {
-    let shortcut = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
-    let controllable = chrome(.connected(watching(.controlBack)), shortcut: shortcut)
+    let controllable = chrome(.connected(watching(.controlBack)), keys: "⌃⌥C", keysCapped: "⌃⌥ C")
     #expect(controllable.watchHelp == ViewerWords.modeHelp(ViewerWords.watch, keys: "⌃⌥C"))
     #expect(controllable.controlHelp == ViewerWords.modeHelp(ViewerWords.control, keys: "⌃⌥C"))
     #expect(controllable.controlNote.keys == "⌃⌥ C")
@@ -353,10 +391,10 @@ struct ViewerPresenterTests {
     var failed = watching()
     failed.couldntDecode()
     let undecoded = chrome(.connected(failed)).message
-    #expect(undecoded?.title == ViewerWords.cantDecode("work"))
+    #expect(undecoded?.title == ViewerWords.cantDecode("work", here: .mac))
     #expect(undecoded?.device == here)
     #expect(undecoded?.action?.event == .retryPicture)
-    #expect(undecoded?.help == ViewerWords.cantDecodeHelp)
+    #expect(undecoded?.help == ViewerWords.cantDecodeHelp(.mac))
   }
 
   @Test("asking for the picture again shows it coming, at once")

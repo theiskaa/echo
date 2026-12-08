@@ -821,7 +821,13 @@ final class ViewerController {
 
   // The visit's two Macs as the person named them, the other by what stays the same wherever a look finds it.
   private var macs: VisitMacs {
-    VisitMacs(own: visit?.name ?? "", id: visit?.choiceID ?? "", thisMac: thisMac.name, looks: preferences.looks)
+    VisitMacs(
+      own: visit?.name ?? "",
+      id: visit?.choiceID ?? "",
+      thisMac: thisMac.name,
+      looks: preferences.looks,
+      here: .mac
+    )
   }
 
   private func shown(_ macs: VisitMacs) -> ViewerChromeState {
@@ -836,7 +842,8 @@ final class ViewerController {
       stillWaiting: state.stillWaiting,
       passingNote: state.passingNote,
       pairAgainFailed: state.pairAgainFailed,
-      shortcut: preferences.controlShortcut
+      keys: preferences.controlShortcut.shown,
+      keysCapped: preferences.controlShortcut.capped
     )
   }
 }

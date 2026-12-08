@@ -2,7 +2,7 @@ import EchoLink
 import EchoViewer
 
 /// Where a visit to another Mac has got to, as the main window shows it.
-enum ViewerPhase: Equatable {
+package enum ViewerPhase: Equatable {
   /// Reaching it.
   case connecting
   /// Both people compare this code; `matched` once the person here said it matches.

@@ -1,5 +1,5 @@
 /// Why the picture's viewport waits: each is held and let go on its own, so one ending never lets go of another.
-enum ViewportHold: Hashable {
+package enum ViewportHold: Hashable {
   /// The person is resizing the window.
   case resizing
   /// The window is entering or leaving full screen.

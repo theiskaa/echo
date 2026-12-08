@@ -187,29 +187,11 @@ enum MainPresenter {
     }
   }
 
-  // A visit on the card: connecting with its rings, a message, or the picture with its controls in the header, and
-  // Disconnect there once the Mac let this one in; its full-screen button leaves full screen in it. For its first
-  // moments, before connecting shows, the Mac's page stays: nil.
+  // A visit on the card, its full-screen button leaving full screen in it.
   private static func visitPage(_ visit: VisitShown, isFullScreen: Bool) -> (HeaderState, StageState)? {
-    var chrome = visit.chrome
-    ViewerPresenter.labelFullScreenButton(&chrome, isFullScreen: isFullScreen)
-    let stage: StageState
-    if let message = chrome.message {
-      stage = message.isBusy ? .connecting(message) : .message(message)
-    } else if chrome.hasPicture {
-      stage = .picture
-    } else {
-      return nil
-    }
-    let header = HeaderState(
-      name: chrome.name,
-      status: chrome.status,
-      dot: chrome.dot,
-      controls: chrome.hasPicture && chrome.message == nil ? chrome : nil,
-      leave: chrome.trailing,
-      pulse: visit.pulse
-    )
-    return (header, stage)
+    var visit = visit
+    ViewerPresenter.labelFullScreenButton(&visit.chrome, isFullScreen: isFullScreen)
+    return visit.page
   }
 
   /// The row chosen: the person's choice while it is still listed, wherever a look found it, else the first Mac,

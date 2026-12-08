@@ -1,4 +1,3 @@
-import EchoFront
 import EchoLink
 
 extension VisitShown {
@@ -7,7 +6,7 @@ extension VisitShown {
   ///
   /// - Parameter mac: A Mac listed.
   /// - Returns: Whether it is the one visited.
-  func visits(_ mac: ListedMac) -> Bool {
+  package func visits(_ mac: ListedMac) -> Bool {
     mac.choiceID == choiceID || mac.id == address
   }
 }

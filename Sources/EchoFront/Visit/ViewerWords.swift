@@ -1,7 +1,7 @@
 import Foundation
 
 /// A visit's words.
-enum ViewerWords {
+package enum ViewerWords {
   static let watch = String(localized: "Watch", comment: "Viewer: watch only")
   static let control = String(localized: "Control", comment: "Viewer: control the other Mac")
   static let stats = String(localized: "Stats", comment: "Viewer: shows the stats")
@@ -87,15 +87,6 @@ enum ViewerWords {
     localized: "What arrived couldn't be shown here.",
     comment: "Viewer: the picture doesn't decode on this Mac"
   )
-  static let cantDecodeHelp = String(
-    localized: "If it keeps failing, restart this Mac.",
-    comment: "Viewer: help line when the picture doesn't decode on this Mac"
-  )
-  static let cantDrawTitle = String(
-    localized: "This Mac can't draw other screens",
-    comment: "Viewer: this Mac's graphics can't draw the picture"
-  )
-  static let thisMacShows = String(localized: "This Mac shows", comment: "Viewer: over the code this Mac shows")
   static let nothingShared = String(
     localized: "Nothing was shared",
     comment: "Viewer: the person here said the codes differ"
@@ -155,8 +146,11 @@ enum ViewerWords {
     )
   }
 
-  static func notAllowed(_ name: String) -> String {
-    String(localized: "\(name) didn't allow this Mac", comment: "Viewer: the other Mac said no")
+  static func notAllowed(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac: String(localized: "\(name) didn't allow this Mac", comment: "Viewer: the other Mac said no")
+    case .iPad: String(localized: "\(name) didn't allow this iPad", comment: "Viewer on an iPad: the Mac said no")
+    }
   }
 
   static func notAllowedBody(_ name: String) -> String {
@@ -170,11 +164,19 @@ enum ViewerWords {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }
 
-  static func lostPairingBody(_ name: String, _ thisMac: String) -> String {
-    String(
-      localized: "This Mac lost its pairing. On \(name), forget \(thisMac), then try again.",
-      comment: "Viewer: under the lost-pairing title; the second name is this Mac's"
-    )
+  static func lostPairingBody(_ name: String, _ thisMac: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "This Mac lost its pairing. On \(name), forget \(thisMac), then try again.",
+        comment: "Viewer: under the lost-pairing title; the second name is this Mac's"
+      )
+    case .iPad:
+      String(
+        localized: "This iPad lost its pairing. On \(name), forget \(thisMac), then try again.",
+        comment: "Viewer on an iPad: under the lost-pairing title; the second name is this iPad's"
+      )
+    }
   }
 
   static func onMac(_ name: String) -> String {
@@ -196,22 +198,38 @@ enum ViewerWords {
     String(localized: "Update Echo to open \(name)", comment: "Viewer: the other Mac's Echo is newer")
   }
 
-  static func newerThereBody(_ name: String) -> String {
-    String(
-      localized: "\(name) has a newer Echo than this Mac. Download the update, then try again.",
-      comment: "Viewer: under the newer-version title"
-    )
+  static func newerThereBody(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "\(name) has a newer Echo than this Mac. Download the update, then try again.",
+        comment: "Viewer: under the newer-version title"
+      )
+    case .iPad:
+      String(
+        localized: "\(name) has a newer Echo than this iPad. Update Echo, then try again.",
+        comment: "Viewer on an iPad: under the newer-version title"
+      )
+    }
   }
 
   static func olderThere(_ name: String) -> String {
     String(localized: "\(name) needs a newer Echo", comment: "Viewer: the other Mac's Echo is older")
   }
 
-  static func olderThereBody(_ name: String) -> String {
-    String(
-      localized: "\(name) has an older Echo than this Mac. Update it there, then try again.",
-      comment: "Viewer: under the older-version title"
-    )
+  static func olderThereBody(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "\(name) has an older Echo than this Mac. Update it there, then try again.",
+        comment: "Viewer: under the older-version title"
+      )
+    case .iPad:
+      String(
+        localized: "\(name) has an older Echo than this iPad. Update it there, then try again.",
+        comment: "Viewer on an iPad: under the older-version title"
+      )
+    }
   }
 
   static func noPicture(_ name: String) -> String {
@@ -254,8 +272,46 @@ enum ViewerWords {
     )
   }
 
-  static func cantDecode(_ name: String) -> String {
-    String(localized: "This Mac can't show \(name)'s picture", comment: "Viewer: the picture doesn't decode here")
+  static func cantDecode(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(localized: "This Mac can't show \(name)'s picture", comment: "Viewer: the picture doesn't decode here")
+    case .iPad:
+      String(
+        localized: "This iPad can't show \(name)'s picture",
+        comment: "Viewer on an iPad: the picture doesn't decode here"
+      )
+    }
+  }
+
+  static func cantDecodeHelp(_ here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "If it keeps failing, restart this Mac.",
+        comment: "Viewer: help line when the picture doesn't decode on this Mac"
+      )
+    case .iPad:
+      String(
+        localized: "If it keeps failing, restart this iPad.",
+        comment: "Viewer on an iPad: help line when the picture doesn't decode on this iPad"
+      )
+    }
+  }
+
+  static func cantDrawTitle(_ here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "This Mac can't draw other screens",
+        comment: "Viewer: this Mac's graphics can't draw the picture"
+      )
+    case .iPad:
+      String(
+        localized: "This iPad can't draw other screens",
+        comment: "Viewer on an iPad: this iPad's graphics can't draw the picture"
+      )
+    }
   }
 
   static func cantDraw(_ name: String) -> String {
@@ -284,11 +340,26 @@ enum ViewerWords {
     String(localized: "Check the code on \(name)", comment: "Viewer: pairing, compare the code on both Macs")
   }
 
-  static func checkCodeBody(_ name: String) -> String {
-    String(
-      localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
-      comment: "Viewer: under Check the code"
-    )
+  static func checkCodeBody(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
+        comment: "Viewer: under Check the code"
+      )
+    case .iPad:
+      String(
+        localized: "If \(name) shows the same code, tap They Match, then click Allow on \(name).",
+        comment: "Viewer on an iPad: under Check the code"
+      )
+    }
+  }
+
+  static func thisDeviceShows(_ here: Here) -> String {
+    switch here {
+    case .mac: String(localized: "This Mac shows", comment: "Viewer: over the code this Mac shows")
+    case .iPad: String(localized: "This iPad shows", comment: "Viewer on an iPad: over the code this iPad shows")
+    }
   }
 
   static func waitingTitle(_ name: String) -> String {
@@ -309,12 +380,21 @@ enum ViewerWords {
     String(localized: "Code \(code) matched", comment: "Viewer: the wait for Allow, with the code compared")
   }
 
-  static func codesDifferBody(_ name: String) -> String {
-    String(
-      localized:
-        "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be \(name).",
-      comment: "Viewer: under Nothing was shared"
-    )
+  static func codesDifferBody(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized:
+          "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be \(name).",
+        comment: "Viewer: under Nothing was shared"
+      )
+    case .iPad:
+      String(
+        localized:
+          "The codes didn't match, so this iPad didn't connect. If they differ again, the Mac at that address may not be \(name).",
+        comment: "Viewer on an iPad: under Nothing was shared"
+      )
+    }
   }
 
   static func stillTrying(_ name: String) -> String {
@@ -347,18 +427,18 @@ enum ViewerWords {
     String(localized: "Your keys and clicks go to \(name)", comment: "Viewer: control note, before the key")
   }
 
-  static func needsAccessibility(_ name: String) -> String {
+  package static func needsAccessibility(_ name: String) -> String {
     String(
       localized: "To control \(name), turn on Accessibility for Echo there.",
       comment: "Viewer: the other Mac lacks Accessibility"
     )
   }
 
-  static func watchOnly(_ name: String) -> String {
+  package static func watchOnly(_ name: String) -> String {
     String(localized: "\(name) lets you watch, not control.", comment: "Viewer: the other Mac allowed watching only")
   }
 
-  static func clipboardNotAllowed(_ name: String) -> String {
+  package static func clipboardNotAllowed(_ name: String) -> String {
     String(
       localized: "To copy from \(name), set Echo to Allow in Paste from Other Apps there.",
       comment: "Viewer: macOS there would ask before Echo reads the clipboard"

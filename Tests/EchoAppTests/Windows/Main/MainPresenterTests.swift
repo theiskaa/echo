@@ -1,4 +1,3 @@
-import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
@@ -8,6 +7,7 @@ import Foundation
 import Testing
 
 @testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct MainPresenterTests {
@@ -92,7 +92,8 @@ struct MainPresenterTests {
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
-      shortcut: .standard
+      keys: ControlShortcut.standard.shown,
+      keysCapped: ControlShortcut.standard.capped
     )
   }
 

@@ -1,5 +1,6 @@
 import EchoHost
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import Foundation
 import Testing

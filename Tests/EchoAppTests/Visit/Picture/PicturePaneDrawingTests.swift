@@ -1,5 +1,6 @@
 import AppKit
 import CoreVideo
+import EchoFront
 import EchoHost
 import EchoTestSupport
 import EchoViewer

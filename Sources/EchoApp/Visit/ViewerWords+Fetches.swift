@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// The viewer's words for files or a picture copied on the other Mac and brought here. `name` is the other Mac's name,

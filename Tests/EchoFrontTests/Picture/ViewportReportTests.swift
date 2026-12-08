@@ -1,7 +1,7 @@
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewportReportTests {

@@ -1,9 +1,10 @@
+import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewerWaitTests {

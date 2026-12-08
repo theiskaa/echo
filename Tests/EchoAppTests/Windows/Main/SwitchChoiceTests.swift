@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 import Testing
 
@@ -21,7 +22,8 @@ struct SwitchChoiceTests {
         stillWaiting: false,
         passingNote: nil,
         pairAgainFailed: nil,
-        shortcut: .standard
+        keys: ControlShortcut.standard.shown,
+        keysCapped: ControlShortcut.standard.capped
       ),
       letIn: letIn,
       ended: ended,
