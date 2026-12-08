@@ -2,7 +2,7 @@
 /// version. Nothing after them is read unless the versions match.
 public enum WireVersion {
   /// This build's version of the wire.
-  public static let current: UInt16 = 3
+  public static let current: UInt16 = 4
 
   static let magic: [UInt8] = Array("ECHO".utf8)
 

@@ -32,4 +32,12 @@ public enum ControlMessage: Sendable, Equatable {
   case filesOffered(FilesOffered)
   /// The files a drag there carries, offered as the pointer left the picture with its press.
   case dragOffered(DragOffered)
+  /// The shared Mac's ways into the tailnet, once a session.
+  case routes(Routes)
+  /// The most new pictures a second the viewer asks for.
+  case frameCap(FrameCap)
+  /// The shape of the shared Mac's pointer, for a viewer that may control it.
+  case pointerShape(PointerShape)
+  /// Where the shared Mac's focus is, for a viewer showing a part of its display.
+  case focus(Focus)
 }

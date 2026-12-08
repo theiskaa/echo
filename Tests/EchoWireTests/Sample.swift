@@ -33,7 +33,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
         ])
       )
     },
-    Sample("control-viewport") { ControlMessage.viewport(Viewport(display: 1, width: 3024, height: 1964)) },
+    Sample("control-viewport") {
+      let middle = try #require(Region(x: 16384, y: 16384, width: 32768, height: 32768))
+      return ControlMessage.viewport(Viewport(display: 1, width: 1179, height: 2556, region: middle))
+    },
     Sample("control-stream-started") {
       ControlMessage.streamStarted(StreamStarted(generation: 7, display: 1, width: 3024, height: 1964))
     },
@@ -48,6 +51,21 @@ struct Sample: Sendable, CustomTestStringConvertible {
       let file = try #require(DragItem(.file, named: "report.pdf"))
       let folder = try #require(DragItem(.folder, named: "Photos"))
       return ControlMessage.dragOffered(try #require(DragOffered(id: 8, items: [file, folder])))
+    },
+    Sample("control-pointer-shape") { ControlMessage.pointerShape(.iBeam) },
+    Sample("control-routes") {
+      let name = try #require(Route(.name, bytes: Array("studio.tail1234.ts.net".utf8)))
+      let ipv4 = try #require(Route(.ipv4, bytes: [100, 101, 102, 103]))
+      let ipv6 = try #require(
+        Route(.ipv6, bytes: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0] + Array(repeating: 0, count: 8) + [0x12, 0x34])
+      )
+      return ControlMessage.routes(Routes(firstOf: [name, ipv4, ipv6]))
+    },
+    Sample("control-frame-cap") { ControlMessage.frameCap(.thirty) },
+    Sample("control-focus") {
+      let window = try #require(Region(x: 4096, y: 8192, width: 32768, height: 32768))
+      let caret = try #require(Region(x: 16384, y: 20000, width: 64, height: 512))
+      return ControlMessage.focus(Focus(window: window, caret: caret))
     },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
@@ -88,6 +106,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("input-let-go") { InputMessage.letGo(LetGo()) },
     Sample("input-dragged-out") { InputMessage.draggedOut(DraggedOut()) },
+    Sample("input-text") {
+      InputMessage.text(try #require(TypedText("héllo 👋")))
+        .stamped(7_000_000_005)
+    },
     Sample("control-clipboard") { ControlMessage.clipboard(try #require(ClipboardText("hi é\n"))) },
     Sample("input-clipboard") { InputMessage.clipboard(try #require(ClipboardText("hi é\n"))) },
     Sample("file-offer") {

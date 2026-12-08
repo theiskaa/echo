@@ -29,6 +29,10 @@ extension ControlMessage: LaneMessage {
     case ClipboardText.kind: .clipboard(try Framing.decode(ClipboardText.self, from: body))
     case FilesOffered.kind: .filesOffered(try Framing.decode(FilesOffered.self, from: body))
     case DragOffered.kind: .dragOffered(try Framing.decode(DragOffered.self, from: body))
+    case Routes.kind: .routes(try Framing.decode(Routes.self, from: body))
+    case FrameCap.kind: .frameCap(try Framing.decode(FrameCap.self, from: body))
+    case PointerShape.kind: .pointerShape(try Framing.decode(PointerShape.self, from: body))
+    case Focus.kind: .focus(try Framing.decode(Focus.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -52,14 +56,19 @@ extension ControlMessage: LaneMessage {
     case .clipboard(let message): Framing.encode(message)
     case .filesOffered(let message): Framing.encode(message)
     case .dragOffered(let message): Framing.encode(message)
+    case .routes(let message): Framing.encode(message)
+    case .frameCap(let message): Framing.encode(message)
+    case .pointerShape(let message): Framing.encode(message)
+    case .focus(let message): Framing.encode(message)
     }
   }
 
   /// Which Mac may send it.
   public var sender: Sender {
     switch self {
-    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest: .viewer
-    case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered:
+    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap: .viewer
+    case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
+      .routes, .pointerShape, .focus:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

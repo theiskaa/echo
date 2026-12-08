@@ -553,8 +553,10 @@ public actor ViewerSession {
         if let fetching {
           dragged(drag, fetching)
         }
+      case .routes, .pointerShape, .focus:
+        break
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
-      case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest:
+      case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap:
         break
       }
       publish()

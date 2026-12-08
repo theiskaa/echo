@@ -41,13 +41,15 @@ struct InputMessageTests {
     #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == .scroll(scroll))
   }
 
-  @Test("keys, moves, clicks and scrolls carry the time they were stamped with; other messages carry none")
+  @Test("keys, moves, clicks, scrolls and typed text carry the time they were stamped with; other messages carry none")
   func stamped() throws {
     let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
     let scroll = InputMessage.scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none))
+    let text = InputMessage.text(try #require(TypedText("a")))
     let letGo = InputMessage.letGo(LetGo())
     #expect(key.stamped(42).sent == 42)
     #expect(scroll.stamped(42).sent == 42)
+    #expect(text.stamped(42).sent == 42)
     #expect(letGo.stamped(42) == letGo)
     #expect(letGo.sent == nil)
   }
@@ -62,5 +64,27 @@ struct InputMessageTests {
     #expect(!InputMessage.scroll(Scroll(dx: 0, dy: 1, lines: false, phase: .changed, momentum: .none)).releases)
     #expect(!InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: []))).releases)
     #expect(!InputMessage.pointer(try #require(Pointer(x: 0, y: 0, buttons: .left))).releases)
+    #expect(!InputMessage.text(try #require(TypedText("a"))).releases)
+  }
+
+  @Test("typed text holds 1 to 4,096 bytes and no control, made or read; joiners and direction marks are kept")
+  func typedText() {
+    #expect(TypedText("👨‍👩‍👧 \u{200F}שלום") != nil)
+    #expect(TypedText(String(repeating: "a", count: TypedText.longest)) != nil)
+    for text in ["", "a\nb", "a\tb", "\u{7F}", "\u{85}", String(repeating: "a", count: TypedText.longest + 1)] {
+      #expect(TypedText(text) == nil)
+    }
+    // Read: no bytes, a line feed, bytes that aren't UTF-8, then a length over 4,096.
+    let refused: [(Data, WireError)] = [
+      (timed([0, 0]), .unknownValue),
+      (timed([1, 0, 0x0A]), .notText),
+      (timed([1, 0, 0xFF]), .notText),
+      (timed([0x01, 0x10]), .tooLong(TypedText.longest + 1)),
+    ]
+    for (body, error) in refused {
+      #expect(throws: error) {
+        try InputMessage.decode(kind: 8, body: body)
+      }
+    }
   }
 }

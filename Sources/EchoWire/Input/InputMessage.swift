@@ -16,4 +16,6 @@ public enum InputMessage: Sendable, Equatable {
   case draggedOut(DraggedOut)
   /// Text copied on the viewer, sent just before the ⌘V that pastes it.
   case clipboard(ClipboardText)
+  /// Text typed as text, not as keys.
+  case text(TypedText)
 }

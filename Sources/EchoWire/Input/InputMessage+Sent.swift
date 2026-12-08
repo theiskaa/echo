@@ -1,11 +1,13 @@
 extension InputMessage {
-  /// When the viewer sent a key, pointer move, click or scroll; nil for the messages that carry no such time.
+  /// When the viewer sent a key, pointer move, click, scroll or typed text; nil for the messages that carry no such
+  /// time.
   public var sent: UInt64? {
     switch self {
     case .key(let key): key.sent
     case .pointer(let pointer): pointer.sent
     case .click(let click): click.sent
     case .scroll(let scroll): scroll.sent
+    case .text(let text): text.sent
     case .frameAck, .letGo, .draggedOut, .clipboard: nil
     }
   }
@@ -28,6 +30,9 @@ extension InputMessage {
     case .scroll(var scroll):
       scroll.sent = now
       return .scroll(scroll)
+    case .text(var text):
+      text.sent = now
+      return .text(text)
     case .frameAck, .letGo, .draggedOut, .clipboard:
       return self
     }
@@ -41,7 +46,7 @@ extension InputMessage {
     case .click(let click): !click.down
     case .scroll(let scroll):
       scroll.phase == .ended || scroll.phase == .cancelled || scroll.momentum == .ended
-    case .frameAck, .pointer, .letGo, .draggedOut, .clipboard: false
+    case .frameAck, .pointer, .letGo, .draggedOut, .clipboard, .text: false
     }
   }
 }

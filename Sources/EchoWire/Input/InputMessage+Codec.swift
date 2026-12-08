@@ -21,6 +21,7 @@ extension InputMessage: LaneMessage {
     case LetGo.kind: .letGo(try Framing.decode(LetGo.self, from: body))
     case DraggedOut.kind: .draggedOut(try Framing.decode(DraggedOut.self, from: body))
     case ClipboardText.kind: .clipboard(try Framing.decode(ClipboardText.self, from: body))
+    case TypedText.kind: .text(try Framing.decode(TypedText.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -36,6 +37,7 @@ extension InputMessage: LaneMessage {
     case .letGo(let message): Framing.encode(message)
     case .draggedOut(let message): Framing.encode(message)
     case .clipboard(let message): Framing.encode(message)
+    case .text(let message): Framing.encode(message)
     }
   }
 }
