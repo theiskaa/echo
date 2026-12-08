@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The page for adding a Mac on an iPad: where to get Echo for the Mac, that pairing happens near it, the Macs found
-/// on this network each with Pair, and Look Again.
+/// The page for adding a Mac on an iPad: where to get Echo for the Mac, that pairing happens near it, the field for
+/// this iPad's name until it first pairs, the Macs found on this network each with Pair, and Look Again.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
@@ -13,6 +13,8 @@ public struct AddMacPageState: Equatable, Sendable {
   public var link: URL?
   /// That pairing happens near the Mac, where someone clicks Allow.
   public var nearby: String
+  /// The field for this iPad's name, above the Macs found, until it first pairs; nil once it has.
+  public var naming: NameFieldState?
   /// The Macs found that this iPad isn't paired with, in the panel's words.
   public var macs: [PanelMac]
   /// "Pair", on each of them.
@@ -31,6 +33,7 @@ public struct AddMacPageState: Equatable, Sendable {
     share: String,
     link: URL?,
     nearby: String,
+    naming: NameFieldState?,
     macs: [PanelMac],
     pair: String,
     isLooking: Bool,
@@ -42,6 +45,7 @@ public struct AddMacPageState: Equatable, Sendable {
     self.share = share
     self.link = link
     self.nearby = nearby
+    self.naming = naming
     self.macs = macs
     self.pair = pair
     self.isLooking = isLooking

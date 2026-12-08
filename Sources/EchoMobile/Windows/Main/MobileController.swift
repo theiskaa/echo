@@ -1,16 +1,22 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import EchoViewer
 import Observation
 import SwiftUI
 
-/// The iPad's window: the look for the Macs, run each time the scene becomes active and on Look Again, and the row the
-/// person chose.
+/// The iPad's window: the look for the Macs, run each time the scene becomes active and on Look Again, the row the
+/// person chose, the visit, and Settings.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
   private var chosen: Chosen?
+  private var settingsOpen = false
+  // Why the last Forget failed, shown in Settings until it is closed.
+  private var forgetFailed: String?
 
+  /// The visit, while this iPad's key could be read.
+  @ObservationIgnored let visit: MobileVisit?
   @ObservationIgnored private let device: Result<MobileContainer, LinkError>
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
@@ -21,30 +27,61 @@ final class MobileController {
   ///   - device: This iPad's key and paired Macs, or why they couldn't be read.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
-  init(device: Result<MobileContainer, LinkError>, search: MacSearch, preferences: MobilePreferences) {
+  ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
+  init(
+    device: Result<MobileContainer, LinkError>,
+    search: MacSearch,
+    preferences: MobilePreferences,
+    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
+  ) {
     self.device = device
     self.search = search
     self.preferences = preferences
+    guard case .success(let container) = device else {
+      visit = nil
+      return
+    }
+    visit = MobileVisit(device: container, preferences: preferences, dial: dial) { [search, store = container.store] in
+      // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key.
+      Task { search.paired(await store.macs) }
+    }
   }
 
   /// What the window draws.
   var state: MobileMainState {
-    MobilePresenter.state(
+    let paired = search.directory.paired
+    return MobilePresenter.state(
       macs: search.directory.listed,
       facts: facts,
       looks: preferences.looks,
       chosen: chosen,
       looking: search.isLooking,
-      hasKey: (try? device.get()) != nil
+      hasKey: visit != nil,
+      visit: visit?.shown,
+      naming: paired.isEmpty ? preferences.name ?? "" : nil,
+      settings: settingsOpen
+        ? MobileSettingsPresenter.state(
+          name: preferences.name,
+          paired: paired,
+          looks: preferences.looks,
+          forgetFailed: forgetFailed
+        ) : nil
     )
   }
 
-  /// The scene's phase changed: a look runs as it becomes active, never in the background.
+  /// The scene's phase changed: a look runs as it becomes active, and the visit ends as it goes to the background,
+  /// where iOS would soon cut its link.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
-    if phase == .active {
+    visit?.enter(foreground: phase == .active)
+    switch phase {
+    case .active:
       lookForMacs()
+    case .background:
+      visit?.disconnect()
+    default:
+      break
     }
   }
 
@@ -60,8 +97,51 @@ final class MobileController {
         .map { .mac(choiceID: $0.choiceID) }
     case .main(.lookAgain):
       lookForMacs()
+    case .main(.open(let id)):
+      open(id)
+    case .main(.viewer(let event)):
+      visit?.send(event)
     case .main:
       break
+    case .openSettings:
+      settingsOpen = true
+    case .closeSettings:
+      settingsOpen = false
+      forgetFailed = nil
+    case .name(let text):
+      preferences.name = MacName.typed(text)
+    case .forget(let id):
+      forget(id)
+    }
+  }
+
+  // Opens the Mac of that row, which stays chosen.
+  private func open(_ id: String) {
+    let directory = search.directory
+    guard let mac = directory.listed.first(where: { $0.id == id }), let address = mac.address else {
+      return
+    }
+    chosen = .mac(choiceID: mac.choiceID)
+    let dial = directory.opening(address)
+    visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
+  }
+
+  // Forgets the Mac's key, its routes with it, then reads the paired list again.
+  private func forget(_ id: String) {
+    guard case .success(let device) = device,
+      let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id })
+    else {
+      return
+    }
+    // Unstructured: a tap hands the store one short change.
+    Task {
+      do throws(LinkError) {
+        try await device.store.stopOpening(mac.key)
+        forgetFailed = nil
+      } catch {
+        forgetFailed = error.description
+      }
+      search.paired(await device.store.macs)
     }
   }
 

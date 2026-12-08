@@ -1,0 +1,465 @@
+import EchoFront
+import EchoLink
+import EchoUI
+import EchoViewer
+import EchoWire
+import Foundation
+import Observation
+import QuartzCore
+
+/// Watching a Mac from this iPad: one visit at a time, in the order the Mac's visit takes, without control, files or
+/// the clipboard. While pairing, both people compare the code: the person at the Mac allows, and the person here says
+/// the codes match. A link that drops after the Mac let this iPad in is tried again under ``ReconnectRule``.
+@Observable
+final class MobileVisit {
+  private struct Visit {
+    // Which visit it is, so a session's last updates never reach the next one.
+    let serial: Int
+    let address: String
+    let name: String
+    let key: KeyHash?
+
+    // The Mac, by what stays the same wherever a look finds it.
+    var choiceID: String {
+      ListedMac.choiceID(key: key, address: address)
+    }
+  }
+
+  /// The visit as the window shows it, until it is left.
+  private(set) var shown: VisitShown?
+
+  /// The layer the picture is drawn into, which the stage shows and every visit uses in turn.
+  @ObservationIgnored let layer = CAMetalLayer()
+  @ObservationIgnored private let device: MobileContainer
+  @ObservationIgnored private let preferences: MobilePreferences
+  @ObservationIgnored private let rule: ReconnectRule
+  @ObservationIgnored private let dial: ViewerSession.Dial
+  @ObservationIgnored private let onChange: () -> Void
+  @ObservationIgnored private var visit: Visit?
+  // Everything one visit shows and remembers, made fresh for each, so nothing of one visit reaches the next.
+  @ObservationIgnored private var state = VisitState()
+  @ObservationIgnored private var viewport = StageViewport()
+  // The visit's way to the layer, shut as the visit ends.
+  @ObservationIgnored private var gate: PictureGate?
+  @ObservationIgnored private var renderer: PictureRenderer?
+  @ObservationIgnored private var session: ViewerSession?
+  @ObservationIgnored private var task: Task<Void, Never>?
+  @ObservationIgnored private var delay: Task<Void, Never>?
+  @ObservationIgnored private var still: Task<Void, Never>?
+  // The wait the window shows, whose patience `still` counts down.
+  @ObservationIgnored private var waited: ViewerWait?
+  @ObservationIgnored private let question = CodeQuestion()
+  @ObservationIgnored private var visits = 0
+
+  /// Creates the visit; nothing is opened until ``connect(to:called:expecting:)``.
+  ///
+  /// - Parameters:
+  ///   - device: This iPad's key and paired Macs.
+  ///   - preferences: This iPad's name, and when each Mac was last opened from it.
+  ///   - rule: When a dropped link is tried again.
+  ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
+  ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
+  init(
+    device: MobileContainer,
+    preferences: MobilePreferences,
+    rule: ReconnectRule = ReconnectRule(),
+    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
+    onChange: @escaping () -> Void
+  ) {
+    self.device = device
+    self.preferences = preferences
+    self.rule = rule
+    self.dial = dial
+    self.onChange = onChange
+    PictureLayer.setUp(layer)
+  }
+
+  /// Opens the Mac at `address`. The visit to it under way, wherever a look found it, stays; a visit to another Mac,
+  /// or one that ended, gives way.
+  ///
+  /// - Parameters:
+  ///   - address: Its address, as the Mac list has it.
+  ///   - name: The name it gives itself.
+  ///   - key: The key it was paired with, if it was.
+  func connect(to address: String, called name: String, expecting key: KeyHash?) {
+    guard !address.isEmpty else {
+      return
+    }
+    if let visit, !state.isEnded,
+      visit.address == address || visit.choiceID == ListedMac.choiceID(key: key, address: address)
+    {
+      return
+    }
+    if visit != nil {
+      disconnect()
+    }
+    visits += 1
+    visit = Visit(serial: visits, address: address, name: name, key: key)
+    state = VisitState()
+    renderer = PictureRenderer(layer: layer)
+    begin()
+    redraw()
+    // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
+    delay = Task { [weak self] in
+      guard (try? await Task.sleep(for: Motion.connectingDelay)) != nil, let self else {
+        return
+      }
+      self.state.connectingShown = true
+      self.redraw()
+    }
+    start()
+  }
+
+  /// Ends the visit, and the window shows the Mac's page again. This iPad only watches, so nothing is let go or copied
+  /// first: the link closes now, and a prompt still up on the Mac goes with it.
+  func disconnect() {
+    guard visit != nil else {
+      return
+    }
+    task?.cancel()
+    task = nil
+    answer(false)
+    delay?.cancel()
+    still?.cancel()
+    waited = nil
+    endPicture()
+    session = nil
+    visit = nil
+    renderer = nil
+    shown = nil
+    state = VisitState()
+    onChange()
+  }
+
+  /// Does what the person asks of the visit, on its bar or its messages; what only controls a Mac does nothing.
+  ///
+  /// - Parameter event: What they did.
+  func send(_ event: ViewerEvent) {
+    switch event {
+    case .leave, .close:
+      disconnect()
+    case .codesMatch:
+      answer(true)
+    case .codesDiffer:
+      codesDiffer()
+    case .retryPicture:
+      // Unstructured: the session is an actor; the stage asks for the picture once it shows the picture coming, so a
+      // quick answer can't land before it.
+      Task { [weak self, session] in
+        await session?.retryPicture()
+        self?.askForPicture()
+      }
+    case .again:
+      guard case .ended = state.phase else {
+        return
+      }
+      state.again()
+      begin()
+      redraw()
+      start()
+    case .pairAgain:
+      pairAgain()
+    case .watch, .control, .toggleControl, .toggleStats, .scale, .showDisplay, .download, .cancelTransfer, .bringFiles:
+      break
+    }
+  }
+
+  /// The stage changed size: the Mac is told its pixels, once per size.
+  ///
+  /// - Parameter pixels: The stage's size in pixels.
+  func resize(_ pixels: CGSize) {
+    if let told = viewport.resized(pixels) {
+      session?.resize(told)
+    }
+  }
+
+  /// The scene came to the foreground or left it: nothing is told the Mac while it is away.
+  ///
+  /// - Parameter foreground: Whether it is in the foreground.
+  func enter(foreground: Bool) {
+    if let told = viewport.enter(foreground: foreground) {
+      session?.resize(told)
+    }
+  }
+
+  /// Asks the person whether the codes match, for the visit shown; a visit left behind, such as one just switched
+  /// from, is answered no at once, so its question never takes the place of the one the window shows.
+  ///
+  /// - Parameter serial: The visit asking.
+  /// - Returns: Whether the person said they match.
+  func confirm(_ serial: Int) async -> Bool {
+    guard visit?.serial == serial else {
+      return false
+    }
+    return await question.ask()
+  }
+
+  // A visit, or a visit opened again, draws through a gate of its own and tells its viewport afresh.
+  private func begin() {
+    gate = PictureGate()
+    viewport.newVisit()
+  }
+
+  // The picture stops: it is no longer wanted from the Mac, and its gate shuts.
+  private func endPicture() {
+    session?.showPicture(false)
+    gate?.shut()
+    gate = nil
+  }
+
+  private func askForPicture() {
+    if let told = viewport.ask() {
+      session?.resize(told)
+    }
+  }
+
+  // The person here said the codes differ. The connection is let go at once, so the prompt on the Mac goes now rather
+  // than waiting out its time. The visit goes on under a new serial, so nothing more of that connection reaches it.
+  private func codesDiffer() {
+    guard case .waiting(_, matched: false) = state.phase, let visit else {
+      return
+    }
+    // Cancelled before the no is given, so the session sees it ended here.
+    task?.cancel()
+    task = nil
+    answer(false)
+    visits += 1
+    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: visit.key)
+    end(.codesDiffer)
+  }
+
+  // Forgets the key this iPad pins at that address, and only that one, then opens it with no key to expect, so it asks
+  // and both people compare a code.
+  private func pairAgain() {
+    guard case .ended(.otherKey) = state.phase, let visit else {
+      return
+    }
+    // Unstructured: one short change to the paired Macs, then the new visit; acts only while this visit is still the
+    // one shown.
+    Task { [weak self, store = device.store] in
+      do throws(LinkError) {
+        if let key = await store.key(at: visit.address) {
+          try await store.stopOpening(key)
+        }
+      } catch {
+        self?.pairAgainFailed(error, visit)
+        return
+      }
+      self?.pairAgain(visit)
+    }
+  }
+
+  private func pairAgain(_ visit: Visit) {
+    onChange()
+    guard self.visit?.serial == visit.serial else {
+      return
+    }
+    visits += 1
+    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: nil)
+    state.again()
+    begin()
+    redraw()
+    start()
+  }
+
+  private func pairAgainFailed(_ error: LinkError, _ visit: Visit) {
+    guard self.visit?.serial == visit.serial else {
+      return
+    }
+    state.pairAgainFailed = error.description
+    redraw()
+  }
+
+  // The question open is answered; They Match shows the codes matched while the Mac lets this iPad in.
+  private func answer(_ matched: Bool) {
+    guard question.answer(matched), matched, case .waiting(let code, _) = state.phase else {
+      return
+    }
+    state.phase = .waiting(code, matched: true)
+    redraw()
+  }
+
+  private func start() {
+    guard let visit else {
+      return
+    }
+    task?.cancel()
+    let origin = ContinuousClock.now
+    let loop = VisitLoop(rule: rule, pause: { try await Task.sleep(for: $0) }, now: { origin.duration(to: .now) })
+    // Unstructured: a visit lasts until it ends by itself or the person disconnects, which cancels it.
+    task = Task { [weak self] in
+      let ending = await loop.run(
+        isCurrent: { self?.visit?.serial == visit.serial },
+        attempt: { await self?.attempt(visit, over: $0) },
+        watched: { self?.state.watched },
+        pausing: { wasIn in
+          self?.state.retry(from: wasIn)
+          self?.redraw()
+        }
+      )
+      if let ending, let self, self.visit?.serial == visit.serial {
+        self.end(ending)
+      }
+    }
+  }
+
+  // One session, from its link to its end, on the standby the last one handed over if it did; nil when the visit was
+  // cancelled meanwhile.
+  private func attempt(_ visit: Visit, over standby: Link?) async -> SessionEnd? {
+    let (updates, report) = AsyncStream<ViewerState>.makeStream()
+    let session = ViewerSession(
+      identity: device.identity,
+      name: macs.thisMac,
+      store: device.store,
+      copied: { _ in },
+      dial: dial,
+      report: { report.yield($0) }
+    )
+    self.session = session
+    state.startSession()
+    guard let renderer, let gate else {
+      standby?.discard()
+      end(.cantDraw)
+      return nil
+    }
+    // A gate of the session's own, within the visit's, shut as it ends: a session a standby took over from never draws
+    // over the picture of the one after it.
+    let sessionGate = PictureGate(within: gate)
+    defer { sessionGate.shut() }
+    await session.show(with: sessionGate.sink(renderer))
+    async let running = Self.run(session, visit, over: standby, report: report) { [weak self] in
+      await self?.confirm(visit.serial) ?? false
+    }
+    for await update in updates where self.visit?.serial == visit.serial {
+      apply(update, visit)
+    }
+    let end = await running
+    guard !Task.isCancelled else {
+      if case .handedOver(let next, _) = end {
+        next.discard()
+      }
+      return nil
+    }
+    return end
+  }
+
+  private nonisolated static func run(
+    _ session: ViewerSession,
+    _ visit: Visit,
+    over standby: Link?,
+    report: AsyncStream<ViewerState>.Continuation,
+    confirm: @escaping @Sendable () async -> Bool
+  ) async -> SessionEnd {
+    defer { report.finish() }
+    return await session.connect(to: visit.address, called: visit.name, expecting: visit.key, over: standby) { _ in
+      await confirm()
+    }
+  }
+
+  private func apply(_ update: ViewerState, _ visit: Visit) {
+    switch update {
+    case .connecting:
+      if case .reconnecting = state.phase {
+        return
+      }
+      state.phase = .connecting
+    case .comparing(let code):
+      state.phase = .waiting(code, matched: false)
+    case .connected(let watching):
+      let wasOnStage = state.onStage
+      let (ask, _) = state.connected(watching)
+      if state.onStage, !wasOnStage {
+        preferences.lastOpened[visit.choiceID] = .now
+      }
+      if let ask, let told = viewport.shows(ask.display.id, newSession: ask.newSession) {
+        session?.resize(told)
+      }
+    }
+    redraw()
+  }
+
+  private func end(_ ending: ViewerEnding) {
+    endPicture()
+    state.end(ending)
+    redraw()
+    onChange()
+  }
+
+  private func redraw() {
+    guard let visit else {
+      return
+    }
+    countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
+    let next = VisitShown(
+      address: visit.address,
+      choiceID: visit.choiceID,
+      serial: visit.serial,
+      chrome: chrome,
+      letIn: state.watched != nil,
+      ended: state.isEnded,
+      onStage: state.onStage,
+      pulse: 0
+    )
+    if next != shown {
+      shown = next
+    }
+  }
+
+  // Counts a wait down from when it begins, so the stage says Reconnecting over the picture once a reconnect has
+  // lasted, and what to check once any wait has; a new wait, or none, starts again.
+  private func countDown(_ wait: ViewerWait?) {
+    guard wait != waited else {
+      return
+    }
+    waited = wait
+    still?.cancel()
+    state.reconnectingShown = false
+    state.stillWaiting = false
+    guard let wait else {
+      return
+    }
+    // Unstructured: says a wait has lasted, at each mark once; cancelled when the wait changes or the visit ends.
+    still = Task { [weak self] in
+      if let chip = wait.reconnectingAfter {
+        guard (try? await Task.sleep(for: chip)) != nil, let self else {
+          return
+        }
+        self.state.reconnectingShown = true
+        self.redraw()
+      }
+      guard (try? await Task.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
+        return
+      }
+      self.state.stillWaiting = true
+      self.redraw()
+    }
+  }
+
+  // The Mac and this iPad, as the person named them.
+  private var macs: VisitMacs {
+    VisitMacs(
+      own: visit?.name ?? "",
+      id: visit?.choiceID ?? "",
+      thisMac: MobileWords.iPad,
+      looks: preferences.looks,
+      here: .iPad
+    )
+  }
+
+  private var chrome: ViewerChromeState {
+    ViewerPresenter.chrome(
+      macs: macs,
+      phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
+      mode: state.chosen,
+      scale: state.scale,
+      showsStats: state.showsStats,
+      connectingShown: state.connectingShown,
+      reconnectingShown: state.reconnectingShown,
+      stillWaiting: state.stillWaiting,
+      passingNote: nil,
+      pairAgainFailed: state.pairAgainFailed,
+      keys: "",
+      keysCapped: ""
+    )
+  }
+}

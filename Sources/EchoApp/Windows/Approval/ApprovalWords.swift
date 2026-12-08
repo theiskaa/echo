@@ -7,7 +7,6 @@ enum ApprovalWords {
     comment: "Approval prompt: a Mac is asking to use this one"
   )
   static let control = String(localized: "Let it control this Mac", comment: "Approval prompt: checkbox")
-  static let remember = String(localized: "Remember this Mac", comment: "Approval prompt: checkbox")
   static let deny = String(localized: "Don't Allow", comment: "Approval prompt: button")
   static let allow = String(localized: "Allow", comment: "Approval prompt: button")
   static let noAnswerInTime = String(
@@ -17,6 +16,10 @@ enum ApprovalWords {
 
   static func title(_ name: String) -> String {
     String(localized: "\(name) wants to use this Mac", comment: "Approval prompt: title")
+  }
+
+  static func remember(_ name: String) -> String {
+    String(localized: "Remember \(name)", comment: "Approval prompt: checkbox; the name is the asking device's")
   }
 
   static func codeLabel(_ name: String) -> String {

@@ -1,9 +1,13 @@
 /// What the iPad's window shows beside its Macs.
 public enum MobileStageState: Equatable, Sendable {
-  /// The page of the Mac chosen.
-  case mac(MacPageState)
+  /// The page of the Mac chosen, with the field for this iPad's name above Open until it first pairs.
+  case mac(MacPageState, naming: NameFieldState?)
   /// The page for adding a Mac, also shown while no Mac is known.
   case add(AddMacPageState)
-  /// A message with no Mac to show, as when this iPad's key can't be read.
+  /// Connecting to the Mac chosen, with its words and Cancel.
+  case connecting(ViewerMessage)
+  /// A message: a visit's code to check, a wait or how it ended, or, with no Mac to show, why Echo can't start.
   case message(ViewerMessage)
+  /// The Mac's picture.
+  case picture
 }

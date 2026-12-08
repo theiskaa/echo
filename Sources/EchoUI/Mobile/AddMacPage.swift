@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The page for adding a Mac on an iPad, and what shows while none is known: Echo's mark in grey, where to get Echo for
-/// the Mac with Share, that pairing happens near it, the Macs found on this network each with Pair, and Look Again.
+/// the Mac with Share, that pairing happens near it, the field for this iPad's name until it first pairs, the Macs
+/// found on this network each with Pair, and Look Again.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
@@ -29,6 +30,9 @@ struct AddMacPage: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, MainLayout.openGap)
+      if let naming = page.naming {
+        NameField(field: naming, send: send)
+      }
       VStack(spacing: MainLayout.rowGap) {
         if page.isLooking {
           LookingRow(title: page.lookingTitle)

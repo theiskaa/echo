@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// The iPad's window: its Macs in a sidebar, and beside them the page of the one chosen or the page for adding one.
-public struct MobileMainView: View {
+/// The iPad's window: its Macs in a sidebar, and beside them the page of the one chosen or the page for adding one, or
+/// a visit under its bar. The picture is the caller's view, there from the start under the pages, so its size is known
+/// before the first picture comes and doesn't change as the bar shows.
+public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
+  let picture: Picture
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Creates the window's content.
@@ -11,9 +14,11 @@ public struct MobileMainView: View {
   /// - Parameters:
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
-  public init(state: MobileMainState, send: @escaping (MobileEvent) -> Void) {
+  ///   - picture: The Mac's picture, shown while the stage has it.
+  public init(state: MobileMainState, send: @escaping (MobileEvent) -> Void, @ViewBuilder picture: () -> Picture) {
     self.state = state
     self.send = send
+    self.picture = picture()
   }
 
   /// The view's content.
@@ -21,23 +26,63 @@ public struct MobileMainView: View {
     NavigationSplitView {
       MobileSidebar(state: state, send: send)
     } detail: {
-      stage
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Palette.card)
+      ZStack {
+        picture
+          .opacity(showsPicture ? 1 : 0)
+          .accessibilityHidden(!showsPicture)
+        stage
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(ground)
+      .toolbar {
+        if let bar = state.bar {
+          ToolbarItem(placement: .principal) {
+            StageBar(bar: bar)
+          }
+          if let leave = bar.leave {
+            ToolbarItem(placement: .primaryAction) {
+              Button(leave) { send(.main(.viewer(.leave))) }
+            }
+          }
+        }
+      }
+    }
+    .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
+      if let settings = state.settings {
+        MobileSettingsView(state: settings, send: send)
+      }
     }
   }
 
   @ViewBuilder private var stage: some View {
     switch state.stage {
-    case .mac(let page):
-      MacPage(page: page) { send(.main($0)) }
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+    case .mac(let page, let naming):
+      MacPage(page: page, send: { send(.main($0)) }) {
+        if let naming {
+          NameField(field: naming, send: send)
+        }
+      }
+      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
       AddMacPage(page: page, send: send)
         .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+    case .connecting(let message):
+      ConnectingPage(message: message) { send(.main(.viewer($0))) }
+        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .message(let message):
       ViewerMessageView(message: message, ground: Palette.card) { send(.main(.viewer($0))) }
+    case .picture:
+      EmptyView()
     }
+  }
+
+  private var showsPicture: Bool {
+    state.stage == .picture
+  }
+
+  // The card's ground, and the dark one under a picture.
+  private var ground: Color {
+    showsPicture ? Palette.cardOnStage : Palette.card
   }
 }
 
@@ -46,8 +91,11 @@ public struct MobileMainView: View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
-          MobileMainView(state: sample.state) { _ in }
-            .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
+          MobileMainView(state: sample.state) { _ in
+          } picture: {
+            PreviewStates.wallpaper
+          }
+          .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
       }
     }
@@ -58,8 +106,11 @@ public struct MobileMainView: View {
     ScrollView {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
-          MobileMainView(state: sample.state) { _ in }
-            .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
+          MobileMainView(state: sample.state) { _ in
+          } picture: {
+            PreviewStates.wallpaper
+          }
+          .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
       }
     }

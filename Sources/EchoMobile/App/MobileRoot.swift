@@ -3,16 +3,23 @@ import EchoLink
 import EchoUI
 import SwiftUI
 
-/// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says.
+/// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
+/// visit's stage as its picture.
 struct MobileRoot: View {
   @State private var controller = Self.controller()
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    MobileMainView(state: controller.state, send: controller.send)
-      .onChange(of: phase, initial: true) {
-        controller.enter(phase)
-      }
+    MobileMainView(state: controller.state, send: controller.send) {
+      #if os(iOS)
+        if let visit = controller.visit {
+          StagePicture(visit: visit)
+        }
+      #endif
+    }
+    .onChange(of: phase, initial: true) {
+      controller.enter(phase)
+    }
   }
 
   // This iPad's key and paired Macs, the look for Macs on this network, and the person's choices. iOS can't list

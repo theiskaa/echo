@@ -1,4 +1,5 @@
-/// Everything the iPad's window draws: the Macs in its sidebar, and the page beside them.
+/// Everything the iPad's window draws: the Macs in its sidebar, the page beside them under a visit's bar, and Settings
+/// over them.
 public struct MobileMainState: Equatable, Sendable {
   /// "Your Macs".
   public var macsHeading: String
@@ -12,8 +13,14 @@ public struct MobileMainState: Equatable, Sendable {
   public var lookingTitle: String
   /// "Add a Mac…".
   public var add: String
+  /// "Settings", the sidebar's gear.
+  public var settingsTitle: String
   /// What shows beside the Macs.
   public var stage: MobileStageState
+  /// The bar over a visit: the Mac's name, where it stands and Disconnect; nil while no visit shows.
+  public var bar: HeaderState?
+  /// Settings, while open.
+  public var settings: MobileSettingsState?
 
   /// Creates the state.
   public init(
@@ -23,7 +30,10 @@ public struct MobileMainState: Equatable, Sendable {
     isLooking: Bool,
     lookingTitle: String,
     add: String,
-    stage: MobileStageState
+    settingsTitle: String,
+    stage: MobileStageState,
+    bar: HeaderState?,
+    settings: MobileSettingsState?
   ) {
     self.macsHeading = macsHeading
     self.macs = macs
@@ -31,6 +41,9 @@ public struct MobileMainState: Equatable, Sendable {
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
     self.add = add
+    self.settingsTitle = settingsTitle
     self.stage = stage
+    self.bar = bar
+    self.settings = settings
   }
 }

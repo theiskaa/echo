@@ -3,7 +3,7 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// The iPad's window, from the look and the person's choice. A Mac's row and page are drawn as on the Mac
+/// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
@@ -17,6 +17,9 @@ enum MobilePresenter {
   ///   - chosen: The row the person chose, if any.
   ///   - looking: Whether a look is under way.
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
+  ///   - visit: The visit as it shows, until it is left.
+  ///   - naming: This iPad's name as typed, until it first pairs; nil once it has.
+  ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -24,21 +27,44 @@ enum MobilePresenter {
     looks: MacLooks,
     chosen: Chosen?,
     looking: Bool,
-    hasKey: Bool
+    hasKey: Bool,
+    visit: VisitShown?,
+    naming: String?,
+    settings: MobileSettingsState?
   ) -> MobileMainState {
-    let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: nil, visiting: nil) }
-    // With no Mac to choose, the page for adding one shows, chosen in the sidebar.
-    let selected = Chosen.row(chosen, in: macs) ?? .add
+    // The visit's Mac by its row, found by what stays the same as a look finds it at another address.
+    let visitRow = visit.map { visit in macs.first(where: visit.visits)?.id ?? visit.address }
+    let live = visit?.ended == false ? visitRow : nil
+    let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
+    let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
+    // A visit whose picture has the stage keeps its Mac chosen until it is left; with no Mac to choose, the page for
+    // adding one shows, chosen in the sidebar.
+    let onStage = visit?.onStage == true ? visitRow.map(SidebarItem.mac) : nil
+    let selected = onStage ?? Chosen.row(chosen, in: macs) ?? .add
+    var bar: HeaderState?
+    var visitStage: MobileStageState?
+    if selected == visitRow.map(SidebarItem.mac), let page = visit?.page {
+      let (header, shown) = page
+      // The bar names the visit and leaves it; this iPad only watches, so it holds no controls.
+      bar = header
+      bar?.controls = nil
+      visitStage = Self.stage(shown)
+    }
     let stage: MobileStageState
     if !hasKey {
       stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable))
+    } else if let visitStage {
+      stage = visitStage
     } else if case .mac(let id) = selected, let mac = macs.first(where: { $0.id == id }),
       let row = rows.first(where: { $0.id == id })
     {
-      stage = .mac(MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil))
+      let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0) }
+      let shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
+      stage = .mac(shown, naming: field)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
-      stage = .add(addPage(unpaired, looking: looking))
+      let field = naming.map { nameField(MobileWords.yourMacSees, text: $0) }
+      stage = .add(addPage(unpaired, naming: field, looking: looking))
     }
     return MobileMainState(
       macsHeading: MobileWords.yourMacs,
@@ -47,18 +73,42 @@ enum MobilePresenter {
       isLooking: looking && macs.isEmpty,
       lookingTitle: MobileWords.looking,
       add: MobileWords.addMac,
-      stage: stage
+      settingsTitle: MobileWords.settings,
+      stage: stage,
+      bar: bar,
+      settings: settings
     )
   }
 
-  // Where to get Echo for the Mac, the Macs found that this iPad isn't paired with, and Look Again once a look ends.
-  private static func addPage(_ found: [PanelMac], looking: Bool) -> AddMacPageState {
+  // The field for this iPad's name, under what it is for.
+  private static func nameField(_ label: String, text: String) -> NameFieldState {
+    NameFieldState(label: label, text: text, placeholder: MobileWords.iPad)
+  }
+
+  // The visit's stage as the iPad draws it.
+  private static func stage(_ stage: StageState) -> MobileStageState? {
+    switch stage {
+    case .connecting(let message):
+      .connecting(message)
+    case .message(let message):
+      .message(message)
+    case .picture:
+      .picture
+    case .mac, .empty:
+      nil
+    }
+  }
+
+  // Where to get Echo for the Mac, the field for this iPad's name, the Macs found that this iPad isn't paired with,
+  // and Look Again once a look ends.
+  private static func addPage(_ found: [PanelMac], naming: NameFieldState?, looking: Bool) -> AddMacPageState {
     AddMacPageState(
       title: MobileWords.addMacTitle,
       getEcho: MobileWords.getEcho,
       share: MobileWords.share,
       link: download,
       nearby: MobileWords.pairNearby,
+      naming: naming,
       macs: found,
       pair: MobileWords.pair,
       isLooking: looking && found.isEmpty,

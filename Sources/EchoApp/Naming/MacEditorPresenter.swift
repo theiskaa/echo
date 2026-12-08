@@ -19,7 +19,7 @@ enum MacEditorPresenter {
       nameLabel: NamingWords.name,
       note: edit.mac == .thisMac ? NamingWords.othersSee : NamingWords.onlyHere,
       icon: icon,
-      choices: MacIcon.allCases.map { MacIconChoice(icon: $0, name: NamingWords.icon($0), isSelected: $0 == icon) },
+      choices: MacIcon.macs.map { MacIconChoice(icon: $0, name: NamingWords.icon($0), isSelected: $0 == icon) },
       iconsLabel: NamingWords.icon,
       reset: NamingWords.reset,
       canReset: !look.isEmpty,

@@ -1,4 +1,4 @@
-/// The kinds of Mac a Mac can be drawn as, each a real SF Symbol, in the order the editor offers them.
+/// The kinds of device a Mac or a viewer can be drawn as, each a real SF Symbol.
 public enum MacIcon: String, CaseIterable, Codable, Sendable {
   /// A laptop of no particular year: what a Mac is drawn as when its name says nothing else.
   case laptop = "laptopcomputer"
@@ -14,6 +14,11 @@ public enum MacIcon: String, CaseIterable, Codable, Sendable {
   case macPro = "macpro.gen3"
   /// A display.
   case display
+  /// An iPad, which views a Mac and is never shared.
+  case iPad = "ipad.landscape"
+
+  /// The Macs, in the order the editor offers them.
+  public static let macs: [MacIcon] = [.laptop, .macBook, .iMac, .macMini, .macStudio, .macPro, .display]
 
   /// The SF Symbol it is drawn with.
   public var symbol: String {

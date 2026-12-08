@@ -1,6 +1,8 @@
+import CryptoKit
 import EchoFront
 import EchoLink
 import EchoTestSupport
+import EchoViewer
 import Foundation
 import Security
 import SwiftUI
@@ -10,7 +12,10 @@ import Testing
 
 @MainActor
 struct MobileControllerTests {
-  private func controller(nearby: @escaping @Sendable () async -> [FoundMac]) throws -> MobileController {
+  private func controller(
+    nearby: @escaping @Sendable () async -> [FoundMac],
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
+  ) throws -> MobileController {
     let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
     let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
     let identity = try #require(Identity(privateKey: key, name: "iPad", counter: .unsaved()))
@@ -19,7 +24,8 @@ struct MobileControllerTests {
     return MobileController(
       device: .success(MobileContainer(identity: identity, store: store)),
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: { _, _ in nil }),
-      preferences: MobilePreferences(defaults)
+      preferences: MobilePreferences(defaults),
+      dial: dial
     )
   }
 
@@ -60,5 +66,25 @@ struct MobileControllerTests {
       await Task.yield()
     }
     #expect(looks.all.isEmpty)
+  }
+
+  @Test("the visit ends when the scene goes to the background")
+  func backgroundEndsVisit() async throws {
+    let (viewer, host, close) = Link.memoryPair(
+      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
+      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    )
+    defer { close() }
+    let controller = try controller(nearby: { [] }, dial: { _, _, _, _, _ in viewer })
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    controller.enter(.background)
+    await #expect(throws: LinkError.self) {
+      try await host.control.receive()
+    }
+    #expect(controller.visit?.shown == nil)
   }
 }

@@ -25,4 +25,12 @@ struct MacEditorPresenterTests {
     #expect(state.note == NamingWords.onlyHere)
     #expect(state.canReset)
   }
+
+  @Test("the editor offers only Macs")
+  func onlyMacs() {
+    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "Maya's iPad", look: MacLook())
+    let state = MacEditorPresenter.state(edit, target: .mac("a"))
+    #expect(state.choices.map(\.icon) == MacIcon.macs)
+    #expect(!state.choices.contains { $0.icon == .iPad })
+  }
 }

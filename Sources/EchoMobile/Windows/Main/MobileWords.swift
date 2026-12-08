@@ -29,4 +29,16 @@ enum MobileWords {
     localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
     comment: "iPad: what to do when its key can't be read"
   )
+  static let settings = String(localized: "Settings", comment: "iPad: the sidebar's gear, which opens Settings")
+  static let yourMacSees = String(
+    localized: "Your Mac will see this iPad as",
+    comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
+  )
+
+  static func seesAs(_ name: String) -> String {
+    String(
+      localized: "\(name) will see this iPad as",
+      comment: "iPad: over the field for this iPad's name on a Mac's page, until it first pairs; the name is the Mac's"
+    )
+  }
 }

@@ -38,7 +38,7 @@
         nameLabel: "Name",
         note: note,
         icon: icon,
-        choices: MacIcon.allCases.map { MacIconChoice(icon: $0, name: iconNames[$0] ?? "", isSelected: $0 == icon) },
+        choices: MacIcon.macs.map { MacIconChoice(icon: $0, name: iconNames[$0] ?? "", isSelected: $0 == icon) },
         iconsLabel: "Icon",
         reset: "Reset",
         canReset: !name.isEmpty,

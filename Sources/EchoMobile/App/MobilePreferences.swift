@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import Foundation
 import Observation
 
@@ -13,7 +14,7 @@ final class MobilePreferences {
 
   @ObservationIgnored private let defaults: UserDefaults
 
-  /// The name the person chose for this iPad; nil keeps "iPad".
+  /// This iPad's name as the person typed it; nil, or nothing but spaces, keeps "iPad".
   var name: String? {
     didSet { defaults.set(name, forKey: Key.name) }
   }
@@ -33,10 +34,10 @@ final class MobilePreferences {
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
   }
 
-  /// This iPad's name and the Macs' as shown here: the iPad's as chosen, and each Mac's own.
+  /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.
   var looks: MacLooks {
     var looks = MacLooks()
-    looks.thisMac = MacLook(name: name)
+    looks.thisMac = MacLook(name: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) }, icon: .iPad)
     return looks
   }
 

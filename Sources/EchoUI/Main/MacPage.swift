@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// A Mac's page on the card: the Mac drawn large, thin and grey with its state on its corner, its name with the
-/// pencil that changes it and its icon, how it is reached, the button that opens it, and a note under it. An offline
-/// Mac's page is faded.
-struct MacPage: View {
+/// pencil that changes it and its icon, how it is reached, what the device asks above the button that opens it, the
+/// button, and a note under it. An offline Mac's page is faded.
+struct MacPage<Above: View>: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
+  /// What stands above Open, as the iPad's name before it first pairs.
+  @ViewBuilder let above: Above
 
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
@@ -34,6 +36,7 @@ struct MacPage: View {
           .font(Typography.body)
           .foregroundStyle(.secondary)
       }
+      above
       Button(page.open) {
         send(.open(id: page.id))
       }
@@ -49,6 +52,17 @@ struct MacPage: View {
     .multilineTextAlignment(.center)
     .opacity(page.isDimmed ? MainLayout.dimmed : 1)
     .pageFrame()
+  }
+}
+
+extension MacPage where Above == EmptyView {
+  /// A Mac's page with nothing above Open.
+  ///
+  /// - Parameters:
+  ///   - page: What it draws.
+  ///   - send: Receives what the person does.
+  init(page: MacPageState, send: @escaping (MainEvent) -> Void) {
+    self.init(page: page, send: send) { EmptyView() }
   }
 }
 

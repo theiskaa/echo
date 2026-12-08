@@ -1,16 +1,11 @@
 import AppKit
 import EchoViewer
 import EchoWire
-import Metal
 import QuartzCore
 
 /// The view the shared Mac's picture is drawn in: backed by a `CAMetalLayer` whose drawable follows its pixels, and
 /// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key.
 final class PictureView: NSView {
-  // One on screen, one on its way to it and one being drawn: pictures go a refresh apart without waiting for the last
-  // to land (`PresentPacing`), so a third keeps drawing from blocking on the layer.
-  private static let drawables = 3
-
   let metalLayer = CAMetalLayer()
   /// Where the input goes.
   var input: ViewerInput?
@@ -73,12 +68,7 @@ final class PictureView: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    metalLayer.device = MTLCreateSystemDefaultDevice()
-    metalLayer.pixelFormat = .bgra8Unorm
-    metalLayer.framebufferOnly = true
-    metalLayer.maximumDrawableCount = Self.drawables
-    metalLayer.colorspace = NSColorSpace.sRGB.cgColorSpace
-    metalLayer.backgroundColor = NSColor.black.cgColor
+    PictureLayer.setUp(metalLayer)
     // While the view changes size, as the window is resized, the last picture keeps its own shape until the next is
     // drawn, rather than stretching.
     metalLayer.contentsGravity = .resizeAspect

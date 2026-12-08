@@ -59,6 +59,9 @@ public enum MainLayout {
   static let dimmed = 0.5
   /// The empty page's mark.
   static let pageMark: CGFloat = 64
+  /// The field an iPad's name is typed in on a page, as wide as the page's button, and its words' inset in it.
+  static let nameField = ControlLayout.pageButtonMinWidth
+  static let nameFieldInset = EdgeInsets(top: Spacing.xs, leading: Spacing.s, bottom: Spacing.xs, trailing: Spacing.s)
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.

@@ -1,5 +1,14 @@
 /// What the person does in the iPad's window.
 public enum MobileEvent: Equatable, Sendable {
-  /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again.
+  /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
+  /// bar and messages send.
   case main(MainEvent)
+  /// Opens Settings, from the sidebar's gear.
+  case openSettings
+  /// Closes Settings.
+  case closeSettings
+  /// Types this iPad's name, as the Macs will see it.
+  case name(String)
+  /// Forgets a Mac this iPad opens, by its row's id, once the person said so twice.
+  case forget(String)
 }

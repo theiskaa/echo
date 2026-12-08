@@ -39,6 +39,7 @@ enum NamingWords {
     case .macStudio: String(localized: "Mac Studio", comment: "Name and icon editor: an icon")
     case .macPro: String(localized: "Mac Pro", comment: "Name and icon editor: an icon")
     case .display: String(localized: "Display", comment: "Name and icon editor: an icon")
+    case .iPad: String(localized: "iPad", comment: "An iPad's icon, which the name and icon editor never offers")
     }
   }
 }

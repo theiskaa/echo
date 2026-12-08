@@ -1,0 +1,26 @@
+import Foundation
+
+/// The words of the iPad's Settings.
+enum MobileSettingsWords {
+  static let title = String(localized: "Settings", comment: "iPad Settings: the title")
+  static let done = String(localized: "Done", comment: "iPad Settings: closes it")
+  static let thisIPad = String(localized: "This iPad", comment: "iPad Settings: the group over this iPad's name")
+  static let name = String(localized: "Name", comment: "iPad Settings: this iPad's name, as the Macs see it")
+  static let macs = String(localized: "Macs", comment: "iPad Settings: the group of the Macs this iPad opens")
+  static let none = String(
+    localized: "None yet. A Mac you pair with is listed here.",
+    comment: "iPad Settings: in place of the Macs, before any is paired"
+  )
+  static let forget = String(localized: "Forget", comment: "iPad Settings: forgets a Mac, on its row and as asked")
+
+  static func forgetQuestion(_ name: String) -> String {
+    String(localized: "Forget \(name)?", comment: "iPad Settings: asked before forgetting a Mac; the name is the Mac's")
+  }
+
+  static func forgetDetail(_ name: String) -> String {
+    String(
+      localized: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
+      comment: "iPad Settings: under the question before forgetting a Mac; the name is the Mac's"
+    )
+  }
+}

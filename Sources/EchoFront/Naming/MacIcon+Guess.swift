@@ -1,8 +1,9 @@
 import EchoUI
 
 extension MacIcon {
-  /// The kind of Mac a name suggests, by its words, so "Dominik's MacBook" isn't taken for a mini; a laptop when the
-  /// name doesn't say. The notched MacBook is never guessed: only the person can tell it from an older one.
+  /// The kind of device a name suggests, by its words, so "Dominik's MacBook" isn't taken for a mini, nor "Studio's
+  /// iPad" for a Mac Studio; a laptop when the name doesn't say. The notched MacBook is never guessed: only the person
+  /// can tell it from an older one.
   ///
   /// - Parameter name: The name shown.
   /// - Returns: The icon to draw it with.
@@ -11,6 +12,9 @@ extension MacIcon {
       .split { !$0.isLetter && !$0.isNumber }
       .map(String.init)
     let said = Set(words)
+    if said.contains("ipad") {
+      return .iPad
+    }
     if said.contains("imac") {
       return .iMac
     }

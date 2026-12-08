@@ -42,7 +42,7 @@ enum ApprovalPresenter {
       code: request.code.grouped,
       control: ApprovalWords.control,
       controls: choice.control,
-      remember: ApprovalWords.remember,
+      remember: ApprovalWords.remember(Self.shown(request.name)),
       remembers: choice.remember,
       deny: ApprovalWords.deny,
       allow: ApprovalWords.allow,

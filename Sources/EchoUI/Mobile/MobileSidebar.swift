@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The iPad's sidebar: its Macs, each as the Mac's sidebar draws it, and "Add a Mac…".
+/// The iPad's sidebar: its Macs, each as the Mac's sidebar draws it, "Add a Mac…", and the gear that opens Settings.
 struct MobileSidebar: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -31,6 +31,11 @@ struct MobileSidebar: View {
       .padding(.horizontal, MainLayout.sidebarInset)
     }
     .navigationTitle(state.macsHeading)
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button(state.settingsTitle, systemImage: "gearshape") { send(.openSettings) }
+      }
+    }
   }
 }
 
