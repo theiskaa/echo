@@ -29,11 +29,16 @@ enum KeychainPlace: Equatable, Sendable {
   // Read from Echo's own signature: an app without the access group can't add to the data protection keychain, but a
   // query there finds nothing rather than saying so, so asking the keychain can't tell.
   private static func probe() -> KeychainPlace {
-    guard let task = SecTaskCreateFromSelf(nil),
-      SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) != nil
-    else {
-      return .login
-    }
-    return .dataProtection
+    #if os(macOS)
+      guard let task = SecTaskCreateFromSelf(nil),
+        SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) != nil
+      else {
+        return .login
+      }
+      return .dataProtection
+    #else
+      // Every iOS app is provisioned, and the iOS keychain is the data protection one.
+      return .dataProtection
+    #endif
   }
 }

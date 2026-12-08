@@ -37,7 +37,7 @@ public struct FullScreenBar: View {
     VStack(spacing: Spacing.l) {
       FullScreenBar(state: PreviewStates.mainFullScreen) { _ in }
         .frame(height: WindowChrome.titleBand)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Palette.window)
         .environment(\.colorScheme, .dark)
       CardHeader(
         header: PreviewStates.headerOnStage,

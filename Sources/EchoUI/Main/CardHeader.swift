@@ -55,7 +55,9 @@ struct CardHeader: View {
     .background {
       Color.clear
         .contentShape(Rectangle())
-        .gesture(WindowDragGesture())
+        #if os(macOS)
+          .gesture(WindowDragGesture())
+        #endif
     }
     .animation(reduceMotion ? Motion.reduced : Motion.headerInk, value: onStage)
   }

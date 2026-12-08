@@ -36,7 +36,9 @@ struct MacEditor: View {
         .accessibilityHint(editor.placeholder)
         // With Cancel's shortcut below, Esc says Cancel before the popover closes itself, which would keep the draft;
         // tried in the popover, either alone lost Esc to the closing.
-        .onExitCommand { send(.cancel) }
+        #if os(macOS)
+          .onExitCommand { send(.cancel) }
+        #endif
         Text(editor.note)
           .font(Typography.caption)
           .foregroundStyle(.secondary)

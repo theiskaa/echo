@@ -25,18 +25,18 @@ enum Palette {
   static let segment = adaptive(light: .white, dark: .white.withAlphaComponent(0.17))
   /// The person using this Mac, in the panel; and the one thing to do on glass.
   static let accentSoft = adaptive(
-    light: NSColor.controlAccentColor.withAlphaComponent(0.10),
-    dark: NSColor.controlAccentColor.withAlphaComponent(0.18)
+    light: PlatformColor.controlAccentColor.withAlphaComponent(0.10),
+    dark: PlatformColor.controlAccentColor.withAlphaComponent(0.18)
   )
   /// The one thing to do on glass while pressed, a step past ``accentSoft``.
   static let accentHeld = adaptive(
-    light: NSColor.controlAccentColor.withAlphaComponent(0.18),
-    dark: NSColor.controlAccentColor.withAlphaComponent(0.28)
+    light: PlatformColor.controlAccentColor.withAlphaComponent(0.18),
+    dark: PlatformColor.controlAccentColor.withAlphaComponent(0.28)
   )
   /// The stats and notes drawn on the picture: solid, never blurred.
-  static let overlay = Color(nsColor: ink.withAlphaComponent(0.82))
+  static let overlay = Color(platform: ink.withAlphaComponent(0.82))
   /// Text on an overlay.
-  static let overlayText = Color(nsColor: NSColor(hex: 0xF5F5F7))
+  static let overlayText = Color(platform: PlatformColor(hex: 0xF5F5F7))
 
   /// A status that is live: sharing, watching.
   static let live = Color.green
@@ -46,13 +46,13 @@ enum Palette {
   /// someone or asks for care.
   static let waiting = Color.orange
   /// A viewer state's badge when it ended and nothing is pending. White on it is 3.3:1 in light, 5.2:1 in dark.
-  static let badge = adaptive(light: NSColor(hex: 0x8E8E93), dark: NSColor(hex: 0x6C6C70))
+  static let badge = adaptive(light: PlatformColor(hex: 0x8E8E93), dark: PlatformColor(hex: 0x6C6C70))
   /// Symbols on the waiting orange: dark, as white on it is 2.3:1 and this is 7.8:1 in light, 8.1:1 in dark.
-  static let onWaiting = Color(nsColor: ink)
+  static let onWaiting = Color(platform: ink)
   /// A status at rest.
-  static let resting = Color(nsColor: .tertiaryLabelColor)
+  static let resting = Color(platform: .tertiaryLabelColor)
   /// A window's own background, as Setup's.
-  static let window = Color(nsColor: .windowBackgroundColor)
+  static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.
   static let pausedDim = Color.black.opacity(ViewerLayout.paused)
   /// The picture's tint while files dragged over it would go there.
@@ -63,13 +63,17 @@ enum Palette {
   static let onAccent = Color.white
   /// A control's small drop shadow, its strength set where it is used.
   static let shadow = Color.black
-  private static let ink = NSColor(hex: 0x161618)
+  private static let ink = PlatformColor(hex: 0x161618)
 
-  static func adaptive(light: NSColor, dark: NSColor) -> Color {
-    Color(
-      nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-      }
-    )
+  static func adaptive(light: PlatformColor, dark: PlatformColor) -> Color {
+    #if os(macOS)
+      Color(
+        nsColor: NSColor(name: nil) { appearance in
+          appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+        }
+      )
+    #else
+      Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    #endif
   }
 }

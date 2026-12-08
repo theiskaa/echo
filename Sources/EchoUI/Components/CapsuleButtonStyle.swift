@@ -101,7 +101,9 @@ struct CapsuleButtonStyle: ButtonStyle {
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
       .contentShape(Capsule())
       // The keyboard's focus ring follows the capsule, not the frame around it.
-      .contentShape(.focusEffect, Capsule())
+      #if os(macOS)
+        .contentShape(.focusEffect, Capsule())
+      #endif
   }
 
   // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held.

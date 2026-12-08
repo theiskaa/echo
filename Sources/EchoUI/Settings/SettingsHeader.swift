@@ -33,7 +33,9 @@ struct SettingsHeader: View {
     .background {
       Color.clear
         .contentShape(Rectangle())
-        .gesture(WindowDragGesture())
+        #if os(macOS)
+          .gesture(WindowDragGesture())
+        #endif
     }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isHeader)

@@ -2,6 +2,7 @@
 import PackageDescription
 
 // Levels, enforced by each target's dependencies: Wire and UI (0), Link (1), Host and Viewer (2), the app (3).
+// Wire, UI, Link and Viewer also build for iOS; Host and the app are the Mac's alone.
 let concurrency: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
   .enableUpcomingFeature("InferIsolatedConformances"),
@@ -13,7 +14,7 @@ let tests = concurrency + [.defaultIsolation(nil)]
 
 let package = Package(
   name: "Echo",
-  platforms: [.macOS(.v26)],
+  platforms: [.macOS(.v26), .iOS(.v26)],
   products: [
     .executable(name: "Echo", targets: ["EchoApp"]),
     .library(name: "EchoUI", targets: ["EchoUI"]),

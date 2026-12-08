@@ -43,3 +43,11 @@ jobs:
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: swift build -c release -Xswiftc -warnings-as-errors
+      - name: iOS build
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          for target in EchoViewer EchoUI; do
+            swift build --scratch-path .build/ios --target "$target" --triple arm64-apple-ios --sdk "$sdk" \
+              -Xswiftc -warnings-as-errors
+          done

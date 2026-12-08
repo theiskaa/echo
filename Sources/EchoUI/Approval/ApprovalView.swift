@@ -59,7 +59,9 @@ public struct ApprovalView: View {
       Toggle(state.control, isOn: Binding(get: { state.controls }, set: { send(.letControl($0)) }))
       Toggle(state.remember, isOn: Binding(get: { state.remembers }, set: { send(.remember($0)) }))
     }
-    .toggleStyle(.checkbox)
+    #if os(macOS)
+      .toggleStyle(.checkbox)
+    #endif
     .font(Typography.small)
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(Spacing.xs)

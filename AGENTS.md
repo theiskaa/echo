@@ -51,8 +51,10 @@ Four things decide every change, in this order when they conflict:
 
 ## Swift
 
-- Swift 6 language mode, macOS 26. The app target defaults to `MainActor` and marks what leaves it
-  `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
+- Swift 6 language mode, macOS 26. `EchoWire`, `EchoUI`, `EchoLink` and `EchoViewer` also build for iOS 26, and the
+  gate builds them for it. What only a Mac has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced
+  whole, and iOS gets its own version in the change that first needs it. The app target defaults to `MainActor` and
+  marks what leaves it `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
 - Values by default. An `actor` when state is shared. A `class` only where AppKit or a C callback
   demands one.
 - Dependencies arrive through `init`. No singletons, no `static let shared`, no global mutable state,
@@ -126,6 +128,7 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   unstructured `Task`, unsafe code only in allowed files and no stale entry, and no number but 0, 1 or 2
   in a view;
 - `swift test` and a release build, warnings as errors;
+- the iOS build of `EchoWire`, `EchoUI`, `EchoLink` and `EchoViewer`, warnings as errors;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
@@ -136,6 +139,11 @@ Without `internal/`, run the same checks but the rules:
 ```sh
 swift test
 swift build -c release -Xswiftc -warnings-as-errors
+sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+for target in EchoViewer EchoUI; do
+  swift build --scratch-path .build/ios --target "$target" --triple arm64-apple-ios --sdk "$sdk" \
+    -Xswiftc -warnings-as-errors || break
+done
 swift format lint --strict -rs Sources Tests Package.swift
 ```
 

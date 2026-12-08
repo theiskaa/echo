@@ -24,28 +24,37 @@ extension Identity {
     let stored = try storedKey(in: place)
     // A key in the login keychain that can't be read now doesn't stop the launch or count as moved: it is only ever
     // deleted, never used.
-    let left = place == .dataProtection ? try? storedKey(in: .login) : nil
+    #if os(macOS)
+      let left = place == .dataProtection ? try? storedKey(in: .login) : nil
+    #endif
     guard let key = stored ?? newKey(in: place),
       let identity = Identity(privateKey: key, name: name, counter: .keychain(in: place))
     else {
       throw .identityUnavailable
     }
     // Asked only when the key moved, and before it is deleted: Macs were paired with the old key if it saved a list.
-    let moved = stored == nil && left != nil && savedList(in: .login)
-    // Every launch in the data protection keychain clears what the login keychain still holds, so an old key, list
-    // or serial a failed delete left behind never stays under Echo's name.
-    if place == .dataProtection {
-      forgetLogin()
-    }
-    return (identity, moved)
+    #if os(macOS)
+      let moved = stored == nil && left != nil && savedList(in: .login)
+      // Every launch in the data protection keychain clears what the login keychain still holds, so an old key, list
+      // or serial a failed delete left behind never stays under Echo's name.
+      if place == .dataProtection {
+        forgetLogin()
+      }
+      return (identity, moved)
+    #else
+      // iOS has one keychain: there is no login keychain to move from or clear.
+      return (identity, false)
+    #endif
   }
 
-  // Whether a list of paired Macs was saved in `place`; a serial that can't be read counts, so the person hears why
-  // Macs paired before no longer connect.
-  private static func savedList(in place: KeychainPlace) -> Bool {
-    let counter = SealCounter.keychain(in: place)
-    return counter.read() != 0
-  }
+  #if os(macOS)
+    // Whether a list of paired Macs was saved in `place`; a serial that can't be read counts, so the person hears why
+    // Macs paired before no longer connect.
+    private static func savedList(in place: KeychainPlace) -> Bool {
+      let counter = SealCounter.keychain(in: place)
+      return counter.read() != 0
+    }
+  #endif
 
   private static func storedKey(in place: KeychainPlace) throws(LinkError) -> SecKey? {
     var query: [CFString: Any] = [
@@ -98,21 +107,23 @@ extension Identity {
     return key
   }
 
-  // The login keychain's key, list and serial, once the data protection keychain holds new ones: left there, another
-  // program could still use the old key's name.
-  private static func forgetLogin() {
-    // Named as the login keychain's, so it can never reach the new key of the same tag in the data protection one.
-    let key: [CFString: Any] = [
-      kSecClass: kSecClassKey,
-      kSecAttrApplicationTag: tag,
-      kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-      kSecUseDataProtectionKeychain: false,
-    ]
-    let status = SecItemDelete(key as CFDictionary)
-    if status != errSecSuccess, status != errSecItemNotFound {
-      Log.trust.error("The login keychain's old key wasn't deleted: \(status, privacy: .public)")
+  #if os(macOS)
+    // The login keychain's key, list and serial, once the data protection keychain holds new ones: left there, another
+    // program could still use the old key's name.
+    private static func forgetLogin() {
+      // Named as the login keychain's, so it can never reach the new key of the same tag in the data protection one.
+      let key: [CFString: Any] = [
+        kSecClass: kSecClassKey,
+        kSecAttrApplicationTag: tag,
+        kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+        kSecUseDataProtectionKeychain: false,
+      ]
+      let status = SecItemDelete(key as CFDictionary)
+      if status != errSecSuccess, status != errSecItemNotFound {
+        Log.trust.error("The login keychain's old key wasn't deleted: \(status, privacy: .public)")
+      }
+      SealCounter.forget(in: .login)
+      ListKeeping.forget(in: .login)
     }
-    SealCounter.forget(in: .login)
-    ListKeeping.forget(in: .login)
-  }
+  #endif
 }
