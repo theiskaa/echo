@@ -49,6 +49,7 @@ enum HostSession {
   ///   - fetches: What this Mac keeps of fetches whose link was cut, across sessions; one for this session alone unless
   ///     given.
   ///   - files: Where files copied here are read; the disk outside tests.
+  ///   - routes: This Mac's routes into the tailnet, told to the viewer once, as soon as they come; none unless given.
   ///   - paceWait: Waits between pieces of the files the viewer fetches, at the side pace; the clock's sleep outside
   ///     tests.
   ///   - dragWait: Waits before a drag the viewer's press carried out is looked for again; the clock's sleep outside
@@ -72,6 +73,7 @@ enum HostSession {
     drops: HeldTransfers<HeldDrop>? = nil,
     fetches: HeldTransfers<Offered>? = nil,
     files: FileSource = .disk,
+    routes: (@Sendable () async -> [Route])? = nil,
     paceWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
@@ -132,6 +134,9 @@ enum HostSession {
           )
         }
         group.addTask { try await send(capturing, on: link) }
+        if let routes {
+          group.addTask { try await link.control.send(.routes(Routes(firstOf: await routes()))) }
+        }
         group.addTask { try await probe(link, pause: pause) { askHealth.yield() } }
         group.addTask {
           for await _ in healthAsks {

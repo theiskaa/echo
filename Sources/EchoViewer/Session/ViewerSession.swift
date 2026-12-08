@@ -59,6 +59,10 @@ public actor ViewerSession {
   // one waiting, so reads never pile up on a stuck link; a log asked for then may give way to the next second's read.
   private let healthAsks: AsyncStream<Bool>
   private let askHealth: AsyncStream<Bool>.Continuation
+  // The shared Mac's routes, kept with it in a task of their own, so the control lane's reader never waits on the
+  // Keychain; the newest replaces any waiting.
+  private let routeLists: AsyncStream<Routes>
+  private let heardRoutes: AsyncStream<Routes>.Continuation
   private let outbox = InputOutbox()
   private var watching: Watching?
   private var published: Watching?
@@ -150,6 +154,7 @@ public actor ViewerSession {
     (viewports, resizing) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (sights, sighted) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    (routeLists, heardRoutes) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
   /// Connects and stays connected until cancelled, the link ends, or it hands over to a standby link.
@@ -330,6 +335,8 @@ public actor ViewerSession {
     let fetches = fetches
     let healthAsks = healthAsks
     let askHealth = askHealth
+    let routeLists = routeLists
+    let store = store
     do {
       return try await withThrowingTaskGroup(of: Link?.self) { group in
         // Every task but the standby's ends the session only by throwing.
@@ -349,6 +356,15 @@ public actor ViewerSession {
           add { await fetches.serve(link, as: session) }
         }
         add { try await Self.probe(link, every: clock) }
+        add {
+          for await routes in routeLists {
+            do throws(LinkError) {
+              try await store.keepRoutes(routes.list, for: link.peer)
+            } catch {
+              Log.viewing.error("The shared Mac's routes couldn't be kept")
+            }
+          }
+        }
         add {
           try await Self.receive(link, acknowledge: { outbox.put(.frameAck($0)) }) { frame in
             arrivals.arrived(at: HostTime.now())
@@ -553,7 +569,9 @@ public actor ViewerSession {
         if let fetching {
           dragged(drag, fetching)
         }
-      case .routes, .pointerShape, .focus:
+      case .routes(let routes):
+        heardRoutes.yield(routes)
+      case .pointerShape, .focus:
         break
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
       case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap:

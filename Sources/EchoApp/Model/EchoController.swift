@@ -134,7 +134,7 @@ final class EchoController {
   ///
   /// - Parameters:
   ///   - thisMac: This Mac's name, key and paired Macs, or why they couldn't be read.
-  ///   - tailnet: The Macs on the person's tailnet.
+  ///   - tailnet: The person's tailnet: its Macs, and this Mac's own routes into it.
   ///   - nearby: The Macs on this network.
   ///   - preferences: What the person chose.
   ///   - hidden: The windows the picture this Mac shares leaves out.
@@ -253,6 +253,7 @@ final class EchoController {
       name: name,
       store: thisMac.store,
       advert: thisMac.advert(as: name),
+      tailnet: tailnet,
       hidden: hidden,
       opening: opening,
       arrivals: arrivals,

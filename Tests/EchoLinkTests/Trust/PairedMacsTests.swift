@@ -1,4 +1,5 @@
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Security
 import Testing
@@ -63,6 +64,36 @@ struct PairedMacsTests {
     let decoder = JSONDecoder()
     let read = try decoder.decode(PairedMac.self, from: older)
     #expect(read.mayControl)
+  }
+
+  @Test("a Mac remembered again keeps the routes it said, and the routes it says next take their place")
+  func routes() throws {
+    let route = try #require(Route(.name, bytes: Array("work.example.ts.net".utf8)))
+    var macs = PairedMacs([work])
+    macs.keepRoutes([route], for: work.key)
+    macs.remember(PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false))
+    #expect(macs.macs.first?.routes == [route])
+    macs.keepRoutes([], for: work.key)
+    #expect(macs.macs.first?.routes == [])
+  }
+
+  @Test("a list saved before routes reads with none, as does one whose routes can't be read")
+  func olderListRoutes() throws {
+    let route = try #require(Route(.ipv4, bytes: [100, 64, 0, 1]))
+    var saved = work
+    saved.routes = [route]
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    let encoded = try encoder.encode(saved)
+    #expect(try decoder.decode(PairedMac.self, from: encoded).routes == [route])
+    var fields = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    for routes: Any? in [nil, [["kind": 2, "bytes": [192, 168, 0, 1]]]] {
+      fields["routes"] = routes
+      let older = try JSONSerialization.data(withJSONObject: fields)
+      let read = try decoder.decode(PairedMac.self, from: older)
+      #expect(read.routes.isEmpty)
+      #expect(read.key == work.key)
+    }
   }
 
   @Test("while the Keychain can't say the newest serial, nothing is saved, so no older serial is written over it")

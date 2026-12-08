@@ -1,4 +1,5 @@
 #if os(macOS)
+  import EchoWire
   import Foundation
   import LightweightCodeRequirements
 
@@ -24,12 +25,24 @@
       FileManager.default.isExecutableFile(atPath: tailscale.path(percentEncoded: false))
     }
 
-    /// Asks the Tailscale app once, when the list is opened; never polled. No Tailscale, or no answer within two
-    /// seconds, is an empty list.
-    public static let live = Tailnet {
-      // Without Tailscale there is no list, and nothing went wrong.
+    /// Asks the Tailscale app once each time: for the Macs when the list is opened, for this Mac's routes as a session
+    /// starts; never polled. No Tailscale, or no answer within two seconds, is an empty list.
+    public static let live = Tailnet(
+      macs: {
+        let answer = await status()
+        return answer.map(FoundMac.macs(inTailscaleStatus:)) ?? []
+      },
+      routes: {
+        let answer = await status()
+        return answer.map(Route.routes(inTailscaleStatus:)) ?? []
+      }
+    )
+
+    // `tailscale status --json`, or nil without Tailscale or an answer.
+    private static func status() async -> Data? {
+      // Without Tailscale there is no status, and nothing went wrong.
       guard isInstalled else {
-        return []
+        return nil
       }
       let process = Process()
       let output = Pipe()
@@ -52,9 +65,9 @@
         try process.run()
       } catch {
         Log.link.error("Tailscale wasn't asked: \(String(describing: error), privacy: .public)")
-        return []
+        return nil
       }
-      let status = await withTaskGroup(of: Data?.self) { group in
+      return await withTaskGroup(of: Data?.self) { group in
         group.addTask {
           var data = Data()
           do {
@@ -75,7 +88,6 @@
         group.cancelAll()
         return first
       }
-      return status.map(FoundMac.macs(inTailscaleStatus:)) ?? []
     }
   }
 #endif

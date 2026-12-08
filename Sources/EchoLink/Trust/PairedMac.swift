@@ -1,3 +1,5 @@
+import EchoWire
+
 /// Another Mac this one is paired with.
 public struct PairedMac: Equatable, Sendable, Codable {
   /// Its name, as people call it.
@@ -11,6 +13,9 @@ public struct PairedMac: Equatable, Sendable, Codable {
   public var mayConnectHere: Bool
   /// Whether, connected here, it may control this Mac as well as watch it.
   public var mayControl: Bool
+  /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`,
+  /// and dialled only expecting `key`.
+  public var routes: [Route] = []
 
   /// Creates a paired Mac.
   ///
@@ -28,7 +33,8 @@ public struct PairedMac: Equatable, Sendable, Codable {
     self.mayControl = mayControl
   }
 
-  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then.
+  /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, and one saved
+  /// before routes, or with routes that can't be read, holds none, which the Mac's next session says again.
   ///
   /// - Parameter decoder: The decoder.
   /// - Throws: When the saved Mac isn't readable.
@@ -39,5 +45,6 @@ public struct PairedMac: Equatable, Sendable, Codable {
     key = try values.decode(KeyHash.self, forKey: .key)
     mayConnectHere = try values.decode(Bool.self, forKey: .mayConnectHere)
     mayControl = try values.decodeIfPresent(Bool.self, forKey: .mayControl) ?? true
+    routes = (try? values.decodeIfPresent([Route].self, forKey: .routes)) ?? []
   }
 }

@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// The paired Macs, kept signed in the Keychain, with a copy in a file for older builds of Echo. Every change replaces
@@ -126,6 +127,16 @@ public actor PairedMacsStore {
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
   public func stopOpening(_ key: KeyHash) async throws(LinkError) {
     try await change { $0.stopOpening(key) }
+  }
+
+  /// The Mac with this key said these are its routes now; saves the list only when they changed.
+  ///
+  /// - Parameters:
+  ///   - routes: Its routes; none clears them.
+  ///   - key: Its key's hash.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func keepRoutes(_ routes: [Route], for key: KeyHash) async throws(LinkError) {
+    try await change { $0.keepRoutes(routes, for: key) }
   }
 
   /// The Mac with this key now goes by `name`, as one renamed in Echo there says when it comes back; saves the list.

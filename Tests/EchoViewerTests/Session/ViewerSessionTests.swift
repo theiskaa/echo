@@ -389,6 +389,23 @@ struct ViewerSessionTests {
     close()
   }
 
+  @Test("the routes the shared Mac tells are kept with it, each telling in place of the last")
+  func keepsRoutes() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let session = try makeSession(store: store) { _ in }
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    let route = try #require(Route(.name, bytes: Array("work.example.ts.net".utf8)))
+    try await host.control.send(.routes(Routes(firstOf: [route])))
+    await eventually { await store.mac(with: hostKey)?.routes == [route] }
+    try await host.control.send(.routes(Routes(firstOf: [])))
+    await eventually { await store.mac(with: hostKey)?.routes == [] }
+    #expect(await store.mac(with: hostKey)?.address == "work.local")
+    close()
+    _ = await run
+  }
+
   private func makeSession(
     clock: ManualClock = ManualClock(),
     store: PairedMacsStore? = nil,

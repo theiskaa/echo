@@ -37,12 +37,18 @@ public actor HostService {
   // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
   // turned away rather than let back in.
   private static let stopHolds = Duration.seconds(120)
+  // Routes asked for this recently are used again, so a link that drops and comes back every two seconds doesn't
+  // start Tailscale each time.
+  private static let routesHold = Duration.seconds(60)
 
   private let identity: Identity
   // The name the next Mac to connect is welcomed with.
   private var name: String
   private let store: PairedMacsStore
   private let advert: Advert?
+  private let tailnet: Tailnet?
+  // This Mac's routes as Tailscale last gave them, and when.
+  private var routes: (list: [Route], at: Duration)?
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
   private let capturing: @Sendable (_ showingPointer: Bool) -> Capturing
@@ -90,6 +96,7 @@ public actor HostService {
   ///   - name: This Mac's name, as viewers show it.
   ///   - store: The paired Macs.
   ///   - advert: How this Mac shows itself on the local network, if at all.
+  ///   - tailnet: Where this Mac's own routes into the tailnet come from, told to each viewer it lets in.
   ///   - hidden: Echo's windows the picture leaves out: those showing another Mac, and the drop's panel.
   ///   - opening: The guard's opening for the drop's own events.
   ///   - arrivals: Echo's own folder where dropped files arrive, a folder for each session in it, and one where drops
@@ -101,6 +108,7 @@ public actor HostService {
     name: String,
     store: PairedMacsStore,
     advert: Advert?,
+    tailnet: Tailnet,
     hidden: HiddenWindows,
     opening: DropOpening,
     arrivals: URL,
@@ -112,6 +120,7 @@ public actor HostService {
       name: name,
       store: store,
       advert: advert,
+      tailnet: tailnet,
       clock: ContinuousClock(),
       capturing: { pointer in Capturing.live(hiding: hidden, showingPointer: pointer) },
       posting: { await Posting.live(opening: opening, hidden: hidden) },
@@ -145,6 +154,7 @@ public actor HostService {
     name: String,
     store: PairedMacsStore,
     advert: Advert? = nil,
+    tailnet: Tailnet? = nil,
     clock: C,
     capturing: @escaping @Sendable (_ showingPointer: Bool) -> Capturing,
     posting: @escaping @Sendable () async -> Posting,
@@ -155,6 +165,7 @@ public actor HostService {
     self.name = name
     self.store = store
     self.advert = advert
+    self.tailnet = tailnet
     let origin = clock.now
     pause = { try await clock.sleep(for: $0) }
     elapsed = { origin.duration(to: clock.now) }
@@ -414,6 +425,7 @@ public actor HostService {
         sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
         drops: drops,
         fetches: fetches,
+        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() ?? [] },
         paceWait: pause,
         retire: { [weak self] capturing in
           guard let self else {
@@ -429,6 +441,16 @@ public actor HostService {
       Log.sharing.notice("A session ended: \(String(describing: error), privacy: .public)")
     }
     over(number)
+  }
+
+  // This Mac's routes: asked of Tailscale as a session starts, unless its last answer is recent.
+  private func ownRoutes() async -> [Route] {
+    if let routes, elapsed() - routes.at < Self.routesHold {
+      return routes.list
+    }
+    let list = await tailnet?.routes() ?? []
+    routes = (list, elapsed())
+    return list
   }
 
   // A session over, however it ended: no longer the one running, unless a newer one took its place.

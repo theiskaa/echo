@@ -4,6 +4,7 @@ import EchoTestSupport
 import EchoWire
 import Foundation
 import Security
+import Synchronization
 import Testing
 
 @testable import EchoHost
@@ -631,7 +632,7 @@ struct HostServiceTests {
   }
 
   // Each session gets a screen of its own, unless the test hands one in.
-  private func make(hands: FakeHands = FakeHands(), screen: FakeScreen? = nil) throws -> (
+  private func make(hands: FakeHands = FakeHands(), screen: FakeScreen? = nil, tailnet: Tailnet? = nil) throws -> (
     HostService, PairedMacsStore, ManualClock, Recorder<HostState>
   ) {
     let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
@@ -646,12 +647,46 @@ struct HostServiceTests {
       identity: identity,
       name: "work",
       store: store,
+      tailnet: tailnet,
       clock: clock,
       capturing: { _ in (screen ?? FakeScreen()).capturing },
       posting: { hands.posting },
       report: { states.record($0) }
     )
     return (service, store, clock, states)
+  }
+
+  @Test("this Mac's routes go to every viewer once a session, and Tailscale is asked again only a minute on")
+  func routes() async throws {
+    let route = try #require(Route(.ipv4, bytes: [100, 64, 0, 1]))
+    let asked = Mutex(0)
+    let tailnet = Tailnet(
+      macs: { [] },
+      routes: {
+        asked.withLock { $0 += 1 }
+        return [route]
+      }
+    )
+    let (service, store, clock, _) = try make(tailnet: tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    for (wait, asks) in [(Duration.zero, 1), (.seconds(30), 1), (.seconds(31), 2)] {
+      clock.advance(by: wait)
+      let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+      async let served: Void = service.serve(host)
+      _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
+        _ in true
+      }
+      var told: Routes?
+      while told == nil {
+        if case .routes(let routes) = try await viewer.control.receive() {
+          told = routes
+        }
+      }
+      #expect(told?.list == [route])
+      #expect(asked.withLock { $0 } == asks)
+      close()
+      await served
+    }
   }
 
   private func waitForRequest(_ states: Recorder<HostState>) async throws -> String {

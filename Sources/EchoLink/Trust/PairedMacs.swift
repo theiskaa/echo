@@ -1,3 +1,5 @@
+import EchoWire
+
 /// Every Mac this one is paired with, at most one per key.
 public struct PairedMacs: Equatable, Sendable, Codable {
   /// The Macs, in the order they were paired.
@@ -19,8 +21,8 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   }
 
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
-  /// none, and leave to connect here. An address belongs to one Mac: another Mac stored there loses it, and goes if
-  /// nothing is left.
+  /// none, leave to connect here, and its routes, which only the Mac itself changes. An address belongs to one Mac:
+  /// another Mac stored there loses it, and goes if nothing is left.
   ///
   /// - Parameter mac: The Mac.
   public mutating func remember(_ mac: PairedMac) {
@@ -34,6 +36,7 @@ public struct PairedMacs: Equatable, Sendable, Codable {
       macs[index] = mac
       macs[index].address = mac.address ?? known.address
       macs[index].mayConnectHere = mac.mayConnectHere || known.mayConnectHere
+      macs[index].routes = known.routes
       // Leave to control is the person here's to give: a Mac that only connected there keeps what it had here.
       macs[index].mayControl = mac.mayConnectHere ? mac.mayControl : known.mayControl
     } else {
@@ -57,6 +60,16 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   /// - Parameter key: Its key's hash.
   public mutating func stopOpening(_ key: KeyHash) {
     change(key) { $0.address = nil }
+  }
+
+  /// The Mac with this key said these are its routes now, in place of those it said before; nothing changes for a key
+  /// not paired.
+  ///
+  /// - Parameters:
+  ///   - routes: Its routes; none clears them.
+  ///   - key: Its key's hash.
+  public mutating func keepRoutes(_ routes: [Route], for key: KeyHash) {
+    change(key) { $0.routes = routes }
   }
 
   /// The Mac with this key now goes by `name`; nothing changes for a key not paired.
