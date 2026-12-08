@@ -65,6 +65,11 @@ public struct LinkListener: Sendable {
     doorway: Doorway,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async {
+    // Kept for good, as its lanes are. Network's own handlers hold the connection too, and once ours are gone their
+    // release can be its last copy: its deinit then cancels its group from inside the group's cleanup, under the lock
+    // that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's probe that hung
+    // up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
+    EndedConnections.keep(connection)
     let turnedAway = Ending()
     let ticket = doorway.enter { turnedAway.finish() }
     defer { doorway.leave(ticket) }

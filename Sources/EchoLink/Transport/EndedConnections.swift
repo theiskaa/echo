@@ -7,7 +7,8 @@ import Synchronization
 /// shared Mac quit, and on a shared Mac letting go of a probe's streams), and when it reset one stream of a live
 /// connection (a viewer leaving mid-drop, 2026-12-05). A viewer keeps a link the other Mac ended and lets go of one it
 /// ended itself, which has never trapped; a shared Mac can't tell any of this apart, so it keeps every stream it is
-/// given, lanes and side streams alike. A kept side stream costs about 15 KB (10,000 kept on loopback, macOS 27).
+/// given, lanes and side streams alike, and every connection it takes, as `LinkListener` says. A kept side stream costs
+/// about 15 KB (10,000 kept on loopback, macOS 27).
 package enum EndedConnections {
   private static let kept = Mutex<[any Sendable]>([])
 
