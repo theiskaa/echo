@@ -20,6 +20,15 @@ struct HostSessionTests {
     return message.stamped(HostTime.now())
   }
 
+  // The first control message from the shared Mac that `match` takes, skipping others.
+  private static func next<Value>(on viewer: Link, _ match: (ControlMessage) -> Value?) async throws -> Value {
+    while true {
+      if let value = match(try await viewer.control.receive()) {
+        return value
+      }
+    }
+  }
+
   // Whether a clock probe sent now is answered, which only a running session does.
   private static func answered(probe id: UInt32, on viewer: Link) async throws -> Bool {
     try await viewer.control.send(.clockProbe(ClockProbe(id: id, sent: 42)))
@@ -267,6 +276,126 @@ struct HostSessionTests {
     try await viewer.control.send(.frameCap(.fifteen))
     await eventually { screen.caps.withLock { $0 } == [.fifteen] }
     #expect(screen.caps.withLock { $0 } == [.fifteen])
+    close()
+    _ = await session
+  }
+
+  @Test("the cursor is read only while a viewer controls and the Mac is unlocked")
+  func pointerRead() async throws {
+    let watching = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let watched = FakeHands(readsShape: true)
+    let clock = ManualClock()
+    async let watchedSession: Void? = try? HostSession.run(
+      watching.host,
+      capturing: FakeScreen().capturing,
+      posting: watched.posting,
+      mayControl: false,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    for _ in 0..<3 {
+      // Only the probes wait on the clock: nothing looks at the pointer for a viewer that may only watch.
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: .milliseconds(50))
+    }
+    #expect(watched.shape.withLock { $0.reads } == 0)
+    watching.close()
+    _ = await watchedSession
+
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(readsShape: true)
+    let controlled = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { try await controlled.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    hands.lock(true)
+    _ = try await Self.next(on: viewer) { if case .notice(.locked) = $0 { true } else { nil } }
+    // The probes, the Accessibility check and the pointer wait on the clock.
+    await eventually { controlled.sleeping == 3 }
+    controlled.advance(by: .milliseconds(50))
+    await eventually { controlled.sleeping == 3 }
+    #expect(hands.shape.withLock { $0.reads } == 0)
+    hands.lock(false)
+    _ = try await Self.next(on: viewer) { if case .notice(.unlocked) = $0 { true } else { nil } }
+    controlled.advance(by: .seconds(1))
+    let shape = try await Self.next(on: viewer) { if case .pointerShape(let shape) = $0 { shape } else { nil } }
+    #expect(shape == .arrow)
+    #expect(hands.shape.withLock { $0.reads } == 1)
+    close()
+    _ = await session
+  }
+
+  @Test("a shape is sent only when it changed")
+  func pointerChanges() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(readsShape: true)
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    for (read, shape) in [PointerShape.arrow, .arrow, .iBeam].enumerated() {
+      hands.shape.withLock { $0.now = shape }
+      await eventually { clock.sleeping == 3 }
+      clock.advance(by: .milliseconds(50))
+      await eventually { hands.shape.withLock { $0.reads } == read + 1 }
+    }
+    var shapes: [PointerShape] = []
+    while shapes.last != .iBeam {
+      shapes.append(try await Self.next(on: viewer) { if case .pointerShape(let shape) = $0 { shape } else { nil } })
+    }
+    #expect(shapes == [.arrow, .iBeam])
+    close()
+    _ = await session
+  }
+
+  @Test("focus is sent only while the viewport carries a region, at most ten a second, the newest waiting")
+  func focus() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    let steps: ClosedRange<UInt16> = 1...4
+    let focuses = steps.map { step in
+      Focus(window: Region(x: 0, y: 0, width: step, height: 1), caret: nil)
+    }
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    _ = try await Self.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    #expect(hands.following.withLock { $0 } == [nil])
+    hands.focus(focuses[0])
+    let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500, region: region)))
+    _ = try await Self.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    #expect(hands.following.withLock { $0 } == [nil, 1])
+    hands.focus(focuses[1])
+    let first = try await Self.next(on: viewer) { if case .focus(let focus) = $0 { focus } else { nil } }
+    // The probes, the Accessibility check and the gap after a focus wait on the clock.
+    await eventually { clock.sleeping == 3 }
+    hands.focus(focuses[2])
+    hands.focus(focuses[3])
+    clock.advance(by: .milliseconds(100))
+    let next = try await Self.next(on: viewer) { if case .focus(let focus) = $0 { focus } else { nil } }
+    #expect([first, next] == [focuses[1], focuses[3]])
     close()
     _ = await session
   }

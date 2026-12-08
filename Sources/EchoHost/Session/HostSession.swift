@@ -18,6 +18,10 @@ enum HostSession {
   }
 
   private static let recheck = Duration.seconds(1)
+  // How often the pointer's shape is read while the viewer controls: a new shape is at most this late.
+  private static let pointerBeat = Duration.milliseconds(50)
+  // The least time between two focuses sent, at most ten a second.
+  private static let focusGap = Duration.milliseconds(100)
   // How many times, and how far apart, a drag the press carried out is looked for: the app there begins its drag a few
   // points into the moves before the pointer left, which may still be on their way to it. Not measured: a guess that
   // waits at most 200 ms.
@@ -33,7 +37,8 @@ enum HostSession {
   ///   - capturing: This Mac's screen.
   ///   - posting: This Mac's input.
   ///   - mayControl: Whether the person here let this viewer control the Mac, or only watch.
-  ///   - pause: Waits between checks of Accessibility, and for the viewer to close; the clock's sleep outside tests.
+  ///   - pause: Waits between checks of Accessibility and reads of the pointer's shape, between focuses, and for the
+  ///     viewer to close; the clock's sleep outside tests.
   ///   - ended: Says when and how this Mac ends the session (Stop, Forget, a newer session, sharing off), a goodbye
   ///     when it finishes without saying: input stops for good, and the viewer is told on lanes still open, for at
   ///     most ``goodbye``; the picture stops alongside, never waiting on it, or, handing over, is left to `retire` for
@@ -91,6 +96,8 @@ enum HostSession {
     let pictureSettled = Mutex(false)
     // What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe up.
     let (healthAsks, askHealth) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    // Whether the picture shows a region to a viewer that may control, so the focus there is followed.
+    let following = Mutex(false)
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: drops ?? HeldTransfers(pause: pause, discard: { $0.discard() }),
@@ -115,7 +122,19 @@ enum HostSession {
       try await withThrowingTaskGroup(of: Void.self) { group in
         group.addTask { try await describe(capturing, on: link, pause: pause, told: told) }
         group.addTask { try await control(link, capturing, pacing, show: { show.yield($0) }) }
-        group.addTask { try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) }
+        group.addTask {
+          try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) { started in
+            let follows = mayControl && started.region != nil
+            following.withLock { $0 = follows }
+            await posting.follow(follows ? started.display : nil)
+          }
+        }
+        if mayControl, let read = posting.pointerShape {
+          group.addTask { try await pointer(read, on: link, gate: allowed, pause: pause) }
+        }
+        group.addTask {
+          try await focus(posting.focuses, on: link, gate: allowed, pause: pause) { following.withLock { $0 } }
+        }
         group.addTask {
           try await input(link, capturing, posting, allowed: allowed, onLetGo: { copy.yield() }) { press.yield($0) }
         }
@@ -305,12 +324,14 @@ enum HostSession {
     _ posting: Posting,
     on link: Link,
     gate: InputGate,
-    told: @Sendable (Notice) async -> Void
+    told: @Sendable (Notice) async -> Void,
+    shows: @Sendable (StreamStarted) async -> Void
   ) async throws(LinkError) {
     for await viewport in viewports where !gate.isWithdrawn {
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(viewport) }) {
       case .success(let started):
         posting.show(started.display)
+        await shows(started)
         try await link.control.send(.streamStarted(started))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
@@ -572,6 +593,49 @@ enum HostSession {
         try await say(locked ? .locked : .unlocked, on: link, told: told)
       }
       last = locked
+    }
+  }
+
+  // While this viewer controls and the screen is unlocked, the pointer's shape is read 20 times a second and told when
+  // it changed, and once as control starts or comes back; otherwise only whether it came back is looked at, once a
+  // second, and nothing is read.
+  private static func pointer(
+    _ read: @Sendable () async -> PointerShape,
+    on link: Link,
+    gate: InputGate,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) {
+    var said: PointerShape?
+    var beat = pointerBeat
+    while (try? await pause(beat)) != nil {
+      guard gate.isAllowed, !gate.isLocked else {
+        said = nil
+        beat = recheck
+        continue
+      }
+      beat = pointerBeat
+      let shape = await read()
+      if shape != said {
+        try await link.control.send(.pointerShape(shape))
+        said = shape
+      }
+    }
+  }
+
+  // The focus there goes while the picture shows a region to a viewer that controls, with the screen unlocked: as it
+  // changes, at most ten a second, the newest waiting.
+  private static func focus(
+    _ focuses: AsyncStream<Focus>,
+    on link: Link,
+    gate: InputGate,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    following: @Sendable () -> Bool
+  ) async throws(LinkError) {
+    for await focus in focuses where following() && gate.isAllowed && !gate.isLocked {
+      try await link.control.send(.focus(focus))
+      guard (try? await pause(focusGap)) != nil else {
+        return
+      }
     }
   }
 

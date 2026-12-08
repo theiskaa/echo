@@ -31,18 +31,28 @@ final class FakeHands: Sendable {
   let drag = Mutex(DragLook.Named(count: 0, files: [], promises: 0))
   /// How many times the drag pasteboard's count was read, as a press noted it.
   let dragCounts = Mutex(0)
+  /// The pointer's shape there now, and how many times it was read.
+  let shape = Mutex((now: PointerShape.arrow, reads: 0))
+  /// Each display the focus was followed on, nil where it stopped.
+  let following = Mutex<[UInt32?]>([])
+  private let readsShape: Bool
   private let report: AsyncStream<Bool>.Continuation
   private let locks: AsyncStream<Bool>
+  private let focused: AsyncStream<Focus>.Continuation
+  private let focuses: AsyncStream<Focus>
   /// How many times letting go began.
   let finishing = Mutex(0)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
   private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
-  /// Hands that may post, or not, and whose letting go waits for ``letFinish()`` when `holdsFinish`.
-  init(allowed: Bool = true, holdsFinish: Bool = false) {
+  /// Hands that may post, or not, whose letting go waits for ``letFinish()`` when `holdsFinish`, and whose pointer's
+  /// shape is read only when `readsShape`.
+  init(allowed: Bool = true, holdsFinish: Bool = false, readsShape: Bool = false) {
     self.allowed = Mutex(allowed)
+    self.readsShape = readsShape
     held = Mutex((holdsFinish, []))
     (locks, report) = AsyncStream.makeStream()
+    (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
   /// Lets every letting go waiting, and any later, finish.
@@ -92,6 +102,9 @@ final class FakeHands: Sendable {
         named: { self.drag.withLock { $0 } }
       ),
       locks: locks,
+      pointerShape: readsShape ? readShape : nil,
+      follow: { display in self.following.withLock { $0.append(display) } },
+      focuses: focuses,
       finish: {
         self.finishing.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -114,5 +127,16 @@ final class FakeHands: Sendable {
 
   func lock(_ locked: Bool) {
     report.yield(locked)
+  }
+
+  @Sendable private func readShape() -> PointerShape {
+    shape.withLock { shape in
+      shape.reads += 1
+      return shape.now
+    }
+  }
+
+  func focus(_ focus: Focus) {
+    focused.yield(focus)
   }
 }

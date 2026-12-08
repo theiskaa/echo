@@ -1,3 +1,4 @@
+import EchoWire
 import Testing
 
 @testable import EchoHost
@@ -26,5 +27,16 @@ struct StreamSizeTests {
     let size = StreamSize(display: (3456, 2234), viewport: (1729, 2000))
     #expect(size.width == 1728)
     #expect(size.height == 1116)
+  }
+
+  @Test("a region goes at its own pixels at most, fitted into the viewer's picture as the whole display is")
+  func region() throws {
+    let quarter = try #require(Region(x: 16384, y: 16384, width: 32768, height: 32768))
+    let whole = StreamSize(display: (3456, 2234), region: quarter, viewport: (0, 0))
+    #expect(whole.width == 1728 && whole.height == 1116)
+    let larger = StreamSize(display: (3456, 2234), region: quarter, viewport: (2360, 1640))
+    #expect(larger == whole)
+    let phone = StreamSize(display: (3456, 2234), region: quarter, viewport: (1179, 2556))
+    #expect(phone.width == 1178 && phone.height == 762)
   }
 }

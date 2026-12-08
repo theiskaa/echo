@@ -59,7 +59,13 @@ final class FakeScreen: Sendable {
       },
       start: { viewport in
         self.starts.withLock { $0 += 1 }
-        return StreamStarted(generation: 1, display: viewport.display, width: viewport.width, height: viewport.height)
+        return StreamStarted(
+          generation: 1,
+          display: viewport.display,
+          width: viewport.width,
+          height: viewport.height,
+          region: viewport.region
+        )
       },
       acknowledged: { _, _ in self.acknowledged.withLock { $0 += 1 } },
       probed: { trip, _, _ in self.probes.withLock { $0.append(trip) } },

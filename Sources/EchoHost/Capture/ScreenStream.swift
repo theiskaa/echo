@@ -1,5 +1,6 @@
 import AppKit
 import CoreMedia
+import EchoWire
 import ScreenCaptureKit
 
 /// ScreenCaptureKit's stream of one display in sRGB, without Echo's windows showing another Mac, and with the pointer
@@ -18,6 +19,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
   private let deliver: (CVPixelBuffer, UInt64, ChangedArea) -> Void
   private var reportedNoRects = false
   private let showingPointer: Bool
+  // The display's size in points, which the part captured is measured in.
+  private let points: CGSize
 
   /// Creates a stream, not yet started.
   ///
@@ -26,6 +29,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
   ///   - hidden: Windows left out of the picture.
   ///   - showingPointer: Whether the pointer is drawn in the picture.
   ///   - size: The picture's size in pixels.
+  ///   - region: The part of the display captured; none is all of it.
   ///   - queue: The capture queue, where pictures arrive.
   ///   - deliver: Receives each new picture.
   ///   - stopped: Called when macOS stops the stream, on no particular thread.
@@ -34,17 +38,20 @@ final class ScreenStream: NSObject, SCStreamOutput {
     hiding hidden: [SCWindow],
     showingPointer: Bool,
     size: StreamSize,
+    region: Region?,
     queue: DispatchQueue,
     deliver: @escaping (CVPixelBuffer, UInt64, ChangedArea) -> Void,
     stopped: @escaping @Sendable (HostError) -> Void
   ) {
-    let configuration = Self.configuration(size: size, showingPointer: showingPointer)
+    let points = CGSize(width: display.width, height: display.height)
+    let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
     let filter = SCContentFilter(display: display, excludingWindows: hidden)
     let stops = StreamStops(stopped)
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
     self.stream = stream
     self.stops = stops
     self.showingPointer = showingPointer
+    self.points = points
     self.deliver = deliver
     super.init()
     do {
@@ -66,13 +73,15 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
-  /// Captures at another size from now on, without stopping: what is left out stays left out. Pictures already on
-  /// their way still come at the old size.
+  /// Captures at another size, or another part of the display, from now on, without stopping: what is left out stays
+  /// left out. Pictures already on their way still come as before.
   ///
-  /// - Parameter size: The new size.
+  /// - Parameters:
+  ///   - size: The new size.
+  ///   - region: The part of the display captured; none is all of it.
   /// - Returns: Whether the stream took it.
-  func resize(to size: StreamSize) async -> Bool {
-    let configuration = Self.configuration(size: size, showingPointer: showingPointer)
+  func resize(to size: StreamSize, region: Region?) async -> Bool {
+    let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
     do {
       try await stream.updateConfiguration(configuration)
       return true
@@ -82,10 +91,13 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
-  private static func configuration(size: StreamSize, showingPointer: Bool) -> SCStreamConfiguration {
+  private static func configuration(size: StreamSize, part: CGRect?, showingPointer: Bool) -> SCStreamConfiguration {
     let configuration = SCStreamConfiguration()
     configuration.width = size.width
     configuration.height = size.height
+    if let part {
+      configuration.sourceRect = part
+    }
     configuration.pixelFormat = kCVPixelFormatType_32BGRA
     // Unsafe: an imported Core Graphics constant, never written.
     unsafe configuration.colorSpaceName = CGColorSpace.sRGB

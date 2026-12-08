@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoLink
 import EchoWire
 import Foundation
@@ -23,6 +24,8 @@ extension Posting {
       poster?.lock(locked)
       report.yield(locked)
     }
+    let (focuses, focused) = AsyncStream<Focus>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    let focus = FocusWatch(source: .live) { focused.yield($0) }
     return Posting(
       post: { poster?.post($0) },
       show: { poster?.show($0) },
@@ -34,9 +37,14 @@ extension Posting {
       copy: { pasted in await clipboard.write(pasted) },
       drags: .live,
       locks: locks,
+      pointerShape: { await PointerShapes.current() },
+      follow: { display in await focus.follow(display.map(CGDisplayBounds)) },
+      focuses: focuses,
       finish: {
         watch.stop()
         report.finish()
+        await focus.stop()
+        focused.finish()
         poster?.finish()
         await working.value
       }

@@ -184,7 +184,11 @@ actor Picture {
     guard !finished, let display = screen.display(viewport.display) else {
       throw .captureFailed
     }
-    let size = StreamSize(display: Screen.pixels(of: display), viewport: (Int(viewport.width), Int(viewport.height)))
+    let size = StreamSize(
+      display: Screen.pixels(of: display),
+      region: viewport.region,
+      viewport: (Int(viewport.width), Int(viewport.height))
+    )
     let current = streamNumber
     guard let converter = PixelConverter(width: size.width, height: size.height),
       let encoder = FrameEncoder(width: size.width, height: size.height),
@@ -193,6 +197,7 @@ actor Picture {
         hiding: screen.hidden,
         showingPointer: showingPointer,
         size: size,
+        region: viewport.region,
         queue: queue,
         deliver: { [weak self] picture, at, changed in self?.deliver(picture, at, changed, of: current) },
         stopped: { [weak self] reason in
@@ -226,7 +231,9 @@ actor Picture {
       throw .captureFailed
     }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
-    guard let started = await settled(stream, hiding: hiding, on: display, size: size), self.stream === stream else {
+    guard let started = await settled(stream, hiding: hiding, on: display, size: size, region: viewport.region),
+      self.stream === stream
+    else {
       throw .captureFailed
     }
     self.encoder = encoder
@@ -244,16 +251,20 @@ actor Picture {
       return nil
     }
     let hiding = hidden.numbers
-    let size = StreamSize(display: Screen.pixels(of: display), viewport: (Int(viewport.width), Int(viewport.height)))
-    // The same size goes on as it is, rather than a new encoder starting coarse; only the very same viewport again,
-    // as when the viewer asks for the picture again, asks for a key frame.
-    if self.size == size, encoder != nil {
+    let size = StreamSize(
+      display: Screen.pixels(of: display),
+      region: viewport.region,
+      viewport: (Int(viewport.width), Int(viewport.height))
+    )
+    // The same size of the same part goes on as it is, rather than a new encoder starting coarse; only the very same
+    // viewport again, as when the viewer asks for the picture again, asks for a key frame.
+    if self.size == size, shown?.region == viewport.region, encoder != nil {
       if viewport == shown {
         schedule.requestKeyFrame()
       }
       shown = viewport
       proceed()
-      return started(on: display, size: size)
+      return started(on: display, size: size, region: viewport.region)
     }
     guard let converter = PixelConverter(width: size.width, height: size.height),
       let encoder = FrameEncoder(width: size.width, height: size.height)
@@ -265,13 +276,15 @@ actor Picture {
     self.converter = converter
     self.size = size
     starting = true
-    let resized = await stream.resize(to: size)
+    let resized = await stream.resize(to: size, region: viewport.region)
     starting = false
     guard resized, !finished, self.stream === stream else {
       return nil
     }
     // Any filter update owed is applied before a frame can go.
-    guard let started = await settled(stream, hiding: hiding, on: display, size: size), self.stream === stream else {
+    guard let started = await settled(stream, hiding: hiding, on: display, size: size, region: viewport.region),
+      self.stream === stream
+    else {
       return nil
     }
     self.encoder = encoder
@@ -288,7 +301,8 @@ actor Picture {
     _ stream: ScreenStream,
     hiding: Set<CGWindowID>,
     on display: SCDisplay,
-    size: StreamSize
+    size: StreamSize,
+    region: Region?
   ) async -> StreamStarted? {
     if dirty || hidden.numbers != hiding {
       await hiddenChanged()
@@ -296,16 +310,17 @@ actor Picture {
         return nil
       }
     }
-    return started(on: display, size: size)
+    return started(on: display, size: size, region: region)
   }
 
   // What the viewer is told of the stream now running.
-  private func started(on display: SCDisplay, size: StreamSize) -> StreamStarted {
+  private func started(on display: SCDisplay, size: StreamSize, region: Region?) -> StreamStarted {
     StreamStarted(
       generation: generation,
       display: display.displayID,
       width: UInt32(size.width),
-      height: UInt32(size.height)
+      height: UInt32(size.height),
+      region: region
     )
   }
 

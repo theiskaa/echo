@@ -36,6 +36,8 @@ public struct Watching: Equatable, Sendable {
   public var silent = false
   /// The picture's recent rates and times, once frames flow.
   public var stats: StatsSummary?
+  /// The pointer's shape there, once told while this viewer may control.
+  public var pointerShape: PointerShape?
 
   /// Creates the state of a Mac just connected.
   ///

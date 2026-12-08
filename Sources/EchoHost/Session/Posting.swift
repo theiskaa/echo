@@ -28,6 +28,12 @@ struct Posting: Sendable {
   var drags: DragLook
   /// Whether the screen is locked: now, then on every change.
   var locks: AsyncStream<Bool>
+  /// The pointer's shape now, in whichever app shows it; none is read unless given.
+  var pointerShape: (@Sendable () async -> PointerShape)? = nil
+  /// Follows the focus in the app in front on this display, or stops; told in `focuses`.
+  var follow: @Sendable (_ display: UInt32?) async -> Void = { _ in }
+  /// The focused window and caret while followed, the newest only, so one that waits is replaced.
+  var focuses = AsyncStream<Focus> { $0.finish() }
   /// Lets go of everything, stops watching, and ends `locks`.
   var finish: @Sendable () async -> Void
 }

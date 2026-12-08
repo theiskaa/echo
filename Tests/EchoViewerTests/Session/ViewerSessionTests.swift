@@ -406,6 +406,28 @@ struct ViewerSessionTests {
     _ = await run
   }
 
+  @Test("the pointer's shape the shared Mac tells is kept with what the viewer shows")
+  func pointerShape() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let reports = Mutex<[ViewerState]>([])
+    let session = try makeSession { state in reports.withLock { $0.append(state) } }
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    try await host.control.send(.pointerShape(.iBeam))
+    await eventually {
+      guard case .connected(let watching) = reports.withLock({ $0.last }) else {
+        return false
+      }
+      return watching.pointerShape == .iBeam
+    }
+    close()
+    _ = await run
+    guard case .connected(let watching) = reports.withLock({ $0.last }) else {
+      Issue.record("not connected")
+      return
+    }
+    #expect(watching.pointerShape == .iBeam)
+  }
+
   private func makeSession(
     clock: ManualClock = ManualClock(),
     store: PairedMacsStore? = nil,

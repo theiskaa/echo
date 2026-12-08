@@ -571,8 +571,11 @@ public actor ViewerSession {
         }
       case .routes(let routes):
         heardRoutes.yield(routes)
-      case .pointerShape, .focus:
-        break
+      case .pointerShape(let shape):
+        watching?.pointerShape = shape
+      // The focus serves a viewer that shows a region, which no viewer here asks for yet.
+      case .focus:
+        continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
       case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap:
         break
