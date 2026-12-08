@@ -13,9 +13,8 @@ public struct PairedMac: Equatable, Sendable, Codable {
   public var mayConnectHere: Bool
   /// Whether, connected here, it may control this Mac as well as watch it.
   public var mayControl: Bool
-  /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`,
-  /// and dialled only expecting `key`.
-  public var routes: [Route] = []
+  /// Its own ways into the tailnet, as it said in the last session this Mac opened there; kept apart from `address`.
+  public var routes: [TailnetRoute] = []
 
   /// Creates a paired Mac.
   ///
@@ -45,6 +44,6 @@ public struct PairedMac: Equatable, Sendable, Codable {
     key = try values.decode(KeyHash.self, forKey: .key)
     mayConnectHere = try values.decode(Bool.self, forKey: .mayConnectHere)
     mayControl = try values.decodeIfPresent(Bool.self, forKey: .mayControl) ?? true
-    routes = (try? values.decodeIfPresent([Route].self, forKey: .routes)) ?? []
+    routes = (try? values.decodeIfPresent([TailnetRoute].self, forKey: .routes)) ?? []
   }
 }

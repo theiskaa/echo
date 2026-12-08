@@ -658,7 +658,7 @@ struct HostServiceTests {
 
   @Test("this Mac's routes go to every viewer once a session, and Tailscale is asked again only a minute on")
   func routes() async throws {
-    let route = try #require(Route(.ipv4, bytes: [100, 64, 0, 1]))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
     let asked = Mutex(0)
     let tailnet = Tailnet(
       macs: { [] },
@@ -687,6 +687,48 @@ struct HostServiceTests {
       close()
       await served
     }
+  }
+
+  @Test("a session that ends while Tailscale is asked stops waiting, and the next session gets the same ask's answer")
+  func routesCutShort() async throws {
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
+    let asked = Mutex(0)
+    let (answering, answer) = AsyncStream<Void>.makeStream()
+    let tailnet = Tailnet(
+      macs: { [] },
+      routes: {
+        asked.withLock { $0 += 1 }
+        for await _ in answering {}
+        // As Tailscale's own ask does, one cancelled has nothing to say.
+        return Task.isCancelled ? [] : [route]
+      }
+    )
+    let (service, store, _, _) = try make(tailnet: tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let firstServed: Void = service.serve(first.host)
+    _ = try await Admission.enter(first.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
+      _ in true
+    }
+    await eventually { asked.withLock { $0 } == 1 }
+    first.close()
+    await firstServed
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
+      _ in true
+    }
+    answer.finish()
+    var told: Routes?
+    while told == nil {
+      if case .routes(let routes) = try await viewer.control.receive() {
+        told = routes
+      }
+    }
+    #expect(told?.list == [route])
+    #expect(asked.withLock { $0 } == 1)
+    close()
+    await served
   }
 
   private func waitForRequest(_ states: Recorder<HostState>) async throws -> String {

@@ -23,17 +23,17 @@ enum InputEvents {
   /// Typed text as key events that carry it, a key down and up for each piece: with no modifier, so a modifier the
   /// viewer holds never turns letters into shortcuts.
   static func text(_ text: String, source: CGEventSource) -> [CGEvent] {
-    let pieces = pieces(of: text)
-    return pieces.flatMap { piece in
-      let units = Array(piece.utf16)
-      return [true, false].compactMap { down in
-        let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
-        event?.flags = []
-        // Unsafe: the units outlive the call, which copies them, and their count is the length given.
-        unsafe event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-        return tagged(event)
+    pieces(of: text)
+      .flatMap { piece in
+        let units = Array(piece.utf16)
+        return [true, false].compactMap { down in
+          let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+          event?.flags = []
+          // Unsafe: the units outlive the call, which copies them, and their count is the length given.
+          unsafe event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+          return tagged(event)
+        }
       }
-    }
   }
 
   /// Text cut into pieces of at most ``textPiece`` UTF-16 units, only between characters: a character longer than

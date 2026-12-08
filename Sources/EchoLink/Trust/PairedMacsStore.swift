@@ -135,7 +135,7 @@ public actor PairedMacsStore {
   ///   - routes: Its routes; none clears them.
   ///   - key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
-  public func keepRoutes(_ routes: [Route], for key: KeyHash) async throws(LinkError) {
+  public func keepRoutes(_ routes: [TailnetRoute], for key: KeyHash) async throws(LinkError) {
     try await change { $0.keepRoutes(routes, for: key) }
   }
 

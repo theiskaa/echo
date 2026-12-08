@@ -17,8 +17,16 @@ enum HostSession {
     case draggedOut
   }
 
+  // What decides whether the focus there is followed: the display whose region the picture now shows, if any, or the
+  // gate opening or shutting.
+  private enum Follow {
+    case shown(UInt32?)
+    case gate
+  }
+
   private static let recheck = Duration.seconds(1)
-  // How often the pointer's shape is read while the viewer controls: a new shape is at most this late.
+  // How often the pointer's shape is read while the viewer controls: a new shape is at most this late. A read costs a
+  // median 0.76 ms (p95 2.6 ms), about 1.5% of one core at this beat, on macOS 26.2.
   private static let pointerBeat = Duration.milliseconds(50)
   // The least time between two focuses sent, at most ten a second.
   private static let focusGap = Duration.milliseconds(100)
@@ -78,7 +86,7 @@ enum HostSession {
     drops: HeldTransfers<HeldDrop>? = nil,
     fetches: HeldTransfers<Offered>? = nil,
     files: FileSource = .disk,
-    routes: (@Sendable () async -> [Route])? = nil,
+    routes: (@Sendable () async -> [TailnetRoute]?)? = nil,
     paceWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
@@ -96,8 +104,7 @@ enum HostSession {
     let pictureSettled = Mutex(false)
     // What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe up.
     let (healthAsks, askHealth) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    // Whether the picture shows a region to a viewer that may control, so the focus there is followed.
-    let following = Mutex(false)
+    let (follows, follow) = AsyncStream<Follow>.makeStream()
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: drops ?? HeldTransfers(pause: pause, discard: { $0.discard() }),
@@ -123,17 +130,16 @@ enum HostSession {
         group.addTask { try await describe(capturing, on: link, pause: pause, told: told) }
         group.addTask { try await control(link, capturing, pacing, show: { show.yield($0) }) }
         group.addTask {
-          try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) { started in
-            let follows = mayControl && started.region != nil
-            following.withLock { $0 = follows }
-            await posting.follow(follows ? started.display : nil)
+          try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) {
+            follow.yield(.shown($0))
           }
         }
-        if mayControl, let read = posting.pointerShape {
-          group.addTask { try await pointer(read, on: link, gate: allowed, pause: pause) }
-        }
-        group.addTask {
-          try await focus(posting.focuses, on: link, gate: allowed, pause: pause) { following.withLock { $0 } }
+        if mayControl {
+          if let read = posting.pointerShape {
+            group.addTask { try await pointer(read, on: link, gate: allowed, pause: pause) }
+          }
+          group.addTask { await followFocus(follows, posting, gate: allowed) }
+          group.addTask { try await focus(posting.focuses, on: link, gate: allowed, pause: pause) }
         }
         group.addTask {
           try await input(link, capturing, posting, allowed: allowed, onLetGo: { copy.yield() }) { press.yield($0) }
@@ -150,11 +156,15 @@ enum HostSession {
             allowed: allowed,
             pause: pause,
             told: told
-          )
+          ) { follow.yield(.gate) }
         }
         group.addTask { try await send(capturing, on: link) }
         if let routes {
-          group.addTask { try await link.control.send(.routes(Routes(firstOf: await routes()))) }
+          group.addTask {
+            if let list = await routes() {
+              try await link.control.send(.routes(Routes(firstOf: list)))
+            }
+          }
         }
         group.addTask { try await probe(link, pause: pause) { askHealth.yield() } }
         group.addTask {
@@ -163,7 +173,9 @@ enum HostSession {
           }
         }
         group.addTask { try await forward(capturing.notices, on: link, told: told) }
-        group.addTask { try await locks(posting.locks, on: link, gate: allowed, told: told) }
+        group.addTask {
+          try await locks(posting.locks, on: link, gate: allowed, told: told) { follow.yield(.gate) }
+        }
         group.addTask {
           try await end(when: ended, link, capturing, posting, allowed: allowed, pause: pause) { closing in
             pictureSettled.withLock { $0 = true }
@@ -178,6 +190,7 @@ enum HostSession {
           group.addTask {
             await after()
             allowed.open()
+            follow.yield(.gate)
           }
         }
         group.addTask { await FileDoor.sort(link.fileStreams(), pause: pause, arriving: arrive, leaving: leave) }
@@ -194,6 +207,7 @@ enum HostSession {
     }
     show.finish()
     copy.finish()
+    follow.finish()
     await posting.finish()
     // Unless the end from here dealt with it, the viewer may be back on a new link at once.
     if !pictureSettled.withLock({ $0 }) {
@@ -305,10 +319,10 @@ enum HostSession {
             capturing.probed(roundTrip, reply.received &- reply.sent, now)
           }
         }
-      // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
-      // place here, which the sender alone can't say.
       case .frameCap(let cap):
         capturing.cap(cap)
+      // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
+      // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,
         .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus:
         throw .garbled
@@ -317,7 +331,8 @@ enum HostSession {
   }
 
   // The newest viewport wins: a resize that comes while the picture is starting replaces any that waits. Once the
-  // session is ended from here, none starts the picture again.
+  // session is ended from here, none starts the picture again. Each picture started is told before its region's
+  // focus is followed, so no focus comes ahead of the picture it belongs to.
   private static func start(
     _ viewports: AsyncStream<Viewport>,
     _ capturing: Capturing,
@@ -325,14 +340,14 @@ enum HostSession {
     on link: Link,
     gate: InputGate,
     told: @Sendable (Notice) async -> Void,
-    shows: @Sendable (StreamStarted) async -> Void
+    shown: @Sendable (_ display: UInt32?) -> Void
   ) async throws(LinkError) {
     for await viewport in viewports where !gate.isWithdrawn {
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(viewport) }) {
       case .success(let started):
         posting.show(started.display)
-        await shows(started)
         try await link.control.send(.streamStarted(started))
+        shown(started.region == nil ? nil : started.display)
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
         try await say(notice(for: error), on: link, told: told)
@@ -478,7 +493,8 @@ enum HostSession {
     mayControl: Bool,
     allowed: InputGate,
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    told: @Sendable (Notice) async -> Void
+    told: @Sendable (Notice) async -> Void,
+    changed: @Sendable () -> Void
   ) async throws(LinkError) {
     guard mayControl else {
       try await say(.watchOnly, on: link, told: told)
@@ -490,6 +506,7 @@ enum HostSession {
       allowed.set(now)
       if now != said {
         said = now
+        changed()
         try await say(now ? .controlBack : .accessibilityOff, on: link, told: told)
       }
     } while (try? await pause(recheck)) != nil && !Task.isCancelled
@@ -583,11 +600,13 @@ enum HostSession {
     _ locks: AsyncStream<Bool>,
     on link: Link,
     gate: InputGate,
-    told: @Sendable (Notice) async -> Void
+    told: @Sendable (Notice) async -> Void,
+    changed: @Sendable () -> Void
   ) async throws(LinkError) {
     var last: Bool?
     for await locked in locks where locked != last {
       gate.lock(locked)
+      changed()
       // An unlocked screen at the start is the usual case, and says nothing.
       if last != nil || locked {
         try await say(locked ? .locked : .unlocked, on: link, told: told)
@@ -622,16 +641,33 @@ enum HostSession {
     }
   }
 
-  // The focus there goes while the picture shows a region to a viewer that controls, with the screen unlocked: as it
-  // changes, at most ten a second, the newest waiting.
+  // The focus there is followed while the picture shows a region to a viewer that controls, with the screen unlocked,
+  // and stops being followed the moment any of these ends; following goes to the main actor only when what is
+  // followed changes, so a viewer showing a whole display never waits on it.
+  private static func followFocus(_ follows: AsyncStream<Follow>, _ posting: Posting, gate: InputGate) async {
+    var shown: UInt32?
+    var followed: UInt32?
+    for await change in follows {
+      if case .shown(let display) = change {
+        shown = display
+      }
+      let wanted = gate.isAllowed && !gate.isLocked ? shown : nil
+      if wanted != followed {
+        followed = wanted
+        await posting.follow(wanted)
+      }
+    }
+  }
+
+  // The focus followed goes as it changes, at most ten a second, the newest waiting; none that was waiting as the gate
+  // shut.
   private static func focus(
     _ focuses: AsyncStream<Focus>,
     on link: Link,
     gate: InputGate,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    following: @Sendable () -> Bool
+    pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) {
-    for await focus in focuses where following() && gate.isAllowed && !gate.isLocked {
+    for await focus in focuses where gate.isAllowed && !gate.isLocked {
       try await link.control.send(.focus(focus))
       guard (try? await pause(focusGap)) != nil else {
         return

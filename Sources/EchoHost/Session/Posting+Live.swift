@@ -43,7 +43,7 @@ extension Posting {
       finish: {
         watch.stop()
         report.finish()
-        await focus.stop()
+        await focus.follow(nil)
         focused.finish()
         poster?.finish()
         await working.value

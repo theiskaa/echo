@@ -1,6 +1,6 @@
 /// One way into the tailnet to the shared Mac: its MagicDNS name, or one of its addresses in Tailscale's own ranges, so
 /// a route can't steer a viewer anywhere outside the tailnet.
-public struct Route: Sendable, Hashable {
+public struct TailnetRoute: Sendable, Hashable {
   /// What a route is.
   public enum Kind: UInt8, Sendable {
     /// A host name.
@@ -44,12 +44,10 @@ public struct Route: Sendable, Hashable {
       case .ipv4: 4
       case .ipv6: 16
       }
-    let bytes = Array(try reader.bytes(length))
-    guard Self.isAllowed(kind, bytes) else {
+    guard let route = TailnetRoute(kind, bytes: Array(try reader.bytes(length))) else {
       throw .unknownValue
     }
-    self.kind = kind
-    self.bytes = bytes
+    self = route
   }
 
   func write(to writer: inout ByteWriter) {

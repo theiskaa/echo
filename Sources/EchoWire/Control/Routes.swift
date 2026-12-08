@@ -6,12 +6,12 @@ public struct Routes: WireMessage {
   public static let most = 8
 
   /// The routes.
-  public let list: [Route]
+  public let list: [TailnetRoute]
 
   /// Creates the message with the first ``most`` routes.
   ///
   /// - Parameter list: The routes.
-  public init(firstOf list: [Route]) {
+  public init(firstOf list: [TailnetRoute]) {
     self.list = Array(list.prefix(Self.most))
   }
 
@@ -24,9 +24,9 @@ public struct Routes: WireMessage {
     guard count <= Self.most else {
       throw .unknownValue
     }
-    var list: [Route] = []
+    var list: [TailnetRoute] = []
     for _ in 0..<count {
-      list.append(try Route(from: &reader))
+      list.append(try TailnetRoute(from: &reader))
     }
     self.list = list
   }

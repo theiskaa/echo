@@ -275,7 +275,6 @@ struct HostSessionTests {
     )
     try await viewer.control.send(.frameCap(.fifteen))
     await eventually { screen.caps.withLock { $0 } == [.fifteen] }
-    #expect(screen.caps.withLock { $0 } == [.fifteen])
     close()
     _ = await session
   }
@@ -381,12 +380,11 @@ struct HostSessionTests {
     }
     try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
     _ = try await Self.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
-    #expect(hands.following.withLock { $0 } == [nil])
     hands.focus(focuses[0])
     let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
     try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500, region: region)))
     _ = try await Self.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
-    #expect(hands.following.withLock { $0 } == [nil, 1])
+    await eventually { hands.following.withLock { $0 } == [1] }
     hands.focus(focuses[1])
     let first = try await Self.next(on: viewer) { if case .focus(let focus) = $0 { focus } else { nil } }
     // The probes, the Accessibility check and the gap after a focus wait on the clock.
@@ -396,6 +394,36 @@ struct HostSessionTests {
     clock.advance(by: .milliseconds(100))
     let next = try await Self.next(on: viewer) { if case .focus(let focus) = $0 { focus } else { nil } }
     #expect([first, next] == [focuses[1], focuses[3]])
+    close()
+    _ = await session
+  }
+
+  @Test("the focus is followed only while the viewer may control and the screen is unlocked")
+  func focusGate() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500, region: region)))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    hands.lock(true)
+    await eventually { hands.following.withLock { $0 } == [1, nil] }
+    hands.lock(false)
+    await eventually { hands.following.withLock { $0 } == [1, nil, 1] }
+    // The probes and the Accessibility check wait on the clock.
+    await eventually { clock.sleeping == 2 }
+    hands.allowed.withLock { $0 = false }
+    clock.advance(by: .seconds(1))
+    await eventually { hands.following.withLock { $0 } == [1, nil, 1, nil] }
     close()
     _ = await session
   }

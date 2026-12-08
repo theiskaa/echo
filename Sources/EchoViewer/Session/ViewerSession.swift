@@ -361,7 +361,8 @@ public actor ViewerSession {
             do throws(LinkError) {
               try await store.keepRoutes(routes.list, for: link.peer)
             } catch {
-              Log.viewing.error("The shared Mac's routes couldn't be kept")
+              let reason = String(describing: error)
+              Log.viewing.error("The shared Mac's routes couldn't be kept: \(reason, privacy: .public)")
             }
           }
         }
@@ -571,10 +572,9 @@ public actor ViewerSession {
         }
       case .routes(let routes):
         heardRoutes.yield(routes)
-      case .pointerShape(let shape):
-        watching?.pointerShape = shape
-      // The focus serves a viewer that shows a region, which no viewer here asks for yet.
-      case .focus:
+        continue
+      // The pointer's shape and the focus serve what no viewer here draws or asks for yet.
+      case .pointerShape, .focus:
         continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
       case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap:

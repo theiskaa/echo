@@ -6,6 +6,8 @@ public struct TypedText: WireMessage {
   static let kind: UInt8 = 8
   /// The most text in one message, in bytes of UTF-8; longer text goes as several.
   public static let longest = 4096
+  private static let firstAllowed: UInt32 = 0x20
+  private static let deleteAndC1: ClosedRange<UInt32> = 0x7F...0x9F
 
   /// The text.
   public let text: String
@@ -44,10 +46,6 @@ public struct TypedText: WireMessage {
     writer.utf8(text)
     writer.u64(sent)
   }
-
-  // C0 below this, then DEL and C1.
-  private static let firstAllowed: UInt32 = 0x20
-  private static let deleteAndC1: ClosedRange<UInt32> = 0x7F...0x9F
 
   // Joiners and direction marks are allowed: emoji sequences need the one, Arabic and Hebrew the other, and typed text
   // is never shown by Echo, only typed where a keyboard's characters go.

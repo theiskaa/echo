@@ -48,7 +48,9 @@ public actor HostService {
   private let advert: Advert?
   private let tailnet: Tailnet?
   // This Mac's routes as Tailscale last gave them, and when.
-  private var routes: (list: [Route], at: Duration)?
+  private var routes: (list: [TailnetRoute], at: Duration)?
+  // The sessions waiting on Tailscale's answer while it is asked.
+  private var askingRoutes: [AsyncStream<[TailnetRoute]?>.Continuation]?
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
   private let capturing: @Sendable (_ showingPointer: Bool) -> Capturing
@@ -425,7 +427,7 @@ public actor HostService {
         sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
         drops: drops,
         fetches: fetches,
-        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() ?? [] },
+        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() },
         paceWait: pause,
         retire: { [weak self] capturing in
           guard let self else {
@@ -443,14 +445,38 @@ public actor HostService {
     over(number)
   }
 
-  // This Mac's routes: asked of Tailscale as a session starts, unless its last answer is recent.
-  private func ownRoutes() async -> [Route] {
+  // This Mac's routes: asked of Tailscale as a session starts, unless its last answer is recent; nil when Tailscale
+  // gave none. Sessions starting together share one ask, and one that ends stops waiting without ending the ask.
+  private func ownRoutes() async -> [TailnetRoute]? {
     if let routes, elapsed() - routes.at < Self.routesHold {
       return routes.list
     }
-    let list = await tailnet?.routes() ?? []
-    routes = (list, elapsed())
-    return list
+    let (answers, answer) = AsyncStream<[TailnetRoute]?>.makeStream()
+    if askingRoutes == nil {
+      askingRoutes = []
+      // Unstructured: the ask is shared by every session waiting on it, so none cancels it; it runs to its end on its
+      // own, as Tailscale is given two seconds.
+      Task { [tailnet, weak self] in
+        let list = await tailnet?.routes()
+        await self?.routesAsked(list)
+      }
+    }
+    askingRoutes?.append(answer)
+    for await list in answers {
+      return list
+    }
+    return nil
+  }
+
+  private func routesAsked(_ list: [TailnetRoute]?) {
+    if let list {
+      routes = (list, elapsed())
+    }
+    for waiting in askingRoutes ?? [] {
+      waiting.yield(list)
+      waiting.finish()
+    }
+    askingRoutes = nil
   }
 
   // A session over, however it ended: no longer the one running, unless a newer one took its place.

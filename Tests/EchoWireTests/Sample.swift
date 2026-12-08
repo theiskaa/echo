@@ -54,10 +54,13 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("control-pointer-shape") { ControlMessage.pointerShape(.iBeam) },
     Sample("control-routes") {
-      let name = try #require(Route(.name, bytes: Array("studio.tail1234.ts.net".utf8)))
-      let ipv4 = try #require(Route(.ipv4, bytes: [100, 101, 102, 103]))
+      let name = try #require(TailnetRoute(.name, bytes: Array("studio.tail1234.ts.net".utf8)))
+      let ipv4 = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
       let ipv6 = try #require(
-        Route(.ipv6, bytes: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0] + Array(repeating: 0, count: 8) + [0x12, 0x34])
+        TailnetRoute(
+          .ipv6,
+          bytes: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0] + Array(repeating: 0, count: 8) + [0x12, 0x34]
+        )
       )
       return ControlMessage.routes(Routes(firstOf: [name, ipv4, ipv6]))
     },

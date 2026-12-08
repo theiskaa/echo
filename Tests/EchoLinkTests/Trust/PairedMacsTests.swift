@@ -68,7 +68,7 @@ struct PairedMacsTests {
 
   @Test("a Mac remembered again keeps the routes it said, and the routes it says next take their place")
   func routes() throws {
-    let route = try #require(Route(.name, bytes: Array("work.example.ts.net".utf8)))
+    let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
     var macs = PairedMacs([work])
     macs.keepRoutes([route], for: work.key)
     macs.remember(PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: false))
@@ -79,7 +79,7 @@ struct PairedMacsTests {
 
   @Test("a list saved before routes reads with none, as does one whose routes can't be read")
   func olderListRoutes() throws {
-    let route = try #require(Route(.ipv4, bytes: [100, 64, 0, 1]))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
     var saved = work
     saved.routes = [route]
     let encoder = JSONEncoder()

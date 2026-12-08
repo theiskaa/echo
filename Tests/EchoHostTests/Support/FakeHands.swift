@@ -136,7 +136,10 @@ final class FakeHands: Sendable {
     }
   }
 
+  /// Tells a focus, as Accessibility would, only while it is followed.
   func focus(_ focus: Focus) {
-    focused.yield(focus)
+    if following.withLock({ $0.last ?? nil }) != nil {
+      focused.yield(focus)
+    }
   }
 }

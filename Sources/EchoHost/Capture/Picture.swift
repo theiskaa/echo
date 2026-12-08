@@ -216,26 +216,25 @@ actor Picture {
     self.display = display
     failures = 0
     starting = true
-    let started = await Result { () async throws(HostError) in try await stream.start() }
+    let ran = await Result { () async throws(HostError) in try await stream.start() }
     starting = false
     // Failed, finished meanwhile, or given up by a filter that couldn't be set: this start's own stream stops and
     // goes, as the picture may no longer hold it, and no picture is reported.
-    guard case .success = started, !finished, self.stream === stream else {
+    guard case .success = ran, !finished, self.stream === stream else {
       if self.stream === stream {
         self.stream = nil
         self.display = nil
         halt()
       }
       await stream.stop()
-      try started.get()
+      try ran.get()
       throw .captureFailed
     }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
-    guard let started = await settled(stream, hiding: hiding, on: display, size: size, region: viewport.region),
-      self.stream === stream
-    else {
+    guard await settled(stream, hiding: hiding), self.stream === stream else {
       throw .captureFailed
     }
+    let started = started(on: display, size: size, region: viewport.region)
     self.encoder = encoder
     shown = viewport
     proceed()
@@ -282,11 +281,10 @@ actor Picture {
       return nil
     }
     // Any filter update owed is applied before a frame can go.
-    guard let started = await settled(stream, hiding: hiding, on: display, size: size, region: viewport.region),
-      self.stream === stream
-    else {
+    guard await settled(stream, hiding: hiding), self.stream === stream else {
       return nil
     }
+    let started = started(on: display, size: size, region: viewport.region)
     self.encoder = encoder
     failures = 0
     shown = viewport
@@ -295,22 +293,13 @@ actor Picture {
   }
 
   // A stream started or resized: a window that opened or closed meanwhile, or an update that failed while the stream
-  // changed, is left out, or let back, now; if that fails the stream is gone, and so is the picture, and there is
-  // nothing to report.
-  private func settled(
-    _ stream: ScreenStream,
-    hiding: Set<CGWindowID>,
-    on display: SCDisplay,
-    size: StreamSize,
-    region: Region?
-  ) async -> StreamStarted? {
+  // changed, is left out, or let back, now: false if that fails, as the stream is gone, and so is the picture.
+  private func settled(_ stream: ScreenStream, hiding: Set<CGWindowID>) async -> Bool {
     if dirty || hidden.numbers != hiding {
       await hiddenChanged()
-      guard self.stream === stream else {
-        return nil
-      }
+      return self.stream === stream
     }
-    return started(on: display, size: size, region: region)
+    return true
   }
 
   // What the viewer is told of the stream now running.

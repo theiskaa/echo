@@ -396,7 +396,7 @@ struct ViewerSessionTests {
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
     let session = try makeSession(store: store) { _ in }
     async let run: Link?? = try? session.run(viewer, name: "work")
-    let route = try #require(Route(.name, bytes: Array("work.example.ts.net".utf8)))
+    let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
     try await host.control.send(.routes(Routes(firstOf: [route])))
     await eventually { await store.mac(with: hostKey)?.routes == [route] }
     try await host.control.send(.routes(Routes(firstOf: [])))
@@ -404,28 +404,6 @@ struct ViewerSessionTests {
     #expect(await store.mac(with: hostKey)?.address == "work.local")
     close()
     _ = await run
-  }
-
-  @Test("the pointer's shape the shared Mac tells is kept with what the viewer shows")
-  func pointerShape() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Mutex<[ViewerState]>([])
-    let session = try makeSession { state in reports.withLock { $0.append(state) } }
-    async let run: Link?? = try? session.run(viewer, name: "work")
-    try await host.control.send(.pointerShape(.iBeam))
-    await eventually {
-      guard case .connected(let watching) = reports.withLock({ $0.last }) else {
-        return false
-      }
-      return watching.pointerShape == .iBeam
-    }
-    close()
-    _ = await run
-    guard case .connected(let watching) = reports.withLock({ $0.last }) else {
-      Issue.record("not connected")
-      return
-    }
-    #expect(watching.pointerShape == .iBeam)
   }
 
   private func makeSession(

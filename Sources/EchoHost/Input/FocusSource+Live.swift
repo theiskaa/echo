@@ -8,14 +8,14 @@ extension FocusSource {
     kAXFocusedUIElementChangedNotification, kAXSelectedTextChangedNotification, kAXFocusedWindowChangedNotification,
     kAXWindowMovedNotification, kAXWindowResizedNotification,
   ]
-  // How long an app may take to answer, in seconds, so one that hangs never holds the main thread for long.
+  // How long an app may take to answer, in seconds, so one that hangs never holds the main thread for long. Not
+  // measured: a guess.
   private static let answerWithin: Float = 0.25
 
   /// The app in front through `NSWorkspace`, its focus through Accessibility. Nothing here switches on an app's own
   /// accessibility tree (`AXManualAccessibility`), which costs that app dearly.
   static var live: FocusSource {
     FocusSource(
-      front: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
       fronts: { changed in
         let center = NSWorkspace.shared.notificationCenter
         let token = center.addObserver(
@@ -23,8 +23,9 @@ extension FocusSource {
           object: nil,
           queue: .main
         ) { _ in
-          MainActor.assumeIsolated { changed() }
+          MainActor.assumeIsolated { changed(NSWorkspace.shared.frontmostApplication?.processIdentifier) }
         }
+        changed(NSWorkspace.shared.frontmostApplication?.processIdentifier)
         return { center.removeObserver(token) }
       },
       observe: observe,

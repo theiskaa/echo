@@ -2,10 +2,13 @@
   import EchoWire
   import Foundation
   import LightweightCodeRequirements
+  import Synchronization
 
   extension Tailnet {
     private static let tailscale = URL(filePath: "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
     private static let limit = Duration.seconds(2)
+    // How long Tailscale is given to end once told to, before it is killed. Not measured: a guess.
+    private static let killAfter = Duration.milliseconds(500)
 
     // Tailscale's own program: signed through Apple for Tailscale's team, as its site, the App Store or TestFlight
     // gives it. What Echo starts runs with Echo's leave to record and control the screen, so macOS checks the program
@@ -26,7 +29,7 @@
     }
 
     /// Asks the Tailscale app once each time: for the Macs when the list is opened, for this Mac's routes as a session
-    /// starts; never polled. No Tailscale, or no answer within two seconds, is an empty list.
+    /// starts; never polled. No Tailscale, or no answer within two seconds, is no Mac and no routes.
     public static let live = Tailnet(
       macs: {
         let answer = await status()
@@ -34,7 +37,7 @@
       },
       routes: {
         let answer = await status()
-        return answer.map(Route.routes(inTailscaleStatus:)) ?? []
+        return answer.flatMap(TailnetRoute.routes(inTailscaleStatus:))
       }
     )
 
@@ -53,10 +56,11 @@
       process.environment = ["TAILSCALE_BE_CLI": "1"]
       process.standardOutput = output
       process.standardError = FileHandle.nullDevice
-      // A program macOS refuses as it starts ends killed, with no answer. The two-second limit below ends Tailscale
-      // with SIGTERM instead.
+      // Whether Tailscale ran past the limit, so what it wrote is no answer and a kill was Echo's own.
+      let late = Mutex(false)
+      // A program macOS refuses as it starts ends killed, with no answer.
       process.terminationHandler = { ended in
-        if ended.terminationReason == .uncaughtSignal, ended.terminationStatus == SIGKILL {
+        if ended.terminationReason == .uncaughtSignal, ended.terminationStatus == SIGKILL, !late.withLock({ $0 }) {
           Log.link.error("Tailscale was killed as it started: macOS stops a program in its place that isn't its own")
         }
       }
@@ -79,14 +83,22 @@
           }
           return data
         }
+        // Past the limit, Tailscale is told to end, and killed if it doesn't, so its pipe closes and the reader ends.
         group.addTask {
-          try? await Task.sleep(for: limit)
+          guard (try? await Task.sleep(for: limit)) != nil else {
+            return nil
+          }
+          late.withLock { $0 = true }
+          process.terminate()
+          if (try? await Task.sleep(for: killAfter)) != nil, process.isRunning {
+            kill(process.processIdentifier, SIGKILL)
+          }
           return nil
         }
         let first = await group.next() ?? nil
-        process.terminate()
         group.cancelAll()
-        return first
+        process.terminate()
+        return late.withLock { $0 } ? nil : first
       }
     }
   }

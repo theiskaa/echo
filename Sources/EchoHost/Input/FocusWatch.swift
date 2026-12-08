@@ -34,15 +34,13 @@ final class FocusWatch {
       return
     }
     if stopFronts == nil {
-      stopFronts = source.fronts { [weak self] in self?.frontChanged() }
-      frontChanged()
+      stopFronts = source.fronts { [weak self] app in self?.frontChanged(app) }
     } else {
       tell()
     }
   }
 
-  /// Stops observing anything.
-  func stop() {
+  private func stop() {
     stopFronts?()
     stopFronts = nil
     stopApp?()
@@ -50,9 +48,9 @@ final class FocusWatch {
     app = nil
   }
 
-  private func frontChanged() {
+  private func frontChanged(_ front: pid_t?) {
     stopApp?()
-    app = source.front()
+    app = front
     stopApp = app.flatMap { source.observe($0) { [weak self] in self?.tell() } }
     tell()
   }

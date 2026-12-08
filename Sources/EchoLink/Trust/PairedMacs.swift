@@ -68,7 +68,7 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   /// - Parameters:
   ///   - routes: Its routes; none clears them.
   ///   - key: Its key's hash.
-  public mutating func keepRoutes(_ routes: [Route], for key: KeyHash) {
+  public mutating func keepRoutes(_ routes: [TailnetRoute], for key: KeyHash) {
     change(key) { $0.routes = routes }
   }
 
