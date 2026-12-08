@@ -25,6 +25,8 @@
       pair: "Pair",
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
+      localNetwork: nil,
+      openSettings: "Open Settings",
       lookAgain: "Look Again"
     )
 
@@ -36,9 +38,18 @@
       return page
     }
 
+    static var addMacNoneNearby: AddMacPageState {
+      var page = addMacFound
+      page.macs = []
+      page.localNetwork =
+        "Echo found no Macs on this network. If Local Network is off for Echo, turn it on in Settings."
+      return page
+    }
+
     static let addMacPages = [
       PreviewSample(name: "Found", state: addMacFound),
       PreviewSample(name: "Looking", state: addMacLooking),
+      PreviewSample(name: "None on this network", state: addMacNoneNearby),
     ]
 
     static let mobileHome = MobileMainState(

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The page for adding a Mac on an iPad: where to get Echo for the Mac, that pairing happens near it, the field for
-/// this iPad's name until it first pairs, the Macs found on this network each with Pair, and Look Again.
+/// this iPad's name until it first pairs, the Macs found on this network each with Pair, where to turn Local Network on
+/// when none is found, and Look Again.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
@@ -23,6 +24,10 @@ public struct AddMacPageState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
+  /// Where to turn Local Network on, when a look found no Mac on this network; nil hides it with Open Settings.
+  public var localNetwork: String?
+  /// "Open Settings", under ``localNetwork``.
+  public var openSettings: String
   /// "Look Again"; nil while a look is under way.
   public var lookAgain: String?
 
@@ -38,6 +43,8 @@ public struct AddMacPageState: Equatable, Sendable {
     pair: String,
     isLooking: Bool,
     lookingTitle: String,
+    localNetwork: String?,
+    openSettings: String,
     lookAgain: String?
   ) {
     self.title = title
@@ -50,6 +57,8 @@ public struct AddMacPageState: Equatable, Sendable {
     self.pair = pair
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
+    self.localNetwork = localNetwork
+    self.openSettings = openSettings
     self.lookAgain = lookAgain
   }
 }

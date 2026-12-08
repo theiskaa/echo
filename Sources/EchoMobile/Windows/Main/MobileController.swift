@@ -57,6 +57,7 @@ final class MobileController {
       looks: preferences.looks,
       chosen: chosen,
       looking: search.isLooking,
+      foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
       hasKey: visit != nil,
       visit: visit?.shown,
       naming: paired.isEmpty ? preferences.name ?? "" : nil,
@@ -113,7 +114,18 @@ final class MobileController {
       preferences.name = MacName.typed(text)
     case .forget(let id):
       forget(id)
+    case .openSystemSettings:
+      openSystemSettings()
     }
+  }
+
+  // Echo's page in the iPad's Settings, where Local Network is turned on.
+  private func openSystemSettings() {
+    #if os(iOS)
+      if let settings = URL(string: UIApplication.openSettingsURLString) {
+        UIApplication.shared.open(settings)
+      }
+    #endif
   }
 
   // Opens the Mac of that row, which stays chosen.

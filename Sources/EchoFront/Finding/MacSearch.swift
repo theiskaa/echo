@@ -16,6 +16,8 @@ package final class MacSearch {
   package private(set) var directory = MacDirectory()
   /// Whether a look is under way.
   package private(set) var isLooking = false
+  /// Whether a look has ended, so the directory holds what one found.
+  package private(set) var hasLooked = false
 
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
@@ -65,6 +67,7 @@ package final class MacSearch {
       Log.finding.info("Found \(onTailnet) on the tailnet, \(nearby) nearby; asked \(asked)")
       looking = nil
       isLooking = false
+      hasLooked = true
     }
   }
 

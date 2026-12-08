@@ -23,6 +23,7 @@ struct MobilePresenterTests {
     paired: [PairedMac] = [],
     chosen: Chosen? = nil,
     looking: Bool = false,
+    foundNearby: Bool? = nil,
     naming: String? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -32,6 +33,7 @@ struct MobilePresenterTests {
       looks: MacLooks(),
       chosen: chosen,
       looking: looking,
+      foundNearby: foundNearby,
       hasKey: true,
       visit: nil,
       naming: naming,
@@ -63,6 +65,20 @@ struct MobilePresenterTests {
     #expect(page.macs.map(\.id) == ["Studio.local"])
     #expect(page.macs.first?.canOpen == true)
     #expect(page.pair == MobileWords.pair)
+  }
+
+  @Test("a look that found no Mac on this network says where to turn Local Network on")
+  func noneNearbySaysLocalNetwork() {
+    guard case .add(let none) = state([], foundNearby: false).stage,
+      case .add(let found) = state([], foundNearby: true).stage,
+      case .add(let looking) = state([], looking: true, foundNearby: false).stage,
+      case .add(let unlooked) = state([]).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(none.localNetwork == MobileWords.noneNearby)
+    #expect([found, looking, unlooked].allSatisfy { $0.localNetwork == nil })
   }
 
   @Test("the name field shows until the first pairing")

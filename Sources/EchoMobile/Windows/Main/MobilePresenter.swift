@@ -5,7 +5,8 @@ import Foundation
 
 /// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
-/// reach with no route kept says how to reach it away from its network.
+/// reach with no route kept says how to reach it away from its network. A look that found no Mac on this network says
+/// where to turn Local Network on, as iOS doesn't say whether it is off.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -18,6 +19,7 @@ enum MobilePresenter {
   ///   - looks: The names shown.
   ///   - chosen: The row the person chose, if any.
   ///   - looking: Whether a look is under way.
+  ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
   ///   - visit: The visit as it shows, until it is left.
   ///   - naming: This iPad's name as typed, until it first pairs; nil once it has.
@@ -30,6 +32,7 @@ enum MobilePresenter {
     looks: MacLooks,
     chosen: Chosen?,
     looking: Bool,
+    foundNearby: Bool?,
     hasKey: Bool,
     visit: VisitShown?,
     naming: String?,
@@ -70,7 +73,8 @@ enum MobilePresenter {
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
       let field = naming.map { nameField(MobileWords.yourMacSees, text: $0) }
-      stage = .add(addPage(unpaired, naming: field, looking: looking))
+      let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
+      stage = .add(addPage(unpaired, naming: field, looking: looking, localNetwork: localNetwork))
     }
     return MobileMainState(
       macsHeading: MobileWords.yourMacs,
@@ -106,8 +110,13 @@ enum MobilePresenter {
   }
 
   // Where to get Echo for the Mac, the field for this iPad's name, the Macs found that this iPad isn't paired with,
-  // and Look Again once a look ends.
-  private static func addPage(_ found: [PanelMac], naming: NameFieldState?, looking: Bool) -> AddMacPageState {
+  // where to turn Local Network on when a look found none on this network, and Look Again once a look ends.
+  private static func addPage(
+    _ found: [PanelMac],
+    naming: NameFieldState?,
+    looking: Bool,
+    localNetwork: String?
+  ) -> AddMacPageState {
     AddMacPageState(
       title: MobileWords.addMacTitle,
       getEcho: MobileWords.getEcho,
@@ -119,6 +128,8 @@ enum MobilePresenter {
       pair: MobileWords.pair,
       isLooking: looking && found.isEmpty,
       lookingTitle: MobileWords.looking,
+      localNetwork: localNetwork,
+      openSettings: MobileWords.openSettings,
       lookAgain: looking ? nil : MobileWords.lookAgain
     )
   }

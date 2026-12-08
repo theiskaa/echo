@@ -24,6 +24,14 @@ enum MobileWords {
   )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let lookAgain = String(localized: "Look Again", comment: "iPad: looks for the Macs again")
+  static let noneNearby = String(
+    localized: "Echo found no Macs on this network. If Local Network is off for Echo, turn it on in Settings.",
+    comment: "iPad: on the page for adding a Mac, above Open Settings, once a look found no Mac on this network"
+  )
+  static let openSettings = String(
+    localized: "Open Settings",
+    comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
+  )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
   static let keyUnreadable = String(
     localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",

@@ -11,4 +11,6 @@ public enum MobileEvent: Equatable, Sendable {
   case name(String)
   /// Forgets a Mac this iPad opens, by its row's id, once the person said so twice.
   case forget(String)
+  /// Opens Echo's page in the iPad's Settings, where Local Network is turned on.
+  case openSystemSettings
 }
