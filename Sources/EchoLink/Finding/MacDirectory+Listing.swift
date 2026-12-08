@@ -32,7 +32,7 @@ extension MacDirectory {
     return paired.compactMap { mac in
       mac.address.map { address in
         let seen = found.first { same(mac, $0) } ?? found.first { $0.address == address }
-        let shown = seen?.online == true ? seen?.address ?? address : address
+        let shown = reached(mac, near: seen?.online == true ? seen?.address ?? address : address)
         let answered = key(at: shown)
         let elsewhere = answered.map { $0 != mac.key && pairedKeys.contains($0) } ?? false
         guard !elsewhere, listed.insert(shown).inserted else {
@@ -58,6 +58,15 @@ extension MacDirectory {
         )
       }
     }
+  }
+
+  // Where a paired Mac answers: at `address`, where it was found or opened, unless only its route answered with its
+  // key, as a Mac away from this network does.
+  private func reached(_ mac: PairedMac, near address: String) -> String {
+    guard key(at: address) != mac.key, let route = ReachOrder.route(mac.routes), key(at: route) == mac.key else {
+      return address
+    }
+    return route
   }
 
   private func others(besides opened: [ListedMac]) -> [ListedMac] {

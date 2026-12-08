@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 import Testing
 
@@ -22,6 +23,12 @@ struct MacDirectoryTests {
 
   private static func opened(_ name: String, at address: String, key: KeyHash = key) -> PairedMac {
     PairedMac(name: name, address: address, key: key, mayConnectHere: false)
+  }
+
+  private static func routed(_ name: String, at address: String) throws -> PairedMac {
+    var mac = opened(name, at: address)
+    mac.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    return mac
   }
 
   @Test("paired Macs are asked first, found or at the address each was opened at, then the others found online")
@@ -239,5 +246,30 @@ struct MacDirectoryTests {
     directory.forgetAnswers(besides: ["a.local"])
     #expect(directory.isSharing("a.local") == true)
     #expect(directory.isSharing("b.local") == nil)
+  }
+
+  @Test("a paired Mac nothing found is asked at its route")
+  func askedAtRoute() throws {
+    let directory = Self.directory(paired: [try Self.routed("air", at: "air.local")])
+    #expect(directory.toAsk() == ["air.local", "100.101.102.103"])
+  }
+
+  @Test("a Mac the tailnet lists isn't asked at its route too")
+  func foundNotRouted() throws {
+    let directory = Self.directory(
+      paired: [try Self.routed("studio", at: "studio.local")],
+      tailnet: [FoundMac(name: "studio", address: "studio.ts.net", online: true)]
+    )
+    #expect(directory.toAsk() == ["studio.ts.net"])
+  }
+
+  @Test("a paired Mac that answers only at its route is listed there")
+  func listedAtRoute() throws {
+    let directory = Self.directory(
+      paired: [try Self.routed("air", at: "air.local")],
+      answers: ["air.local": nil, "100.101.102.103": Self.key]
+    )
+    #expect(directory.listed.map(\.address) == ["100.101.102.103"])
+    #expect(directory.listed.first?.sharing == true)
   }
 }

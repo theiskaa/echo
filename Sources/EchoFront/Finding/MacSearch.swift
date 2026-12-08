@@ -6,8 +6,9 @@ import Observation
 @MainActor
 @Observable
 package final class MacSearch {
-  /// Asks the Mac at an address, as an identity, whether it is sharing; its key when it is.
-  package typealias Ask = @Sendable (String, Identity) async -> KeyHash?
+  /// Asks the Mac at an address, as an identity, whether it is sharing, taking only the key given if any; its key when
+  /// it is.
+  package typealias Ask = @Sendable (String, Identity, KeyHash?) async -> KeyHash?
 
   private static let probesAtOnce = 4
 
@@ -75,17 +76,17 @@ package final class MacSearch {
   }
 
   // Asks each Mac whether it is sharing, four at a time, so a large tailnet never opens dozens of handshakes at once;
-  // each answer shows as it comes.
+  // each answer shows as it comes. A paired Mac's route is asked with its key.
   private func ask(_ macs: [String], as identity: Identity) async {
-    var waiting = macs[...]
+    var waiting = macs.map { ($0, directory.expecting(at: $0)) }[...]
     let probe = probe
     await withTaskGroup(of: (String, KeyHash?).self) { group in
       func next() {
-        guard let asking = waiting.popFirst() else {
+        guard let (asking, expecting) = waiting.popFirst() else {
           return
         }
         group.addTask {
-          (asking, await probe(asking, identity))
+          (asking, await probe(asking, identity, expecting))
         }
       }
       for _ in 0..<Self.probesAtOnce {

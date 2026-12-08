@@ -224,6 +224,52 @@ struct ViewerSessionTests {
     #expect(asked.withLock { $0 } == hostKey)
   }
 
+  @Test("a paired Mac with a route is dialled at both")
+  func dialledAtRoute() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
+    try await store.keepRoutes([route], for: hostKey)
+    let clock = ManualClock()
+    let dialled = Recorder<String>()
+    let pinned = Recorder<KeyHash?>()
+    let session = try makeSession(
+      clock: clock,
+      store: store,
+      dial: { address, name, _, key, _ throws(LinkError) in
+        dialled.record(address)
+        pinned.record(key)
+        throw .unreachable(name)
+      },
+      report: { _ in }
+    )
+    async let connected = session.connect(to: "work.local", called: "work", expecting: hostKey) { _ in true }
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(250))
+    _ = await connected
+    #expect(dialled.all == ["work.local", "100.101.102.103"])
+    #expect(pinned.all == [hostKey, hostKey])
+  }
+
+  @Test("a Mac never paired is dialled where it was asked")
+  func neverPairedDialledOnce() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
+    try await store.keepRoutes([route], for: hostKey)
+    let dialled = Recorder<String>()
+    let session = try makeSession(
+      store: store,
+      dial: { address, _, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .closed
+      },
+      report: { _ in }
+    )
+    _ = await session.connect(to: "studio.local", called: "studio", expecting: nil) { _ in true }
+    #expect(dialled.all == ["studio.local"])
+  }
+
   @Test("a link silent for three quarters of a second hands over to a standby that connects while it is still silent")
   func handsOver() async throws {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

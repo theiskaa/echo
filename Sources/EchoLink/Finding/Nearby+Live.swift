@@ -14,7 +14,11 @@ extension Nearby {
   /// - Returns: The neighbourhood.
   public static func live(skipping own: String?) -> Nearby {
     Nearby {
+      // Each state is logged: how a browse that Local Network access refused shows, as no call says so.
       let browser = NetworkBrowser(for: .bonjour(Advert.type, includeTxtRecord: true))
+        .onStateUpdate { _, state in
+          Log.link.info("The local network's browse is \(String(describing: state), privacy: .public)")
+        }
       let latest = Mutex<[FoundMac]>([])
       // Unstructured: the browse is stopped after a moment and not waited for, as a browse that hasn't started,
       // such as one waiting on Local Network consent, can be slow to stop.

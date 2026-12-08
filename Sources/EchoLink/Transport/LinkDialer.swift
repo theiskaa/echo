@@ -111,7 +111,11 @@ public enum LinkDialer {
     }
     // A real dial waits on the real clock: it is reached over the network, never in a unit test.
     let pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
-    defer { refuse.finish() }
+    let started = ContinuousClock.now
+    defer {
+      refuse.finish()
+      log(connection, after: .now - started)
+    }
     return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: pause) {
       () async throws(LinkError) -> Link in
       let control = LaneStream<ControlMessage>(stream: try await open(.control, on: connection))
@@ -144,17 +148,34 @@ public enum LinkDialer {
     }
   }
 
+  // How a dial ended, how long it took, and the way its path went, as Network saw it then: what tells a handshake's
+  // time on each network, and whether a path to a tailnet address shows Tailscale's tunnel. Never the address.
+  private static func log(_ connection: NetworkConnection<QUIC>, after time: Duration) {
+    let state = String(describing: connection.state)
+    let path = connection.currentPath
+    let status = path.map { String(describing: $0.status) } ?? "unknown"
+    let interfaces = path.map { String(describing: $0.availableInterfaces.map(\.type)) } ?? "unknown"
+    let reason = path.map { String(describing: $0.unsatisfiedReason) } ?? "unknown"
+    Log.link.info(
+      """
+      A dial ended \(state, privacy: .public) after \(Int(time / .milliseconds(1)), privacy: .public) ms; its path \
+      \(status, privacy: .public) over \(interfaces, privacy: .public), unsatisfied: \(reason, privacy: .public)
+      """
+    )
+  }
+
   /// Whether the Mac at `address` is sharing now, and by which key: a handshake and its lanes, then nothing, so the
-  /// Mac never starts a session. Any key is taken: the probe decides nothing, and the key it brings back tells one
-  /// Mac apart under two addresses, two Macs of one name, and a paired Mac whose key changed. A Mac is opened only
-  /// by a dial that expects the key it was paired with.
+  /// Mac never starts a session. Any key is taken unless one is expected: the probe decides nothing, and the key it
+  /// brings back tells one Mac apart under two addresses, two Macs of one name, and a paired Mac whose key changed. A
+  /// Mac is opened only by a dial that expects the key it was paired with.
   ///
   /// - Parameters:
   ///   - address: A host name or address.
   ///   - identity: This Mac's certificate.
+  ///   - expecting: The only key taken, as at a paired Mac's route; any when nil.
   /// - Returns: Its key's hash when it answered within two seconds, or nil.
-  public static func sharingKey(_ address: String, identity: Identity) async -> KeyHash? {
-    (try? await dial(address, name: address, identity: identity, expecting: nil, within: .seconds(2)))?.peer
+  public static func sharingKey(_ address: String, identity: Identity, expecting: KeyHash? = nil) async -> KeyHash? {
+    (try? await dial(address, name: address, identity: identity, expecting: expecting, within: .seconds(2)))?.peer
   }
 
   /// Whether a dial takes the key the Mac presented: only the one it was paired with, or any while pairing or probing.

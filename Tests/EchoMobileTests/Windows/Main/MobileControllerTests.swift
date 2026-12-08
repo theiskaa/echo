@@ -23,7 +23,7 @@ struct MobileControllerTests {
     let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
     return MobileController(
       device: .success(MobileContainer(identity: identity, store: store)),
-      search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: { _, _ in nil }),
+      search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in nil }),
       preferences: MobilePreferences(defaults),
       dial: dial
     )

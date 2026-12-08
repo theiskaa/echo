@@ -90,11 +90,11 @@ public struct MacDirectory: Equatable, Sendable {
     }
   }
 
-  /// The addresses to ask whether they are sharing, each once: the paired Macs first, found or at the address each
-  /// was opened at, then the other Macs found online, at most ``othersAsked`` of them, so a large tailnet or a busy
-  /// network never holds a paired Mac back or sends this Mac's certificate to everything on it. Every address is
-  /// asked, also one that shares another's name, so two Macs of one name are told apart. The others are chosen
-  /// before those already asked are left out, so a look's second round never asks more of them.
+  /// The addresses to ask whether they are sharing, each once: the paired Macs first, found, or at the address each
+  /// was opened at and at its route, then the other Macs found online, at most ``othersAsked`` of them, so a large
+  /// tailnet or a busy network never holds a paired Mac back or sends this Mac's certificate to everything on it.
+  /// Every address is asked, also one that shares another's name, so two Macs of one name are told apart. The others
+  /// are chosen before those already asked are left out, so a look's second round never asks more of them.
   ///
   /// - Parameter asked: Addresses already asked in this look.
   /// - Returns: Each address once.
@@ -115,6 +115,9 @@ public struct MacDirectory: Equatable, Sendable {
     for mac in paired where !everyFound.contains(where: { Self.sameByName(mac, $0) }) {
       if let address = mac.address {
         add(address)
+        if let route = ReachOrder.route(mac.routes) {
+          add(route)
+        }
       }
     }
     for mac in online.filter({ !isPaired($0) })
@@ -123,6 +126,15 @@ public struct MacDirectory: Equatable, Sendable {
       add(mac.address)
     }
     return asking.filter { !asked.contains($0) }
+  }
+
+  /// The key to expect at `address`: the paired Mac's whose route it is, so a stranger at a route gone stale is no
+  /// answer and never sees this Mac's certificate; nil for any other address.
+  ///
+  /// - Parameter address: The address asked.
+  /// - Returns: The paired Mac's key, or nil.
+  public func expecting(at address: String) -> KeyHash? {
+    paired.first { ReachOrder.route($0.routes) == address }?.key
   }
 
   /// What opening `address` dials: the paired Mac's name and key when it is one, so the dial refuses any other key;

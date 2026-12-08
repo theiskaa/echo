@@ -184,7 +184,7 @@ public actor ViewerSession {
     } else {
       let pinned = if let key { key } else { await store.key(at: address) }
       do throws(LinkError) {
-        link = try await dial(address, macName, identity, pinned, LinkDialer.limit)
+        link = try await reach(address, called: macName, expecting: pinned, within: LinkDialer.limit)
       } catch {
         return .ended(error, inFor: nil)
       }
@@ -246,11 +246,34 @@ public actor ViewerSession {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
+    return try await run(link, name: hostName) { limit async throws(LinkError) in
+      try await self.reach(address, called: macName, expecting: link.peer, within: limit)
+    }
+  }
+
+  // Dials the Mac at `address`. A paired Mac with a route is raced there too, a head start later, so one that left
+  // this network is still reached; a dial with no key is never raced, as the first to answer would be the one paired.
+  private func reach(
+    _ address: String,
+    called macName: String,
+    expecting key: KeyHash?,
+    within limit: Duration
+  ) async throws(LinkError) -> Link {
+    let routes = if let key { await store.mac(with: key)?.routes ?? [] } else { [TailnetRoute]() }
+    let addresses = ReachOrder.addresses(asked: address, routes: routes)
     let dial = dial
     let identity = identity
-    return try await run(link, name: hostName) { limit async throws(LinkError) in
-      try await dial(address, macName, identity, link.peer, limit)
+    guard addresses.count > 1 else {
+      return try await dial(address, macName, identity, key, limit)
     }
+    let clock = clock
+    return try await LinkDialer.race(
+      addresses,
+      within: limit,
+      pause: { try await clock.sleep(for: $0) },
+      dial: { address, left async throws(LinkError) in try await dial(address, macName, identity, key, left) },
+      lost: { $0.discard() }
+    )
   }
 
   /// Draws the picture into a sink, such as a window's renderer; its owner then says its size with ``resize(_:)``.

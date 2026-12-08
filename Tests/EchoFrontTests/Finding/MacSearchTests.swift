@@ -1,5 +1,6 @@
 import EchoLink
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Security
 import Testing
@@ -40,7 +41,7 @@ struct MacSearchTests {
   func answersAsTheyCome() async throws {
     let (slow, answer) = AsyncStream<Void>.makeStream()
     let key = key
-    let search = search { address, _ in
+    let search = search { address, _, _ in
       if address == "b" {
         for await _ in slow {}
       }
@@ -65,7 +66,7 @@ struct MacSearchTests {
         for await _ in lists {}
         return []
       },
-      ask: { address, _ in
+      ask: { address, _, _ in
         asked.record(address)
         return nil
       }
@@ -87,7 +88,7 @@ struct MacSearchTests {
         for await _ in lists {}
         return []
       },
-      ask: { _, _ in nil }
+      ask: { _, _, _ in nil }
     )
     let identity = try identity()
     search.look(as: identity)
@@ -105,7 +106,7 @@ struct MacSearchTests {
     let addresses = ["a", "b", "c", "d", "e", "f"]
     let gates = Dictionary(uniqueKeysWithValues: addresses.map { ($0, AsyncStream<Void>.makeStream()) })
     let asked = Recorder<String>()
-    let search = search { address, _ in
+    let search = search { address, _, _ in
       asked.record(address)
       if let gate = gates[address] {
         for await _ in gate.stream {}
@@ -131,7 +132,7 @@ struct MacSearchTests {
   @Test("answers from addresses no longer asked are forgotten")
   func forgetsAnswers() async throws {
     let key = key
-    let search = search { _, _ in key }
+    let search = search { _, _, _ in key }
     let identity = try identity()
     search.paired(paired(["old"]))
     search.look(as: identity)
@@ -141,5 +142,21 @@ struct MacSearchTests {
     search.look(as: identity)
     await eventually { !search.isLooking }
     #expect(search.directory.isSharing("old") == nil)
+  }
+
+  @Test("a route is asked with its Mac's key")
+  func routeKeyed() async throws {
+    let asked = Recorder<(address: String, expecting: KeyHash?)>()
+    let search = search { address, _, expecting in
+      asked.record((address, expecting))
+      return nil
+    }
+    var macs = paired(["air.local"])
+    macs[0].routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    search.paired(macs)
+    search.look(as: try identity())
+    await eventually { !search.isLooking }
+    let keys = Dictionary(uniqueKeysWithValues: asked.all.map { ($0.address, $0.expecting) })
+    #expect(keys == ["air.local": nil, "100.101.102.103": macs[0].key])
   }
 }
