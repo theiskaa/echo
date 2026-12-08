@@ -36,7 +36,7 @@ enum Palette {
   /// The stats and notes drawn on the picture: solid, never blurred.
   static let overlay = Color(platform: ink.withAlphaComponent(0.82))
   /// Text on an overlay.
-  static let overlayText = Color(platform: PlatformColor(hex: 0xF5F5F7))
+  static let overlayText = Color(hex: 0xF5F5F7)
 
   /// A status that is live: sharing, watching.
   static let live = Color.green

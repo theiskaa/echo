@@ -8,7 +8,7 @@ extension Palette {
   /// The card's edge.
   static let cardStroke = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.07))
   /// The card while another Mac's picture is on it, in either appearance.
-  static let cardOnStage = Color(platform: PlatformColor(hex: 0x18191D))
+  static let cardOnStage = Color(hex: 0x18191D)
   /// The card's edge while a picture is on it.
   static let cardStrokeOnStage = Color.white.opacity(0.07)
   /// The header's words on the dark card, as words on the picture.
@@ -44,7 +44,7 @@ extension Palette {
   /// Over the card's stage while the switch prompt asks.
   static let scrim = Color.black.opacity(0.3)
   /// A device drawn large on a Mac's page.
-  static let device = Color(platform: PlatformColor(hex: 0x8E8E93))
+  static let device = Color(hex: 0x8E8E93)
   /// The dashed ring round "Add a Mac…"'s plus.
   static let addRing = Color(platform: .tertiaryLabelColor)
 }

@@ -24,11 +24,13 @@ extension ListKeeping {
     )
   }
 
-  /// Deletes the list, once a new key in another keychain has taken over.
-  ///
-  /// - Parameter place: The keychain it is in.
-  static func forget(in place: KeychainPlace) {
-    KeychainItem(service: service, in: place)
-      .delete()
-  }
+  #if os(macOS)
+    /// Deletes the list, once a new key in another keychain has taken over.
+    ///
+    /// - Parameter place: The keychain it is in.
+    static func forget(in place: KeychainPlace) {
+      KeychainItem(service: service, in: place)
+        .delete()
+    }
+  #endif
 }

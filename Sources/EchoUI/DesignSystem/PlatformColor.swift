@@ -5,7 +5,7 @@ import SwiftUI
 #else
   typealias PlatformColor = UIColor
 
-  extension PlatformColor {
+  extension UIColor {
     static var controlAccentColor: UIColor { .tintColor }
     static var tertiaryLabelColor: UIColor { .tertiaryLabel }
     static var windowBackgroundColor: UIColor { .systemBackground }

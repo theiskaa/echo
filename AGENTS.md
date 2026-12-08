@@ -51,10 +51,11 @@ Four things decide every change, in this order when they conflict:
 
 ## Swift
 
-- Swift 6 language mode, macOS 26. `EchoWire`, `EchoUI`, `EchoLink` and `EchoViewer` also build for iOS 26, and the
-  gate builds them for it. What only a Mac has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced
-  whole, and iOS gets its own version in the change that first needs it. The app target defaults to `MainActor` and
-  marks what leaves it `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
+- Swift 6 language mode, macOS 26. The app target defaults to `MainActor` and marks what leaves it
+  `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
+- `EchoWire`, `EchoUI`, `EchoLink` and `EchoViewer` also build for iOS 26. What only a Mac has goes inside
+  `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own version in the change that first
+  needs it.
 - Values by default. An `actor` when state is shared. A `class` only where AppKit or a C callback
   demands one.
 - Dependencies arrive through `init`. No singletons, no `static let shared`, no global mutable state,
@@ -142,7 +143,7 @@ swift build -c release -Xswiftc -warnings-as-errors
 sdk=$(xcrun --sdk iphoneos --show-sdk-path)
 for target in EchoViewer EchoUI; do
   swift build --scratch-path .build/ios --target "$target" --triple arm64-apple-ios --sdk "$sdk" \
-    -Xswiftc -warnings-as-errors || break
+    -Xswiftc -warnings-as-errors
 done
 swift format lint --strict -rs Sources Tests Package.swift
 ```
