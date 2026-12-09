@@ -14,6 +14,8 @@ final class MobileController {
   private var settingsOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
+  // A Mac's Tailscale name or address as typed on the page for adding a Mac.
+  private var typed = ""
 
   /// The visit, while this iPad's key could be read.
   @ObservationIgnored let visit: MobileVisit?
@@ -61,6 +63,7 @@ final class MobileController {
       hasKey: visit != nil,
       visit: visit?.shown,
       naming: paired.isEmpty ? preferences.name ?? "" : nil,
+      typed: typed,
       settings: settingsOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
@@ -116,6 +119,10 @@ final class MobileController {
       forget(id)
     case .openSystemSettings:
       openSystemSettings()
+    case .typed(let text):
+      typed = text
+    case .pairTyped:
+      pairTyped()
     }
   }
 
@@ -137,6 +144,21 @@ final class MobileController {
     chosen = .mac(choiceID: mac.choiceID)
     let dial = directory.opening(address)
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
+  }
+
+  // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
+  // address. Its row is chosen if a look lists it; until one does, the visit shows on the page for adding a Mac.
+  private func pairTyped() {
+    guard let address = TypedAddress.address(typed) else {
+      return
+    }
+    let directory = search.directory
+    let dial = directory.opening(address)
+    let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
+    if let mac = directory.listed.first(where: { $0.choiceID == choiceID || $0.id == address }) {
+      chosen = .mac(choiceID: mac.choiceID)
+    }
+    visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
   }
 
   // Forgets the Mac's key, its routes with it, then reads the paired list again.

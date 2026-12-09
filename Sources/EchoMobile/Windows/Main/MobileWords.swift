@@ -32,6 +32,22 @@ enum MobileWords {
     localized: "Open Settings",
     comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
   )
+  static let typedHint = String(
+    localized: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
+    comment: "iPad: on the page for adding a Mac, above the field for a Mac's Tailscale name or address and its Pair"
+  )
+  static let typedPlaceholder = String(
+    localized: "Name or address",
+    comment: "iPad: in the field for a Mac's Tailscale name or address while nothing is typed"
+  )
+  static let typedCantReach = String(
+    localized: "Check the name, and that Tailscale is on here and on that Mac.",
+    comment: "iPad: under Can't reach and the name or address typed, when nothing answered there"
+  )
+  static let addByName = String(
+    localized: "Add by Name",
+    comment: "iPad: under the note of a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
+  )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
   static let keyUnreadable = String(
     localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
@@ -47,7 +63,7 @@ enum MobileWords {
     String(
       localized: """
         Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open it \
-        once from its network.
+        once from its network, or add it by its Tailscale name.
         """,
       comment: "iPad: under Open, on the page of a paired Mac out of reach with no Tailscale route kept"
     )

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The page for adding a Mac on an iPad: where to get Echo for the Mac, that pairing happens near it, the field for
 /// this iPad's name until it first pairs, the Macs found on this network each with Pair, where to turn Local Network on
-/// when none is found, and Look Again.
+/// when none is found, the field for a Mac's Tailscale name or address with Pair, and Look Again.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
@@ -28,6 +28,14 @@ public struct AddMacPageState: Equatable, Sendable {
   public var localNetwork: String?
   /// "Open Settings", under ``localNetwork``.
   public var openSettings: String
+  /// What to type in the field for a Mac's Tailscale name or address, above it.
+  public var typedHint: String
+  /// "Name or address", shown in that field while nothing is typed.
+  public var typedPlaceholder: String
+  /// What is typed in it.
+  public var typed: String
+  /// Whether what is typed is a name or an address, so its Pair can be pressed.
+  public var canPairTyped: Bool
   /// "Look Again"; nil while a look is under way.
   public var lookAgain: String?
 
@@ -45,6 +53,10 @@ public struct AddMacPageState: Equatable, Sendable {
     lookingTitle: String,
     localNetwork: String?,
     openSettings: String,
+    typedHint: String,
+    typedPlaceholder: String,
+    typed: String,
+    canPairTyped: Bool,
     lookAgain: String?
   ) {
     self.title = title
@@ -59,6 +71,10 @@ public struct AddMacPageState: Equatable, Sendable {
     self.lookingTitle = lookingTitle
     self.localNetwork = localNetwork
     self.openSettings = openSettings
+    self.typedHint = typedHint
+    self.typedPlaceholder = typedPlaceholder
+    self.typed = typed
+    self.canPairTyped = canPairTyped
     self.lookAgain = lookAgain
   }
 }

@@ -37,6 +37,7 @@ struct MobilePresenterTests {
       hasKey: true,
       visit: nil,
       naming: naming,
+      typed: "",
       settings: nil
     )
   }
@@ -84,14 +85,14 @@ struct MobilePresenterTests {
   @Test("the name field shows until the first pairing")
   func nameFieldUntilPaired() {
     guard case .add(let add) = state([studio], chosen: .add, naming: "").stage,
-      case .mac(_, let naming) = state([studio], chosen: .mac(choiceID: "Studio.local"), naming: "Maya's iPad").stage
+      case .mac(_, let naming, _) = state([studio], chosen: .mac(choiceID: "Studio.local"), naming: "Maya's iPad").stage
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(add.naming == NameFieldState(label: MobileWords.yourMacSees, text: "", placeholder: MobileWords.iPad))
     #expect(naming == NameFieldState(label: MobileWords.seesAs("Studio"), text: "Maya's iPad", placeholder: "iPad"))
-    guard case .mac(_, let paired) = state([studio], chosen: .mac(choiceID: "Studio.local")).stage else {
+    guard case .mac(_, let paired, _) = state([studio], chosen: .mac(choiceID: "Studio.local")).stage else {
       Issue.record("the Mac's page didn't show")
       return
     }
@@ -105,16 +106,18 @@ struct MobilePresenterTests {
     (away.online, away.sharing, away.pairedKey) = (nil, false, key)
     var paired = PairedMac(name: "Studio", address: "Studio.local", key: key, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: away.choiceID)
-    guard case .mac(let page, _) = state([away], paired: [paired], chosen: chosen).stage else {
+    guard case .mac(let page, _, let addByName) = state([away], paired: [paired], chosen: chosen).stage else {
       Issue.record("the Mac's page didn't show")
       return
     }
     #expect(page.note == MobileWords.noRouteAway("Studio"))
+    #expect(addByName == MobileWords.addByName)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
-    guard case .mac(let routed, _) = state([away], paired: [paired], chosen: chosen).stage else {
+    guard case .mac(let routed, _, let routedAddByName) = state([away], paired: [paired], chosen: chosen).stage else {
       Issue.record("the Mac's page didn't show")
       return
     }
     #expect(routed.note == MacWords.notOpened(.iPad))
+    #expect(routedAddByName == nil)
   }
 }

@@ -13,4 +13,8 @@ public enum MobileEvent: Equatable, Sendable {
   case forget(String)
   /// Opens Echo's page in the iPad's Settings, where Local Network is turned on.
   case openSystemSettings
+  /// Types a Mac's Tailscale name or address, on the page for adding a Mac.
+  case typed(String)
+  /// Pairs with the Mac at the name or address typed.
+  case pairTyped
 }

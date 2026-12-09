@@ -5,8 +5,9 @@ import Foundation
 
 /// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
-/// reach with no route kept says how to reach it away from its network. A look that found no Mac on this network says
-/// where to turn Local Network on, as iOS doesn't say whether it is off.
+/// reach with no route kept says how to reach it away from its network, or to add it by its Tailscale name. A look that
+/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off. A visit to a
+/// Mac no look lists, as one opened by the name typed, shows on the page for adding a Mac.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -23,6 +24,7 @@ enum MobilePresenter {
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
   ///   - visit: The visit as it shows, until it is left.
   ///   - naming: This iPad's name as typed, until it first pairs; nil once it has.
+  ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
   static func state(
@@ -36,6 +38,7 @@ enum MobilePresenter {
     hasKey: Bool,
     visit: VisitShown?,
     naming: String?,
+    typed: String,
     settings: MobileSettingsState?
   ) -> MobileMainState {
     // The visit's Mac by its row, found by what stays the same as a look finds it at another address.
@@ -49,7 +52,9 @@ enum MobilePresenter {
     let selected = onStage ?? Chosen.row(chosen, in: macs) ?? .add
     var bar: HeaderState?
     var visitStage: MobileStageState?
-    if selected == visitRow.map(SidebarItem.mac), let page = visit?.page {
+    // A visit to a Mac no look lists, as one opened by the name typed, shows where it was asked for.
+    let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
+    if selected == visitRow.map(SidebarItem.mac) || selected == .add && unlisted, let page = visit?.page {
       let (header, shown) = page
       // The bar names the visit and leaves it; this iPad only watches, so it holds no controls.
       bar = header
@@ -66,15 +71,17 @@ enum MobilePresenter {
     {
       let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0) }
       var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
+      var addByName: String?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
         shown.note = MobileWords.noRouteAway(row.name)
+        addByName = MobileWords.addByName
       }
-      stage = .mac(shown, naming: field)
+      stage = .mac(shown, naming: field, addByName: addByName)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
       let field = naming.map { nameField(MobileWords.yourMacSees, text: $0) }
       let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
-      stage = .add(addPage(unpaired, naming: field, looking: looking, localNetwork: localNetwork))
+      stage = .add(addPage(unpaired, naming: field, looking: looking, localNetwork: localNetwork, typed: typed))
     }
     return MobileMainState(
       macsHeading: MobileWords.yourMacs,
@@ -110,12 +117,14 @@ enum MobilePresenter {
   }
 
   // Where to get Echo for the Mac, the field for this iPad's name, the Macs found that this iPad isn't paired with,
-  // where to turn Local Network on when a look found none on this network, and Look Again once a look ends.
+  // where to turn Local Network on when a look found none on this network, the field for a Mac's Tailscale name or
+  // address with its Pair, and Look Again once a look ends.
   private static func addPage(
     _ found: [PanelMac],
     naming: NameFieldState?,
     looking: Bool,
-    localNetwork: String?
+    localNetwork: String?,
+    typed: String
   ) -> AddMacPageState {
     AddMacPageState(
       title: MobileWords.addMacTitle,
@@ -130,6 +139,10 @@ enum MobilePresenter {
       lookingTitle: MobileWords.looking,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
+      typedHint: MobileWords.typedHint,
+      typedPlaceholder: MobileWords.typedPlaceholder,
+      typed: typed,
+      canPairTyped: TypedAddress.address(typed) != nil,
       lookAgain: looking ? nil : MobileWords.lookAgain
     )
   }

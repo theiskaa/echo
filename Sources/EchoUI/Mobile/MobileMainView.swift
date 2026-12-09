@@ -56,10 +56,15 @@ public struct MobileMainView<Picture: View>: View {
 
   @ViewBuilder private var stage: some View {
     switch state.stage {
-    case .mac(let page, let naming):
+    case .mac(let page, let naming, let addByName):
       MacPage(page: page, send: { send(.main($0)) }) {
         if let naming {
           NameField(field: naming, send: send)
+        }
+      } below: {
+        if let addByName {
+          Button(addByName) { send(.main(.select(.add))) }
+            .buttonStyle(.capsule(.plain, .large))
         }
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))

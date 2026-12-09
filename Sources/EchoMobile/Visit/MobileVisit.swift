@@ -18,6 +18,8 @@ final class MobileVisit {
     let address: String
     let name: String
     let key: KeyHash?
+    // Whether it was opened by a name or address the person typed.
+    let typed: Bool
 
     // The Mac, by what stays the same wherever a look finds it.
     var choiceID: String {
@@ -51,7 +53,7 @@ final class MobileVisit {
   @ObservationIgnored private let question = CodeQuestion()
   @ObservationIgnored private var visits = 0
 
-  /// Creates the visit; nothing is opened until ``connect(to:called:expecting:)``.
+  /// Creates the visit; nothing is opened until ``connect(to:called:expecting:typed:)``.
   ///
   /// - Parameters:
   ///   - device: This iPad's key and paired Macs.
@@ -81,7 +83,8 @@ final class MobileVisit {
   ///   - address: Its address, as the Mac list has it.
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
-  func connect(to address: String, called name: String, expecting key: KeyHash?) {
+  ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
+  func connect(to address: String, called name: String, expecting key: KeyHash?, typed: Bool = false) {
     guard !address.isEmpty else {
       return
     }
@@ -94,7 +97,7 @@ final class MobileVisit {
       disconnect()
     }
     visits += 1
-    visit = Visit(serial: visits, address: address, name: name, key: key)
+    visit = Visit(serial: visits, address: address, name: name, key: key, typed: typed)
     state = VisitState()
     renderer = PictureRenderer(layer: layer)
     begin()
@@ -224,7 +227,7 @@ final class MobileVisit {
     task = nil
     answer(false)
     visits += 1
-    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: visit.key)
+    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: visit.key, typed: visit.typed)
     end(.codesDiffer)
   }
 
@@ -255,7 +258,7 @@ final class MobileVisit {
       return
     }
     visits += 1
-    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: nil)
+    self.visit = Visit(serial: visits, address: visit.address, name: visit.name, key: nil, typed: visit.typed)
     state.again()
     begin()
     redraw()
@@ -458,8 +461,9 @@ final class MobileVisit {
     )
   }
 
+  // What the visit shows. A name or address typed that nobody answered at may be mistyped, or Tailscale off.
   private var chrome: ViewerChromeState {
-    ViewerPresenter.chrome(
+    var chrome = ViewerPresenter.chrome(
       macs: macs,
       phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
       mode: state.chosen,
@@ -474,5 +478,9 @@ final class MobileVisit {
       keys: "",
       keysCapped: ""
     )
+    if visit?.typed == true, case .ended(.cantReach(afterDrop: false)) = state.phase {
+      chrome.message?.body = MobileWords.typedCantReach
+    }
+    return chrome
   }
 }

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The page for adding a Mac on an iPad, and what shows while none is known: Echo's mark in grey, where to get Echo for
 /// the Mac with Share, that pairing happens near it, the field for this iPad's name until it first pairs, the Macs
-/// found on this network each with Pair, where to turn Local Network on when none is found, and Look Again.
+/// found on this network each with Pair, where to turn Local Network on when none is found, the field for a Mac's
+/// Tailscale name or address with Pair, and Look Again.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
@@ -49,6 +50,12 @@ struct AddMacPage: View {
         Button(page.openSettings) { send(.openSystemSettings) }
           .buttonStyle(.capsule(.plain, .large))
       }
+      Text(page.typedHint)
+        .font(Typography.small)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, MainLayout.openGap)
+      typedField
       if let lookAgain = page.lookAgain {
         Button(lookAgain) { send(.main(.lookAgain)) }
           .buttonStyle(.capsule(.plain, .large))
@@ -56,6 +63,26 @@ struct AddMacPage: View {
     }
     .multilineTextAlignment(.center)
     .pageFrame()
+  }
+
+  private var typedField: some View {
+    HStack(spacing: MainLayout.iconGap) {
+      TextField(
+        page.typedHint,
+        text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
+        prompt: Text(page.typedPlaceholder)
+      )
+      .textFieldStyle(.plain)
+      .autocorrectionDisabled()
+      .font(Typography.body)
+      .padding(MainLayout.nameFieldInset)
+      .background(FieldGround())
+      .frame(width: MainLayout.nameField)
+      .onSubmit { send(.pairTyped) }
+      Button(page.pair) { send(.pairTyped) }
+        .buttonStyle(.capsule(.primary, .small))
+        .disabled(!page.canPairTyped)
+    }
   }
 
   private func found(_ mac: PanelMac) -> some View {

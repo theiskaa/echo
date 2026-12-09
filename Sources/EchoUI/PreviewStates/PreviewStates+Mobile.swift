@@ -27,6 +27,10 @@
       lookingTitle: "Looking for your Macs…",
       localNetwork: nil,
       openSettings: "Open Settings",
+      typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
+      typedPlaceholder: "Name or address",
+      typed: "",
+      canPairTyped: false,
       lookAgain: "Look Again"
     )
 
@@ -46,10 +50,18 @@
       return page
     }
 
+    static var addMacTyped: AddMacPageState {
+      var page = addMacNoneNearby
+      page.typed = "isswork.example.ts.net"
+      page.canPairTyped = true
+      return page
+    }
+
     static let addMacPages = [
       PreviewSample(name: "Found", state: addMacFound),
       PreviewSample(name: "Looking", state: addMacLooking),
       PreviewSample(name: "None on this network", state: addMacNoneNearby),
+      PreviewSample(name: "A name typed", state: addMacTyped),
     ]
 
     static let mobileHome = MobileMainState(
@@ -60,7 +72,7 @@
       lookingTitle: "Looking for your Macs…",
       add: "Add a Mac…",
       settingsTitle: "Settings",
-      stage: .mac(mobilePage, naming: nil),
+      stage: .mac(mobilePage, naming: nil, addByName: nil),
       bar: nil,
       settings: nil
     )
@@ -85,7 +97,19 @@
       var state = mobileHome
       var page = mobilePage
       page.note = "Opening it asks isswork to allow this iPad."
-      state.stage = .mac(page, naming: nameFieldTyped)
+      state.stage = .mac(page, naming: nameFieldTyped, addByName: nil)
+      return state
+    }
+
+    static var mobileNoRouteAway: MobileMainState {
+      var state = mobileHome
+      var page = cantReachPage
+      page.edit = nil
+      page.note = """
+        Away from its network, Echo reaches isswork only over Tailscale. Turn on Tailscale on isswork, then open it \
+        once from its network, or add it by its Tailscale name.
+        """
+      state.stage = .mac(page, naming: nil, addByName: "Add by Name")
       return state
     }
 
@@ -124,6 +148,7 @@
     static let mobileMains = [
       PreviewSample(name: "A Mac", state: mobileHome),
       PreviewSample(name: "A Mac never paired", state: mobileUnpaired),
+      PreviewSample(name: "A Mac with no route away", state: mobileNoRouteAway),
       PreviewSample(name: "First launch", state: mobileFirstLaunch),
       PreviewSample(name: "Pairing", state: mobilePairing),
       PreviewSample(name: "Watching", state: mobileWatching),

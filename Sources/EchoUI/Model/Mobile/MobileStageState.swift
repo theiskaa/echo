@@ -1,7 +1,8 @@
 /// What the iPad's window shows beside its Macs.
 public enum MobileStageState: Equatable, Sendable {
-  /// The page of the Mac chosen, with the field for this iPad's name above Open until it first pairs.
-  case mac(MacPageState, naming: NameFieldState?)
+  /// The page of the Mac chosen, with the field for this iPad's name above Open until it first pairs, and under its
+  /// note "Add by Name", which shows the page for adding a Mac, for one out of reach that can't be reached away.
+  case mac(MacPageState, naming: NameFieldState?, addByName: String?)
   /// The page for adding a Mac, also shown while no Mac is known.
   case add(AddMacPageState)
   /// Connecting to the Mac chosen, with its words and Cancel.
