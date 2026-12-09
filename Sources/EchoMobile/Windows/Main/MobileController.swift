@@ -6,8 +6,8 @@ import Observation
 import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front, the
-/// visit, and Settings.
+/// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front,
+/// whether the list shows beside the page, the visit, and Settings.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
@@ -15,6 +15,10 @@ final class MobileController {
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
   // and again once they go back.
   private var front = MobileFront.list
+  // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
+  // the window has room for both, and whether a picture showed then: it holds until a picture comes or goes.
+  private var columns = MobileColumns.both
+  private var columnsOverPicture = false
   private var settingsOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
@@ -78,6 +82,8 @@ final class MobileController {
       name: preferences.name,
       typed: typed,
       front: front,
+      columns: columns,
+      columnsOverPicture: columnsOverPicture,
       settings: settingsOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
@@ -132,6 +138,8 @@ final class MobileController {
       break
     case .goBack:
       front = .list
+    case .columns(let made):
+      keep(made)
     case .openSettings:
       settingsOpen = true
     case .closeSettings:
@@ -150,6 +158,17 @@ final class MobileController {
     case .pairTyped:
       pairTyped()
     }
+  }
+
+  // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with whether a
+  // picture shows now. What the system only says back is not written again, so the window isn't drawn for it.
+  private func keep(_ made: MobileColumns) {
+    let overPicture = state.stage == .picture
+    guard made != columns || overPicture != columnsOverPicture else {
+      return
+    }
+    columns = made
+    columnsOverPicture = overPicture
   }
 
   // Echo's page in the iPad's Settings, where Local Network is turned on.

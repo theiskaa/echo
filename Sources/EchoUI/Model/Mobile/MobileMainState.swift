@@ -1,6 +1,6 @@
 /// Everything the iPad's window draws: the Macs in its sidebar, the page beside them under a visit's bar, the shape of
-/// a visit's picture and what is over it, which of the two is in front while the window is one column wide, and
-/// Settings over them.
+/// a visit's picture and what is over it, which of the two is in front while the window is one column wide, whether
+/// the list shows while it has room for both, and Settings over them.
 public struct MobileMainState: Equatable, Sendable {
   /// "Your Macs".
   public var macsHeading: String
@@ -24,6 +24,9 @@ public struct MobileMainState: Equatable, Sendable {
   public var picture: MobilePictureState?
   /// Which is in front while the window is one column wide: the list of Macs, or the page beside it.
   public var front: MobileFront
+  /// Whether the list of Macs shows while the window has room for both: the page alone while a visit's picture shows,
+  /// so the picture has the whole window, until the person brings the list back over it.
+  public var columns: MobileColumns
   /// Settings, while open.
   public var settings: MobileSettingsState?
 
@@ -40,6 +43,7 @@ public struct MobileMainState: Equatable, Sendable {
     bar: HeaderState?,
     picture: MobilePictureState?,
     front: MobileFront,
+    columns: MobileColumns,
     settings: MobileSettingsState?
   ) {
     self.macsHeading = macsHeading
@@ -53,6 +57,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.bar = bar
     self.picture = picture
     self.front = front
+    self.columns = columns
     self.settings = settings
   }
 }

@@ -89,6 +89,7 @@
       bar: nil,
       picture: nil,
       front: .page,
+      columns: .both,
       settings: nil
     )
 
@@ -285,10 +286,12 @@
       PreviewSample(name: "unknown", state: MobilePictureState(shape: nil, chrome: mobileWatched)),
     ]
 
-    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does.
+    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does, with the list
+    /// of Macs away.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       var state = mobileHome
       state.stage = .picture
+      state.columns = .page
       state.bar = HeaderState(
         name: picture.chrome.name,
         status: picture.chrome.status,

@@ -323,6 +323,16 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test("the list of Macs stays as the system's sidebar button left it")
+  func sidebarButtonIsKept() async throws {
+    let controller = try await twoPaired()
+    #expect(controller.state.columns == .both)
+    controller.send(.columns(.page))
+    #expect(controller.state.columns == .page)
+    controller.send(.columns(.both))
+    #expect(controller.state.columns == .both)
+  }
+
   @Test("a visit goes on while the list is in front")
   func visitGoesOnBehindList() async throws {
     let studioKey = key("Studio")

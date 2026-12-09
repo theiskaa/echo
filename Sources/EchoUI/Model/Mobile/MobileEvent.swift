@@ -5,6 +5,9 @@ public enum MobileEvent: Equatable, Sendable {
   case main(MainEvent)
   /// Goes back from the page to the list of Macs, while the window is one column wide.
   case goBack
+  /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list
+  /// and the page. The system sends it too, as it lays the two out by itself.
+  case columns(MobileColumns)
   /// Opens Settings, from the sidebar's gear.
   case openSettings
   /// Closes Settings.

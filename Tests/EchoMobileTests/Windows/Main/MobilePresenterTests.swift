@@ -39,7 +39,9 @@ struct MobilePresenterTests {
     foundNearby: Bool? = nil,
     name: String? = nil,
     visit: VisitShown? = nil,
-    shape: CGSize? = nil
+    shape: CGSize? = nil,
+    columns: MobileColumns = .both,
+    overPicture: Bool = false
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -55,6 +57,8 @@ struct MobilePresenterTests {
       name: name,
       typed: "",
       front: .list,
+      columns: columns,
+      columnsOverPicture: overPicture,
       settings: nil
     )
   }
@@ -340,6 +344,29 @@ struct MobilePresenterTests {
     #expect(lasting.reconnecting == lasted.chrome.reconnecting)
     let live = try #require(state([studio], chosen: chosen, visit: visit(.connected(watching))).picture?.chrome)
     #expect(!live.dimmed)
+  }
+
+  @Test("the list of Macs is away while a picture shows and beside the page while none does")
+  func pictureHasTheWindow() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)
+    #expect(state([studio], chosen: chosen, visit: visit(.reconnecting(watching))).columns == .page)
+    #expect(state([studio], chosen: chosen, visit: visit(.ended(.stopped))).columns == .both)
+    #expect(state([studio], chosen: chosen).columns == .both)
+  }
+
+  @Test("what the sidebar button made of the list holds until a picture comes or goes")
+  func sidebarButtonHoldsUntilPictureChanges() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let picture = visit(.connected(watching))
+    let broughtBack = state([studio], chosen: chosen, visit: picture, columns: .both, overPicture: true)
+    #expect(broughtBack.columns == .both)
+    let pictureEnded = state([studio], chosen: chosen, columns: .page, overPicture: true)
+    #expect(pictureEnded.columns == .both)
+    let putAway = state([studio], chosen: chosen, columns: .page, overPicture: false)
+    #expect(putAway.columns == .page)
+    let pictureCame = state([studio], chosen: chosen, visit: picture, columns: .both, overPicture: false)
+    #expect(pictureCame.columns == .page)
   }
 
   @Test("the picture's overlay holds no note about control")

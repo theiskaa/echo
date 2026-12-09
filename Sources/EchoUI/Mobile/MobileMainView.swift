@@ -7,13 +7,18 @@ import SwiftUI
 /// side, as the Mac's header draws them, and the button that leaves it at its trailing side. The picture is the
 /// caller's view, a card on the same ground (``PictureCard``): its room starts straight under the bar and stands the
 /// card's inset from the window's sides and bottom. It is there from the start under the pages, so its size is known
-/// before the first picture comes and doesn't change as the bar shows.
+/// before the first picture comes and doesn't change as the bar shows. While a picture shows it has the whole window:
+/// the state sends the sidebar away, the system's own button brings it back over the picture, the home indicator is
+/// asked to dim, and in a window that fills its screen the status bar hides, so the bar is all that is above the
+/// picture.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
   let picture: Picture
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.windowFillsScreen) private var fillsScreen
 
   /// Creates the window's content.
   ///
@@ -30,6 +35,12 @@ public struct MobileMainView<Picture: View>: View {
   /// The view's content.
   public var body: some View {
     NavigationSplitView(
+      // One column wide, the split view shows one of the two whatever its columns are, and what it says of them there
+      // says nothing of the list.
+      columnVisibility: Binding(
+        get: { state.columns.visibility },
+        set: { if widthClass != .compact { send(.columns(MobileColumns($0))) } }
+      ),
       preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
     ) {
       MobileSidebar(state: state, send: send)
@@ -70,6 +81,11 @@ public struct MobileMainView<Picture: View>: View {
         }
       }
     }
+    // Asked of the system from outside the split view: asked from the page inside it, the status bar stays.
+    .persistentSystemOverlays(pictureInSight ? .hidden : .automatic)
+    #if os(iOS)
+      .statusBarHidden(pictureInSight && fillsScreen)
+    #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
         MobileSettingsView(state: settings, send: send)
@@ -128,6 +144,12 @@ public struct MobileMainView<Picture: View>: View {
 
   private var showsPicture: Bool {
     state.stage == .picture
+  }
+
+  // Whether the picture is in sight: the stage has it and, in a window one column wide, its page is the one in front.
+  // With the list in front there, the list has its status bar.
+  private var pictureInSight: Bool {
+    showsPicture && (widthClass != .compact || state.front == .page)
   }
 }
 

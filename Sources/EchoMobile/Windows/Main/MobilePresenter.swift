@@ -9,7 +9,8 @@ import Foundation
 /// network, over the button that adds it by its Tailscale name. A look that found no Mac on this network says where to
 /// turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says they
 /// are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for adding a
-/// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own.
+/// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has
+/// the whole window while it shows: the list of Macs is away until the person brings it back.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -29,6 +30,9 @@ enum MobilePresenter {
   ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
+  ///   - columns: What the system's sidebar button, or the system laying the two out, last made of the list and the
+  ///     page while the window has room for both.
+  ///   - columnsOverPicture: Whether a picture showed when it did.
   ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
   static func state(
@@ -45,6 +49,8 @@ enum MobilePresenter {
     name: String?,
     typed: String,
     front: MobileFront,
+    columns: MobileColumns,
+    columnsOverPicture: Bool,
     settings: MobileSettingsState?
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -104,8 +110,20 @@ enum MobilePresenter {
       bar: bar,
       picture: visit.map { picture($0.chrome, shape: shape) },
       front: front,
+      columns: Self.columns(columns, overPicture: columnsOverPicture, showsPicture: stage == .picture),
       settings: settings
     )
+  }
+
+  // Whether the list of Macs shows while the window has room for it and the page. A picture has the whole window, so
+  // the list is away while one shows and beside the page while none does. What the system's sidebar button last made
+  // of them holds until a picture comes or goes: the list brought back over a picture stays while that picture shows,
+  // and the list put away beside a page stays away while no picture shows.
+  private static func columns(_ made: MobileColumns, overPicture: Bool, showsPicture: Bool) -> MobileColumns {
+    if overPicture == showsPicture {
+      return made
+    }
+    return showsPicture ? .page : .both
   }
 
   // The field for this iPad's name, under what it is for.

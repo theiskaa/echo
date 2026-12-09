@@ -3,9 +3,9 @@
 
   /// One of the iPad's sample states by its name, drawn as the window draws it, with a stand-in for the Mac's picture.
   /// A debug build launched to show a state draws this in place of the app, so every state can be looked at on a
-  /// device with no Mac to open. Of what the person does it answers two things itself, so the way between the list and
-  /// a page can be tried in a window one column wide: choosing a row puts the sample's page in front, and going back
-  /// puts the list there. Everything else goes nowhere.
+  /// device with no Mac to open. Of what the person does it answers three things itself, so the ways between the list
+  /// and a page can be tried: choosing a row puts the sample's page in front, going back puts the list there, and the
+  /// system's sidebar button shows the list or puts it away. Everything else goes nowhere.
   public struct MobileGallery: View {
     let name: String
     // The sample as it stands now, or nil when no sample has the name.
@@ -44,6 +44,8 @@
         state?.front = .page
       case .goBack:
         state?.front = .list
+      case .columns(let columns):
+        state?.columns = columns
       default:
         break
       }

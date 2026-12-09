@@ -4,11 +4,14 @@ import EchoUI
 import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
-/// visit's stage as its picture. A debug build launched with `-sample <name>` draws that sample state instead and
-/// makes no controller, so it reads no key and dials nothing.
+/// visit's stage as its picture. It reads from the scene whether the window fills its screen and tells the window's
+/// content, which hides the status bar while a picture shows in a window that does. A debug build launched with
+/// `-sample <name>` draws that sample state instead and makes no controller, so it reads no key and dials nothing.
 struct MobileRoot: View {
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
   @State private var controller: MobileController?
+  // Whether the window fills its screen, as the scene last said, and not before it has.
+  @State private var fillsScreen = false
   @Environment(\.scenePhase) private var phase
 
   #if DEBUG
@@ -18,6 +21,16 @@ struct MobileRoot: View {
   #endif
 
   var body: some View {
+    content
+      .environment(\.windowFillsScreen, fillsScreen)
+      #if os(iOS)
+        .background {
+          SceneFillReader { fillsScreen = $0 }
+        }
+      #endif
+  }
+
+  @ViewBuilder private var content: some View {
     #if DEBUG
       if let sample = Self.sample {
         MobileGallery(name: sample)
