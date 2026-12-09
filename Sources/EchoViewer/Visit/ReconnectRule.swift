@@ -50,8 +50,9 @@ public struct ReconnectRule: Sendable {
       return .end(.stopped)
     }
     let ending = ViewerEnding(error)
-    // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens.
-    guard wasIn, case .cantReach = ending else {
+    // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens. Tailscale off here
+    // is no answer: the Mac may yet be back on this network.
+    guard wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
       return .end(ending)
     }
     guard since < lasting else {

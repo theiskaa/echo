@@ -144,8 +144,8 @@ struct ViewerPresenterTests {
   @Test("an ended visit has no toolbar button, and Esc closes it")
   func endedHasNoButton() {
     let endings: [ViewerEnding] = [
-      .cantReach(afterDrop: false), .cantReach(afterDrop: true), .notApproved, .lostPairing, .stopped, .otherKey,
-      .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+      .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
+      .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
     ]
     for ending in endings {
       let state = chrome(.ended(ending))
@@ -192,6 +192,19 @@ struct ViewerPresenterTests {
     #expect(routed.message?.title == never.message?.title)
     #expect(routed.message?.body == ViewerWords.cantReachRoutedBody("work"))
     #expect(chrome(.ended(.cantReach(afterDrop: true)), routed: true).message?.body == ViewerWords.lostBody("work"))
+  }
+
+  @Test("Tailscale off here says so, and when turning it on helps")
+  func tailscaleOff() {
+    let never = chrome(.ended(.cantReach(afterDrop: false)), routed: true)
+    for here in [Here.mac, .iPad] {
+      let off = chrome(.ended(ViewerEnding(.tailscaleOff("work"))), routed: true, here: here)
+      #expect(off.status == never.status)
+      #expect(off.message?.title == never.message?.title)
+      #expect(off.message?.badge == never.message?.badge)
+      #expect(off.message?.body == ViewerWords.tailscaleOffBody("work"))
+      #expect(off.message?.action == never.message?.action)
+    }
   }
 
   @Test("a Mac that didn't allow this one offers Ask Again as the default")

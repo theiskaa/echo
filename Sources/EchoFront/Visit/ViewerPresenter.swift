@@ -243,6 +243,16 @@ package enum ViewerPresenter {
         secondary: close,
         action: next(ViewerWords.tryAgain, .again)
       )
+    case .tailscaleOff:
+      state.status = ViewerWords.cantReachState
+      return ViewerMessage(
+        device: macs.other,
+        badge: grey(ViewerFigure.noSignal),
+        title: ViewerWords.cantReach(name),
+        body: ViewerWords.tailscaleOffBody(name),
+        secondary: close,
+        action: next(ViewerWords.tryAgain, .again)
+      )
     case .notApproved:
       state.status = ViewerWords.notAllowedState
       return ViewerMessage(

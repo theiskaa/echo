@@ -4,6 +4,8 @@ import EchoLink
 public enum ViewerEnding: Equatable, Sendable {
   /// It didn't answer; `afterDrop` when it had let this one in, then two minutes of tries after a drop ran out.
   case cantReach(afterDrop: Bool)
+  /// It didn't answer, and Tailscale is off on this device, so only a Mac on this network could have.
+  case tailscaleOff
   /// The person there said no, or didn't answer in time.
   case notApproved
   /// The other Mac still knows this one, but this one lost its pairing: asking again can't help, removing it there
@@ -31,6 +33,8 @@ public enum ViewerEnding: Equatable, Sendable {
       self = .lostPairing
     case .otherKey:
       self = .otherKey
+    case .tailscaleOff:
+      self = .tailscaleOff
     case .otherVersion(let newer):
       self = .otherVersion(newer: newer)
     default:

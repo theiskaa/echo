@@ -18,8 +18,9 @@ public enum LinkDialer {
   ///     it is tried once more, afresh.
   /// - Returns: The link.
   /// - Throws: ``LinkError/otherKey(_:)`` when it answers with another key than `expecting`;
-  ///   ``LinkError/unreachable(_:)`` when it doesn't answer in time; ``LinkError/closed`` when the connection ends
-  ///   before its lanes are open.
+  ///   ``LinkError/unreachable(_:)`` when it doesn't answer in time, or ``LinkError/tailscaleOff(_:)`` when that was at
+  ///   a tailnet address with Tailscale off here; ``LinkError/closed`` when the connection ends before its lanes are
+  ///   open.
   public static func dial(
     _ address: String,
     name: String,
@@ -70,7 +71,7 @@ public enum LinkDialer {
     let first = limit / 2
     do {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: first)
-    } catch .unreachable {
+    } catch .unreachable, .tailscaleOff {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit - first)
     }
   }
@@ -83,6 +84,7 @@ public enum LinkDialer {
   // Tailscale: a handshake whose first packets came 600 ms late, as the shared Mac's Wi-Fi woke, was split by the
   // shared Mac across seven half-open connections from the one port, so none finished and the dial ran out at 5 s; a
   // new dial a few seconds later finished in 50 ms. A working handshake takes a round trip or two, well within half.
+  // Tailscale found off is tried again too, as it may be coming on.
   private static let retriedFrom = Duration.seconds(4)
 
   private static func attempt(
@@ -116,35 +118,48 @@ public enum LinkDialer {
       refuse.finish()
       log(connection, after: .now - started)
     }
-    return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: pause) {
-      () async throws(LinkError) -> Link in
-      let control = LaneStream<ControlMessage>(stream: try await open(.control, on: connection))
-      let input = LaneStream<InputMessage>(stream: try await open(.input, on: connection))
-      let video = LaneStream<Frame>(stream: try await open(.video, on: connection))
-      guard let peer = LinkParameters.peer(of: connection) else {
+    do {
+      return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: pause) {
+        () async throws(LinkError) -> Link in
+        let control = LaneStream<ControlMessage>(stream: try await open(.control, on: connection))
+        let input = LaneStream<InputMessage>(stream: try await open(.input, on: connection))
+        let video = LaneStream<Frame>(stream: try await open(.video, on: connection))
+        guard let peer = LinkParameters.peer(of: connection) else {
+          throw .unreachable(name)
+        }
+        // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the
+        // screen is still. Pings keep it; a Mac that is really gone still ends it after 30 s.
+        connection.keepalive = .on
+        return Link(
+          local: identity.keyHash,
+          peer: peer,
+          control: control,
+          input: input,
+          video: video,
+          ending: ending,
+          opening: { () async throws(LinkError) -> SideStream<FileMessage> in
+            try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {
+              () async throws(LinkError) -> SideStream<FileMessage> in
+              try await SideStream<FileMessage>.open(on: connection) { stream in
+                stream.state == .ready && !ending.hasEnded && connection.state == .ready
+              }
+            }
+          },
+          quiet: { connection.keepalive = .off },
+          health: { await LinkHealth.read(connection) }
+        )
+      }
+    } catch .unreachable {
+      // Judged only once the time has run out. A connection just made shows a path with no interface until Network
+      // has worked it out (10 ms on macOS 27), as one to a tailnet address still does after 2 s with Tailscale off (an
+      // iPad Air), and the one path update it gives lists the tunnel and Wi-Fi alike whatever the address (macOS 27),
+      // so nothing tells sooner.
+      guard case .hostPort(let host, _) = endpoint, let path = connection.currentPath,
+        findsTailscaleOff(at: host, over: path.availableInterfaces.map(\.type))
+      else {
         throw .unreachable(name)
       }
-      // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the
-      // screen is still. Pings keep it; a Mac that is really gone still ends it after 30 s.
-      connection.keepalive = .on
-      return Link(
-        local: identity.keyHash,
-        peer: peer,
-        control: control,
-        input: input,
-        video: video,
-        ending: ending,
-        opening: { () async throws(LinkError) -> SideStream<FileMessage> in
-          try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {
-            () async throws(LinkError) -> SideStream<FileMessage> in
-            try await SideStream<FileMessage>.open(on: connection) { stream in
-              stream.state == .ready && !ending.hasEnded && connection.state == .ready
-            }
-          }
-        },
-        quiet: { connection.keepalive = .off },
-        health: { await LinkHealth.read(connection) }
-      )
+      throw .tailscaleOff(name)
     }
   }
 
@@ -186,6 +201,25 @@ public enum LinkDialer {
   /// - Returns: Whether the handshake goes on.
   static func accepts(_ key: KeyHash, expecting: KeyHash?) -> Bool {
     expecting.map { $0 == key } ?? true
+  }
+
+  /// Whether a dial that nobody answered found Tailscale off here. An address in Tailscale's own ranges, 100.64.0.0/10
+  /// and fd7a:115c:a1e0::/48, is reached only through its tunnel, which Network shows as an interface of type `other`,
+  /// so a path there with none says it is off. A name is never judged, as its path is read before it resolves, nor is
+  /// any other address.
+  ///
+  /// - Parameters:
+  ///   - host: Where the dial went.
+  ///   - interfaces: The types of the interfaces its path showed as it ended.
+  /// - Returns: Whether Tailscale is off on this device.
+  static func findsTailscaleOff(at host: NWEndpoint.Host, over interfaces: [NWInterface.InterfaceType]) -> Bool {
+    let onTailnet =
+      switch host {
+      case .ipv4(let address): address.rawValue.starts(with: [100...100, 64...127]) { $1.contains($0) }
+      case .ipv6(let address): address.rawValue.starts(with: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0])
+      default: false
+      }
+    return onTailnet && !interfaces.contains(.other)
   }
 
   private static func open(

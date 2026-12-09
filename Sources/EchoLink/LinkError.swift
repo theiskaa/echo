@@ -12,6 +12,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case cantListen
   /// The other Mac didn't answer in time.
   case unreachable(String)
+  /// The other Mac didn't answer at its tailnet address, and nothing led there: Tailscale is off on this device.
+  case tailscaleOff(String)
   /// The Mac at that address answered with another key than the one it was paired with: a clean install there, or
   /// another Mac.
   case otherKey(String)
@@ -60,7 +62,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       )
     case .notOpened:
       String(localized: "The other Mac didn't answer in time. Try again.", comment: "A transfer couldn't start")
-    case .unreachable, .otherKey, .refused, .forgotten, .declined, .otherVersion, .closed, .garbled:
+    case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .otherVersion, .closed, .garbled:
       String(localized: "The connection ended.", comment: "A connection ended")
     }
   }

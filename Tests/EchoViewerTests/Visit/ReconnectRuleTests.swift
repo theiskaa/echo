@@ -38,6 +38,13 @@ struct ReconnectRuleTests {
     #expect(next(after: .unreachable("a"), wasIn: false) == .end(.cantReach(afterDrop: false)))
   }
 
+  @Test("Tailscale off here ends a visit that never got in, and is tried again as a drop after the Mac let this one in")
+  func tailscaleOff() {
+    #expect(next(after: .tailscaleOff("a"), wasIn: false) == .end(.tailscaleOff))
+    #expect(next(after: .tailscaleOff("a"), since: .seconds(119)) == .retry(after: .seconds(2)))
+    #expect(next(after: .tailscaleOff("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
+  }
+
   @Test("the first try after a drop goes at once, but after a link given up it waits, as standbys were tried already")
   func firstAtOnce() {
     #expect(next(after: .closed, tries: 0) == .retry(after: .zero))

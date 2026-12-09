@@ -12,7 +12,7 @@ extension LinkDialer {
   /// running, and takes the first that connects. The others are cancelled, and what one of them made after that is
   /// handed to `lost`. Each is given the time left of `limit`, so the race keeps the dial's limit. An address that
   /// answers with another key is that address failing, so a stranger at a stale address can't end the race; the
-  /// others are then given ``afterOtherKey`` more.
+  /// others are then given ``afterOtherKey`` more. Tailscale found off is its address failing too.
   ///
   /// - Parameters:
   ///   - addresses: The addresses, in order.
@@ -21,8 +21,9 @@ extension LinkDialer {
   ///   - dial: Dials one address within the time given.
   ///   - lost: Given what a dial made after another won, to close.
   /// - Returns: What the first dial to connect made.
-  /// - Throws: ``LinkError/otherKey(_:)`` when none connected and an address answered with another key; else the first
-  ///   address's error, ``LinkError/closed`` when the race was cancelled.
+  /// - Throws: ``LinkError/otherKey(_:)`` when none connected and an address answered with another key; else
+  ///   ``LinkError/tailscaleOff(_:)`` when an address found Tailscale off; else the first address's error,
+  ///   ``LinkError/closed`` when the race was cancelled.
   public static func race<Value: Sendable>(
     _ addresses: [String],
     within limit: Duration,
@@ -73,7 +74,8 @@ extension LinkDialer {
       }
       let errors = addresses.indices.compactMap { failures[$0] }
       let otherKey = errors.first { if case .otherKey = $0 { true } else { false } }
-      return .failure(otherKey ?? errors.first ?? .closed)
+      let tailscaleOff = errors.first { if case .tailscaleOff = $0 { true } else { false } }
+      return .failure(otherKey ?? tailscaleOff ?? errors.first ?? .closed)
     }
     return try outcome.get()
   }

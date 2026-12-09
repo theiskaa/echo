@@ -106,6 +106,38 @@ struct LinkDialerRoutesTests {
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
   }
 
+  @Test("Tailscale off ends the race only when nothing connects and no address has another key")
+  func tailscaleOff() async throws {
+    let clock = ManualClock()
+    let off: Dial = { address, _ async throws(LinkError) in
+      throw address == "work.local" ? LinkError.unreachable("work") : LinkError.tailscaleOff("work")
+    }
+    let fails = race(on: clock, dial: off)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(250))
+    let failed = await fails.value
+    #expect(throws: LinkError.tailscaleOff("work")) { try failed.get() }
+    let connects = race(on: clock) { address, _ async throws(LinkError) in
+      guard address == "work.local" else {
+        throw .tailscaleOff("work")
+      }
+      try? await clock.sleep(for: .seconds(1))
+      return address
+    }
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .milliseconds(250))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .milliseconds(750))
+    #expect(try await connects.value.get() == "work.local")
+    let otherKey = race(on: clock) { address, _ async throws(LinkError) in
+      throw address == "work.local" ? LinkError.otherKey("work") : LinkError.tailscaleOff("work")
+    }
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .milliseconds(250))
+    let refused = await otherKey.value
+    #expect(throws: LinkError.otherKey("work")) { try refused.get() }
+  }
+
   @Test("once an address answers with another key, the others are given a second more, not the whole limit")
   func afterOtherKey() async {
     let clock = ManualClock()

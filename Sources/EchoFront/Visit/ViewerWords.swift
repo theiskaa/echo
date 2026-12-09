@@ -142,6 +142,13 @@ package enum ViewerWords {
     )
   }
 
+  static func tailscaleOffBody(_ name: String) -> String {
+    String(
+      localized: "Tailscale is off here. If \(name) isn't on this network, turn on Tailscale to reach it.",
+      comment: "Viewer: under Can't reach, when Tailscale is off on this device and the other Mac didn't answer"
+    )
+  }
+
   static func lost(_ name: String) -> String {
     String(localized: "Lost the connection to \(name)", comment: "Viewer: two minutes of tries after a drop ran out")
   }
