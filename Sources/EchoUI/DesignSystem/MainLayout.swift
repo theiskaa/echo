@@ -33,6 +33,10 @@ public enum MainLayout {
   /// The header's inset at its sides, and between its parts.
   static let headerInset: CGFloat = 14
   static let headerGap: CGFloat = 10
+  /// Which of the header's words keeps its room when both can't have theirs. On the Mac the name does, and the state
+  /// is cut first. On iOS the state does: it stays whole, and a name too long for the bar is cut at its end.
+  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: 0)
+  static let headerStatePriority: Double = Platform.pick(mac: 0, mobile: 1)
   /// The room round a header control in the title band: from the window's top edge to it, from it to the card under
   /// the band, and from the last one to the window's trailing edge.
   static let headerRoom = WindowChrome.centreLine - ViewerLayout.control / 2

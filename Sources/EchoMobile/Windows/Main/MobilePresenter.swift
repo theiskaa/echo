@@ -61,10 +61,7 @@ enum MobilePresenter {
     // lists its Mac while it pairs.
     let asked = visit?.typed == true || unlisted
     if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
-      let (header, shown) = page
-      // The bar names the visit and leaves it.
-      bar = header
-      visitStage = Self.stage(shown)
+      (bar, visitStage) = Self.shown(page.0, page.1)
     }
     let stage: MobileStageState
     if !hasKey {
@@ -106,6 +103,18 @@ enum MobilePresenter {
   // The field for this iPad's name, under what it is for.
   private static func nameField(_ label: String, text: String) -> NameFieldState {
     NameFieldState(label: label, text: text, placeholder: MobileWords.iPad)
+  }
+
+  // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it:
+  // while connecting, the page's Cancel is the bar's button, and the page has none.
+  private static func shown(_ header: HeaderState, _ stage: StageState) -> (HeaderState, MobileStageState?) {
+    guard case .connecting(var message) = stage, let cancel = message.secondary, cancel.event == .leave else {
+      return (header, Self.stage(stage))
+    }
+    var header = header
+    header.leave = cancel.title
+    message.secondary = nil
+    return (header, .connecting(message))
   }
 
   // The visit's stage as the iPad draws it.

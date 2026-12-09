@@ -169,11 +169,14 @@
       return state
     }
 
-    /// Connecting to isswork, with the message's words.
+    /// Connecting to isswork, with the message's words: its Cancel is the bar's button, and the page has none.
     static func mobileConnecting(_ message: ViewerMessage) -> MobileMainState {
       var state = mobileHome
-      state.stage = .connecting(message)
+      var message = message
       state.bar = headerConnecting
+      state.bar?.leave = message.secondary?.title
+      message.secondary = nil
+      state.stage = .connecting(message)
       return choosing("isswork", saying: "Connecting…", in: state)
     }
 

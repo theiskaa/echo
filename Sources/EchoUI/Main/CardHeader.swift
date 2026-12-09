@@ -17,24 +17,8 @@ struct CardHeader: View {
 
   var body: some View {
     HStack(spacing: MainLayout.headerGap) {
-      HStack(spacing: MainLayout.headerGap) {
-        Text(header.name)
-          .font(Typography.headline)
-          .foregroundStyle(onStage ? Palette.inkOnStage : Color.primary)
-          .layoutPriority(1)
-        HStack(spacing: ControlLayout.dotGap) {
-          if let dot = header.dot {
-            StateDot(color: dot.color)
-          }
-          Text(header.status)
-            .font(Typography.small)
-            .foregroundStyle(onStage ? Palette.inkSecondaryOnStage : Color.secondary)
-        }
-      }
-      .lineLimit(1)
-      .padding(.trailing, hold)
-      .accessibilityElement(children: .combine)
-      .accessibilityAddTraits(.isHeader)
+      HeaderTitle(header: header, onStage: onStage)
+        .padding(.trailing, hold)
       Spacer(minLength: 0)
       HStack(spacing: MainLayout.controlGap) {
         if let controls = header.controls {

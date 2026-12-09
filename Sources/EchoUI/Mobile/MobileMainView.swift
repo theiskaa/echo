@@ -3,8 +3,10 @@ import SwiftUI
 /// The iPad's window: its Macs in a sidebar, and beside them the page of the one chosen or the page for adding one, or
 /// a visit under its bar. A window one column wide shows the list or the page, whichever the state says is in front,
 /// with the system's way back from the page. Every state stands on the page's ground, and a page taller than its room
-/// scrolls. The picture is the caller's view, there from the start under the pages, so its size is known before the
-/// first picture comes and doesn't change as the bar shows.
+/// scrolls. The bar is the system's toolbar with no ground of its own: the visit's name and state at its leading
+/// side, as the Mac's header draws them, and the button that leaves it at its trailing side. The picture is the
+/// caller's view, there from the start under the pages, so its size is known before the first picture comes and
+/// doesn't change as the bar shows.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -38,10 +40,19 @@ public struct MobileMainView<Picture: View>: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.page)
+      .toolbarTitleDisplayMode(.inline)
+      // With the editor's role the system's bar keeps its title at the leading side, in any room.
+      .toolbarRole(.editor)
+      #if os(iOS)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+      #endif
       .toolbar {
         if let bar = state.bar {
+          // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view
+          // as narrow as the view can be, which leaves no name, and puts one too wide for it away with the button.
+          // In the title's place they get what they ask for, or the room the bar has free when that is less.
           ToolbarItem(placement: .principal) {
-            StageBar(bar: bar)
+            HeaderTitle(header: bar)
           }
           if let leave = bar.leave {
             ToolbarItem(placement: .primaryAction) {

@@ -2,6 +2,7 @@ import EchoFront
 import EchoLink
 import EchoTestSupport
 import EchoUI
+import EchoViewer
 import EchoWire
 import Foundation
 import Testing
@@ -45,6 +46,48 @@ struct MobilePresenterTests {
       front: .list,
       settings: nil
     )
+  }
+
+  // A visit to Studio in `phase`, as the window shows it once connecting has shown.
+  private func visit(_ phase: ViewerPhase, typed: Bool = false) -> VisitShown {
+    let (letIn, ended) =
+      switch phase {
+      case .connecting, .waiting: (false, false)
+      case .connected, .reconnecting: (true, false)
+      case .ended: (false, true)
+      }
+    let chrome = ViewerPresenter.chrome(
+      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+      phase: phase,
+      mode: .watching,
+      scale: .fit,
+      showsStats: false,
+      connectingShown: true,
+      reconnectingShown: false,
+      stillWaiting: false,
+      passingNote: nil,
+      pairAgainFailed: nil,
+      routed: false,
+      keys: "",
+      keysCapped: ""
+    )
+    return VisitShown(
+      address: "studio",
+      choiceID: studio.choiceID,
+      serial: 1,
+      chrome: chrome,
+      letIn: letIn,
+      ended: ended,
+      onStage: false,
+      pulse: 0,
+      typed: typed
+    )
+  }
+
+  // Studio's visit in `phase` with Studio chosen: its bar, and its page.
+  private func visiting(_ phase: ViewerPhase) -> (bar: HeaderState?, stage: MobileStageState) {
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(phase))
+    return (shown.bar, shown.stage)
   }
 
   @Test("the add page shows when no Mac is known")
@@ -107,32 +150,7 @@ struct MobilePresenterTests {
 
   @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")
   func typedVisitOnAddPage() {
-    let chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
-      phase: .waiting(SampleCode.code, matched: false),
-      mode: .watching,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "",
-      keysCapped: ""
-    )
-    let visit = VisitShown(
-      address: "studio",
-      choiceID: studio.choiceID,
-      serial: 1,
-      chrome: chrome,
-      letIn: false,
-      ended: false,
-      onStage: false,
-      pulse: 0,
-      typed: true
-    )
+    let visit = visit(.waiting(SampleCode.code, matched: false), typed: true)
     let shown = state([studio], chosen: .add, visit: visit)
     #expect(shown.selected == .add)
     #expect(shown.bar != nil)
@@ -157,5 +175,42 @@ struct MobilePresenterTests {
     }
     #expect(routed.note == MacWords.notOpened(.iPad))
     #expect(routedAddByName == nil)
+  }
+
+  @Test("while connecting, Cancel is in the bar and not on the page")
+  func connectingCancelsInTheBar() throws {
+    let cancel = try #require(visit(.connecting).chrome.message?.secondary)
+    let (bar, stage) = visiting(.connecting)
+    guard case .connecting(let message) = stage else {
+      Issue.record("connecting didn't show")
+      return
+    }
+    #expect(cancel.event == .leave)
+    #expect(bar?.leave == cancel.title)
+    #expect(message.secondary == nil)
+  }
+
+  @Test("once the Mac lets this iPad in, the bar says Disconnect")
+  func letInDisconnectsInTheBar() throws {
+    let letIn = ViewerPhase.connected(Watching(name: "Studio"))
+    let disconnect = try #require(visit(letIn).chrome.trailing)
+    let (bar, stage) = visiting(letIn)
+    guard case .connecting(let message) = stage else {
+      Issue.record("connecting didn't show")
+      return
+    }
+    #expect(bar?.leave == disconnect)
+    #expect(message.secondary == nil)
+  }
+
+  @Test("an ended visit has no button in the bar")
+  func endedHasNoBarButton() throws {
+    let (bar, stage) = visiting(.ended(.stopped))
+    guard case .message(let message) = stage else {
+      Issue.record("the ending didn't show")
+      return
+    }
+    #expect(try #require(bar).leave == nil)
+    #expect(message.secondary != nil)
   }
 }
