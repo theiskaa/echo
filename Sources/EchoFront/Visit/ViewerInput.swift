@@ -2,12 +2,12 @@ import EchoLink
 import EchoViewer
 import EchoWire
 
-/// The person's input on its way to the shared Mac, with this Mac's clipboard: what was copied here goes just before
-/// the ⌘V that pastes it, and copied text when the window becomes key if macOS lets Echo read without asking. A paste
-/// is read a turn of the main run loop later, since macOS may ask the person first and the event tap that caught it
-/// must return at once; input that comes meanwhile waits behind it, in order. Copied files or a picture are sent as a
-/// transfer, and the ⌘V waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on
-/// their way waits for them as ``LatePaste`` says.
+/// The person's input on its way to the shared Mac, with this device's clipboard: what was copied here goes just
+/// before the ⌘V that pastes it, and copied text as control begins if the system lets Echo read without asking. A
+/// paste is read a moment later, since the system may ask the person first and what caught the key must return at once;
+/// input that comes meanwhile waits behind it, in order. Copied files or a picture are sent as a transfer, and the ⌘V
+/// waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on their way waits for
+/// them as ``LatePaste`` says.
 @MainActor
 package final class ViewerInput {
   // What waits behind a ⌘V being read: input, or another ⌘V, which goes only if the first did, or once a late paste
@@ -155,21 +155,21 @@ package final class ViewerInput {
     }
   }
 
-  /// Control began: text copied here goes ahead, if macOS lets Echo read it without asking.
+  /// Control began: text copied here goes ahead, if the system lets Echo read it without asking.
   package func arrive() {
     if case .text(let text) = clipboard.copied(false, false) {
       input(.clipboard(text))
     }
   }
 
-  /// Puts text copied on the shared Mac on this Mac's clipboard.
+  /// Puts text copied on the shared Mac on this device's clipboard.
   ///
   /// - Parameter text: The text.
   func write(_ text: ClipboardText) {
     clipboard.writeText(text)
   }
 
-  /// Puts files or a picture brought from the shared Mac on this Mac's clipboard; never sent back with a ⌘V.
+  /// Puts files or a picture brought from the shared Mac on this device's clipboard; never sent back with a ⌘V.
   ///
   /// - Parameter files: The files, where they are kept, or the picture's PNG bytes.
   /// - Returns: Whether they went on.
@@ -177,7 +177,7 @@ package final class ViewerInput {
     clipboard.writeFiles(files)
   }
 
-  /// This Mac's clipboard's change count, which tells a copy made here since.
+  /// This device's clipboard's change count, which tells a copy made here since.
   var count: Int {
     clipboard.count()
   }

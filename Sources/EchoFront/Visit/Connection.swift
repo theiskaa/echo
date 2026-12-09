@@ -1,4 +1,4 @@
-/// Opening another Mac, as the menu bar follows it: only what the glyph and the Mac list need.
+/// Opening another Mac, as the list of Macs and what shows Echo's state follow it: only what they need.
 package enum Connection: Equatable {
   /// No Mac being opened: none, or its picture shows, or the visit ended.
   case idle

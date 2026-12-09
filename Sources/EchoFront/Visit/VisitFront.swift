@@ -18,8 +18,8 @@ package struct VisitFront: Sendable {
   package var dial: ViewerSession.Dial
   /// When a dropped link is tried again.
   package var rule: ReconnectRule
-  /// This device's clipboard, as each of a visit's inputs reads it from the start: a copy one input handed out, the
-  /// next hands out again.
+  /// Makes a fresh reader of this device's clipboard for each input, so a copy one input sent is sent again by the
+  /// next.
   package var clipboard: @MainActor @Sendable () -> ClipboardSeam
   /// The modifiers the person holds now.
   package var held: @MainActor @Sendable () -> Modifiers

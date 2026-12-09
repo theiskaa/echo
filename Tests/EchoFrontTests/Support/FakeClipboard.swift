@@ -3,8 +3,8 @@ import EchoLink
 @testable import EchoFront
 
 /// A clipboard as a visit's input reads it: each copy made on it is handed out at one look, and files or a picture
-/// handed out once more after ``ClipboardSeam/again``; where macOS asks, a look that may not ask finds only that it
-/// would; files and pictures wait for a look that takes them.
+/// handed out once more after ``ClipboardSeam/again``; where the system asks, a look that may not ask finds only that
+/// it would; files and pictures wait for a look that takes them.
 @MainActor
 final class FakeClipboard {
   private let asks: Bool
@@ -13,7 +13,7 @@ final class FakeClipboard {
 
   /// A clipboard with nothing copied.
   ///
-  /// - Parameter asks: Whether macOS asks the person before Echo reads it.
+  /// - Parameter asks: Whether the system asks the person before Echo reads it.
   init(asks: Bool = false) {
     self.asks = asks
   }

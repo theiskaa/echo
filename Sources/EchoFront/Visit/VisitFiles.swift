@@ -33,8 +33,7 @@ package final class VisitFiles {
   }
   /// Whether the card shows the fetch rather than the transfer: whichever began last.
   private(set) var fetchFirst = false
-  /// Whether the sidebar or the switch prompt is over the picture, or the window is changing Space, when nothing
-  /// dragged there is the picture's, and the card can't be read.
+  /// Whether something is over the picture, when nothing dragged there is the picture's, and the card can't be read.
   var covered = false {
     didSet { seenChanged() }
   }
@@ -143,7 +142,7 @@ package final class VisitFiles {
 
   /// Brings the files waiting for Bring.
   ///
-  /// - Parameter since: This Mac's clipboard's change count now.
+  /// - Parameter since: This device's clipboard's change count now.
   func bring(since: Int) {
     fetches.bring(since: since)
   }

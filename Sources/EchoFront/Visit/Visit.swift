@@ -40,13 +40,13 @@ package final class Visit {
     }
   }
 
-  /// Where opening a Mac has got to, for the menu bar.
+  /// Where opening a Mac has got to, as the list of Macs follows it.
   package private(set) var connection = Connection.idle
-  /// The address of the Mac open in the window, until its visit ends, so the panel can show which one it is.
+  /// The address of the Mac open in the window, until its visit ends, so the list of Macs can show which it is.
   package private(set) var visiting: String?
   /// Visits left, still ending.
   package private(set) var drainingVisits = 0
-  /// Whether Echo is closing for an update, so no visit starts and the window's controls do nothing.
+  /// Whether Echo is closing, as for an update, so no visit starts and the visit's controls do nothing.
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.
   package private(set) var shown: VisitShown?
@@ -58,7 +58,7 @@ package final class Visit {
   @ObservationIgnored private var state = VisitState()
   // The visit's way to the picture's layer, shut as the visit ends.
   @ObservationIgnored private var gate: PictureGate?
-  // Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
+  // Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   @ObservationIgnored private var covered = false
   // Whether the window is key, where the person reads the transfer card.
   @ObservationIgnored private var isKey = false
@@ -123,11 +123,11 @@ package final class Visit {
     visiting = address
     // A new visit starts from nothing of the last: watching, fitted and drawing.
     state = VisitState(showsStats: front.facts().showsStats)
-    beginFiles(for: visits)
+    beginFilesAndInput(for: visits)
     pulse = 0
     front.present()
     renderer = front.surface.renderer()
-    beginPane()
+    beginPicture()
     redraw()
     // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
     delay = Task { [weak self] in
@@ -187,8 +187,7 @@ package final class Visit {
     redraw()
   }
 
-  /// Whether the sidebar or the switch prompt is over the picture, or the window is changing Space: nothing goes to the
-  /// other Mac meanwhile.
+  /// Whether something is over the picture: nothing goes to the other Mac meanwhile.
   ///
   /// - Parameter covered: Whether something is over the picture.
   package func cover(_ covered: Bool) {
@@ -263,7 +262,7 @@ package final class Visit {
     files?.end()
     files = nil
     waited = nil
-    endPane()
+    endPicture()
     session = nil
     visit = nil
     visiting = nil
@@ -278,7 +277,7 @@ package final class Visit {
   // A visit's files, what it brings here and its input, made fresh for it, so a visit opened again or paired again
   // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
   // files it was made with, so a late send from one left behind never reaches the next.
-  private func beginFiles(for serial: Int) {
+  private func beginFilesAndInput(for serial: Int) {
     let bringing = Bringing(folder: front.arriving()) { [weak self] files, since in
       await self?.place(files, since: since, from: serial) ?? false
     }
@@ -312,10 +311,10 @@ package final class Visit {
 
   // The ended visit's files give way to fresh ones as it is opened again, its brought files kept until its last fetch
   // is done, as when a visit is left.
-  private func renewFiles(for serial: Int) {
+  private func renewFilesAndInput(for serial: Int) {
     files?.end()
     drain(files, session: nil, left: nil)
-    beginFiles(for: serial)
+    beginFilesAndInput(for: serial)
   }
 
   // Lets the files of a visit left go once a copy that came by itself as it was left has come, then its session, then
@@ -344,20 +343,19 @@ package final class Visit {
     }
   }
 
-  // A visit shows on the pane through a gate of its own, so no session still winding down draws there later.
-  private func beginPane() {
+  // A visit shows on the surface through a gate of its own, so no session still winding down draws there later.
+  private func beginPicture() {
     guard let input else {
       return
     }
     gate = PictureGate()
     front.surface.begin(input)
-    // The pane forgets what covered the last visit's picture; whatever covers the window's still covers this one.
+    // The surface forgets what covered the last visit's picture; whatever covers it still covers this one.
     front.surface.cover(covered)
   }
 
-  // The picture stops: it is no longer wanted from the other Mac, its gate shuts before the pane forgets it, and the
-  // window goes back into the picture this Mac shares.
-  private func endPane() {
+  // The picture stops: it is no longer wanted from the other Mac, and its gate shuts before the surface forgets it.
+  private func endPicture() {
     session?.showPicture(false)
     gate?.shut()
     gate = nil
@@ -403,8 +401,8 @@ package final class Visit {
       }
       state.again()
       visiting = visit?.address
-      renewFiles(for: visit?.serial ?? visits)
-      beginPane()
+      renewFilesAndInput(for: visit?.serial ?? visits)
+      beginPicture()
       redraw()
       start()
     case .pairAgain:
@@ -434,9 +432,9 @@ package final class Visit {
     end(.codesDiffer)
   }
 
-  // Forgets the key this Mac pins at that address, and only that one, then opens it with no key to expect, so it asks
-  // and both people compare a code: the code is the guard against a Mac that isn't the one paired. The key the visit
-  // expected may be a paired Mac's at another address, found here by its name, and that pairing stays.
+  // Forgets the key this device pins at that address, and only that one, then opens it with no key to expect, so it
+  // asks and both people compare a code: the code is the guard against a Mac that isn't the one paired. The key the
+  // visit expected may be a paired Mac's at another address, found here by its name, and that pairing stays.
   private func pairAgain() {
     guard case .ended(.otherKey) = state.phase, let visit else {
       return
@@ -466,8 +464,8 @@ package final class Visit {
     self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: nil)
     visiting = visit.address
     state.again()
-    renewFiles(for: visits)
-    beginPane()
+    renewFilesAndInput(for: visits)
+    beginPicture()
     redraw()
     start()
   }
@@ -621,7 +619,7 @@ package final class Visit {
       let wasOnStage = state.onStage
       let (ask, notes) = state.connected(watching)
       if state.onStage, !wasOnStage {
-        front.opened(ListedMac.choiceID(key: visit.key, address: visit.address))
+        front.opened(visit.choiceID)
       }
       if let ask {
         show(ask)
@@ -648,14 +646,14 @@ package final class Visit {
 
   private func end(_ ending: ViewerEnding) {
     files?.close()
-    endPane()
+    endPicture()
     state.end(ending)
     visiting = nil
     redraw()
     front.changed()
   }
 
-  // What came from the other Mac goes on this Mac's clipboard only from the visit it came in, or the one just left,
+  // What came from the other Mac goes on this device's clipboard only from the visit it came in, or the one just left,
   // while that visit may write there, and only when nothing was copied here since the clipboard read `since`.
   private func place(_ files: ClipboardFiles, since: Int, from serial: Int) -> Bool {
     let writes = state.writesCopy(current: visit?.serial == serial, justLeft: leaving == serial)
@@ -735,7 +733,7 @@ package final class Visit {
   // What the visit shows now, its files drawn in.
   private var current: ViewerChromeState {
     ViewerPresenter.files(
-      shown(macs),
+      chrome(in: macs),
       dragging: files?.dragging ?? false,
       getting: files?.getting,
       transfer: files?.transfer,
@@ -757,7 +755,8 @@ package final class Visit {
     )
   }
 
-  private func shown(_ macs: VisitMacs) -> ViewerChromeState {
+  // What the visit shows between the two devices named, before its files are drawn in.
+  private func chrome(in macs: VisitMacs) -> ViewerChromeState {
     let facts = front.facts()
     return ViewerPresenter.chrome(
       macs: macs,
