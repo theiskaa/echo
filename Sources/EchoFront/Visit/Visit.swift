@@ -55,6 +55,9 @@ package final class Visit {
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.
   package private(set) var shown: VisitShown?
+  /// Whether the screen should stay lit for the picture: only under ``Wakefulness/Rule/screen(quietAfter:)``, while
+  /// the picture can be seen and frames keep coming.
+  package private(set) var screenAwake = false
 
   // What the front end gives every visit: this device, the person's choices, and where the picture shows.
   @ObservationIgnored private let front: VisitFront
@@ -261,6 +264,58 @@ package final class Visit {
     await running?.value
   }
 
+  /// Pauses the visit as this device leaves it, as an iPad's scene does going to the background. The let go goes
+  /// first, and the session lasts a moment longer, as for a disconnect, so a copy made there still arrives; then its
+  /// link closes. The visit stays, its picture paused as after a drop, with no link and nothing waiting, until it is
+  /// resumed or left. Returns once the link has closed.
+  package func pause() async {
+    guard let visit, task != nil, !state.isEnded else {
+      return
+    }
+    // Before the Mac let this one in there is nothing to let go of or copy: the attempt stops before the no, as for a
+    // disconnect.
+    if state.watched == nil {
+      task?.cancel()
+    }
+    front.surface.endDrag()
+    input?.input(.letGo(LetGo()))
+    answer(false)
+    leaving = state.tookControl ? visit.serial : nil
+    let drained = drain(files, session: task, left: leaving)
+    task = nil
+    delay?.cancel()
+    noting?.cancel()
+    state.passingNote = nil
+    files?.end()
+    files = nil
+    session?.showPicture(false)
+    gate?.shut()
+    gate = nil
+    session = nil
+    // The visit goes on under a new serial, so nothing more of the paused session reaches it.
+    visits += 1
+    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: visit.key, typed: visit.typed)
+    state.pause()
+    redraw()
+    // A wait is counted from the return, not from leaving.
+    still?.cancel()
+    waited = nil
+    await drained.value
+  }
+
+  /// Carries on with the paused visit, as an iPad's scene does coming back soon enough: it connects again, the paused
+  /// picture showing until the new one draws, and control the person had comes back with it, as after a drop. A first
+  /// dial that finds nobody counts as a drop, so the visit tries for as long as after one.
+  package func resume() {
+    guard let visit, task == nil, !state.isEnded, !isClosing else {
+      return
+    }
+    beginFilesAndInput(for: visit.serial)
+    beginPicture()
+    redraw()
+    start()
+  }
+
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {
@@ -294,6 +349,7 @@ package final class Visit {
     visiting = nil
     renderer = nil
     shown = nil
+    screenAwake = false
     // Nothing of the visit stays for the View menu or a scale chosen after it.
     state = VisitState(showsStats: front.facts().showsStats)
     connection = .idle
@@ -345,14 +401,15 @@ package final class Visit {
   }
 
   // Lets the files of a visit left go once a copy that came by itself as it was left has come, then its session, then
-  // what it brought, so a late copy still lands.
-  private func drain(_ files: VisitFiles?, session task: Task<Void, Never>?, left: Int?) {
+  // what it brought, so a late copy still lands. Returns what does it, done once all is let go.
+  @discardableResult
+  private func drain(_ files: VisitFiles?, session task: Task<Void, Never>?, left: Int?) -> Task<Void, Never> {
     let (fetches, folder) = (files?.fetches, files?.folder)
     fetches?.leave()
     drainingVisits += 1
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
-    Task { [weak self, clock] in
+    return Task { [weak self, clock] in
       try? await clock.sleep(for: Self.lastCopy)
       await withTaskGroup(of: Void.self) { group in
         group.addTask { await fetches?.settled() }
@@ -571,6 +628,7 @@ package final class Visit {
       transfers: files?.transfers,
       fetches: files?.fetches,
       dial: front.dial,
+      awake: front.awake,
       report: { report.yield(.state($0)) }
     )
     // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches.
@@ -732,6 +790,10 @@ package final class Visit {
     }
     countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
     connection = state.isOpening ? .opening(visit.address) : .idle
+    let awake = if case .connected(let watching) = state.phase { watching.screenAwake } else { false }
+    if awake != screenAwake {
+      screenAwake = awake
+    }
     let drawn = current
     front.surface.draw(drawn)
     let next = VisitShown(

@@ -17,6 +17,9 @@ package struct VisitFront: Sendable {
   package var dial: ViewerSession.Dial
   /// When a dropped link is tried again.
   package var rule: ReconnectRule
+  /// What a visit keeps awake while the Mac shows: the Mac's own activities, or, on a screen with an idle timer of its
+  /// own, nothing, with the visit saying when the screen should stay lit.
+  package var awake: Wakefulness.Rule
   /// Makes a fresh reader of this device's clipboard for each input, so a copy one input sent is sent again by the
   /// next.
   package var clipboard: @MainActor @Sendable () -> ClipboardSeam
@@ -40,6 +43,7 @@ package struct VisitFront: Sendable {
   ///   - opened: Notes when a Mac was opened.
   ///   - dial: Reaches a Mac.
   ///   - rule: When a dropped link is tried again.
+  ///   - awake: What a visit keeps awake; the Mac's rule unless said.
   ///   - clipboard: Makes each input's look at the clipboard.
   ///   - arriving: Makes a folder for one visit's brought files.
   ///   - surface: Where the picture shows.
@@ -53,6 +57,7 @@ package struct VisitFront: Sendable {
     opened: @escaping @MainActor @Sendable (String) -> Void,
     dial: @escaping ViewerSession.Dial,
     rule: ReconnectRule,
+    awake: Wakefulness.Rule = .mac,
     clipboard: @escaping @MainActor @Sendable () -> ClipboardSeam,
     arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
     surface: VisitSurface,
@@ -66,6 +71,7 @@ package struct VisitFront: Sendable {
     self.opened = opened
     self.dial = dial
     self.rule = rule
+    self.awake = awake
     self.clipboard = clipboard
     self.arriving = arriving
     self.surface = surface

@@ -285,6 +285,101 @@ struct VisitTests {
     #expect(asked.all == [nil, studioKey])
   }
 
+  @Test("a paused visit holds no loop and keeps its picture paused")
+  func pausedHoldsNoLoop() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let dials = Recorder<Int>()
+    let closed = Recorder<Int>()
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio]) { name, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      guard dials.all.count == 1 else {
+        throw .unreachable(name)
+      }
+      return link
+    }
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac) { closed.record(1) }
+    await eventually { visit.shown?.letIn == true }
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    try await pause(visit)
+    await eventually { !closed.all.isEmpty }
+    clock.advance(by: .seconds(600))
+    #expect(clock.sleeping == 0)
+    #expect(dials.all.count == 1)
+    #expect(visit.shown?.letIn == true)
+    #expect(visit.shown?.ended == false)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(!front.calls.contains(.end))
+  }
+
+  @Test("a resumed visit comes back reconnecting, not connecting, and dials the Mac again")
+  func resumedReconnects() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    try await pause(visit)
+    let paused = front.calls.count
+    visit.resume()
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    try await letIn(macAgain)
+    try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.count == paused + 4 }
+    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .newSession, .display(builtIn.id)])
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+  }
+
+  @Test("a resumed visit whose first dial fails tries again as after a drop")
+  func resumedRetries() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(
+      paired: [studio],
+      dials: [.success(first), .failure(.unreachable("Studio")), .success(second)]
+    )
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    try await pause(visit)
+    visit.resume()
+    // The dial after the one that failed reaches the Mac, and the visit goes on there.
+    try await letIn(macAgain)
+    try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.newSession) }
+    #expect(visit.shown?.ended == false)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(!front.calls.contains(.end))
+  }
+
+  // Pauses the visit, moving its clock past the wait for a last copy, once it waits on nothing else.
+  private func pause(_ visit: Visit) async throws {
+    async let paused: Void = visit.pause()
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .seconds(1))
+    await paused
+  }
+
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
   private func recordedFront(
     paired: [PairedMac] = [],
@@ -313,8 +408,9 @@ struct VisitTests {
     return (identity, store)
   }
 
-  // The Mac lets this one in, then answers every clock probe at once, so the link never falls silent.
-  private func letIn(_ mac: Link) async throws {
+  // The Mac lets this one in, then answers every clock probe at once, so the link never falls silent; `closed` is
+  // called once the link has closed.
+  private func letIn(_ mac: Link, closed: @escaping @Sendable () -> Void = {}) async throws {
     guard case .hello = try await mac.control.receive() else {
       Issue.record("no hello came")
       return
@@ -328,6 +424,7 @@ struct VisitTests {
           try? await mac.control.send(.clockReply(ClockReply(answering: probe, received: now, replied: now)))
         }
       }
+      closed()
     }
   }
 

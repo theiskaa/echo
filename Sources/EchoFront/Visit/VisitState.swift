@@ -132,6 +132,16 @@ package struct VisitState {
     mode = .watching
   }
 
+  /// This device left the visit for a while: a picture shown pauses as after a drop, and a visit the Mac hadn't let in
+  /// yet shows Connecting at once as it carries on.
+  package mutating func pause() {
+    if let wasIn = watched {
+      retry(from: wasIn)
+    } else {
+      again()
+    }
+  }
+
   /// A session reported it is in, with what it shows. Control the person had comes back once its picture draws, unless
   /// the Mac no longer allows it.
   ///
