@@ -87,6 +87,7 @@
       settingsTitle: "Settings",
       stage: .mac(mobilePage, naming: nil, away: nil),
       bar: nil,
+      controlsMenu: "View",
       picture: nil,
       isOnStage: false,
       front: .page,
@@ -313,9 +314,13 @@
       PreviewSample(name: "unknown", state: MobilePictureState(shape: nil, chrome: mobileWatched)),
     ]
 
-    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does, with the list
-    /// of Macs away.
+    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
+    /// controls, Control not offered and no full-screen button, with the list of Macs away.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
+      var picture = picture
+      picture.chrome.fullScreen = nil
+      var controls = picture.chrome
+      controls.canControl = false
       var state = mobileHome
       state.stage = .picture
       state.isOnStage = true
@@ -324,7 +329,7 @@
         name: picture.chrome.name,
         status: picture.chrome.status,
         dot: picture.chrome.dot,
-        controls: picture.chrome,
+        controls: controls,
         leave: picture.chrome.trailing,
         pulse: 0
       )
@@ -334,6 +339,29 @@
 
     static var mobileWatching: MobileMainState {
       mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
+    }
+
+    /// Studio's picture at 100%, where it has its whole room and scrolls in it.
+    static var mobileActualSize: MobileMainState {
+      var chrome = mobileWatched
+      chrome.scale = .actual
+      return mobileShowing(MobilePictureState(shape: nil, chrome: chrome))
+    }
+
+    /// Studio's picture with the stats over it.
+    static var mobileStats: MobileMainState {
+      var chrome = mobileWatched
+      chrome.showsStats = true
+      chrome.statsLines = controlling.statsLines
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+    }
+
+    /// Studio's picture with one display, so no display menu shows.
+    static var mobileOneDisplay: MobileMainState {
+      var chrome = mobileWatched
+      chrome.displays = []
+      chrome.shownDisplayName = nil
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
     }
 
     static var mobileCantStart: MobileMainState {
@@ -389,6 +417,9 @@
       PreviewSample(name: "watching", state: mobileWatching),
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
       PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
+      PreviewSample(name: "watching-actual", state: mobileActualSize),
+      PreviewSample(name: "watching-stats", state: mobileStats),
+      PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
       PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
       PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
       PreviewSample(

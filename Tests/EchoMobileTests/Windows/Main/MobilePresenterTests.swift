@@ -70,7 +70,8 @@ struct MobilePresenterTests {
     serial: Int = 1,
     onStage: Bool? = nil,
     typed: Bool = false,
-    reconnectingShown: Bool = false
+    reconnectingShown: Bool = false,
+    scale: ViewerScale = .fit
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -82,7 +83,7 @@ struct MobilePresenterTests {
       macs: VisitMacs(own: "Studio", id: studio.choiceID, thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
       phase: phase,
       mode: .watching,
-      scale: .fit,
+      scale: scale,
       showsStats: false,
       connectingShown: true,
       reconnectingShown: reconnectingShown,
@@ -342,6 +343,26 @@ struct MobilePresenterTests {
     #expect(unknown.picture != nil)
     #expect(unknown.picture?.shape == nil)
     #expect(state([studio], chosen: chosen).picture == nil)
+  }
+
+  @Test("at 100% the picture has its whole room, and scrolls in it")
+  func actualSizeHasWholeRoom() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let actual = state([studio], chosen: chosen, visit: visit(.connected(watching), scale: .actual), shape: shape)
+    #expect(actual.stage == .picture)
+    #expect(actual.picture != nil)
+    #expect(actual.picture?.shape == nil)
+  }
+
+  @Test("the bar holds the Mac's controls, Control shown but not offered, with no full-screen button")
+  func barHoldsControls() throws {
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watching)))
+    let controls = try #require(shown.bar?.controls)
+    #expect(!controls.canControl)
+    #expect(controls.fullScreen == nil)
+    #expect(try #require(shown.picture).chrome.canControl)
+    #expect(shown.controlsMenu == MenuBarWords.view)
   }
 
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")

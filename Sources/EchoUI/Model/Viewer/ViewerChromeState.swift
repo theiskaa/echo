@@ -40,8 +40,9 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var controlHelp: String
   /// What VoiceOver calls Fit · 100%.
   public var scaleLabel: String
-  /// The full-screen button's name: "Full Screen", or "Exit Full Screen" while in it.
-  public var fullScreen: String
+  /// The full-screen button's name: "Full Screen", or "Exit Full Screen" while in it; nil where the window has no such
+  /// button, as where the system's own controls take a window into full screen and out of it.
+  public var fullScreen: String?
   /// The full-screen button's symbol: into full screen, or out of it.
   public var fullScreenSymbol: String
   /// The other Mac's displays by name, when it has more than one.
@@ -96,7 +97,7 @@ public struct ViewerChromeState: Equatable, Sendable {
     watchHelp: String,
     controlHelp: String,
     scaleLabel: String,
-    fullScreen: String,
+    fullScreen: String?,
     fullScreenSymbol: String,
     displays: [String],
     shownDisplayName: String?,

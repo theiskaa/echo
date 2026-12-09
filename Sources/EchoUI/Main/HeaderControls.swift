@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The picture's controls in glass capsules: the display, Watch · Control, Fit · 100%, the stats and full screen, in
-/// one glass container so they are drawn in one pass and never sample each other. Narrow, the segments show their icons
-/// only, then Fit · 100% and the display give way.
+/// The picture's controls: the display, Watch · Control, Fit · 100%, the stats and, where the window has the button,
+/// full screen. On the Mac's card they are glass capsules, in one glass container so they are drawn in one pass and
+/// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
+/// then Fit · 100% and the display give way.
 struct HeaderControls: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
@@ -53,12 +54,14 @@ struct HeaderControls: View {
         }
         HStack(spacing: 0) {
           iconButton("waveform.path.ecg", state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
-          iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
-            send(.toggleFullScreen)
+          if let fullScreen = state.fullScreen {
+            iconButton(state.fullScreenSymbol, fullScreen, selected: false) {
+              send(.toggleFullScreen)
+            }
           }
         }
         .padding(Spacing.xxs)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .controlFace(in: .capsule)
       }
     }
   }
@@ -78,15 +81,17 @@ struct HeaderControls: View {
       .pickerStyle(.inline)
       .labelsHidden()
     } label: {
+      // Its name always shows beside its symbol, also where a bar would show a label's symbol alone.
       Label(shown, systemImage: "display")
+        .labelStyle(.titleAndIcon)
         .font(Typography.callout)
         .padding(.horizontal, Spacing.m)
-        .frame(height: ViewerLayout.control)
-        .contentShape(Capsule())
+        .controlHeight(ViewerLayout.control)
+        .contentShape(ControlTouch.capsule)
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
-    .glassEffect(.regular.interactive(), in: .capsule)
+    .controlFace(in: .capsule)
     .fixedSize()
   }
 
@@ -101,7 +106,7 @@ struct HeaderControls: View {
         .font(.system(size: ViewerLayout.icon))
         .frame(width: ControlLayout.segment, height: ControlLayout.segment)
         .background(selected ? Palette.segment : .clear, in: Circle())
-        .contentShape(Circle())
+        .contentShape(ControlTouch.circle)
         // Lit as the stats card fades in, and let go as it fades out.
         .animation(Motion.strong(Motion.crossFade), value: selected)
     }

@@ -82,6 +82,20 @@ public struct MobileMainView<Picture: View>: View {
             title(bar)
               .id(pageWidth)
           }
+          // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A
+          // window one column wide has no room for them beside the Mac's name, so they fold into one menu there.
+          if let controls = bar.controls, oneColumn {
+            ToolbarItem(placement: .primaryAction) {
+              HeaderControlsMenu(state: controls, title: state.controlsMenu) { send(.main($0)) }
+            }
+          } else if let controls = bar.controls {
+            ToolbarItem(placement: .primaryAction) {
+              // At the trailing side of the room the bar gives them, beside Disconnect, whichever of their widths fits.
+              HeaderControls(state: controls, pulse: bar.pulse) { send(.main($0)) }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .sharedBackgroundVisibility(.hidden)
+          }
           if let leave = bar.leave {
             ToolbarItem(placement: .primaryAction) {
               Button(leave) { send(.main(.viewer(.leave))) }

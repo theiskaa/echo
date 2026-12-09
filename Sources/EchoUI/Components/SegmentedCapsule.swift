@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Two or three choices in one capsule, such as Watch · Control or Fit · 100%: the chosen one raised, or filled with
-/// the accent where choosing it matters, as Control does. One highlight glides to the chosen segment on a spring,
-/// taking on its colour as it goes; with Reduce Motion it moves at once. Read by VoiceOver as a segmented control.
+/// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
+/// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the
+/// chosen segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once. Read by VoiceOver
+/// as a segmented control.
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
 /// choice changed in its own animation: so it travels however the choice arrives, from a click, a shortcut or the
@@ -72,7 +73,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       }
     }
     .padding(Spacing.xxs)
-    .glassEffect(.regular.interactive(), in: .capsule)
+    .controlFace(in: .capsule)
     .accessibilityRepresentation {
       Picker(label, selection: Binding(get: { selected }, set: { choose($0) })) {
         ForEach(items, id: \.value) { item in
@@ -107,15 +108,17 @@ struct SegmentedCapsule<Value: Hashable>: View {
             .symbolEffect(.bounce, value: item.accent ? pulse : 0)
         }
         if !iconsOnly || item.symbol == nil {
+          // Whole, never cut short where the room it is given is rounded to whole points below its own.
           Text(item.title)
+            .fixedSize()
         }
       }
       .font(Typography.callout)
       .lineLimit(1)
       .foregroundStyle(chosen ? (item.accent ? Palette.onAccent : .primary) : .secondary)
       .padding(.horizontal, Spacing.m)
-      .frame(height: ControlLayout.segment)
-      .contentShape(Capsule())
+      .controlHeight(ControlLayout.segment)
+      .contentShape(ControlTouch.capsule)
     }
     .buttonStyle(.plain)
     .help(item.help ?? item.title)

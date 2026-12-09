@@ -29,7 +29,8 @@ enum MobilePresenter {
   ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
   ///     chosen and nothing stands on the page.
   ///   - visit: The visit as it shows, until it is left.
-  ///   - shape: The size in pixels of the display the visit's picture shows, once known.
+  ///   - shape: The size in pixels of the display the visit's picture shows, once known; at 100% the picture has its
+  ///     whole room whatever it is, and scrolls in it.
   ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
@@ -116,7 +117,8 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      picture: visit.map { picture($0.chrome, shape: shape) },
+      controlsMenu: MenuBarWords.view,
+      picture: visit.map { picture($0.chrome, shape: $0.chrome.scale == .fit ? shape : nil) },
       isOnStage: isOnStage,
       front: front,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
@@ -130,12 +132,14 @@ enum MobilePresenter {
   }
 
   // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it:
-  // while connecting, the page's Cancel is the bar's button, and the page has none.
+  // while connecting, the page's Cancel is the bar's button, and the page has none. Its controls are the Mac's, with
+  // Control shown but not offered, as iOS doesn't offer control.
   private static func shown(_ header: HeaderState, _ stage: StageState) -> (HeaderState, MobileStageState?) {
+    var header = header
+    header.controls?.canControl = false
     guard case .connecting(var message) = stage, let cancel = message.secondary, cancel.event == .leave else {
       return (header, Self.stage(stage))
     }
-    var header = header
     header.leave = cancel.title
     message.secondary = nil
     return (header, .connecting(message))

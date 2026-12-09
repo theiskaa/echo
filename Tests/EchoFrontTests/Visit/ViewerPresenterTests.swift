@@ -64,6 +64,12 @@ struct ViewerPresenterTests {
     )
   }
 
+  @Test("on iPad there is no full-screen button")
+  func noFullScreenButtonOnIPad() {
+    #expect(chrome(.connected(watching())).fullScreen == ViewerWords.fullScreen)
+    #expect(chrome(.connected(watching()), here: .iPad).fullScreen == nil)
+  }
+
   @Test("connecting is orange, offers Cancel under its words, and after its patience says it is still connecting")
   func connecting() {
     #expect(chrome(.connecting, shown: false).message == nil)

@@ -2,8 +2,15 @@ import SwiftUI
 
 /// The sizes of a visit's picture and what is drawn on it and in its place.
 public enum ViewerLayout {
-  /// A header control's capsule, as the visit's toolbar had it: 10 inside the title band above and below it.
-  static let control: CGFloat = 32
+  /// A header control's capsule: on the Mac 10 inside the title band above and below it; on iOS's bar the least it
+  /// takes, growing with its words.
+  static let control: CGFloat = Platform.pick(mac: 32, mobile: 36)
+  /// Whether the header's controls stand on glass, as they float on the Mac's card, or on the neutral fill, as on
+  /// iOS's bar, whose ground is the page's own.
+  static let controlsOnGlass = Platform.pick(mac: true, mobile: false)
+  /// How far past a header control's segment or button it takes a touch: on iOS, as far as makes its capsule a
+  /// finger's 44.
+  static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)
   /// The inset of a header button's words inside its capsule, such as Disconnect's.
   static let capsulePadding: CGFloat = 14
   static let ring: CGFloat = 2
@@ -48,7 +55,7 @@ public enum ViewerLayout {
   static let helpWidth: CGFloat = 320
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
-  static let icon: CGFloat = 14
+  static let icon: CGFloat = Platform.pick(mac: 14, mobile: 17)
   static let chipGap: CGFloat = 10
   /// How far Reconnecting's chip and the line under it keep from the picture's sides, and how the line's lines line
   /// up: clear of them and centred under the chip on iOS, where a narrow room may wrap them. On the Mac the line is one
