@@ -22,6 +22,8 @@ final class MobileController {
   @ObservationIgnored private let device: Result<ThisIPad, LinkError>
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
+  // Whether the scene is active, as a look that nobody asked for starts only then.
+  @ObservationIgnored private var isActive = false
 
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///
@@ -82,10 +84,11 @@ final class MobileController {
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
-    visit?.enter(foreground: phase == .active)
+    isActive = phase == .active
+    visit?.enter(foreground: isActive)
     switch phase {
-    case .active where visit?.shown == nil:
-      lookForMacs()
+    case .active:
+      lookForMacs(asked: false)
     case .background:
       visit?.disconnect()
     default:
@@ -104,15 +107,15 @@ final class MobileController {
       chosen = search.directory.listed.first { $0.id == id }
         .map { .mac(choiceID: $0.choiceID) }
     case .main(.lookAgain):
-      lookForMacs()
+      lookForMacs(asked: true)
     case .main(.open(let id)):
       open(id)
     case .main(.viewer(let event)):
-      // No look runs during a visit, so the Macs still read as they did before it.
+      // No look starts by itself during a visit, so the Macs still read as they did before it.
       let wasShown = visit?.shown != nil
       visit?.send(event)
       if wasShown, visit?.shown == nil {
-        lookForMacs()
+        lookForMacs(asked: false)
       }
     case .main:
       break
@@ -205,14 +208,18 @@ final class MobileController {
     }
   }
 
-  // The paired Macs as kept now, then the look, which isn't started again while one is under way.
-  private func lookForMacs() {
+  // The paired Macs as kept now, then the look, which isn't started again while one is under way. One that nobody
+  // asked for starts only if, once the list is read, the scene is still active and no visit has the stage.
+  private func lookForMacs(asked: Bool) {
     guard case .success(let device) = device else {
       return
     }
     // Unstructured: one short read of the paired list before the look, which runs on its own.
     Task {
       search.paired(await device.store.macs)
+      guard asked || isActive && visit?.shown == nil else {
+        return
+      }
       search.look(as: device.identity)
     }
   }

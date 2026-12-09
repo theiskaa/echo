@@ -100,7 +100,7 @@ struct MobileControllerTests {
     #expect(looks.all.isEmpty)
   }
 
-  @Test("a look runs as a visit leaves the stage")
+  @Test("a look runs as the person leaves a visit")
   func looksAsVisitLeaves() async throws {
     let (viewer, host, close) = Link.memoryPair(
       viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
@@ -120,6 +120,7 @@ struct MobileControllerTests {
       Issue.record("no hello came")
       return
     }
+    controller.enter(.active)
     controller.send(.main(.viewer(.toggleStats)))
     for _ in 0..<1_000 {
       await Task.yield()
@@ -128,6 +129,48 @@ struct MobileControllerTests {
     controller.send(.main(.viewer(.leave)))
     #expect(controller.visit?.shown == nil)
     await eventually { looks.all.count == 1 }
+  }
+
+  @Test("no look starts by itself once the scene is no longer active")
+  func noLookOnceSceneLeft() async throws {
+    let looks = Recorder<Int>()
+    let controller = try await controller {
+      looks.record(1)
+      return []
+    }
+    controller.enter(.active)
+    controller.enter(.background)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.enter(.active)
+    controller.send(.main(.viewer(.leave)))
+    controller.enter(.background)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(looks.all.isEmpty)
+  }
+
+  @Test("no look starts by itself once a visit is open")
+  func noLookOnceVisitOpen() async throws {
+    let looks = Recorder<Int>()
+    let controller = try await controller {
+      looks.record(1)
+      return []
+    }
+    controller.enter(.active)
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    controller.send(.main(.viewer(.leave)))
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(looks.all.isEmpty)
   }
 
   @Test("the visit ends when the scene goes to the background")
