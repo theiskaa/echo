@@ -10,6 +10,8 @@ struct FormGroup<Content: View>: View {
   /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
   var action: FormAction?
   @ViewBuilder let content: Content
+  // How much the rows' tiles have grown with text, which the lines between the rows start past.
+  @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.s) {
@@ -24,8 +26,8 @@ struct FormGroup<Content: View>: View {
           ForEach(rows) { row in
             if row.id != rows.first?.id {
               Divider()
-                .padding(.leading, look.separator.leading)
-                .padding(.trailing, look.separator.trailing)
+                .padding(.leading, separator.leading)
+                .padding(.trailing, separator.trailing)
             }
             row
           }
@@ -47,6 +49,10 @@ struct FormGroup<Content: View>: View {
       }
     }
     .multilineTextAlignment(.leading)
+  }
+
+  private var separator: EdgeInsets {
+    look.separator(tile: look.tile * tileScale)
   }
 
   // The title with the words that act at its trailing end, if any. Where text grows and the two don't fit on one line,

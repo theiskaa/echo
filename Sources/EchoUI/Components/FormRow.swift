@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
-/// Its name is words, or a view that takes the row's room, such as a field to type in. At an accessibility size the
-/// control goes under the name where the two don't fit side by side, so neither breaks inside a word.
+/// Its name is words, or a view that takes the row's room, such as a field to type in. Where text grows, the tile
+/// grows with it, less than the words; at an accessibility size the control goes under the name where the two don't
+/// fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
   let symbol: String?
   let detail: String?
@@ -18,6 +19,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   private var detailIsOneLine = false
   @Environment(\.formLook) private var look
   @Environment(\.dynamicTypeSize) private var textSize
+  // How much the tile and its symbol grow with text where text grows.
+  @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   init(
     symbol: String? = nil,
@@ -40,7 +43,12 @@ struct FormRow<Name: View, Trailing: View>: View {
   var body: some View {
     HStack(spacing: FormLook.rowGap) {
       if let symbol {
-        Tile(symbol: symbol, side: look.tile, iconSize: ControlLayout.formTileIcon, shape: look.tileShape)
+        Tile(
+          symbol: symbol,
+          side: look.tile * tileScale,
+          iconSize: ControlLayout.formTileIcon * tileScale,
+          shape: look.tileShape
+        )
       }
       if controlMayGoUnder {
         BesideOrUnderLayout(gap: FormLook.rowGap, spacing: Spacing.s) {

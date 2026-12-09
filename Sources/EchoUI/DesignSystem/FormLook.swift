@@ -14,6 +14,9 @@ enum FormLook {
 
   /// Between a row's tile, its words and its control.
   static let rowGap = Spacing.m
+  /// What a row's tile grows by where text grows: the text style that grows least, so the tile grows beside its words
+  /// without taking their room.
+  static let tileGrowth = Font.TextStyle.largeTitle
 
   /// The group's ground.
   var ground: Color {
@@ -110,8 +113,8 @@ enum FormLook {
     }
   }
 
-  /// Where the lines between rows start and end: under the words, past the tile.
-  var separator: EdgeInsets {
+  /// Where the lines between rows start and end: under the words, past the tile, which is `tile` wide.
+  func separator(tile: CGFloat) -> EdgeInsets {
     EdgeInsets(top: 0, leading: rowInset.leading + tile + Self.rowGap, bottom: 0, trailing: rowInset.trailing)
   }
 
