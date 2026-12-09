@@ -4,8 +4,13 @@ import Testing
 @testable import EchoApp
 
 @MainActor
-struct DropReaderTests {
+final class DropReaderTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+
+  // Each test runs on its own instance: the pasteboard goes with it, even when a check fails partway.
+  isolated deinit {
+    pasteboard.releaseGlobally()
+  }
 
   @Test("files let go are read as the files themselves")
   func files() {

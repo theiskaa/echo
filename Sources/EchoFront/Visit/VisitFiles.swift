@@ -177,7 +177,7 @@ package final class VisitFiles {
   private func receive(
     _ name: String,
     count: Int,
-    _ handOver: @escaping () async -> (files: [URL], folder: URL, missed: Int)?,
+    _ handOver: @escaping () async -> HandedOver?,
     x: UInt16,
     y: UInt16
   ) {

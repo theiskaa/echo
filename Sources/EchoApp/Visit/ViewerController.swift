@@ -18,7 +18,8 @@ final class ViewerController {
   ///
   /// - Parameters:
   ///   - thisMac: This Mac's name, certificate and paired Macs.
-  ///   - preferences: Whether the stats show at first, and whether system shortcuts go to the other Mac.
+  ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show at first, and when each
+  ///     Mac was last opened.
   ///   - pane: The picture and what sits on it, which every visit uses in turn.
   ///   - rule: When a dropped link is tried again.
   ///   - arriving: A folder for one visit's brought files, where they arrive and are kept.

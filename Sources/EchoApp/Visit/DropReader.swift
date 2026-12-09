@@ -21,7 +21,7 @@ enum DropReader {
     guard let first = promises.first else {
       return nil
     }
-    return .promised(name: first.fileNames.first ?? "", count: promises.count) { await receive(promises) }
+    return .promised(name: first.fileNames.first ?? "", count: promises.count) { await handOver(promises) }
   }
 
   private static func files(on pasteboard: NSPasteboard) -> [URL] {
@@ -33,9 +33,8 @@ enum DropReader {
     pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []
   }
 
-  // Receives promised files into a new folder of Echo's own: the files that came, the folder to remove once they are
-  // sent, and how many promised never came; nil when none came.
-  private static func receive(_ promises: [NSFilePromiseReceiver]) async -> (files: [URL], folder: URL, missed: Int)? {
+  // Waits for the app to hand promised files over into a new folder of Echo's own; nil when none came.
+  private static func handOver(_ promises: [NSFilePromiseReceiver]) async -> HandedOver? {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "Echo Promised", directoryHint: .isDirectory)
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -64,7 +63,7 @@ enum DropReader {
       try? FileManager.default.removeItem(at: folder)
       return nil
     }
-    return (files, folder, missed)
+    return HandedOver(files: files, folder: folder, missed: missed)
   }
 
   /// Collects what an app hands over, each file or a failure, until as many came as it promised by then, or the

@@ -2,15 +2,22 @@ import AppKit
 import CoreVideo
 import EchoFront
 import EchoHost
-import EchoLink
 import EchoTestSupport
 import EchoViewer
 import Testing
 
 @testable import EchoApp
+@testable import EchoLink
 
 @MainActor
-struct PicturePaneDrawingTests {
+final class PicturePaneDrawingTests {
+  private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+
+  // Each test runs on its own instance: the pasteboard goes with it, even when a check fails partway.
+  isolated deinit {
+    pasteboard.releaseGlobally()
+  }
+
   // A Metal layer shows what is presented to it through the image queue it keeps as its contents, the same one for
   // every picture; contents set by hand, as clearing them, take the queue's place and nothing presented shows after.
   @Test("a visit's end leaves the layer's image queue in place, so the next visit's pictures reach the screen")
@@ -33,7 +40,7 @@ struct PicturePaneDrawingTests {
   private func draw(on pane: PicturePane) throws {
     let renderer = try #require(PictureRenderer(layer: pane.metalLayer))
     let gate = PictureGate()
-    pane.begin(ViewerInput(clipboard: .live()) { _ in })
+    pane.begin(ViewerInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
     let sink = gate.sink(renderer)
     let picture = try #require(Self.picture())
     let drawn = sink.draw(picture) { _ in }
