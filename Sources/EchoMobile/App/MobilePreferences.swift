@@ -33,8 +33,8 @@ final class MobilePreferences {
     didSet { defaults.set(choice.rawValue, forKey: Key.choice) }
   }
 
-  /// The visit the stage left as the scene went to the background, until the scene is back or a visit is left by the
-  /// person.
+  /// The visit the stage left as the scene went away, kept by the stage alone (``StageController``): until the visit
+  /// carries on or ends, or a scene made again after iOS ended Echo takes it.
   var left: StageLeft? {
     didSet { defaults.set(left?.rawValue, forKey: Key.left) }
   }

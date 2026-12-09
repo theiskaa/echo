@@ -1,0 +1,29 @@
+#if DEBUG
+  import CoreGraphics
+  import Foundation
+
+  /// A debug build launched to draw one of the window's sample states in place of the app, read once from the
+  /// launch's arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names
+  /// the sample, `-width <points>` draws it that wide, as in a narrower window, and `-compact YES` as one column wide.
+  /// A narrower window is approximate: the sample is narrowed inside the device's whole window.
+  struct SampleLaunch {
+    /// The sample's name.
+    let name: String
+    /// How wide it is drawn, in points; nil for the window's width.
+    let width: CGFloat?
+    /// Whether it is drawn one column wide.
+    let compact: Bool
+
+    /// The launch's sample, if it asked for one.
+    static let current: SampleLaunch? = {
+      let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+      guard let name = arguments["sample"] as? String else {
+        return nil
+      }
+      let width = (arguments["width"] as? String)
+        .flatMap(Double.init)
+        .map { CGFloat($0) }
+      return SampleLaunch(name: name, width: width, compact: arguments["compact"] as? String == "YES")
+    }()
+  }
+#endif

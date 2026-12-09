@@ -6,10 +6,11 @@ import Observation
 import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front,
-/// whether the list shows beside the page, the stage's visits, and Settings. The choice is kept in the preferences, so
-/// it opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
-/// soon after iOS ended Echo opens the Mac it left, as ``ReturnRule`` says.
+/// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person
+/// chose, whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and
+/// Settings. The choice is kept in the preferences, so it opens on the last one, and shows nothing chosen until the
+/// paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it left, as
+/// ``SceneRule`` says.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -35,8 +36,9 @@ final class MobileController {
   private var typed = ""
 
   /// The stage's visits, while this iPad's key could be read.
-  @ObservationIgnored private(set) var stage: StageController?
+  let stage: StageController?
   @ObservationIgnored private let device: Result<ThisIPad, LinkError>
+  @ObservationIgnored private let kind: DeviceKind
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
   // Whether the scene is active, as a look that nobody asked for starts only then.
@@ -49,29 +51,53 @@ final class MobileController {
   ///
   /// - Parameters:
   ///   - device: This iPad's key and paired Macs, or why they couldn't be read.
+  ///   - kind: The kind of device it is.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
+  ///   - system: What the stage asks of the system as visits come and go.
+  ///   - clock: What the stage's waits are timed on; the real clock unless a test says otherwise.
   ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   init(
     device: Result<ThisIPad, LinkError>,
+    kind: DeviceKind,
     search: MacSearch,
     preferences: MobilePreferences,
+    system: StageSystem = .inert,
+    clock: any Clock<Duration> = ContinuousClock(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
   ) {
     self.device = device
+    self.kind = kind
     self.search = search
     self.preferences = preferences
     guard case .success(let thisIPad) = device else {
+      stage = nil
       return
     }
-    stage = StageController(device: thisIPad, preferences: preferences, dial: dial) {
-      [weak self, store = thisIPad.store] in
+    // The stage is made before this controller is whole, so what it calls finds the controller once it is.
+    weak var owner: MobileController?
+    stage = StageController(
+      device: thisIPad,
+      kind: kind,
+      preferences: preferences,
+      system: system,
+      clock: clock,
+      dial: dial
+    ) { [store = thisIPad.store] in
+      let owner = owner
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
       // choice follows the visit to its Mac's row.
       Task {
         search.paired(await store.macs)
-        self?.chooseVisited()
+        owner?.chooseVisited()
       }
+    }
+    owner = self
+    // The list of Macs over a visit's picture covers it, so nothing goes to the Mac meanwhile.
+    follow { [weak self] in
+      self?.listCoversPicture ?? false
+    } apply: { [weak self] in
+      self?.visit?.cover($0)
     }
   }
 
@@ -104,12 +130,10 @@ final class MobileController {
     )
   }
 
-  /// The scene's title: the visited Mac's name while a visit is under way; nil, for the app's name, otherwise.
+  /// The scene's title: the visited Mac's name while a visit is under way, as its menu is named; nil, for the app's
+  /// name, otherwise.
   var sceneTitle: String? {
-    guard let shown = visit?.shown, !shown.ended else {
-      return nil
-    }
-    return shown.chrome.name
+    menu.mac?.name
   }
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
@@ -117,13 +141,16 @@ final class MobileController {
     MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown)
   }
 
-  /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back, then a look runs as the scene
-  /// becomes active unless a visit has the stage.
+  /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
+  /// scene goes to the background, and one runs as it becomes active unless a visit has the stage.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
     stage?.enter(phase)
+    if phase == .background {
+      search.stop()
+    }
     if isActive {
       lookForMacs(asked: false)
     }
@@ -305,12 +332,8 @@ final class MobileController {
   // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
   // scale it left at; later, that Mac's page shows, with Open.
   private func openLeft() {
-    guard let left = preferences.left else {
-      return
-    }
-    preferences.left = nil
     let directory = search.directory
-    guard ReturnRule.dials(leftAt: left.at, now: .now),
+    guard let left = stage?.takeLeft(now: .now),
       let mac = directory.listed.first(where: { $0.choiceID == left.choiceID }), let address = mac.address
     else {
       return
@@ -322,6 +345,12 @@ final class MobileController {
     visited = visit?.shown?.choiceID
   }
 
+  // Whether the list of Macs shows over the picture of a visit that has the window.
+  private var listCoversPicture: Bool {
+    let onStage = MobileColumnsChoice.onStage(visit?.shown)
+    return onStage != nil && columns.columns(onStage: onStage) == .both
+  }
+
   // The visit on the stage, while there is one.
   private var visit: Visit? {
     stage?.visit
@@ -329,6 +358,6 @@ final class MobileController {
 
   // What the Macs' pages say beyond their rows.
   private var facts: PageFacts {
-    PageFacts(here: .iPad, directory: search.directory, lastOpened: preferences.lastOpened)
+    PageFacts(here: kind.here, directory: search.directory, lastOpened: preferences.lastOpened)
   }
 }

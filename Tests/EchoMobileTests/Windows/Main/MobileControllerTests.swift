@@ -32,6 +32,7 @@ struct MobileControllerTests {
     }
     return MobileController(
       device: .success(ThisIPad(identity: identity, store: store)),
+      kind: .iPad,
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: preferences,
       dial: dial

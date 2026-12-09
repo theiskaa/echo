@@ -33,15 +33,17 @@ struct MobileCommands: Commands {
     if let mac = menu?.state.mac {
       CommandMenu(mac.name) {
         if !mac.displays.isEmpty {
-          ForEach(Array(mac.displays.enumerated()), id: \.offset) { index, name in
-            Toggle(
-              name,
-              isOn: Binding(
-                get: { index == mac.shownDisplay },
-                set: { _ in menu?.send(.main(.viewer(.showDisplay(index)))) }
-              )
-            )
+          Picker(
+            mac.name,
+            selection: Binding(get: { mac.shownDisplay }, set: { menu?.send(.main(.viewer(.showDisplay($0)))) })
+          ) {
+            ForEach(Array(mac.displays.enumerated()), id: \.offset) { index, name in
+              Text(name)
+                .tag(index)
+            }
           }
+          .pickerStyle(.inline)
+          .labelsHidden()
           Divider()
         }
         Button(mac.leave) { menu?.send(.main(.viewer(.leave))) }

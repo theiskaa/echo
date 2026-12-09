@@ -1,0 +1,22 @@
+#if os(iOS)
+  import SwiftUI
+
+  /// The window's scene, in the window's SwiftUI (``SceneBridgeView``): put behind the window's content, it takes the
+  /// content's room, so it is laid out again whenever the window's room changes.
+  struct SceneBridge: UIViewRepresentable {
+    /// The scene's title; nil for the app's name.
+    let title: String?
+    /// Receives whether the window fills its screen, at first and each time it changes.
+    let fills: (Bool) -> Void
+    /// Receives the scene's phase, at first and each time it changes, before the system goes on.
+    let phase: (ScenePhase) -> Void
+
+    func makeUIView(context: Context) -> SceneBridgeView {
+      SceneBridgeView(title: title, fills: fills, phase: phase)
+    }
+
+    func updateUIView(_ view: SceneBridgeView, context: Context) {
+      view.title = title
+    }
+  }
+#endif

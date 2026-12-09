@@ -7,9 +7,15 @@
   /// device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column
   /// wide. The system's sidebar button shows the list or puts it away. The gear shows Settings and Done takes it
-  /// away. Everything else goes nowhere.
+  /// away. Everything else goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower
+  /// window, approximately: it is narrowed inside the window it is in.
   public struct MobileGallery: View {
     let name: String
+    // How wide it is drawn; nil for the window's width.
+    private let width: CGFloat?
+    // Whether it is drawn one column wide.
+    private let compact: Bool
+    @Environment(\.horizontalSizeClass) private var windowSizeClass
     // The sample as it stands now, or nil when no sample has the name.
     @State private var state: MobileMainState?
     // What the gear shows: the sample's own Settings, or the usual one when the sample has none.
@@ -22,9 +28,14 @@
 
     /// Creates the gallery.
     ///
-    /// - Parameter name: The name of the sample to show.
-    public init(name: String) {
+    /// - Parameters:
+    ///   - name: The name of the sample to show.
+    ///   - width: How wide to draw it, in points; nil for the window's width.
+    ///   - compact: Whether to draw it one column wide.
+    public init(name: String, width: CGFloat? = nil, compact: Bool = false) {
       self.name = name
+      self.width = width
+      self.compact = compact
       let sample = PreviewStates.mobileMains.first { $0.name == name }?.state
       _state = State(initialValue: sample)
       settings = sample?.settings ?? PreviewStates.mobileSettings
@@ -32,6 +43,20 @@
 
     /// The view's content.
     public var body: some View {
+      sample
+        .frame(width: width)
+        .environment(\.horizontalSizeClass, sizeClass)
+    }
+
+    // One column wide when asked; a narrower window has room for two; otherwise the window's own.
+    private var sizeClass: UserInterfaceSizeClass? {
+      if compact {
+        return .compact
+      }
+      return width == nil ? windowSizeClass : .regular
+    }
+
+    @ViewBuilder private var sample: some View {
       if let state {
         MobileMainView(state: state, send: answer) {
           PreviewStates.mobileStandIn

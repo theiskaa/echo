@@ -1,0 +1,90 @@
+import CoreGraphics
+import EchoFront
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StagePaneTests {
+  private let builtIn = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 3456,
+    pixelHeight: 2234,
+    pointWidth: 1728,
+    pointHeight: 1117
+  )
+  private let studio = DisplayInfo(
+    id: 2,
+    name: "",
+    pixelWidth: 1920,
+    pixelHeight: 1200,
+    pointWidth: 1920,
+    pointHeight: 1200
+  )
+
+  @Test("a display of a new shape is told at the size the stage lays out at for it, not the last one's")
+  func newShapeWaitsForLayout() {
+    let (pane, told) = paneTelling()
+    pane.show(scale: .actual)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 3456, height: 2234))
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1920, height: 1200))
+    #expect(
+      told.all == [
+        Viewport(display: 1, width: 3456, height: 2234),
+        Viewport(display: 2, width: 1920, height: 1200),
+      ]
+    )
+  }
+
+  @Test("a visit's first display waits for the stage to lay out at its shape, the last visit's size never told")
+  func firstDisplayWaits() {
+    let (pane, told) = paneTelling()
+    pane.resize(CGSize(width: 2360, height: 1640))
+    pane.end()
+    pane.begin(ViewerInput(clipboard: .unused, send: { _ in }))
+    pane.newSession()
+    pane.show(display: builtIn)
+    #expect(told.all.isEmpty)
+    pane.resize(CGSize(width: 2360, height: 1526))
+    #expect(told.all == [Viewport(display: 1, width: 2360, height: 1526)])
+  }
+
+  @Test("the same shape again, as a reconnect shows it, is told at once at the stage's size")
+  func sameShapeAtOnce() {
+    let (pane, told) = paneTelling()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 2360, height: 1526))
+    pane.newSession()
+    pane.show(display: builtIn)
+    #expect(told.all.count == 2)
+  }
+
+  @Test("away, the stage tells nothing as it is laid out, and back it tells the size it ended at")
+  func awayHoldsTheViewport() {
+    let (pane, told) = paneTelling()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 2360, height: 1526))
+    pane.away(true)
+    #expect(pane.metalLayer.isHidden)
+    pane.resize(CGSize(width: 1640, height: 1060))
+    #expect(told.all.count == 1)
+    pane.away(false)
+    #expect(!pane.metalLayer.isHidden)
+    #expect(told.all.last == Viewport(display: 1, width: 1640, height: 1060))
+  }
+
+  // A pane whose visit has begun, and what it tells.
+  private func paneTelling() -> (StagePane, Recorder<Viewport>) {
+    let pane = StagePane()
+    let told = Recorder<Viewport>()
+    pane.told = { told.record($0) }
+    pane.begin(ViewerInput(clipboard: .unused, send: { _ in }))
+    pane.newSession()
+    return (pane, told)
+  }
+}

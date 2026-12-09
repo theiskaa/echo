@@ -6,23 +6,13 @@ import Foundation
 import Observation
 import SwiftUI
 
-#if os(iOS)
-  import UIKit
-#endif
-
-/// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its name and the
+/// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
 /// person's choices. It only watches, so the visit's clipboard reads and writes nothing and brought files have nowhere
-/// to land. As the scene leaves, the picture stops drawing, then the visit pauses, its link closed politely, and is
-/// kept for a scene made again soon after; as it comes back, ``ReturnRule`` says whether the visit carries on or ends.
-/// While the scene is active the screen stays lit as the visit says.
+/// to land. As the scene moves between phases it does as ``SceneRule`` says: a visit that leaves pauses, its link
+/// closed politely within the time the system gives, and is kept as left, so a scene made again soon after opens it
+/// again. While the scene is active the screen stays lit as the visit says.
 @Observable
 final class StageController {
-  // How long the screen stays lit after the last frame came, on a Mac screen that stays still.
-  private static let quietAfter = Duration.seconds(300)
-  #if os(iOS)
-    private static let closing = "Close the visit's link"
-  #endif
-
   /// Every visit in turn.
   let visit: Visit
   /// Where each visit's picture shows.
@@ -31,29 +21,38 @@ final class StageController {
   // Whether the scene is active, as the screen stays lit only then.
   private var isActive = false
   @ObservationIgnored private let preferences: MobilePreferences
-  // When the visit left, which says on the return whether it carries on.
-  @ObservationIgnored private var returning = ReturnRule()
-  // Leaves once the scene has stayed inactive a minute; cancelled as it comes back.
+  @ObservationIgnored private let system: StageSystem
+  @ObservationIgnored private let clock: any Clock<Duration>
+  // Time since the controller was made, on its clock, which the scene's rule counts by.
+  @ObservationIgnored private let elapsed: () -> Duration
+  @ObservationIgnored private var scene = SceneRule()
+  // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
   @ObservationIgnored private var inactive: Task<Void, Never>?
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
-  #if os(iOS)
-    // The time iOS gives a pause to close its link.
-    @ObservationIgnored private var closingTime = UIBackgroundTaskIdentifier.invalid
-  #endif
+  // Whether a visit was under way when the visit last moved on.
+  @ObservationIgnored private var wasUnderWay = false
+  // A paused visit's link closing in the background, and the time the system gave for it.
+  @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
 
   /// Creates the controller; nothing is opened until the visit connects.
   ///
   /// - Parameters:
   ///   - device: This device's key and paired Macs.
+  ///   - kind: What this device is called and how long its screen stays lit for a still picture.
   ///   - preferences: Its name, when each Mac was last opened from it, and the visit the stage left.
+  ///   - system: What it asks of the system as visits come and go.
+  ///   - clock: What its waits, and its visits', are timed on; the real clock unless a test says otherwise.
   ///   - rule: When a dropped link is tried again.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   init(
     device: ThisIPad,
+    kind: DeviceKind,
     preferences: MobilePreferences,
+    system: StageSystem = .inert,
+    clock: any Clock<Duration> = ContinuousClock(),
     rule: ReconnectRule = ReconnectRule(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     onChange: @escaping () -> Void
@@ -61,14 +60,17 @@ final class StageController {
     let pane = StagePane()
     self.pane = pane
     self.preferences = preferences
+    self.system = system
+    self.clock = clock
+    elapsed = Self.elapsed(on: clock)
     let visit = Visit(
       front: VisitFront(
         identity: device.identity,
         store: device.store,
         facts: { [preferences] in
           VisitFacts(
-            name: MobileWords.iPad,
-            here: .iPad,
+            name: kind.defaultName,
+            here: kind.here,
             looks: preferences.looks,
             showsStats: false,
             keys: "",
@@ -78,31 +80,29 @@ final class StageController {
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: dial,
         rule: rule,
-        awake: .screen(quietAfter: Self.quietAfter),
+        awake: .screen(quietAfter: kind.quietAfter),
         clipboard: { .unused },
         arriving: { .refusing },
         surface: .stage(pane),
         present: {},
         download: {},
         changed: { onChange() }
-      )
+      ),
+      clock: clock
     )
     self.visit = visit
     pane.told = { [weak visit] in visit?.resize($0) }
-    // A scale kept for a visit applies once its picture first draws.
     follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] _ in
-      self?.restoreScale()
+      self?.visitMoved()
     }
-    #if os(iOS)
-      // The screen stays lit only while the scene is active and the visit says so.
-      follow { [weak self] in
-        self.map { $0.isActive && $0.visit.screenAwake } ?? false
-      } apply: {
-        UIApplication.shared.isIdleTimerDisabled = $0
-      }
-    #endif
+    // The screen stays lit only while the scene is active and the visit says so.
+    follow { [weak self] in
+      self.map { $0.isActive && $0.visit.screenAwake } ?? false
+    } apply: {
+      system.keepsScreenLit($0)
+    }
   }
 
   /// Opens the Mac at `address` at `scale` once its picture draws, as a scene made again soon after iOS ended Echo
@@ -118,102 +118,117 @@ final class StageController {
     restoring = visit.shown.map { ($0.serial, scale) }
   }
 
-  /// The scene's phase changed. Inactive, the picture stops drawing, and a minute later the visit leaves as in the
-  /// background; in the background it leaves at once. Back active, it carries on or ends, as ``ReturnRule`` says.
+  /// Takes the visit kept as left by a scene before iOS ended Echo, if it is to be opened again now: one left within
+  /// ``SceneRule/lasting``. It is kept no longer either way.
+  ///
+  /// - Parameter now: Now.
+  /// - Returns: The visit left, to open again; nil when there is none to open.
+  func takeLeft(now: Date) -> StageLeft? {
+    defer { preferences.left = nil }
+    guard let left = preferences.left, SceneRule.dials(leftAt: left.at, now: now) else {
+      return nil
+    }
+    return left
+  }
+
+  /// The scene's phase changed: the stage does as ``SceneRule`` says.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
-    switch phase {
-    case .active:
-      comeBack()
-    case .background:
-      leave()
-    default:
-      stopDrawing()
-    }
+    apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))
   }
 
-  // The picture can't be wholly seen, under Control Center or an alert, or on the way to or back from the background:
-  // it stops drawing, and a visit under way that hasn't left leaves after a minute of it.
-  private func stopDrawing() {
-    visit.showPicture(false)
-    guard inactive == nil, returning.leftAt == nil, visit.shown?.ended == false else {
-      return
-    }
-    // Unstructured: waits out the minute; cancelled as the scene comes back or goes to the background.
-    inactive = Task { [weak self] in
-      guard (try? await Task.sleep(for: ReturnRule.inactiveLimit)) != nil else {
-        return
-      }
-      self?.leave()
-    }
+  /// Whether the person is resizing the window by hand: the stage tells the Mac nothing meanwhile.
+  ///
+  /// - Parameter resizing: Whether they are.
+  func resizing(_ resizing: Bool) {
+    pane.resizing(resizing)
   }
 
-  // Nothing is told the Mac while away, and a visit under way pauses, kept as left in the preferences.
-  private func leave() {
-    inactive?.cancel()
-    inactive = nil
-    visit.showPicture(false)
-    pane.hold(.background)
-    guard returning.leftAt == nil, let shown = visit.shown, !shown.ended else {
-      return
-    }
-    returning.left(at: .now)
-    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: .now)
-    pause()
+  private var visitUnderWay: Bool {
+    visit.shown.map { !$0.ended } ?? false
   }
 
-  // A visit that left carries on or ends; then the picture draws again, and the stage's size is told if it changed.
-  private func comeBack() {
-    inactive?.cancel()
-    inactive = nil
-    visit.showPicture(true)
-    if let step = returning.back(at: .now) {
-      preferences.left = nil
+  private func apply(_ steps: [SceneRule.Step]) {
+    for step in steps {
       switch step {
+      case .stopDrawing:
+        visit.showPicture(false)
+      case .draw:
+        visit.showPicture(true)
+      case .startWait:
+        waitWhileInactive()
+      case .cancelWait:
+        inactive?.cancel()
+        inactive = nil
+      case .away:
+        pane.away(true)
+      case .back:
+        pane.away(false)
+      case .pause:
+        pause()
       case .resume:
+        preferences.left = nil
         visit.resume()
       case .end:
+        preferences.left = nil
         visit.disconnect()
       }
     }
-    pane.release(.background)
   }
 
-  // Pauses the visit within the time iOS gives an app going to the background, ended once its link has closed, or at
-  // once if that time runs out first.
-  private func pause() {
-    #if os(iOS)
-      endClosingTime()
-      closingTime = UIApplication.shared.beginBackgroundTask(withName: Self.closing) { [weak self] in
-        self?.endClosingTime()
-      }
-      let taken = closingTime
-      // Unstructured: the pause lasts as long as the let go and the link's close.
-      Task { [weak self, visit] in
-        await visit.pause()
-        self?.endClosingTime(taken)
-      }
-    #else
-      // Unstructured: the pause lasts as long as the let go and the link's close.
-      Task { [visit] in
-        await visit.pause()
-      }
-    #endif
-  }
-
-  #if os(iOS)
-    // Ends the time taken: the one taken for `taken`'s pause, unless a later pause took its own since, or, with none
-    // named, whichever is held.
-    private func endClosingTime(_ taken: UIBackgroundTaskIdentifier? = nil) {
-      guard closingTime != .invalid, taken == nil || taken == closingTime else {
+  private func waitWhileInactive() {
+    // Unstructured: waits out the minute; a wait cancelled as the scene came back or left does nothing.
+    inactive = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: SceneRule.inactiveLimit)) != nil, !Task.isCancelled, let self else {
         return
       }
-      UIApplication.shared.endBackgroundTask(closingTime)
-      closingTime = .invalid
+      inactive = nil
+      apply(scene.waitEnded(at: elapsed(), visitUnderWay: visitUnderWay))
     }
-  #endif
+  }
+
+  // The visit pauses at once and is kept as left; its link closes within the time the system gives, or at once if
+  // that time runs out first.
+  private func pause() {
+    guard let shown = visit.shown, let drained = visit.pause() else {
+      return
+    }
+    preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: .now)
+    endClosing()
+    let time = system.beginTime { [weak self] in
+      self?.closing?.drained.cancel()
+      self?.endClosing()
+    }
+    closing = (drained, time)
+    // Unstructured: the time is let go once the link has closed.
+    Task { [weak self] in
+      await drained.value
+      self?.endClosing(time)
+    }
+  }
+
+  // Lets go of the time taken: the one taken for `time`'s pause, unless a later pause took its own since, or, with none
+  // named, whichever is held.
+  private func endClosing(_ time: Int? = nil) {
+    guard let closing, time == nil || time == closing.time else {
+      return
+    }
+    self.closing = nil
+    system.endTime(closing.time)
+  }
+
+  // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left, is
+  // no longer kept as left.
+  private func visitMoved() {
+    restoreScale()
+    let underWay = visitUnderWay
+    if wasUnderWay, !underWay {
+      preferences.left = nil
+    }
+    wasUnderWay = underWay
+  }
 
   // The scale kept for the visit shown, once its picture first draws; a visit that is not the one kept for lets it go.
   private func restoreScale() {
@@ -224,5 +239,11 @@ final class StageController {
     if shown.serial == restoring.serial {
       visit.show(scale: restoring.scale)
     }
+  }
+
+  // The time since now on `clock`.
+  private static func elapsed<C: Clock<Duration>>(on clock: C) -> () -> Duration {
+    let start = clock.now
+    return { start.duration(to: clock.now) }
   }
 }

@@ -13,6 +13,13 @@ import Testing
 struct StageControllerTests {
   private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8))))
   private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+  private let studio = PairedMac(
+    name: "Studio",
+    address: "Studio.local",
+    key: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8)))),
+    mayConnectHere: false
+  )
+  private let clock = ManualClock()
 
   @Test("the picture's shape is the display's, kept while reconnecting and gone when the visit ends")
   func shapeFollowsDisplay() async throws {
@@ -20,10 +27,9 @@ struct StageControllerTests {
     defer { close() }
     let (held, letGo) = AsyncStream<Void>.makeStream()
     let dials = Recorder<Int>()
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false)
     // The first dial reaches Studio. The second, as the visit reconnects, waits until the test lets it go, then finds
     // another Mac's key there, which ends the visit.
-    let stage = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in
       dials.record(1)
       guard dials.all.count > 1 else {
         return viewer
@@ -52,20 +58,201 @@ struct StageControllerTests {
     #expect(pane.shape == nil)
   }
 
+  @Test("a scene that goes away and back in one turn carries its visit on, dialling the Mac again")
+  func awayAndBackAtOnce() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let dials = Recorder<Int>()
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
+    }
+    try await open(stage, at: host)
+    stage.enter(.inactive)
+    stage.enter(.background)
+    stage.enter(.inactive)
+    stage.enter(.active)
+    try await letIn(hostAgain)
+    await eventually { dials.all.count == 2 }
+    #expect(stage.visit.shown?.ended == false)
+  }
+
+  @Test("back while the paused link still closes, the visit carries on, and the paused link closes once done")
+  func backWhileClosing() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let dials = Recorder<Int>()
+    let closed = Recorder<Int>()
+    let system = SystemLog()
+    let (stage, _) = try await makeStage(paired: [studio], system: system) { _, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
+    }
+    try await open(stage, at: host) { closed.record(1) }
+    stage.enter(.inactive)
+    stage.enter(.background)
+    #expect(system.log.all == ["begin"])
+    stage.enter(.inactive)
+    stage.enter(.active)
+    try await letIn(hostAgain)
+    await eventually { dials.all.count == 2 }
+    #expect(closed.all.isEmpty)
+    await eventually { clock.sleeping > 0 }
+    clock.advance(by: .seconds(1))
+    await eventually { !closed.all.isEmpty }
+    await eventually { system.log.all == ["begin", "end"] }
+    #expect(stage.visit.shown?.ended == false)
+  }
+
+  @Test("the paused link closes at once when the system's time runs out before it has")
+  func timeRunsOut() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let closed = Recorder<Int>()
+    let system = SystemLog()
+    let (stage, _) = try await makeStage(paired: [studio], system: system) { _, _, _, _, _ throws(LinkError) in link }
+    try await open(stage, at: host) { closed.record(1) }
+    stage.enter(.background)
+    let ranOut = try #require(system.ranOut.all.first)
+    ranOut()
+    #expect(system.log.all == ["begin", "end"])
+    await eventually { !closed.all.isEmpty }
+  }
+
+  @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
+  func keptUntilBack() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    try await open(stage, at: host)
+    stage.enter(.background)
+    #expect(preferences.left?.choiceID == stage.visit.shown?.choiceID)
+    clock.advance(by: .seconds(121))
+    stage.enter(.active)
+    #expect(stage.visit.shown == nil)
+    #expect(preferences.left == nil)
+  }
+
+  @Test("the visit kept as left is forgotten as it carries on, and as the person leaves it")
+  func forgottenAsItGoesOn() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    try await open(stage, at: host)
+    stage.enter(.background)
+    stage.enter(.active)
+    #expect(preferences.left == nil)
+    stage.enter(.background)
+    #expect(preferences.left != nil)
+    stage.visit.disconnect()
+    await eventually { preferences.left == nil }
+  }
+
+  @Test("a minute inactive pauses the visit, and a scene back sooner keeps it as it was")
+  func inactiveForAMinute() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let system = SystemLog()
+    let (stage, preferences) = try await makeStage(paired: [studio], system: system) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in link
+    }
+    try await open(stage, at: host)
+    stage.enter(.inactive)
+    await settle()
+    clock.advance(by: .seconds(59))
+    stage.enter(.active)
+    clock.advance(by: .seconds(1))
+    await settle()
+    #expect(system.log.all.isEmpty)
+    stage.enter(.inactive)
+    await settle()
+    clock.advance(by: .seconds(60))
+    await eventually { preferences.left != nil }
+    #expect(system.log.all == ["begin"])
+  }
+
+  @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
+  func takesLeft() async throws {
+    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let now = Date(timeIntervalSinceReferenceDate: 786_000_000)
+    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-60))
+    #expect(stage.takeLeft(now: now)?.scale == .actual)
+    #expect(preferences.left == nil)
+    preferences.left = StageLeft(choiceID: "studio.local", scale: .actual, at: now.addingTimeInterval(-200))
+    #expect(stage.takeLeft(now: now) == nil)
+    #expect(preferences.left == nil)
+  }
+
+  // Opens Studio on the stage, its scene active, and waits until Studio lets it in.
+  private func open(
+    _ stage: StageController,
+    at host: Link,
+    closed: @escaping @Sendable () -> Void = {}
+  ) async throws {
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await letIn(host, closed: closed)
+    await eventually { stage.visit.shown?.letIn == true }
+  }
+
+  // Lets the viewer in on `host`, then answers its probes until the link closes.
+  private func letIn(_ host: Link, closed: @escaping @Sendable () -> Void = {}) async throws {
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    // Unstructured: answers until the link closes, as the test ends or drops it.
+    Task {
+      while let message = try? await host.control.receive() {
+        if case .clockProbe(let probe) = message {
+          let now = HostTime.now()
+          try? await host.control.send(.clockReply(ClockReply(answering: probe, received: now, replied: now)))
+        }
+      }
+      closed()
+    }
+  }
+
+  // Lets what was started run as far as it goes.
+  private func settle() async {
+    for _ in 0..<100 {
+      await Task.yield()
+    }
+  }
+
+  // A stage paired with `paired`, whose dials find what `dial` gives, timed on the test's clock.
   private func makeStage(
     paired: [PairedMac] = [],
+    system: SystemLog = SystemLog(),
     dial: @escaping ViewerSession.Dial
-  ) async throws -> StageController {
+  ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     for mac in paired {
       try await store.remember(mac)
     }
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-    return StageController(
+    let preferences = try MobilePreferences(#require(UserDefaults(suiteName: UUID().uuidString)))
+    let stage = StageController(
       device: ThisIPad(identity: identity, store: store),
-      preferences: MobilePreferences(defaults),
+      kind: .iPad,
+      preferences: preferences,
+      system: system.system,
+      clock: clock,
       dial: dial
     ) {}
+    return (stage, preferences)
   }
 }

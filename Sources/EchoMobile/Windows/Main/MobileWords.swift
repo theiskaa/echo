@@ -68,14 +68,6 @@ enum MobileWords {
     comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
   )
 
-  /// What VoiceOver calls a Mac's picture: "Studio's screen".
-  ///
-  /// - Parameter name: The Mac's name.
-  /// - Returns: The picture's name.
-  static func screen(of name: String) -> String {
-    String(localized: "\(name)'s screen", comment: "iPad: what VoiceOver calls the Mac's picture, by the Mac's name")
-  }
-
   static func noRouteAway(_ name: String) -> String {
     let name = name.inSentence
     return String(
