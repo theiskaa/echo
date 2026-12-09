@@ -26,7 +26,7 @@ package enum MacPagePresenter {
     let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
     let note =
       facts.unpaired.contains(mac.id)
-      ? MacWords.asksToAllow(row.name, here: facts.here)
+      ? MacWords.asksToAllow(row.name.inSentence, here: facts.here)
       : LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar)
     let route = facts.routes[mac.id].map(Self.route)
     var page = MacPageState(
@@ -36,7 +36,7 @@ package enum MacPagePresenter {
       name: row.name,
       line: nil,
       // While another Mac is open here, opening this one leaves it, as the panel's row says.
-      open: visiting == nil ? MacWords.open(row.name) : row.open,
+      open: visiting == nil ? MacWords.open(row.name.inSentence) : row.open,
       canOpen: row.canOpen,
       isDimmed: row.isDimmed,
       note: note,
@@ -48,7 +48,7 @@ package enum MacPagePresenter {
     if opening == mac.id {
       (page.badge, page.line, page.canOpen) = (ready, route, false)
     } else if visiting == mac.id {
-      (page.badge, page.line, page.open) = (ready, route, MacWords.show(row.name))
+      (page.badge, page.line, page.open) = (ready, route, MacWords.show(row.name.inSentence))
     } else if mac.otherKey {
       (page.badge, page.line, page.open, page.note) = (caution, row.detail, row.open, nil)
     } else if mac.online == false {

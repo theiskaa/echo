@@ -28,7 +28,7 @@ struct MobileSettingsView: View {
               .multilineTextAlignment(.trailing)
             }
           }
-          MacList(list: state.macs, forget: state.forget, look: .page) { forgetting = $0 }
+          MacList(list: state.macs, forget: state.forget, look: .page, addresses: true) { forgetting = $0 }
         }
         .padding(SettingsLayout.columnInset)
       }

@@ -8,6 +8,8 @@ struct MacList: View {
   let forget: String
   /// The look its group is drawn in.
   var look = FormLook.card
+  /// Whether each Mac's line is its address, kept on one line.
+  var addresses = false
   /// Receives the Mac Forget was clicked for, which asks before it is forgotten.
   let ask: (RememberedMac) -> Void
 
@@ -23,6 +25,7 @@ struct MacList: View {
               .buttonStyle(.capsule(look.forget, .small))
           }
         }
+        .detailInOneLine(addresses)
       }
     }
   }

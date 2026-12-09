@@ -23,8 +23,8 @@ enum MobileSettingsPresenter {
         detail: mac.address ?? "",
         symbol: look.shownIcon(own: mac.name)
           .symbol,
-        forgetQuestion: MobileSettingsWords.forgetQuestion(shown),
-        forgetDetail: MobileSettingsWords.forgetDetail(shown),
+        forgetQuestion: MobileSettingsWords.forgetQuestion(shown.inSentence),
+        forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence),
         forgetEvent: .forgetOpened(id)
       )
     }

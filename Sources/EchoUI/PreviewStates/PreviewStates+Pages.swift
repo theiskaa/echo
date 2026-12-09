@@ -59,7 +59,7 @@
       open: "Not Sharing",
       canOpen: false,
       isDimmed: false,
-      note: "Turn on sharing on Work MacBook to open it",
+      note: "Turn on sharing on \("Work MacBook".inSentence) to open it",
       edit: "Edit Name and Icon…"
     )
 

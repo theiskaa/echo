@@ -1,3 +1,4 @@
+import EchoUI
 import Foundation
 
 /// The iPad window's words. A Mac's row and page say what the Mac's window says (``MacWords``).
@@ -72,7 +73,8 @@ enum MobileWords {
   )
 
   static func noRouteAway(_ name: String) -> String {
-    String(
+    let name = name.inSentence
+    return String(
       localized: """
         Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open it \
         once from its network, or add it by its Tailscale name.
@@ -82,7 +84,8 @@ enum MobileWords {
   }
 
   static func seesAs(_ name: String) -> String {
-    String(
+    let name = name.inSentence
+    return String(
       localized: "\(name) will see this iPad as",
       comment: "iPad: over the field for this iPad's name on a Mac's page, until it first pairs; the name is the Mac's"
     )

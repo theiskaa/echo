@@ -36,7 +36,7 @@ package enum MacRowPresenter {
     } else if mac.isOutOfReach {
       row.detail = MacWords.cantReach
     } else if mac.sharing == false {
-      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing(name), .closed)
+      (row.detail, row.hint, row.reach) = (MacWords.notSharing, MacWords.turnOnSharing(name.inSentence), .closed)
     } else if mac.sharing == true {
       (row.detail, row.dot) = (MacWords.sharing, .live)
     }

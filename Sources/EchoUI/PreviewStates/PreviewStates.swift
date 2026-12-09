@@ -88,11 +88,11 @@
       device: "macstudio",
       badge: ViewerBadge(symbol: "link.badge.plus", tone: .ended),
       title: "Studio needs to pair again",
-      body: "This Mac lost its pairing. On Studio, forget MacBook Pro, then try again.",
+      body: "This Mac lost its pairing. On Studio, forget \("MacBook Pro".inSentence), then try again.",
       secondary: ViewerAction(title: "Close", event: .close),
       action: ViewerAction(title: "Try Again", event: .again, isDefault: true),
       help: "On Studio:",
-      helpPath: "Echo Settings › Macs › MacBook Pro › Forget",
+      helpPath: "Echo Settings › Macs › \("MacBook Pro".inSentence) › Forget",
       escape: .close
     )
 
@@ -185,7 +185,7 @@
       badge: ViewerBadge(symbol: "checkmark", tone: .waiting),
       title: "Waiting for Studio",
       body: "Someone at Studio needs to click Allow.",
-      waiting: "Code 471 905 matched"
+      waiting: "Code \("471 905".inSentence) matched"
     )
 
     static let codesDiffer = ViewerMessage(
@@ -412,7 +412,7 @@
         detail: "Not sharing",
         symbol: "laptopcomputer",
         dot: nil,
-        hint: "Turn on sharing on Work MacBook to open it",
+        hint: "Turn on sharing on \("Work MacBook".inSentence) to open it",
         isDimmed: false,
         reach: .closed,
         open: "Open"

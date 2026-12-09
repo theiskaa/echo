@@ -13,6 +13,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   let hint: String?
   let name: Name
   let trailing: Trailing
+  /// Whether the line under the name stays on one line (``detailInOneLine(_:)``).
+  private var detailIsOneLine = false
   @Environment(\.formLook) private var look
 
   init(
@@ -44,6 +46,9 @@ struct FormRow<Name: View, Trailing: View>: View {
           StateLine(detail: detail, dot: dot)
             .font(look.detail)
             .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
+            .lineLimit(detailIsOneLine ? 1 : nil)
+            .minimumScaleFactor(detailIsOneLine ? Typography.oneLineLeastScale : 1)
+            .truncationMode(.middle)
             .fixedSize(horizontal: false, vertical: true)
         }
         if let hint {
@@ -59,6 +64,14 @@ struct FormRow<Name: View, Trailing: View>: View {
     .padding(look.rowInset)
     .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .contain)
+  }
+
+  /// The row with the line under its name on one line, smaller where it doesn't fit, then shortened in its middle: an
+  /// address's line, which has no spaces to break at.
+  func detailInOneLine(_ oneLine: Bool) -> Self {
+    var row = self
+    row.detailIsOneLine = oneLine
+    return row
   }
 }
 

@@ -40,9 +40,10 @@ package enum ViewerPresenter {
     keys: String,
     keysCapped: String
   ) -> ViewerChromeState {
-    let name = macs.name
+    // The name as the sentences below hold it; the header shows it as it is.
+    let name = macs.name.inSentence
     var state = ViewerChromeState(
-      name: name,
+      name: macs.name,
       status: "",
       dot: .resting,
       hasPicture: false,
@@ -152,7 +153,7 @@ package enum ViewerPresenter {
       state.message = ended(
         ending,
         name: name,
-        thisMac: macs.thisMac,
+        thisMac: macs.thisMac.inSentence,
         here: macs.here,
         macs: figures,
         pairAgainFailed: pairAgainFailed,
@@ -477,7 +478,7 @@ package enum ViewerPresenter {
       badge: orange(ViewerFigure.matched),
       title: ViewerWords.waitingTitle(name),
       body: ViewerWords.clickAllowThere(name),
-      waiting: ViewerWords.codeMatched(code.grouped)
+      waiting: ViewerWords.codeMatched(code.grouped.inSentence)
     )
   }
 
