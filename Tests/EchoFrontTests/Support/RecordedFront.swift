@@ -9,7 +9,8 @@ import QuartzCore
 
 /// A front end that keeps, in order, what a visit asks of it: of its picture's surface, and to bring the window
 /// forward, note a Mac opened or read the paired Macs again. The picture's layer and renderer are real; each dial takes
-/// the next of the outcomes given, and a dial past them finds nobody. The person's choices change as a test sets them.
+/// the next of the outcomes given, and a dial past them finds nobody, unless a test dials its own way. The person's
+/// choices change as a test sets them.
 @MainActor
 @Observable
 final class RecordedFront {
@@ -58,6 +59,7 @@ final class RecordedFront {
   private let identity: Identity
   private let store: PairedMacsStore
   @ObservationIgnored private var dials: [Result<Link, LinkError>]
+  @ObservationIgnored private var dialling: ViewerSession.Dial?
   @ObservationIgnored private let layer = CAMetalLayer()
   @ObservationIgnored private var drawn: Drawn?
 
@@ -74,17 +76,29 @@ final class RecordedFront {
     PictureLayer.setUp(layer)
   }
 
+  /// A front end for this device whose dials go as `dial` says.
+  ///
+  /// - Parameters:
+  ///   - identity: This device's certificate.
+  ///   - store: Its paired Macs.
+  ///   - dial: How each dial goes.
+  convenience init(identity: Identity, store: PairedMacsStore, dial: @escaping ViewerSession.Dial) {
+    self.init(identity: identity, store: store, dials: [])
+    dialling = dial
+  }
+
   /// What the visit is given.
   var front: VisitFront {
-    VisitFront(
+    let inTurn: ViewerSession.Dial = { [self] _, name, _, _, _ async throws(LinkError) in
+      let next = await dial(name)
+      return try next.get()
+    }
+    return VisitFront(
       identity: identity,
       store: store,
       facts: { [self] in facts },
       opened: { [self] in record(.opened($0)) },
-      dial: { [self] _, name, _, _, _ async throws(LinkError) in
-        let next = await dial(name)
-        return try next.get()
-      },
+      dial: dialling ?? inTurn,
       rule: ReconnectRule(),
       clipboard: { FakeClipboard().seam },
       arriving: { .refusing },

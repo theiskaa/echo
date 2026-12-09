@@ -182,17 +182,135 @@ struct VisitTests {
     await eventually { visit.shown?.chrome.controlNote.keys == "⌃ ⌥ C" }
   }
 
+  @Test("They Don't Match cancels the dial before it answers no")
+  func codesDifferCancels() async throws {
+    let quiets = Recorder<Int>()
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey, quiet: { quiets.record(1) })
+    defer { close() }
+    let front = try await recordedFront(dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    try await mac.pairByHand()
+    await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
+    visit.send(.codesDiffer)
+    await #expect(throws: LinkError.self) {
+      try await mac.control.receive()
+    }
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(quiets.all.isEmpty)
+    #expect(visit.shown?.ended == true)
+  }
+
+  @Test("a visit left behind is answered no")
+  func leftBehindAnsweredNo() async throws {
+    let (first, _, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, mac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let front = try await recordedFront { address, _, _, _, _ in address == "Studio.local" ? first : second }
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    visit.connect(to: "Work.local", called: "Work", expecting: nil)
+    try await mac.pairByHand()
+    await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
+    async let leftBehind = visit.confirm(1)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(visit.shown?.chrome.message?.action?.event == .codesMatch)
+    visit.send(.codesMatch)
+    #expect(await leftBehind == false)
+    #expect(visit.shown?.chrome.message?.action?.event != .codesMatch)
+  }
+
+  @Test("a visit opened by an address is the paired Mac's whose key let it in, and the paired Macs are read again")
+  func addressBecomesPairedMac() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    #expect(visit.shown?.choiceID == ListedMac.choiceID(key: studioKey))
+    #expect(visit.shown?.chrome.name == "Studio")
+    #expect(visit.shown?.typed == true)
+    #expect(front.calls.contains(.changed))
+  }
+
+  @Test("only an address no paired Mac is known at is asked to be checked when nobody answers")
+  func knownMacNeverMistyped() async throws {
+    let strangers = try await recordedFront(dials: [])
+    let stranger = Visit(front: strangers.front, clock: clock)
+    stranger.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    await eventually { stranger.shown?.ended == true }
+    #expect(stranger.shown?.chrome.message?.body == ViewerWords.typedCantReach)
+    let knowns = try await recordedFront(dials: [])
+    let known = Visit(front: knowns.front, clock: clock)
+    known.connect(to: "100.64.0.7", called: "Studio", expecting: studioKey, typed: true)
+    await eventually { known.shown?.ended == true }
+    #expect(known.shown?.chrome.message?.body != ViewerWords.typedCantReach)
+  }
+
+  @Test("a reconnect expects the key that let this device in")
+  func reconnectExpectsLearnedKey() async throws {
+    let (first, firstMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, secondMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    // Stored at its own address with the route typed, so nothing but the visit pins its key there.
+    var studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]
+    let asked = Recorder<KeyHash?>()
+    let front = try await recordedFront(paired: [studio]) { _, _, _, key, _ in
+      asked.record(key)
+      return asked.all.count == 1 ? first : second
+    }
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    try await letIn(firstMac)
+    await eventually { visit.shown?.letIn == true }
+    closeFirst()
+    guard case .hello = try await secondMac.control.receive() else {
+      Issue.record("no second hello came")
+      return
+    }
+    #expect(asked.all == [nil, studioKey])
+  }
+
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
   private func recordedFront(
     paired: [PairedMac] = [],
     dials: [Result<Link, LinkError>]
   ) async throws -> RecordedFront {
+    let (identity, store) = try await home(paired: paired)
+    return RecordedFront(identity: identity, store: store, dials: dials)
+  }
+
+  // A front end for this Mac, paired with `paired`, whose dials go as `dial` says.
+  private func recordedFront(
+    paired: [PairedMac] = [],
+    dial: @escaping ViewerSession.Dial
+  ) async throws -> RecordedFront {
+    let (identity, store) = try await home(paired: paired)
+    return RecordedFront(identity: identity, store: store, dial: dial)
+  }
+
+  // This Mac's certificate, and its paired Macs.
+  private func home(paired: [PairedMac]) async throws -> (Identity, PairedMacsStore) {
     let identity = Identity.sample("Home")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     for mac in paired {
       try await store.remember(mac)
     }
-    return RecordedFront(identity: identity, store: store, dials: dials)
+    return (identity, store)
   }
 
   // The Mac lets this one in, then answers every clock probe at once, so the link never falls silent.

@@ -22,6 +22,8 @@ package enum ViewerPresenter {
   ///   - pairAgainFailed: Why Pair Again… couldn't forget the Mac at that address, if it couldn't.
   ///   - routed: Whether the other Mac has a route into the tailnet stored, so a dial that found nobody was also tried
   ///     there.
+  ///   - typed: Whether the person typed the name or address, and no paired Mac is known there, so a dial that found
+  ///     nobody asks them to check it.
   ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
   ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
   /// - Returns: What the window draws around and over the picture.
@@ -37,6 +39,7 @@ package enum ViewerPresenter {
     passingNote: String?,
     pairAgainFailed: String?,
     routed: Bool,
+    typed: Bool = false,
     keys: String,
     keysCapped: String
   ) -> ViewerChromeState {
@@ -158,6 +161,7 @@ package enum ViewerPresenter {
         macs: figures,
         pairAgainFailed: pairAgainFailed,
         routed: routed,
+        typed: typed,
         &state
       )
       state.message?.escape = .close
@@ -240,6 +244,7 @@ package enum ViewerPresenter {
     macs: (other: String, here: String),
     pairAgainFailed: String?,
     routed: Bool,
+    typed: Bool,
     _ state: inout ViewerChromeState
   ) -> ViewerMessage {
     switch ending {
@@ -255,7 +260,15 @@ package enum ViewerPresenter {
       )
     case .cantReach(let afterDrop):
       state.status = afterDrop ? ViewerWords.lostState : ViewerWords.cantReachState
-      let never = routed ? ViewerWords.cantReachRoutedBody(name) : ViewerWords.cantReachBody(name)
+      // Where nothing ever answered: at a name typed, the name itself may be wrong.
+      let never =
+        if typed {
+          ViewerWords.typedCantReach
+        } else if routed {
+          ViewerWords.cantReachRoutedBody(name)
+        } else {
+          ViewerWords.cantReachBody(name)
+        }
       return ViewerMessage(
         device: macs.other,
         badge: grey(ViewerFigure.noSignal),

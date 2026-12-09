@@ -142,6 +142,11 @@ package enum ViewerWords {
     )
   }
 
+  static let typedCantReach = String(
+    localized: "Check the name, and that Tailscale is on here and on that Mac.",
+    comment: "Viewer: under Can't reach, for a name or address typed where nothing answered"
+  )
+
   static func tailscaleOffBody(_ name: String) -> String {
     String(
       localized: "Tailscale is off here. If \(name) isn't on this network, turn on Tailscale to reach it.",

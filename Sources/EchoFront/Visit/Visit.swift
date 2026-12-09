@@ -31,8 +31,13 @@ package final class Visit {
     // Which visit it is, so a session's last updates never reach the next one.
     let serial: Int
     let address: String
-    let name: String
-    let key: KeyHash?
+    // The name and key it was opened with, until a Mac lets this device in: a visit opened with no key to expect, as
+    // by an address no look saw a paired Mac answer at, is from then on that paired Mac's, under the name it gives
+    // itself, and a reconnect expects its key.
+    var name: String
+    var key: KeyHash?
+    // Whether the person typed the name or address it was opened by.
+    let typed: Bool
 
     // The Mac, by what stays the same wherever a look finds it.
     var choiceID: String {
@@ -116,7 +121,13 @@ package final class Visit {
 
   /// Opens the Mac at `address`. The visit to it under way, wherever a look found it, comes to the front instead; a
   /// visit to another Mac, or one that ended, gives way, its let go going first: picking another Mac switches to it.
-  package func connect(to address: String, called name: String, expecting key: KeyHash?) {
+  ///
+  /// - Parameters:
+  ///   - address: Its address, as the list of Macs has it.
+  ///   - name: The name it gives itself.
+  ///   - key: The key it was paired with, if it was.
+  ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
+  package func connect(to address: String, called name: String, expecting key: KeyHash?, typed: Bool = false) {
     guard !address.isEmpty else {
       return
     }
@@ -131,7 +142,7 @@ package final class Visit {
       disconnect()
     }
     visits += 1
-    visit = Opened(serial: visits, address: address, name: name, key: key)
+    visit = Opened(serial: visits, address: address, name: name, key: key, typed: typed)
     visiting = address
     // A new visit starts from nothing of the last: watching, fitted and drawing.
     state = VisitState(showsStats: front.facts().showsStats)
@@ -253,6 +264,9 @@ package final class Visit {
   /// Ends the visit, and the main window shows the Mac's page again. The let go goes first, and the session lasts a
   /// moment longer, so a copy made there still arrives.
   package func disconnect() {
+    guard visit != nil else {
+      return
+    }
     // Before the Mac let this one in there is nothing to let go of or copy: the attempt stops before the no, so the
     // link goes now, and the prompt there with it, rather than staying until its time runs out or, on a switch,
     // getting in beside the next visit.
@@ -441,7 +455,7 @@ package final class Visit {
     task = nil
     answer(false)
     visits += 1
-    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: visit.key)
+    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: visit.key, typed: visit.typed)
     end(.codesDiffer)
   }
 
@@ -474,7 +488,7 @@ package final class Visit {
       return
     }
     visits += 1
-    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: nil)
+    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: nil, typed: visit.typed)
     visiting = visit.address
     state.again()
     renewFilesAndInput(for: visits)
@@ -493,7 +507,7 @@ package final class Visit {
 
   // A visit left behind, such as one just switched from, is answered no at once: its question never takes the place of
   // the one the window shows.
-  private func confirm(_ serial: Int) async -> Bool {
+  func confirm(_ serial: Int) async -> Bool {
     guard visit?.serial == serial else {
       return false
     }
@@ -520,7 +534,7 @@ package final class Visit {
     task = Task { [weak self] in
       let ending = await loop.run(
         isCurrent: { self?.visit?.serial == visit.serial },
-        attempt: { await self?.attempt(visit, over: $0) },
+        attempt: { await self?.attempt(visit.serial, over: $0) },
         watched: { self?.state.watched },
         pausing: { wasIn in
           self?.state.retry(from: wasIn)
@@ -528,7 +542,7 @@ package final class Visit {
         }
       )
       let store = self?.front.store
-      guard let ending, let routes = await store?.routes(at: visit.address, key: visit.key), let self,
+      guard let ending, let routes = await store?.routes(at: visit.address, key: self?.visit?.key), let self,
         self.visit?.serial == visit.serial
       else {
         return
@@ -539,8 +553,13 @@ package final class Visit {
   }
 
   // One session, from its link to its end, on the standby the last one handed over if it did; nil when the visit was
-  // cancelled meanwhile.
-  private func attempt(_ visit: Opened, over standby: Link?) async -> SessionEnd? {
+  // cancelled meanwhile. It dials the Mac as the visit knows it by now, so a reconnect expects the key that let this
+  // device in.
+  private func attempt(_ serial: Int, over standby: Link?) async -> SessionEnd? {
+    guard let visit, visit.serial == serial else {
+      standby?.discard()
+      return nil
+    }
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = ViewerSession(
       identity: front.identity,
@@ -579,7 +598,7 @@ package final class Visit {
         guard self.visit?.serial == visit.serial else {
           continue
         }
-        apply(reported, visit)
+        apply(reported)
       case .copied(let text):
         guard state.writesCopy(current: self.visit?.serial == visit.serial, justLeft: leaving == visit.serial) else {
           continue
@@ -619,7 +638,8 @@ package final class Visit {
     }
   }
 
-  private func apply(_ update: ViewerState, _ visit: Opened) {
+  private func apply(_ update: ViewerState) {
+    var learned = false
     switch update {
     case .connecting:
       if case .reconnecting = state.phase {
@@ -629,9 +649,10 @@ package final class Visit {
     case .comparing(let code):
       state.phase = .waiting(code, matched: false)
     case .connected(let watching):
+      learned = learn(watching)
       let wasOnStage = state.onStage
       let (ask, notes) = state.connected(watching)
-      if state.onStage, !wasOnStage {
+      if state.onStage, !wasOnStage, let visit {
         front.opened(visit.choiceID)
       }
       if let ask {
@@ -646,6 +667,20 @@ package final class Visit {
       }
     }
     redraw()
+    if learned {
+      front.changed()
+    }
+  }
+
+  // A visit opened with no key to expect is from here on the paired Mac's whose key let this device in, under the
+  // name that Mac gives itself.
+  private func learn(_ watching: Watching) -> Bool {
+    guard visit?.key == nil, let key = watching.key else {
+      return false
+    }
+    visit?.key = key
+    visit?.name = watching.name
+    return true
   }
 
   private func show(_ ask: DisplayAsk) {
@@ -707,7 +742,8 @@ package final class Visit {
       letIn: state.watched != nil,
       ended: state.isEnded,
       onStage: state.onStage,
-      pulse: pulse
+      pulse: pulse,
+      typed: visit.typed
     )
     if next != shown {
       shown = next
@@ -783,6 +819,7 @@ package final class Visit {
       passingNote: state.passingNote,
       pairAgainFailed: state.pairAgainFailed,
       routed: state.routed,
+      typed: visit?.typed == true && visit?.key == nil,
       keys: facts.keys,
       keysCapped: facts.keysCapped
     )
