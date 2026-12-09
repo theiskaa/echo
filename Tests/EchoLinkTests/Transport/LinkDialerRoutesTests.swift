@@ -106,6 +106,27 @@ struct LinkDialerRoutesTests {
     #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
   }
 
+  @Test("once an address answers with another key, the others are given a second more, not the whole limit")
+  func afterOtherKey() async {
+    let clock = ManualClock()
+    let racing = race(on: clock) { address, limit async throws(LinkError) in
+      guard address == "work.local" else {
+        try? await clock.sleep(for: limit)
+        throw .unreachable(address)
+      }
+      throw .otherKey("work")
+    }
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .milliseconds(250))
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .milliseconds(750))
+    await eventually { clock.sleeping == 0 }
+    // Past the limit, so a race that didn't stop ends anyway and the test never hangs.
+    clock.advance(by: .seconds(4))
+    let outcome = await racing.value
+    #expect(throws: LinkError.otherKey("work")) { try outcome.get() }
+  }
+
   @Test("the race stops at the dial's limit")
   func limit() async {
     let clock = ManualClock()

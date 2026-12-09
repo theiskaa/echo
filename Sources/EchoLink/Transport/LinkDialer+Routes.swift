@@ -3,16 +3,21 @@ extension LinkDialer {
   // delay. It outlasts a handshake on the shared Mac's own network, so at home no second dial starts (two handshakes
   // to a .local name, over a cable's network link: 57 and 32 ms), and a first address gone stale costs this, once.
   static let headStart = Duration.milliseconds(250)
+  // How much longer the other addresses are given once one answered with another key, rather than the rest of the
+  // limit, so "Not the Mac you paired" isn't held back by a route this device can't reach. Long enough for a handshake
+  // over the tailnet. Not measured: a guess.
+  static let afterOtherKey = Duration.seconds(1)
 
   /// Dials each address, the first at once and each next ``headStart`` after the one before, the earlier still
   /// running, and takes the first that connects. The others are cancelled, and what one of them made after that is
   /// handed to `lost`. Each is given the time left of `limit`, so the race keeps the dial's limit. An address that
-  /// answers with another key is that address failing, so a stranger at a stale address can't end the race.
+  /// answers with another key is that address failing, so a stranger at a stale address can't end the race; the
+  /// others are then given ``afterOtherKey`` more.
   ///
   /// - Parameters:
   ///   - addresses: The addresses, in order.
   ///   - limit: How long the whole race tries.
-  ///   - pause: Waits out a head start.
+  ///   - pause: Waits out a head start, or the time given after another key.
   ///   - dial: Dials one address within the time given.
   ///   - lost: Given what a dial made after another won, to close.
   /// - Returns: What the first dial to connect made.
@@ -38,7 +43,12 @@ extension LinkDialer {
       }
       var won: Value?
       var failures: [Int: LinkError] = [:]
-      for await case (let index, let dialled)? in group {
+      for await outcome in group {
+        // A pause cut short, or the time given after another key ran out: whatever still dials stops.
+        guard let (index, dialled) = outcome else {
+          group.cancelAll()
+          continue
+        }
         switch dialled {
         case .success(let value) where won == nil:
           won = value
@@ -48,6 +58,14 @@ extension LinkDialer {
           lost(value)
         case .failure(let error):
           failures[index] = error
+          if failures.count == addresses.count {
+            group.cancelAll()
+          } else if case .otherKey = error {
+            group.addTask {
+              try? await pause(afterOtherKey)
+              return nil
+            }
+          }
         }
       }
       if let won {
