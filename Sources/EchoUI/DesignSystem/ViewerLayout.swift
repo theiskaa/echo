@@ -18,7 +18,7 @@ public enum ViewerLayout {
   static let statsWidth: CGFloat = 196
   static let statsTop: CGFloat = 36
   static let statsTrailing: CGFloat = 12
-  static let messageWidth: CGFloat = 380
+  static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64
   /// The badge on the Mac's corner, and its symbol.
@@ -29,17 +29,24 @@ public enum ViewerLayout {
   /// Where the badge sits: 6 pt past the Mac's right edge, 4 pt up from its bottom.
   static let badgeOffset = CGSize(width: 6, height: -4)
   /// The gaps down a viewer state: the Mac to the title, the title to its line, the line to what follows it.
-  static let deviceGap: CGFloat = 14
+  static let deviceGap: CGFloat = Platform.pick(mac: 14, mobile: 18)
   static let bodyGap: CGFloat = 6
-  static let actionsGap: CGFloat = 20
-  static let actionGap = Spacing.s
+  static let actionsGap: CGFloat = Platform.pick(mac: 20, mobile: 22)
+  static let actionGap = Platform.pick(mac: Spacing.s, mobile: 10)
   static let helpGap = Spacing.l
-  static let waitingGap: CGFloat = 18
-  static let codeGap = Spacing.l
+  static let waitingGap: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  static let codeGap = Platform.pick(mac: Spacing.l, mobile: 22)
   /// Around the code and its label.
-  static let codeBoxPadding = EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22)
+  static let codeBoxPadding = Platform.pick(
+    mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
+    mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
+  )
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
+  /// Whether the help line takes every line its words need. On iOS it does, where it is often two lines long. On the
+  /// Mac it takes what the message's stack offers it, as it always has, which can cut a line that a long name makes
+  /// two lines long.
+  static let helpGrows = Platform.pick(mac: false, mobile: true)
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
   static let icon: CGFloat = 14

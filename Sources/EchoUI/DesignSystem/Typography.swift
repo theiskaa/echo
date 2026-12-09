@@ -44,8 +44,9 @@ enum Typography {
   /// The approval code on the prompt.
   static let promptCode = Font.system(size: promptCodeSize, weight: .semibold)
     .monospacedDigit()
-  /// The viewer's code's size, which its spacing follows.
-  static let viewerCodeSize: CGFloat = 28
+  /// The viewer's code's size, which its spacing follows. Fixed on iOS too, where it doesn't grow with the person's
+  /// text size: larger, it wouldn't fit a message's width.
+  static let viewerCodeSize: CGFloat = Platform.pick(mac: 28, mobile: 52)
   /// The approval code in the viewer.
   static let viewerCode = Font.system(size: viewerCodeSize, weight: .semibold)
     .monospacedDigit()
@@ -60,8 +61,8 @@ enum Typography {
   static let captionLeading: CGFloat = Platform.pick(mac: 2, mobile: 0)
   static let bodyLeading: CGFloat = Platform.pick(mac: 2, mobile: 0)
 
-  /// The spacing of a code's digits, a share of its size.
-  static let codeSpacing: CGFloat = 0.28
+  /// The spacing of a code's digits, a share of its size. On iOS, the share that sets the viewer's digits 6 pt apart.
+  static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / 52)
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
   /// The app's name in About.

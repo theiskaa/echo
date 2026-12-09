@@ -7,6 +7,9 @@ extension Palette {
   static let card = adaptive(light: .white, dark: PlatformColor(hex: 0x1F1F22))
   /// A page's ground: the card on the Mac, and on iOS the window's own ground, which a page stands on with no card.
   static let page = Platform.pick(mac: card, mobile: groundRecessed)
+  /// Under a pairing code in a message: a soft fill on the Mac's card, and on iOS the card's own face, a tile on the
+  /// page's ground.
+  static let codeBox = Platform.pick(mac: fillSoft, mobile: card)
   /// The card's edge.
   static let cardStroke = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.07))
   /// The card while another Mac's picture is on it, in either appearance.

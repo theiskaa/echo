@@ -74,7 +74,7 @@ public enum MainLayout {
   static let pageTitleGap = Spacing.s
   static let openGap: CGFloat = 10
   /// The connecting mark's rings, the mark in them, and their line.
-  static let rings: CGFloat = 84
+  static let rings: CGFloat = Platform.pick(mac: 84, mobile: 96)
   static let ringMark: CGFloat = 52
   static let ringWidth: CGFloat = 2
   static let ringCount = 3

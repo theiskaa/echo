@@ -191,6 +191,14 @@
       return state
     }
 
+    /// Comparing the code as an iPad says it: the label over the digits names this iPad, and They Match is tapped.
+    static var mobileCompare: ViewerMessage {
+      var message = compare
+      message.body = "If Studio shows the same code, tap They Match, then click Allow on Studio."
+      message.codeLabel = "This iPad shows"
+      return message
+    }
+
     /// Pairing with Studio, which has yet to let this iPad in: Cancel in the bar.
     static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
       choosing("studio", saying: "Connecting…", in: mobileVisit(message, bar: headerChecking))
@@ -318,7 +326,7 @@
       PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
       PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
       PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
-      PreviewSample(name: "code", state: mobilePairing(compare)),
+      PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
       PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
       PreviewSample(name: "watching", state: mobileWatching),
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),

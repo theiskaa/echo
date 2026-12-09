@@ -55,6 +55,7 @@ struct ViewerMessageView: View {
       }
       if let help = message.help {
         helpLine(help, path: message.helpPath)
+          .fixedSize(horizontal: false, vertical: ViewerLayout.helpGrows)
           .frame(maxWidth: ViewerLayout.helpWidth)
           .padding(.top, ViewerLayout.helpGap)
       }
@@ -101,7 +102,7 @@ struct ViewerMessageView: View {
         .textSelection(.enabled)
     }
     .padding(ViewerLayout.codeBoxPadding)
-    .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: Radius.group))
+    .background(Palette.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
     .accessibilityElement(children: .combine)
     .padding(.top, ViewerLayout.codeGap)
   }

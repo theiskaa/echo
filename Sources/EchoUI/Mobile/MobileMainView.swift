@@ -100,11 +100,14 @@ public struct MobileMainView<Picture: View>: View {
     case .connecting(let message):
       PageScroll {
         ConnectingPage(message: message) { send(.main(.viewer($0))) }
+          // Clear of the room's sides: in a room as narrow as a phone's its lines would reach them.
+          .padding(.horizontal, Spacing.xl)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .message(let message):
       PageScroll {
         ViewerMessageView(message: message, ground: Palette.page) { send(.main(.viewer($0))) }
+          .padding(.horizontal, Spacing.xl)
       }
     case .picture:
       EmptyView()
