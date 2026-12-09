@@ -343,7 +343,9 @@ final class ViewerController {
     connects += 1
     let opened = connects
     let input = ViewerInput(
+      clipboard: Clipboard(skipsCurrent: false).seam,
       pasting: { [transfers = files.transfers] in await VisitFiles.paste($0, on: transfers) },
+      held: { InputMapping.modifiers(NSEvent.modifierFlags) },
       send: { [weak self, fetches = files.fetches] message in
         guard let self, self.connects == opened else {
           return

@@ -1,4 +1,3 @@
-import AppKit
 import EchoLink
 import EchoViewer
 import EchoWire
@@ -18,10 +17,10 @@ final class ViewerInput {
     case paste(Key)
   }
 
-  private let clipboard: Clipboard
+  private let clipboard: ClipboardSeam
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let send: (InputMessage) -> Void
-  private let held: () -> NSEvent.ModifierFlags
+  private let held: () -> Modifiers
   private var waiting: [Held]?
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
   private var holds = 0
@@ -30,14 +29,14 @@ final class ViewerInput {
   /// Creates the input.
   ///
   /// - Parameters:
-  ///   - clipboard: This Mac's clipboard.
+  ///   - clipboard: This device's clipboard.
   ///   - pasting: Sends copied files or a picture, and returns how the ⌘V's wait for them ended.
-  ///   - held: The modifier flags the person holds now.
+  ///   - held: The modifiers the person holds now; none unless said.
   ///   - send: Sends a message to the shared Mac.
   init(
-    clipboard: Clipboard = Clipboard(skipsCurrent: false),
+    clipboard: ClipboardSeam,
     pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
-    held: @escaping () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags },
+    held: @escaping () -> Modifiers = { [] },
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
@@ -86,7 +85,7 @@ final class ViewerInput {
       guard holds == hold else {
         return
       }
-      let step = await pastes(clipboard.copied(asking: true, files: true), with: key)
+      let step = await pastes(clipboard.copied(true, true), with: key)
       guard holds == hold else {
         return
       }
@@ -118,8 +117,11 @@ final class ViewerInput {
     }
     send(.key(key))
     // Its own key up may have gone before it, with the input after it: this one keeps the V from staying down there,
-    // with the modifiers held now, so the ⌘ let go of meanwhile doesn't make the next click there a ⌘-click.
-    if let up = InputMapping.key(code: key.code, down: false, flags: held()) {
+    // with the modifiers held now, so the ⌘ let go of meanwhile doesn't make the next click there a ⌘-click. Never with
+    // Fn, which only the Fn key carries.
+    var modifiers = held()
+    modifiers.remove(.function)
+    if let up = Key(code: key.code, down: false, modifiers: modifiers) {
       send(.key(up))
     }
     return true
@@ -155,7 +157,7 @@ final class ViewerInput {
 
   /// Control began: text copied here goes ahead, if macOS lets Echo read it without asking.
   func arrive() {
-    if case .text(let text) = clipboard.copied(asking: false) {
+    if case .text(let text) = clipboard.copied(false, false) {
       input(.clipboard(text))
     }
   }
@@ -164,7 +166,7 @@ final class ViewerInput {
   ///
   /// - Parameter text: The text.
   func write(_ text: ClipboardText) {
-    clipboard.write(text)
+    clipboard.writeText(text)
   }
 
   /// Puts files or a picture brought from the shared Mac on this Mac's clipboard; never sent back with a ⌘V.
@@ -172,11 +174,11 @@ final class ViewerInput {
   /// - Parameter files: The files, where they are kept, or the picture's PNG bytes.
   /// - Returns: Whether they went on.
   func write(_ files: ClipboardFiles) -> Bool {
-    clipboard.write(files)
+    clipboard.writeFiles(files)
   }
 
   /// This Mac's clipboard's change count, which tells a copy made here since.
   var count: Int {
-    clipboard.count
+    clipboard.count()
   }
 }

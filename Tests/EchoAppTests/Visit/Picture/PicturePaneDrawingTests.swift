@@ -32,7 +32,7 @@ struct PicturePaneDrawingTests {
   private func draw(on pane: PicturePane) throws {
     let renderer = try #require(PictureRenderer(layer: pane.metalLayer))
     let gate = PictureGate()
-    pane.begin(ViewerInput { _ in })
+    pane.begin(ViewerInput(clipboard: FakeClipboard().seam) { _ in })
     let sink = gate.sink(renderer)
     let picture = try #require(Self.picture())
     let drawn = sink.draw(picture) { _ in }
