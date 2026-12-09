@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// A row's words and its control: side by side where both fit whole on one line, the words at the leading edge and the
-/// control at the trailing one, both centred on the row's height; otherwise the control under the words, at their
-/// leading edge. Words with no control take the row's width. The two stay the same views either way, so a field in
-/// either keeps its focus and its text as the row changes between the two.
+/// control at the trailing one, both centred on the row's height; otherwise the control under the words, what shows of
+/// it starting where they do (``HorizontalAlignment/visibleLeading``). Words with no control take the row's width. The
+/// two stay the same views either way, so a field in either keeps its focus and its text as the row changes between
+/// the two.
 struct BesideOrUnderLayout: Layout {
   /// The least room between the words and the control beside them.
   let gap: CGFloat
@@ -45,11 +46,19 @@ struct BesideOrUnderLayout: Layout {
     let controlWidth = control.sizeThatFits(.unspecified).width
     let room = width.flatMap { $0.isFinite ? $0 : nil } ?? wordsWidth + gap + controlWidth
     guard Self.fitsBeside(words: wordsWidth, control: controlWidth, gap: gap, in: room) else {
-      let wordsSize = words.sizeThatFits(ProposedViewSize(width: room, height: nil))
-      let controlSize = control.sizeThatFits(ProposedViewSize(width: room, height: nil))
+      let proposal = ProposedViewSize(width: room, height: nil)
+      let wordsDimensions = words.dimensions(in: proposal)
+      let controlDimensions = control.dimensions(in: proposal)
+      let indent =
+        wordsDimensions[HorizontalAlignment.visibleLeading] - controlDimensions[HorizontalAlignment.visibleLeading]
       return [
-        CGRect(origin: .zero, size: CGSize(width: room, height: wordsSize.height)),
-        CGRect(origin: CGPoint(x: .zero, y: wordsSize.height + spacing), size: controlSize),
+        CGRect(origin: .zero, size: CGSize(width: room, height: wordsDimensions.height)),
+        CGRect(
+          x: indent,
+          y: wordsDimensions.height + spacing,
+          width: controlDimensions.width,
+          height: controlDimensions.height
+        ),
       ]
     }
     let wordsSize = words.sizeThatFits(ProposedViewSize(width: room - gap - controlWidth, height: nil))

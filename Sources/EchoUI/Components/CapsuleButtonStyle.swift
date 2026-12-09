@@ -90,11 +90,14 @@ struct CapsuleButtonStyle: ButtonStyle {
   @Environment(\.colorScheme) private var colorScheme
 
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
+    // Red words alone show nothing round them until held, so what shows of them starts at the words.
+    let bareAtRest = drawn == .destructive
+    return configuration.label
       .font(size.font(strong: kind == .quietDefault))
       // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
       .lineLimit(ControlLayout.growsWithText ? nil : 1)
       .foregroundStyle(ink)
+      .alignmentGuide(.visibleLeading) { $0[.leading] }
       .padding(.horizontal, padding)
       .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
@@ -119,6 +122,7 @@ struct CapsuleButtonStyle: ButtonStyle {
           )
       }
       .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
+      .alignmentGuide(.visibleLeading) { bareAtRest ? $0[.visibleLeading] : $0[.leading] }
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
       .contentShape(touchShape)
