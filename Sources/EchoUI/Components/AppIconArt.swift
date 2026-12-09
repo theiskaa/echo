@@ -1,20 +1,25 @@
 import SwiftUI
 
-/// The app icon: Echo in ink on a white tile, drawn at any size so the icon file and Settings' About share it.
+/// The app icon: Echo in ink on a white tile, drawn at any size so the icon files and Settings' About share it.
 public struct AppIconArt: View {
   let side: CGFloat
+  let square: Bool
 
   /// Creates the art.
   ///
-  /// - Parameter side: The tile's side in points.
-  public init(side: CGFloat) {
+  /// - Parameters:
+  ///   - side: The tile's side in points.
+  ///   - square: Whether the ground fills the square to its edges with no edge line, for iOS, which cuts the shape
+  ///     itself.
+  public init(side: CGFloat, square: Bool = false) {
     self.side = side
+    self.square = square
   }
 
   /// The tile and the mark.
   public var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
+      RoundedRectangle(cornerRadius: corner, style: .continuous)
         .fill(
           LinearGradient(
             colors: [AppIconLayout.tileTop, AppIconLayout.tileBottom],
@@ -23,9 +28,9 @@ public struct AppIconArt: View {
           )
         )
         .overlay(
-          RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
+          RoundedRectangle(cornerRadius: corner, style: .continuous)
             .strokeBorder(
-              AppIconLayout.tileEdge,
+              edge,
               lineWidth: max(side * AppIconLayout.edgeShare, AppIconLayout.thinnestEdge)
             )
         )
@@ -33,6 +38,14 @@ public struct AppIconArt: View {
         .foregroundStyle(AppIconLayout.ink)
     }
     .frame(width: side, height: side)
+  }
+
+  private var corner: CGFloat {
+    square ? 0 : side * AppIconLayout.cornerShare
+  }
+
+  private var edge: Color {
+    square ? .clear : AppIconLayout.tileEdge
   }
 }
 
