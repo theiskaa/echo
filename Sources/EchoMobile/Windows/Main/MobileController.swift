@@ -7,15 +7,21 @@ import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front,
-/// whether the list shows beside the page, the visit, and Settings. It opens on the choice its scene kept, and shows
-/// nothing chosen until the paired Macs are read.
+/// whether the list shows beside the page, the visit, and Settings. The choice is kept in the preferences, so it opens
+/// on the last one, and shows nothing chosen until the paired Macs are read.
 @Observable
 final class MobileController {
-  // Kept by what stays the same wherever a look finds the Mac.
-  private var chosen: Chosen?
+  // Kept by what stays the same wherever a look finds the Mac, in the preferences.
+  private var chosen: Chosen? {
+    get { preferences.choice.chosen }
+    set { preferences.choice.chosen = newValue }
+  }
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
-  // and again once they go back.
-  private var front: MobileFront
+  // and again once they go back. Kept with the row.
+  private var front: MobileFront {
+    get { preferences.choice.front }
+    set { preferences.choice.front = newValue }
+  }
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   // the window has room for both.
   private var columns = MobileColumnsChoice()
@@ -44,20 +50,16 @@ final class MobileController {
   ///   - device: This iPad's key and paired Macs, or why they couldn't be read.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
-  ///   - choice: The choice the window's scene kept, which a window made again opens on.
   ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   init(
     device: Result<ThisIPad, LinkError>,
     search: MacSearch,
     preferences: MobilePreferences,
-    choice: MobileChoice = MobileChoice(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
   ) {
     self.device = device
     self.search = search
     self.preferences = preferences
-    chosen = choice.chosen
-    front = choice.front
     guard case .success(let thisIPad) = device else {
       return
     }
@@ -69,11 +71,6 @@ final class MobileController {
         self?.chooseVisited()
       }
     }
-  }
-
-  /// The person's choice, for the window's scene to keep.
-  var choice: MobileChoice {
-    MobileChoice(chosen: chosen, front: front)
   }
 
   /// What the window draws.

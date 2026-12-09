@@ -15,7 +15,8 @@ import Testing
 struct MobileControllerTests {
   private func controller(
     paired: [PairedMac] = [],
-    choice: MobileChoice = MobileChoice(),
+    choice: MobileChoice? = nil,
+    defaults: UserDefaults? = nil,
     nearby: @escaping @Sendable () async -> [FoundMac],
     ask: @escaping MacSearch.Ask = { _, _, _ in nil },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
@@ -25,12 +26,14 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let preferences = try MobilePreferences(defaults ?? #require(UserDefaults(suiteName: UUID().uuidString)))
+    if let choice {
+      preferences.choice = choice
+    }
     return MobileController(
       device: .success(ThisIPad(identity: identity, store: store)),
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
-      preferences: MobilePreferences(defaults),
-      choice: choice,
+      preferences: preferences,
       dial: dial
     )
   }
@@ -350,14 +353,25 @@ struct MobileControllerTests {
     }
   }
 
-  @Test("the choice to keep follows the row chosen and the column in front")
+  @Test("the row chosen and the column in front are where a controller made again over the same preferences opens")
+  func choiceOutlivesController() async throws {
+    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let first = try await twoPaired(defaults: defaults)
+    first.send(.main(.select(.mac("Studio.local"))))
+    let next = try await twoPaired(defaults: defaults)
+    #expect(next.state.selected == .mac("Studio.local"))
+    #expect(next.state.front == .page)
+  }
+
+  @Test("the choice kept follows the row chosen and the column in front")
   func choiceToKeepFollows() async throws {
-    let controller = try await twoPaired()
+    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
     let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))
-    #expect(controller.choice == MobileChoice(chosen: studio, front: .page))
+    #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .page))
     controller.send(.goBack)
-    #expect(controller.choice == MobileChoice(chosen: studio, front: .list))
+    #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .list))
   }
 
   @Test("choosing the page for adding a Mac puts it in front")
@@ -424,13 +438,17 @@ struct MobileControllerTests {
   }
 
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
-  private func twoPaired(choice: MobileChoice = MobileChoice()) async throws -> MobileController {
+  private func twoPaired(
+    choice: MobileChoice? = nil,
+    defaults: UserDefaults? = nil
+  ) async throws -> MobileController {
     let controller = try await controller(
       paired: [
         PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
         PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
       ],
       choice: choice,
+      defaults: defaults,
       nearby: { [] }
     )
     controller.enter(.active)

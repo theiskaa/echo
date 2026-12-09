@@ -3,13 +3,14 @@ import EchoUI
 import Foundation
 import Observation
 
-/// What this iPad keeps in its user defaults across launches: the name the Macs see it by, and when each Mac was last
-/// opened from it.
+/// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
+/// opened from it, and the person's choice in the window, which Echo opens on again.
 @Observable
 final class MobilePreferences {
   private enum Key {
     static let name = "name"
     static let lastOpened = "lastOpened"
+    static let choice = "choice"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -24,6 +25,12 @@ final class MobilePreferences {
     didSet { defaults.set(lastOpened.mapValues(\.timeIntervalSinceReferenceDate), forKey: Key.lastOpened) }
   }
 
+  /// The row chosen in the window and which column is in front, kept as they change: iOS may end Echo in the
+  /// background, and it opens on them again.
+  var choice: MobileChoice {
+    didSet { defaults.set(choice.rawValue, forKey: Key.choice) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -32,6 +39,8 @@ final class MobilePreferences {
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
+    let kept = defaults.string(forKey: Key.choice)
+    choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.
