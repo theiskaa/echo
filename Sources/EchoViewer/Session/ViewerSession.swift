@@ -83,6 +83,9 @@ public actor ViewerSession {
   private var inHand: Link?
   // When the Mac let this one in, on the session's clock.
   private var admittedAt: Duration?
+  // The shared Mac's routes, as kept with it when it let this one in and as it told since, where a standby is dialled
+  // too without waiting on the Keychain.
+  private var routes: [TailnetRoute] = []
 
   /// Creates a session, not yet connected.
   ///
@@ -183,8 +186,9 @@ public actor ViewerSession {
       link = standby
     } else {
       let pinned = if let key { key } else { await store.key(at: address) }
+      let routes = if let pinned { await store.mac(with: pinned)?.routes ?? [] } else { [TailnetRoute]() }
       do throws(LinkError) {
-        link = try await reach(address, called: macName, expecting: pinned, within: LinkDialer.limit)
+        link = try await reach(address, called: macName, expecting: pinned, routes: routes, within: LinkDialer.limit)
       } catch {
         return .ended(error, inFor: nil)
       }
@@ -226,7 +230,8 @@ public actor ViewerSession {
   ) async throws(LinkError) -> Link? {
     // A key paired either way was checked by the person with a code, so a Mac that says it is paired with this one is
     // taken at its word only for a key this one knows, whichever Mac opened which.
-    let known = await store.mac(with: link.peer) != nil
+    let stored = await store.mac(with: link.peer)
+    let known = stored != nil
     let report = report
     let clock = clock
     let hostName = try await Admission.enter(
@@ -240,26 +245,30 @@ public actor ViewerSession {
         return await confirm(code)
       }
     )
-    try await store.remember(PairedMac(name: hostName, address: address, key: link.peer, mayConnectHere: false))
+    // A Mac opened at one of its routes, as away from its network, is still remembered where it was, so its own
+    // network's name isn't lost.
+    let kept = stored.flatMap { mac in mac.routes.contains { $0.matches(address) } ? mac.address : nil } ?? address
+    try await store.remember(PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false))
+    routes = stored?.routes ?? []
     Log.viewing.notice("Connected")
     if afterHandover {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
     return try await run(link, name: hostName) { limit async throws(LinkError) in
-      try await self.reach(address, called: macName, expecting: link.peer, within: limit)
+      try await self.reach(address, called: macName, expecting: link.peer, routes: self.routes, within: limit)
     }
   }
 
-  // Dials the Mac at `address`. A paired Mac with a route is raced there too, a head start later, so one that left
-  // this network is still reached; a dial with no key is never raced, as the first to answer would be the one paired.
+  // Dials the Mac at `address`, and at its route a head start later, so one that left this network is still reached. A
+  // dial with no key is given no routes and never raced, as the first to answer would be the one paired.
   private func reach(
     _ address: String,
     called macName: String,
     expecting key: KeyHash?,
+    routes: [TailnetRoute],
     within limit: Duration
   ) async throws(LinkError) -> Link {
-    let routes = if let key { await store.mac(with: key)?.routes ?? [] } else { [TailnetRoute]() }
     let addresses = ReachOrder.addresses(asked: address, routes: routes)
     let dial = dial
     let identity = identity
@@ -594,6 +603,7 @@ public actor ViewerSession {
           dragged(drag, fetching)
         }
       case .routes(let routes):
+        self.routes = routes.list
         heardRoutes.yield(routes)
         continue
       // The pointer's shape and the focus serve what no viewer here draws or asks for yet.

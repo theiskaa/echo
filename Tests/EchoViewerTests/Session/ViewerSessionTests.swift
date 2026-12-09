@@ -207,6 +207,25 @@ struct ViewerSessionTests {
     #expect(connected)
   }
 
+  @Test("a Mac opened at its route stays remembered at the address it was paired at")
+  func rememberedWhereItWas() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    try await store.keepRoutes([try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))], for: hostKey)
+    let session = try makeSession(store: store, dial: { _, _, _, _, _ in viewer }, report: { _ in })
+    async let connect = session.connect(to: "100.101.102.103", called: "work", expecting: hostKey) { _ in true }
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello")
+      return
+    }
+    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    _ = try await host.control.receive()
+    close()
+    _ = await connect
+    #expect(await store.mac(with: hostKey)?.address == "work.local")
+  }
+
   @Test("a Mac paired at this address is dialled for its key even when none is given, as on a reconnect after pairing")
   func pinnedAfterPairing() async throws {
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
