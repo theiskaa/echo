@@ -1,10 +1,10 @@
 extension MobileMainState {
-  /// Whether the picture is in sight, so it has the whole window: the stage has it and, in a window one column wide,
-  /// its page is the one in front. With the list in front there, the list has its status bar.
+  /// Whether the visit is in sight with the whole window: its picture has the window and, in a window one column
+  /// wide, its page is the one in front. With the list in front there, the list has its status bar.
   ///
   /// - Parameter oneColumn: Whether the window is one column wide.
-  /// - Returns: Whether the picture is in sight.
-  func pictureInSight(oneColumn: Bool) -> Bool {
-    stage == .picture && (!oneColumn || front == .page)
+  /// - Returns: Whether the visit is in sight.
+  func visitInSight(oneColumn: Bool) -> Bool {
+    isOnStage && (!oneColumn || front == .page)
   }
 }

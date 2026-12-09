@@ -159,9 +159,10 @@ final class MobileController {
   }
 
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with whether a
-  // picture shows now. What the system only says back is not written again, so the window isn't drawn for it.
+  // visit's picture has the window now. What the system only says back is not written again, so the window isn't
+  // drawn for it.
   private func keep(_ made: MobileColumns) {
-    let choice = MobileColumnsChoice(made: made, overPicture: state.stage == .picture)
+    let choice = MobileColumnsChoice(made: made, onStage: state.isOnStage)
     guard choice != columns else {
       return
     }

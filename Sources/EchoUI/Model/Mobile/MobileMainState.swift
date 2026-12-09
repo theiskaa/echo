@@ -22,10 +22,13 @@ public struct MobileMainState: Equatable, Sendable {
   public var bar: HeaderState?
   /// A visit's picture, its shape and what is over it; nil while no visit is under way.
   public var picture: MobilePictureState?
+  /// Whether a visit's picture has the window: from its first picture until the visit ends or starts again, also
+  /// while a lock or a reconnect stands in its place, as the Mac's card keeps it.
+  public var isOnStage: Bool
   /// Which is in front while the window is one column wide: the list of Macs, or the page beside it.
   public var front: MobileFront
-  /// Whether the list of Macs shows while the window has room for both: the page alone while a visit's picture shows,
-  /// so the picture has the whole window, until the person brings the list back over it.
+  /// Whether the list of Macs shows while the window has room for both: the page alone while a visit's picture has the
+  /// window, until the person brings the list back over it.
   public var columns: MobileColumns
   /// Settings, while open.
   public var settings: MobileSettingsState?
@@ -42,6 +45,7 @@ public struct MobileMainState: Equatable, Sendable {
     stage: MobileStageState,
     bar: HeaderState?,
     picture: MobilePictureState?,
+    isOnStage: Bool,
     front: MobileFront,
     columns: MobileColumns,
     settings: MobileSettingsState?
@@ -56,6 +60,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.stage = stage
     self.bar = bar
     self.picture = picture
+    self.isOnStage = isOnStage
     self.front = front
     self.columns = columns
     self.settings = settings

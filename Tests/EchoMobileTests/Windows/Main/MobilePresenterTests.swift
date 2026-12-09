@@ -60,8 +60,14 @@ struct MobilePresenterTests {
     )
   }
 
-  // A visit to Studio in `phase`, as the window shows it once connecting has shown.
-  private func visit(_ phase: ViewerPhase, typed: Bool = false, reconnectingShown: Bool = false) -> VisitShown {
+  // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
+  // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
+  private func visit(
+    _ phase: ViewerPhase,
+    onStage: Bool? = nil,
+    typed: Bool = false,
+    reconnectingShown: Bool = false
+  ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
       case .connecting, .waiting: (false, false)
@@ -90,7 +96,7 @@ struct MobilePresenterTests {
       chrome: chrome,
       letIn: letIn,
       ended: ended,
-      onStage: false,
+      onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
       typed: typed
     )
@@ -350,6 +356,21 @@ struct MobilePresenterTests {
     #expect(state([studio], chosen: chosen, visit: visit(.reconnecting(watching))).columns == .page)
     #expect(state([studio], chosen: chosen, visit: visit(.ended(.stopped))).columns == .both)
     #expect(state([studio], chosen: chosen).columns == .both)
+  }
+
+  @Test("a message in the picture's place keeps the list away while the visit goes on")
+  func messageInPicturesPlaceKeepsListAway() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    var locked = watching
+    locked.locked = true
+    var stopped = watching
+    stopped.pictureProblem = .pictureFailed
+    for phase in [ViewerPhase.connected(locked), .connected(stopped)] {
+      let shown = state([studio], chosen: chosen, visit: visit(phase, onStage: true))
+      #expect(shown.stage != .picture)
+      #expect(shown.columns == .page)
+      #expect(shown.isOnStage)
+    }
   }
 
   @Test("the picture's overlay holds no note about control")

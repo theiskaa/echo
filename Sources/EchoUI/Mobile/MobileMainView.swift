@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
-/// picture comes and doesn't change as the bar shows.
+/// picture comes and doesn't change as the bar shows. While a visit is in sight with the whole window, the home
+/// indicator is asked to dim and, in a window that fills its screen, the status bar hides.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -76,9 +77,9 @@ public struct MobileMainView<Picture: View>: View {
       }
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays.
-    .persistentSystemOverlays(state.pictureInSight(oneColumn: oneColumn) ? .hidden : .automatic)
+    .persistentSystemOverlays(state.visitInSight(oneColumn: oneColumn) ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(state.pictureInSight(oneColumn: oneColumn) && fillsScreen)
+      .statusBarHidden(state.visitInSight(oneColumn: oneColumn) && fillsScreen)
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {

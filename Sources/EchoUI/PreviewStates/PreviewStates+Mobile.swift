@@ -88,6 +88,7 @@
       stage: .mac(mobilePage, naming: nil, away: nil),
       bar: nil,
       picture: nil,
+      isOnStage: false,
       front: .page,
       columns: .both,
       settings: nil
@@ -247,6 +248,18 @@
       return mobileVisit(message, bar: bar)
     }
 
+    /// Studio's visit after its first picture, with `message` in the picture's place: the visit keeps the whole window.
+    static func mobileMidVisit(
+      _ message: ViewerMessage,
+      _ status: String,
+      dot: ViewerDot = .resting
+    ) -> MobileMainState {
+      var state = mobileLetIn(message, status, dot: dot)
+      state.isOnStage = true
+      state.columns = .page
+      return state
+    }
+
     /// Studio's Echo is newer: iOS has nowhere to download the Mac's update from, so only Close is offered.
     static var mobileNewer: MobileMainState {
       var message = newer
@@ -291,6 +304,7 @@
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       var state = mobileHome
       state.stage = .picture
+      state.isOnStage = true
       state.columns = .page
       state.bar = HeaderState(
         name: picture.chrome.name,
@@ -361,11 +375,14 @@
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
       PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
       PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
-      PreviewSample(name: "locked", state: mobileLetIn(locked, "Locked", dot: .waiting)),
-      PreviewSample(name: "recording-off", state: mobileLetIn(screenRecordingOff, "Waiting for Studio", dot: .waiting)),
-      PreviewSample(name: "reopening", state: mobileLetIn(reopening, "Reconnecting", dot: .waiting)),
-      PreviewSample(name: "picture-stopped", state: mobileLetIn(pictureStopped, "No picture")),
-      PreviewSample(name: "cant-decode", state: mobileLetIn(cantDecode, "No picture")),
+      PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
+      PreviewSample(
+        name: "recording-off",
+        state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)
+      ),
+      PreviewSample(name: "reopening", state: mobileMidVisit(reopening, "Reconnecting", dot: .waiting)),
+      PreviewSample(name: "picture-stopped", state: mobileMidVisit(pictureStopped, "No picture")),
+      PreviewSample(name: "cant-decode", state: mobileMidVisit(cantDecode, "No picture")),
       PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
       PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
       PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),

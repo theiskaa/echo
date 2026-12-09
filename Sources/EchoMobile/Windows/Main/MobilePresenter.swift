@@ -10,7 +10,8 @@ import Foundation
 /// turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says they
 /// are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for adding a
 /// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has
-/// the whole window while it shows: the list of Macs is away until the person brings it back.
+/// the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
+/// place: the list of Macs is away until the person brings it back.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -59,7 +60,8 @@ enum MobilePresenter {
     // A visit whose picture has the stage keeps its Mac chosen until it is left; with no Mac to choose, the page for
     // adding one shows, chosen in the sidebar. It is chosen too while the choice is the Mac of a visit no look lists,
     // as once Pair Again forgot the key its row was listed by: that visit shows there, not on the first Mac's page.
-    let onStage = visit?.onStage == true ? visitRow.map(SidebarItem.mac) : nil
+    let isOnStage = visit?.onStage == true
+    let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
     let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
     let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
     let selected = onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs)) ?? .add
@@ -107,8 +109,9 @@ enum MobilePresenter {
       stage: stage,
       bar: bar,
       picture: visit.map { picture($0.chrome, shape: shape) },
+      isOnStage: isOnStage,
       front: front,
-      columns: columns.columns(showsPicture: stage == .picture),
+      columns: columns.columns(onStage: isOnStage),
       settings: settings
     )
   }
