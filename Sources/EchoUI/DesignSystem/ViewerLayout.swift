@@ -47,11 +47,14 @@ public enum ViewerLayout {
   static let paused = 0.45
   static let icon: CGFloat = 14
   static let chipGap: CGFloat = 10
-  /// How far the line under Reconnecting keeps from the picture's sides, and how its lines line up: clear of them and
-  /// centred under the chip on iOS, where a narrow room may wrap it. On the Mac it is one line, centred under the chip
-  /// as it stands, with the picture's whole width for its room.
-  static let pausedLineInset = Platform.pick(mac: 0, mobile: Spacing.xl)
+  /// How far Reconnecting's chip and the line under it keep from the picture's sides, and how the line's lines line
+  /// up: clear of them and centred under the chip on iOS, where a narrow room may wrap them. On the Mac the line is one
+  /// line, centred under the chip as it stands, with the picture's whole width for its room.
+  static let pausedInset = Platform.pick(mac: 0, mobile: Spacing.xl)
   static let pausedLineAlignment = Platform.pick(mac: TextAlignment.leading, mobile: .center)
+  /// The largest text size Reconnecting's chip and line take where the picture has no room for the person's: on iOS,
+  /// one at which the whole line fits under the chip on a phone's picture. The Mac's text has one size.
+  static let pausedLargestText = Platform.pick(mac: DynamicTypeSize.accessibility5, mobile: .accessibility1)
   static let pausedText = 0.85
   static let statsLabel = 0.6
   static let statsRow: CGFloat = 18

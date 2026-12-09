@@ -36,21 +36,12 @@ public struct ViewerOverlay: View {
           .transition(.opacity)
       }
       if let reconnecting = state.reconnecting {
-        VStack(spacing: ViewerLayout.chipGap) {
-          OverlayChip {
-            ProgressView()
-              .controlSize(.small)
-            Text(reconnecting)
-          }
-          // Where a narrow room may wrap it, centred and clear of the picture's sides, so it reads under the chip.
-          if let detail = state.reconnectingDetail {
-            Text(detail)
-              .font(Typography.small)
-              .foregroundStyle(Palette.pausedText)
-              .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
-              .padding(.horizontal, ViewerLayout.pausedLineInset)
-              .contentTransition(.opacity)
-          }
+        // In the person's text size where the picture has room for it, and where it hasn't, as a phone's picture may
+        // not, no larger than the size that fits there.
+        ViewThatFits(in: .vertical) {
+          paused(reconnecting)
+          paused(reconnecting)
+            .dynamicTypeSize(...ViewerLayout.pausedLargestText)
         }
         .transition(.opacity)
       }
@@ -111,6 +102,26 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
+  }
+
+  // Reconnecting's chip, and the line under it once there is one.
+  private func paused(_ reconnecting: String) -> some View {
+    VStack(spacing: ViewerLayout.chipGap) {
+      OverlayChip {
+        ProgressView()
+          .controlSize(.small)
+        Text(reconnecting)
+      }
+      // Where a narrow room may wrap it, centred, so it reads under the chip.
+      if let detail = state.reconnectingDetail {
+        Text(detail)
+          .font(Typography.small)
+          .foregroundStyle(Palette.pausedText)
+          .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
+          .contentTransition(.opacity)
+      }
+    }
+    .padding(.horizontal, ViewerLayout.pausedInset)
   }
 }
 
