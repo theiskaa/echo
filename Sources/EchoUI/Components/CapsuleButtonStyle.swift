@@ -98,16 +98,16 @@ struct CapsuleButtonStyle: ButtonStyle {
       .padding(.horizontal, padding)
       .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
-        Capsule()
+        shape
           .fill(fill(pressed: configuration.isPressed))
           // A pressed primary darkens its fill only, as a native prominent button does; its label stays white.
           .brightness(configuration.isPressed && drawn == .primary ? ControlLayout.pressedDarken : 0)
           .overlay {
             if drawn == .plain {
-              Capsule()
+              shape
                 .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
               if configuration.isPressed {
-                Capsule()
+                shape
                   .fill(Palette.fillPressed)
               }
             }
@@ -124,8 +124,14 @@ struct CapsuleButtonStyle: ButtonStyle {
       .contentShape(touchShape)
       // The keyboard's focus ring follows the capsule, not the frame around it.
       #if os(macOS)
-        .contentShape(.focusEffect, Capsule())
+        .contentShape(.focusEffect, shape)
       #endif
+  }
+
+  // A capsule, or a circle, at one line. Where its words wrap it keeps the corners of one line, so they stay clear of
+  // its round ends rather than it rounding into a ball.
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: size.height / 2)
   }
 
   // The kind it is drawn as: its own, or while it is off, the kind for that where there is one.
@@ -187,7 +193,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
   // What takes a click or a touch: the capsule, and the room past its edge where it has any.
   private var touchShape: some Shape {
-    Capsule()
+    shape
       .inset(by: -size.touchRoom)
   }
 }

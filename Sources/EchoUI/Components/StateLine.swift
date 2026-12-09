@@ -7,11 +7,14 @@ struct StateLine: View {
   let dot: Color?
   /// How the dot comes and goes as the state changes.
   var dotTransition = AnyTransition(.opacity)
+  // The dot and the gap after it, which grow with the words where text grows.
+  @ScaledMetric(relativeTo: .footnote) private var dotSide = ControlLayout.dot
+  @ScaledMetric(relativeTo: .footnote) private var dotGap = ControlLayout.dotGap
 
   var body: some View {
-    HStack(spacing: ControlLayout.dotGap) {
+    HStack(spacing: dotGap) {
       if let dot {
-        StateDot(color: dot)
+        StateDot(color: dot, side: dotSide)
           .transition(dotTransition)
       }
       Text(detail)

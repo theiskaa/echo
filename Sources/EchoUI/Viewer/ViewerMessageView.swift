@@ -33,22 +33,37 @@ struct ViewerMessageView: View {
         codeBox(code)
       }
       if let waiting = message.waiting {
-        HStack(spacing: Spacing.s) {
-          ProgressView()
-            .controlSize(.small)
-          Text(waiting)
+        fitted {
+          HStack(spacing: Spacing.s) {
+            wait(waiting)
+          }
+        } column: {
+          VStack(spacing: Spacing.s) {
+            wait(waiting)
+          }
         }
         .font(Typography.small)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
         .padding(.top, ViewerLayout.waitingGap)
       } else if message.secondary != nil || message.action != nil {
-        HStack(spacing: ViewerLayout.actionGap) {
-          if let secondary = message.secondary {
-            button(secondary)
+        fitted {
+          HStack(spacing: ViewerLayout.actionGap) {
+            if let secondary = message.secondary {
+              button(secondary)
+            }
+            if let action = message.action {
+              button(action)
+            }
           }
-          if let action = message.action {
-            button(action)
+        } column: {
+          VStack(spacing: ViewerLayout.actionGap) {
+            if let action = message.action {
+              button(action, fills: true)
+            }
+            if let secondary = message.secondary {
+              button(secondary, fills: true)
+            }
           }
         }
         .padding(.top, ViewerLayout.actionsGap)
@@ -109,10 +124,32 @@ struct ViewerMessageView: View {
     .padding(.top, ViewerLayout.codeGap)
   }
 
-  private func button(_ action: ViewerAction) -> some View {
+  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: the
+  // buttons as wide as the message, the default first, and a wait's words under its spinner, so a word never breaks.
+  @ViewBuilder private func fitted(
+    @ViewBuilder _ line: () -> some View,
+    @ViewBuilder column: () -> some View
+  ) -> some View {
+    if ControlLayout.growsWithText {
+      ViewThatFits(in: .horizontal) {
+        line()
+        column()
+      }
+    } else {
+      line()
+    }
+  }
+
+  @ViewBuilder private func wait(_ words: String) -> some View {
+    ProgressView()
+      .controlSize(.small)
+    Text(words)
+  }
+
+  private func button(_ action: ViewerAction, fills: Bool = false) -> some View {
     // The whole capsule takes the click and darkens while pressed.
     Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large))
+      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large, fills: fills))
       .keyboardShortcut(action.isDefault ? .defaultAction : nil)
   }
 
