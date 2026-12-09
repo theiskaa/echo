@@ -46,7 +46,7 @@ enum MobileWords {
     comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
   )
   static let typedHint = String(
-    localized: "Type its Tailscale name, such as \("studio.example.ts.net".breakingAtDots), or its address.",
+    localized: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
     comment: "Add a Mac: under the field for a Mac's Tailscale name or address and its Pair"
   )
   static let typedPlaceholder = String(

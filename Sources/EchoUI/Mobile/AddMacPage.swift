@@ -10,6 +10,7 @@ struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     VStack(spacing: MobileLayout.sectionGap) {
@@ -55,8 +56,14 @@ struct AddMacPage: View {
     page.lookAgain.map { FormAction(title: $0) { send(.main(.lookAgain)) } }
   }
 
+  // The words under the Tailscale field. At an accessibility size the example address in them is longer than a line
+  // and would break inside a part, so there it breaks after one of its dots; at other sizes a line holds it whole.
+  private var typedHint: String {
+    textSize.isAccessibilitySize ? page.typedHint.breakingAtDots : page.typedHint
+  }
+
   private var tailscale: some View {
-    FormGroup(title: page.tailscale, footnote: page.typedHint, look: look) {
+    FormGroup(title: page.tailscale, footnote: typedHint, look: look) {
       FormRow(symbol: "globe") {
         TextField(
           page.typedHint,
