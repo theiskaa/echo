@@ -92,7 +92,7 @@ struct MobileControllerTests {
       },
       dial: { _, _, _, _, _ in viewer }
     )
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     guard case .hello = try await host.control.receive() else {
       Issue.record("no hello came")
       return
@@ -120,7 +120,7 @@ struct MobileControllerTests {
       },
       dial: { _, _, _, _, _ in viewer }
     )
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     guard case .hello = try await host.control.receive() else {
       Issue.record("no hello came")
       return
@@ -132,7 +132,7 @@ struct MobileControllerTests {
     }
     #expect(looks.all.isEmpty)
     controller.send(.main(.viewer(.leave)))
-    #expect(controller.visit?.shown == nil)
+    #expect(controller.stage?.visit.shown == nil)
     await eventually { looks.all.count == 1 }
   }
 
@@ -148,7 +148,7 @@ struct MobileControllerTests {
     for _ in 0..<1_000 {
       await Task.yield()
     }
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     controller.enter(.active)
     controller.send(.main(.viewer(.leave)))
     controller.enter(.background)
@@ -166,27 +166,37 @@ struct MobileControllerTests {
       return []
     }
     controller.enter(.active)
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     for _ in 0..<1_000 {
       await Task.yield()
     }
     controller.send(.main(.viewer(.leave)))
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     for _ in 0..<1_000 {
       await Task.yield()
     }
     #expect(looks.all.isEmpty)
   }
 
-  @Test("the visit ends when the scene goes to the background")
-  func backgroundEndsVisit() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+  @Test("a visit closes its link as the scene goes to the background, and carries on as it comes back soon")
+  func backgroundPausesVisit() async throws {
+    let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8))))
+    let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let dials = Recorder<Int>()
+    let controller = try await controller(
+      nearby: { [] },
+      dial: { _, _, _, _, _ in
+        dials.record(1)
+        return dials.all.count == 1 ? first : second
+      }
     )
-    defer { close() }
-    let controller = try await controller(nearby: { [] }, dial: { _, _, _, _, _ in viewer })
-    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     guard case .hello = try await host.control.receive() else {
       Issue.record("no hello came")
       return
@@ -195,7 +205,13 @@ struct MobileControllerTests {
     await #expect(throws: LinkError.self) {
       try await host.control.receive()
     }
-    #expect(controller.visit?.shown == nil)
+    #expect(controller.stage?.visit.shown?.ended == false)
+    controller.enter(.active)
+    guard case .hello = try await hostAgain.control.receive() else {
+      Issue.record("no hello came on the return")
+      return
+    }
+    #expect(dials.all.count == 2)
   }
 
   @Test("a Mac typed by an address no look saw it at has its row chosen once it lets this iPad in")
@@ -238,8 +254,8 @@ struct MobileControllerTests {
     let (controller, host, close) = try await pairFound()
     defer { close() }
     try await host.control.send(.notice(.screenRecordingOff))
-    await eventually { controller.visit?.shown?.chrome.message?.isBusy == false }
-    let message = try #require(controller.visit?.shown?.chrome.message)
+    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(controller.state.stage == .message(message))
     #expect(controller.state.bar != nil)
   }
@@ -256,7 +272,7 @@ struct MobileControllerTests {
   func pairedAgainShowsItsCode() async throws {
     let (controller, _, close) = try await pairAgain()
     defer { close() }
-    let message = try #require(controller.visit?.shown?.chrome.message)
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(controller.state.selected == .mac("Studio.local"))
     #expect(controller.state.stage == .message(message))
     #expect(controller.state.bar != nil)
@@ -266,7 +282,7 @@ struct MobileControllerTests {
   func pairedAgainUnlistedShowsItsCode() async throws {
     let (controller, _, close) = try await pairAgain(found: [])
     defer { close() }
-    let message = try #require(controller.visit?.shown?.chrome.message)
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
     #expect(controller.state.selected == .add)
     #expect(controller.state.stage == .message(message))
   }
@@ -430,7 +446,7 @@ struct MobileControllerTests {
     controller.send(.goBack)
     try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
     try await host.control.send(.notice(.screenRecordingOff))
-    await eventually { controller.visit?.shown?.chrome.message?.isBusy == false }
+    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     #expect(controller.state.front == .list)
     controller.send(.main(.select(.mac("Studio.local"))))
     #expect(controller.state.front == .page)
@@ -471,7 +487,7 @@ struct MobileControllerTests {
     await eventually { controller.state.macs.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.pairByHand()
-    await eventually { controller.visit?.shown?.chrome.message?.action?.event == .codesMatch }
+    await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     controller.send(.main(.viewer(.codesMatch)))
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     await eventually { controller.state.macs.map(\.name) == ["Work", "Studio"] }
@@ -503,11 +519,11 @@ struct MobileControllerTests {
     controller.enter(.active)
     await eventually { controller.state.macs.last?.dot == .caution }
     controller.send(.main(.open(id: "Studio.local")))
-    await eventually { controller.visit?.shown?.chrome.message?.secondary?.event == .pairAgain }
+    await eventually { controller.stage?.visit.shown?.chrome.message?.secondary?.event == .pairAgain }
     controller.send(.main(.viewer(.pairAgain)))
     await eventually { controller.state.macs.map(\.name) == ["Work"] + found.map(\.name) }
     try await host.pairByHand()
-    await eventually { controller.visit?.shown?.chrome.message?.action?.event == .codesMatch }
+    await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     return (controller, host, close)
   }
 

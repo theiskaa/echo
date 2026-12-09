@@ -53,10 +53,6 @@ enum MobileWords {
     localized: "Name or address",
     comment: "iPad: in the field for a Mac's Tailscale name or address while nothing is typed"
   )
-  static let typedCantReach = String(
-    localized: "Check the name, and that Tailscale is on here and on that Mac.",
-    comment: "iPad: under Can't reach and the name or address typed, when nothing answered there"
-  )
   static let addByName = String(
     localized: "Add by Name",
     comment: "iPad: under the note of a paired Mac with no Tailscale route kept; shows the page for adding a Mac"

@@ -7,8 +7,9 @@ import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front,
-/// whether the list shows beside the page, the visit, and Settings. The choice is kept in the preferences, so it opens
-/// on the last one, and shows nothing chosen until the paired Macs are read.
+/// whether the list shows beside the page, the stage's visits, and Settings. The choice is kept in the preferences, so
+/// it opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
+/// soon after iOS ended Echo opens the Mac it left, as ``ReturnRule`` says.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -33,8 +34,8 @@ final class MobileController {
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
 
-  /// The visit, while this iPad's key could be read.
-  @ObservationIgnored private(set) var visit: MobileVisit?
+  /// The stage's visits, while this iPad's key could be read.
+  @ObservationIgnored private(set) var stage: StageController?
   @ObservationIgnored private let device: Result<ThisIPad, LinkError>
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
@@ -63,7 +64,8 @@ final class MobileController {
     guard case .success(let thisIPad) = device else {
       return
     }
-    visit = MobileVisit(device: thisIPad, preferences: preferences, dial: dial) { [weak self, store = thisIPad.store] in
+    stage = StageController(device: thisIPad, preferences: preferences, dial: dial) {
+      [weak self, store = thisIPad.store] in
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
       // choice follows the visit to its Mac's row.
       Task {
@@ -84,10 +86,10 @@ final class MobileController {
       chosen: chosen,
       looking: search.isLooking,
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
-      hasKey: visit != nil,
+      hasKey: stage != nil,
       pairedRead: pairedRead,
       visit: visit?.shown,
-      shape: visit?.shape,
+      shape: stage?.pane.shape,
       name: preferences.name,
       typed: typed,
       front: front,
@@ -110,20 +112,20 @@ final class MobileController {
     return shown.chrome.name
   }
 
-  /// The scene's phase changed: a look runs as it becomes active unless a visit has the stage, and the visit ends as it
-  /// goes to the background, where iOS would soon cut its link.
+  /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
+  var menu: MobileMenuState {
+    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown)
+  }
+
+  /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back, then a look runs as the scene
+  /// becomes active unless a visit has the stage.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
-    visit?.enter(foreground: isActive)
-    switch phase {
-    case .active:
+    stage?.enter(phase)
+    if isActive {
       lookForMacs(asked: false)
-    case .background:
-      visit?.disconnect()
-    default:
-      break
     }
   }
 
@@ -279,8 +281,9 @@ final class MobileController {
       search.paired(paired)
       if !pairedRead {
         letGoUnpaired(paired)
+        pairedRead = true
+        openLeft()
       }
-      pairedRead = true
       guard asked || isActive && visit?.shown == nil else {
         return
       }
@@ -297,6 +300,31 @@ final class MobileController {
       return
     }
     chosen = search.directory.listed.first.map { .mac(choiceID: $0.choiceID) }
+  }
+
+  // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
+  // scale it left at; later, that Mac's page shows, with Open.
+  private func openLeft() {
+    guard let left = preferences.left else {
+      return
+    }
+    preferences.left = nil
+    let directory = search.directory
+    guard ReturnRule.dials(leftAt: left.at, now: .now),
+      let mac = directory.listed.first(where: { $0.choiceID == left.choiceID }), let address = mac.address
+    else {
+      return
+    }
+    chosen = .mac(choiceID: mac.choiceID)
+    front = .page
+    let dial = directory.opening(address)
+    stage?.open(address, called: dial.name, expecting: dial.expecting, at: left.scale)
+    visited = visit?.shown?.choiceID
+  }
+
+  // The visit on the stage, while there is one.
+  private var visit: Visit? {
+    stage?.visit
   }
 
   // What the Macs' pages say beyond their rows.

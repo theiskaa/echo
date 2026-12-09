@@ -24,16 +24,16 @@ struct StageViewport {
     return next()
   }
 
-  /// The Mac shows `display`, in a new session or the same one.
+  /// A new session began, which knows no size yet: the next display shown tells it.
+  mutating func newSession() {
+    report.newSession()
+  }
+
+  /// The Mac shows `display`.
   ///
-  /// - Parameters:
-  ///   - display: The display's ID.
-  ///   - newSession: Whether a new session began, which knows no size yet.
+  /// - Parameter display: The display's ID.
   /// - Returns: The viewport to tell, if any.
-  mutating func shows(_ display: UInt32, newSession: Bool) -> Viewport? {
-    if newSession {
-      report.newSession()
-    }
+  mutating func shows(_ display: UInt32) -> Viewport? {
     self.display = display
     return next()
   }

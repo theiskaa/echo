@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
 /// visit's stage as its picture. It reads from the scene whether the window fills its screen and tells the window's
-/// content, which hides the status bar while a picture shows in a window that does, and gives the scene its title. A
+/// content, which hides the status bar while a picture shows in a window that does, gives the scene its title, and
+/// gives the menu bar its items. While the person resizes the window by hand, the stage tells the Mac nothing. A
 /// debug build launched with `-sample <name>` draws that sample state instead and makes no controller, so it reads no
 /// key and dials nothing; with `-width <points>` too it draws the sample that wide, as in a narrower window, and one
 /// column wide with `-compact YES` as well.
@@ -62,20 +63,30 @@ struct MobileRoot: View {
       if let controller {
         MobileMainView(state: controller.state, send: controller.send) {
           #if os(iOS)
-            if let visit = controller.visit {
+            if let pane = controller.stage?.pane {
               // Hosted from the start, so its size is known before the first picture comes.
               let chrome = controller.state.picture?.chrome
               StagePicture(
-                layer: visit.layer,
-                scale: chrome?.scale ?? .fit,
-                display: visit.shape,
+                layer: pane.metalLayer,
+                scale: pane.scale,
+                display: pane.shape,
                 label: chrome.map { MobileWords.screen(of: $0.name) } ?? "",
                 value: chrome?.status ?? "",
-                resized: visit.resize
+                resized: pane.resize
               )
             }
           #endif
         }
+        .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))
+        #if os(iOS)
+          .onInteractiveResizeChange { resizing in
+            if resizing {
+              controller.stage?.pane.hold(.resizing)
+            } else {
+              controller.stage?.pane.release(.resizing)
+            }
+          }
+        #endif
       } else {
         Color.clear
       }
