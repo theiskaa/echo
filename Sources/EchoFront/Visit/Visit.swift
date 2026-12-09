@@ -53,6 +53,8 @@ package final class Visit {
 
   // What the front end gives every visit: this device, the person's choices, and where the picture shows.
   @ObservationIgnored private let front: VisitFront
+  // Every wait the visit makes is on it.
+  @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var visit: Opened?
   // Everything one visit shows and remembers, made fresh for each, so nothing of one visit reaches the next.
   @ObservationIgnored private var state = VisitState()
@@ -84,9 +86,12 @@ package final class Visit {
 
   /// Creates the visit over what a front end gives it.
   ///
-  /// - Parameter front: This device, the person's choices, and where the picture shows.
-  package init(front: VisitFront) {
+  /// - Parameters:
+  ///   - front: This device, the person's choices, and where the picture shows.
+  ///   - clock: What the visit's waits are timed on; the real clock unless a test says otherwise.
+  package init(front: VisitFront, clock: any Clock<Duration> = ContinuousClock()) {
     self.front = front
+    self.clock = clock
   }
 
   /// The picture's viewport changed: the session tells the other Mac.
@@ -130,8 +135,8 @@ package final class Visit {
     beginPicture()
     redraw()
     // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
-    delay = Task { [weak self] in
-      guard (try? await Task.sleep(for: Motion.connectingDelay)) != nil, let self else {
+    delay = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.connectingDelay)) != nil, let self else {
         return
       }
       self.state.connectingShown = true
@@ -233,7 +238,7 @@ package final class Visit {
     let running = task
     // Its let go goes first; the visit's task keeps the link open while it leaves, then closes it.
     disconnect()
-    try? await Task.sleep(for: Self.letGoGoes)
+    try? await clock.sleep(for: Self.letGoGoes)
     running?.cancel()
     await running?.value
   }
@@ -284,6 +289,7 @@ package final class Visit {
     let files = VisitFiles(
       takesDrops: { [weak self] in self.map { ViewerPresenter.takesDrops($0.current) } ?? false },
       bringing: bringing,
+      clock: clock,
       changed: { [weak self] in self?.redraw() }
     )
     files.covered = covered
@@ -325,11 +331,11 @@ package final class Visit {
     drainingVisits += 1
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
-    Task { [weak self] in
-      try? await Task.sleep(for: Self.lastCopy)
+    Task { [weak self, clock] in
+      try? await clock.sleep(for: Self.lastCopy)
       await withTaskGroup(of: Void.self) { group in
         group.addTask { await fetches?.settled() }
-        group.addTask { try? await Task.sleep(for: Self.lastFetch - Self.lastCopy) }
+        group.addTask { try? await clock.sleep(for: Self.lastFetch - Self.lastCopy) }
         await group.next()
         group.cancelAll()
       }
@@ -501,8 +507,8 @@ package final class Visit {
       return
     }
     task?.cancel()
-    let origin = ContinuousClock.now
-    let loop = VisitLoop(rule: front.rule, pause: { try await Task.sleep(for: $0) }, now: { origin.duration(to: .now) })
+    let clock = clock
+    let loop = VisitLoop(rule: front.rule, pause: { try await clock.sleep(for: $0) }, now: Self.elapsed(on: clock))
     // Unstructured: a visit lasts until it ends by itself or the person disconnects, which cancels it.
     task = Task { [weak self] in
       let ending = await loop.run(
@@ -667,8 +673,8 @@ package final class Visit {
     state.passingNote = note
     noting?.cancel()
     // Unstructured: the note shows for a few seconds; cancelled with the visit.
-    noting = Task { [weak self] in
-      guard (try? await Task.sleep(for: Motion.passingNote)) != nil else {
+    noting = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.passingNote)) != nil else {
         return
       }
       self?.state.passingNote = nil
@@ -714,15 +720,15 @@ package final class Visit {
       return
     }
     // Unstructured: says a wait has lasted, at each mark once; cancelled when the wait changes or the visit ends.
-    still = Task { [weak self] in
+    still = Task { [weak self, clock] in
       if let chip = wait.reconnectingAfter {
-        guard (try? await Task.sleep(for: chip)) != nil, let self else {
+        guard (try? await clock.sleep(for: chip)) != nil, let self else {
           return
         }
         self.state.reconnectingShown = true
         self.redraw()
       }
-      guard (try? await Task.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
+      guard (try? await clock.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
         return
       }
       self.state.stillWaiting = true
@@ -773,5 +779,11 @@ package final class Visit {
       keys: facts.keys,
       keysCapped: facts.keysCapped
     )
+  }
+
+  // The time since now on `clock`, as the visit's loop reads it.
+  private static func elapsed<C: Clock<Duration>>(on clock: C) -> () -> Duration {
+    let start = clock.now
+    return { start.duration(to: clock.now) }
   }
 }

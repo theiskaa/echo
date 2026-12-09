@@ -46,6 +46,7 @@ package final class VisitFiles {
 
   private let takesDrops: () -> Bool
   private let changed: () -> Void
+  private let clock: any Clock<Duration>
   private var fetched: FetchReport?
   private var fetchShown = false
   private var following: Task<Void, Never>?
@@ -61,14 +62,21 @@ package final class VisitFiles {
   /// - Parameters:
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
   ///   - bringing: Where files brought from the other Mac arrive and go.
+  ///   - clock: What the card's waits are timed on.
   ///   - changed: Called whenever what the window shows of them changed.
-  init(takesDrops: @escaping () -> Bool, bringing: Bringing, changed: @escaping () -> Void) {
+  init(
+    takesDrops: @escaping () -> Bool,
+    bringing: Bringing,
+    clock: any Clock<Duration>,
+    changed: @escaping () -> Void
+  ) {
     let (moves, move) = AsyncStream<Moved>.makeStream()
     transfers = Transfers { move.yield(.transfer($0)) }
     fetches = Fetches(bringing: bringing) { move.yield(.fetch($0)) }
     folder = bringing.folder
     self.takesDrops = takesDrops
     self.changed = changed
+    self.clock = clock
     // Unstructured: follows the visit's transfers and fetches in order; cancelled as the visit ends.
     following = Task { [weak self] in
       for await moved in moves {
@@ -245,8 +253,8 @@ package final class VisitFiles {
       fetchShown = false
       fetchWait?.cancel()
       // Unstructured: shows the card once the fetch has gone a moment; cancelled by the next fetch or the visit's end.
-      fetchWait = Task { [weak self] in
-        guard (try? await Task.sleep(for: Motion.fetchDelay)) != nil, let self else {
+      fetchWait = Task { [weak self, clock] in
+        guard (try? await clock.sleep(for: Motion.fetchDelay)) != nil, let self else {
           return
         }
         self.fetchShown = true
@@ -288,8 +296,8 @@ package final class VisitFiles {
   // How a transfer or a fetch ended goes after a few seconds, by `clear`.
   private func passing(_ clear: @escaping (VisitFiles) -> Void) -> Task<Void, Never> {
     // Unstructured: clears how it ended after a moment; cancelled by the next report or the visit's end.
-    Task { [weak self] in
-      guard (try? await Task.sleep(for: Motion.passingNote)) != nil, let self else {
+    Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.passingNote)) != nil, let self else {
         return
       }
       clear(self)

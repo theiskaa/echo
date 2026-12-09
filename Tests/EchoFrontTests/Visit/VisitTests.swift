@@ -13,6 +13,8 @@ import Testing
 struct VisitTests {
   private typealias Drawn = RecordedFront.Drawn
 
+  // The visits' waits, which pass only as a test moves it.
+  private let clock = ManualClock()
   private let homeKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Home".utf8))))
   private let studioKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
   private let builtIn = DisplayInfo(
@@ -43,7 +45,7 @@ struct VisitTests {
     }
     let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second), .success(third)])
-    let visit = Visit(front: front.front)
+    let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await letIn(mac)
     await eventually { visit.shown?.letIn == true }
@@ -68,7 +70,12 @@ struct VisitTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await letIn(macLast)
     await eventually { visit.shown?.letIn == true }
-    await visit.leave()
+    async let left: Void = visit.leave()
+    // Once it let go: the leaving's own wait, and both visits left letting their last copy come.
+    await eventually { visit.visiting == nil && clock.sleeping == 3 }
+    clock.advance(by: .seconds(1))
+    await left
+    await eventually { visit.drainingVisits == 0 }
     let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
     let reconnecting = Drawn(
       status: ViewerWords.reconnectingState,
@@ -96,7 +103,7 @@ struct VisitTests {
     let front = try await recordedFront(
       dials: [.failure(.unreachable("Studio")), .failure(.otherKey("Studio")), .failure(.unreachable("Studio"))]
     )
-    let visit = Visit(front: front.front)
+    let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     await eventually { front.calls.last == .changed }
     visit.send(.again)
@@ -119,7 +126,7 @@ struct VisitTests {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
     let front = try await recordedFront(dials: [.success(link)])
-    let visit = Visit(front: front.front)
+    let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
@@ -137,7 +144,7 @@ struct VisitTests {
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")
   func openAgain() async throws {
     let front = try await recordedFront(dials: [.failure(.unreachable("work")), .failure(.unreachable("work"))])
-    let visit = Visit(front: front.front)
+    let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { visit.visiting == nil }
     let (files, input) = (visit.files, visit.input)
@@ -149,7 +156,7 @@ struct VisitTests {
   @Test("a visit paired again sends on files and input of its own, not the closed ones it ended with")
   func pairAgain() async throws {
     let front = try await recordedFront(dials: [.failure(.otherKey("work")), .failure(.otherKey("work"))])
-    let visit = Visit(front: front.front)
+    let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { visit.visiting == nil }
     let (files, input) = (visit.files, visit.input)
