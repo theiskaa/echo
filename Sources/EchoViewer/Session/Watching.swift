@@ -39,6 +39,9 @@ public struct Watching: Equatable, Sendable {
   public var silent = false
   /// The picture's recent rates and times, once frames flow.
   public var stats: StatsSummary?
+  /// Whether the screen here should stay awake, as the session's ``Wakefulness/Rule`` says: always false under the
+  /// Mac's rule, whose activities keep it awake instead.
+  public var screenAwake = false
 
   /// Creates the state of a Mac just connected.
   ///
