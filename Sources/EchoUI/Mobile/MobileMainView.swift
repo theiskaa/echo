@@ -12,6 +12,8 @@ public struct MobileMainView<Picture: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
+  // The page's width, as the bar's words are measured once for each identity they have.
+  @State private var pageWidth: CGFloat = 0
 
   /// Creates the window's content.
   ///
@@ -54,6 +56,11 @@ public struct MobileMainView<Picture: View>: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.page)
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.size.width
+      } action: { width in
+        pageWidth = width
+      }
       .toolbarTitleDisplayMode(.inline)
       // With the editor's role the system's bar keeps its title at the leading side, in any room.
       .toolbarRole(.editor)
@@ -64,9 +71,11 @@ public struct MobileMainView<Picture: View>: View {
         if let bar = state.bar {
           // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view
           // as narrow as the view can be, which leaves no name, and puts one too wide for it away with the button.
-          // In the title's place they get what they ask for, or the room the bar has free when that is less.
+          // In the title's place they get what they ask for, or the room the bar has free when that is less. The bar
+          // measures them once, so they are made again for each width of the page, as when it turns or folds.
           ToolbarItem(placement: .principal) {
             HeaderTitle(header: bar)
+              .id(pageWidth)
           }
           if let leave = bar.leave {
             ToolbarItem(placement: .primaryAction) {
