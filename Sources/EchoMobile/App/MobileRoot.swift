@@ -5,8 +5,10 @@ import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
 /// visit's stage as its picture. It reads from the scene whether the window fills its screen and tells the window's
-/// content, which hides the status bar while a picture shows in a window that does. A debug build launched with
-/// `-sample <name>` draws that sample state instead and makes no controller, so it reads no key and dials nothing.
+/// content, which hides the status bar while a picture shows in a window that does, and gives the scene its title. A
+/// debug build launched with `-sample <name>` draws that sample state instead and makes no controller, so it reads no
+/// key and dials nothing; with `-width <points>` too it draws the sample that wide, as in a narrower window, and one
+/// column wide with `-compact YES` as well.
 struct MobileRoot: View {
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
   @State private var controller: MobileController?
@@ -18,6 +20,12 @@ struct MobileRoot: View {
     // Read from the launch's arguments alone, so nothing kept in the defaults can turn the app into a sample.
     private static let sample =
       UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["sample"] as? String
+    private static let sampleWidth =
+      (UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["width"] as? String)
+      .flatMap(Double.init)
+      .map { CGFloat($0) }
+    private static let sampleCompact =
+      UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["compact"] as? String == "YES"
   #endif
 
   var body: some View {
@@ -27,12 +35,19 @@ struct MobileRoot: View {
         .background {
           SceneFillReader { fillsScreen = $0 }
         }
+        .background {
+          SceneTitle(title: controller?.sceneTitle)
+        }
       #endif
   }
 
   @ViewBuilder private var content: some View {
     #if DEBUG
-      if let sample = Self.sample {
+      if let sample = Self.sample, let width = Self.sampleWidth {
+        MobileGallery(name: sample)
+          .frame(width: width)
+          .environment(\.horizontalSizeClass, Self.sampleCompact ? .compact : .regular)
+      } else if let sample = Self.sample {
         MobileGallery(name: sample)
       } else {
         window

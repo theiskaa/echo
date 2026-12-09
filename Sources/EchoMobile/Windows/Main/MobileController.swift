@@ -102,6 +102,14 @@ final class MobileController {
     )
   }
 
+  /// The scene's title: the visited Mac's name while a visit is under way; nil, for the app's name, otherwise.
+  var sceneTitle: String? {
+    guard let shown = visit?.shown, !shown.ended else {
+      return nil
+    }
+    return shown.chrome.name
+  }
+
   /// The scene's phase changed: a look runs as it becomes active unless a visit has the stage, and the visit ends as it
   /// goes to the background, where iOS would soon cut its link.
   ///
