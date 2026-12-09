@@ -1,3 +1,4 @@
+import AppKit
 import EchoFront
 import EchoViewer
 
@@ -15,6 +16,7 @@ extension VisitSurface {
       display: { pane.show(display: $0) },
       scale: { pane.show(scale: $0) },
       cover: { pane.cover($0) },
+      held: { InputMapping.modifiers(NSEvent.modifierFlags) },
       askForPicture: { pane.askForPicture() },
       draw: { pane.apply($0) },
       endDrag: { pane.endDrag() },

@@ -8,7 +8,13 @@ extension ClipboardSeam {
   /// - Returns: The seam over it.
   static func live(_ clipboard: Clipboard = Clipboard(skipsCurrent: false)) -> ClipboardSeam {
     ClipboardSeam(
-      copied: { asking, files in clipboard.copied(asking: asking, files: files) },
+      copiedForPaste: { clipboard.copied(asking: true, files: true) },
+      copiedText: {
+        guard case .text(let text) = clipboard.copied(asking: false, files: false) else {
+          return nil
+        }
+        return text
+      },
       again: { clipboard.again() },
       writeText: { clipboard.write($0) },
       writeFiles: { clipboard.write($0) },

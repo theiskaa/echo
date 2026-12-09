@@ -78,7 +78,6 @@ final class RecordedFront {
       },
       rule: ReconnectRule(),
       clipboard: { FakeClipboard().seam },
-      held: { [] },
       arriving: { .refusing },
       surface: VisitSurface(
         renderer: { [self] in
@@ -91,6 +90,7 @@ final class RecordedFront {
         display: { [self] in record(.display($0.id)) },
         scale: { [self] in record(.scale($0)) },
         cover: { [self] in record(.cover($0)) },
+        held: { [] },
         askForPicture: { [self] in record(.askForPicture) },
         draw: { [self] in draw($0) },
         endDrag: { [self] in record(.endDrag) },

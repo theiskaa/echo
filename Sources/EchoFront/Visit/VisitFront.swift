@@ -1,6 +1,5 @@
 import EchoLink
 import EchoViewer
-import EchoWire
 
 /// What a front end gives a visit: this device's key and paired Macs, what it reads of the person's choices, how a Mac
 /// is reached, its clipboard, where brought files arrive, and the surface its picture shows on. Each front end gives
@@ -21,8 +20,6 @@ package struct VisitFront: Sendable {
   /// Makes a fresh reader of this device's clipboard for each input, so a copy one input sent is sent again by the
   /// next.
   package var clipboard: @MainActor @Sendable () -> ClipboardSeam
-  /// The modifiers the person holds now.
-  package var held: @MainActor @Sendable () -> Modifiers
   /// A folder for one visit's brought files, where they arrive and are kept.
   package var arriving: @MainActor @Sendable () -> ArrivalFolder
   /// Where the picture shows.
@@ -44,7 +41,6 @@ package struct VisitFront: Sendable {
   ///   - dial: Reaches a Mac.
   ///   - rule: When a dropped link is tried again.
   ///   - clipboard: Makes each input's look at the clipboard.
-  ///   - held: Reads the modifiers held.
   ///   - arriving: Makes a folder for one visit's brought files.
   ///   - surface: Where the picture shows.
   ///   - present: Brings the window forward.
@@ -58,7 +54,6 @@ package struct VisitFront: Sendable {
     dial: @escaping ViewerSession.Dial,
     rule: ReconnectRule,
     clipboard: @escaping @MainActor @Sendable () -> ClipboardSeam,
-    held: @escaping @MainActor @Sendable () -> Modifiers,
     arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
@@ -72,7 +67,6 @@ package struct VisitFront: Sendable {
     self.dial = dial
     self.rule = rule
     self.clipboard = clipboard
-    self.held = held
     self.arriving = arriving
     self.surface = surface
     self.present = present

@@ -294,7 +294,7 @@ package final class Visit {
     let input = ViewerInput(
       clipboard: front.clipboard(),
       pasting: { [transfers = files.transfers] in await VisitFiles.paste($0, on: transfers) },
-      held: front.held,
+      held: front.surface.held,
       send: { [weak self, fetches = files.fetches] message in
         guard let self, self.connects == opened else {
           return

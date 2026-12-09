@@ -28,7 +28,13 @@ final class FakeClipboard {
   /// The clipboard as the input reads and writes it.
   var seam: ClipboardSeam {
     ClipboardSeam(
-      copied: { [self] asking, files in look(asking: asking, files: files) },
+      copiedForPaste: { [self] in look(asking: true, files: true) },
+      copiedText: { [self] in
+        guard case .text(let text) = look(asking: false, files: false) else {
+          return nil
+        }
+        return text
+      },
       again: { [self] in made = made ?? handed },
       writeText: { _ in },
       writeFiles: { _ in true },

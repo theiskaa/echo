@@ -85,7 +85,7 @@ package final class ViewerInput {
       guard holds == hold else {
         return
       }
-      let step = await pastes(clipboard.copied(true, true), with: key)
+      let step = await pastes(clipboard.copiedForPaste(), with: key)
       guard holds == hold else {
         return
       }
@@ -157,7 +157,7 @@ package final class ViewerInput {
 
   /// Control began: text copied here goes ahead, if the system lets Echo read it without asking.
   package func arrive() {
-    if case .text(let text) = clipboard.copied(false, false) {
+    if let text = clipboard.copiedText() {
       input(.clipboard(text))
     }
   }

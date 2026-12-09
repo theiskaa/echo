@@ -111,7 +111,6 @@ final class ViewerController {
         dial: dialling,
         rule: rule,
         clipboard: { .live() },
-        held: { InputMapping.modifiers(NSEvent.modifierFlags) },
         arriving: { arriving() },
         surface: .pane(pane),
         present: { present() },

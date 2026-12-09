@@ -19,6 +19,8 @@ package struct VisitSurface: Sendable {
   package var scale: @MainActor @Sendable (ViewerScale) -> Void
   /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   package var cover: @MainActor @Sendable (Bool) -> Void
+  /// The modifiers the person holds now, as the picture's view reads them.
+  package var held: @MainActor @Sendable () -> Modifiers
   /// Asks the other Mac for the picture again at the size shown now.
   package var askForPicture: @MainActor @Sendable () -> Void
   /// Draws what sits around and over the picture, and routes input by it.
@@ -39,6 +41,7 @@ package struct VisitSurface: Sendable {
   ///   - display: Takes the display shown.
   ///   - scale: Takes Fit or 100%.
   ///   - cover: Takes whether something is over the picture.
+  ///   - held: Reads the modifiers held.
   ///   - askForPicture: Asks for the picture again.
   ///   - draw: Draws the chrome.
   ///   - endDrag: Ends a drag out.
@@ -51,6 +54,7 @@ package struct VisitSurface: Sendable {
     display: @escaping @MainActor @Sendable (DisplayInfo) -> Void,
     scale: @escaping @MainActor @Sendable (ViewerScale) -> Void,
     cover: @escaping @MainActor @Sendable (Bool) -> Void,
+    held: @escaping @MainActor @Sendable () -> Modifiers,
     askForPicture: @escaping @MainActor @Sendable () -> Void,
     draw: @escaping @MainActor @Sendable (ViewerChromeState) -> Void,
     endDrag: @escaping @MainActor @Sendable () -> Void,
@@ -63,6 +67,7 @@ package struct VisitSurface: Sendable {
     self.display = display
     self.scale = scale
     self.cover = cover
+    self.held = held
     self.askForPicture = askForPicture
     self.draw = draw
     self.endDrag = endDrag
