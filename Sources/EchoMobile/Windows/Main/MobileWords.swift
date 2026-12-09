@@ -20,7 +20,7 @@ enum MobileWords {
   )
   static let pairNearby = String(
     localized: "Pair while you're near your Mac: someone at it needs to click Allow.",
-    comment: "iPad: on the page for adding a Mac, under the Macs found on this network"
+    comment: "Add a Mac: under the Macs found on this network"
   )
   static let onThisNetwork = String(
     localized: "On this network",
@@ -46,7 +46,7 @@ enum MobileWords {
   )
   static let typedHint = String(
     localized: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
-    comment: "iPad: on the page for adding a Mac, under the field for a Mac's Tailscale name or address and its Pair"
+    comment: "Add a Mac: under the field for a Mac's Tailscale name or address and its Pair"
   )
   static let typedPlaceholder = String(
     localized: "Name or address",

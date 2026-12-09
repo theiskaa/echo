@@ -157,7 +157,7 @@
       return state
     }
 
-    /// A Mac's page as the iPad shows it, without the pencil, its row chosen.
+    /// A Mac's page as iOS shows it, without the pencil, its row chosen.
     static func mobileMac(_ page: MacPageState, in macs: [PanelMac] = sidebarMacs) -> MobileMainState {
       var state = mobileHome
       var page = page
@@ -217,7 +217,7 @@
       return state
     }
 
-    /// Comparing the code as an iPad says it: the label over the digits names this iPad, and They Match is tapped.
+    /// Comparing the code as iOS says it: the label over the digits names this device, and They Match is tapped.
     static var mobileCompare: ViewerMessage {
       var message = compare
       message.body = "If Studio shows the same code, tap They Match, then click Allow on Studio."
@@ -225,7 +225,7 @@
       return message
     }
 
-    /// Pairing with Studio, which has yet to let this iPad in: Cancel in the bar.
+    /// Pairing with Studio, which has yet to let this device in: Cancel in the bar.
     static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
       choosing("studio", saying: "Connecting…", in: mobileVisit(message, bar: headerChecking))
     }
@@ -247,7 +247,7 @@
       return mobileVisit(message, bar: bar)
     }
 
-    /// Studio's Echo is newer: an iPad has nowhere to download an update from, so only Close is offered.
+    /// Studio's Echo is newer: iOS has nowhere to download the Mac's update from, so only Close is offered.
     static var mobileNewer: MobileMainState {
       var message = newer
       message.action = nil
@@ -337,7 +337,7 @@
       [sidebarMacs[0], sidebarMacs[1], row, sidebarMacs[2]]
     }
 
-    /// Every state of the iPad's window, each under the short name a debug build shows it by.
+    /// Every state of the window on iOS, each under the short name a debug build shows it by.
     static let mobileMains = [
       PreviewSample(name: "list", state: mobileList),
       PreviewSample(name: "mac", state: mobileHome),

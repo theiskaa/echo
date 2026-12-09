@@ -2,8 +2,8 @@ import SwiftUI
 
 extension View {
   /// Asks before the Mac Forget was pressed for is forgotten, with what forgetting it does; Forget sends the Mac's own
-  /// event. On iOS it asks with an alert, which names the Mac and offers Cancel: the system's dialog there shows
-  /// neither.
+  /// event. On iOS it asks with an alert, which names the Mac and offers Cancel in any room: in a wide room the
+  /// system's dialog there is a bubble that shows neither.
   ///
   /// - Parameters:
   ///   - forgetting: The Mac Forget was pressed for, while its question is up.

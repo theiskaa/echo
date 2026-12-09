@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// A Mac's page on the card: the Mac drawn large, thin and grey with its state on its corner, its name with the
-/// pencil that changes it and its icon, how it is reached, what the device asks above the button that opens it, the
-/// button, a note under it, and what the device adds below. An offline Mac's page is faded.
+/// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey with its state
+/// on its corner, its name with the pencil that changes it and its icon, how it is reached, what the device asks above
+/// the button that opens it, the button, a note under it, and what the device adds below. An offline Mac's page is
+/// faded.
 struct MacPage<Above: View, Below: View>: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
-  /// What stands above Open, as the iPad's name before it first pairs.
+  /// What stands above Open, as this device's name on iOS before it first pairs.
   @ViewBuilder let above: Above
   /// What stands below the note, as the iPad's way to add a Mac it can't reach away.
   @ViewBuilder let below: Below

@@ -1,4 +1,4 @@
-/// Everything the iPad's window draws: the Macs in its sidebar, the page beside them under a visit's bar, the shape of
+/// Everything the window draws on iOS: the Macs in its sidebar, the page beside them under a visit's bar, the shape of
 /// a visit's picture and what is over it, which of the two is in front while the window is one column wide, whether
 /// the list shows while it has room for both, and Settings over them.
 public struct MobileMainState: Equatable, Sendable {
