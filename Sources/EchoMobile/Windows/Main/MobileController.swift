@@ -5,8 +5,8 @@ import EchoViewer
 import Observation
 import SwiftUI
 
-/// The iPad's window: the look for the Macs, run each time the scene becomes active and on Look Again, the row the
-/// person chose, the visit, and Settings.
+/// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way and on Look
+/// Again, the row the person chose, the visit, and Settings.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
@@ -74,14 +74,14 @@ final class MobileController {
     )
   }
 
-  /// The scene's phase changed: a look runs as it becomes active, and the visit ends as it goes to the background,
-  /// where iOS would soon cut its link.
+  /// The scene's phase changed: a look runs as it becomes active unless a visit has the stage, and the visit ends as it
+  /// goes to the background, where iOS would soon cut its link.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     visit?.enter(foreground: phase == .active)
     switch phase {
-    case .active:
+    case .active where visit?.shown == nil:
       lookForMacs()
     case .background:
       visit?.disconnect()

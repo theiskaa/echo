@@ -68,6 +68,34 @@ struct MobileControllerTests {
     #expect(looks.all.isEmpty)
   }
 
+  @Test("no look runs as the scene becomes active while a visit is under way")
+  func noLookDuringVisit() async throws {
+    let (viewer, host, close) = Link.memoryPair(
+      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
+      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    )
+    defer { close() }
+    let looks = Recorder<Int>()
+    let controller = try controller(
+      nearby: {
+        looks.record(1)
+        return []
+      },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    controller.enter(.inactive)
+    controller.enter(.active)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(looks.all.isEmpty)
+  }
+
   @Test("the visit ends when the scene goes to the background")
   func backgroundEndsVisit() async throws {
     let (viewer, host, close) = Link.memoryPair(

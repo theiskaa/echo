@@ -1,8 +1,8 @@
 import EchoUI
 
 /// A visit as the main window shows it: which Mac it is and which visit, what it shows, whether the Mac let this one
-/// in and whether the visit ended, whether its picture has the card, and how many times a click on the picture while
-/// watching asked Control to bounce.
+/// in and whether the visit ended, whether its picture has the card, how many times a click on the picture while
+/// watching asked Control to bounce, and whether it was opened by a name or address typed.
 package struct VisitShown: Equatable {
   /// The address of the Mac visited, kept after the visit ended until it is closed.
   package let address: String
@@ -20,6 +20,8 @@ package struct VisitShown: Equatable {
   package let onStage: Bool
   /// Bumped by a click on the picture while watching.
   package let pulse: Int
+  /// Whether it was opened by a name or address the person typed, so it shows where they typed it.
+  package let typed: Bool
 
   /// Creates the visit as shown.
   package init(
@@ -30,7 +32,8 @@ package struct VisitShown: Equatable {
     letIn: Bool,
     ended: Bool,
     onStage: Bool,
-    pulse: Int
+    pulse: Int,
+    typed: Bool = false
   ) {
     self.address = address
     self.choiceID = choiceID
@@ -40,5 +43,6 @@ package struct VisitShown: Equatable {
     self.ended = ended
     self.onStage = onStage
     self.pulse = pulse
+    self.typed = typed
   }
 }

@@ -1,5 +1,6 @@
 import EchoFront
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import EchoWire
 import Foundation
@@ -24,7 +25,8 @@ struct MobilePresenterTests {
     chosen: Chosen? = nil,
     looking: Bool = false,
     foundNearby: Bool? = nil,
-    naming: String? = nil
+    naming: String? = nil,
+    visit: VisitShown? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -35,7 +37,7 @@ struct MobilePresenterTests {
       looking: looking,
       foundNearby: foundNearby,
       hasKey: true,
-      visit: nil,
+      visit: visit,
       naming: naming,
       typed: "",
       settings: nil
@@ -97,6 +99,39 @@ struct MobilePresenterTests {
       return
     }
     #expect(paired == nil)
+  }
+
+  @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")
+  func typedVisitOnAddPage() {
+    let chrome = ViewerPresenter.chrome(
+      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+      phase: .waiting(SampleCode.code, matched: false),
+      mode: .watching,
+      scale: .fit,
+      showsStats: false,
+      connectingShown: true,
+      reconnectingShown: false,
+      stillWaiting: false,
+      passingNote: nil,
+      pairAgainFailed: nil,
+      routed: false,
+      keys: "",
+      keysCapped: ""
+    )
+    let visit = VisitShown(
+      address: "studio",
+      choiceID: studio.choiceID,
+      serial: 1,
+      chrome: chrome,
+      letIn: false,
+      ended: false,
+      onStage: false,
+      pulse: 0,
+      typed: true
+    )
+    let shown = state([studio], chosen: .add, visit: visit)
+    #expect(shown.selected == .add)
+    #expect(shown.bar != nil)
   }
 
   @Test("a paired Mac with no route says how to get one")

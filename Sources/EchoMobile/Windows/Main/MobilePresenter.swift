@@ -7,7 +7,7 @@ import Foundation
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
 /// reach with no route kept says how to reach it away from its network, or to add it by its Tailscale name. A look that
 /// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off. A visit to a
-/// Mac no look lists, as one opened by the name typed, shows on the page for adding a Mac.
+/// Mac no look lists, or one opened by the name typed, shows on the page for adding a Mac.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -52,9 +52,10 @@ enum MobilePresenter {
     let selected = onStage ?? Chosen.row(chosen, in: macs) ?? .add
     var bar: HeaderState?
     var visitStage: MobileStageState?
-    // A visit to a Mac no look lists, as one opened by the name typed, shows where it was asked for.
-    let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
-    if selected == visitRow.map(SidebarItem.mac) || selected == .add && unlisted, let page = visit?.page {
+    // A visit to a Mac no look lists, or one opened by the name typed, shows where it was asked for, also once a look
+    // lists its Mac while it pairs.
+    let asked = visit.map { visit in visit.typed || !macs.contains(where: visit.visits) } == true
+    if selected == visitRow.map(SidebarItem.mac) || selected == .add && asked, let page = visit?.page {
       let (header, shown) = page
       // The bar names the visit and leaves it; this iPad only watches, so it holds no controls.
       bar = header

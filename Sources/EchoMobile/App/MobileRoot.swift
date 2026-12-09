@@ -6,19 +6,34 @@ import SwiftUI
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
 /// visit's stage as its picture.
 struct MobileRoot: View {
-  @State private var controller = Self.controller()
+  // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
+  @State private var controller: MobileController?
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    MobileMainView(state: controller.state, send: controller.send) {
-      #if os(iOS)
-        if let visit = controller.visit {
-          StagePicture(visit: visit)
+    ZStack {
+      if let controller {
+        MobileMainView(state: controller.state, send: controller.send) {
+          #if os(iOS)
+            if let visit = controller.visit {
+              StagePicture(visit: visit)
+            }
+          #endif
         }
-      #endif
+      } else {
+        Color.clear
+      }
     }
-    .onChange(of: phase, initial: true) {
-      controller.enter(phase)
+    .task {
+      guard controller == nil else {
+        return
+      }
+      let made = Self.controller()
+      controller = made
+      made.enter(phase)
+    }
+    .onChange(of: phase) {
+      controller?.enter(phase)
     }
   }
 

@@ -413,7 +413,8 @@ final class MobileVisit {
       letIn: state.watched != nil,
       ended: state.isEnded,
       onStage: state.onStage,
-      pulse: 0
+      pulse: 0,
+      typed: visit.typed
     )
     if next != shown {
       shown = next
