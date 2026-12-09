@@ -34,13 +34,9 @@ public enum MainLayout {
   static let headerInset: CGFloat = 14
   static let headerGap: CGFloat = 10
   /// The header's name's priority over its state, whose own is the default 0, when both can't have their room. On the
-  /// Mac the name keeps its room, and the state is cut first. On iOS the state stays whole while it can, and a name
-  /// too long for the bar is cut at its end, no shorter than ``headerNameLeast``.
-  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: -1)
-  /// The least the header's name is cut to at the default text size, which grows with the text: room for a few
-  /// letters and "…". Short of it the state is cut, so a name never shows as part of one letter. The Mac's name keeps
-  /// its room by its priority and has none.
-  static let headerNameLeast: CGFloat = Platform.pick(mac: 0, mobile: 44)
+  /// Mac the name keeps its room, and the state is cut first. On iOS the two share the room, so a short one stays
+  /// whole and the longer is cut at its end, and neither is cut to nothing.
+  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: 0)
   /// The room round a header control in the title band: from the window's top edge to it, from it to the card under
   /// the band, and from the last one to the window's trailing edge.
   static let headerRoom = WindowChrome.centreLine - ViewerLayout.control / 2
