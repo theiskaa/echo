@@ -63,7 +63,16 @@ struct MobileRoot: View {
         MobileMainView(state: controller.state, send: controller.send) {
           #if os(iOS)
             if let visit = controller.visit {
-              StagePicture(visit: visit)
+              // Hosted from the start, so its size is known before the first picture comes.
+              let chrome = controller.state.picture?.chrome
+              StagePicture(
+                layer: visit.layer,
+                scale: chrome?.scale ?? .fit,
+                display: visit.shape,
+                label: chrome.map { MobileWords.screen(of: $0.name) } ?? "",
+                value: chrome?.status ?? "",
+                resized: visit.resize
+              )
             }
           #endif
         }
