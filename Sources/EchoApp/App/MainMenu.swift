@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 
 /// The menus a regular app shows while the main window is open: About, Settings, Hide and Quit, Edit, a visit's

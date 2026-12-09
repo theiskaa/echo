@@ -9,7 +9,7 @@ import EchoWire
 /// transfer, and the ⌘V waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on
 /// their way waits for them as ``LatePaste`` says.
 @MainActor
-final class ViewerInput {
+package final class ViewerInput {
   // What waits behind a ⌘V being read: input, or another ⌘V, which goes only if the first did, or once a late paste
   // lands, as otherwise it would paste what was on the other Mac's clipboard before.
   private enum Held {
@@ -33,7 +33,7 @@ final class ViewerInput {
   ///   - pasting: Sends copied files or a picture, and returns how the ⌘V's wait for them ended.
   ///   - held: The modifiers the person holds now; none unless said.
   ///   - send: Sends a message to the shared Mac.
-  init(
+  package init(
     clipboard: ClipboardSeam,
     pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
     held: @escaping () -> Modifiers = { [] },
@@ -50,7 +50,7 @@ final class ViewerInput {
   /// a later session.
   ///
   /// - Parameter message: The message.
-  func input(_ message: InputMessage) {
+  package func input(_ message: InputMessage) {
     guard case .letGo = message else {
       if waiting == nil {
         send(message)
@@ -71,7 +71,7 @@ final class ViewerInput {
   /// are on the other Mac's clipboard, if that is soon enough. With nothing new copied, it waits for a late paste.
   ///
   /// - Parameter key: The V key going down, with ⌘.
-  func paste(_ key: Key) {
+  package func paste(_ key: Key) {
     guard waiting == nil else {
       waiting?.append(.paste(key))
       return
@@ -156,7 +156,7 @@ final class ViewerInput {
   }
 
   /// Control began: text copied here goes ahead, if macOS lets Echo read it without asking.
-  func arrive() {
+  package func arrive() {
     if case .text(let text) = clipboard.copied(false, false) {
       input(.clipboard(text))
     }

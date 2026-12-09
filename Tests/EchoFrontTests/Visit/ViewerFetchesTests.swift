@@ -1,11 +1,10 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewerFetchesTests {
@@ -119,8 +118,8 @@ struct ViewerFetchesTests {
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
-      keys: ControlShortcut.standard.shown,
-      keysCapped: ControlShortcut.standard.capped
+      keys: "⌘Esc",
+      keysCapped: "⌘ Esc"
     )
     let transfer = TransferReport(name: "b.txt", count: 1, stage: .reading)
     let fetch = try Self.report(.asking)

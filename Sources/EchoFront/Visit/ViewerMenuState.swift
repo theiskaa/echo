@@ -1,15 +1,15 @@
 import EchoUI
 
 /// What the View menu shows of the open visit: which items apply now, and which are on.
-struct ViewerMenuState: Equatable {
+package struct ViewerMenuState: Equatable {
   /// Whether a picture shows, so the items apply.
-  var connected: Bool
+  package var connected: Bool
   /// Whether control may be taken.
-  var canControl: Bool
+  package var canControl: Bool
   /// Whether the person controls the other Mac now.
-  var controlling: Bool
+  package var controlling: Bool
   /// Whether the stats show.
-  var showsStats: Bool
+  package var showsStats: Bool
   /// Fit or Actual Size.
-  var scale: ViewerScale
+  package var scale: ViewerScale
 }

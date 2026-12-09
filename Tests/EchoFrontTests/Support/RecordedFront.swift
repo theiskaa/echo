@@ -1,11 +1,10 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
 import QuartzCore
 
-@testable import EchoApp
+@testable import EchoFront
 
 /// A front end that keeps, in order, what a visit asks of it: of its picture's surface, and to bring the window
 /// forward, note a Mac opened or read the paired Macs again. The picture's layer and renderer are real; each dial takes

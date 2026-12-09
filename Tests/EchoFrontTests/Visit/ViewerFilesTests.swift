@@ -1,11 +1,10 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewerFilesTests {
@@ -37,8 +36,8 @@ struct ViewerFilesTests {
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
-      keys: ControlShortcut.standard.shown,
-      keysCapped: ControlShortcut.standard.capped
+      keys: "⌘Esc",
+      keysCapped: "⌘ Esc"
     )
   }
 

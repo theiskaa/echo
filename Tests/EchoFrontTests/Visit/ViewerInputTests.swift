@@ -5,7 +5,7 @@ import EchoWire
 import Foundation
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct ViewerInputTests {

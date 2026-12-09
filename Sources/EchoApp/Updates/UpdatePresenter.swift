@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// What the update card shows for each phase of a check, download or install.

@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoTestSupport
 import EchoWire
 import Testing

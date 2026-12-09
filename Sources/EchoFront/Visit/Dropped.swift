@@ -2,7 +2,7 @@ import Foundation
 
 /// What was let go on a visit's picture: files on this device, or files an app promised, as Photos and Mail hand over
 /// what is dragged from them.
-enum Dropped {
+package enum Dropped {
   /// Files and folders on this device.
   case files([URL])
   /// Files an app promised: the first one's name, how many promises there are, and receiving them into a folder of

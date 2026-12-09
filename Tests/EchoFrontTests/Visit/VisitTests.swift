@@ -7,11 +7,10 @@ import EchoWire
 import Foundation
 import Testing
 
-@testable import EchoApp
 @testable import EchoFront
 
 @MainActor
-struct ViewerControllerTests {
+struct VisitTests {
   private typealias Drawn = RecordedFront.Drawn
 
   private let homeKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Home".utf8))))
@@ -44,7 +43,7 @@ struct ViewerControllerTests {
     }
     let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second), .success(third)])
-    let visit = ViewerController(front: front.front)
+    let visit = Visit(front: front.front)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await letIn(mac)
     await eventually { visit.shown?.letIn == true }
@@ -97,7 +96,7 @@ struct ViewerControllerTests {
     let front = try await recordedFront(
       dials: [.failure(.unreachable("Studio")), .failure(.otherKey("Studio")), .failure(.unreachable("Studio"))]
     )
-    let visit = ViewerController(front: front.front)
+    let visit = Visit(front: front.front)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     await eventually { front.calls.last == .changed }
     visit.send(.again)
@@ -120,7 +119,7 @@ struct ViewerControllerTests {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
     let front = try await recordedFront(dials: [.success(link)])
-    let visit = ViewerController(front: front.front)
+    let visit = Visit(front: front.front)
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
@@ -138,26 +137,26 @@ struct ViewerControllerTests {
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")
   func openAgain() async throws {
     let front = try await recordedFront(dials: [.failure(.unreachable("work")), .failure(.unreachable("work"))])
-    let controller = ViewerController(front: front.front)
-    controller.connect(to: "work", called: "work", expecting: nil)
-    await eventually { controller.visiting == nil }
-    let (files, input) = (controller.files, controller.input)
-    controller.send(.again)
-    #expect(controller.files !== files)
-    #expect(controller.input !== input)
+    let visit = Visit(front: front.front)
+    visit.connect(to: "work", called: "work", expecting: nil)
+    await eventually { visit.visiting == nil }
+    let (files, input) = (visit.files, visit.input)
+    visit.send(.again)
+    #expect(visit.files !== files)
+    #expect(visit.input !== input)
   }
 
   @Test("a visit paired again sends on files and input of its own, not the closed ones it ended with")
   func pairAgain() async throws {
     let front = try await recordedFront(dials: [.failure(.otherKey("work")), .failure(.otherKey("work"))])
-    let controller = ViewerController(front: front.front)
-    controller.connect(to: "work", called: "work", expecting: nil)
-    await eventually { controller.visiting == nil }
-    let (files, input) = (controller.files, controller.input)
-    controller.send(.pairAgain)
-    await eventually { controller.files !== files }
-    #expect(controller.files !== files)
-    #expect(controller.input !== input)
+    let visit = Visit(front: front.front)
+    visit.connect(to: "work", called: "work", expecting: nil)
+    await eventually { visit.visiting == nil }
+    let (files, input) = (visit.files, visit.input)
+    visit.send(.pairAgain)
+    await eventually { visit.files !== files }
+    #expect(visit.files !== files)
+    #expect(visit.input !== input)
   }
 
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.

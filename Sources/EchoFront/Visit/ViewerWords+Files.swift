@@ -1,4 +1,3 @@
-import EchoFront
 import Foundation
 
 /// The viewer's words for files dropped on the picture, and files or a picture pasted there. `name` is the other Mac's

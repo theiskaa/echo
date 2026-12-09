@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoViewer
 import EchoWire
 import QuartzCore

@@ -1,4 +1,3 @@
-import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
@@ -9,7 +8,7 @@ import Foundation
 /// a transfer and a fetch began last, whether or not the window is key, and how each ended stays until it has been seen
 /// (``EndSeen``). Made fresh for each visit, so nothing of one reaches the next.
 @MainActor
-final class VisitFiles {
+package final class VisitFiles {
   // What moved on: a transfer going there, or files coming here.
   private enum Moved {
     case transfer(TransferReport)
@@ -102,7 +101,7 @@ final class VisitFiles {
   /// - Parameter over: Whether files are over the picture.
   /// - Returns: Whether they would go there if let go now.
   @discardableResult
-  func drag(over: Bool) -> Bool {
+  package func drag(over: Bool) -> Bool {
     let over = over && !covered
     if dragging != over {
       dragging = over
@@ -118,7 +117,7 @@ final class VisitFiles {
   ///   - x: Where they were let go across the other Mac's display.
   ///   - y: Where they were let go down it.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
-  func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
+  package func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
     drag(over: false)
     guard !covered, takesDrops() else {
       return

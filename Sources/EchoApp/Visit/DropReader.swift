@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 
 /// What was dropped on the picture, as files on this Mac: file URLs as they are, and promised files, as Photos and Mail
 /// hand over what is dragged from them, received into a folder of Echo's own in the temporary folder, which goes once

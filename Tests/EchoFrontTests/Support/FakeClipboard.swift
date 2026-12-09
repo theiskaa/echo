@@ -1,6 +1,6 @@
 import EchoLink
 
-@testable import EchoApp
+@testable import EchoFront
 
 /// A clipboard as a visit's input reads it: each copy made on it is handed out at one look, and files or a picture
 /// handed out once more after ``ClipboardSeam/again``; where macOS asks, a look that may not ask finds only that it
