@@ -1,9 +1,31 @@
-import Foundation
+import AppKit
 import Testing
 
 @testable import EchoApp
 
+@MainActor
 struct DropReaderTests {
+  private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+
+  @Test("files let go are read as the files themselves")
+  func files() {
+    let file = URL(filePath: "/tmp/a.pdf")
+    pasteboard.clearContents()
+    pasteboard.writeObjects([file as NSURL])
+    guard case .files(let files) = DropReader.dropped(on: pasteboard) else {
+      Issue.record("no files were read")
+      return
+    }
+    #expect(files == [file])
+  }
+
+  @Test("a drag with neither files nor promises is read as nothing")
+  func nothing() {
+    pasteboard.clearContents()
+    pasteboard.setString("words", forType: .string)
+    #expect(DropReader.dropped(on: pasteboard) == nil)
+  }
+
   @Test("every file promised is waited for, as an older app's promise may hand over several")
   func severalPerPromise() async {
     let (results, result) = AsyncStream<URL?>.makeStream()

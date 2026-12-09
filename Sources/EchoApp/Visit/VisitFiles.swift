@@ -1,8 +1,8 @@
-import AppKit
 import EchoFront
 import EchoLink
 import EchoUI
 import EchoViewer
+import Foundation
 
 /// A visit's files: those dropped on its picture and those it pastes, sent on each of its sessions' links in turn,
 /// those copied on the other Mac and brought here, and how each goes, shown as it moves on. One card shows whichever of
@@ -10,12 +10,6 @@ import EchoViewer
 /// (``EndSeen``). Made fresh for each visit, so nothing of one reaches the next.
 @MainActor
 final class VisitFiles {
-  // Each drop goes one way: as files here, or as promises an app keeps until it hands them over.
-  private enum Dropped {
-    case files([URL])
-    case promised([NSFilePromiseReceiver])
-  }
-
   // What moved on: a transfer going there, or files coming here.
   private enum Moved {
     case transfer(TransferReport)
@@ -121,22 +115,20 @@ final class VisitFiles {
   /// promised them hands them over, and only if it still takes them then.
   ///
   /// - Parameters:
-  ///   - pasteboard: The drag's pasteboard.
   ///   - x: Where they were let go across the other Mac's display.
   ///   - y: Where they were let go down it.
-  func drop(_ pasteboard: NSPasteboard, x: UInt16, y: UInt16) {
+  ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
+  func drop(x: UInt16, y: UInt16, read: () -> Dropped?) {
     drag(over: false)
     guard !covered, takesDrops() else {
       return
     }
-    let files = DropReader.files(on: pasteboard)
-    let dropped: Dropped = files.isEmpty ? .promised(DropReader.promises(on: pasteboard)) : .files(files)
-    switch dropped {
+    switch read() {
     case .files(let files):
       transfers.add(FileDrop(files: files, x: x, y: y))
-    case .promised(let promises) where !promises.isEmpty:
-      receive(promises, x: x, y: y)
-    case .promised:
+    case .promised(let name, let count, let handOver):
+      receive(name, count: count, handOver, x: x, y: y)
+    case nil:
       break
     }
   }
@@ -176,13 +168,18 @@ final class VisitFiles {
 
   // Waits for the app to hand the files over, then sends them, unless the visit ended or the picture stopped taking
   // them meanwhile, as when control was given back; then the copies go at once.
-  private func receive(_ promises: [NSFilePromiseReceiver], x: UInt16, y: UInt16) {
-    let name = promises.first?.fileNames.first ?? ""
+  private func receive(
+    _ name: String,
+    count: Int,
+    _ handOver: @escaping () async -> (files: [URL], folder: URL, missed: Int)?,
+    x: UInt16,
+    y: UInt16
+  ) {
     getting = name
     changed()
     // Unstructured: ends on its own, within the reader's patience.
     Task { [weak self] in
-      let received = await DropReader.receive(promises)
+      let received = await handOver()
       guard let self, !self.ended else {
         if let received {
           try? FileManager.default.removeItem(at: received.folder)
@@ -191,7 +188,7 @@ final class VisitFiles {
       }
       self.getting = nil
       guard let received else {
-        self.transferred(TransferReport(name: name, count: promises.count, stage: .ended(.failed(.couldntRead))))
+        self.transferred(TransferReport(name: name, count: count, stage: .ended(.failed(.couldntRead))))
         return
       }
       guard !self.covered, self.takesDrops() else {

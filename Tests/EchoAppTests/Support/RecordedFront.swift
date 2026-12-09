@@ -1,0 +1,127 @@
+import EchoFront
+import EchoLink
+import EchoUI
+import EchoViewer
+import EchoWire
+import QuartzCore
+
+@testable import EchoApp
+
+/// A front end that keeps, in order, what a visit asks of it: of its picture's surface, and to bring the window
+/// forward, note a Mac opened or read the paired Macs again. The picture's layer and renderer are real; each dial takes
+/// the next of the outcomes given, and a dial past them finds nobody.
+@MainActor
+final class RecordedFront {
+  /// One thing a visit asked.
+  enum Call: Equatable {
+    case present
+    case opened(String)
+    case download
+    case changed
+    case renderer
+    case begin
+    case end
+    case newSession
+    case display(UInt32)
+    case scale(ViewerScale)
+    case cover(Bool)
+    case askForPicture
+    case draw(Drawn)
+    case endDrag
+    case dragOut
+  }
+
+  /// What a drawn chrome says of the steps a test takes: where the visit has got to, the scale, the stats and the
+  /// display named. What time and the link's own pace change, such as Connecting shown after a moment or the round
+  /// trip, is left out.
+  struct Drawn: Equatable {
+    var status: String
+    var scale: ViewerScale
+    var showsStats: Bool
+    var display: String?
+  }
+
+  /// Everything asked so far. A draw that says nothing new of the steps since the last draw is left out, so the calls
+  /// never hang on how fast a test runs.
+  private(set) var calls: [Call] = []
+
+  private let identity: Identity
+  private let store: PairedMacsStore
+  private var dials: [Result<Link, LinkError>]
+  private let layer = CAMetalLayer()
+  private var drawn: Drawn?
+
+  /// A front end for this device.
+  ///
+  /// - Parameters:
+  ///   - identity: This device's certificate.
+  ///   - store: Its paired Macs.
+  ///   - dials: What each dial finds, in turn.
+  init(identity: Identity, store: PairedMacsStore, dials: [Result<Link, LinkError>]) {
+    self.identity = identity
+    self.store = store
+    self.dials = dials
+    PictureLayer.setUp(layer)
+  }
+
+  /// What the visit is given.
+  var front: VisitFront {
+    VisitFront(
+      identity: identity,
+      store: store,
+      facts: {
+        VisitFacts(name: "Home", here: .mac, looks: MacLooks(), showsStats: false, keys: "⌘Esc", keysCapped: "⌘ Esc")
+      },
+      opened: { [self] in record(.opened($0)) },
+      dial: { [self] _, name, _, _, _ async throws(LinkError) in
+        let next = await dial(name)
+        return try next.get()
+      },
+      rule: ReconnectRule(),
+      clipboard: { FakeClipboard().seam },
+      held: { [] },
+      arriving: { .refusing },
+      surface: VisitSurface(
+        renderer: { [self] in
+          record(.renderer)
+          return PictureRenderer(layer: layer)
+        },
+        begin: { [self] _ in record(.begin) },
+        end: { [self] in record(.end) },
+        newSession: { [self] in record(.newSession) },
+        display: { [self] in record(.display($0.id)) },
+        scale: { [self] in record(.scale($0)) },
+        cover: { [self] in record(.cover($0)) },
+        askForPicture: { [self] in record(.askForPicture) },
+        draw: { [self] in draw($0) },
+        endDrag: { [self] in record(.endDrag) },
+        dragOut: { [self] _, _ in record(.dragOut) }
+      ),
+      present: { [self] in record(.present) },
+      download: { [self] in record(.download) },
+      changed: { [self] in record(.changed) }
+    )
+  }
+
+  private func dial(_ name: String) -> Result<Link, LinkError> {
+    dials.isEmpty ? .failure(.unreachable(name)) : dials.removeFirst()
+  }
+
+  private func draw(_ chrome: ViewerChromeState) {
+    let next = Drawn(
+      status: chrome.status,
+      scale: chrome.scale,
+      showsStats: chrome.showsStats,
+      display: chrome.shownDisplayName
+    )
+    guard next != drawn else {
+      return
+    }
+    drawn = next
+    record(.draw(next))
+  }
+
+  private func record(_ call: Call) {
+    calls.append(call)
+  }
+}

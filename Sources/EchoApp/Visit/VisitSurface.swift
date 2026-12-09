@@ -1,0 +1,71 @@
+import EchoUI
+import EchoViewer
+import EchoWire
+
+/// Where a visit's picture shows and what sits on it, as the visit asks of it: a seam, the main window's pane on the
+/// Mac and recorded in tests. One surface serves every visit in turn.
+struct VisitSurface: Sendable {
+  /// A renderer for the picture's layer; nil when the device can't draw.
+  var renderer: @MainActor @Sendable () -> PictureRenderer?
+  /// A visit begins: everything of the last is forgotten, and input goes through the one given.
+  var begin: @MainActor @Sendable (ViewerInput) -> Void
+  /// The visit ended: its input stops and its picture goes.
+  var end: @MainActor @Sendable () -> Void
+  /// A new session knows no size yet: the next viewport goes whatever it is.
+  var newSession: @MainActor @Sendable () -> Void
+  /// The display shown, which gives the picture its shape.
+  var display: @MainActor @Sendable (DisplayInfo) -> Void
+  /// Fit, or one of the other Mac's pixels per pixel.
+  var scale: @MainActor @Sendable (ViewerScale) -> Void
+  /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
+  var cover: @MainActor @Sendable (Bool) -> Void
+  /// Asks the other Mac for the picture again at the size shown now.
+  var askForPicture: @MainActor @Sendable () -> Void
+  /// Draws what sits around and over the picture, and routes input by it.
+  var draw: @MainActor @Sendable (ViewerChromeState) -> Void
+  /// A drag out of the picture ends now, as the visit is left.
+  var endDrag: @MainActor @Sendable () -> Void
+  /// The other Mac offered what its drag carries: a drag of it begins here, which starts the fetch once a place takes
+  /// the drop.
+  var dragOut: @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void
+
+  /// Creates the surface from its parts.
+  ///
+  /// - Parameters:
+  ///   - renderer: Makes a renderer for the picture's layer.
+  ///   - begin: Begins a visit, with its input.
+  ///   - end: Ends the visit.
+  ///   - newSession: Forgets the size told, for a new session.
+  ///   - display: Takes the display shown.
+  ///   - scale: Takes Fit or 100%.
+  ///   - cover: Takes whether something is over the picture.
+  ///   - askForPicture: Asks for the picture again.
+  ///   - draw: Draws the chrome.
+  ///   - endDrag: Ends a drag out.
+  ///   - dragOut: Begins a drag out.
+  init(
+    renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
+    begin: @escaping @MainActor @Sendable (ViewerInput) -> Void,
+    end: @escaping @MainActor @Sendable () -> Void,
+    newSession: @escaping @MainActor @Sendable () -> Void,
+    display: @escaping @MainActor @Sendable (DisplayInfo) -> Void,
+    scale: @escaping @MainActor @Sendable (ViewerScale) -> Void,
+    cover: @escaping @MainActor @Sendable (Bool) -> Void,
+    askForPicture: @escaping @MainActor @Sendable () -> Void,
+    draw: @escaping @MainActor @Sendable (ViewerChromeState) -> Void,
+    endDrag: @escaping @MainActor @Sendable () -> Void,
+    dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void
+  ) {
+    self.renderer = renderer
+    self.begin = begin
+    self.end = end
+    self.newSession = newSession
+    self.display = display
+    self.scale = scale
+    self.cover = cover
+    self.askForPicture = askForPicture
+    self.draw = draw
+    self.endDrag = endDrag
+    self.dragOut = dragOut
+  }
+}

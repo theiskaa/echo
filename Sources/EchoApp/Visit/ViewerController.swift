@@ -53,19 +53,11 @@ final class ViewerController {
   /// The visit as the main window shows it, until it is closed or left.
   private(set) var shown: VisitShown?
 
-  @ObservationIgnored private let thisMac: ThisMac
-  @ObservationIgnored private let preferences: Preferences
-  @ObservationIgnored private let rule: ReconnectRule
-  @ObservationIgnored private let arriving: () -> ArrivalFolder
-  @ObservationIgnored private let dial: ViewerSession.Dial
-  @ObservationIgnored private let onChange: () -> Void
-  @ObservationIgnored private let download: () -> Void
-  @ObservationIgnored private let present: () -> Void
+  // What the main window gives every visit: this Mac, the person's choices, and the picture on the window's card.
+  @ObservationIgnored private let front: VisitFront
   @ObservationIgnored private var visit: Visit?
   // Everything one visit shows and remembers, made fresh for each, so nothing of one visit reaches the next.
   @ObservationIgnored private var state = VisitState()
-  // The picture and what sits on it, on the main window's card, which every visit uses in turn.
-  @ObservationIgnored private let pane: PicturePane
   // The visit's way to the picture's layer, shut as the visit ends.
   @ObservationIgnored private var gate: PictureGate?
   // Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
@@ -102,7 +94,7 @@ final class ViewerController {
     @ObservationIgnored private var holding: Task<Void, Never>?
   #endif
 
-  /// Creates the controller.
+  /// Creates the controller for the main window's card.
   ///
   /// - Parameters:
   ///   - thisMac: This Mac's name, certificate and paired Macs.
@@ -114,7 +106,7 @@ final class ViewerController {
   ///   - present: Brings the main window forward, where a visit shows.
   ///   - download: Checks for the newer Echo in the main window, or opens the page it is downloaded from.
   ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
-  init(
+  convenience init(
     thisMac: ThisMac,
     preferences: Preferences,
     pane: PicturePane,
@@ -125,21 +117,50 @@ final class ViewerController {
     download: @escaping () -> Void,
     onChange: @escaping () -> Void
   ) {
-    self.thisMac = thisMac
-    self.preferences = preferences
-    self.pane = pane
-    self.rule = rule
-    self.arriving = arriving
-    self.dial = dial
-    self.present = present
-    self.download = download
-    self.onChange = onChange
+    self.init(
+      front: VisitFront(
+        identity: thisMac.identity,
+        store: thisMac.store,
+        facts: { [name = thisMac.name, preferences] in
+          VisitFacts(
+            name: name,
+            here: .mac,
+            looks: preferences.looks,
+            showsStats: preferences.showStats,
+            keys: preferences.controlShortcut.shown,
+            keysCapped: preferences.controlShortcut.capped
+          )
+        },
+        opened: { [preferences] in preferences.lastOpened[$0] = .now },
+        dial: dial,
+        rule: rule,
+        clipboard: { Clipboard(skipsCurrent: false).seam },
+        held: { InputMapping.modifiers(NSEvent.modifierFlags) },
+        arriving: { arriving() },
+        surface: VisitSurface(
+          renderer: { [pane] in PictureRenderer(layer: pane.metalLayer) },
+          begin: { [pane] in pane.begin($0) },
+          end: { [pane] in pane.end() },
+          newSession: { [pane] in pane.newSession() },
+          display: { [pane] in pane.show(display: $0) },
+          scale: { [pane] in pane.show(scale: $0) },
+          cover: { [pane] in pane.cover($0) },
+          askForPicture: { [pane] in pane.askForPicture() },
+          draw: { [pane] in pane.apply($0) },
+          endDrag: { [pane] in pane.endDrag() },
+          dragOut: { [pane] in pane.drag($0, start: $1) }
+        ),
+        present: { present() },
+        download: { download() },
+        changed: { onChange() }
+      )
+    )
     pane.events = PaneEvents(
       resized: { [weak self] in self?.session?.resize($0) },
       event: { [weak self] in self?.send($0) },
       dragging: { [weak self] over in self?.files?.drag(over: over) ?? false },
       dragEnded: { [weak self] in self?.files?.drag(over: false) },
-      dropped: { [weak self] pasteboard, x, y in self?.files?.drop(pasteboard, x: x, y: y) },
+      dropped: { [weak self] pasteboard, x, y in self?.files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) } },
       watchingInput: { [weak self] in
         self?.pulse += 1
         self?.redraw()
@@ -152,6 +173,13 @@ final class ViewerController {
     }
   }
 
+  /// Creates the controller over what a front end gives its visits.
+  ///
+  /// - Parameter front: This device, the person's choices, and where the picture shows.
+  init(front: VisitFront) {
+    self.front = front
+  }
+
   /// Opens the Mac at `address`. The visit to it under way, wherever a look found it, comes to the front instead; a
   /// visit to another Mac, or one that ended, gives way, its let go going first: picking another Mac switches to it.
   func connect(to address: String, called name: String, expecting key: KeyHash?) {
@@ -162,7 +190,7 @@ final class ViewerController {
     if let visit, visiting != nil,
       visiting == address || visit.choiceID == ListedMac.choiceID(key: key, address: address)
     {
-      present()
+      front.present()
       return
     }
     if visit != nil {
@@ -172,11 +200,11 @@ final class ViewerController {
     visit = Visit(serial: visits, address: address, name: name, key: key)
     visiting = address
     // A new visit starts from nothing of the last: watching, fitted and drawing.
-    state = VisitState(showsStats: preferences.showStats)
+    state = VisitState(showsStats: front.facts().showsStats)
     beginFiles(for: visits)
     pulse = 0
-    present()
-    renderer = PictureRenderer(layer: pane.metalLayer)
+    front.present()
+    renderer = front.surface.renderer()
     beginPane()
     redraw()
     // Unstructured: connecting shows only after 300 ms, so a quick connect never flashes it; cancelled with the visit.
@@ -233,7 +261,7 @@ final class ViewerController {
       return
     }
     state.scale = scale
-    pane.show(scale: scale)
+    front.surface.scale(scale)
     redraw()
   }
 
@@ -244,7 +272,7 @@ final class ViewerController {
   func cover(_ covered: Bool) {
     self.covered = covered
     files?.covered = covered
-    pane.cover(covered)
+    front.surface.cover(covered)
   }
 
   /// Whether the window is key: how a transfer or a fetch ended stays on the card until the person is back to read it.
@@ -301,7 +329,7 @@ final class ViewerController {
     case .connected, .reconnecting, .ended:
       break
     }
-    pane.endDrag()
+    front.surface.endDrag()
     input?.input(.letGo(LetGo()))
     answer(false)
     leaving = state.tookControl ? visit?.serial : nil
@@ -320,16 +348,16 @@ final class ViewerController {
     renderer = nil
     shown = nil
     // Nothing of the visit stays for the View menu or a scale chosen after it.
-    state = VisitState(showsStats: preferences.showStats)
+    state = VisitState(showsStats: front.facts().showsStats)
     connection = .idle
-    onChange()
+    front.changed()
   }
 
   // A visit's files, what it brings here and its input, made fresh for it, so a visit opened again or paired again
   // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
   // files it was made with, so a late send from one left behind never reaches the next.
   private func beginFiles(for serial: Int) {
-    let bringing = Bringing(folder: arriving()) { [weak self] files, since in
+    let bringing = Bringing(folder: front.arriving()) { [weak self] files, since in
       await self?.place(files, since: since, from: serial) ?? false
     }
     let files = VisitFiles(
@@ -343,9 +371,9 @@ final class ViewerController {
     connects += 1
     let opened = connects
     let input = ViewerInput(
-      clipboard: Clipboard(skipsCurrent: false).seam,
+      clipboard: front.clipboard(),
       pasting: { [transfers = files.transfers] in await VisitFiles.paste($0, on: transfers) },
-      held: { InputMapping.modifiers(NSEvent.modifierFlags) },
+      held: front.held,
       send: { [weak self, fetches = files.fetches] message in
         guard let self, self.connects == opened else {
           return
@@ -400,9 +428,9 @@ final class ViewerController {
       return
     }
     gate = PictureGate()
-    pane.begin(input)
+    front.surface.begin(input)
     // The pane forgets what covered the last visit's picture; whatever covers the window's still covers this one.
-    pane.cover(covered)
+    front.surface.cover(covered)
   }
 
   // The picture stops: it is no longer wanted from the other Mac, its gate shuts before the pane forgets it, and the
@@ -411,7 +439,7 @@ final class ViewerController {
     session?.showPicture(false)
     gate?.shut()
     gate = nil
-    pane.end()
+    front.surface.end()
   }
 
   /// Does what the person asks of the visit: on its header, its messages, or the picture.
@@ -445,7 +473,7 @@ final class ViewerController {
       // so a quick answer can't land before it.
       Task { [weak self, session] in
         await session?.retryPicture()
-        self?.pane.askForPicture()
+        self?.front.surface.askForPicture()
       }
     case .again:
       guard case .ended = state.phase else {
@@ -460,7 +488,7 @@ final class ViewerController {
     case .pairAgain:
       pairAgain()
     case .download:
-      download()
+      front.download()
     case .cancelTransfer:
       files?.cancel()
     case .bringFiles:
@@ -493,10 +521,10 @@ final class ViewerController {
     }
     // Unstructured: one short change to the paired Macs, then the new visit; acts only while this visit is still the
     // one shown.
-    Task { [weak self, thisMac] in
+    Task { [weak self, store = front.store] in
       do throws(LinkError) {
-        if let key = await thisMac.store.key(at: visit.address) {
-          try await thisMac.store.stopOpening(key)
+        if let key = await store.key(at: visit.address) {
+          try await store.stopOpening(key)
         }
       } catch {
         self?.pairAgainFailed(error, visit)
@@ -508,7 +536,7 @@ final class ViewerController {
 
   private func pairAgain(_ visit: Visit) {
     // The list changed even when the window has closed meanwhile.
-    onChange()
+    front.changed()
     guard self.visit?.serial == visit.serial else {
       return
     }
@@ -554,7 +582,7 @@ final class ViewerController {
     }
     task?.cancel()
     let origin = ContinuousClock.now
-    let loop = VisitLoop(rule: rule, pause: { try await Task.sleep(for: $0) }, now: { origin.duration(to: .now) })
+    let loop = VisitLoop(rule: front.rule, pause: { try await Task.sleep(for: $0) }, now: { origin.duration(to: .now) })
     // Unstructured: a visit lasts until it ends by itself or the person disconnects, which cancels it.
     task = Task { [weak self] in
       let ending = await loop.run(
@@ -566,7 +594,7 @@ final class ViewerController {
           self?.redraw()
         }
       )
-      let store = self?.thisMac.store
+      let store = self?.front.store
       guard let ending, let routes = await store?.routes(at: visit.address, key: visit.key), let self,
         self.visit?.serial == visit.serial
       else {
@@ -582,9 +610,9 @@ final class ViewerController {
   private func attempt(_ visit: Visit, over standby: Link?) async -> SessionEnd? {
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = ViewerSession(
-      identity: thisMac.identity,
+      identity: front.identity,
       name: macs.thisMac,
-      store: thisMac.store,
+      store: front.store,
       copied: { report.yield(.copied($0)) },
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },
@@ -632,7 +660,7 @@ final class ViewerController {
         guard self.visit?.serial == visit.serial, let fetches else {
           continue
         }
-        pane.drag(drag) { delivery in fetches.fetch(drag: drag, from: session, delivery: delivery) }
+        front.surface.dragOut(drag) { delivery in fetches.fetch(drag: drag, from: session, delivery: delivery) }
       }
     }
     let end = await running
@@ -671,7 +699,7 @@ final class ViewerController {
       let wasOnStage = state.onStage
       let (ask, notes) = state.connected(watching)
       if state.onStage, !wasOnStage {
-        preferences.lastOpened[ListedMac.choiceID(key: visit.key, address: visit.address)] = .now
+        front.opened(ListedMac.choiceID(key: visit.key, address: visit.address))
       }
       if let ask {
         show(ask)
@@ -688,11 +716,11 @@ final class ViewerController {
 
   private func show(_ ask: DisplayAsk) {
     if ask.newSession {
-      pane.newSession()
+      front.surface.newSession()
     }
-    pane.show(display: ask.display)
+    front.surface.display(ask.display)
     if ask.actualSize {
-      pane.show(scale: .actual)
+      front.surface.scale(.actual)
     }
   }
 
@@ -702,7 +730,7 @@ final class ViewerController {
     state.end(ending)
     visiting = nil
     redraw()
-    onChange()
+    front.changed()
   }
 
   // How each link is reached: as the controller was made to, or in a debug build through the relay if one is named,
@@ -710,12 +738,12 @@ final class ViewerController {
   private var dialling: ViewerSession.Dial {
     #if DEBUG
       return {
-        [fault, dial = relay?.dial ?? dial] address, name, identity, key, limit async throws(LinkError) in
+        [fault, dial = relay?.dial ?? front.dial] address, name, identity, key, limit async throws(LinkError) in
         try await dial(address, name, identity, key, limit)
           .held(by: fault)
       }
     #else
-      return dial
+      return front.dial
     #endif
   }
 
@@ -767,7 +795,7 @@ final class ViewerController {
     countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
     connection = state.isOpening ? .opening(visit.address) : .idle
     let drawn = current
-    pane.apply(drawn)
+    front.surface.draw(drawn)
     let next = VisitShown(
       address: visit.address,
       choiceID: visit.choiceID,
@@ -828,17 +856,19 @@ final class ViewerController {
 
   // The visit's two Macs as the person named them, the other by what stays the same wherever a look finds it.
   private var macs: VisitMacs {
-    VisitMacs(
+    let facts = front.facts()
+    return VisitMacs(
       own: visit?.name ?? "",
       id: visit?.choiceID ?? "",
-      thisMac: thisMac.name,
-      looks: preferences.looks,
-      here: .mac
+      thisMac: facts.name,
+      looks: facts.looks,
+      here: facts.here
     )
   }
 
   private func shown(_ macs: VisitMacs) -> ViewerChromeState {
-    ViewerPresenter.chrome(
+    let facts = front.facts()
+    return ViewerPresenter.chrome(
       macs: macs,
       phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
       mode: state.chosen,
@@ -850,8 +880,8 @@ final class ViewerController {
       passingNote: state.passingNote,
       pairAgainFailed: state.pairAgainFailed,
       routed: state.routed,
-      keys: preferences.controlShortcut.shown,
-      keysCapped: preferences.controlShortcut.capped
+      keys: facts.keys,
+      keysCapped: facts.keysCapped
     )
   }
 }

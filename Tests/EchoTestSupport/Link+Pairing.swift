@@ -4,7 +4,7 @@ import Testing
 
 extension Link {
   /// The Mac's side of pairing, by hand, up to the code both people compare.
-  func pairByHand() async throws {
+  public func pairByHand() async throws {
     guard case .hello = try await control.receive() else {
       Issue.record("no hello came")
       return

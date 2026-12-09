@@ -7,29 +7,34 @@ enum DropReader {
   // How long an app has to hand over what it promised: Photos can take seconds to export.
   private static let patience = Duration.seconds(60)
 
-  /// The file URLs on a dragging pasteboard.
+  /// What was let go on a dragging pasteboard: its file URLs, or else the files its promises hand over.
   ///
   /// - Parameter pasteboard: The pasteboard.
-  /// - Returns: The files and folders.
-  static func files(on pasteboard: NSPasteboard) -> [URL] {
+  /// - Returns: The drop; nil when it holds neither.
+  static func dropped(on pasteboard: NSPasteboard) -> Dropped? {
+    let files = files(on: pasteboard)
+    guard files.isEmpty else {
+      return .files(files)
+    }
+    let promises = promises(on: pasteboard)
+    guard let first = promises.first else {
+      return nil
+    }
+    return .promised(name: first.fileNames.first ?? "", count: promises.count) { await receive(promises) }
+  }
+
+  private static func files(on pasteboard: NSPasteboard) -> [URL] {
     let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
     return pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
   }
 
-  /// The promises on a dragging pasteboard.
-  ///
-  /// - Parameter pasteboard: The pasteboard.
-  /// - Returns: The promises.
-  static func promises(on pasteboard: NSPasteboard) -> [NSFilePromiseReceiver] {
+  private static func promises(on pasteboard: NSPasteboard) -> [NSFilePromiseReceiver] {
     pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []
   }
 
-  /// Receives promised files into a new folder of Echo's own.
-  ///
-  /// - Parameter promises: The promises.
-  /// - Returns: The files that came, the folder to remove once they are sent, and how many promised never came; nil
-  ///   when none came.
-  static func receive(_ promises: [NSFilePromiseReceiver]) async -> (files: [URL], folder: URL, missed: Int)? {
+  // Receives promised files into a new folder of Echo's own: the files that came, the folder to remove once they are
+  // sent, and how many promised never came; nil when none came.
+  private static func receive(_ promises: [NSFilePromiseReceiver]) async -> (files: [URL], folder: URL, missed: Int)? {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "Echo Promised", directoryHint: .isDirectory)
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
