@@ -1,33 +1,42 @@
 import SwiftUI
 
-/// The field this iPad's name is typed in, under what it is for: the name the Macs will see it by.
+/// The field this device's name is typed in, as one group on a page's ground: what the name is for as the group's
+/// title, and the field as its one row. It is iOS's own: the Mac names itself in Settings, with an editor that also
+/// picks its icon.
 struct NameField: View {
   let field: NameFieldState
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    VStack(spacing: Spacing.xs) {
-      Text(field.label)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-      TextField(
-        field.label,
-        text: Binding(get: { field.text }, set: { send(.name($0)) }),
-        prompt: Text(field.placeholder)
-      )
-      .multilineTextAlignment(.center)
-      .pageField()
+    FormGroup(title: field.label, look: .page) {
+      FormRow {
+        TextField(
+          field.label,
+          text: Binding(get: { field.text }, set: { send(.name($0)) }),
+          prompt: Text(field.placeholder)
+        )
+        .textFieldStyle(.plain)
+        .autocorrectionDisabled()
+        .font(Typography.body)
+      } trailing: {
+      }
     }
+    // The group reads from its leading edge wherever it stands, also on a page that centres its lines.
+    .multilineTextAlignment(.leading)
   }
 }
 
 #if DEBUG
-  #Preview("Nothing typed, and typed") {
-    VStack(spacing: Spacing.l) {
+  #Preview("Nothing typed, and typed, dark") {
+    VStack(spacing: 0) {
       NameField(field: PreviewStates.nameField) { _ in }
+        .padding(Spacing.xl)
+        .background(Palette.page)
       NameField(field: PreviewStates.nameFieldTyped) { _ in }
+        .padding(Spacing.xl)
+        .background(Palette.page)
+        .environment(\.colorScheme, .dark)
     }
-    .padding(Spacing.l)
-    .background(Palette.card)
+    .frame(width: 460)
   }
 #endif

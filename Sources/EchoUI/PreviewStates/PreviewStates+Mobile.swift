@@ -21,12 +21,15 @@
       link: URL(string: "https://echotail.net"),
       nearby: "Pair while you're near your Mac: someone at it needs to click Allow.",
       naming: nameField,
+      network: "On this network",
       macs: [sidebarMacs[0]],
       pair: "Pair",
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
       localNetwork: nil,
       openSettings: "Open Settings",
+      noNew: nil,
+      tailscale: "Over Tailscale",
       typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
       typedPlaceholder: "Name or address",
       typed: "",
@@ -57,11 +60,21 @@
       return page
     }
 
+    /// A look that found only Macs already paired, once this device has its name.
+    static var addMacOnlyPaired: AddMacPageState {
+      var page = addMacFound
+      page.naming = nil
+      page.macs = []
+      page.noNew = "No new Macs on this network. Your Macs are in the sidebar."
+      return page
+    }
+
     static let addMacPages = [
       PreviewSample(name: "Found", state: addMacFound),
       PreviewSample(name: "Looking", state: addMacLooking),
       PreviewSample(name: "None on this network", state: addMacNoneNearby),
       PreviewSample(name: "A name typed", state: addMacTyped),
+      PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
     ]
 
     static let mobileHome = MobileMainState(
@@ -167,6 +180,13 @@
       state.macs = page.macs
       state.selected = .add
       state.stage = .add(page)
+      return state
+    }
+
+    /// The page for adding a Mac once a look found only Macs already paired, which stay in the sidebar.
+    static var mobileAddOnlyPaired: MobileMainState {
+      var state = mobileAdd(addMacOnlyPaired)
+      state.macs = sidebarMacs
       return state
     }
 
@@ -324,6 +344,7 @@
       PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
       PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),
       PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+      PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
       PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
       PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
       PreviewSample(name: "code", state: mobilePairing(mobileCompare)),

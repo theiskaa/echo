@@ -1,109 +1,104 @@
 import SwiftUI
 
-/// The page for adding a Mac on an iPad, and what shows while none is known: Echo's mark in grey, where to get Echo for
-/// the Mac with Share, that pairing happens near it, the field for this iPad's name until it first pairs, the Macs
-/// found on this network each with Pair, where to turn Local Network on when none is found, the field for a Mac's
-/// Tailscale name or address with Pair, and Look Again.
+/// The page for adding a Mac on iOS, and what shows while none is known: one column down the page's ground, clear of
+/// the room's sides, which scrolls when it is taller than its room. It opens as the Mac's empty page does
+/// (``PageIntro``), with Share for where to get Echo for the Mac. Under that stand the field for this device's name
+/// until it first pairs, the Macs found on this network, each with Pair, under a title that ends in Look Again, and
+/// the field for a Mac's Tailscale name or address with Pair. The page is iOS's own because pairing starts on it: the
+/// Mac's empty page only leads to Setup, and the Macs it finds are rows of its sidebar. Each of its parts is a view
+/// the Mac draws with too.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
+  private let look = FormLook.page
 
   var body: some View {
-    VStack(spacing: MainLayout.pageGap) {
-      EchoMark(active: false)
-        .foregroundStyle(Palette.device)
-        .frame(width: MainLayout.pageMark, height: MainLayout.pageMark)
-        .accessibilityHidden(true)
-      Text(page.title)
-        .font(Typography.stateTitle)
-        .accessibilityAddTraits(.isHeader)
-      Text(page.getEcho)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      if let link = page.link {
-        ShareLink(page.share, item: link)
-          .buttonStyle(.capsule(.plain, .large))
-      }
-      line(page.nearby)
-        .padding(.top, MainLayout.openGap)
-      if let naming = page.naming {
-        NameField(field: naming, send: send)
-      }
-      VStack(spacing: MainLayout.rowGap) {
-        if page.isLooking {
-          LookingRow(title: page.lookingTitle)
+    ScrollView {
+      VStack(spacing: MobileLayout.sectionGap) {
+        PageIntro(title: page.title, detail: page.getEcho) {
+          if let link = page.link {
+            ShareLink(page.share, item: link)
+          }
         }
-        ForEach(page.macs) { mac in
-          found(mac)
+        if let naming = page.naming {
+          NameField(field: naming, send: send)
+        }
+        network
+        tailscale
+      }
+      .frame(maxWidth: MobileLayout.column)
+      .padding(.horizontal, Spacing.xl)
+      .padding(.top, MobileLayout.columnTop)
+      .padding(.bottom, Spacing.xl)
+      .frame(maxWidth: .infinity)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+  }
+
+  private var network: some View {
+    FormGroup(title: page.network, footnote: page.nearby, look: look, action: page.lookAgain) {
+      send(.main(.lookAgain))
+    } content: {
+      if page.isLooking {
+        LookingRow(title: page.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      ForEach(page.macs) { mac in
+        FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
+          Button(page.pair) { send(.main(.open(id: mac.id))) }
+            .buttonStyle(.capsule(.primary, .small))
+            .disabled(!mac.canOpen)
         }
       }
       if let localNetwork = page.localNetwork {
-        line(localNetwork)
-        Button(page.openSettings) { send(.openSystemSettings) }
-          .buttonStyle(.capsule(.plain, .large))
+        NoteRow(text: localNetwork, action: page.openSettings) { send(.openSystemSettings) }
       }
-      line(page.typedHint)
-        .padding(.top, MainLayout.openGap)
-      typedField
-      if let lookAgain = page.lookAgain {
-        Button(lookAgain) { send(.main(.lookAgain)) }
-          .buttonStyle(.capsule(.plain, .large))
+      if let noNew = page.noNew {
+        NoteRow(text: noNew)
       }
     }
-    .multilineTextAlignment(.center)
-    .pageFrame()
   }
 
-  private var typedField: some View {
-    HStack(spacing: MainLayout.iconGap) {
-      TextField(
-        page.typedHint,
-        text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
-        prompt: Text(page.typedPlaceholder)
-      )
-      .pageField()
-      .onSubmit { send(.pairTyped) }
-      Button(page.pair) { send(.pairTyped) }
-        .buttonStyle(.capsule(.primary, .small))
-        .disabled(!page.canPairTyped)
+  private var tailscale: some View {
+    FormGroup(title: page.tailscale, footnote: page.typedHint, look: look) {
+      FormRow(symbol: "globe") {
+        TextField(
+          page.typedHint,
+          text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
+          prompt: Text(page.typedPlaceholder)
+        )
+        .textFieldStyle(.plain)
+        .autocorrectionDisabled()
+        .font(Typography.body)
+        .onSubmit { send(.pairTyped) }
+      } trailing: {
+        Button(page.pair) { send(.pairTyped) }
+          .buttonStyle(.capsule(.primary, .small))
+          .disabled(!page.canPairTyped)
+      }
     }
-  }
-
-  private func line(_ text: String) -> some View {
-    Text(text)
-      .font(Typography.small)
-      .foregroundStyle(.secondary)
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func found(_ mac: PanelMac) -> some View {
-    HStack(spacing: MainLayout.iconGap) {
-      MacRowLabel(symbol: mac.symbol, name: mac.name, detail: mac.detail, dot: mac.dot?.color, isDimmed: mac.isDimmed)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      Button(page.pair) { send(.main(.open(id: mac.id))) }
-        .buttonStyle(.capsule(.primary, .small))
-        .disabled(!mac.canOpen)
-    }
-    .padding(.horizontal, MainLayout.rowInset)
-    .frame(height: MainLayout.rowHeight)
   }
 }
 
 #if DEBUG
-  #Preview("Found, looking, and dark") {
-    VStack(spacing: 0) {
-      ForEach(PreviewStates.addMacPages, id: \.name) { sample in
-        AddMacPage(page: sample.state) { _ in }
-          .frame(width: 640, height: 520)
-          .background(Palette.card)
-        Divider()
+  #Preview("Found, looking, none, a name typed and only paired") {
+    ScrollView {
+      VStack(spacing: 0) {
+        ForEach(PreviewStates.addMacPages, id: \.name) { sample in
+          AddMacPage(page: sample.state) { _ in }
+            .frame(width: 720, height: 720)
+            .background(Palette.page)
+          Divider()
+        }
       }
-      AddMacPage(page: PreviewStates.addMacFound) { _ in }
-        .frame(width: 640, height: 520)
-        .background(Palette.card)
-        .preferredColorScheme(.dark)
     }
+    .frame(height: 800)
+  }
+
+  #Preview("Found, dark, in a narrow room") {
+    AddMacPage(page: PreviewStates.addMacFound) { _ in }
+      .frame(width: 390, height: 720)
+      .background(Palette.page)
+      .preferredColorScheme(.dark)
   }
 #endif

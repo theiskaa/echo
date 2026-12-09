@@ -7,29 +7,12 @@ struct EmptyPage: View {
   let send: (MainEvent) -> Void
 
   var body: some View {
-    VStack(spacing: MainLayout.pageGap) {
-      EchoMark(active: false)
-        .foregroundStyle(Palette.device)
-        .frame(width: MainLayout.pageMark, height: MainLayout.pageMark)
-        .accessibilityHidden(true)
-      Text(page.title)
-        .font(Typography.stateTitle)
-        .accessibilityAddTraits(.isHeader)
-      Text(page.detail)
-        .font(Typography.body)
-        .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: ViewerLayout.actionGap) {
-        Button(page.openSetup) { send(.panel(.openSetup)) }
-        if let lookAgain = page.lookAgain {
-          Button(lookAgain) { send(.lookAgain) }
-        }
+    PageIntro(title: page.title, detail: page.detail) {
+      Button(page.openSetup) { send(.panel(.openSetup)) }
+      if let lookAgain = page.lookAgain {
+        Button(lookAgain) { send(.lookAgain) }
       }
-      .buttonStyle(.capsule(.plain, .large))
-      .padding(.top, MainLayout.openGap)
     }
-    .multilineTextAlignment(.center)
     .pageFrame()
   }
 }

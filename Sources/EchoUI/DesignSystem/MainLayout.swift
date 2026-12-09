@@ -64,10 +64,6 @@ public enum MainLayout {
   static let dimmed = 0.5
   /// The empty page's mark.
   static let pageMark: CGFloat = 64
-  /// A field typed in on a page, as wide as the page's button, and its words' inset in it.
-  /// On iOS the field keeps the Mac's width while the button is wider.
-  static let pageField = Platform.pick(mac: ControlLayout.pageButtonMinWidth, mobile: 180)
-  static let pageFieldInset = EdgeInsets(top: Spacing.xs, leading: Spacing.s, bottom: Spacing.xs, trailing: Spacing.s)
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.

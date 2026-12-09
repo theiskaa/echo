@@ -149,6 +149,71 @@ struct MobilePresenterTests {
     #expect([found, looking, unlooked].allSatisfy { $0.localNetwork == nil })
   }
 
+  @Test("the add page names its two sections")
+  func addPageNamesSections() {
+    guard case .add(let page) = state([]).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(page.network == MobileWords.onThisNetwork)
+    #expect(page.tailscale == MobileWords.overTailscale)
+  }
+
+  @Test("Look Again is offered only once a look has ended")
+  func lookAgainOnceLookEnded() {
+    guard case .add(let first) = state([], looking: true).stage,
+      case .add(let again) = state([studio], chosen: .add, looking: true, foundNearby: true).stage,
+      case .add(let none) = state([], foundNearby: false).stage,
+      case .add(let found) = state([studio], chosen: .add, foundNearby: true).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect([first, again].allSatisfy { $0.lookAgain == nil })
+    #expect([none, found].allSatisfy { $0.lookAgain == MobileWords.lookAgain })
+  }
+
+  @Test("a look that found only Macs already paired says they are in the sidebar")
+  func onlyPairedSaysSidebar() {
+    var known = studio
+    known.pairedKey = studioKey
+    let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
+    guard case .add(let ended) = state([known], paired: paired, chosen: .add, foundNearby: true).stage,
+      case .add(let looking) = state([known], paired: paired, chosen: .add, looking: true, foundNearby: true).stage,
+      case .add(let unlooked) = state([known], paired: paired, chosen: .add).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(ended.macs.isEmpty)
+    #expect(ended.noNew == MobileWords.noNewMacs)
+    #expect(ended.localNetwork == nil)
+    #expect([looking, unlooked].allSatisfy { $0.noNew == nil })
+  }
+
+  @Test("a look that found a Mac to pair doesn't say there are none")
+  func macToPairSaysNothing() {
+    var known = studio
+    known.pairedKey = studioKey
+    let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
+    let mini = ListedMac(
+      id: "Mini.local",
+      name: "Mini",
+      address: "Mini.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    guard case .add(let found) = state([known, mini], paired: paired, chosen: .add, foundNearby: true).stage,
+      case .add(let none) = state([], foundNearby: false).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(found.macs.map(\.id) == ["Mini.local"])
+    #expect([found, none].allSatisfy { $0.noNew == nil })
+  }
+
   @Test("the name field shows until the first pairing")
   func nameFieldUntilPaired() {
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)

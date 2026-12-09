@@ -93,10 +93,8 @@ public struct MobileMainView<Picture: View>: View {
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
-      PageScroll {
-        AddMacPage(page: page, send: send)
-      }
-      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      AddMacPage(page: page, send: send)
+        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting(let message):
       PageScroll {
         ConnectingPage(message: message) { send(.main(.viewer($0))) }
