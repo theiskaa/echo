@@ -18,6 +18,13 @@ struct TypedAddressTests {
     #expect(TypedAddress.address("[fd7a::1]") == "fd7a::1")
   }
 
+  @Test("an IPv6 address with a lone bracket is refused")
+  func loneBracket() {
+    #expect(TypedAddress.address("[fd7a::1") == nil)
+    #expect(TypedAddress.address("fd7a::1]") == nil)
+    #expect(TypedAddress.address("[[fd7a::1]]") == nil)
+  }
+
   @Test("a name's last dot is dropped")
   func lastDotDropped() {
     #expect(TypedAddress.address("studio.example.ts.net.") == "studio.example.ts.net")
