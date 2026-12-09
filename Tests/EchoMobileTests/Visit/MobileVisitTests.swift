@@ -86,6 +86,37 @@ struct MobileVisitTests {
     #expect(known.shown?.chrome.message?.body != MobileWords.typedCantReach)
   }
 
+  @Test("a reconnect expects the key that let this iPad in")
+  func reconnectExpectsLearnedKey() async throws {
+    let (first, firstHost, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, secondHost, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    // Stored at its own address with the route typed, so nothing but the visit pins its key there.
+    var studio = PairedMac(name: "Studio", address: "Studio.local", key: hostKey, mayConnectHere: false)
+    studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]
+    let asked = Recorder<KeyHash?>()
+    let visit = try await makeVisit(paired: [studio]) { _, _, _, key, _ in
+      asked.record(key)
+      return asked.all.count == 1 ? first : second
+    }
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    guard case .hello = try await firstHost.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    try await firstHost.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    await eventually { visit.shown?.letIn == true }
+    closeFirst()
+    guard case .hello = try await secondHost.control.receive() else {
+      Issue.record("no second hello came")
+      return
+    }
+    #expect(asked.all == [nil, hostKey])
+  }
+
   private func makeVisit(paired: [PairedMac] = [], dial: @escaping ViewerSession.Dial) async throws -> MobileVisit {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)

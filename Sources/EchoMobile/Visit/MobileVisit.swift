@@ -303,7 +303,7 @@ final class MobileVisit {
         }
       )
       let store = self?.device.store
-      guard let ending, let routes = await store?.routes(at: visit.address, key: visit.key), let self,
+      guard let ending, let routes = await store?.routes(at: visit.address, key: self?.visit?.key), let self,
         self.visit?.serial == visit.serial
       else {
         return
