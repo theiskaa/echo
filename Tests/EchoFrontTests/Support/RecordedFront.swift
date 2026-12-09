@@ -2,14 +2,16 @@ import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
+import Observation
 import QuartzCore
 
 @testable import EchoFront
 
 /// A front end that keeps, in order, what a visit asks of it: of its picture's surface, and to bring the window
 /// forward, note a Mac opened or read the paired Macs again. The picture's layer and renderer are real; each dial takes
-/// the next of the outcomes given, and a dial past them finds nobody.
+/// the next of the outcomes given, and a dial past them finds nobody. The person's choices change as a test sets them.
 @MainActor
+@Observable
 final class RecordedFront {
   /// One thing a visit asked.
   enum Call: Equatable {
@@ -42,13 +44,22 @@ final class RecordedFront {
 
   /// Everything asked so far. A draw that says nothing new of the steps since the last draw is left out, so the calls
   /// never hang on how fast a test runs.
-  private(set) var calls: [Call] = []
+  @ObservationIgnored private(set) var calls: [Call] = []
+  /// This device's name and the person's choices, as the visit reads them now.
+  var facts = VisitFacts(
+    name: "Home",
+    here: .mac,
+    looks: MacLooks(),
+    showsStats: false,
+    keys: "⌘Esc",
+    keysCapped: "⌘ Esc"
+  )
 
   private let identity: Identity
   private let store: PairedMacsStore
-  private var dials: [Result<Link, LinkError>]
-  private let layer = CAMetalLayer()
-  private var drawn: Drawn?
+  @ObservationIgnored private var dials: [Result<Link, LinkError>]
+  @ObservationIgnored private let layer = CAMetalLayer()
+  @ObservationIgnored private var drawn: Drawn?
 
   /// A front end for this device.
   ///
@@ -68,9 +79,7 @@ final class RecordedFront {
     VisitFront(
       identity: identity,
       store: store,
-      facts: {
-        VisitFacts(name: "Home", here: .mac, looks: MacLooks(), showsStats: false, keys: "⌘Esc", keysCapped: "⌘ Esc")
-      },
+      facts: { [self] in facts },
       opened: { [self] in record(.opened($0)) },
       dial: { [self] _, name, _, _, _ async throws(LinkError) in
         let next = await dial(name)

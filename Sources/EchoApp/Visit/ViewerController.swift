@@ -8,9 +8,6 @@ import EchoViewer
 final class ViewerController {
   /// Every visit in turn, on the window's card.
   let visit: Visit
-  // A visit says the control shortcut and routes keys by it, and names both Macs as the person named them, so a new
-  // shortcut or name is drawn and routed at once.
-  private var shortcutFollowing: Following?
   #if DEBUG
     // The stall the Debug menu makes on the links dialled so far, and the end of the hold under way.
     private let fault: LinkFault
@@ -88,11 +85,6 @@ final class ViewerController {
       },
       watchingInput: { [weak visit] in visit?.watchingInput() }
     )
-    shortcutFollowing = follow { [preferences] in
-      (preferences.controlShortcut, preferences.looks)
-    } apply: { [weak visit] _ in
-      visit?.redraw()
-    }
   }
 
   #if DEBUG

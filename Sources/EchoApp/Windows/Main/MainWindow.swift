@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 import EchoWire
 import SwiftUI

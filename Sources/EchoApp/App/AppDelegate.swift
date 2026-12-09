@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 
 /// Makes the app's parts once, at launch, and keeps them.
 final class AppDelegate: NSObject, NSApplicationDelegate {

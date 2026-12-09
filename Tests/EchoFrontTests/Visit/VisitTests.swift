@@ -166,6 +166,22 @@ struct VisitTests {
     #expect(visit.input !== input)
   }
 
+  @Test("a visit draws a name or control shortcut chosen meanwhile at once, and opens with the stats as chosen")
+  func followsChoices() async throws {
+    let front = try await recordedFront(dials: [.failure(.unreachable("Studio"))])
+    front.facts.showsStats = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    await eventually { visit.visiting == nil }
+    #expect(visit.shown?.chrome.showsStats == true)
+    #expect(visit.menu.showsStats)
+    let id = try #require(visit.shown?.choiceID)
+    front.facts.looks.keep(MacLook(name: "Office"), for: id)
+    await eventually { visit.shown?.chrome.name == "Office" }
+    front.facts.keysCapped = "⌃ ⌥ C"
+    await eventually { visit.shown?.chrome.controlNote.keys == "⌃ ⌥ C" }
+  }
+
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
   private func recordedFront(
     paired: [PairedMac] = [],

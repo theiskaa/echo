@@ -1,14 +1,15 @@
 import Observation
 
 /// Calls `apply` with what `read` returns now, and again after every change to what it read, until the returned
-/// ``Following`` is stopped: how an AppKit shell follows the app's observable state.
+/// ``Following`` is stopped: how a front end, or a visit, follows observable state.
 ///
 /// - Parameters:
 ///   - read: Reads the state.
 ///   - apply: Shows it.
 /// - Returns: What stops it.
+@MainActor
 @discardableResult
-func follow<Value>(
+package func follow<Value>(
   _ read: @escaping @MainActor () -> Value,
   apply: @escaping @MainActor (Value) -> Void
 ) -> Following {
@@ -17,6 +18,7 @@ func follow<Value>(
   return following
 }
 
+@MainActor
 private func track<Value>(
   _ read: @escaping @MainActor () -> Value,
   _ apply: @escaping @MainActor (Value) -> Void,

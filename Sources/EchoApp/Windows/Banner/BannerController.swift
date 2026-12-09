@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 
 /// The banner at the top right of the screen when another Mac connects, or what it may do changes, with Stop. It fades

@@ -92,6 +92,13 @@ package final class Visit {
   package init(front: VisitFront, clock: any Clock<Duration> = ContinuousClock()) {
     self.front = front
     self.clock = clock
+    // The visit reads the person's choices afresh each time it draws, so a name or shortcut chosen meanwhile is drawn,
+    // and keys routed by it, at once. Once the visit is gone it reads nothing, and the following ends.
+    follow { [weak self] in
+      self?.front.facts()
+    } apply: { [weak self] _ in
+      self?.redraw()
+    }
   }
 
   /// The picture's viewport changed: the session tells the other Mac.
@@ -537,7 +544,7 @@ package final class Visit {
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = ViewerSession(
       identity: front.identity,
-      name: macs.thisMac,
+      name: macs(front.facts()).thisMac,
       store: front.store,
       copied: { report.yield(.copied($0)) },
       offered: { report.yield(.offered($0, $1)) },
@@ -630,11 +637,12 @@ package final class Visit {
       if let ask {
         show(ask)
       }
+      let name = macs(front.facts()).name
       if notes.clipboard {
-        showNote(ViewerWords.clipboardNotAllowed(macs.name))
+        showNote(ViewerWords.clipboardNotAllowed(name))
       }
       if notes.files {
-        showNote(ViewerWords.filesUnreadable(macs.name))
+        showNote(ViewerWords.filesUnreadable(name))
       }
     }
     redraw()
@@ -682,8 +690,8 @@ package final class Visit {
     }
   }
 
-  /// Draws the visit again, as the person's choices it reads may have changed.
-  package func redraw() {
+  // Draws the visit as it is now, with the person's choices as they are now.
+  private func redraw() {
     guard let visit else {
       return
     }
@@ -738,8 +746,9 @@ package final class Visit {
 
   // What the visit shows now, its files drawn in.
   private var current: ViewerChromeState {
-    ViewerPresenter.files(
-      chrome(in: macs),
+    let facts = front.facts()
+    return ViewerPresenter.files(
+      chrome(in: macs(facts), facts: facts),
       dragging: files?.dragging ?? false,
       getting: files?.getting,
       transfer: files?.transfer,
@@ -750,9 +759,8 @@ package final class Visit {
   }
 
   // The visit's two Macs as the person named them, the other by what stays the same wherever a look finds it.
-  private var macs: VisitMacs {
-    let facts = front.facts()
-    return VisitMacs(
+  private func macs(_ facts: VisitFacts) -> VisitMacs {
+    VisitMacs(
       own: visit?.name ?? "",
       id: visit?.choiceID ?? "",
       thisMac: facts.name,
@@ -762,9 +770,8 @@ package final class Visit {
   }
 
   // What the visit shows between the two devices named, before its files are drawn in.
-  private func chrome(in macs: VisitMacs) -> ViewerChromeState {
-    let facts = front.facts()
-    return ViewerPresenter.chrome(
+  private func chrome(in macs: VisitMacs, facts: VisitFacts) -> ViewerChromeState {
+    ViewerPresenter.chrome(
       macs: macs,
       phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
       mode: state.chosen,

@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoUI
 
 /// Keeps the guide's card beside System Settings' window and shows the ghost into its list. System Settings may take a
