@@ -1,0 +1,17 @@
+import Foundation
+
+/// The words of the menu bar's items that Echo shows on a Mac and on iOS alike.
+package enum MenuBarWords {
+  package static let view = String(localized: "View", comment: "Main menu")
+  package static let settings = String(
+    localized: "Settings…",
+    comment: "Main menu: Echo, and the panel: opens Settings"
+  )
+  package static let stats = String(
+    localized: "Show Stats",
+    comment: "Main menu: View, shows the stats over the picture"
+  )
+  package static let hideStats = String(localized: "Hide Stats", comment: "Main menu: View, hides the stats")
+  package static let fit = String(localized: "Fit", comment: "Main menu: View, ⌘0")
+  package static let actualSize = String(localized: "Actual Size", comment: "Main menu: View, ⌘1")
+}

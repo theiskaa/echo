@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 
 extension NSMenuItem {
   /// An item answering `chord`, as Echo's menus have it (``MenuKeys``).

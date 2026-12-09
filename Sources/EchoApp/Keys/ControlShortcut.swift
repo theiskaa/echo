@@ -1,3 +1,4 @@
+import EchoFront
 import EchoWire
 
 /// The shortcut that takes control and gives it back: ⌘Esc unless the person chose another in Settings. It stays this

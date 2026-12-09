@@ -49,7 +49,7 @@ enum PanelPresenter {
       emptyTitle: MenuWords.noMacsTitle,
       emptyDetail: MenuWords.noMacsDetail,
       openSetup: MenuWords.openSetup,
-      settings: MenuWords.settings,
+      settings: MenuBarWords.settings,
       settingsKeys: MenuKeys.settings.shown,
       settingsKey: KeyEquivalent(MenuKeys.settings.key),
       checkUpdates: MenuWords.checkUpdates,

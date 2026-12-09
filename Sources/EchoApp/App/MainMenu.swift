@@ -31,7 +31,7 @@ enum MainMenu {
         )
         app.addItem(MenuAction.item(MenuWords.checkUpdates, chord: nil, action: checkUpdates))
         app.addItem(.separator())
-        app.addItem(MenuAction.item(MenuWords.settings, chord: MenuKeys.settings, action: settings))
+        app.addItem(MenuAction.item(MenuBarWords.settings, chord: MenuKeys.settings, action: settings))
         app.addItem(.separator())
         app.addItem(
           NSMenuItem(title: MainMenuWords.hide, action: #selector(NSApplication.hide(_:)), chord: MenuKeys.hide)
@@ -86,7 +86,7 @@ enum MainMenu {
       }
     )
     menu.addItem(
-      submenu(MainMenuWords.view) { view in
+      submenu(MenuBarWords.view) { view in
         let controlItem = MenuAction.item(
           MainMenuWords.takeControl,
           chord: nil,
@@ -106,11 +106,11 @@ enum MainMenu {
         view.addItem(controlItem)
         view.addItem(
           MenuAction.item(
-            MainMenuWords.stats,
+            MenuBarWords.stats,
             chord: MenuKeys.stats,
             look: {
               let now = viewer()
-              let title = now?.showsStats == true ? MainMenuWords.hideStats : MainMenuWords.stats
+              let title = now?.showsStats == true ? MenuBarWords.hideStats : MenuBarWords.stats
               return MenuAction.Look(enabled: now?.connected == true, title: title)
             },
             action: stats
@@ -119,7 +119,7 @@ enum MainMenu {
         view.addItem(.separator())
         view.addItem(
           MenuAction.item(
-            MainMenuWords.fit,
+            MenuBarWords.fit,
             chord: MenuKeys.fit,
             look: {
               let now = viewer()
@@ -129,7 +129,7 @@ enum MainMenu {
         )
         view.addItem(
           MenuAction.item(
-            MainMenuWords.actualSize,
+            MenuBarWords.actualSize,
             chord: MenuKeys.actualSize,
             look: {
               let now = viewer()

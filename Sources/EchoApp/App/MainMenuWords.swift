@@ -6,9 +6,6 @@ enum MainMenuWords {
   static let copy = String(localized: "Copy", comment: "Main menu: Edit")
   static let paste = String(localized: "Paste", comment: "Main menu: Edit")
   static let selectAll = String(localized: "Select All", comment: "Main menu: Edit")
-  static let view = String(localized: "View", comment: "Main menu")
-  static let stats = String(localized: "Show Stats", comment: "Main menu: View, shows the stats over the picture")
-  static let hideStats = String(localized: "Hide Stats", comment: "Main menu: View, hides the stats")
   static let takeControl = String(
     localized: "Take Control",
     comment: "Main menu: View, the control shortcut while watching"
@@ -26,7 +23,5 @@ enum MainMenuWords {
   static let close = String(localized: "Close", comment: "Main menu: Window")
   static let zoom = String(localized: "Zoom", comment: "Main menu: Window")
   static let bringAllToFront = String(localized: "Bring All to Front", comment: "Main menu: Window")
-  static let fit = String(localized: "Fit", comment: "Main menu: View, ⌘0")
-  static let actualSize = String(localized: "Actual Size", comment: "Main menu: View, ⌘1")
   static let enterFullScreen = String(localized: "Enter Full Screen", comment: "Main menu: View, ⌃⌘F")
 }

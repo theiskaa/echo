@@ -72,7 +72,6 @@ enum MenuWords {
   static let inUse = String(localized: "In use by another Mac", comment: "Menu bar item, spoken: someone uses this Mac")
   static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
-  static let settings = String(localized: "Settings…", comment: "Panel: opens Settings")
   static let quit = String(localized: "Quit Echo", comment: "Panel: quits the app")
 
   static let needsScreenRecording = String(

@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 
 /// A closure a menu item runs, and what the item shows each time its menu opens. The item keeps it as its
 /// represented object, since a target is held weakly.
