@@ -1,31 +1,44 @@
 import SwiftUI
 
 /// The type scale: SF Pro, with monospaced digits wherever a number changes.
+/// On iOS a token with two values takes a text style, so it grows with the person's text size.
 enum Typography {
   /// The setup window's welcome.
   static let hero = Font.system(size: 22, weight: .semibold)
   /// A viewer state's title.
-  static let stateTitle = Font.system(size: 17, weight: .semibold)
+  static let stateTitle = Platform.pick(mac: Font.system(size: 17, weight: .semibold), mobile: Font.title2.bold())
   /// Headers, the prompt's title, the viewer's name.
-  static let headline = Font.system(size: 13, weight: .semibold)
+  static let headline = Platform.pick(mac: Font.system(size: 13, weight: .semibold), mobile: Font.headline)
   /// Row text.
-  static let body = Font.system(size: 13)
+  static let body = Platform.pick(mac: Font.system(size: 13), mobile: Font.body)
   /// A Mac's or a row's name.
-  static let name = Font.system(size: 13, weight: .medium)
+  static let name = Platform.pick(mac: Font.system(size: 13, weight: .medium), mobile: Font.callout.weight(.medium))
   /// Buttons and the header's controls.
-  static let callout = Font.system(size: 12, weight: .medium)
+  static let callout = Platform.pick(
+    mac: Font.system(size: 12, weight: .medium),
+    mobile: Font.subheadline.weight(.semibold)
+  )
   /// A callout's title in the panel.
-  static let calloutTitle = Font.system(size: 12, weight: .semibold)
+  static let calloutTitle = Platform.pick(
+    mac: Font.system(size: 12, weight: .semibold),
+    mobile: Font.subheadline.weight(.semibold)
+  )
   /// Smaller running text: status lines, a state's explanation.
-  static let small = Font.system(size: 12)
+  static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
   /// Row details.
-  static let caption = Font.system(size: 11)
+  static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
   /// A viewer state's help line, when the fix is on the other Mac.
-  static let help = Font.system(size: 11.5)
+  static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
   /// The path in a help line, such as Echo Settings › Macs.
-  static let helpStrong = Font.system(size: 11.5, weight: .semibold)
+  static let helpStrong = Platform.pick(
+    mac: Font.system(size: 11.5, weight: .semibold),
+    mobile: Font.footnote.weight(.semibold)
+  )
   /// A section label such as "Your Macs".
-  static let section = Font.system(size: 11, weight: .semibold)
+  static let section = Platform.pick(
+    mac: Font.system(size: 11, weight: .semibold),
+    mobile: Font.footnote.weight(.semibold)
+  )
   /// The prompt's code's size, which its spacing follows.
   static let promptCodeSize: CGFloat = 24
   /// The approval code on the prompt.
@@ -43,8 +56,9 @@ enum Typography {
   static let keyCap = Font.system(size: 11)
 
   /// Extra space between the lines of running text, so it sets as loosely as drawn: caption 11/15, body 13/18.
-  static let captionLeading: CGFloat = 2
-  static let bodyLeading: CGFloat = 2
+  /// None on iOS, where a text style carries its own leading.
+  static let captionLeading: CGFloat = Platform.pick(mac: 2, mobile: 0)
+  static let bodyLeading: CGFloat = Platform.pick(mac: 2, mobile: 0)
 
   /// The spacing of a code's digits, a share of its size.
   static let codeSpacing: CGFloat = 0.28
