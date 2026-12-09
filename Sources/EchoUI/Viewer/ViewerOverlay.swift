@@ -77,6 +77,7 @@ public struct ViewerOverlay: View {
           Text(state.controlNote.tail)
         }
         .opacity(showsControlNote ? 1 : 0)
+        .accessibilityHidden(!showsControlNote)
         .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
         .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
         if let note = state.note {
