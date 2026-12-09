@@ -40,7 +40,7 @@ public actor ViewerSession {
   private let transfers: Transfers?
   private let fetches: Fetches?
   private let dial: Dial
-  private let wakeRule: Wakefulness.Rule
+  private let awake: AwakeRule
   private let clock: any Clock<Duration>
   // Time since the session was made, on its clock: when the last clock reply came, and so silence, are told by it.
   private let elapsed: @Sendable () -> Duration
@@ -49,8 +49,8 @@ public actor ViewerSession {
   private let viewports: AsyncStream<Viewport>
   private let resizing: AsyncStream<Viewport>.Continuation
   // What the window shows now, set from the app without waiting: stats are summarised, and the picture drawn, only
-  // while they show.
-  private let showing = Mutex((stats: false, picture: true))
+  // while they show, and frames decoded only until the viewer leaves.
+  private let showing = Mutex((stats: false, picture: true, decodes: true))
   // Every change in whether the window can be seen, the newest kept: the display is held awake only while it can, and a
   // picture that comes back is drawn again.
   private let sights: AsyncStream<Bool>
@@ -72,8 +72,9 @@ public actor ViewerSession {
   private var tries = KeyFrameTries()
   private var lastReply: Duration = .zero
   private var wakefulness = Wakefulness(pictureVisible: true)
-  private var awake: (any NSObjectProtocol)?
-  // When the last frame came, on the session's clock: under the screen's rule, a still picture lets the screen sleep.
+  private var activity: (any NSObjectProtocol)?
+  // When the last frame came, on the session's clock, noted under the screen's rule alone: a still picture lets the
+  // screen sleep.
   private var lastFrame: Duration?
   // This session's turn at fetching, which its offers go up with.
   private var fetching: Fetches.Session?
@@ -104,7 +105,7 @@ public actor ViewerSession {
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
   ///   - dial: How the Mac is reached; directly unless said.
-  ///   - awake: What it keeps awake while the Mac shows; the Mac's rule unless said.
+  ///   - awake: What it keeps awake while the Mac shows; the system's activities unless said.
   ///   - report: Called as the connection moves on, on no particular thread.
   public init(
     identity: Identity,
@@ -116,7 +117,7 @@ public actor ViewerSession {
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     dial: @escaping Dial = dialDirectly,
-    awake: Wakefulness.Rule = .mac,
+    awake: AwakeRule = .activities,
     report: @escaping @Sendable (ViewerState) -> Void
   ) {
     self.init(
@@ -145,7 +146,7 @@ public actor ViewerSession {
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
-    awake: Wakefulness.Rule = .mac,
+    awake: AwakeRule = .activities,
     report: @escaping @Sendable (ViewerState) -> Void,
     dial: @escaping Dial
   ) {
@@ -161,7 +162,7 @@ public actor ViewerSession {
     self.transfers = transfers
     self.fetches = fetches
     self.dial = dial
-    wakeRule = awake
+    self.awake = awake
     (viewports, resizing) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (sights, sighted) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -342,6 +343,12 @@ public actor ViewerSession {
     if visible != was {
       sighted.yield(visible)
     }
+  }
+
+  /// The viewer is leaving: frames that still come while its link winds down are dropped as they arrive, never decoded
+  /// or drawn, and none asks for a key frame, as a device that left for the background may have no decoder to give.
+  public nonisolated func stopPicture() {
+    showing.withLock { $0.decodes = false }
   }
 
   /// The session once let in.
@@ -663,8 +670,13 @@ public actor ViewerSession {
     on link: Link,
     shown: @escaping @Sendable (UInt64, UInt64) -> Void
   ) async throws(LinkError) {
+    guard showing.withLock({ $0.decodes }) else {
+      return
+    }
     let isKey = frame.flags.contains(.keyFrame)
-    lastFrame = elapsed()
+    if awake.watchesFrames {
+      lastFrame = elapsed()
+    }
     tries.arrived(frame.generation)
     let draws = newest && showing.withLock { $0.picture } && tries.draws(isKey: isKey)
     if await playback.present(frame, draws: draws, shown: shown) {
@@ -699,24 +711,24 @@ public actor ViewerSession {
   // A change of sight that comes before the task that follows them waits in their stream, newest kept, and is applied
   // then; one applied twice changes nothing. A rule that holds no activity holds none.
   private func stayAwake() {
-    wakefulness = Wakefulness(pictureVisible: showing.withLock { $0.picture }, rule: wakeRule)
-    awake = wakefulness.options.isEmpty ? nil : Self.hold(wakefulness.options)
+    wakefulness = Wakefulness(pictureVisible: showing.withLock { $0.picture }, rule: awake)
+    activity = wakefulness.options.isEmpty ? nil : Self.hold(wakefulness.options)
   }
 
   // The new activity begins before the old one ends, so this Mac is never let go between them.
   private func pictureSeen(_ visible: Bool) {
-    guard let held = awake, let options = wakefulness.picture(visible: visible) else {
+    guard let held = activity, let options = wakefulness.picture(visible: visible) else {
       return
     }
-    awake = Self.hold(options)
+    activity = Self.hold(options)
     ProcessInfo.processInfo.endActivity(held)
   }
 
   private func letSleep() {
-    if let awake {
-      ProcessInfo.processInfo.endActivity(awake)
+    if let activity {
+      ProcessInfo.processInfo.endActivity(activity)
     }
-    awake = nil
+    activity = nil
   }
 
   private static func hold(_ options: ProcessInfo.ActivityOptions) -> any NSObjectProtocol {
@@ -777,9 +789,7 @@ public actor ViewerSession {
       Log.picture.notice("Arrived: \(line, privacy: .public)")
     }
     let shown = showing.withLock { $0 }
-    let screenAwake = wakeRule.screenAwake(pictureVisible: shown.picture, sinceFrame: lastFrame.map { elapsed() - $0 })
-    let flipped = watching.map { $0.screenAwake != screenAwake } ?? false
-    watching?.screenAwake = screenAwake
+    let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: shown.picture)
     guard shown.stats || flipped else {
       return
     }
@@ -787,6 +797,16 @@ public actor ViewerSession {
       watching?.stats = summary
     }
     publish()
+  }
+
+  // Whether the screen should stay lit changed since the last tick, as the rule says from the last frame's time.
+  private func screenAwakeFlipped(pictureVisible: Bool) -> Bool {
+    let now = awake.screenAwake(pictureVisible: pictureVisible, sinceFrame: lastFrame.map { elapsed() - $0 })
+    guard let was = watching?.screenAwake, was != now else {
+      return false
+    }
+    watching?.screenAwake = now
+    return true
   }
 
   // Only a change is reported, so a clock reply every 50 ms doesn't redraw the app.

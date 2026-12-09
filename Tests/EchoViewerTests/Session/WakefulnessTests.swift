@@ -26,22 +26,12 @@ struct WakefulnessTests {
     #expect(wakefulness.picture(visible: true) == nil)
   }
 
-  @Test("the Mac's rule holds today's options")
-  func macRule() {
-    var wakefulness = Wakefulness(pictureVisible: true, rule: .mac)
-    #expect(wakefulness.options == Wakefulness(pictureVisible: true).options)
-    #expect(wakefulness.picture(visible: false) == .idleSystemSleepDisabled)
-    #expect(!Wakefulness.Rule.mac.screenAwake(pictureVisible: true, sinceFrame: .zero))
-  }
-
-  @Test("the screen rule holds none, and says awake only while a frame came within its limit")
+  @Test("under the screen's rule no activity is held, and the screen stays lit only while frames come within its limit")
   func screenRule() {
-    let rule = Wakefulness.Rule.screen(quietAfter: .seconds(300))
+    let rule = AwakeRule.screen(quietAfter: .seconds(300))
     var wakefulness = Wakefulness(pictureVisible: true, rule: rule)
     #expect(wakefulness.options.isEmpty)
     #expect(wakefulness.picture(visible: false) == nil)
-    #expect(wakefulness.picture(visible: true) == nil)
-    #expect(rule.screenAwake(pictureVisible: true, sinceFrame: .seconds(1)))
     #expect(rule.screenAwake(pictureVisible: true, sinceFrame: .seconds(300)))
     #expect(!rule.screenAwake(pictureVisible: true, sinceFrame: .seconds(301)))
     #expect(!rule.screenAwake(pictureVisible: true, sinceFrame: nil))

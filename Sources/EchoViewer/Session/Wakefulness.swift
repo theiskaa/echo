@@ -1,11 +1,11 @@
 import Foundation
 
-/// What this device keeps awake while it shows a Mac, as its ``Rule`` says. On a Mac: itself for the whole session, so
-/// the session lasts while the window is hidden, and its display only while the picture can be seen, as a person
-/// watching may not touch it. Where the screen's own idle timer decides instead, nothing is held.
-public struct Wakefulness: Equatable {
+/// The activities this device holds while it shows a Mac, as its ``AwakeRule`` says: under the activities, itself for
+/// the whole session, so the session lasts while the window is hidden, and its display only while the picture can be
+/// seen, as a person watching may not touch it. Where the screen's own idle timer decides instead, none.
+struct Wakefulness: Equatable {
   /// The rule it keeps.
-  let rule: Rule
+  let rule: AwakeRule
   /// The activity options to hold now; none where the rule holds none.
   private(set) var options: ProcessInfo.ActivityOptions
 
@@ -13,8 +13,8 @@ public struct Wakefulness: Equatable {
   ///
   /// - Parameters:
   ///   - pictureVisible: Whether the picture can be seen.
-  ///   - rule: The rule it keeps; the Mac's unless said.
-  init(pictureVisible: Bool, rule: Rule = .mac) {
+  ///   - rule: The rule it keeps; the activities unless said.
+  init(pictureVisible: Bool, rule: AwakeRule = .activities) {
     self.rule = rule
     options = Self.options(pictureVisible: pictureVisible, rule: rule)
   }
@@ -32,9 +32,9 @@ public struct Wakefulness: Equatable {
     return next
   }
 
-  private static func options(pictureVisible: Bool, rule: Rule) -> ProcessInfo.ActivityOptions {
+  private static func options(pictureVisible: Bool, rule: AwakeRule) -> ProcessInfo.ActivityOptions {
     switch rule {
-    case .mac:
+    case .activities:
       pictureVisible ? [.idleSystemSleepDisabled, .idleDisplaySleepDisabled] : .idleSystemSleepDisabled
     case .screen:
       []
