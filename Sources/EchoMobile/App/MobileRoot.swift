@@ -4,13 +4,32 @@ import EchoUI
 import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
-/// visit's stage as its picture.
+/// visit's stage as its picture. A debug build launched with `-sample <name>` draws that sample state instead and
+/// makes no controller, so it reads no key and dials nothing.
 struct MobileRoot: View {
   // Made as the window first shows rather than each time SwiftUI makes this view, so the key is read once.
   @State private var controller: MobileController?
   @Environment(\.scenePhase) private var phase
 
+  #if DEBUG
+    // Read from the launch's arguments alone, so nothing kept in the defaults can turn the app into a sample.
+    private static let sample =
+      UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["sample"] as? String
+  #endif
+
   var body: some View {
+    #if DEBUG
+      if let sample = Self.sample {
+        MobileGallery(name: sample)
+      } else {
+        window
+      }
+    #else
+      window
+    #endif
+  }
+
+  private var window: some View {
     ZStack {
       if let controller {
         MobileMainView(state: controller.state, send: controller.send) {

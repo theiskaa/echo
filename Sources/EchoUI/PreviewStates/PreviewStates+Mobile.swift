@@ -110,21 +110,109 @@
         once from its network, or add it by its Tailscale name.
         """
       state.stage = .mac(page, naming: nil, addByName: "Add by Name")
+      return choosing("isswork", saying: "Can't reach", in: state)
+    }
+
+    /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does.
+    static func choosing(
+      _ id: String,
+      saying detail: String,
+      dot: PanelMac.Dot? = nil,
+      in state: MobileMainState
+    ) -> MobileMainState {
+      var state = state
+      state.selected = .mac(id)
+      if let row = state.macs.firstIndex(where: { $0.id == id }) {
+        state.macs[row].detail = detail
+        state.macs[row].dot = dot
+      }
       return state
     }
 
-    static var mobilePairing: MobileMainState {
+    /// A Mac's page as the iPad shows it, without the pencil, its row chosen.
+    static func mobileMac(_ page: MacPageState, in macs: [PanelMac] = sidebarMacs) -> MobileMainState {
       var state = mobileHome
-      state.stage = .message(compare)
-      state.bar = headerConnecting
+      var page = page
+      page.edit = nil
+      state.macs = macs
+      state.selected = .mac(page.id)
+      state.stage = .mac(page, naming: nil, addByName: nil)
       return state
+    }
+
+    /// isswork's page before a look says how it is reached.
+    static var mobileLooking: MobileMainState {
+      var page = notAskedPage
+      page.note = mobilePage.note
+      return choosing("isswork", saying: "Looking…", in: mobileMac(page))
+    }
+
+    /// isswork's page while it is out of reach, with a route kept to it.
+    static var mobileCantReach: MobileMainState {
+      choosing("isswork", saying: "Can't reach", in: mobileMac(cantReachPage))
+    }
+
+    /// The page for adding a Mac, chosen, beside the Macs a look found.
+    static func mobileAdd(_ page: AddMacPageState) -> MobileMainState {
+      var state = mobileHome
+      state.macs = page.macs
+      state.selected = .add
+      state.stage = .add(page)
+      return state
+    }
+
+    /// Connecting to isswork, with the message's words.
+    static func mobileConnecting(_ message: ViewerMessage) -> MobileMainState {
+      var state = mobileHome
+      state.stage = .connecting(message)
+      state.bar = headerConnecting
+      return choosing("isswork", saying: "Connecting…", in: state)
+    }
+
+    /// A visit to Studio with no picture: its message under the bar, which says where the visit stands.
+    static func mobileVisit(_ message: ViewerMessage, bar: HeaderState) -> MobileMainState {
+      var state = mobileHome
+      state.selected = .mac("studio")
+      state.stage = .message(message)
+      state.bar = bar
+      state.bar?.name = "Studio"
+      return state
+    }
+
+    /// Pairing with Studio, which has yet to let this iPad in: Cancel in the bar.
+    static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
+      choosing("studio", saying: "Connecting…", in: mobileVisit(message, bar: headerChecking))
+    }
+
+    /// A visit Studio let in, while it has no picture to show: Disconnect in the bar.
+    static func mobileLetIn(_ message: ViewerMessage, _ status: String, dot: ViewerDot = .resting) -> MobileMainState {
+      var bar = headerOnStage
+      bar.status = status
+      bar.dot = dot
+      bar.controls = nil
+      return choosing("studio", saying: "Open here", dot: .open, in: mobileVisit(message, bar: bar))
+    }
+
+    /// A visit to Studio that ended: a grey dot before why, and no button in the bar.
+    static func mobileEnded(_ message: ViewerMessage, _ status: String, dot: ViewerDot = .resting) -> MobileMainState {
+      var bar = headerHome
+      bar.status = status
+      bar.dot = dot
+      return mobileVisit(message, bar: bar)
+    }
+
+    /// Studio's Echo is newer: an iPad has nowhere to download an update from, so only Close is offered.
+    static var mobileNewer: MobileMainState {
+      var message = newer
+      message.action = nil
+      return mobileEnded(message, "Needs an update")
     }
 
     static var mobileWatching: MobileMainState {
       var state = mobileHome
       state.stage = .picture
       state.bar = headerOnStage
-      return state
+      return choosing("studio", saying: "Open here", dot: .open, in: state)
     }
 
     static var mobileCantStart: MobileMainState {
@@ -145,15 +233,54 @@
       return state
     }
 
+    static var mobileWithSettingsNoMacs: MobileMainState {
+      var state = mobileHome
+      state.settings = mobileSettingsNoMacs
+      return state
+    }
+
+    /// The sidebar's Macs with Work MacBook among them, as `row` says it stands.
+    static func withWork(_ row: PanelMac) -> [PanelMac] {
+      [sidebarMacs[0], sidebarMacs[1], row, sidebarMacs[2]]
+    }
+
+    /// Every state of the iPad's window, each under the short name a debug build shows it by.
     static let mobileMains = [
-      PreviewSample(name: "A Mac", state: mobileHome),
-      PreviewSample(name: "A Mac never paired", state: mobileUnpaired),
-      PreviewSample(name: "A Mac with no route away", state: mobileNoRouteAway),
-      PreviewSample(name: "First launch", state: mobileFirstLaunch),
-      PreviewSample(name: "Pairing", state: mobilePairing),
-      PreviewSample(name: "Watching", state: mobileWatching),
-      PreviewSample(name: "Can't start", state: mobileCantStart),
-      PreviewSample(name: "Settings", state: mobileWithSettings),
+      PreviewSample(name: "mac", state: mobileHome),
+      PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
+      PreviewSample(name: "mac-looking", state: mobileLooking),
+      PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
+      PreviewSample(name: "mac-away", state: mobileNoRouteAway),
+      PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(macs[2]))),
+      PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(panelVisiting.macs[2]))),
+      PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
+      PreviewSample(name: "first-launch", state: mobileFirstLaunch),
+      PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
+      PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),
+      PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+      PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
+      PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
+      PreviewSample(name: "code", state: mobilePairing(compare)),
+      PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
+      PreviewSample(name: "watching", state: mobileWatching),
+      PreviewSample(name: "locked", state: mobileLetIn(locked, "Locked", dot: .waiting)),
+      PreviewSample(name: "recording-off", state: mobileLetIn(screenRecordingOff, "Waiting for Studio", dot: .waiting)),
+      PreviewSample(name: "reopening", state: mobileLetIn(reopening, "Reconnecting", dot: .waiting)),
+      PreviewSample(name: "picture-stopped", state: mobileLetIn(pictureStopped, "No picture")),
+      PreviewSample(name: "cant-decode", state: mobileLetIn(cantDecode, "No picture")),
+      PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
+      PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
+      PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
+      PreviewSample(name: "not-allowed", state: mobileEnded(notAllowed, "Not allowed")),
+      PreviewSample(name: "lost-pairing", state: mobileEnded(lostPairing, "Not paired")),
+      PreviewSample(name: "other-key", state: mobileEnded(otherKey, "Not the paired Mac", dot: .waiting)),
+      PreviewSample(name: "codes-differ", state: mobileEnded(codesDiffer, "Codes didn't match")),
+      PreviewSample(name: "newer", state: mobileNewer),
+      PreviewSample(name: "older", state: mobileEnded(older, "Other version")),
+      PreviewSample(name: "cant-draw", state: mobileEnded(cantDraw, "No picture")),
+      PreviewSample(name: "cant-start", state: mobileCantStart),
+      PreviewSample(name: "settings", state: mobileWithSettings),
+      PreviewSample(name: "settings-empty", state: mobileWithSettingsNoMacs),
     ]
 
     static let mobileSettings = MobileSettingsState(
