@@ -14,15 +14,6 @@ struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
   }
 }
 
-extension PillRowStyle where Outline == Capsule {
-  /// A sidebar row's, on a capsule.
-  ///
-  /// - Parameter isSelected: Whether the row is the one chosen.
-  init(isSelected: Bool = false) {
-    self.init(isSelected: isSelected, outline: Capsule())
-  }
-}
-
 #if DEBUG
   #Preview("At rest, selected, light and dark") {
     HStack(spacing: 0) {
@@ -36,7 +27,7 @@ extension PillRowStyle where Outline == Capsule {
                 .padding(.horizontal, MainLayout.rowInset)
                 .frame(height: MainLayout.rowHeight)
             }
-            .buttonStyle(PillRowStyle(isSelected: selected))
+            .buttonStyle(PillRowStyle(isSelected: selected, outline: Capsule()))
           }
         }
         .padding(MainLayout.sidebarInset)

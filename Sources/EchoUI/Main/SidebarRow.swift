@@ -32,8 +32,14 @@ struct SidebarRow<Content: View>: View {
         .padding(.horizontal, inset)
         .controlHeight(height)
     }
-    .buttonStyle(PillRowStyle(isSelected: isSelected))
+    .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline))
     .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+
+  // A capsule at the row's height. Where its words grow the row taller, it keeps the corners of that height, so they
+  // stay clear of its round ends rather than it rounding into a ball.
+  private var outline: RoundedRectangle {
+    RoundedRectangle(cornerRadius: height / 2)
   }
 }
 
