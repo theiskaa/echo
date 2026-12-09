@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The iPad's window: its Macs in a sidebar, and beside them the page of the one chosen or the page for adding one, or
 /// a visit under its bar. A window one column wide shows the list or the page, whichever the state says is in front,
-/// with the system's way back from the page. The picture is the caller's view, there from the start under the pages,
-/// so its size is known before the first picture comes and doesn't change as the bar shows.
+/// with the system's way back from the page. Every state stands on the page's ground, and a page taller than its room
+/// scrolls. The picture is the caller's view, there from the start under the pages, so its size is known before the
+/// first picture comes and doesn't change as the bar shows.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -36,7 +37,7 @@ public struct MobileMainView<Picture: View>: View {
         stage
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(ground)
+      .background(Palette.page)
       .toolbar {
         if let bar = state.bar {
           ToolbarItem(placement: .principal) {
@@ -60,25 +61,33 @@ public struct MobileMainView<Picture: View>: View {
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page, let naming, let addByName):
-      MacPage(page: page, send: { send(.main($0)) }) {
-        if let naming {
-          NameField(field: naming, send: send)
-        }
-      } below: {
-        if let addByName {
-          Button(addByName) { send(.main(.select(.add))) }
-            .buttonStyle(.capsule(.plain, .large))
+      PageScroll {
+        MacPage(page: page, send: { send(.main($0)) }) {
+          if let naming {
+            NameField(field: naming, send: send)
+          }
+        } below: {
+          if let addByName {
+            Button(addByName) { send(.main(.select(.add))) }
+              .buttonStyle(.capsule(.plain, .large))
+          }
         }
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
-      AddMacPage(page: page, send: send)
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      PageScroll {
+        AddMacPage(page: page, send: send)
+      }
+      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting(let message):
-      ConnectingPage(message: message) { send(.main(.viewer($0))) }
-        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+      PageScroll {
+        ConnectingPage(message: message) { send(.main(.viewer($0))) }
+      }
+      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .message(let message):
-      ViewerMessageView(message: message, ground: Palette.card) { send(.main(.viewer($0))) }
+      PageScroll {
+        ViewerMessageView(message: message, ground: Palette.page) { send(.main(.viewer($0))) }
+      }
     case .picture:
       EmptyView()
     }
@@ -86,11 +95,6 @@ public struct MobileMainView<Picture: View>: View {
 
   private var showsPicture: Bool {
     state.stage == .picture
-  }
-
-  // The card's ground, and the dark one under a picture.
-  private var ground: Color {
-    showsPicture ? Palette.cardOnStage : Palette.card
   }
 }
 

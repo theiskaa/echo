@@ -20,8 +20,8 @@ public enum MainLayout {
   /// Round the gear at the sidebar's foot.
   static let footInset = EdgeInsets(top: 10, leading: 14, bottom: Spacing.m, trailing: 14)
   /// The plus in "Add a Mac…"'s dashed ring, and the ring's line.
-  static let addPlus: CGFloat = 12
-  static let addRing: CGFloat = 1.2
+  static let addPlus: CGFloat = Platform.pick(mac: 12, mobile: 14)
+  static let addRing: CGFloat = Platform.pick(mac: 1.2, mobile: 1.5)
   static let addDash: [CGFloat] = [3, 2]
   /// The sidebar toggle and the gear: a symbol alone in a circle.
   static let toggleSide: CGFloat = 28
@@ -60,7 +60,8 @@ public enum MainLayout {
   /// The empty page's mark.
   static let pageMark: CGFloat = 64
   /// A field typed in on a page, as wide as the page's button, and its words' inset in it.
-  static let pageField = ControlLayout.pageButtonMinWidth
+  /// On iOS the field keeps the Mac's width while the button is wider.
+  static let pageField = Platform.pick(mac: ControlLayout.pageButtonMinWidth, mobile: 180)
   static let pageFieldInset = EdgeInsets(top: Spacing.xs, leading: Spacing.s, bottom: Spacing.xs, trailing: Spacing.s)
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs

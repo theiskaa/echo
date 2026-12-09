@@ -5,6 +5,8 @@ extension Palette {
   static let groundRecessed = adaptive(light: PlatformColor(hex: 0xF2F2F4), dark: PlatformColor(hex: 0x18181A))
   /// The card.
   static let card = adaptive(light: .white, dark: PlatformColor(hex: 0x1F1F22))
+  /// A page's ground: the card on the Mac, and on iOS the window's own ground, which a page stands on with no card.
+  static let page = Platform.pick(mac: card, mobile: groundRecessed)
   /// The card's edge.
   static let cardStroke = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.07))
   /// The card while another Mac's picture is on it, in either appearance.

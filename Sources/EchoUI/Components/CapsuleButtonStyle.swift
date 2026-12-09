@@ -34,14 +34,23 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     var padding: CGFloat {
       switch self {
-      case .small: Spacing.m
+      case .small: ControlLayout.smallButtonPadding
       case .large: ControlLayout.largeButtonPadding
       case .page: ControlLayout.pageButtonPadding
       }
     }
 
     var minWidth: CGFloat? {
-      self == .page ? ControlLayout.pageButtonMinWidth : nil
+      switch self {
+      case .small: nil
+      case .large: ControlLayout.largeButtonMinWidth
+      case .page: ControlLayout.pageButtonMinWidth
+      }
+    }
+
+    /// How far past its edge it takes a touch: a small one, where a finger needs more than its height.
+    var touchRoom: CGFloat {
+      self == .small ? ControlLayout.touchRoom : 0
     }
 
     func font(strong: Bool) -> Font {
@@ -71,10 +80,11 @@ struct CapsuleButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(size.font(strong: kind == .quietDefault))
-      .lineLimit(1)
+      // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
+      .lineLimit(ControlLayout.grows ? nil : 1)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
-      .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: size.height)
+      .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
         Capsule()
           .fill(fill(pressed: configuration.isPressed))
@@ -99,7 +109,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .opacity(isEnabled ? 1 : ControlLayout.disabled)
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
-      .contentShape(Capsule())
+      .contentShape(touchShape)
       // The keyboard's focus ring follows the capsule, not the frame around it.
       #if os(macOS)
         .contentShape(.focusEffect, Capsule())
@@ -143,6 +153,20 @@ struct CapsuleButtonStyle: ButtonStyle {
     case .pill(let fills): fills ? .infinity : nil
     case .circle: size.height
     }
+  }
+
+  // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
+  private var maxHeight: CGFloat? {
+    switch outline {
+    case .pill: ControlLayout.grows ? nil : size.height
+    case .circle: size.height
+    }
+  }
+
+  // What takes a click or a touch: the capsule, and the room past its edge where it has any.
+  private var touchShape: some Shape {
+    Capsule()
+      .inset(by: -size.touchRoom)
   }
 }
 

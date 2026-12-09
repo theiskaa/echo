@@ -13,7 +13,7 @@ struct MacPage<Above: View, Below: View>: View {
 
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
-      DeviceBadge(device: page.symbol, badge: page.badge, figure: .page, ground: Palette.card)
+      DeviceBadge(device: page.symbol, badge: page.badge, figure: .page, ground: Palette.page)
       Text(page.name)
         .font(Typography.pageTitle)
         .accessibilityAddTraits(.isHeader)

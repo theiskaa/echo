@@ -4,7 +4,7 @@ import SwiftUI
 /// at a height and inset of their own. VoiceOver reads its words as the button's, and says whether it is selected.
 struct SidebarRow<Content: View>: View {
   let isSelected: Bool
-  /// The row's height.
+  /// The row's height, or the least it takes where rows grow with their words.
   let height: CGFloat
   /// Its content's inset inside the capsule.
   let inset: CGFloat
@@ -30,7 +30,7 @@ struct SidebarRow<Content: View>: View {
       content
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, inset)
-        .frame(height: height)
+        .frame(minHeight: height, maxHeight: ControlLayout.grows ? nil : height)
     }
     .buttonStyle(PillRowStyle(isSelected: isSelected))
     .accessibilityAddTraits(isSelected ? .isSelected : [])

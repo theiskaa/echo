@@ -1,27 +1,36 @@
 import SwiftUI
 
 /// The shared components' sizes: tiles, rows, buttons, dots, chips and key caps.
+/// On iOS a size with two values is a finger's, and a height is the least a control takes.
 enum ControlLayout {
-  static let tile: CGFloat = 28
+  /// Whether a button or a row takes its height as the least it is and grows with its words: on iOS, where text
+  /// follows the person's text size. On the Mac each keeps its height.
+  static let grows = Platform.pick(mac: false, mobile: true)
+  static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
   /// A Mac's row, as the panel and the sidebar both draw it: its height, its inset, the gap after its tile, and the
   /// symbol in the tile.
-  static let macRow: CGFloat = 44
-  static let macRowInset: CGFloat = 10
-  static let macRowGap: CGFloat = 10
-  static let macRowIcon: CGFloat = 15
-  static let tileIcon: CGFloat = 15
-  static let formTileIcon: CGFloat = 16
+  static let macRow: CGFloat = Platform.pick(mac: 44, mobile: 56)
+  static let macRowInset: CGFloat = Platform.pick(mac: 10, mobile: 12)
+  static let macRowGap: CGFloat = Platform.pick(mac: 10, mobile: 12)
+  static let macRowIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
+  static let tileIcon: CGFloat = Platform.pick(mac: 15, mobile: 18)
+  static let formTileIcon: CGFloat = Platform.pick(mac: 16, mobile: 18)
   static let rowHeight: CGFloat = 56
   /// A warning row's symbol, drawn 16 pt wide.
   static let warningSymbol: CGFloat = 13
   static let hairline: CGFloat = 0.5
-  static let smallButton: CGFloat = 24
-  static let largeButton: CGFloat = 28
-  static let largeButtonPadding: CGFloat = 18
+  static let smallButton: CGFloat = Platform.pick(mac: 24, mobile: 36)
+  static let smallButtonPadding: CGFloat = Platform.pick(mac: Spacing.m, mobile: Spacing.l)
+  /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
+  static let touchRoom: CGFloat = Platform.pick(mac: 0, mobile: 4)
+  static let largeButton: CGFloat = Platform.pick(mac: 28, mobile: 44)
+  static let largeButtonPadding: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  /// The least a large button spreads, where it has a least.
+  static let largeButtonMinWidth: CGFloat? = Platform.pick(mac: nil, mobile: 128)
   /// A page's main action, such as opening the Mac it shows: its height, its words' inset, and the least it spreads.
-  static let pageButton: CGFloat = 38
-  static let pageButtonPadding: CGFloat = 24
-  static let pageButtonMinWidth: CGFloat = 180
+  static let pageButton: CGFloat = Platform.pick(mac: 38, mobile: 50)
+  static let pageButtonPadding: CGFloat = Platform.pick(mac: 24, mobile: 32)
+  static let pageButtonMinWidth: CGFloat = Platform.pick(mac: 180, mobile: 280)
   static let buttonShadow = 0.06
   static let buttonShadowRadius: CGFloat = 0.75
   /// How far a control's shadow falls.
@@ -29,9 +38,9 @@ enum ControlLayout {
   static let pressedDarken = -0.08
   static let disabled = 0.4
   static let onIcon: CGFloat = 12
-  static let dot: CGFloat = 6
+  static let dot: CGFloat = Platform.pick(mac: 6, mobile: 7)
   static let statusDot: CGFloat = 7
-  static let dotGap: CGFloat = 5
+  static let dotGap: CGFloat = Platform.pick(mac: 5, mobile: 6)
   static let segmentGap: CGFloat = 6
   /// A segment in a header control, and the round buttons beside it: the capsule less its inner inset.
   static let segment = ViewerLayout.control - Spacing.xxs * 2

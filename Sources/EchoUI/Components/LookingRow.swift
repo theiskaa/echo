@@ -16,7 +16,7 @@ struct LookingRow: View {
         .foregroundStyle(.secondary)
     }
     .padding(.horizontal, ControlLayout.macRowInset)
-    .frame(height: ControlLayout.macRow)
+    .frame(minHeight: ControlLayout.macRow, maxHeight: ControlLayout.grows ? nil : ControlLayout.macRow)
     .accessibilityElement(children: .combine)
   }
 }
