@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The colours macOS has no name for, each in light and dark. Everything else is a system colour: labels,
-/// separators, the accent, green and orange.
+/// separators, the accent, green, orange and red.
 enum Palette {
   /// Tiles and hovered rows.
   static let fill = adaptive(light: .black.withAlphaComponent(0.065), dark: .white.withAlphaComponent(0.09))
@@ -49,6 +49,8 @@ enum Palette {
   static let badge = adaptive(light: PlatformColor(hex: 0x8E8E93), dark: PlatformColor(hex: 0x6C6C70))
   /// Symbols on the waiting orange: dark, as white on it is 2.3:1 and this is 7.8:1 in light, 8.1:1 in dark.
   static let onWaiting = Color(platform: ink)
+  /// What can't be undone, such as forgetting a Mac.
+  static let destructive = Color.red
   /// A status at rest.
   static let resting = Color(platform: .tertiaryLabelColor)
   /// A window's own background, as Setup's.

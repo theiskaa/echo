@@ -1,16 +1,37 @@
 import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
-struct FormRow<Trailing: View>: View {
-  var symbol: String?
-  let title: String
-  var detail: String?
+/// Its name is words, or a view that takes the row's room, such as a field to type in.
+struct FormRow<Name: View, Trailing: View>: View {
+  let symbol: String?
+  let detail: String?
+  /// The dot before the line under the name, if any, as a Mac's state has.
+  let dot: Color?
   /// Whether the line under the name says something is off, drawn in the label's colour rather than quietly.
-  var detailIsWarning = false
+  let detailIsWarning: Bool
   /// A rarer fix, quieter still, under the line.
-  var hint: String?
-  @ViewBuilder let trailing: Trailing
+  let hint: String?
+  let name: Name
+  let trailing: Trailing
   @Environment(\.formLook) private var look
+
+  init(
+    symbol: String? = nil,
+    detail: String? = nil,
+    dot: Color? = nil,
+    detailIsWarning: Bool = false,
+    hint: String? = nil,
+    @ViewBuilder name: () -> Name,
+    @ViewBuilder trailing: () -> Trailing
+  ) {
+    self.symbol = symbol
+    self.detail = detail
+    self.dot = dot
+    self.detailIsWarning = detailIsWarning
+    self.hint = hint
+    self.name = name()
+    self.trailing = trailing()
+  }
 
   var body: some View {
     HStack(spacing: FormLook.rowGap) {
@@ -18,13 +39,17 @@ struct FormRow<Trailing: View>: View {
         Tile(symbol: symbol, side: look.tile, iconSize: ControlLayout.formTileIcon, shape: look.tileShape)
       }
       VStack(alignment: .leading, spacing: look.detailGap) {
-        Text(title)
-          .font(Typography.name)
+        name
         if let detail {
-          Text(detail)
-            .font(look.detail)
-            .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
-            .fixedSize(horizontal: false, vertical: true)
+          HStack(spacing: ControlLayout.dotGap) {
+            if let dot {
+              StateDot(color: dot)
+            }
+            Text(detail)
+              .font(look.detail)
+              .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
         }
         if let hint {
           Text(hint)
@@ -39,6 +64,26 @@ struct FormRow<Trailing: View>: View {
     .padding(look.rowInset)
     .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .contain)
+  }
+}
+
+extension FormRow where Name == Text {
+  /// A row with its name in words.
+  init(
+    symbol: String? = nil,
+    title: String,
+    detail: String? = nil,
+    dot: Color? = nil,
+    detailIsWarning: Bool = false,
+    hint: String? = nil,
+    @ViewBuilder trailing: () -> Trailing
+  ) {
+    self.init(symbol: symbol, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint) {
+      Text(title)
+        .font(Typography.name)
+    } trailing: {
+      trailing()
+    }
   }
 }
 

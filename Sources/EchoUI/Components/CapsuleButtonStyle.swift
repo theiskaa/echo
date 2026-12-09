@@ -14,6 +14,8 @@ struct CapsuleButtonStyle: ButtonStyle {
     /// A faint wash of the accent with the accent's words in semibold: the one thing to do on glass, such as Bring,
     /// or the answer Return gives.
     case quietDefault
+    /// Red words on nothing, with a faint wash while held: what can't be undone, such as forgetting a Mac.
+    case destructive
   }
 
   enum Size {
@@ -116,13 +118,15 @@ struct CapsuleButtonStyle: ButtonStyle {
       #endif
   }
 
-  // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held.
+  // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held; nothing
+  // under red words until they are held.
   private func fill(pressed: Bool) -> Color {
     switch kind {
     case .plain: Palette.segment
     case .primary: Color.accentColor
     case .quiet: pressed ? Palette.fillPressed : Palette.fill
     case .quietDefault: pressed ? Palette.accentHeld : Palette.accentSoft
+    case .destructive: pressed ? Palette.fill : Color.clear
     }
   }
 
@@ -131,6 +135,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     case .plain, .quiet: Color.primary
     case .primary: Palette.onAccent
     case .quietDefault: Palette.acting
+    case .destructive: Palette.destructive
     }
   }
 

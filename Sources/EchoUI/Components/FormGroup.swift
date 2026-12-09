@@ -1,20 +1,31 @@
 import SwiftUI
 
 /// Rows on a rounded group with thin lines between them, as in Setup and Settings, drawn in its look (``FormLook``).
+/// Its title can end in words that do something for the whole group, such as looking again.
 struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
   var look = FormLook.window
+  /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
+  var action: String?
+  /// What the title's words do.
+  var perform: () -> Void = {}
   @ViewBuilder let content: Content
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.s) {
       if let title {
-        Text(title)
-          .font(look.title)
-          .foregroundStyle(look.titleStyle)
-          .padding(.leading, Spacing.xs)
-          .accessibilityAddTraits(.isHeader)
+        HStack(spacing: 0) {
+          Text(title)
+            .font(look.title)
+            .foregroundStyle(look.titleStyle)
+            .accessibilityAddTraits(.isHeader)
+          if let action {
+            Spacer(minLength: Spacing.s)
+            titleAction(action)
+          }
+        }
+        .padding(.leading, look.titleInset)
       }
       VStack(spacing: 0) {
         Group(subviews: content) { rows in
@@ -42,9 +53,25 @@ struct FormGroup<Content: View>: View {
           .lineSpacing(Typography.captionLeading)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, Spacing.xs)
+          .padding(.horizontal, look.titleInset)
       }
     }
+  }
+
+  // The words at the title's trailing end. They take a touch as tall as a small button and none of the line's height,
+  // so the group stands where it does without them. They keep their width, and the title wraps beside them.
+  private func titleAction(_ action: String) -> some View {
+    Button(action: perform) {
+      Text(action)
+        .font(Typography.callout)
+        .foregroundStyle(Color.accentColor)
+        .frame(minHeight: ControlLayout.smallButton)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .padding(.vertical, -ControlLayout.smallButton / 2)
+    .padding(.trailing, look.titleInset)
+    .layoutPriority(1)
   }
 }
 
@@ -64,6 +91,50 @@ struct FormGroup<Content: View>: View {
         .padding()
         .frame(width: SettingsLayout.setupWidth)
         .background(look == .window ? Palette.window : Palette.card)
+      }
+    }
+  }
+
+  #Preview("On a page's ground, holding each kind of row, light and dark") {
+    @Previewable @State var typed = ""
+    let add = PreviewStates.addMacNoneNearby
+    let settings = PreviewStates.mobileSettings
+    let look = FormLook.page
+    HStack(alignment: .top, spacing: 0) {
+      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
+        FormGroup(title: settings.macs.title, footnote: add.nearby, look: look, action: add.lookAgain) {
+        } content: {
+          ForEach(settings.macs.macs) { mac in
+            FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
+              Button(settings.forget) {}
+                .buttonStyle(.capsule(look.forget, .small))
+            }
+          }
+          ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in
+            FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
+              Button(add.pair) {}
+                .buttonStyle(.capsule(.primary, .small))
+            }
+          }
+          FormRow(symbol: "globe") {
+            TextField(add.typedHint, text: $typed, prompt: Text(add.typedPlaceholder))
+              .textFieldStyle(.plain)
+              .font(Typography.body)
+          } trailing: {
+            Button(add.pair) {}
+              .buttonStyle(.capsule(.primary, .small))
+              .disabled(typed.isEmpty)
+          }
+          if let sentence = add.localNetwork {
+            NoteRow(text: sentence, action: add.openSettings)
+          }
+          LookingRow(title: add.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.xl)
+        .frame(width: 600)
+        .background(Palette.page)
+        .environment(\.colorScheme, scheme)
       }
     }
   }

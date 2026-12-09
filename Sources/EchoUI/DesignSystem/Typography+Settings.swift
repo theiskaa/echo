@@ -8,7 +8,7 @@ extension Typography {
   /// This Mac's name on its panel.
   static let thisMacPanelName = Font.system(size: 16, weight: .semibold)
   /// A row's detail on a card.
-  static let cardDetail = Font.system(size: 11.5)
+  static let cardDetail = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
   /// The version at the sidebar's foot.
   static let sidebarVersion = Font.system(size: 10.5)
   /// A large key cap's symbol, such as ⌘, and its word, such as Esc, smaller as a word is wider.

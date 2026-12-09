@@ -2,11 +2,15 @@ import SwiftUI
 
 /// How a group of rows is drawn: on a window's ground with square tiles, as Setup's, or on a card with round tiles and
 /// quiet buttons, as Settings', in the main window's style.
+/// A third stands on a page's ground, where the group is itself the card and a row is a finger's height, as on iOS's
+/// pages.
 enum FormLook {
   /// On the window's ground.
   case window
   /// On the card.
   case card
+  /// On a page's ground.
+  case page
 
   /// Between a row's tile, its words and its control.
   static let rowGap = Spacing.m
@@ -16,6 +20,7 @@ enum FormLook {
     switch self {
     case .window: Palette.group
     case .card: Palette.groupOnCard
+    case .page: Palette.card
     }
   }
 
@@ -24,6 +29,7 @@ enum FormLook {
     switch self {
     case .window: .square
     case .card: .circle
+    case .page: .circle
     }
   }
 
@@ -32,6 +38,7 @@ enum FormLook {
     switch self {
     case .window: ControlLayout.tile
     case .card: 30
+    case .page: ControlLayout.tile
     }
   }
 
@@ -40,6 +47,7 @@ enum FormLook {
     switch self {
     case .window: EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: Spacing.l)
     case .card: EdgeInsets(top: 11, leading: Spacing.m, bottom: 11, trailing: 14)
+    case .page: EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: 14)
     }
   }
 
@@ -48,6 +56,7 @@ enum FormLook {
     switch self {
     case .window: ControlLayout.rowHeight
     case .card: 52
+    case .page: 64
     }
   }
 
@@ -56,6 +65,7 @@ enum FormLook {
     switch self {
     case .window: Typography.caption
     case .card: Typography.cardDetail
+    case .page: Typography.caption
     }
   }
 
@@ -64,6 +74,7 @@ enum FormLook {
     switch self {
     case .window: Typography.lineGap
     case .card: Spacing.xxs
+    case .page: Spacing.xxs
     }
   }
 
@@ -72,6 +83,7 @@ enum FormLook {
     switch self {
     case .window: Typography.headline
     case .card: Typography.section
+    case .page: Typography.section
     }
   }
 
@@ -80,6 +92,25 @@ enum FormLook {
     switch self {
     case .window: .primary
     case .card: .secondary
+    case .page: .secondary
+    }
+  }
+
+  /// How far the group's title and footnote stand in from its sides: a little on a window and a card, and as far as
+  /// its rows on a page, so they start where the rows do.
+  var titleInset: CGFloat {
+    switch self {
+    case .window, .card: Spacing.xs
+    case .page: rowInset.leading
+    }
+  }
+
+  /// The room above and below a sentence that stands in a row's place, such as that a list is empty. None on a window
+  /// and a card, where a row's least height is its room; a page's sentence may run to several lines over a button.
+  var noteInset: CGFloat {
+    switch self {
+    case .window, .card: 0
+    case .page: Spacing.l
     }
   }
 
@@ -93,6 +124,7 @@ enum FormLook {
     switch self {
     case .window: .plain
     case .card: .quiet
+    case .page: .quiet
     }
   }
 
@@ -102,6 +134,7 @@ enum FormLook {
     switch self {
     case .window: .plain
     case .card: .quietDefault
+    case .page: .quietDefault
     }
   }
 
@@ -110,6 +143,15 @@ enum FormLook {
     switch self {
     case .window: .primary
     case .card: .quiet
+    case .page: .quiet
+    }
+  }
+
+  /// Forget, in a list of Macs: quiet on a window and a card, and on a page red words alone, as what can't be undone.
+  var forget: CapsuleButtonStyle.Kind {
+    switch self {
+    case .window, .card: .quiet
+    case .page: .destructive
     }
   }
 }
