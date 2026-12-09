@@ -30,6 +30,9 @@ final class MobileVisit {
 
   /// The visit as the window shows it, until it is left.
   private(set) var shown: VisitShown?
+  /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
+  /// which display it shows, kept while a dropped link is tried again, and nil once the visit ends.
+  private(set) var shape: CGSize?
 
   /// The layer the picture is drawn into, which the stage shows and every visit uses in turn.
   @ObservationIgnored let layer = CAMetalLayer()
@@ -132,6 +135,7 @@ final class MobileVisit {
     visit = nil
     renderer = nil
     shown = nil
+    shape = nil
     state = VisitState()
     onChange()
   }
@@ -173,18 +177,14 @@ final class MobileVisit {
   ///
   /// - Parameter pixels: The stage's size in pixels.
   func resize(_ pixels: CGSize) {
-    if let told = viewport.resized(pixels) {
-      session?.resize(told)
-    }
+    tell(viewport.resized(pixels))
   }
 
   /// The scene came to the foreground or left it: nothing is told the Mac while it is away.
   ///
   /// - Parameter foreground: Whether it is in the foreground.
   func enter(foreground: Bool) {
-    if let told = viewport.enter(foreground: foreground) {
-      session?.resize(told)
-    }
+    tell(viewport.enter(foreground: foreground))
   }
 
   /// Asks the person whether the codes match, for the visit shown; a visit left behind, such as one just switched
@@ -213,9 +213,18 @@ final class MobileVisit {
   }
 
   private func askForPicture() {
-    if let told = viewport.ask() {
-      session?.resize(told)
+    tell(viewport.ask())
+  }
+
+  // Tells the Mac a viewport, when there is one to tell, with a line in the log for each: every size told may start
+  // the Mac's picture afresh, so a run on a device counts them. None is told once the visit has ended, when its
+  // session is over and the picture, its shape gone, has its whole room again.
+  private func tell(_ viewport: Viewport?) {
+    guard let viewport, let session, !state.isEnded else {
+      return
     }
+    Log.stage.notice("Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)")
+    session.resize(viewport)
   }
 
   // The person here said the codes differ. The connection is let go at once, so the prompt on the Mac goes now rather
@@ -388,8 +397,8 @@ final class MobileVisit {
       if state.onStage, !wasOnStage, let visit {
         preferences.lastOpened[visit.choiceID] = .now
       }
-      if let ask, let told = viewport.shows(ask.display.id, newSession: ask.newSession) {
-        session?.resize(told)
+      if let ask {
+        tell(viewport.shows(ask.display.id, newSession: ask.newSession))
       }
     }
     redraw()
@@ -421,6 +430,10 @@ final class MobileVisit {
       return
     }
     countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
+    let pixels = pictured.map { CGSize(width: Int($0.pixelWidth), height: Int($0.pixelHeight)) }
+    if pixels != shape {
+      shape = pixels
+    }
     let next = VisitShown(
       address: visit.address,
       choiceID: visit.choiceID,
@@ -434,6 +447,17 @@ final class MobileVisit {
     )
     if next != shown {
       shown = next
+    }
+  }
+
+  // The display whose picture the stage has or waits for: the one the Mac shows or, until a reconnect draws, the one
+  // whose picture it paused.
+  private var pictured: DisplayInfo? {
+    switch ViewerPresenter.shown(state.phase, paused: state.paused?.picture) {
+    case .connected(let watching), .reconnecting(let watching):
+      watching.display
+    case .connecting, .waiting, .ended:
+      nil
     }
   }
 

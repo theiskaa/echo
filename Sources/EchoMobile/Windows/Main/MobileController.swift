@@ -74,6 +74,7 @@ final class MobileController {
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
       hasKey: visit != nil,
       visit: visit?.shown,
+      shape: visit?.shape,
       name: preferences.name,
       typed: typed,
       front: front,

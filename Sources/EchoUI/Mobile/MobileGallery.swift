@@ -28,7 +28,7 @@
     public var body: some View {
       if let state {
         MobileMainView(state: state, send: answer) {
-          PreviewStates.wallpaper
+          PreviewStates.mobileStandIn
         }
       } else {
         Text(verbatim: "No sample is named \(name). The samples: \(Self.names.joined(separator: ", ")).")

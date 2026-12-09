@@ -1,9 +1,8 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoApp
+@testable import EchoUI
 
-@MainActor
 struct PictureFitTests {
   @Test("the picture takes the display's shape, as large as fits")
   func shape() {

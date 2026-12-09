@@ -5,8 +5,9 @@ import SwiftUI
 /// with the system's way back from the page. Every state stands on the page's ground, and a page taller than its room
 /// scrolls. The bar is the system's toolbar with no ground of its own: the visit's name and state at its leading
 /// side, as the Mac's header draws them, and the button that leaves it at its trailing side. The picture is the
-/// caller's view, there from the start under the pages, so its size is known before the first picture comes and
-/// doesn't change as the bar shows.
+/// caller's view, a card on the same ground (``PictureCard``): its room starts straight under the bar and stands the
+/// card's inset from the window's sides and bottom. It is there from the start under the pages, so its size is known
+/// before the first picture comes and doesn't change as the bar shows.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -33,9 +34,15 @@ public struct MobileMainView<Picture: View>: View {
       MobileSidebar(state: state, send: send)
     } detail: {
       ZStack {
-        picture
-          .opacity(showsPicture ? 1 : 0)
-          .accessibilityHidden(!showsPicture)
+        // The picture's room reaches the window's sides and bottom whatever stands over them there, so nothing that
+        // shows over the picture moves it.
+        PictureCard(state: state.picture) {
+          picture
+        }
+        .padding([.horizontal, .bottom], WindowChrome.cardInset)
+        .ignoresSafeArea(edges: [.horizontal, .bottom])
+        .opacity(showsPicture ? 1 : 0)
+        .accessibilityHidden(!showsPicture)
         stage
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -116,7 +123,7 @@ public struct MobileMainView<Picture: View>: View {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
           MobileMainView(state: sample.state) { _ in
           } picture: {
-            PreviewStates.wallpaper
+            PreviewStates.mobileStandIn
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
@@ -131,7 +138,7 @@ public struct MobileMainView<Picture: View>: View {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
           MobileMainView(state: sample.state) { _ in
           } picture: {
-            PreviewStates.wallpaper
+            PreviewStates.mobileStandIn
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }

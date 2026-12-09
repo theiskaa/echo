@@ -43,6 +43,8 @@ extension Palette {
   static let glyphOnStage = Color.white.opacity(0.82)
   /// The shadow of the sidebar shown over the card.
   static let raisedShadow = adaptive(light: .black.withAlphaComponent(0.16), dark: .black.withAlphaComponent(0.5))
+  /// The shadow under a picture that is a card on the page's ground, in either appearance.
+  static let cardShadow = Color.black.opacity(0.13)
   /// Over the card's stage while the switch prompt asks.
   static let scrim = Color.black.opacity(0.3)
   /// A device drawn large on a Mac's page.

@@ -7,7 +7,8 @@ import Foundation
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
 /// reach with no route kept says how to reach it away from its network, or to add it by its Tailscale name. A look that
 /// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off. A visit to a
-/// Mac no look lists, or one opened by the name typed, shows on the page for adding a Mac.
+/// Mac no look lists, or one opened by the name typed, shows on the page for adding a Mac. A visit's picture takes the
+/// shown display's shape, under what the Mac's window draws over its own.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -23,6 +24,7 @@ enum MobilePresenter {
   ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
   ///   - visit: The visit as it shows, until it is left.
+  ///   - shape: The size in pixels of the display the visit's picture shows, once known.
   ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
@@ -38,6 +40,7 @@ enum MobilePresenter {
     foundNearby: Bool?,
     hasKey: Bool,
     visit: VisitShown?,
+    shape: CGSize?,
     name: String?,
     typed: String,
     front: MobileFront,
@@ -95,6 +98,7 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
+      picture: visit.map { picture($0.chrome, shape: shape) },
       front: front,
       settings: settings
     )
@@ -115,6 +119,14 @@ enum MobilePresenter {
     header.leave = cancel.title
     message.secondary = nil
     return (header, .connecting(message))
+  }
+
+  // The visit's picture: the shape it stands in, and what the Mac's window draws over its own. The note at its bottom
+  // is left out: every note a visit from iOS has is about control, which iOS doesn't offer.
+  private static func picture(_ chrome: ViewerChromeState, shape: CGSize?) -> MobilePictureState {
+    var chrome = chrome
+    chrome.note = nil
+    return MobilePictureState(shape: shape, chrome: chrome)
   }
 
   // The visit's stage as the iPad draws it.

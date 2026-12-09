@@ -74,6 +74,7 @@
       settingsTitle: "Settings",
       stage: .mac(mobilePage, naming: nil, addByName: nil),
       bar: nil,
+      picture: nil,
       front: .page,
       settings: nil
     )
@@ -219,11 +220,56 @@
       return mobileEnded(message, "Needs an update")
     }
 
-    static var mobileWatching: MobileMainState {
+    /// The size in pixels of a MacBook's own display, of a wide one, and of one turned upright.
+    static let displayShape = CGSize(width: 2880, height: 1800)
+    static let wideDisplayShape = CGSize(width: 3440, height: 1440)
+    static let uprightDisplayShape = CGSize(width: 1440, height: 2560)
+
+    /// A stand-in for the Mac's picture on iOS, with the corner the stage rounds its own layer by.
+    @MainActor static var mobileStandIn: some View {
+      wallpaper
+        .clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
+    }
+
+    /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture.
+    static var mobileWatched: ViewerChromeState {
+      var chrome = controlling
+      chrome.status = "Watching"
+      chrome.dot = .live
+      chrome.mode = .watching
+      chrome.showsStats = false
+      chrome.statsLines = []
+      return chrome
+    }
+
+    /// Studio's picture paused by a reconnect that has lasted: dimmed, under Reconnecting and what to check.
+    static let mobilePaused = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
+
+    /// A picture in each shape a room may have to fit, and one before the Mac says its display.
+    static let mobilePictures = [
+      PreviewSample(name: "wide", state: MobilePictureState(shape: wideDisplayShape, chrome: mobileWatched)),
+      PreviewSample(name: "upright", state: MobilePictureState(shape: uprightDisplayShape, chrome: mobileWatched)),
+      PreviewSample(name: "unknown", state: MobilePictureState(shape: nil, chrome: mobileWatched)),
+    ]
+
+    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does.
+    static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       var state = mobileHome
       state.stage = .picture
-      state.bar = headerOnStage
+      state.bar = HeaderState(
+        name: picture.chrome.name,
+        status: picture.chrome.status,
+        dot: picture.chrome.dot,
+        controls: picture.chrome,
+        leave: picture.chrome.trailing,
+        pulse: 0
+      )
+      state.picture = picture
       return choosing("studio", saying: "Open here", dot: .open, in: state)
+    }
+
+    static var mobileWatching: MobileMainState {
+      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
     }
 
     static var mobileCantStart: MobileMainState {
@@ -275,6 +321,9 @@
       PreviewSample(name: "code", state: mobilePairing(compare)),
       PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
       PreviewSample(name: "watching", state: mobileWatching),
+      PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
+      PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
+      PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
       PreviewSample(name: "locked", state: mobileLetIn(locked, "Locked", dot: .waiting)),
       PreviewSample(name: "recording-off", state: mobileLetIn(screenRecordingOff, "Waiting for Studio", dot: .waiting)),
       PreviewSample(name: "reopening", state: mobileLetIn(reopening, "Reconnecting", dot: .waiting)),

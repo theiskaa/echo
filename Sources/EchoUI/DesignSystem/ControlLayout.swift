@@ -46,7 +46,7 @@ enum ControlLayout {
   static let segment = ViewerLayout.control - Spacing.xxs * 2
   /// The raised segment's shadow.
   static let segmentShadow = 0.14
-  static let chip: CGFloat = 32
+  static let chip: CGFloat = Platform.pick(mac: 32, mobile: 44)
   static let noteChip: CGFloat = 28
   static let chipPadding: CGFloat = 14
   static let keyCap: CGFloat = 18

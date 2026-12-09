@@ -7,11 +7,14 @@ enum Elevation {
   case selection
   /// The sidebar shown over the card: 0 14 28.
   case raised
+  /// A picture that is a card on the page's ground: 0 6 20.
+  case card
 
   var color: Color {
     switch self {
     case .selection: Palette.selectionShadow
     case .raised: Palette.raisedShadow
+    case .card: Palette.cardShadow
     }
   }
 
@@ -19,6 +22,7 @@ enum Elevation {
     switch self {
     case .selection: 2
     case .raised: 14
+    case .card: 10
     }
   }
 
@@ -26,6 +30,7 @@ enum Elevation {
     switch self {
     case .selection: 1
     case .raised: 14
+    case .card: 6
     }
   }
 }

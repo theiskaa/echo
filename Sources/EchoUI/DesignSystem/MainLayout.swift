@@ -46,8 +46,9 @@ public enum MainLayout {
   static let controlGap = Spacing.s
   /// The picture's inset inside the card, at every side.
   static let stageInset: CGFloat = 10
-  /// The picture's corner on the stage; square in full screen.
-  public static let screenRadius: CGFloat = 6
+  /// The picture's corner on the stage; square in full screen. On iOS the picture is a card of its own, with a
+  /// card's rounder corner.
+  public static let screenRadius: CGFloat = Platform.pick(mac: 6, mobile: 10)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
   static let pageLift: CGFloat = 80

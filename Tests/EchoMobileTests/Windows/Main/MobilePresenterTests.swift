@@ -22,6 +22,15 @@ struct MobilePresenterTests {
 
   private let studioKey = KeyHash(bytes: Data("Studio".utf8))
 
+  private let display = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 3456,
+    pixelHeight: 2234,
+    pointWidth: 1728,
+    pointHeight: 1117
+  )
+
   private func state(
     _ macs: [ListedMac],
     paired: [PairedMac] = [],
@@ -29,7 +38,8 @@ struct MobilePresenterTests {
     looking: Bool = false,
     foundNearby: Bool? = nil,
     name: String? = nil,
-    visit: VisitShown? = nil
+    visit: VisitShown? = nil,
+    shape: CGSize? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -41,6 +51,7 @@ struct MobilePresenterTests {
       foundNearby: foundNearby,
       hasKey: true,
       visit: visit,
+      shape: shape,
       name: name,
       typed: "",
       front: .list,
@@ -49,7 +60,7 @@ struct MobilePresenterTests {
   }
 
   // A visit to Studio in `phase`, as the window shows it once connecting has shown.
-  private func visit(_ phase: ViewerPhase, typed: Bool = false) -> VisitShown {
+  private func visit(_ phase: ViewerPhase, typed: Bool = false, reconnectingShown: Bool = false) -> VisitShown {
     let (letIn, ended) =
       switch phase {
       case .connecting, .waiting: (false, false)
@@ -63,7 +74,7 @@ struct MobilePresenterTests {
       scale: .fit,
       showsStats: false,
       connectingShown: true,
-      reconnectingShown: false,
+      reconnectingShown: reconnectingShown,
       stillWaiting: false,
       passingNote: nil,
       pairAgainFailed: nil,
@@ -82,6 +93,14 @@ struct MobilePresenterTests {
       pulse: 0,
       typed: typed
     )
+  }
+
+  // What Studio shows once it let the visit in and its picture has drawn.
+  private var watching: Watching {
+    var watching = Watching(name: "Studio")
+    watching.display = display
+    watching.pictureShown = true
+    return watching
   }
 
   // Studio's visit in `phase` with Studio chosen: its bar, and its page.
@@ -212,5 +231,46 @@ struct MobilePresenterTests {
     }
     #expect(try #require(bar).leave == nil)
     #expect(message.secondary != nil)
+  }
+
+  @Test("the picture takes the shown display's shape")
+  func pictureTakesDisplayShape() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), shape: shape)
+    #expect(shown.stage == .picture)
+    #expect(shown.picture?.shape == shape)
+    let unknown = state([studio], chosen: chosen, visit: visit(.connected(Watching(name: "Studio"))))
+    #expect(unknown.picture != nil)
+    #expect(unknown.picture?.shape == nil)
+    #expect(state([studio], chosen: chosen).picture == nil)
+  }
+
+  @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
+  func pausedPictureDimmed() throws {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let paused = state([studio], chosen: chosen, visit: visit(.reconnecting(watching)))
+    #expect(paused.stage == .picture)
+    let overlay = try #require(paused.picture?.chrome)
+    #expect(overlay.dimmed)
+    #expect(overlay.reconnecting == nil)
+    let lasted = visit(.reconnecting(watching), reconnectingShown: true)
+    let lasting = try #require(state([studio], chosen: chosen, visit: lasted).picture?.chrome)
+    #expect(lasting.dimmed)
+    #expect(lasted.chrome.reconnecting != nil)
+    #expect(lasting.reconnecting == lasted.chrome.reconnecting)
+    let live = try #require(state([studio], chosen: chosen, visit: visit(.connected(watching))).picture?.chrome)
+    #expect(!live.dimmed)
+  }
+
+  @Test("the picture's overlay holds no note about control")
+  func overlayHoldsNoControlNote() throws {
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let visit = visit(.connected(watchOnly))
+    #expect(visit.chrome.note == ViewerWords.watchOnly("Studio"))
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit)
+    #expect(shown.stage == .picture)
+    #expect(try #require(shown.picture).chrome.note == nil)
   }
 }
