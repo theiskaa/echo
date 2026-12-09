@@ -16,6 +16,7 @@ struct MobileControllerTests {
   private func controller(
     paired: [PairedMac] = [],
     nearby: @escaping @Sendable () async -> [FoundMac],
+    ask: @escaping MacSearch.Ask = { _, _, _ in nil },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -26,7 +27,7 @@ struct MobileControllerTests {
     let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
     return MobileController(
       device: .success(ThisIPad(identity: identity, store: store)),
-      search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in nil }),
+      search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: MobilePreferences(defaults),
       dial: dial
     )
@@ -175,5 +176,57 @@ struct MobileControllerTests {
     }
     try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
     await eventually { controller.state.selected == .mac("Studio.local") }
+  }
+
+  @Test("a found Mac paired from its row stays chosen as it lets this iPad in")
+  func pairedFromRowStaysChosen() async throws {
+    let (controller, _, close) = try await pairFound()
+    defer { close() }
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("a found Mac paired from its row shows why its picture can't come")
+  func pairedFromRowShowsItsMessage() async throws {
+    let (controller, host, close) = try await pairFound()
+    defer { close() }
+    try await host.control.send(.notice(.screenRecordingOff))
+    await eventually { controller.visit?.shown?.chrome.message?.isBusy == false }
+    let message = try #require(controller.visit?.shown?.chrome.message)
+    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.bar != nil)
+  }
+
+  @Test("a found Mac paired from its row stays chosen after the person leaves it")
+  func pairedFromRowStaysChosenAfterLeave() async throws {
+    let (controller, _, close) = try await pairFound()
+    defer { close() }
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let
+  // this iPad in; its row reads the name it gives itself once the paired list was read again.
+  private func pairFound() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
+    let studioKey = key("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    let controller = try await controller(
+      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
+      ask: { address, _, _ in address == "Studio.local" ? studioKey : nil },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 2 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.pairByHand()
+    await eventually { controller.visit?.shown?.chrome.message?.action?.event == .codesMatch }
+    controller.send(.main(.viewer(.codesMatch)))
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually { controller.state.macs.map(\.name) == ["Work", "Studio"] }
+    return (controller, host, close)
+  }
+
+  private func key(_ name: String) -> KeyHash {
+    KeyHash(bytes: Data(SHA256.hash(data: Data(name.utf8))))
   }
 }

@@ -43,7 +43,8 @@ final class MobileController {
       return
     }
     visit = MobileVisit(device: thisIPad, preferences: preferences, dial: dial) { [weak self, store = thisIPad.store] in
-      // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key.
+      // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
+      // choice follows the visit to its Mac's row.
       Task {
         search.paired(await store.macs)
         self?.chooseVisited()
@@ -171,10 +172,13 @@ final class MobileController {
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
   }
 
-  // A visit typed on the page for adding a Mac, still chosen, moves to its Mac's row once that Mac let this iPad in
-  // and is listed: by then the visit says which Mac it is, as a look couldn't when it was typed.
+  // The choice, while it is still the visit's (the page for adding a Mac it was typed on, or the address it was opened
+  // at), moves to its Mac's row once that Mac let this iPad in and is listed: by then the visit says which Mac it is,
+  // as a look couldn't when it was typed, and a Mac paired in the visit is chosen by its key, no longer by its
+  // address.
   private func chooseVisited() {
-    guard chosen == .add, let shown = visit?.shown, shown.typed, shown.letIn,
+    guard let shown = visit?.shown, shown.letIn,
+      chosen == .add && shown.typed || chosen == .mac(choiceID: shown.address),
       let mac = search.directory.listed.first(where: shown.visits)
     else {
       return

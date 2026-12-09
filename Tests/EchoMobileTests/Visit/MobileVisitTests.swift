@@ -21,7 +21,7 @@ struct MobileVisitTests {
     defer { close() }
     let visit = try await makeVisit { _, _, _, _, _ in viewer }
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    try await pair(on: host)
+    try await host.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
     visit.send(.codesDiffer)
     await #expect(throws: LinkError.self) {
@@ -45,7 +45,7 @@ struct MobileVisitTests {
     let visit = try await makeVisit { address, _, _, _, _ in address == "Studio.local" ? first : second }
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     visit.connect(to: "Work.local", called: "Work", expecting: nil)
-    try await pair(on: host)
+    try await host.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
     async let leftBehind = visit.confirm(1)
     for _ in 0..<1_000 {
@@ -84,24 +84,6 @@ struct MobileVisitTests {
     known.connect(to: "100.64.0.7", called: "Studio", expecting: hostKey, typed: true)
     await eventually { known.shown?.ended == true }
     #expect(known.shown?.chrome.message?.body != MobileWords.typedCantReach)
-  }
-
-  // The Mac's side of pairing, by hand, up to the code both people compare.
-  private func pair(on host: Link) async throws {
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "Studio", paired: false)))
-    guard case .pairCommit = try await host.control.receive() else {
-      Issue.record("no commitment came")
-      return
-    }
-    try await host.control.send(.pairValue(PairValue(value: PairingBytes(InlineArray(repeating: 7)))))
-    guard case .pairReveal = try await host.control.receive() else {
-      Issue.record("no reveal came")
-      return
-    }
   }
 
   private func makeVisit(paired: [PairedMac] = [], dial: @escaping ViewerSession.Dial) async throws -> MobileVisit {
