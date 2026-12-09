@@ -105,6 +105,21 @@ public actor PairedMacsStore {
       .key
   }
 
+  /// The routes into the tailnet kept with the Mac a dial expects: the one with `key`, else the one paired last at
+  /// `address`.
+  ///
+  /// - Parameters:
+  ///   - address: The host name or address a viewer dials.
+  ///   - key: The key's hash the dial expects; nil to go by the address.
+  /// - Returns: Its routes; none for a Mac that isn't paired.
+  public func routes(at address: String, key: KeyHash?) async -> [TailnetRoute] {
+    let pinned = if let key { key } else { await self.key(at: address) }
+    guard let pinned else {
+      return []
+    }
+    return await mac(with: pinned)?.routes ?? []
+  }
+
   /// Adds or updates a Mac and saves the list.
   ///
   /// - Parameter mac: The Mac.

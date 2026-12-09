@@ -95,17 +95,7 @@ final class MainController {
 
   // What the Macs' pages say beyond their rows.
   private var facts: PageFacts {
-    let listed = echo.directory.listed
-    let routes = listed.compactMap { mac in
-      mac.address.flatMap { echo.directory.route(to: $0) }
-        .map { (mac.id, $0) }
-    }
-    return PageFacts(
-      here: .mac,
-      unpaired: Set(echo.otherMacs.map(\.id)),
-      routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
-      lastOpened: preferences.lastOpened
-    )
+    PageFacts(here: .mac, directory: echo.directory, lastOpened: preferences.lastOpened)
   }
 
   /// Whether the window asks before leaving the Mac open for another.

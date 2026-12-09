@@ -4,7 +4,6 @@ import EchoLink
 import EchoTestSupport
 import EchoViewer
 import Foundation
-import Security
 import SwiftUI
 import Testing
 
@@ -16,13 +15,11 @@ struct MobileControllerTests {
     nearby: @escaping @Sendable () async -> [FoundMac],
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
   ) throws -> MobileController {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
-    let identity = try #require(Identity(privateKey: key, name: "iPad", counter: .unsaved()))
+    let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
     return MobileController(
-      device: .success(MobileContainer(identity: identity, store: store)),
+      device: .success(ThisIPad(identity: identity, store: store)),
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in nil }),
       preferences: MobilePreferences(defaults),
       dial: dial

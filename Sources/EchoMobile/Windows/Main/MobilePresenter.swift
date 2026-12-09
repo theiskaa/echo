@@ -23,7 +23,7 @@ enum MobilePresenter {
   ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
   ///   - visit: The visit as it shows, until it is left.
-  ///   - naming: This iPad's name as typed, until it first pairs; nil once it has.
+  ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
@@ -37,12 +37,12 @@ enum MobilePresenter {
     foundNearby: Bool?,
     hasKey: Bool,
     visit: VisitShown?,
-    naming: String?,
+    name: String?,
     typed: String,
     settings: MobileSettingsState?
   ) -> MobileMainState {
-    // The visit's Mac by its row, found by what stays the same as a look finds it at another address.
-    let visitRow = visit.map { visit in macs.first(where: visit.visits)?.id ?? visit.address }
+    let naming = paired.isEmpty ? name ?? "" : nil
+    let visitRow = visit?.row(in: macs)
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
     let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
@@ -55,11 +55,10 @@ enum MobilePresenter {
     // A visit to a Mac no look lists, or one opened by the name typed, shows where it was asked for, also once a look
     // lists its Mac while it pairs.
     let asked = visit.map { visit in visit.typed || !macs.contains(where: visit.visits) } == true
-    if selected == visitRow.map(SidebarItem.mac) || selected == .add && asked, let page = visit?.page {
+    if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
       let (header, shown) = page
-      // The bar names the visit and leaves it; this iPad only watches, so it holds no controls.
+      // The bar names the visit and leaves it.
       bar = header
-      bar?.controls = nil
       visitStage = Self.stage(shown)
     }
     let stage: MobileStageState

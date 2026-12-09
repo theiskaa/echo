@@ -19,13 +19,15 @@ struct MobilePresenterTests {
     otherKey: false
   )
 
+  private let studioKey = KeyHash(bytes: Data("Studio".utf8))
+
   private func state(
     _ macs: [ListedMac],
     paired: [PairedMac] = [],
     chosen: Chosen? = nil,
     looking: Bool = false,
     foundNearby: Bool? = nil,
-    naming: String? = nil,
+    name: String? = nil,
     visit: VisitShown? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -38,7 +40,7 @@ struct MobilePresenterTests {
       foundNearby: foundNearby,
       hasKey: true,
       visit: visit,
-      naming: naming,
+      name: name,
       typed: "",
       settings: nil
     )
@@ -86,19 +88,20 @@ struct MobilePresenterTests {
 
   @Test("the name field shows until the first pairing")
   func nameFieldUntilPaired() {
-    guard case .add(let add) = state([studio], chosen: .add, naming: "").stage,
-      case .mac(_, let naming, _) = state([studio], chosen: .mac(choiceID: "Studio.local"), naming: "Maya's iPad").stage
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    guard case .add(let add) = state([studio], chosen: .add).stage,
+      case .mac(_, let naming, _) = state([studio], chosen: chosen, name: "Maya's iPad").stage,
+      case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage,
+      case .mac(_, let namingPaired, _) = state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad").stage
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(add.naming == NameFieldState(label: MobileWords.yourMacSees, text: "", placeholder: MobileWords.iPad))
     #expect(naming == NameFieldState(label: MobileWords.seesAs("Studio"), text: "Maya's iPad", placeholder: "iPad"))
-    guard case .mac(_, let paired, _) = state([studio], chosen: .mac(choiceID: "Studio.local")).stage else {
-      Issue.record("the Mac's page didn't show")
-      return
-    }
-    #expect(paired == nil)
+    #expect(addPaired.naming == nil)
+    #expect(namingPaired == nil)
   }
 
   @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")
@@ -136,10 +139,9 @@ struct MobilePresenterTests {
 
   @Test("a paired Mac with no route says how to get one")
   func noRouteAway() throws {
-    let key = KeyHash(bytes: Data("Studio".utf8))
     var away = studio
-    (away.online, away.sharing, away.pairedKey) = (nil, false, key)
-    var paired = PairedMac(name: "Studio", address: "Studio.local", key: key, mayConnectHere: false)
+    (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
+    var paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: away.choiceID)
     guard case .mac(let page, _, let addByName) = state([away], paired: [paired], chosen: chosen).stage else {
       Issue.record("the Mac's page didn't show")

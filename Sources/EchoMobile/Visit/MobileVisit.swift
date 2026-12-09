@@ -32,7 +32,7 @@ final class MobileVisit {
 
   /// The layer the picture is drawn into, which the stage shows and every visit uses in turn.
   @ObservationIgnored let layer = CAMetalLayer()
-  @ObservationIgnored private let device: MobileContainer
+  @ObservationIgnored private let device: ThisIPad
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let rule: ReconnectRule
   @ObservationIgnored private let dial: ViewerSession.Dial
@@ -62,7 +62,7 @@ final class MobileVisit {
   ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
   init(
-    device: MobileContainer,
+    device: ThisIPad,
     preferences: MobilePreferences,
     rule: ReconnectRule = ReconnectRule(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
@@ -300,22 +300,15 @@ final class MobileVisit {
           self?.redraw()
         }
       )
-      guard let ending, let routed = await self?.routed(visit), let self, self.visit?.serial == visit.serial else {
+      let store = self?.device.store
+      guard let ending, let routes = await store?.routes(at: visit.address, key: visit.key), let self,
+        self.visit?.serial == visit.serial
+      else {
         return
       }
-      self.state.routed = routed
+      self.state.routed = !routes.isEmpty
       self.end(ending)
     }
-  }
-
-  // Whether the Mac the session pins has a route into the tailnet stored, so its dials were also tried there.
-  private func routed(_ visit: Visit) async -> Bool {
-    let store = device.store
-    let pinned = if let key = visit.key { key } else { await store.key(at: visit.address) }
-    guard let pinned else {
-      return false
-    }
-    return await store.mac(with: pinned)?.routes.isEmpty == false
   }
 
   // One session, from its link to its end, on the standby the last one handed over if it did; nil when the visit was

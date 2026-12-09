@@ -1,4 +1,3 @@
-import EchoFront
 import EchoUI
 
 @testable import EchoFront

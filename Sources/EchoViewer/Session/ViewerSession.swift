@@ -186,7 +186,7 @@ public actor ViewerSession {
       link = standby
     } else {
       let pinned = if let key { key } else { await store.key(at: address) }
-      let routes = if let pinned { await store.mac(with: pinned)?.routes ?? [] } else { [TailnetRoute]() }
+      let routes = await store.routes(at: address, key: pinned)
       do throws(LinkError) {
         link = try await reach(address, called: macName, expecting: pinned, routes: routes, within: LinkDialer.limit)
       } catch {

@@ -15,13 +15,8 @@ struct NameField: View {
         text: Binding(get: { field.text }, set: { send(.name($0)) }),
         prompt: Text(field.placeholder)
       )
-      .textFieldStyle(.plain)
-      .autocorrectionDisabled()
-      .font(Typography.body)
       .multilineTextAlignment(.center)
-      .padding(MainLayout.nameFieldInset)
-      .background(FieldGround())
-      .frame(width: MainLayout.nameField)
+      .pageField()
     }
   }
 }

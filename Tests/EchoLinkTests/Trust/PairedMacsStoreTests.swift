@@ -1,4 +1,5 @@
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Security
 import Synchronization
@@ -260,6 +261,18 @@ struct PairedMacsStoreTests {
       try await store.stopOpening(work.key)
     }
     #expect(await store.macs == [work])
+  }
+
+  @Test("a dial's routes are the expected Mac's, else those of the Mac paired last at the address")
+  func routes() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(work)
+    try await store.remember(home)
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
+    try await store.keepRoutes([route], for: work.key)
+    #expect(await store.routes(at: "work", key: nil) == [route])
+    #expect(await store.routes(at: "work", key: home.key) == [])
+    #expect(await store.routes(at: "studio", key: nil) == [])
   }
 
   @Test("a Mac forgotten in another running copy is neither let in nor written back by this one")

@@ -19,7 +19,7 @@ final class MobileController {
 
   /// The visit, while this iPad's key could be read.
   @ObservationIgnored let visit: MobileVisit?
-  @ObservationIgnored private let device: Result<MobileContainer, LinkError>
+  @ObservationIgnored private let device: Result<ThisIPad, LinkError>
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
 
@@ -31,7 +31,7 @@ final class MobileController {
   ///   - preferences: The person's choices.
   ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   init(
-    device: Result<MobileContainer, LinkError>,
+    device: Result<ThisIPad, LinkError>,
     search: MacSearch,
     preferences: MobilePreferences,
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
@@ -39,11 +39,11 @@ final class MobileController {
     self.device = device
     self.search = search
     self.preferences = preferences
-    guard case .success(let container) = device else {
+    guard case .success(let thisIPad) = device else {
       visit = nil
       return
     }
-    visit = MobileVisit(device: container, preferences: preferences, dial: dial) { [search, store = container.store] in
+    visit = MobileVisit(device: thisIPad, preferences: preferences, dial: dial) { [search, store = thisIPad.store] in
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key.
       Task { search.paired(await store.macs) }
     }
@@ -62,7 +62,7 @@ final class MobileController {
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
       hasKey: visit != nil,
       visit: visit?.shown,
-      naming: paired.isEmpty ? preferences.name ?? "" : nil,
+      name: preferences.name,
       typed: typed,
       settings: settingsOpen
         ? MobileSettingsPresenter.state(
@@ -115,8 +115,10 @@ final class MobileController {
       forgetFailed = nil
     case .name(let text):
       preferences.name = MacName.typed(text)
-    case .forget(let id):
+    case .settings(.forgetOpened(let id)):
       forget(id)
+    case .settings:
+      break
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):
@@ -194,16 +196,6 @@ final class MobileController {
 
   // What the Macs' pages say beyond their rows.
   private var facts: PageFacts {
-    let directory = search.directory
-    let routes = directory.listed.compactMap { mac in
-      mac.address.flatMap { directory.route(to: $0) }
-        .map { (mac.id, $0) }
-    }
-    return PageFacts(
-      here: .iPad,
-      unpaired: Set(directory.unpaired.map(\.id)),
-      routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
-      lastOpened: preferences.lastOpened
-    )
+    PageFacts(here: .iPad, directory: search.directory, lastOpened: preferences.lastOpened)
   }
 }

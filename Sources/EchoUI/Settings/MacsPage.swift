@@ -14,17 +14,7 @@ struct MacsPage: View {
       MacList(list: state.opened, forget: state.forget) { forgetting = $0 }
       MacList(list: state.others, forget: state.forget) { forgetting = $0 }
     }
-    .confirmationDialog(
-      forgetting?.forgetQuestion ?? "",
-      isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
-      presenting: forgetting
-    ) { mac in
-      if let event = mac.forgetEvent {
-        Button(state.forget, role: .destructive) { send(event) }
-      }
-    } message: { mac in
-      Text(mac.forgetDetail)
-    }
+    .forgetQuestion($forgetting, forget: state.forget, send: send)
     .animation(Motion.strong(Motion.crossFade), value: state)
   }
 }

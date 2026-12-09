@@ -69,7 +69,7 @@ let package = Package(
     ),
     .testTarget(
       name: "EchoMobileTests",
-      dependencies: ["EchoMobile", "EchoFront", "EchoLink", "EchoUI", "EchoTestSupport"],
+      dependencies: ["EchoMobile", "EchoFront", "EchoViewer", "EchoLink", "EchoWire", "EchoUI", "EchoTestSupport"],
       swiftSettings: tests
     ),
     .testTarget(

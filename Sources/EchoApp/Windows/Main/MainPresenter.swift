@@ -40,8 +40,7 @@ enum MainPresenter {
   ) -> MainState {
     let onStage = visit?.onStage == true
     let editor = session.editing.flatMap { editorState($0, in: macs) }
-    // The visit's Mac by its row, found by what stays the same as a look finds it at another address.
-    let visitRow = visit.map { visit in macs.first(where: visit.visits)?.id ?? visit.address }
+    let visitRow = visit?.row(in: macs)
     // A visit whose picture has the card keeps its Mac chosen until it is left.
     let selected = onStage ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs)
     let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil

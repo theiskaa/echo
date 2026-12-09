@@ -26,10 +26,7 @@ struct AddMacPage: View {
         ShareLink(page.share, item: link)
           .buttonStyle(.capsule(.plain, .large))
       }
-      Text(page.nearby)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+      line(page.nearby)
         .padding(.top, MainLayout.openGap)
       if let naming = page.naming {
         NameField(field: naming, send: send)
@@ -43,17 +40,11 @@ struct AddMacPage: View {
         }
       }
       if let localNetwork = page.localNetwork {
-        Text(localNetwork)
-          .font(Typography.small)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+        line(localNetwork)
         Button(page.openSettings) { send(.openSystemSettings) }
           .buttonStyle(.capsule(.plain, .large))
       }
-      Text(page.typedHint)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+      line(page.typedHint)
         .padding(.top, MainLayout.openGap)
       typedField
       if let lookAgain = page.lookAgain {
@@ -72,17 +63,19 @@ struct AddMacPage: View {
         text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
         prompt: Text(page.typedPlaceholder)
       )
-      .textFieldStyle(.plain)
-      .autocorrectionDisabled()
-      .font(Typography.body)
-      .padding(MainLayout.nameFieldInset)
-      .background(FieldGround())
-      .frame(width: MainLayout.nameField)
+      .pageField()
       .onSubmit { send(.pairTyped) }
       Button(page.pair) { send(.pairTyped) }
         .buttonStyle(.capsule(.primary, .small))
         .disabled(!page.canPairTyped)
     }
+  }
+
+  private func line(_ text: String) -> some View {
+    Text(text)
+      .font(Typography.small)
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   private func found(_ mac: PanelMac) -> some View {

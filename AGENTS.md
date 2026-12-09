@@ -54,11 +54,11 @@ Four things decide every change, in this order when they conflict:
 
 ## Swift
 
-- Swift 6 language mode, macOS 26. The app target defaults to `MainActor` and marks what leaves it
-  `nonisolated`. Every package defaults to nonisolated and writes its isolation out.
-- `EchoWire`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26. What only a Mac has goes inside
-  `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own version in the change that first
-  needs it.
+- Swift 6 language mode, macOS 26. Each front end defaults to `MainActor` and marks what leaves it `nonisolated`.
+  Every level below them defaults to nonisolated and writes its isolation out.
+- `EchoWire`, `EchoUI`, `EchoLink`, `EchoViewer`, `EchoFront` and `EchoMobile` also build for iOS 26. What only a Mac
+  has goes inside `#if os(macOS)`; a file that is only the Mac's is fenced whole, and iOS gets its own version in the
+  change that first needs it.
 - Values by default. An `actor` when state is shared. A `class` only where AppKit or a C callback
   demands one.
 - Dependencies arrive through `init`. No singletons, no `static let shared`, no global mutable state,

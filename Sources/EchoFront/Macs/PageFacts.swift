@@ -29,4 +29,23 @@ package struct PageFacts {
     self.routes = routes
     self.lastOpened = lastOpened
   }
+
+  /// Creates the facts for the Macs a directory lists, at the time and calendar now.
+  ///
+  /// - Parameters:
+  ///   - here: The device the pages are read on.
+  ///   - directory: The Macs found and paired.
+  ///   - lastOpened: When each Mac was last opened, by its ``ListedMac/choiceID``.
+  package init(here: Here, directory: MacDirectory, lastOpened: [String: Date]) {
+    let routes = directory.listed.compactMap { mac in
+      mac.address.flatMap { directory.route(to: $0) }
+        .map { (mac.id, $0) }
+    }
+    self.init(
+      here: here,
+      unpaired: Set(directory.unpaired.map(\.id)),
+      routes: Dictionary(routes, uniquingKeysWith: { first, _ in first }),
+      lastOpened: lastOpened
+    )
+  }
 }

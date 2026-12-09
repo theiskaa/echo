@@ -17,7 +17,7 @@ struct MobileSettingsPresenterTests {
     let row = try #require(state.macs.macs.first)
     #expect(row.forgetQuestion == "Forget Studio?")
     #expect(row.forgetDetail == "To open it again, pair again while you're near it. On Studio, forget this iPad too.")
-    #expect(row.forgetEvent != nil)
+    #expect(row.forgetEvent == .forgetOpened(row.id))
     #expect(state.name.placeholder == "iPad")
   }
 }

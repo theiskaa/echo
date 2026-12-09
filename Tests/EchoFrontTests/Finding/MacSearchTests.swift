@@ -2,7 +2,6 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
-import Security
 import Testing
 
 @testable import EchoFront
@@ -10,12 +9,6 @@ import Testing
 @MainActor
 struct MacSearchTests {
   private let key = KeyHash(bytes: Data(repeating: 1, count: 32))
-
-  private func identity() throws -> Identity {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
-    return try #require(Identity(privateKey: key, name: "home", counter: .unsaved()))
-  }
 
   private func paired(_ addresses: [String]) -> [PairedMac] {
     addresses.enumerated()
@@ -48,7 +41,7 @@ struct MacSearchTests {
       return key
     }
     search.paired(paired(["a", "b"]))
-    search.look(as: try identity())
+    search.look(as: Identity.sample("home"))
     await eventually { search.directory.isSharing("a") == true }
     #expect(search.directory.isSharing("b") == nil)
     #expect(search.isLooking)
@@ -72,7 +65,7 @@ struct MacSearchTests {
       }
     )
     search.paired(paired(["a", "b"]))
-    search.look(as: try identity())
+    search.look(as: Identity.sample("home"))
     await eventually { asked.all.sorted() == ["a", "b"] }
     come.finish()
     await eventually { !search.isLooking }
@@ -90,7 +83,7 @@ struct MacSearchTests {
       },
       ask: { _, _, _ in nil }
     )
-    let identity = try identity()
+    let identity = Identity.sample("home")
     search.look(as: identity)
     search.look(as: identity)
     come.finish()
@@ -114,7 +107,7 @@ struct MacSearchTests {
       return nil
     }
     search.paired(paired(addresses))
-    search.look(as: try identity())
+    search.look(as: Identity.sample("home"))
     await eventually { asked.all.count == 4 }
     for _ in 0..<1_000 {
       await Task.yield()
@@ -133,7 +126,7 @@ struct MacSearchTests {
   func forgetsAnswers() async throws {
     let key = key
     let search = search { _, _, _ in key }
-    let identity = try identity()
+    let identity = Identity.sample("home")
     search.paired(paired(["old"]))
     search.look(as: identity)
     await eventually { !search.isLooking }
@@ -154,7 +147,7 @@ struct MacSearchTests {
     var macs = paired(["air.local"])
     macs[0].routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     search.paired(macs)
-    search.look(as: try identity())
+    search.look(as: Identity.sample("home"))
     await eventually { !search.isLooking }
     let keys = Dictionary(uniqueKeysWithValues: asked.all.map { ($0.address, $0.expecting) })
     #expect(keys == ["air.local": nil, "100.101.102.103": macs[0].key])

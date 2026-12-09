@@ -4,7 +4,6 @@ import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Foundation
-import Security
 import Testing
 
 @testable import EchoMobile
@@ -76,12 +75,10 @@ struct MobileVisitTests {
   }
 
   private func makeVisit(dial: @escaping ViewerSession.Dial) throws -> MobileVisit {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
-    let identity = try #require(Identity(privateKey: key, name: "iPad", counter: .unsaved()))
+    let identity = Identity.sample("iPad")
     let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
     return MobileVisit(
-      device: MobileContainer(identity: identity, store: PairedMacsStore(keeping: .unsaved(), seal: identity.seal)),
+      device: ThisIPad(identity: identity, store: PairedMacsStore(keeping: .unsaved(), seal: identity.seal)),
       preferences: MobilePreferences(defaults),
       dial: dial
     ) {}

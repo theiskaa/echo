@@ -9,8 +9,8 @@ public enum MobileEvent: Equatable, Sendable {
   case closeSettings
   /// Types this iPad's name, as the Macs will see it.
   case name(String)
-  /// Forgets a Mac this iPad opens, by its row's id, once the person said so twice.
-  case forget(String)
+  /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice.
+  case settings(SettingsEvent)
   /// Opens Echo's page in the iPad's Settings, where Local Network is turned on.
   case openSystemSettings
   /// Types a Mac's Tailscale name or address, on the page for adding a Mac.

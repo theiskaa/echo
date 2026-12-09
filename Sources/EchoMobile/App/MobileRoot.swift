@@ -42,7 +42,7 @@ struct MobileRoot: View {
   private static func controller() -> MobileController {
     let preferences = MobilePreferences()
     return MobileController(
-      device: Result { () throws(LinkError) in try MobileContainer(name: preferences.shownName) },
+      device: Result { () throws(LinkError) in try ThisIPad.keychain(name: preferences.shownName) },
       search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
       preferences: preferences
     )

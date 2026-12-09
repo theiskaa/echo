@@ -33,15 +33,7 @@ struct MobileSettingsView: View {
           Button(state.done) { send(.closeSettings) }
         }
       }
-      .confirmationDialog(
-        forgetting?.forgetQuestion ?? "",
-        isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
-        presenting: forgetting
-      ) { mac in
-        Button(state.forget, role: .destructive) { send(.forget(mac.id)) }
-      } message: { mac in
-        Text(mac.forgetDetail)
-      }
+      .forgetQuestion($forgetting, forget: state.forget) { send(.settings($0)) }
       .animation(Motion.strong(Motion.crossFade), value: state)
     }
   }
