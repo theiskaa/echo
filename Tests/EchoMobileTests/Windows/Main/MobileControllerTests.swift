@@ -99,6 +99,36 @@ struct MobileControllerTests {
     #expect(looks.all.isEmpty)
   }
 
+  @Test("a look runs as a visit leaves the stage")
+  func looksAsVisitLeaves() async throws {
+    let (viewer, host, close) = Link.memoryPair(
+      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
+      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    )
+    defer { close() }
+    let looks = Recorder<Int>()
+    let controller = try await controller(
+      nearby: {
+        looks.record(1)
+        return []
+      },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    controller.send(.main(.viewer(.toggleStats)))
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(looks.all.isEmpty)
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.visit?.shown == nil)
+    await eventually { looks.all.count == 1 }
+  }
+
   @Test("the visit ends when the scene goes to the background")
   func backgroundEndsVisit() async throws {
     let (viewer, host, close) = Link.memoryPair(

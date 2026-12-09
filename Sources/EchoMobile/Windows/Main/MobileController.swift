@@ -5,8 +5,8 @@ import EchoViewer
 import Observation
 import SwiftUI
 
-/// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way and on Look
-/// Again, the row the person chose, the visit, and Settings.
+/// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
+/// person leaves a visit and on Look Again, the row the person chose, the visit, and Settings.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
@@ -107,7 +107,12 @@ final class MobileController {
     case .main(.open(let id)):
       open(id)
     case .main(.viewer(let event)):
+      // No look runs during a visit, so the Macs still read as they did before it.
+      let wasShown = visit?.shown != nil
       visit?.send(event)
+      if wasShown, visit?.shown == nil {
+        lookForMacs()
+      }
     case .main:
       break
     case .openSettings:
