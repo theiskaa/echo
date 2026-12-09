@@ -3,6 +3,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
   /// bar and messages send.
   case main(MainEvent)
+  /// Goes back from the page to the list of Macs, while the window is one column wide.
+  case goBack
   /// Opens Settings, from the sidebar's gear.
   case openSettings
   /// Closes Settings.

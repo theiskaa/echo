@@ -6,11 +6,15 @@ import Observation
 import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and on Look Again, the row the person chose, the visit, and Settings.
+/// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front, the
+/// visit, and Settings.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
   private var chosen: Chosen?
+  // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
+  // and again once they go back.
+  private var front = MobileFront.list
   private var settingsOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
@@ -72,6 +76,7 @@ final class MobileController {
       visit: visit?.shown,
       name: preferences.name,
       typed: typed,
+      front: front,
       settings: settingsOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
@@ -106,9 +111,11 @@ final class MobileController {
     switch event {
     case .main(.select(.add)):
       chosen = .add
+      front = .page
     case .main(.select(.mac(let id))):
       chosen = search.directory.listed.first { $0.id == id }
         .map { .mac(choiceID: $0.choiceID) }
+      front = .page
     case .main(.lookAgain):
       lookForMacs(asked: true)
     case .main(.open(let id)):
@@ -122,6 +129,8 @@ final class MobileController {
       }
     case .main:
       break
+    case .goBack:
+      front = .list
     case .openSettings:
       settingsOpen = true
     case .closeSettings:
@@ -158,6 +167,7 @@ final class MobileController {
       return
     }
     chosen = .mac(choiceID: mac.choiceID)
+    front = .page
     let dial = directory.opening(address)
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
     visited = visit?.shown?.choiceID
@@ -176,6 +186,7 @@ final class MobileController {
     if let mac = directory.listed.first(where: { $0.choiceID == choiceID || $0.id == address }) {
       chosen = .mac(choiceID: mac.choiceID)
     }
+    front = .page
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     visited = visit?.shown?.choiceID
   }

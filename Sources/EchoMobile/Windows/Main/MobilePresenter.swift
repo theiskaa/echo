@@ -25,6 +25,7 @@ enum MobilePresenter {
   ///   - visit: The visit as it shows, until it is left.
   ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
+  ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
   ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
   static func state(
@@ -39,6 +40,7 @@ enum MobilePresenter {
     visit: VisitShown?,
     name: String?,
     typed: String,
+    front: MobileFront,
     settings: MobileSettingsState?
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -96,6 +98,7 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
+      front: front,
       settings: settings
     )
   }

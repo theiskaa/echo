@@ -74,8 +74,16 @@
       settingsTitle: "Settings",
       stage: .mac(mobilePage, naming: nil, addByName: nil),
       bar: nil,
+      front: .page,
       settings: nil
     )
+
+    /// isswork chosen with the list in front, as at launch: a window one column wide shows the list alone.
+    static var mobileList: MobileMainState {
+      var state = mobileHome
+      state.front = .list
+      return state
+    }
 
     static var mobilePage: MacPageState {
       var page = sharingPage
@@ -246,6 +254,7 @@
 
     /// Every state of the iPad's window, each under the short name a debug build shows it by.
     static let mobileMains = [
+      PreviewSample(name: "list", state: mobileList),
       PreviewSample(name: "mac", state: mobileHome),
       PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
       PreviewSample(name: "mac-looking", state: mobileLooking),

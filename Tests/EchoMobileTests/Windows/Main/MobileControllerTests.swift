@@ -284,6 +284,87 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test("at launch the list is in front")
+  func listInFrontAtLaunch() async throws {
+    let controller = try await twoPaired()
+    #expect(controller.state.front == .list)
+  }
+
+  @Test("choosing a Mac puts its page in front")
+  func choosingMacShowsItsPage() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("choosing the page for adding a Mac puts it in front")
+  func choosingAddShowsItsPage() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.add)))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+  }
+
+  @Test("pairing with a Mac by the name typed puts its page in front")
+  func pairingTypedShowsItsPage() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.typed("100.64.0.7"))
+    controller.send(.pairTyped)
+    #expect(controller.state.front == .page)
+  }
+
+  @Test("going back puts the list in front and keeps the choice")
+  func goingBackKeepsChoice() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.goBack)
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("a visit goes on while the list is in front")
+  func visitGoesOnBehindList() async throws {
+    let studioKey = key("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    defer { close() }
+    let controller = try await controller(
+      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    #expect(controller.state.front == .page)
+    controller.send(.goBack)
+    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    try await host.control.send(.notice(.screenRecordingOff))
+    await eventually { controller.visit?.shown?.chrome.message?.isBusy == false }
+    #expect(controller.state.front == .list)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.bar != nil)
+  }
+
+  // Work and Studio are paired and listed, in that order, with neither chosen yet.
+  private func twoPaired() async throws -> MobileController {
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
+      ],
+      nearby: { [] }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 2 }
+    return controller
+  }
+
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let
   // this iPad in; its row reads the name it gives itself once the paired list was read again.
   private func pairFound() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {

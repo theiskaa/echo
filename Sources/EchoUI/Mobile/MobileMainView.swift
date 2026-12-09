@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The iPad's window: its Macs in a sidebar, and beside them the page of the one chosen or the page for adding one, or
-/// a visit under its bar. The picture is the caller's view, there from the start under the pages, so its size is known
-/// before the first picture comes and doesn't change as the bar shows.
+/// a visit under its bar. A window one column wide shows the list or the page, whichever the state says is in front,
+/// with the system's way back from the page. The picture is the caller's view, there from the start under the pages,
+/// so its size is known before the first picture comes and doesn't change as the bar shows.
 public struct MobileMainView<Picture: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -23,7 +24,9 @@ public struct MobileMainView<Picture: View>: View {
 
   /// The view's content.
   public var body: some View {
-    NavigationSplitView {
+    NavigationSplitView(
+      preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
+    ) {
       MobileSidebar(state: state, send: send)
     } detail: {
       ZStack {

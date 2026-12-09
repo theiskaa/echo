@@ -42,6 +42,7 @@ struct MobilePresenterTests {
       visit: visit,
       name: name,
       typed: "",
+      front: .list,
       settings: nil
     )
   }
