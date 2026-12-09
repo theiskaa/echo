@@ -4,13 +4,15 @@ import Foundation
 import Observation
 
 /// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
-/// opened from it, and the person's choice in the window, which Echo opens on again.
+/// opened from it, the person's choice in the window, which Echo opens on again, and the visit the stage left as the
+/// scene went to the background, which a scene made again soon after dials again.
 @Observable
 final class MobilePreferences {
   private enum Key {
     static let name = "name"
     static let lastOpened = "lastOpened"
     static let choice = "choice"
+    static let left = "left"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -31,6 +33,12 @@ final class MobilePreferences {
     didSet { defaults.set(choice.rawValue, forKey: Key.choice) }
   }
 
+  /// The visit the stage left as the scene went to the background, until the scene is back or a visit is left by the
+  /// person.
+  var left: StageLeft? {
+    didSet { defaults.set(left?.rawValue, forKey: Key.left) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -41,6 +49,8 @@ final class MobilePreferences {
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
     let kept = defaults.string(forKey: Key.choice)
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
+    left = defaults.string(forKey: Key.left)
+      .flatMap(StageLeft.init(rawValue:))
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.
