@@ -355,16 +355,6 @@ struct MobilePresenterTests {
     #expect(actual.picture?.shape == nil)
   }
 
-  @Test("the bar holds the Mac's controls, Control shown but not offered, with no full-screen button")
-  func barHoldsControls() throws {
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watching)))
-    let controls = try #require(shown.bar?.controls)
-    #expect(!controls.canControl)
-    #expect(controls.fullScreen == nil)
-    #expect(try #require(shown.picture).chrome.canControl)
-    #expect(shown.controlsMenu == MenuBarWords.view)
-  }
-
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
   func pausedPictureDimmed() throws {
     let chosen = Chosen.mac(choiceID: studio.choiceID)

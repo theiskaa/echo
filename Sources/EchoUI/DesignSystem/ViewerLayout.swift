@@ -8,6 +8,9 @@ public enum ViewerLayout {
   /// Whether the header's controls stand on glass, as they float on the Mac's card, or on the neutral fill, as on
   /// iOS's bar, whose ground is the page's own.
   static let controlsOnGlass = Platform.pick(mac: true, mobile: false)
+  /// Whether the header's controls end with a full-screen button: on the Mac, where the window's own is Echo's; on
+  /// iOS the system's controls take a window into full screen and out, and no app is told which it is in.
+  static let windowHasFullScreen = Platform.pick(mac: true, mobile: false)
   /// How far past a header control's segment or button it takes a touch: on iOS, as far as makes its capsule a
   /// finger's 44.
   static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)

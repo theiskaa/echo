@@ -87,7 +87,6 @@
       settingsTitle: "Settings",
       stage: .mac(mobilePage, naming: nil, away: nil),
       bar: nil,
-      controlsMenu: "View",
       picture: nil,
       isOnStage: false,
       front: .page,
@@ -315,10 +314,8 @@
     ]
 
     /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
-    /// controls, Control not offered and no full-screen button, with the list of Macs away.
+    /// controls, Control not offered, with the list of Macs away.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
-      var picture = picture
-      picture.chrome.fullScreen = nil
       var controls = picture.chrome
       controls.canControl = false
       var state = mobileHome

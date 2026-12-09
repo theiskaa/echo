@@ -4,6 +4,7 @@
     static let controlling = ViewerChromeState(
       name: "Studio",
       status: "Controlling",
+      screenLabel: "Studio's screen",
       dot: .acting,
       hasPicture: true,
       mode: .controlling,
@@ -18,6 +19,7 @@
       watchHelp: "Watch  ⌘Esc",
       controlHelp: "Control  ⌘Esc",
       scaleLabel: "Picture size",
+      controlsMenu: "View",
       fullScreen: "Full Screen",
       fullScreenSymbol: "arrow.up.left.and.arrow.down.right",
       displays: ["Built-in Retina Display", "Studio Display"],

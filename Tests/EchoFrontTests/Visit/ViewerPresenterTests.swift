@@ -64,10 +64,11 @@ struct ViewerPresenterTests {
     )
   }
 
-  @Test("on iPad there is no full-screen button")
-  func noFullScreenButtonOnIPad() {
-    #expect(chrome(.connected(watching())).fullScreen == ViewerWords.fullScreen)
-    #expect(chrome(.connected(watching()), here: .iPad).fullScreen == nil)
+  @Test("the picture is named for VoiceOver by its Mac, and the menu the controls fold into as the menu bar's is")
+  func names() {
+    let shown = chrome(.connected(watching()))
+    #expect(shown.screenLabel == ViewerWords.screen(of: shown.name))
+    #expect(shown.controlsMenu == MenuBarWords.view)
   }
 
   @Test("connecting is orange, offers Cancel under its words, and after its patience says it is still connecting")

@@ -3,19 +3,47 @@ import SwiftUI
 /// The picture's controls: the display, Watch · Control, Fit · 100%, the stats and, where the window has the button,
 /// full screen. On the Mac's card they are glass capsules, in one glass container so they are drawn in one pass and
 /// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
-/// then Fit · 100% and the display give way.
+/// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
+/// one menu of the same choices, with the same events.
 struct HeaderControls: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
+  /// Whether they fold into one menu.
+  var folded = false
   let send: (MainEvent) -> Void
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      controls(iconsOnly: false, full: true)
-      controls(iconsOnly: true, full: true)
-      controls(iconsOnly: true, full: false)
+    if folded {
+      menu
+    } else {
+      ViewThatFits(in: .horizontal) {
+        controls(iconsOnly: false, full: true)
+        controls(iconsOnly: true, full: true)
+        controls(iconsOnly: true, full: false)
+      }
     }
+  }
+
+  // Watch and Control, as the capsule and the folded menu show them.
+  private var modes: [SegmentedCapsule<ViewerMode>.Item] {
+    [
+      .init(value: .watching, title: state.watch, symbol: "eye", help: state.watchHelp),
+      .init(value: .controlling, title: state.control, symbol: "cursorarrow", accent: true, help: state.controlHelp),
+    ]
+  }
+
+  // Fit and 100%, as the capsule and the folded menu show them.
+  private var scales: [SegmentedCapsule<ViewerScale>.Item] {
+    [.init(value: .fit, title: state.fit), .init(value: .actual, title: state.actual)]
+  }
+
+  private var shownDisplay: Binding<Int> {
+    Binding(get: { state.shownDisplay }, set: { send(.viewer(.showDisplay($0))) })
+  }
+
+  private var showsStats: Binding<Bool> {
+    Binding(get: { state.showsStats }, set: { _ in send(.viewer(.toggleStats)) })
   }
 
   private func controls(iconsOnly: Bool, full: Bool) -> some View {
@@ -26,16 +54,7 @@ struct HeaderControls: View {
         }
         SegmentedCapsule(
           label: state.modeLabel,
-          items: [
-            .init(value: ViewerMode.watching, title: state.watch, symbol: "eye", help: state.watchHelp),
-            .init(
-              value: ViewerMode.controlling,
-              title: state.control,
-              symbol: "cursorarrow",
-              accent: true,
-              help: state.controlHelp
-            ),
-          ],
+          items: modes,
           selected: state.chosen,
           iconsOnly: iconsOnly,
           pulse: pulse
@@ -44,18 +63,12 @@ struct HeaderControls: View {
         }
         .disabled(!state.canControl)
         if full {
-          SegmentedCapsule(
-            label: state.scaleLabel,
-            items: [
-              .init(value: ViewerScale.fit, title: state.fit), .init(value: ViewerScale.actual, title: state.actual),
-            ],
-            selected: state.scale
-          ) { send(.viewer(.scale($0))) }
+          SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.scale) { send(.viewer(.scale($0))) }
         }
         HStack(spacing: 0) {
-          iconButton("waveform.path.ecg", state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
-          if let fullScreen = state.fullScreen {
-            iconButton(state.fullScreenSymbol, fullScreen, selected: false) {
+          iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
+          if ViewerLayout.windowHasFullScreen {
+            iconButton(state.fullScreenSymbol, state.fullScreen, selected: false) {
               send(.toggleFullScreen)
             }
           }
@@ -66,20 +79,54 @@ struct HeaderControls: View {
     }
   }
 
-  private func displayMenu(_ shown: String) -> some View {
+  private var menu: some View {
     Menu {
-      // A checkmark on the display shown, as in any menu of choices.
-      Picker(
-        shown,
-        selection: Binding(get: { state.shownDisplay }, set: { send(.viewer(.showDisplay($0))) })
-      ) {
-        ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
-          Text(name)
-            .tag(index)
+      if let shown = state.shownDisplayName {
+        displays(shown)
+      }
+      Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0 == .watching ? .watch : .control)) })) {
+        ForEach(modes, id: \.value) { item in
+          Label(item.title, systemImage: item.symbol ?? "")
+            .tag(item.value)
         }
+      } label: {
+        Text(state.modeLabel)
       }
       .pickerStyle(.inline)
-      .labelsHidden()
+      .disabled(!state.canControl)
+      Picker(selection: Binding(get: { state.scale }, set: { send(.viewer(.scale($0))) })) {
+        ForEach(scales, id: \.value) { item in
+          Text(item.title)
+            .tag(item.value)
+        }
+      } label: {
+        Text(state.scaleLabel)
+      }
+      .pickerStyle(.inline)
+      Toggle(isOn: showsStats) {
+        Label(state.stats, systemImage: Self.statsSymbol)
+      }
+    } label: {
+      Label(state.controlsMenu, systemImage: "ellipsis")
+    }
+    .accessibilityLabel(state.controlsMenu)
+  }
+
+  // The displays to choose from, a checkmark on the one shown, as in any menu of choices.
+  private func displays(_ shown: String) -> some View {
+    Picker(shown, selection: shownDisplay) {
+      ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
+        Text(name)
+          .tag(index)
+      }
+    }
+    .pickerStyle(.inline)
+    .labelsHidden()
+  }
+
+  private func displayMenu(_ shown: String) -> some View {
+    Menu {
+      displays(shown)
     } label: {
       // Its name always shows beside its symbol, also where a bar would show a label's symbol alone.
       Label(shown, systemImage: "display")
@@ -94,6 +141,8 @@ struct HeaderControls: View {
     .controlFace(in: .capsule)
     .fixedSize()
   }
+
+  private static let statsSymbol = "waveform.path.ecg"
 
   private func iconButton(
     _ symbol: String,
@@ -123,6 +172,11 @@ struct HeaderControls: View {
       .padding()
       .background(Palette.cardOnStage)
       .environment(\.colorScheme, .dark)
+  }
+
+  #Preview("Folded") {
+    HeaderControls(state: PreviewStates.controlling, pulse: 0, folded: true) { _ in }
+      .padding()
   }
 
   #Preview("Narrow") {

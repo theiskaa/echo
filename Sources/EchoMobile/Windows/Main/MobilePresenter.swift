@@ -117,7 +117,6 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      controlsMenu: MenuBarWords.view,
       picture: visit.map { picture($0.chrome, shape: $0.chrome.scale == .fit ? shape : nil) },
       isOnStage: isOnStage,
       front: front,

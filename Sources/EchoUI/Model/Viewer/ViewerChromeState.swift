@@ -4,6 +4,8 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var name: String
   /// Where it stands.
   public var status: String
+  /// What VoiceOver calls the picture, which it values by ``status``: "Studio's screen".
+  public var screenLabel: String
   /// The colour of the state's dot.
   public var dot: ViewerDot
   /// Whether the picture's controls show: they come back with the picture.
@@ -40,9 +42,10 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var controlHelp: String
   /// What VoiceOver calls Fit · 100%.
   public var scaleLabel: String
-  /// The full-screen button's name: "Full Screen", or "Exit Full Screen" while in it; nil where the window has no such
-  /// button, as where the system's own controls take a window into full screen and out of it.
-  public var fullScreen: String?
+  /// The menu the controls fold into where the bar has no room for them, named as the menu bar's menu that holds them.
+  public var controlsMenu: String
+  /// The full-screen button's name: "Full Screen", or "Exit Full Screen" while in it.
+  public var fullScreen: String
   /// The full-screen button's symbol: into full screen, or out of it.
   public var fullScreenSymbol: String
   /// The other Mac's displays by name, when it has more than one.
@@ -83,6 +86,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   public init(
     name: String,
     status: String,
+    screenLabel: String,
     dot: ViewerDot,
     hasPicture: Bool,
     mode: ViewerMode,
@@ -97,7 +101,8 @@ public struct ViewerChromeState: Equatable, Sendable {
     watchHelp: String,
     controlHelp: String,
     scaleLabel: String,
-    fullScreen: String?,
+    controlsMenu: String,
+    fullScreen: String,
     fullScreenSymbol: String,
     displays: [String],
     shownDisplayName: String?,
@@ -112,6 +117,7 @@ public struct ViewerChromeState: Equatable, Sendable {
   ) {
     self.name = name
     self.status = status
+    self.screenLabel = screenLabel
     self.dot = dot
     self.hasPicture = hasPicture
     self.mode = mode
@@ -126,6 +132,7 @@ public struct ViewerChromeState: Equatable, Sendable {
     self.watchHelp = watchHelp
     self.controlHelp = controlHelp
     self.scaleLabel = scaleLabel
+    self.controlsMenu = controlsMenu
     self.fullScreen = fullScreen
     self.fullScreenSymbol = fullScreenSymbol
     self.displays = displays

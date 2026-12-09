@@ -113,6 +113,14 @@ package enum ViewerWords {
     )
   }
 
+  /// What VoiceOver calls a Mac's picture: "Studio's screen".
+  ///
+  /// - Parameter name: The Mac's name.
+  /// - Returns: The picture's name.
+  static func screen(of name: String) -> String {
+    String(localized: "\(name)'s screen", comment: "Viewer: what VoiceOver calls the Mac's picture, by the Mac's name")
+  }
+
   static func stopped(_ name: String) -> String {
     String(localized: "\(name) ended the session", comment: "Viewer: the other Mac ended the session")
   }

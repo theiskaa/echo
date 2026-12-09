@@ -21,9 +21,6 @@ public struct MobileMainState: Equatable, Sendable {
   /// The bar over a visit: the Mac's name, where it stands, the picture's controls and Disconnect; nil while no visit
   /// shows.
   public var bar: HeaderState?
-  /// "View": the bar's menu that holds the picture's controls while the window is one column wide, where they would
-  /// leave no room for the Mac's name.
-  public var controlsMenu: String
   /// A visit's picture, its shape and what is over it; nil while no visit is under way.
   public var picture: MobilePictureState?
   /// Whether a visit's picture has the window: from its first picture until the visit ends or starts again, also
@@ -48,7 +45,6 @@ public struct MobileMainState: Equatable, Sendable {
     settingsTitle: String,
     stage: MobileStageState,
     bar: HeaderState?,
-    controlsMenu: String,
     picture: MobilePictureState?,
     isOnStage: Bool,
     front: MobileFront,
@@ -64,7 +60,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.settingsTitle = settingsTitle
     self.stage = stage
     self.bar = bar
-    self.controlsMenu = controlsMenu
     self.picture = picture
     self.isOnStage = isOnStage
     self.front = front

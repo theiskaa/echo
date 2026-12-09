@@ -86,7 +86,7 @@ public struct MobileMainView<Picture: View>: View {
           // window one column wide has no room for them beside the Mac's name, so they fold into one menu there.
           if let controls = bar.controls, oneColumn {
             ToolbarItem(placement: .primaryAction) {
-              HeaderControlsMenu(state: controls, title: state.controlsMenu) { send(.main($0)) }
+              HeaderControls(state: controls, pulse: bar.pulse, folded: true) { send(.main($0)) }
             }
           } else if let controls = bar.controls {
             ToolbarItem(placement: .primaryAction) {

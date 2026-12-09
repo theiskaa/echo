@@ -45,12 +45,10 @@ package enum ViewerPresenter {
   ) -> ViewerChromeState {
     // The name as the sentences below hold it; the header shows it as it is.
     let name = macs.name.inSentence
-    // Only a Mac's window has a full-screen button of Echo's own: elsewhere the system's controls take a window into
-    // full screen and out, and nothing tells an app which it is in.
-    let fullScreen = macs.here == .mac ? ViewerWords.fullScreen : nil
     var state = ViewerChromeState(
       name: macs.name,
       status: "",
+      screenLabel: ViewerWords.screen(of: macs.name),
       dot: .resting,
       hasPicture: false,
       mode: .watching,
@@ -65,7 +63,8 @@ package enum ViewerPresenter {
       watchHelp: ViewerWords.watch,
       controlHelp: ViewerWords.control,
       scaleLabel: ViewerWords.scaleLabel,
-      fullScreen: fullScreen,
+      controlsMenu: MenuBarWords.view,
+      fullScreen: ViewerWords.fullScreen,
       fullScreenSymbol: enterSymbol,
       displays: [],
       shownDisplayName: nil,
