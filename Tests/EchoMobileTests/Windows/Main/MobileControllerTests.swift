@@ -327,6 +327,19 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Work.local"))
   }
 
+  @Test("a kept choice of a Mac that isn't paired is let go for the first Mac, which stays chosen once a look lists it")
+  func keptUnpairedLetGo() async throws {
+    let controller = try await controller(
+      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      choice: MobileChoice(chosen: .mac(choiceID: "Den.local"), front: .page),
+      nearby: { [FoundMac(name: "den", address: "Den.local", online: true)] },
+      ask: { [denKey = key("Den")] address, _, _ in address == "Den.local" ? denKey : nil }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 2 && !controller.state.isLooking }
+    #expect(controller.state.selected == .mac("Work.local"))
+  }
+
   @Test("the page for adding a Mac, kept, comes back as that page")
   func keptAddComesBack() async throws {
     let controller = try await twoPaired(choice: MobileChoice(chosen: .add, front: .page))

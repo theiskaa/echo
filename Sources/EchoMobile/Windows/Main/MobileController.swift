@@ -270,13 +270,28 @@ final class MobileController {
     }
     // Unstructured: one short read of the paired list before the look, which runs on its own.
     Task {
-      search.paired(await device.store.macs)
+      let paired = await device.store.macs
+      search.paired(paired)
+      if !pairedRead {
+        letGoUnpaired(paired)
+      }
       pairedRead = true
       guard asked || isActive && visit?.shown == nil else {
         return
       }
       search.look(as: device.identity)
     }
+  }
+
+  // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it
+  // would move the choice to that Mac once a look lists it, after the window showed the first Mac.
+  private func letGoUnpaired(_ paired: [PairedMac]) {
+    guard case .mac(let choiceID) = chosen,
+      !paired.contains(where: { ListedMac.choiceID(key: $0.key) == choiceID })
+    else {
+      return
+    }
+    chosen = search.directory.listed.first.map { .mac(choiceID: $0.choiceID) }
   }
 
   // What the Macs' pages say beyond their rows.
