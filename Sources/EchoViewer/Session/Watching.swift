@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 
 /// A connected Mac, as the viewer shows it: each fact the Mac reports kept on its own, so a later notice never hides
@@ -5,6 +6,8 @@ import EchoWire
 public struct Watching: Equatable, Sendable {
   /// Its name.
   public var name: String
+  /// The key it let this viewer in with, a paired Mac's by then; nil for one made without a link.
+  public var key: KeyHash?
   /// The typical round trip lately, once measured.
   public var roundTrip: Duration?
   /// The display shown, once the Mac has told which it has.
@@ -39,9 +42,12 @@ public struct Watching: Equatable, Sendable {
 
   /// Creates the state of a Mac just connected.
   ///
-  /// - Parameter name: Its name.
-  public init(name: String) {
+  /// - Parameters:
+  ///   - name: Its name.
+  ///   - key: The key it let this viewer in with.
+  public init(name: String, key: KeyHash? = nil) {
     self.name = name
+    self.key = key
   }
 
   /// Takes in a notice from the Mac.

@@ -351,7 +351,7 @@ public actor ViewerSession {
     // Silence counts from here, not from pairing, which may take the person a while.
     admittedAt = elapsed()
     lastReply = elapsed()
-    watching = Watching(name: name)
+    watching = Watching(name: name, key: link.peer)
     publish()
     let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()

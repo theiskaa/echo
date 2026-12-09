@@ -2,7 +2,9 @@ import CryptoKit
 import EchoFront
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import EchoViewer
+import EchoWire
 import Foundation
 import SwiftUI
 import Testing
@@ -12,11 +14,15 @@ import Testing
 @MainActor
 struct MobileControllerTests {
   private func controller(
+    paired: [PairedMac] = [],
     nearby: @escaping @Sendable () async -> [FoundMac],
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
-  ) throws -> MobileController {
+  ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    for mac in paired {
+      try await store.remember(mac)
+    }
     let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
     return MobileController(
       device: .success(ThisIPad(identity: identity, store: store)),
@@ -30,7 +36,7 @@ struct MobileControllerTests {
   func looksWhenActive() async throws {
     let (browse, ends) = AsyncStream<Void>.makeStream()
     let looks = Recorder<Int>()
-    let controller = try controller {
+    let controller = try await controller {
       looks.record(1)
       for await _ in browse {}
       return []
@@ -53,7 +59,7 @@ struct MobileControllerTests {
   @Test("no look runs in the background")
   func noLookInBackground() async throws {
     let looks = Recorder<Int>()
-    let controller = try controller {
+    let controller = try await controller {
       looks.record(1)
       return []
     }
@@ -73,7 +79,7 @@ struct MobileControllerTests {
     )
     defer { close() }
     let looks = Recorder<Int>()
-    let controller = try controller(
+    let controller = try await controller(
       nearby: {
         looks.record(1)
         return []
@@ -100,7 +106,7 @@ struct MobileControllerTests {
       host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
     )
     defer { close() }
-    let controller = try controller(nearby: { [] }, dial: { _, _, _, _, _ in viewer })
+    let controller = try await controller(nearby: { [] }, dial: { _, _, _, _, _ in viewer })
     controller.visit?.connect(to: "Studio.local", called: "Studio", expecting: nil)
     guard case .hello = try await host.control.receive() else {
       Issue.record("no hello came")
@@ -111,5 +117,33 @@ struct MobileControllerTests {
       try await host.control.receive()
     }
     #expect(controller.visit?.shown == nil)
+  }
+
+  @Test("a Mac typed by an address no look saw it at has its row chosen once it lets this iPad in")
+  func typedAddressChoosesItsMac() async throws {
+    let studioKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    let (viewer, host, close) = Link.memoryPair(
+      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
+      host: studioKey
+    )
+    defer { close() }
+    var studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]
+    let controller = try await controller(
+      paired: [studio],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 1 && !controller.state.isLooking }
+    controller.send(.main(.select(.add)))
+    controller.send(.typed("100.64.0.7"))
+    controller.send(.pairTyped)
+    guard case .hello = try await host.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    await eventually { controller.state.selected == .mac("Studio.local") }
   }
 }

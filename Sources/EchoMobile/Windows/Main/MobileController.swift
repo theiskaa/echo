@@ -18,7 +18,7 @@ final class MobileController {
   private var typed = ""
 
   /// The visit, while this iPad's key could be read.
-  @ObservationIgnored let visit: MobileVisit?
+  @ObservationIgnored private(set) var visit: MobileVisit?
   @ObservationIgnored private let device: Result<ThisIPad, LinkError>
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
@@ -40,12 +40,14 @@ final class MobileController {
     self.search = search
     self.preferences = preferences
     guard case .success(let thisIPad) = device else {
-      visit = nil
       return
     }
-    visit = MobileVisit(device: thisIPad, preferences: preferences, dial: dial) { [search, store = thisIPad.store] in
+    visit = MobileVisit(device: thisIPad, preferences: preferences, dial: dial) { [weak self, store = thisIPad.store] in
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key.
-      Task { search.paired(await store.macs) }
+      Task {
+        search.paired(await store.macs)
+        self?.chooseVisited()
+      }
     }
   }
 
@@ -149,7 +151,8 @@ final class MobileController {
   }
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
-  // address. Its row is chosen if a look lists it; until one does, the visit shows on the page for adding a Mac.
+  // address. Its row is chosen if a look lists it; until one does, or the Mac lets this iPad in and so says which it
+  // is, the visit shows on the page for adding a Mac.
   private func pairTyped() {
     guard let address = TypedAddress.address(typed) else {
       return
@@ -161,6 +164,17 @@ final class MobileController {
       chosen = .mac(choiceID: mac.choiceID)
     }
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
+  }
+
+  // A visit typed on the page for adding a Mac, still chosen, moves to its Mac's row once that Mac let this iPad in
+  // and is listed: by then the visit says which Mac it is, as a look couldn't when it was typed.
+  private func chooseVisited() {
+    guard chosen == .add, let shown = visit?.shown, shown.typed, shown.letIn,
+      let mac = search.directory.listed.first(where: shown.visits)
+    else {
+      return
+    }
+    chosen = .mac(choiceID: mac.choiceID)
   }
 
   // Forgets the Mac's key, its routes with it, then reads the paired list again.

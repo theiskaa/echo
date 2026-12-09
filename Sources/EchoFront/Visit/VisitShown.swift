@@ -6,7 +6,7 @@ import EchoUI
 package struct VisitShown: Equatable {
   /// The address of the Mac visited, kept after the visit ended until it is closed.
   package let address: String
-  /// The Mac visited, by its ``ListedMac/choiceID`` as the visit began, which stays as a look finds it elsewhere.
+  /// The Mac visited, by its ``ListedMac/choiceID`` as the visit knows it, which stays as a look finds it elsewhere.
   package let choiceID: String
   /// Which visit it is: a new one, or the same Mac opened again, counts anew.
   package let serial: Int

@@ -16,8 +16,9 @@ final class MobileVisit {
     // Which visit it is, so a session's last updates never reach the next one.
     let serial: Int
     let address: String
-    let name: String
-    let key: KeyHash?
+    // What the Mac is called and its key, as known when the visit began, then as the Mac that let this iPad in says.
+    var name: String
+    var key: KeyHash?
     // Whether it was opened by a name or address the person typed.
     let typed: Bool
 
@@ -60,7 +61,8 @@ final class MobileVisit {
   ///   - preferences: This iPad's name, and when each Mac was last opened from it.
   ///   - rule: When a dropped link is tried again.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
-  ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
+  ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
+  ///     again.
   init(
     device: ThisIPad,
     preferences: MobilePreferences,
@@ -293,7 +295,7 @@ final class MobileVisit {
     task = Task { [weak self] in
       let ending = await loop.run(
         isCurrent: { self?.visit?.serial == visit.serial },
-        attempt: { await self?.attempt(visit, over: $0) },
+        attempt: { await self?.attempt(visit.serial, over: $0) },
         watched: { self?.state.watched },
         pausing: { wasIn in
           self?.state.retry(from: wasIn)
@@ -312,8 +314,13 @@ final class MobileVisit {
   }
 
   // One session, from its link to its end, on the standby the last one handed over if it did; nil when the visit was
-  // cancelled meanwhile.
-  private func attempt(_ visit: Visit, over standby: Link?) async -> SessionEnd? {
+  // cancelled meanwhile. It dials the Mac as the visit knows it by now, so a reconnect expects the key that let this
+  // iPad in.
+  private func attempt(_ serial: Int, over standby: Link?) async -> SessionEnd? {
+    guard let visit, visit.serial == serial else {
+      standby?.discard()
+      return nil
+    }
     let (updates, report) = AsyncStream<ViewerState>.makeStream()
     let session = ViewerSession(
       identity: device.identity,
@@ -339,7 +346,7 @@ final class MobileVisit {
       await self?.confirm(visit.serial) ?? false
     }
     for await update in updates where self.visit?.serial == visit.serial {
-      apply(update, visit)
+      apply(update)
     }
     let end = await running
     guard !Task.isCancelled else {
@@ -364,7 +371,8 @@ final class MobileVisit {
     }
   }
 
-  private func apply(_ update: ViewerState, _ visit: Visit) {
+  private func apply(_ update: ViewerState) {
+    var learned = false
     switch update {
     case .connecting:
       if case .reconnecting = state.phase {
@@ -374,9 +382,10 @@ final class MobileVisit {
     case .comparing(let code):
       state.phase = .waiting(code, matched: false)
     case .connected(let watching):
+      learned = learn(watching)
       let wasOnStage = state.onStage
       let (ask, _) = state.connected(watching)
-      if state.onStage, !wasOnStage {
+      if state.onStage, !wasOnStage, let visit {
         preferences.lastOpened[visit.choiceID] = .now
       }
       if let ask, let told = viewport.shows(ask.display.id, newSession: ask.newSession) {
@@ -384,6 +393,20 @@ final class MobileVisit {
       }
     }
     redraw()
+    if learned {
+      onChange()
+    }
+  }
+
+  // A visit opened with no key to expect, as by an address no look saw a paired Mac answer at, is from here on the
+  // paired Mac's whose key let this iPad in, under the name that Mac gives itself.
+  private func learn(_ watching: Watching) -> Bool {
+    guard visit?.key == nil, let key = watching.key else {
+      return false
+    }
+    visit?.key = key
+    visit?.name = watching.name
+    return true
   }
 
   private func end(_ ending: ViewerEnding) {
@@ -455,7 +478,8 @@ final class MobileVisit {
     )
   }
 
-  // What the visit shows. A name or address typed that nobody answered at may be mistyped, or Tailscale off.
+  // What the visit shows. A name or address typed that nobody answered at, and no paired Mac is known at, may be
+  // mistyped, or Tailscale off.
   private var chrome: ViewerChromeState {
     var chrome = ViewerPresenter.chrome(
       macs: macs,
@@ -472,7 +496,7 @@ final class MobileVisit {
       keys: "",
       keysCapped: ""
     )
-    if visit?.typed == true, case .ended(.cantReach(afterDrop: false)) = state.phase {
+    if let visit, visit.typed, visit.key == nil, case .ended(.cantReach(afterDrop: false)) = state.phase {
       chrome.message?.body = MobileWords.typedCantReach
     }
     return chrome
