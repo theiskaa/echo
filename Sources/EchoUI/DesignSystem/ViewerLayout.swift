@@ -41,6 +41,9 @@ public enum ViewerLayout {
     mac: EdgeInsets(top: 12, leading: 22, bottom: 14, trailing: 22),
     mobile: EdgeInsets(top: 14, leading: 40, bottom: 16, trailing: 40)
   )
+  /// Whether the code stays on one line, shrinking where its room is narrow: on iOS, whose room can be as narrow as a
+  /// phone's. The Mac's window is never too narrow for it.
+  static let codeShrinks = Platform.pick(mac: false, mobile: true)
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
   /// How dark a paused picture is drawn while reconnecting.

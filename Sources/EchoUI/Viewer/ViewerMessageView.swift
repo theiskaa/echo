@@ -113,8 +113,8 @@ struct ViewerMessageView: View {
       Text(code)
         .font(Typography.viewerCode)
         .tracking(Typography.viewerCodeSize * Typography.codeSpacing)
-        .lineLimit(1)
-        .minimumScaleFactor(Typography.oneLineLeastScale)
+        .lineLimit(ViewerLayout.codeShrinks ? 1 : nil)
+        .minimumScaleFactor(ViewerLayout.codeShrinks ? Typography.oneLineLeastScale : 1)
         .padding(.leading, Typography.viewerCodeSize * Typography.codeSpacing)
         .textSelection(.enabled)
     }
