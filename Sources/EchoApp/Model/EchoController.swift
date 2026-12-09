@@ -118,10 +118,10 @@ final class EchoController {
       host: host,
       since: personSince,
       macs: directory.listed,
-      connection: viewer?.connection ?? .idle,
+      connection: viewer?.visit.connection ?? .idle,
       problem: problem,
       looking: isLooking,
-      visiting: viewer?.visiting,
+      visiting: viewer?.visit.visiting,
       looks: looks,
       now: .now
     )
@@ -129,7 +129,7 @@ final class EchoController {
 
   /// What the menu bar glyph shows.
   var glyph: GlyphState {
-    PanelPresenter.glyph(sharing: sharing, host: host, connection: viewer?.connection ?? .idle)
+    PanelPresenter.glyph(sharing: sharing, host: host, connection: viewer?.visit.connection ?? .idle)
   }
 
   /// Creates the model, and starts sharing when the person left it on.
@@ -312,7 +312,7 @@ final class EchoController {
   /// Before Echo quits: the Mac using this one is told the session ended and its held keys are let go, and a visit
   /// open here lets go too, so quitting never leaves a key down on either Mac.
   func prepareToQuit() async {
-    async let visit: Void? = viewer?.leave()
+    async let visit: Void? = viewer?.visit.leave()
     async let shared: Void? = service?.stop()
     _ = await (visit, shared)
   }
@@ -324,8 +324,8 @@ final class EchoController {
       closed: isClosed,
       stopsUnderway: stopsUnderway,
       host: host,
-      visiting: viewer?.visiting != nil,
-      drainingVisits: viewer?.drainingVisits ?? 0
+      visiting: viewer?.visit.visiting != nil,
+      drainingVisits: viewer?.visit.drainingVisits ?? 0
     )
   }
 
@@ -392,7 +392,7 @@ final class EchoController {
 
   private func shutForUpdate(_ shut: Bool) {
     closedForUpdate = shut
-    viewer?.isClosing = shut
+    viewer?.visit.isClosing = shut
   }
 
   /// Reopen was clicked: until it opens or fails, it isn't asked again.
@@ -524,7 +524,7 @@ final class EchoController {
   func open(_ address: String) {
     guard !isClosed else { return }
     let dial = directory.opening(address)
-    viewer?.connect(to: address, called: dial.name, expecting: dial.expecting)
+    viewer?.visit.connect(to: address, called: dial.name, expecting: dial.expecting)
   }
 
   private func refreshMacs() async {

@@ -18,7 +18,7 @@ extension MainController {
   /// for it, a name being changed is kept as it shows, and the sidebar over the card goes.
   func closed() {
     if visit != nil {
-      echo.viewer?.disconnect()
+      echo.viewer?.visit.disconnect()
     }
     permissions.end()
     keepLook()
@@ -57,14 +57,14 @@ extension MainController {
   /// - Parameter isKey: Whether the window is key now.
   func keyChanged(isKey: Bool) {
     pane.route()
-    echo.viewer?.keyChanged(isKey)
+    echo.viewer?.visit.keyChanged(isKey)
   }
 
   /// Whether the window can be seen: minimised or wholly covered, a visit's picture pauses.
   ///
   /// - Parameter visible: Whether it can be seen.
   func setVisible(_ visible: Bool) {
-    echo.viewer?.showPicture(visible)
+    echo.viewer?.visit.showPicture(visible)
   }
 
   /// The window measured where its buttons end, which the toggle and the header's words keep clear of.

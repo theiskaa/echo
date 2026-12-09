@@ -37,15 +37,15 @@ final class ViewerControllerTests {
     )
     var ended: [Bool?] = []
     let following = follow {
-      controller.shown?.ended
+      controller.visit.shown?.ended
     } apply: {
       ended.append($0)
     }
     defer { following.stop() }
-    controller.connect(to: "work", called: "work", expecting: nil)
+    controller.visit.connect(to: "work", called: "work", expecting: nil)
     await eventually { ended.last == true }
     #expect(ended.first == .some(nil))
-    #expect(controller.visiting == nil)
-    #expect(controller.connection == .idle)
+    #expect(controller.visit.visiting == nil)
+    #expect(controller.visit.connection == .idle)
   }
 }

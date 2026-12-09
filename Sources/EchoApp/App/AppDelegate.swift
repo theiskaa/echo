@@ -128,11 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     NSApplication.shared.mainMenu = MainMenu.make(
       settings: { settings.show() },
       checkUpdates: checkUpdates,
-      viewer: { container.echo.viewer?.menu },
+      viewer: { container.echo.viewer?.visit.menu },
       controlShortcut: { container.preferences.controlShortcut },
-      control: { container.echo.viewer?.toggleControl() },
-      stats: { container.echo.viewer?.toggleStats() },
-      scale: { container.echo.viewer?.show(scale: $0) },
+      control: { container.echo.viewer?.visit.toggleControl() },
+      stats: { container.echo.viewer?.visit.toggleStats() },
+      scale: { container.echo.viewer?.visit.show(scale: $0) },
       // For Settings or the main window, whichever is key.
       sidebarShown: { [weak self] in
         settings.sidebarShown ?? (self?.main?.isKeyWindow == true ? controller.sidebarShown : nil)
@@ -220,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     main = window
     window.present()
     // Not as a visit brings the window forward: a card nobody asked for would sit over the other Mac's picture.
-    if container.echo.viewer?.visiting == nil {
+    if container.echo.viewer?.visit.visiting == nil {
       container.updates.checkWhenOpened()
     }
   }

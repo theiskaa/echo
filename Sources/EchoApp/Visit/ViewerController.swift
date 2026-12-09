@@ -1,58 +1,20 @@
-import AppKit
 import EchoFront
 import EchoLink
-import EchoUI
 import EchoViewer
-import os
 
 /// The main window's visits: a ``Visit`` on the window's card, given this Mac's name, certificate and paired Macs, the
-/// person's choices, the clipboard and the picture's pane. What the app asks of a visit goes straight to it, and what
-/// it reads is read from it each time, so following it follows the visit.
+/// person's choices, the clipboard and the picture's pane. The app reads and drives the visit itself; what stays here
+/// is what only the Mac has: the pane's events and, in a debug build, the hold on the links.
 final class ViewerController {
-  // Every visit in turn, on the window's card.
-  private let visit: Visit
+  /// Every visit in turn, on the window's card.
+  let visit: Visit
   // A visit says the control shortcut and routes keys by it, and names both Macs as the person named them, so a new
   // shortcut or name is drawn and routed at once.
   private var shortcutFollowing: Following?
   #if DEBUG
-    // The relay named once the controller is made, read at each dial.
-    private let relaying: OSAllocatedUnfairLock<Relay?>
     // The stall the Debug menu makes on the links dialled so far, and the end of the hold under way.
     private let fault: LinkFault
     private var holding: Task<Void, Never>?
-  #endif
-
-  /// Where opening a Mac has got to, for the menu bar.
-  var connection: Connection {
-    visit.connection
-  }
-  /// The address of the Mac open in the window, until its visit ends, so the panel can show which one it is.
-  var visiting: String? {
-    visit.visiting
-  }
-  /// Visits left, still ending.
-  var drainingVisits: Int {
-    visit.drainingVisits
-  }
-  /// Whether Echo is closing for an update, so no visit starts and the window's controls do nothing.
-  var isClosing: Bool {
-    get { visit.isClosing }
-    set { visit.isClosing = newValue }
-  }
-  /// The visit as the main window shows it, until it is closed or left.
-  var shown: VisitShown? {
-    visit.shown
-  }
-  /// What the View menu shows of this visit.
-  var menu: ViewerMenuState {
-    visit.menu
-  }
-  #if DEBUG
-    /// Where a debug build dials every visit instead, if anywhere.
-    var relay: Relay? {
-      get { relaying.withLock { $0 } }
-      set { relaying.withLock { $0 = newValue } }
-    }
   #endif
 
   /// Creates the controller for the main window's card.
@@ -63,7 +25,8 @@ final class ViewerController {
   ///   - pane: The picture and what sits on it, which every visit uses in turn.
   ///   - rule: When a dropped link is tried again.
   ///   - arriving: A folder for one visit's brought files, where they arrive and are kept.
-  ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
+  ///   - dial: How each link is reached: Echo's port at the Mac's address, or a debug build's relay, unless a test says
+  ///     otherwise.
   ///   - present: Brings the main window forward, where a visit shows.
   ///   - download: Checks for the newer Echo in the main window, or opens the page it is downloaded from.
   ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
@@ -79,21 +42,17 @@ final class ViewerController {
     onChange: @escaping () -> Void
   ) {
     #if DEBUG
-      let relaying = OSAllocatedUnfairLock<Relay?>(initialState: nil)
       let fault = LinkFault()
-      self.relaying = relaying
       self.fault = fault
-      // Through the relay if one is named, each link open to the Debug menu's hold.
-      let dialling: ViewerSession.Dial = {
-        [relaying, fault, dial] address, name, identity, key, limit async throws(LinkError) in
-        let reach = relaying.withLock { $0?.dial } ?? dial
-        return try await reach(address, name, identity, key, limit)
+      // Each link open to the Debug menu's hold.
+      let dialling: ViewerSession.Dial = { [fault] address, name, identity, key, limit async throws(LinkError) in
+        try await dial(address, name, identity, key, limit)
           .held(by: fault)
       }
     #else
       let dialling = dial
     #endif
-    visit = Visit(
+    let visit = Visit(
       front: VisitFront(
         identity: thisMac.identity,
         store: thisMac.store,
@@ -118,83 +77,22 @@ final class ViewerController {
         changed: { onChange() }
       )
     )
+    self.visit = visit
     pane.events = PaneEvents(
-      resized: { [weak self] in self?.visit.resize($0) },
-      event: { [weak self] in self?.send($0) },
-      dragging: { [weak self] over in self?.visit.files?.drag(over: over) ?? false },
-      dragEnded: { [weak self] in self?.visit.files?.drag(over: false) },
-      dropped: { [weak self] pasteboard, x, y in
-        self?.visit.files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) }
+      resized: { [weak visit] in visit?.resize($0) },
+      event: { [weak visit] in visit?.send($0) },
+      dragging: { [weak visit] over in visit?.files?.drag(over: over) ?? false },
+      dragEnded: { [weak visit] in visit?.files?.drag(over: false) },
+      dropped: { [weak visit] pasteboard, x, y in
+        visit?.files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) }
       },
-      watchingInput: { [weak self] in self?.visit.watchingInput() }
+      watchingInput: { [weak visit] in visit?.watchingInput() }
     )
     shortcutFollowing = follow { [preferences] in
       (preferences.controlShortcut, preferences.looks)
-    } apply: { [weak self] _ in
-      self?.visit.redraw()
+    } apply: { [weak visit] _ in
+      visit?.redraw()
     }
-  }
-
-  /// Opens the Mac at `address`. The visit to it under way, wherever a look found it, comes to the front instead; a
-  /// visit to another Mac, or one that ended, gives way, its let go going first: picking another Mac switches to it.
-  func connect(to address: String, called name: String, expecting key: KeyHash?) {
-    visit.connect(to: address, called: name, expecting: key)
-  }
-
-  /// Takes control, or gives it back, as Watch · Control shows it.
-  func toggleControl() {
-    visit.toggleControl()
-  }
-
-  /// Fits the picture to the window, or shows it one pixel per pixel.
-  ///
-  /// - Parameter scale: Fit, or one pixel per pixel.
-  func show(scale: ViewerScale) {
-    visit.show(scale: scale)
-  }
-
-  /// Whether the sidebar or the switch prompt is over the picture, or the window is changing Space: nothing goes to the
-  /// other Mac meanwhile.
-  ///
-  /// - Parameter covered: Whether something is over the picture.
-  func cover(_ covered: Bool) {
-    visit.cover(covered)
-  }
-
-  /// Whether the window is key: how a transfer or a fetch ended stays on the card until the person is back to read it.
-  ///
-  /// - Parameter isKey: Whether it is key.
-  func keyChanged(_ isKey: Bool) {
-    visit.keyChanged(isKey)
-  }
-
-  /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
-  ///
-  /// - Parameter visible: Whether it can be seen.
-  func showPicture(_ visible: Bool) {
-    visit.showPicture(visible)
-  }
-
-  /// Shows or hides the stats over the picture.
-  func toggleStats() {
-    visit.toggleStats()
-  }
-
-  /// Ends the visit as Echo quits, its link closed properly. Returns once it has.
-  func leave() async {
-    await visit.leave()
-  }
-
-  /// Ends the visit, and the main window shows the Mac's page again.
-  func disconnect() {
-    visit.disconnect()
-  }
-
-  /// Does what the person asks of the visit: on its header, its messages, or the picture.
-  ///
-  /// - Parameter event: What they did.
-  func send(_ event: ViewerEvent) {
-    visit.send(event)
   }
 
   #if DEBUG

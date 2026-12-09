@@ -66,7 +66,7 @@ final class MainController {
     self.toggleFullScreen = toggleFullScreen
     session = MainSession(sidebar: SidebarFit(hidden: preferences.sidebarHidden))
     visitFollowing = follow { [echo] in
-      echo.viewer?.shown
+      echo.viewer?.visit.shown
     } apply: { [weak self] in
       self?.visitChanged($0)
     }
@@ -86,8 +86,8 @@ final class MainController {
       canLook: echo.canLook,
       looking: echo.isLooking,
       permissions: permissions.states,
-      opening: echo.viewer?.connection.opening,
-      visiting: echo.viewer?.visiting,
+      opening: echo.viewer?.visit.connection.opening,
+      visiting: echo.viewer?.visit.visiting,
       visit: visit,
       session: session
     )
@@ -105,7 +105,7 @@ final class MainController {
 
   /// The visit open, as it shows, if any.
   var visit: VisitShown? {
-    echo.viewer?.shown
+    echo.viewer?.visit.shown
   }
 
   /// Whether a visit's picture has the card.
@@ -144,7 +144,7 @@ final class MainController {
       echo.lookForMacs()
     case .viewer(let event):
       let leaves = session.leavesFullScreen(on: event, onStage: onStage)
-      echo.viewer?.send(event)
+      echo.viewer?.visit.send(event)
       if leaves {
         toggleFullScreen()
       }
@@ -192,7 +192,7 @@ final class MainController {
         next.switching = SwitchAsk(choiceID: id, visit: visit.serial)
       }
     case .leaveAndChoose:
-      echo.viewer?.disconnect()
+      echo.viewer?.visit.disconnect()
       next.chosen = picked
     case .choose:
       next.chosen = picked
@@ -291,6 +291,6 @@ final class MainController {
   }
 
   private func coverPicture() {
-    echo.viewer?.cover(session.coversPicture(onStage: onStage))
+    echo.viewer?.visit.cover(session.coversPicture(onStage: onStage))
   }
 }

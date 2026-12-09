@@ -1,6 +1,7 @@
 import AppKit
 import EchoHost
 import EchoLink
+import EchoViewer
 
 /// Builds the app's parts once, at launch.
 final class AppContainer {
@@ -31,7 +32,12 @@ final class AppContainer {
       preferences: preferences,
       hidden: hidden,
       makeViewer: { thisMac, onChange in
-        let viewer = ViewerController(
+        #if DEBUG
+          let dial = configuration.relay?.dial ?? ViewerSession.dialDirectly
+        #else
+          let dial = ViewerSession.dialDirectly
+        #endif
+        return ViewerController(
           thisMac: thisMac,
           preferences: preferences,
           pane: pane,
@@ -39,14 +45,11 @@ final class AppContainer {
             let visit = configuration.arrivals.appending(path: UUID().uuidString, directoryHint: .isDirectory)
             return .disk(at: visit, keeping: configuration.kept)
           },
+          dial: dial,
           present: present,
           download: checkUpdates,
           onChange: onChange
         )
-        #if DEBUG
-          viewer.relay = configuration.relay
-        #endif
-        return viewer
       },
       arrivals: configuration.arrivals,
       kept: configuration.kept
