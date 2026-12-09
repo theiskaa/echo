@@ -2,6 +2,7 @@ import Testing
 
 @testable import EchoUI
 
+@MainActor
 struct MobileSamplesTests {
   @Test("every sample has a name of its own")
   func names() {
