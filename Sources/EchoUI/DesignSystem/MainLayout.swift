@@ -75,9 +75,10 @@ public enum MainLayout {
   static let ringMark: CGFloat = 52
   static let ringWidth: CGFloat = 2
   static let ringCount = 3
-  /// A ring's scale and opacity as it leaves the mark, and its scale as it goes.
+  /// A ring's scale and opacity as it leaves the mark, and its scale as it goes. On iOS a ring goes before it reaches
+  /// the title: at its widest its outer edge is 66 from the middle, (96 + 2) / 2 × 1.35, and the title 68 below it.
   static let ringFrom = 0.6
-  static let ringTo = 1.9
+  static let ringTo = Platform.pick(mac: 1.9, mobile: 1.35)
   static let ringOpacity = 0.55
   /// Between the rings, the words and Cancel while connecting.
   static let connectingGap = Spacing.xl
