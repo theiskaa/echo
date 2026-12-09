@@ -51,13 +51,9 @@ final class PictureView: NSView {
     InputMapping.picture(of: shape, in: bounds)
   }
 
-  // At 100% while controlling, the picture glides when the pointer is within this of the visible part's edge, faster
-  // the deeper it is, up to this speed in points a second.
-  private static let edge: CGFloat = 24
-  private static let fastest: CGFloat = 1200
-
-  // How deep into each edge band the pointer is, from -1 to 1 on each axis, and the link that moves the picture.
-  private var depth = CGVector.zero
+  // At 100% while controlling, how the picture glides with the pointer near the visible part's edge, and the link that
+  // moves it.
+  private var edgeGlide = EdgeGlide()
   private var gliding: CADisplayLink?
   // Where the pointer last was, in the window: still while the picture glides under it, so its place on the picture
   // follows the glide.
@@ -318,12 +314,8 @@ final class PictureView: NSView {
   // At 100% the picture moves by itself while the pointer rests near the visible part's edge, as long as it stays
   // there, on the screen's own refresh.
   private func follow(_ point: CGPoint) {
-    let shown = visibleRect
-    depth = CGVector(
-      dx: Self.depth(point.x, shown.minX, shown.maxX),
-      dy: Self.depth(point.y, shown.minY, shown.maxY)
-    )
-    if depth == .zero {
+    edgeGlide = EdgeGlide(pointer: point, shown: visibleRect)
+    if !edgeGlide.isGliding {
       stopGliding()
     } else if gliding == nil {
       gliding = displayLink(target: self, selector: #selector(glide))
@@ -331,27 +323,16 @@ final class PictureView: NSView {
     }
   }
 
-  // How deep into the band at either end `value` is: -1 at the low edge, 1 at the high, 0 outside both bands.
-  private static func depth(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
-    if value > high - edge {
-      return min(1, (value - (high - edge)) / edge)
-    }
-    if value < low + edge {
-      return -min(1, (low + edge - value) / edge)
-    }
-    return 0
-  }
-
   @objc private func glide(_ link: CADisplayLink) {
     guard isScrolling, isTakingInput else {
       stopGliding()
       return
     }
-    let step = CGFloat(link.targetTimestamp - link.timestamp) * Self.fastest
+    let offset = edgeGlide.offset(over: CGFloat(link.targetTimestamp - link.timestamp))
     let before = visibleRect
     var shown = before
-    shown.origin.x += step * depth.dx * abs(depth.dx)
-    shown.origin.y += step * depth.dy * abs(depth.dy)
+    shown.origin.x += offset.dx
+    shown.origin.y += offset.dy
     scrollToVisible(shown)
     // At the picture's edge there is nowhere left to go.
     guard visibleRect != before else {
