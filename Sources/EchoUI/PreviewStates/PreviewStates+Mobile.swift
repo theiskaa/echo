@@ -271,10 +271,11 @@
       return state
     }
 
-    /// Studio's Echo is newer: iOS has nowhere to download the Mac's update from, so Close, the only button, is the
-    /// next step.
+    /// Studio's Echo is newer, as iOS says it: iOS has nowhere to download the Mac's update from, so the words ask
+    /// for Echo to be updated, and Close, the only button, is the next step.
     static var mobileNewer: MobileMainState {
       var message = newer
+      message.body = "Studio has a newer Echo than this iPad. Update Echo, then try again."
       message.action = ViewerAction(title: "Close", event: .close, isDefault: true)
       message.secondary = nil
       return mobileEnded(message, "Needs an update")
