@@ -290,14 +290,15 @@ package enum ViewerPresenter {
       )
     case .otherVersion(newer: true):
       state.status = ViewerWords.needsUpdateState
+      // Until Echo is listed in the App Store, an iPad has nowhere to download it from, so Close is its next step.
+      let downloads = here == .mac
       return ViewerMessage(
         device: macs.here,
         badge: grey(ViewerFigure.download),
         title: ViewerWords.newerThere(name),
         body: ViewerWords.newerThereBody(name, here: here),
-        secondary: close,
-        // Until Echo is listed in the App Store, an iPad has nowhere to download it from.
-        action: here == .mac ? next(ViewerWords.downloadUpdate, .download) : nil
+        secondary: downloads ? close : nil,
+        action: downloads ? next(ViewerWords.downloadUpdate, .download) : next(ViewerWords.close, .close)
       )
     case .otherVersion(newer: false):
       state.status = ViewerWords.otherVersionState

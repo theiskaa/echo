@@ -157,6 +157,19 @@ struct ViewerPresenterTests {
     #expect(chrome(.waiting(SampleCode.code, matched: false)).message?.escape == nil)
   }
 
+  @Test("every ending has a next step, drawn in the accent and pressed by Return, also where it has one button")
+  func endingHasNextStep() {
+    let endings: [ViewerEnding] = [
+      .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
+      .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+    ]
+    for here in [Here.mac, .iPad] {
+      for ending in endings {
+        #expect(chrome(.ended(ending), here: here).message?.action?.isDefault == true, "\(ending) on \(here)")
+      }
+    }
+  }
+
   @Test("the other Mac ending the visit offers Open Again, with Close")
   func stopped() {
     let state = chrome(.ended(.stopped))
@@ -252,7 +265,7 @@ struct ViewerPresenterTests {
     #expect(older.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 
-  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers no download")
+  @Test("on an iPad, each sentence that names this device names this iPad, and a newer Echo there offers Close alone")
   func onAnIPad() {
     let code = chrome(.waiting(SampleCode.code, matched: false), here: .iPad).message
     #expect(code?.codeLabel == ViewerWords.thisDeviceShows(.iPad))
@@ -262,7 +275,8 @@ struct ViewerPresenterTests {
     #expect(lost?.body == ViewerWords.lostPairingBody("work", "home iMac", here: .iPad))
     let newer = chrome(.ended(.otherVersion(newer: true)), here: .iPad).message
     #expect(newer?.body == ViewerWords.newerThereBody("work", here: .iPad))
-    #expect(newer?.action == nil)
+    #expect(newer?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
+    #expect(newer?.secondary == nil)
     let older = chrome(.ended(.otherVersion(newer: false)), here: .iPad).message
     #expect(older?.body == ViewerWords.olderThereBody("work", here: .iPad))
     #expect(chrome(.ended(.cantDraw), here: .iPad).message?.title == ViewerWords.cantDrawTitle(.iPad))
