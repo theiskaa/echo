@@ -21,14 +21,16 @@ nonisolated extension MobileChoice: RawRepresentable {
       case .add: ["add"]
       case nil: []
       }
-    return ([front == .page ? "page" : "list"] + row).joined(separator: " ")
+    let words = [front == .page ? "page" : "list"] + row
+    return words.joined(separator: " ")
   }
 
   /// The choice a scene kept.
   ///
   /// - Parameter rawValue: The choice as the scene kept it; nil when it is not one.
   init?(rawValue: String) {
-    let words = rawValue.split(separator: " ", maxSplits: 2).map(String.init)
+    let words = rawValue.split(separator: " ", maxSplits: 2)
+      .map(String.init)
     guard let first = words.first, first == "list" || first == "page" else {
       return nil
     }
