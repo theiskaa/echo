@@ -7,17 +7,20 @@ import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, the row the person chose, whether the list or its page is in front,
-/// whether the list shows beside the page, the visit, and Settings.
+/// whether the list shows beside the page, the visit, and Settings. It opens on the choice its scene kept, and shows
+/// nothing chosen until the paired Macs are read.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac.
   private var chosen: Chosen?
   // Which is in front while the window is one column wide: the list until the person chooses a row, opens or pairs,
   // and again once they go back.
-  private var front = MobileFront.list
+  private var front: MobileFront
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
   // the window has room for both.
   private var columns = MobileColumnsChoice()
+  // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
+  private var pairedRead = false
   private var settingsOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
@@ -41,16 +44,20 @@ final class MobileController {
   ///   - device: This iPad's key and paired Macs, or why they couldn't be read.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
+  ///   - choice: The choice the window's scene kept, which a window made again opens on.
   ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   init(
     device: Result<ThisIPad, LinkError>,
     search: MacSearch,
     preferences: MobilePreferences,
+    choice: MobileChoice = MobileChoice(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
   ) {
     self.device = device
     self.search = search
     self.preferences = preferences
+    chosen = choice.chosen
+    front = choice.front
     guard case .success(let thisIPad) = device else {
       return
     }
@@ -62,6 +69,11 @@ final class MobileController {
         self?.chooseVisited()
       }
     }
+  }
+
+  /// The person's choice, for the window's scene to keep.
+  var choice: MobileChoice {
+    MobileChoice(chosen: chosen, front: front)
   }
 
   /// What the window draws.
@@ -76,6 +88,7 @@ final class MobileController {
       looking: search.isLooking,
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
       hasKey: visit != nil,
+      pairedRead: pairedRead,
       visit: visit?.shown,
       shape: visit?.shape,
       name: preferences.name,
@@ -258,6 +271,7 @@ final class MobileController {
     // Unstructured: one short read of the paired list before the look, which runs on its own.
     Task {
       search.paired(await device.store.macs)
+      pairedRead = true
       guard asked || isActive && visit?.shown == nil else {
         return
       }

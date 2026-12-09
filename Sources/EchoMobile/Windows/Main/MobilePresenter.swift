@@ -26,6 +26,8 @@ enum MobilePresenter {
   ///   - looking: Whether a look is under way.
   ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
   ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
+  ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
+  ///     chosen and nothing stands on the page.
   ///   - visit: The visit as it shows, until it is left.
   ///   - shape: The size in pixels of the display the visit's picture shows, once known.
   ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
@@ -44,6 +46,7 @@ enum MobilePresenter {
     looking: Bool,
     foundNearby: Bool?,
     hasKey: Bool,
+    pairedRead: Bool,
     visit: VisitShown?,
     shape: CGSize?,
     name: String?,
@@ -64,7 +67,10 @@ enum MobilePresenter {
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
     let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
     let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
-    let selected = onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs)) ?? .add
+    // Until the paired Macs are read, as when iOS made the window again, no row is chosen: the first page shown is
+    // the one the person chose.
+    let reading = hasKey && !pairedRead
+    let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs)) ?? .add
     var bar: HeaderState?
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed, shows where it was asked for, also once a look
@@ -76,6 +82,8 @@ enum MobilePresenter {
     let stage: MobileStageState
     if !hasKey {
       stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable))
+    } else if reading {
+      stage = .ground
     } else if let visitStage {
       stage = visitStage
     } else if case .mac(let id) = selected, let mac = macs.first(where: { $0.id == id }),
@@ -104,7 +112,7 @@ enum MobilePresenter {
       selected: selected,
       isLooking: looking && macs.isEmpty,
       lookingTitle: MobileWords.looking,
-      add: MobileWords.addMac,
+      add: reading ? nil : MobileWords.addMac,
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,

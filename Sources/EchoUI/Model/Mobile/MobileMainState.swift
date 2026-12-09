@@ -12,8 +12,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var isLooking: Bool
   /// "Looking for your Macs…".
   public var lookingTitle: String
-  /// "Add a Mac…".
-  public var add: String
+  /// "Add a Mac…", under the Macs; nil until they are known, so the list doesn't open with it alone.
+  public var add: String?
   /// "Settings", the sidebar's gear.
   public var settingsTitle: String
   /// What shows beside the Macs.
@@ -40,7 +40,7 @@ public struct MobileMainState: Equatable, Sendable {
     selected: SidebarItem?,
     isLooking: Bool,
     lookingTitle: String,
-    add: String,
+    add: String?,
     settingsTitle: String,
     stage: MobileStageState,
     bar: HeaderState?,

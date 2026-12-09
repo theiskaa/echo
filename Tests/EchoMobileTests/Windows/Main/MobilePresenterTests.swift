@@ -38,6 +38,7 @@ struct MobilePresenterTests {
     looking: Bool = false,
     foundNearby: Bool? = nil,
     name: String? = nil,
+    pairedRead: Bool = true,
     visit: VisitShown? = nil,
     shape: CGSize? = nil,
     columns: MobileColumnsChoice = MobileColumnsChoice()
@@ -51,6 +52,7 @@ struct MobilePresenterTests {
       looking: looking,
       foundNearby: foundNearby,
       hasKey: true,
+      pairedRead: pairedRead,
       visit: visit,
       shape: shape,
       name: name,
@@ -128,6 +130,14 @@ struct MobilePresenterTests {
     }
     #expect(page.isLooking)
     #expect(page.lookAgain == nil)
+  }
+
+  @Test("until the paired Macs are read, nothing is chosen, the page is bare and the list has no Add a Mac")
+  func nothingUntilPairedRead() {
+    let shown = state([], chosen: .add, pairedRead: false)
+    #expect(shown.selected == nil)
+    #expect(shown.stage == .ground)
+    #expect(shown.add == nil)
   }
 
   @Test("a Mac found on this network is listed with Pair")

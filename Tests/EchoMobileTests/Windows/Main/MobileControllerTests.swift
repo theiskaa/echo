@@ -15,6 +15,7 @@ import Testing
 struct MobileControllerTests {
   private func controller(
     paired: [PairedMac] = [],
+    choice: MobileChoice = MobileChoice(),
     nearby: @escaping @Sendable () async -> [FoundMac],
     ask: @escaping MacSearch.Ask = { _, _, _ in nil },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
@@ -29,6 +30,7 @@ struct MobileControllerTests {
       device: .success(ThisIPad(identity: identity, store: store)),
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: MobilePreferences(defaults),
+      choice: choice,
       dial: dial
     )
   }
@@ -298,6 +300,53 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test("until the paired Macs are read, nothing is chosen and no page shows")
+  func nothingBeforeMacsRead() async throws {
+    let controller = try await controller(
+      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      nearby: { [] }
+    )
+    #expect(controller.state.selected == nil)
+    #expect(controller.state.stage == .ground)
+    controller.enter(.active)
+    await eventually { controller.state.selected == .mac("Work.local") }
+  }
+
+  @Test("a kept choice comes back, with its page in front, once its Mac is listed")
+  func keptChoiceComesBack() async throws {
+    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))
+    let controller = try await twoPaired(choice: MobileChoice(chosen: studio, front: .page))
+    #expect(controller.state.selected == .mac("Studio.local"))
+    #expect(controller.state.front == .page)
+  }
+
+  @Test("a kept choice of a Mac no longer listed falls to the first Mac")
+  func keptChoiceGoneFallsToFirst() async throws {
+    let gone = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Gone")))
+    let controller = try await twoPaired(choice: MobileChoice(chosen: gone, front: .page))
+    #expect(controller.state.selected == .mac("Work.local"))
+  }
+
+  @Test("the page for adding a Mac, kept, comes back as that page")
+  func keptAddComesBack() async throws {
+    let controller = try await twoPaired(choice: MobileChoice(chosen: .add, front: .page))
+    #expect(controller.state.selected == .add)
+    guard case .add = controller.state.stage else {
+      Issue.record("the page for adding a Mac didn't show")
+      return
+    }
+  }
+
+  @Test("the choice to keep follows the row chosen and the column in front")
+  func choiceToKeepFollows() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))
+    #expect(controller.choice == MobileChoice(chosen: studio, front: .page))
+    controller.send(.goBack)
+    #expect(controller.choice == MobileChoice(chosen: studio, front: .list))
+  }
+
   @Test("choosing the page for adding a Mac puts it in front")
   func choosingAddShowsItsPage() async throws {
     let controller = try await twoPaired()
@@ -361,13 +410,14 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
-  // Work and Studio are paired and listed, in that order, with neither chosen yet.
-  private func twoPaired() async throws -> MobileController {
+  // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
+  private func twoPaired(choice: MobileChoice = MobileChoice()) async throws -> MobileController {
     let controller = try await controller(
       paired: [
         PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
         PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
       ],
+      choice: choice,
       nearby: { [] }
     )
     controller.enter(.active)

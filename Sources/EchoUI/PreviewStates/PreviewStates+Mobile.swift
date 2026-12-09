@@ -108,6 +108,17 @@
       return page
     }
 
+    /// The window as it opens, before the Macs this device knows are read: nothing in the list, nothing chosen, and
+    /// nothing on the page.
+    static var mobileOpening: MobileMainState {
+      var state = mobileHome
+      state.macs = []
+      state.selected = nil
+      state.add = nil
+      state.stage = .ground
+      return state
+    }
+
     static var mobileFirstLaunch: MobileMainState {
       var state = mobileHome
       state.macs = []
@@ -364,6 +375,7 @@
       PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(macs[2]))),
       PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(panelVisiting.macs[2]))),
       PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
+      PreviewSample(name: "opening", state: mobileOpening),
       PreviewSample(name: "first-launch", state: mobileFirstLaunch),
       PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
       PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),

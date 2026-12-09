@@ -110,7 +110,7 @@ public struct MobileMainView<Picture: View>: View {
       PageScroll {
         ViewerMessageView(message: message, ground: Palette.page) { send(.main(.viewer($0))) }
       }
-    case .picture:
+    case .picture, .ground:
       EmptyView()
     }
   }

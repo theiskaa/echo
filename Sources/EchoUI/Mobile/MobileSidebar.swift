@@ -24,8 +24,10 @@ struct MobileSidebar: View {
             )
           }
         }
-        AddMacRow(title: state.add, isSelected: state.selected == .add) {
-          send(.main(.select(.add)))
+        if let add = state.add {
+          AddMacRow(title: add, isSelected: state.selected == .add) {
+            send(.main(.select(.add)))
+          }
         }
       }
       .padding(.horizontal, MainLayout.sidebarInset)
