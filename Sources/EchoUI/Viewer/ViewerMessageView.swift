@@ -41,6 +41,7 @@ struct ViewerMessageView: View {
           VStack(spacing: Spacing.s) {
             wait(waiting)
           }
+          .fixedSize(horizontal: false, vertical: true)
         }
         .font(Typography.small)
         .foregroundStyle(.secondary)
@@ -125,7 +126,8 @@ struct ViewerMessageView: View {
   }
 
   // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: the
-  // buttons as wide as the message, the default first, and a wait's words under its spinner, so a word never breaks.
+  // buttons as wide as the message, the default first, and a wait's words under its spinner, on as many lines as they
+  // take, so a word never breaks and none is cut.
   @ViewBuilder private func fitted(
     @ViewBuilder _ line: () -> some View,
     @ViewBuilder column: () -> some View
