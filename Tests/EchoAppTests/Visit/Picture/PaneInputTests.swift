@@ -16,7 +16,7 @@ struct PaneInputTests {
     let defaults = try #require(UserDefaults(suiteName: "echo-tests-pane-input"))
     let recorder = Recorder<InputMessage>()
     let routing = PaneInput(picture: PictureView(), preferences: Preferences(defaults)) {}
-    routing.begin(ViewerInput(clipboard: Clipboard(pasteboard) { .ask }.seam) { recorder.record($0) })
+    routing.begin(ViewerInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     let key = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
     routing.caught(key, isPaste: false)
     routing.caught(key, isPaste: true)

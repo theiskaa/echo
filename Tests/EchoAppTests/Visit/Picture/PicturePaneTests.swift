@@ -39,7 +39,7 @@ struct PicturePaneTests {
   }
 
   private func input() -> ViewerInput {
-    ViewerInput(clipboard: Clipboard(pasteboard) { .ask }.seam) { _ in }
+    ViewerInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in }
   }
 
   @Test("a visit shows the pane, and its end hides it and forgets the display")
