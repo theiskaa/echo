@@ -50,12 +50,13 @@ struct VisitStateTests {
     #expect(state.paused?.mode == .watching)
   }
 
-  @Test("a paused visit comes back with control as it was, and one not yet let in shows Connecting as it goes on")
+  @Test("a paused visit that was let in shows its picture paused and comes back with the control the person had")
   func pausedComesBack() {
     var state = VisitState()
     _ = state.connected(watching(first))
     state.choose(.controlling)
     state.pause()
+    #expect(state.isLetIn)
     #expect(state.mode == .watching)
     #expect(state.chosen == .controlling)
     guard case .reconnecting = state.phase else {
@@ -64,10 +65,16 @@ struct VisitStateTests {
     }
     _ = state.connected(watching(first))
     #expect(state.mode == .controlling)
-    var opening = VisitState()
-    opening.pause()
-    #expect(opening.connectingShown)
-    guard case .connecting = opening.phase else {
+  }
+
+  @Test("a visit paused before the Mac let this device in shows Connecting at once as it goes on")
+  func pausedBeforeLetIn() {
+    var state = VisitState()
+    #expect(!state.isLetIn)
+    state.pause()
+    #expect(!state.isLetIn)
+    #expect(state.connectingShown)
+    guard case .connecting = state.phase else {
       Issue.record("the visit not yet let in isn't connecting")
       return
     }

@@ -30,6 +30,31 @@ struct MacSearchTests {
     MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: tailnet), ask: ask)
   }
 
+  @Test("a look stopped gives way to the next, which starts afresh and ends as its own")
+  func stopped() async throws {
+    let (held, letGo) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<String>()
+    let key = key
+    let search = search { address, _, _ in
+      asked.record(address)
+      if address == "a" {
+        for await _ in held {}
+      }
+      return key
+    }
+    search.paired(paired(["a"]))
+    search.look(as: Identity.sample("home"))
+    await eventually { asked.all == ["a"] }
+    search.stop()
+    #expect(!search.isLooking)
+    search.look(as: Identity.sample("home"))
+    #expect(search.isLooking)
+    letGo.finish()
+    await eventually { !search.isLooking }
+    #expect(search.hasLooked)
+    #expect(asked.all == ["a", "a"])
+  }
+
   @Test("each answer shows as it comes")
   func answersAsTheyCome() async throws {
     let (slow, answer) = AsyncStream<Void>.makeStream()

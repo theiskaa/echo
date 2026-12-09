@@ -80,6 +80,11 @@ package struct VisitState {
     }
   }
 
+  /// Whether the Mac let this device in: the visit shows its picture, or tries again for it after a drop or a pause.
+  package var isLetIn: Bool {
+    watched != nil
+  }
+
   /// What the window shows of the Mac while in or reconnecting.
   package var watched: Watching? {
     switch phase {

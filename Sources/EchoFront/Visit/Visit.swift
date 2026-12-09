@@ -55,8 +55,8 @@ package final class Visit {
   package var isClosing = false
   /// The visit as the main window shows it, until it is closed or left.
   package private(set) var shown: VisitShown?
-  /// Whether the screen should stay lit for the picture: only under ``Wakefulness/Rule/screen(quietAfter:)``, while
-  /// the picture can be seen and frames keep coming.
+  /// Whether the screen should stay lit for the picture: only under ``AwakeRule/screen(quietAfter:)``, while the
+  /// picture can be seen and frames keep coming.
   package private(set) var screenAwake = false
 
   // What the front end gives every visit: this device, the person's choices, and where the picture shows.
@@ -264,30 +264,21 @@ package final class Visit {
     await running?.value
   }
 
-  /// Pauses the visit as this device leaves it, as an iPad's scene does going to the background. The let go goes
-  /// first, and the session lasts a moment longer, as for a disconnect, so a copy made there still arrives; then its
-  /// link closes. The visit stays, its picture paused as after a drop, with no link and nothing waiting, until it is
-  /// resumed or left. Returns once the link has closed.
-  package func pause() async {
+  /// Pauses the visit as this device leaves it for a while. The let go goes first, and the session lasts a moment
+  /// longer, as for a disconnect, so a copy made there still arrives, though no frame that comes meanwhile is decoded;
+  /// then its link closes. The visit stays, its picture paused as after a drop, with no link and nothing waiting, until
+  /// it is resumed or left. Done at once, so a resume that follows finds it paused.
+  ///
+  /// - Returns: What closes the paused session's link, done once it has; cancelled, it closes it at once. Nil when
+  ///   there was nothing to pause.
+  @discardableResult
+  package func pause() -> Task<Void, Never>? {
     guard let visit, task != nil, !state.isEnded else {
-      return
+      return nil
     }
-    // Before the Mac let this one in there is nothing to let go of or copy: the attempt stops before the no, as for a
-    // disconnect.
-    if state.watched == nil {
-      task?.cancel()
-    }
-    front.surface.endDrag()
-    input?.input(.letGo(LetGo()))
-    answer(false)
-    leaving = state.tookControl ? visit.serial : nil
-    let drained = drain(files, session: task, left: leaving)
-    task = nil
-    delay?.cancel()
-    noting?.cancel()
+    session?.stopPicture()
+    let drained = letGo()
     state.passingNote = nil
-    files?.end()
-    files = nil
     session?.showPicture(false)
     gate?.shut()
     gate = nil
@@ -300,10 +291,10 @@ package final class Visit {
     // A wait is counted from the return, not from leaving.
     still?.cancel()
     waited = nil
-    await drained.value
+    return drained
   }
 
-  /// Carries on with the paused visit, as an iPad's scene does coming back soon enough: it connects again, the paused
+  /// Carries on with the paused visit, as when this device comes back to it soon enough: it connects again, the paused
   /// picture showing until the new one draws, and control the person had comes back with it, as after a drop. A first
   /// dial that finds nobody counts as a drop, so the visit tries for as long as after one.
   package func resume() {
@@ -322,27 +313,7 @@ package final class Visit {
     guard visit != nil else {
       return
     }
-    // Before the Mac let this one in there is nothing to let go of or copy: the attempt stops before the no, so the
-    // link goes now, and the prompt there with it, rather than staying until its time runs out or, on a switch,
-    // getting in beside the next visit.
-    switch state.phase {
-    case .connecting, .waiting:
-      task?.cancel()
-    case .connected, .reconnecting, .ended:
-      break
-    }
-    front.surface.endDrag()
-    input?.input(.letGo(LetGo()))
-    answer(false)
-    leaving = state.tookControl ? visit?.serial : nil
-    drain(files, session: task, left: leaving)
-    self.task = nil
-    delay?.cancel()
-    noting?.cancel()
-    still?.cancel()
-    files?.end()
-    files = nil
-    waited = nil
+    letGo()
     endPicture()
     session = nil
     visit = nil
@@ -354,6 +325,32 @@ package final class Visit {
     state = VisitState(showsStats: front.facts().showsStats)
     connection = .idle
     front.changed()
+  }
+
+  // The visit's hold on the Mac ends, as it is left or paused: input lets go and a code asked about is answered no,
+  // the session drains, so a copy made there still arrives, and the visit's files and waits end. Returns what drains
+  // it.
+  @discardableResult
+  private func letGo() -> Task<Void, Never> {
+    // Before the Mac let this one in there is nothing to let go of or copy: the attempt stops before the no, so the
+    // link goes now, and the prompt there with it, rather than staying until its time runs out or, on a switch,
+    // getting in beside the next visit.
+    if !state.isLetIn, !state.isEnded {
+      task?.cancel()
+    }
+    front.surface.endDrag()
+    input?.input(.letGo(LetGo()))
+    answer(false)
+    leaving = state.tookControl ? visit?.serial : nil
+    let drained = drain(files, session: task, left: leaving)
+    task = nil
+    delay?.cancel()
+    noting?.cancel()
+    still?.cancel()
+    files?.end()
+    files = nil
+    waited = nil
+    return drained
   }
 
   // A visit's files, what it brings here and its input, made fresh for it, so a visit opened again or paired again
@@ -801,7 +798,7 @@ package final class Visit {
       choiceID: visit.choiceID,
       serial: visit.serial,
       chrome: drawn,
-      letIn: state.watched != nil,
+      letIn: state.isLetIn,
       ended: state.isEnded,
       onStage: state.onStage,
       pulse: pulse,

@@ -1,9 +1,9 @@
 import EchoLink
 import EchoWire
 
-/// This device's clipboard as a visit's input reads and writes it: a seam, live on the Mac's pasteboard and faked in
-/// tests. It is read two ways: for a ⌘V, which may ask the person and takes files, and as control begins, which never
-/// asks and takes text alone.
+/// This device's clipboard as a visit's input reads and writes it: a seam, which each front end gives as its device
+/// allows and tests fake. It is read two ways: for a ⌘V, which may ask the person and takes files, and as control
+/// begins, which never asks and takes text alone.
 package struct ClipboardSeam: Sendable {
   /// What was copied here since the last look, for a ⌘V, if anything: reading may ask the person, and files and
   /// pictures are taken.

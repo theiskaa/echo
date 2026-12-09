@@ -305,7 +305,7 @@ struct VisitTests {
     await eventually { visit.shown?.letIn == true }
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
-    try await pause(visit)
+    await pause(visit)
     await eventually { !closed.all.isEmpty }
     clock.advance(by: .seconds(600))
     #expect(clock.sleeping == 0)
@@ -332,7 +332,7 @@ struct VisitTests {
     await eventually { visit.shown?.letIn == true }
     try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.display(builtIn.id)) }
-    try await pause(visit)
+    await pause(visit)
     let paused = front.calls.count
     visit.resume()
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
@@ -360,7 +360,7 @@ struct VisitTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await letIn(mac)
     await eventually { visit.shown?.letIn == true }
-    try await pause(visit)
+    await pause(visit)
     visit.resume()
     // The dial after the one that failed reaches the Mac, and the visit goes on there.
     try await letIn(macAgain)
@@ -371,13 +371,64 @@ struct VisitTests {
     #expect(!front.calls.contains(.end))
   }
 
-  // Pauses the visit, moving its clock past the wait for a last copy, once it waits on nothing else.
-  private func pause(_ visit: Visit) async throws {
-    async let paused: Void = visit.pause()
-    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+  @Test("a visit paused and resumed in the same turn carries on, dialling the Mac again")
+  func resumedAtOnce() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    visit.pause()
+    visit.resume()
+    try await letIn(macAgain)
+    try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.newSession) }
+    #expect(visit.shown?.ended == false)
+  }
+
+  @Test("what the paused session still says as its link winds down never reaches the visit")
+  func pausedSessionUnheard() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    let drained = visit.pause()
+    // The session still runs as it drains: it hears the notice, then answers the probe after it.
+    try await mac.control.send(.notice(.locked))
+    try await mac.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
+    var answered = false
+    while !answered {
+      if case .clockReply(let reply) = try await mac.control.receive() {
+        answered = reply.id == 7
+      }
+    }
+    for _ in 0..<100 {
+      await Task.yield()
+    }
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: .seconds(1))
-    await paused
+    await drained?.value
+  }
+
+  // Pauses the visit, moving its clock past the wait for a last copy, once it waits on nothing else.
+  private func pause(_ visit: Visit) async {
+    let drained = visit.pause()
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .seconds(1))
+    await drained?.value
   }
 
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.

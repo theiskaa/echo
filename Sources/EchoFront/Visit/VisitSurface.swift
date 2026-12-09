@@ -2,8 +2,8 @@ import EchoUI
 import EchoViewer
 import EchoWire
 
-/// Where a visit's picture shows and what sits on it, as the visit asks of it: a seam, the main window's pane on the
-/// Mac and recorded in tests. One surface serves every visit in turn.
+/// Where a visit's picture shows and what sits on it, as the visit asks of it: a seam, which each front end gives from
+/// its window and tests record. One surface serves every visit in turn.
 package struct VisitSurface: Sendable {
   /// A renderer for the picture's layer; nil when the device can't draw.
   package var renderer: @MainActor @Sendable () -> PictureRenderer?

@@ -60,6 +60,10 @@ package final class MacSearch {
       directory.onNetwork = await networkMacs
       let then = directory.toAsk(besides: Set(paired + first))
       await ask(then, as: identity)
+      // A look stopped keeps what it heard and ends nothing: the look after it may be under way.
+      guard !Task.isCancelled else {
+        return
+      }
       directory.forgetAnswers(besides: Set(paired + first + then))
       let asked = paired.count + first.count + then.count
       let onTailnet = directory.onTailnet.count
@@ -69,6 +73,14 @@ package final class MacSearch {
       isLooking = false
       hasLooked = true
     }
+  }
+
+  /// Stops the look under way, as this device leaves for the background, so nothing is asked of the network while
+  /// away: what it heard so far stays, and the next look starts afresh.
+  package func stop() {
+    looking?.cancel()
+    looking = nil
+    isLooking = false
   }
 
   /// Keeps the paired Macs as they are now.
