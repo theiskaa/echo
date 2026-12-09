@@ -71,6 +71,7 @@ struct AddMacPage: View {
           .disabled(!page.canPairTyped)
       }
     }
+    .modifier(ClearOfKeyboard())
   }
 }
 

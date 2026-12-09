@@ -39,18 +39,22 @@ struct MacPage<Above: View, Below: View>: View {
           .font(Typography.body)
           .foregroundStyle(.secondary)
       }
-      above
-      Button(page.open) {
-        send(.open(id: page.id))
+      // What is asked above Open, Open and the note under it, which come clear of the keyboard together.
+      VStack(spacing: MainLayout.pageGap) {
+        above
+        Button(page.open) {
+          send(.open(id: page.id))
+        }
+        .buttonStyle(.capsule(.primary, .page))
+        .disabled(!page.canOpen)
+        .padding(.top, MainLayout.openGap)
+        if let note = page.note {
+          Text(note)
+            .font(Typography.small)
+            .foregroundStyle(Palette.pageNote)
+        }
       }
-      .buttonStyle(.capsule(.primary, .page))
-      .disabled(!page.canOpen)
-      .padding(.top, MainLayout.openGap)
-      if let note = page.note {
-        Text(note)
-          .font(Typography.small)
-          .foregroundStyle(Palette.pageNote)
-      }
+      .modifier(ClearOfKeyboard())
       below
     }
     .multilineTextAlignment(.center)
