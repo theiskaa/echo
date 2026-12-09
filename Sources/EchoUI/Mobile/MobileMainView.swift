@@ -12,7 +12,7 @@ public struct MobileMainView<Picture: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
-  // The page's width, as the bar's words are measured once for each identity they have.
+  // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
@@ -76,9 +76,10 @@ public struct MobileMainView<Picture: View>: View {
           // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view
           // as narrow as the view can be, which leaves no name, and puts one too wide for it away with the button.
           // In the title's place they get what they ask for, or the room the bar has free when that is less. The bar
-          // measures them once, so they are made again for each width of the page, as when it turns or folds.
+          // measures them again as they change, but not as the page's width does, so they are made again for each
+          // width of the page, as when it turns or folds.
           ToolbarItem(placement: .principal) {
-            HeaderTitle(header: bar)
+            title(bar)
               .id(pageWidth)
           }
           if let leave = bar.leave {
@@ -135,6 +136,19 @@ public struct MobileMainView<Picture: View>: View {
     case .picture, .ground:
       EmptyView()
     }
+  }
+
+  // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their
+  // own rule (``HeaderTitle``), from the leading edge so the name stands where it does on every page. Given exactly
+  // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
+  // room first where its words are a little shorter than the name, as its dot and gap don't shrink.
+  private func title(_ bar: HeaderState) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HeaderTitle(header: bar)
+        .fixedSize()
+      HeaderTitle(header: bar)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   // A Mac's page with what iOS adds in its two slots. The name's field is as wide as the page once text is at an
