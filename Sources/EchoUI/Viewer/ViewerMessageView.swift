@@ -110,7 +110,7 @@ struct ViewerMessageView: View {
   private func button(_ action: ViewerAction) -> some View {
     // The whole capsule takes the click and darkens while pressed.
     Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .plain, .large))
+      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large))
       .keyboardShortcut(action.isDefault ? .defaultAction : nil)
   }
 

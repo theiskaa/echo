@@ -5,7 +5,7 @@ import SwiftUI
 struct PageIntro<Actions: View>: View {
   let title: String
   let detail: String
-  /// The buttons under the sentence, each drawn as a large plain capsule.
+  /// The buttons under the sentence, each drawn as a large capsule of the kind a second button takes.
   @ViewBuilder let actions: Actions
 
   var body: some View {
@@ -25,7 +25,7 @@ struct PageIntro<Actions: View>: View {
       HStack(spacing: ViewerLayout.actionGap) {
         actions
       }
-      .buttonStyle(.capsule(.plain, .large))
+      .buttonStyle(.capsule(.secondary, .large))
       .padding(.top, MainLayout.openGap)
     }
     .multilineTextAlignment(.center)

@@ -19,7 +19,7 @@ struct ConnectingPage: View {
       .contentTransition(.opacity)
       if let cancel = message.secondary {
         Button(cancel.title) { send(cancel.event) }
-          .buttonStyle(.capsule(.plain, .large))
+          .buttonStyle(.capsule(.secondary, .large))
       }
     }
     .multilineTextAlignment(.center)

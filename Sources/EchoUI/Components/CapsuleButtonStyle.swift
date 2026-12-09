@@ -16,6 +16,10 @@ struct CapsuleButtonStyle: ButtonStyle {
     case quietDefault
     /// Red words on nothing, with a faint wash while held: what can't be undone, such as forgetting a Mac.
     case destructive
+
+    /// A button on a page's ground that isn't the one thing to do, beside it or alone: the control face on the Mac's
+    /// card, and on iOS's grey ground a quiet wash.
+    static let secondary = Platform.pick(mac: Kind.plain, mobile: .quiet)
   }
 
   enum Size {
