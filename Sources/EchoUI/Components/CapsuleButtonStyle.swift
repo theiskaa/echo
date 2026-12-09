@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Echo's buttons: capsules, plain on a control face or filled with the accent, or quiet in a pane of glass; a circle
-/// for a symbol alone.
+/// Echo's buttons: capsules, plain on a control face or filled with the accent, or quiet in a pane of glass; red words
+/// alone for what can't be undone; a circle for a symbol alone.
 struct CapsuleButtonStyle: ButtonStyle {
   enum Kind {
     /// The control face with a hairline: an action beside another, on the window.
@@ -83,7 +83,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     configuration.label
       .font(size.font(strong: kind == .quietDefault))
       // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
-      .lineLimit(ControlLayout.grows ? nil : 1)
+      .lineLimit(ControlLayout.growsWithText ? nil : 1)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
       .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
@@ -163,7 +163,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
   private var maxHeight: CGFloat? {
     switch outline {
-    case .pill: ControlLayout.grows ? nil : size.height
+    case .pill: ControlLayout.growsWithText ? nil : size.height
     case .circle: size.height
     }
   }

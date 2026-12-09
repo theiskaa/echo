@@ -1,17 +1,20 @@
 import SwiftUI
 
 /// A page that scrolls when it is taller than its room, as one is when the person's text size is large or the room is
-/// small. The page is given no less than the room's height, so one that fits stands where its own view puts it, and
-/// it bounces only when there is more of it to scroll to. The Mac's window wraps no page in it, since text there keeps
-/// its size and the window has a least height.
+/// small, clear of the room's sides. The page is given no less than the room's height, so one that fits stands where
+/// its alignment puts it, in the middle or from the top, and it bounces only when there is more of it to scroll to.
+/// The Mac's window wraps no page in it, since text there keeps its size and the window has a least height.
 struct PageScroll<Page: View>: View {
+  /// Where a page shorter than its room stands in it.
+  var alignment = Alignment.center
   @ViewBuilder let page: Page
 
   var body: some View {
     GeometryReader { room in
       ScrollView {
         page
-          .frame(maxWidth: .infinity, minHeight: room.size.height)
+          .padding(.horizontal, Spacing.xl)
+          .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: alignment)
       }
       .scrollBounceBehavior(.basedOnSize)
     }

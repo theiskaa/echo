@@ -26,16 +26,10 @@ struct MacRowLabel<Name: View>: View {
       Tile(symbol: symbol, iconSize: ControlLayout.macRowIcon, foreground: isDimmed ? Palette.resting : .primary)
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         name
-        HStack(spacing: ControlLayout.dotGap) {
-          if let dot {
-            StateDot(color: dot)
-              .transition(.scale.combined(with: .opacity))
-          }
-          Text(detail)
-            .font(Typography.caption)
-            .foregroundStyle(.secondary)
-            .contentTransition(.opacity)
-        }
+        StateLine(detail: detail, dot: dot, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
+          .font(Typography.caption)
+          .foregroundStyle(.secondary)
+          .contentTransition(.opacity)
       }
       .lineLimit(1)
     }

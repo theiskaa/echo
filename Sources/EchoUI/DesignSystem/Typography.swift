@@ -62,7 +62,7 @@ enum Typography {
   static let bodyLeading: CGFloat = Platform.pick(mac: 2, mobile: 0)
 
   /// The spacing of a code's digits, a share of its size. On iOS, the share that sets the viewer's digits 6 pt apart.
-  static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / 52)
+  static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / viewerCodeSize)
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
   /// The app's name in About.

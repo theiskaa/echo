@@ -43,10 +43,6 @@ public enum ViewerLayout {
   )
   /// The help line's width, narrower than the message's so it reads as a footnote.
   static let helpWidth: CGFloat = 320
-  /// Whether the help line takes every line its words need. On iOS it does, where it is often two lines long. On the
-  /// Mac it takes what the message's stack offers it, as it always has, which can cut a line that a long name makes
-  /// two lines long.
-  static let helpGrows = Platform.pick(mac: false, mobile: true)
   /// How dark a paused picture is drawn while reconnecting.
   static let paused = 0.45
   static let icon: CGFloat = 14

@@ -28,8 +28,7 @@ enum FormLook {
   var tileShape: Tile.Shape {
     switch self {
     case .window: .square
-    case .card: .circle
-    case .page: .circle
+    case .card, .page: .circle
     }
   }
 
@@ -73,17 +72,15 @@ enum FormLook {
   var detailGap: CGFloat {
     switch self {
     case .window: Typography.lineGap
-    case .card: Spacing.xxs
-    case .page: Spacing.xxs
+    case .card, .page: Spacing.xxs
     }
   }
 
-  /// The group's title: a heading over a window's group, a quiet label over a card's.
+  /// The group's title: a heading over a window's group, a quiet label over a card's and a page's.
   var title: Font {
     switch self {
     case .window: Typography.headline
-    case .card: Typography.section
-    case .page: Typography.section
+    case .card, .page: Typography.section
     }
   }
 
@@ -91,8 +88,7 @@ enum FormLook {
   var titleStyle: HierarchicalShapeStyle {
     switch self {
     case .window: .primary
-    case .card: .secondary
-    case .page: .secondary
+    case .card, .page: .secondary
     }
   }
 
@@ -119,31 +115,29 @@ enum FormLook {
     EdgeInsets(top: 0, leading: rowInset.leading + tile + Self.rowGap, bottom: 0, trailing: rowInset.trailing)
   }
 
-  /// A row's button: the control face on the window, a quiet wash on the card.
+  /// A row's button: the control face on the window, a quiet wash on the card and on a page.
   var button: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .plain
-    case .card: .quiet
-    case .page: .quiet
+    case .card, .page: .quiet
     }
   }
 
-  /// A permission's Allow…: plain on the window; on the card the one button in the accent's wash, as the one thing
-  /// that needs the person.
+  /// A permission's Allow…: plain on the window; on the card and on a page the one button in the accent's wash, as the
+  /// one thing that needs the person.
   var allow: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .plain
-    case .card: .quietDefault
-    case .page: .quietDefault
+    case .card, .page: .quietDefault
     }
   }
 
-  /// A permission's Reopen: filled on the window, as Setup's one thing to do once asked; quiet on the card.
+  /// A permission's Reopen: filled on the window, as Setup's one thing to do once asked; quiet on the card and on a
+  /// page.
   var reopen: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .primary
-    case .card: .quiet
-    case .page: .quiet
+    case .card, .page: .quiet
     }
   }
 

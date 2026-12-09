@@ -5,9 +5,9 @@ import SwiftUI
 /// Mac's window draws over its picture (``ViewerOverlay``), kept inside the picture's corner. Until the display's
 /// shape is known the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its
 /// own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into, and the shadow comes
-/// from a plain shape under it. The control note never shows: a visit from iOS only watches. iOS's own, as the Mac's
-/// window places its picture with an AppKit pane inside the window's card; the rule that fits it, the card's face and
-/// what is over it are the Mac's.
+/// from the card's ground under it. The control note never shows: a visit from iOS only watches. iOS's own, as the
+/// Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits it, the card's
+/// face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -28,12 +28,7 @@ struct PictureCard<Picture: View>: View {
             .clipShape(shape)
         }
       }
-      .cardFace(radius: MainLayout.screenRadius)
-      .background {
-        shape
-          .fill(Palette.card)
-          .elevation(.card)
-      }
+      .cardFace(radius: MainLayout.screenRadius, elevation: .card)
       .position(x: frame.midX, y: frame.midY)
   }
 

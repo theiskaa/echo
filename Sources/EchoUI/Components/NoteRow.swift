@@ -4,10 +4,8 @@ import SwiftUI
 /// when there is something to do about it, in the group's look.
 struct NoteRow: View {
   let text: String
-  /// The button's word, if there is something to do.
-  var action: String?
-  /// What the button does.
-  var perform: () -> Void = {}
+  /// The button, if there is something to do.
+  var action: FormAction?
   @Environment(\.formLook) private var look
 
   var body: some View {
@@ -17,7 +15,7 @@ struct NoteRow: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
       if let action {
-        Button(action, action: perform)
+        Button(action.title, action: action.perform)
           .buttonStyle(.capsule(look.button, .small))
       }
     }
@@ -38,7 +36,7 @@ struct NoteRow: View {
           }
           if let sentence = add.localNetwork {
             FormGroup(look: .page) {
-              NoteRow(text: sentence, action: add.openSettings)
+              NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
             }
           }
         }

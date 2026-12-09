@@ -6,7 +6,7 @@ public enum MainLayout {
   static let sidebarWidth: CGFloat = 236
   /// The sidebar's inset at its sides, which its rows' capsules keep to.
   static let sidebarInset: CGFloat = 10
-  /// A row: its 28-point tile and 8 above and below it.
+  /// A row: its tile and 8 above and below it on the Mac, 10 on iOS.
   static let rowHeight = ControlLayout.macRow
   static let rowGap = Spacing.xxs
   /// A row's content inset inside its capsule.
@@ -33,10 +33,10 @@ public enum MainLayout {
   /// The header's inset at its sides, and between its parts.
   static let headerInset: CGFloat = 14
   static let headerGap: CGFloat = 10
-  /// Which of the header's words keeps its room when both can't have theirs. On the Mac the name does, and the state
-  /// is cut first. On iOS the state does: it stays whole, and a name too long for the bar is cut at its end.
-  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: 0)
-  static let headerStatePriority: Double = Platform.pick(mac: 0, mobile: 1)
+  /// The header's name's priority over its state, whose own is the default 0, when both can't have their room. On the
+  /// Mac the name keeps its room, and the state is cut first. On iOS the state stays whole, and a name too long for
+  /// the bar is cut at its end.
+  static let headerNamePriority: Double = Platform.pick(mac: 1, mobile: -1)
   /// The room round a header control in the title band: from the window's top edge to it, from it to the card under
   /// the band, and from the last one to the window's trailing edge.
   static let headerRoom = WindowChrome.centreLine - ViewerLayout.control / 2

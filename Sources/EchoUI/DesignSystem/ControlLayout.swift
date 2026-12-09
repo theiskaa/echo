@@ -3,9 +3,10 @@ import SwiftUI
 /// The shared components' sizes: tiles, rows, buttons, dots, chips and key caps.
 /// On iOS a size with two values is a finger's, and a height is the least a control takes.
 enum ControlLayout {
-  /// Whether a button or a row takes its height as the least it is and grows with its words: on iOS, where text
-  /// follows the person's text size. On the Mac each keeps its height.
-  static let grows = Platform.pick(mac: false, mobile: true)
+  /// Whether what holds words grows with them, as text follows the person's text size: on iOS, where a button's or a
+  /// row's height is the least it takes and a help line takes every line it needs. On the Mac text keeps its size, and
+  /// each keeps its height.
+  static let growsWithText = Platform.pick(mac: false, mobile: true)
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
   /// A Mac's row, as the panel and the sidebar both draw it: its height, its inset, the gap after its tile, and the
   /// symbol in the tile.

@@ -1,15 +1,14 @@
 import SwiftUI
 
 /// Rows on a rounded group with thin lines between them, as in Setup and Settings, drawn in its look (``FormLook``).
-/// Its title can end in words that do something for the whole group, such as looking again.
+/// Its title can end in words that do something for the whole group, such as looking again. It reads from its leading
+/// edge wherever it stands, also on a page that centres its lines.
 struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
   var look = FormLook.window
   /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
-  var action: String?
-  /// What the title's words do.
-  var perform: () -> Void = {}
+  var action: FormAction?
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -56,13 +55,14 @@ struct FormGroup<Content: View>: View {
           .padding(.horizontal, look.titleInset)
       }
     }
+    .multilineTextAlignment(.leading)
   }
 
   // The words at the title's trailing end. They take a touch as tall as a small button and none of the line's height,
   // so the group stands where it does without them. They keep their width, and the title wraps beside them.
-  private func titleAction(_ action: String) -> some View {
-    Button(action: perform) {
-      Text(action)
+  private func titleAction(_ action: FormAction) -> some View {
+    Button(action: action.perform) {
+      Text(action.title)
         .font(Typography.callout)
         .foregroundStyle(Color.accentColor)
         .frame(minHeight: ControlLayout.smallButton)
@@ -102,8 +102,12 @@ struct FormGroup<Content: View>: View {
     let look = FormLook.page
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(title: settings.macs.title, footnote: add.nearby, look: look, action: add.lookAgain) {
-        } content: {
+        FormGroup(
+          title: settings.macs.title,
+          footnote: add.nearby,
+          look: look,
+          action: add.lookAgain.map { FormAction(title: $0) {} }
+        ) {
           ForEach(settings.macs.macs) { mac in
             FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
               Button(settings.forget) {}
@@ -118,15 +122,14 @@ struct FormGroup<Content: View>: View {
           }
           FormRow(symbol: "globe") {
             TextField(add.typedHint, text: $typed, prompt: Text(add.typedPlaceholder))
-              .textFieldStyle(.plain)
-              .font(Typography.body)
+              .rowField()
           } trailing: {
             Button(add.pair) {}
               .buttonStyle(.capsule(.primary, .small))
               .disabled(typed.isEmpty)
           }
           if let sentence = add.localNetwork {
-            NoteRow(text: sentence, action: add.openSettings)
+            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
           }
           LookingRow(title: add.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)

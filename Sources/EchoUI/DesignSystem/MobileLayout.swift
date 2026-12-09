@@ -9,6 +9,8 @@ enum MobileLayout {
   static let columnTop: CGFloat = 40
   /// Between the column's parts.
   static let sectionGap: CGFloat = 28
+  /// The most the field for this device's name takes across over Open on a Mac's page: as wide as Open at its least.
+  static let nameField = ControlLayout.pageButtonMinWidth
   /// Around a sheet's bar: nearer the sheet's top and sides than a column is, with more under it than over it.
   static let sheetBarInset = EdgeInsets(top: Spacing.m, leading: 14, bottom: Spacing.l, trailing: 14)
 }

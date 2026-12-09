@@ -24,7 +24,7 @@ struct MobileSettingsView: View {
                 text: Binding(get: { state.name.text }, set: { send(.name($0)) }),
                 prompt: Text(state.name.placeholder)
               )
-              .autocorrectionDisabled()
+              .rowField()
               .multilineTextAlignment(.trailing)
             }
           }

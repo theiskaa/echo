@@ -13,7 +13,7 @@ struct OverlayChip<Content: View>: View {
     .font(Typography.callout)
     .foregroundStyle(Palette.overlayText)
     .padding(.horizontal, ControlLayout.chipPadding)
-    .frame(minHeight: height, maxHeight: ControlLayout.grows ? nil : height)
+    .controlHeight(height)
     .background(Palette.overlay, in: Capsule())
   }
 }

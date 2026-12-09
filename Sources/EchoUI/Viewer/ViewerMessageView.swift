@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What fills the card's stage when there is no picture: the Mac it is about with what happened on its corner, the
-/// title and one line under it, then a code, a quiet wait or the buttons that lead on, and sometimes a help line. While
+/// What fills the stage when there is no picture: the Mac it is about with what happened on its corner, the title and
+/// one line under it, then a code, a quiet wait or the buttons that lead on, and sometimes a help line. While
 /// connecting, Echo's mark swaps its parts instead of a Mac.
 struct ViewerMessageView: View {
   let message: ViewerMessage
@@ -10,7 +10,7 @@ struct ViewerMessageView: View {
   let send: (ViewerEvent) -> Void
   @FocusState private var focused: Bool
 
-  /// Creates the message on `ground`, the card's.
+  /// Creates the message on `ground`: the card's on the Mac, the page's on iOS.
   init(message: ViewerMessage, ground: Color, send: @escaping (ViewerEvent) -> Void) {
     self.message = message
     self.ground = ground
@@ -55,7 +55,7 @@ struct ViewerMessageView: View {
       }
       if let help = message.help {
         helpLine(help, path: message.helpPath)
-          .fixedSize(horizontal: false, vertical: ViewerLayout.helpGrows)
+          .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
           .frame(maxWidth: ViewerLayout.helpWidth)
           .padding(.top, ViewerLayout.helpGap)
       }

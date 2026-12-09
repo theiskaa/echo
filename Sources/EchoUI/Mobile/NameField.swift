@@ -15,14 +15,9 @@ struct NameField: View {
           text: Binding(get: { field.text }, set: { send(.name($0)) }),
           prompt: Text(field.placeholder)
         )
-        .textFieldStyle(.plain)
-        .autocorrectionDisabled()
-        .font(Typography.body)
-      } trailing: {
+        .rowField()
       }
     }
-    // The group reads from its leading edge wherever it stands, also on a page that centres its lines.
-    .multilineTextAlignment(.leading)
   }
 }
 

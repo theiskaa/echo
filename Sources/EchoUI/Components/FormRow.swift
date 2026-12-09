@@ -41,15 +41,10 @@ struct FormRow<Name: View, Trailing: View>: View {
       VStack(alignment: .leading, spacing: look.detailGap) {
         name
         if let detail {
-          HStack(spacing: ControlLayout.dotGap) {
-            if let dot {
-              StateDot(color: dot)
-            }
-            Text(detail)
-              .font(look.detail)
-              .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
+          StateLine(detail: detail, dot: dot)
+            .font(look.detail)
+            .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
         if let hint {
           Text(hint)
@@ -64,6 +59,22 @@ struct FormRow<Name: View, Trailing: View>: View {
     .padding(look.rowInset)
     .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .contain)
+  }
+}
+
+extension FormRow where Trailing == EmptyView {
+  /// A row with nothing at its end, such as one whose name is a field that takes the row's room.
+  init(
+    symbol: String? = nil,
+    detail: String? = nil,
+    dot: Color? = nil,
+    detailIsWarning: Bool = false,
+    hint: String? = nil,
+    @ViewBuilder name: () -> Name
+  ) {
+    self.init(symbol: symbol, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint, name: name) {
+      EmptyView()
+    }
   }
 }
 

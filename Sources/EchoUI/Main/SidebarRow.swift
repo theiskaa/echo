@@ -30,7 +30,7 @@ struct SidebarRow<Content: View>: View {
       content
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, inset)
-        .frame(minHeight: height, maxHeight: ControlLayout.grows ? nil : height)
+        .controlHeight(height)
     }
     .buttonStyle(PillRowStyle(isSelected: isSelected))
     .accessibilityAddTraits(isSelected ? .isSelected : [])

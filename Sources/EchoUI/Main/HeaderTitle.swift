@@ -14,15 +14,9 @@ struct HeaderTitle: View {
         .font(Typography.headline)
         .foregroundStyle(onStage ? Palette.inkOnStage : Color.primary)
         .layoutPriority(MainLayout.headerNamePriority)
-      HStack(spacing: ControlLayout.dotGap) {
-        if let dot = header.dot {
-          StateDot(color: dot.color)
-        }
-        Text(header.status)
-          .font(Typography.small)
-          .foregroundStyle(onStage ? Palette.inkSecondaryOnStage : Color.secondary)
-      }
-      .layoutPriority(MainLayout.headerStatePriority)
+      StateLine(detail: header.status, dot: header.dot?.color)
+        .font(Typography.small)
+        .foregroundStyle(onStage ? Palette.inkSecondaryOnStage : Color.secondary)
     }
     .lineLimit(1)
     .accessibilityElement(children: .combine)
