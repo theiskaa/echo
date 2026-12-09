@@ -247,6 +247,43 @@ struct MobileControllerTests {
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
+  @Test("a Mac paired again from its row stays chosen and shows the code to compare")
+  func pairedAgainShowsItsCode() async throws {
+    let (controller, _, close) = try await pairAgain()
+    defer { close() }
+    let message = try #require(controller.visit?.shown?.chrome.message)
+    #expect(controller.state.selected == .mac("Studio.local"))
+    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.bar != nil)
+  }
+
+  @Test("a Mac paired again that no look lists shows the code to compare on the page for adding a Mac")
+  func pairedAgainUnlistedShowsItsCode() async throws {
+    let (controller, _, close) = try await pairAgain(found: [])
+    defer { close() }
+    let message = try #require(controller.visit?.shown?.chrome.message)
+    #expect(controller.state.selected == .add)
+    #expect(controller.state.stage == .message(message))
+  }
+
+  @Test("a Mac paired again from its row stays chosen as it lets this iPad in")
+  func pairedAgainStaysChosen() async throws {
+    let (controller, host, close) = try await pairAgain()
+    defer { close() }
+    controller.send(.main(.viewer(.codesMatch)))
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually { controller.state.macs.map(\.name) == ["Work", "Studio"] }
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("a Mac paired again from its row stays chosen after the person cancels")
+  func pairedAgainStaysChosenAfterCancel() async throws {
+    let (controller, _, close) = try await pairAgain()
+    defer { close() }
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let
   // this iPad in; its row reads the name it gives itself once the paired list was read again.
   private func pairFound() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
@@ -266,6 +303,39 @@ struct MobileControllerTests {
     controller.send(.main(.viewer(.codesMatch)))
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     await eventually { controller.state.macs.map(\.name) == ["Work", "Studio"] }
+    return (controller, host, close)
+  }
+
+  // Work is paired and listed first. Studio, paired too, answers with another key, as after Echo was installed there
+  // again. Opened from its row, it was paired again: its old key is forgotten, so its row reads the name it was found
+  // under, or is no longer listed when no look found it, and its visit waits for the person to compare the code.
+  private func pairAgain(
+    found: [FoundMac] = [FoundMac(name: "studio", address: "Studio.local", online: true)]
+  ) async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
+    let newKey = key("Studio again")
+    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: newKey)
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
+      ],
+      nearby: { found },
+      ask: { address, _, _ in address == "Studio.local" ? newKey : nil },
+      dial: { _, _, _, expecting, _ throws(LinkError) in
+        guard expecting == nil else {
+          throw .otherKey("Studio")
+        }
+        return viewer
+      }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.last?.dot == .caution }
+    controller.send(.main(.open(id: "Studio.local")))
+    await eventually { controller.visit?.shown?.chrome.message?.secondary?.event == .pairAgain }
+    controller.send(.main(.viewer(.pairAgain)))
+    await eventually { controller.state.macs.map(\.name) == ["Work"] + found.map(\.name) }
+    try await host.pairByHand()
+    await eventually { controller.visit?.shown?.chrome.message?.action?.event == .codesMatch }
     return (controller, host, close)
   }
 

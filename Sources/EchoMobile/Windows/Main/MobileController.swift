@@ -24,6 +24,9 @@ final class MobileController {
   @ObservationIgnored private let preferences: MobilePreferences
   // Whether the scene is active, as a look that nobody asked for starts only then.
   @ObservationIgnored private var isActive = false
+  // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
+  // visit's.
+  @ObservationIgnored private var visited: String?
 
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///
@@ -157,6 +160,7 @@ final class MobileController {
     chosen = .mac(choiceID: mac.choiceID)
     let dial = directory.opening(address)
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
+    visited = visit?.shown?.choiceID
   }
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
@@ -173,20 +177,25 @@ final class MobileController {
       chosen = .mac(choiceID: mac.choiceID)
     }
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
+    visited = visit?.shown?.choiceID
   }
 
-  // The choice, while it is still the visit's (the page for adding a Mac it was typed on, or the address it was opened
-  // at), moves to its Mac's row once that Mac let this iPad in and is listed: by then the visit says which Mac it is,
-  // as a look couldn't when it was typed, and a Mac paired in the visit is chosen by its key, no longer by its
-  // address.
+  // The choice, while it is still the visit's, goes on with the visit. While it is the Mac as the visit last knew it,
+  // it takes what the visit knows that Mac by now: its key once a Mac paired in the visit let this iPad in, no longer
+  // its address, and its address again once Pair Again forgot the key its row was chosen by. While it is the page for
+  // adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this iPad in and is listed: by
+  // then the visit says which Mac it is, as a look couldn't when it was typed.
   private func chooseVisited() {
-    guard let shown = visit?.shown, shown.letIn,
-      chosen == .add && shown.typed || chosen == .mac(choiceID: shown.address),
-      let mac = search.directory.listed.first(where: shown.visits)
-    else {
+    let known = visited
+    visited = visit?.shown?.choiceID
+    guard let shown = visit?.shown else {
       return
     }
-    chosen = .mac(choiceID: mac.choiceID)
+    if let known, known != shown.choiceID, chosen == .mac(choiceID: known) {
+      chosen = .mac(choiceID: shown.choiceID)
+    } else if chosen == .add, shown.typed, shown.letIn, let mac = search.directory.listed.first(where: shown.visits) {
+      chosen = .mac(choiceID: mac.choiceID)
+    }
   }
 
   // Forgets the Mac's key, its routes with it, then reads the paired list again.

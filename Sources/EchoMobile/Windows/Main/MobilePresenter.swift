@@ -47,14 +47,17 @@ enum MobilePresenter {
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
     let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
     // A visit whose picture has the stage keeps its Mac chosen until it is left; with no Mac to choose, the page for
-    // adding one shows, chosen in the sidebar.
+    // adding one shows, chosen in the sidebar. It is chosen too while the choice is the Mac of a visit no look lists,
+    // as once Pair Again forgot the key its row was listed by: that visit shows there, not on the first Mac's page.
     let onStage = visit?.onStage == true ? visitRow.map(SidebarItem.mac) : nil
-    let selected = onStage ?? Chosen.row(chosen, in: macs) ?? .add
+    let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
+    let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
+    let selected = onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs)) ?? .add
     var bar: HeaderState?
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed, shows where it was asked for, also once a look
     // lists its Mac while it pairs.
-    let asked = visit.map { visit in visit.typed || !macs.contains(where: visit.visits) } == true
+    let asked = visit?.typed == true || unlisted
     if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
       let (header, shown) = page
       // The bar names the visit and leaves it.
