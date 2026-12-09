@@ -61,8 +61,9 @@ public enum MainLayout {
   /// Where the page's badge sits: 2 in from the Mac's right edge, 6 up from its bottom. On iOS, where the Mac is drawn
   /// larger in a taller frame, 10 out past that edge and 14 up.
   static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
-  /// How faded an offline Mac's page is drawn.
-  static let dimmed = 0.5
+  /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
+  /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.
+  static let dimmed = Platform.pick(mac: 0.5, mobile: 1)
   /// The empty page's mark.
   static let pageMark: CGFloat = 64
   /// Between a page's name and the pencil after it.

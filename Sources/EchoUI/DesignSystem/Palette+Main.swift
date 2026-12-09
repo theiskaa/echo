@@ -50,6 +50,9 @@ extension Palette {
   static let cardShadow = Color.black.opacity(0.13)
   /// Over the card's stage while the switch prompt asks.
   static let scrim = Color.black.opacity(0.3)
+  /// The note under the button on a Mac's page: quiet on the Mac, and on iOS as strong as the line under the name, so
+  /// where the button is off, the note that says how to turn it on reads on the page's grey ground.
+  static let pageNote = Platform.pick(mac: HierarchicalShapeStyle.tertiary, mobile: .secondary)
   /// A device drawn large on a Mac's page.
   static let device = Color(hex: 0x8E8E93)
   /// The dashed ring round "Add a Mac…"'s plus.

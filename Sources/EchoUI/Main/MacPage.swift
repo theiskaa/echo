@@ -49,7 +49,7 @@ struct MacPage<Above: View, Below: View>: View {
       if let note = page.note {
         Text(note)
           .font(Typography.small)
-          .foregroundStyle(.tertiary)
+          .foregroundStyle(Palette.pageNote)
       }
       below
     }

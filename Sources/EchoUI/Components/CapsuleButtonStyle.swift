@@ -16,10 +16,16 @@ struct CapsuleButtonStyle: ButtonStyle {
     case quietDefault
     /// Red words on nothing, with a faint wash while held: what can't be undone, such as forgetting a Mac.
     case destructive
+    /// The neutral fill with faint words: a button that is off, where it is not drawn as its own kind faded
+    /// (``whenOff``).
+    case off
 
     /// A button on a page's ground that isn't the one thing to do, beside it or alone: the control face on the Mac's
     /// card, and on iOS's grey ground a quiet wash.
     static let secondary = Platform.pick(mac: Kind.plain, mobile: .quiet)
+    /// What a button that is off is drawn as: on the Mac its own kind, faded; on iOS ``off`` at full strength, whose
+    /// words read at 3:1 on its fill.
+    static let whenOff: Kind? = Platform.pick(mac: nil, mobile: .off)
   }
 
   enum Size {
@@ -95,9 +101,9 @@ struct CapsuleButtonStyle: ButtonStyle {
         Capsule()
           .fill(fill(pressed: configuration.isPressed))
           // A pressed primary darkens its fill only, as a native prominent button does; its label stays white.
-          .brightness(configuration.isPressed && kind == .primary ? ControlLayout.pressedDarken : 0)
+          .brightness(configuration.isPressed && drawn == .primary ? ControlLayout.pressedDarken : 0)
           .overlay {
-            if kind == .plain {
+            if drawn == .plain {
               Capsule()
                 .strokeBorder(Palette.controlStroke, lineWidth: ControlLayout.hairline)
               if configuration.isPressed {
@@ -107,12 +113,12 @@ struct CapsuleButtonStyle: ButtonStyle {
             }
           }
           .shadow(
-            color: Palette.shadow.opacity(kind == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
+            color: Palette.shadow.opacity(drawn == .plain && colorScheme == .light ? ControlLayout.buttonShadow : 0),
             radius: ControlLayout.buttonShadowRadius,
             y: ControlLayout.shadowDrop
           )
       }
-      .opacity(isEnabled ? 1 : ControlLayout.disabled)
+      .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
       .contentShape(touchShape)
@@ -122,24 +128,31 @@ struct CapsuleButtonStyle: ButtonStyle {
       #endif
   }
 
+  // The kind it is drawn as: its own, or while it is off, the kind for that where there is one.
+  private var drawn: Kind {
+    isEnabled ? kind : Kind.whenOff ?? kind
+  }
+
   // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held; nothing
   // under red words until they are held.
   private func fill(pressed: Bool) -> Color {
-    switch kind {
+    switch drawn {
     case .plain: Palette.segment
     case .primary: Color.accentColor
     case .quiet: pressed ? Palette.fillPressed : Palette.fill
     case .quietDefault: pressed ? Palette.accentHeld : Palette.accentSoft
     case .destructive: pressed ? Palette.fill : Color.clear
+    case .off: Palette.fill
     }
   }
 
   private var ink: Color {
-    switch kind {
+    switch drawn {
     case .plain, .quiet: Color.primary
     case .primary: Palette.onAccent
     case .quietDefault: Palette.acting
     case .destructive: Palette.destructive
+    case .off: Color.secondary
     }
   }
 
