@@ -89,6 +89,7 @@ public struct MobileMainView<Picture: View>: View {
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
         MobileSettingsView(state: settings, send: send)
+          .presentationSizing(.form.fitted(horizontal: false, vertical: true))
       }
     }
   }

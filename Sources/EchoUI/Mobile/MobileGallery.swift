@@ -3,13 +3,16 @@
 
   /// One of the iPad's sample states by its name, drawn as the window draws it, with a stand-in for the Mac's picture.
   /// A debug build launched to show a state draws this in place of the app, so every state can be looked at on a
-  /// device with no Mac to open. Of what the person does it answers three things itself, so the ways between the list
-  /// and a page can be tried: choosing a row puts the sample's page in front, going back puts the list there, and the
-  /// system's sidebar button shows the list or puts it away. Everything else goes nowhere.
+  /// device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
+  /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column
+  /// wide. The system's sidebar button shows the list or puts it away. The gear shows Settings and Done takes it
+  /// away. Everything else goes nowhere.
   public struct MobileGallery: View {
     let name: String
     // The sample as it stands now, or nil when no sample has the name.
     @State private var state: MobileMainState?
+    // What the gear shows: the sample's own Settings, or the usual one when the sample has none.
+    private let settings: MobileSettingsState
 
     /// The names of the samples it can show.
     static var names: [String] {
@@ -21,7 +24,9 @@
     /// - Parameter name: The name of the sample to show.
     public init(name: String) {
       self.name = name
-      _state = State(initialValue: PreviewStates.mobileMains.first { $0.name == name }?.state)
+      let sample = PreviewStates.mobileMains.first { $0.name == name }?.state
+      _state = State(initialValue: sample)
+      settings = sample?.settings ?? PreviewStates.mobileSettings
     }
 
     /// The view's content.
@@ -46,6 +51,10 @@
         state?.front = .list
       case .columns(let columns):
         state?.columns = columns
+      case .openSettings:
+        state?.settings = settings
+      case .closeSettings:
+        state?.settings = nil
       default:
         break
       }

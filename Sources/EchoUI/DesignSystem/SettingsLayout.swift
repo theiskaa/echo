@@ -26,9 +26,12 @@ public enum SettingsLayout {
   /// The card's width beside the sidebar, which a page not shown is kept laid out at, so the sidebar sliding lays out
   /// only the page shown.
   static let restingCard = size.width - MainLayout.sidebarWidth - WindowChrome.cardInset
-  /// The card's one column: its widest, and its inset.
+  /// The card's one column: its widest, and its inset. On iOS the column is a sheet's, the same from every side.
   static let column: CGFloat = 620
-  static let columnInset = EdgeInsets(top: 28, leading: Spacing.xxxl, bottom: 26, trailing: Spacing.xxxl)
+  static let columnInset = Platform.pick(
+    mac: EdgeInsets(top: 28, leading: Spacing.xxxl, bottom: 26, trailing: Spacing.xxxl),
+    mobile: EdgeInsets(top: Spacing.xl, leading: Spacing.xl, bottom: Spacing.xl, trailing: Spacing.xl)
+  )
   /// Between a section's title and the line under it, and between its parts.
   static let leadGap: CGFloat = 5
   static let partGap = Spacing.l
