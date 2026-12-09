@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
-/// Its name is words, or a view that takes the row's room, such as a field to type in.
+/// Its name is words, or a view that takes the row's room, such as a field to type in. At an accessibility size the
+/// control goes under the name where the two don't fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
   let symbol: String?
   let detail: String?
@@ -16,6 +17,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   /// Whether the line under the name stays on one line (``detailInOneLine(_:)``).
   private var detailIsOneLine = false
   @Environment(\.formLook) private var look
+  @Environment(\.dynamicTypeSize) private var textSize
 
   init(
     symbol: String? = nil,
@@ -40,30 +42,48 @@ struct FormRow<Name: View, Trailing: View>: View {
       if let symbol {
         Tile(symbol: symbol, side: look.tile, iconSize: ControlLayout.formTileIcon, shape: look.tileShape)
       }
-      VStack(alignment: .leading, spacing: look.detailGap) {
-        name
-        if let detail {
-          StateLine(detail: detail, dot: dot)
-            .font(look.detail)
-            .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
-            .lineLimit(detailIsOneLine ? 1 : nil)
-            .minimumScaleFactor(detailIsOneLine ? Typography.oneLineLeastScale : 1)
-            .truncationMode(detailIsOneLine ? .middle : .tail)
-            .fixedSize(horizontal: false, vertical: true)
+      if controlMayGoUnder {
+        BesideOrUnderLayout(gap: FormLook.rowGap, spacing: Spacing.s) {
+          words
+          trailing
         }
-        if let hint {
-          Text(hint)
-            .font(look.detail)
-            .foregroundStyle(.tertiary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+      } else {
+        words
+        Spacer(minLength: Spacing.s)
+        trailing
       }
-      Spacer(minLength: Spacing.s)
-      trailing
     }
     .padding(look.rowInset)
     .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .contain)
+  }
+
+  private var words: some View {
+    VStack(alignment: .leading, spacing: look.detailGap) {
+      name
+      if let detail {
+        StateLine(detail: detail, dot: dot)
+          .font(look.detail)
+          .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
+          .lineLimit(detailIsOneLine ? 1 : nil)
+          .minimumScaleFactor(detailIsOneLine ? Typography.oneLineLeastScale : 1)
+          .truncationMode(detailIsOneLine ? .middle : .tail)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if let hint {
+        Text(hint)
+          .font(look.detail)
+          .foregroundStyle(.tertiary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  // At an accessibility size a name and a control beside it often don't both fit, and the name would break inside a
+  // word, so there the control goes under the name where the two don't fit whole on one line. At other sizes, and on
+  // the Mac, where text keeps its size, it stays beside, and a long name wraps between its words.
+  private var controlMayGoUnder: Bool {
+    ControlLayout.growsWithText && textSize.isAccessibilitySize
   }
 
   /// The row with the line under its name on one line, smaller where it doesn't fit, then shortened in its middle: an
