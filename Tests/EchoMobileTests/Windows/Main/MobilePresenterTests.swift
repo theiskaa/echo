@@ -68,7 +68,8 @@ struct MobilePresenterTests {
     serial: Int = 1,
     onStage: Bool? = nil,
     typed: Bool = false,
-    reconnectingShown: Bool = false
+    reconnectingShown: Bool = false,
+    stillWaiting: Bool = false
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -84,7 +85,7 @@ struct MobilePresenterTests {
       showsStats: false,
       connectingShown: true,
       reconnectingShown: reconnectingShown,
-      stillWaiting: false,
+      stillWaiting: stillWaiting,
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
@@ -383,6 +384,19 @@ struct MobilePresenterTests {
     #expect(first.columns == .both)
     let next = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 2), columns: broughtBack)
     #expect(next.columns == .page)
+  }
+
+  @Test("a paused picture says nothing of typing, which iOS never sends, and says what to check once it has lasted")
+  func pausedPictureSaysNothingOfTyping() throws {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let lasted = visit(.reconnecting(watching), reconnectingShown: true)
+    let overlay = try #require(state([studio], chosen: chosen, visit: lasted).picture?.chrome)
+    #expect(overlay.reconnecting != nil)
+    #expect(overlay.reconnectingDetail == nil)
+    let still = visit(.reconnecting(watching), reconnectingShown: true, stillWaiting: true)
+    let stillTrying = try #require(state([studio], chosen: chosen, visit: still).picture?.chrome)
+    #expect(stillTrying.reconnectingDetail != nil)
+    #expect(stillTrying.reconnectingDetail == still.chrome.reconnectingDetail)
   }
 
   @Test("the picture's overlay holds no note about control")

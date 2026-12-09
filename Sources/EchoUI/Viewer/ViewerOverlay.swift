@@ -42,10 +42,13 @@ public struct ViewerOverlay: View {
               .controlSize(.small)
             Text(reconnecting)
           }
+          // Where a narrow room may wrap it, centred and clear of the picture's sides, so it reads under the chip.
           if let detail = state.reconnectingDetail {
             Text(detail)
               .font(Typography.small)
               .foregroundStyle(Palette.pausedText)
+              .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
+              .padding(.horizontal, ViewerLayout.pausedLineInset)
               .contentTransition(.opacity)
           }
         }

@@ -70,7 +70,7 @@ package enum ViewerWords {
     localized: "Reconnecting…",
     comment: "Viewer: chip over a paused picture, and the wait while Echo reopens on the other Mac"
   )
-  static let reconnectingDetail = String(
+  package static let reconnectingDetail = String(
     localized: "The picture is paused. Nothing you type is sent.",
     comment: "Viewer: under Reconnecting"
   )

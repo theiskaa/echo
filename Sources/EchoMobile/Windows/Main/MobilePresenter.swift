@@ -134,10 +134,14 @@ enum MobilePresenter {
   }
 
   // The visit's picture: the shape it stands in, and what the Mac's window draws over its own. The note at its bottom
-  // is left out: every note a visit from iOS has is about control, which iOS doesn't offer.
+  // is left out, as is the line under Reconnecting that says nothing typed is sent: both are about control, which iOS
+  // doesn't offer. The line that says what to check once the wait has lasted stays.
   private static func picture(_ chrome: ViewerChromeState, shape: CGSize?) -> MobilePictureState {
     var chrome = chrome
     chrome.note = nil
+    if chrome.reconnectingDetail == ViewerWords.reconnectingDetail {
+      chrome.reconnectingDetail = nil
+    }
     return MobilePictureState(shape: shape, chrome: chrome)
   }
 
