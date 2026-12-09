@@ -42,13 +42,17 @@ jobs:
         run: swift test
       - name: release build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: swift build -c release -Xswiftc -warnings-as-errors
+        # Some warnings get past -warnings-as-errors: any in the compiler's file:line form fails the step.
+        run: |
+          swift build -c release --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/release.log"
+          ! grep -q ': warning:' "$RUNNER_TEMP/release.log"
       - name: iOS build
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
           swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-ios --sdk "$sdk" \
-            -Xswiftc -warnings-as-errors
+            --no-color-diagnostics -Xswiftc -warnings-as-errors 2>&1 | tee "$RUNNER_TEMP/ios.log"
+          ! grep -q ': warning:' "$RUNNER_TEMP/ios.log"
       - name: iPad app
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: |
