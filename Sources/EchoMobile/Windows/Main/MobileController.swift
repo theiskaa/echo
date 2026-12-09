@@ -16,9 +16,8 @@ final class MobileController {
   // and again once they go back.
   private var front = MobileFront.list
   // What the system's sidebar button, or the system as it lays the two out, last made of the list and the page while
-  // the window has room for both, and whether a picture showed then: it holds until a picture comes or goes.
-  private var columns = MobileColumns.both
-  private var columnsOverPicture = false
+  // the window has room for both.
+  private var columns = MobileColumnsChoice()
   private var settingsOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
@@ -83,7 +82,6 @@ final class MobileController {
       typed: typed,
       front: front,
       columns: columns,
-      columnsOverPicture: columnsOverPicture,
       settings: settingsOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
@@ -163,12 +161,11 @@ final class MobileController {
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with whether a
   // picture shows now. What the system only says back is not written again, so the window isn't drawn for it.
   private func keep(_ made: MobileColumns) {
-    let overPicture = state.stage == .picture
-    guard made != columns || overPicture != columnsOverPicture else {
+    let choice = MobileColumnsChoice(made: made, overPicture: state.stage == .picture)
+    guard choice != columns else {
       return
     }
-    columns = made
-    columnsOverPicture = overPicture
+    columns = choice
   }
 
   // Echo's page in the iPad's Settings, where Local Network is turned on.

@@ -429,8 +429,10 @@ final class MobileVisit {
     guard let visit else {
       return
     }
-    countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
-    let pixels = pictured.map { CGSize(width: Int($0.pixelWidth), height: Int($0.pixelHeight)) }
+    let phase = ViewerPresenter.shown(state.phase, paused: state.paused?.picture)
+    countDown(ViewerWait(phase))
+    let pixels = pictured(in: phase)
+      .map { CGSize(width: Int($0.pixelWidth), height: Int($0.pixelHeight)) }
     if pixels != shape {
       shape = pixels
     }
@@ -438,7 +440,7 @@ final class MobileVisit {
       address: visit.address,
       choiceID: visit.choiceID,
       serial: visit.serial,
-      chrome: chrome,
+      chrome: chrome(in: phase),
       letIn: state.watched != nil,
       ended: state.isEnded,
       onStage: state.onStage,
@@ -450,10 +452,10 @@ final class MobileVisit {
     }
   }
 
-  // The display whose picture the stage has or waits for: the one the Mac shows or, until a reconnect draws, the one
-  // whose picture it paused.
-  private var pictured: DisplayInfo? {
-    switch ViewerPresenter.shown(state.phase, paused: state.paused?.picture) {
+  // The display whose picture the stage has or waits for in the phase shown: the one the Mac shows or, until a
+  // reconnect draws, the one whose picture it paused.
+  private func pictured(in phase: ViewerPhase) -> DisplayInfo? {
+    switch phase {
     case .connected(let watching), .reconnecting(let watching):
       watching.display
     case .connecting, .waiting, .ended:
@@ -502,12 +504,12 @@ final class MobileVisit {
     )
   }
 
-  // What the visit shows. A name or address typed that nobody answered at, and no paired Mac is known at, may be
-  // mistyped, or Tailscale off.
-  private var chrome: ViewerChromeState {
+  // What the visit shows in the phase shown. A name or address typed that nobody answered at, and no paired Mac is
+  // known at, may be mistyped, or Tailscale off.
+  private func chrome(in phase: ViewerPhase) -> ViewerChromeState {
     var chrome = ViewerPresenter.chrome(
       macs: macs,
-      phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
+      phase: phase,
       mode: state.chosen,
       scale: state.scale,
       showsStats: state.showsStats,

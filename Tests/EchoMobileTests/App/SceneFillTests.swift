@@ -3,7 +3,6 @@ import Testing
 
 @testable import EchoMobile
 
-@MainActor
 struct SceneFillTests {
   private let screen = CGSize(width: 1373, height: 954)
 

@@ -108,15 +108,16 @@ public struct PictureRenderer: @unchecked Sendable {
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
     let inUse = InUse(picture: picture, planes: [luma, chroma])
-    commands.addCompletedHandler { _ in
-      withExtendedLifetime(inUse) {}
-    }
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
       commands.addCompletedHandler { _ in
+        withExtendedLifetime(inUse) {}
         presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
       }
     #else
+      commands.addCompletedHandler { _ in
+        withExtendedLifetime(inUse) {}
+      }
       drawable.addPresentedHandler { drawable in
         let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
         presented(UInt64(time * 1_000_000_000))

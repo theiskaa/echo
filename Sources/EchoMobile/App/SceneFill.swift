@@ -3,7 +3,7 @@ import CoreGraphics
 /// Whether a window fills its screen: it does when it is as large as the screen. That holds in full screen, on any
 /// device and however it is turned, and for no window that stands among others or beside another app. Pure, so the
 /// rule is tested without a scene.
-enum SceneFill {
+nonisolated enum SceneFill {
   /// Whether a window fills its screen.
   ///
   /// - Parameters:

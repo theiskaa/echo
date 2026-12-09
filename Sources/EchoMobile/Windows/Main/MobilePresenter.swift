@@ -32,7 +32,6 @@ enum MobilePresenter {
   ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
   ///   - columns: What the system's sidebar button, or the system laying the two out, last made of the list and the
   ///     page while the window has room for both.
-  ///   - columnsOverPicture: Whether a picture showed when it did.
   ///   - settings: Settings, while open.
   /// - Returns: What the window draws.
   static func state(
@@ -49,8 +48,7 @@ enum MobilePresenter {
     name: String?,
     typed: String,
     front: MobileFront,
-    columns: MobileColumns,
-    columnsOverPicture: Bool,
+    columns: MobileColumnsChoice,
     settings: MobileSettingsState?
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -110,20 +108,9 @@ enum MobilePresenter {
       bar: bar,
       picture: visit.map { picture($0.chrome, shape: shape) },
       front: front,
-      columns: Self.columns(columns, overPicture: columnsOverPicture, showsPicture: stage == .picture),
+      columns: columns.columns(showsPicture: stage == .picture),
       settings: settings
     )
-  }
-
-  // Whether the list of Macs shows while the window has room for it and the page. A picture has the whole window, so
-  // the list is away while one shows and beside the page while none does. What the system's sidebar button last made
-  // of them holds until a picture comes or goes: the list brought back over a picture stays while that picture shows,
-  // and the list put away beside a page stays away while no picture shows.
-  private static func columns(_ made: MobileColumns, overPicture: Bool, showsPicture: Bool) -> MobileColumns {
-    if overPicture == showsPicture {
-      return made
-    }
-    return showsPicture ? .page : .both
   }
 
   // The field for this iPad's name, under what it is for.
