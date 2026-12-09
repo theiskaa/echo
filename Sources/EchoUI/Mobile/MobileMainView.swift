@@ -14,6 +14,9 @@ public struct MobileMainView<Picture: View>: View {
   @Environment(\.windowFillsScreen) private var fillsScreen
   // The page's width, as the bar's words are measured once for each identity they have.
   @State private var pageWidth: CGFloat = 0
+  // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
+  // and without the keyboard's room.
+  @State private var windowInsets = EdgeInsets()
 
   /// Creates the window's content.
   ///
@@ -44,11 +47,12 @@ public struct MobileMainView<Picture: View>: View {
     } detail: {
       ZStack {
         // The picture's room reaches the window's sides and bottom whatever stands over them there, so nothing that
-        // shows over the picture moves it.
+        // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home
+        // indicator, which the window's own safe area holds.
         PictureCard(state: state.picture) {
           picture
         }
-        .padding([.horizontal, .bottom], WindowChrome.cardInset)
+        .padding(cardInsets)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         .opacity(showsPicture ? 1 : 0)
         .accessibilityHidden(!showsPicture)
@@ -84,6 +88,15 @@ public struct MobileMainView<Picture: View>: View {
           }
         }
       }
+    }
+    .background {
+      Color.clear
+        .ignoresSafeArea(.keyboard)
+        .onGeometryChange(for: EdgeInsets.self) { proxy in
+          proxy.safeAreaInsets
+        } action: { insets in
+          windowInsets = insets
+        }
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays.
     .persistentSystemOverlays(state.visitInSight(oneColumn: oneColumn) ? .hidden : .automatic)
@@ -144,6 +157,16 @@ public struct MobileMainView<Picture: View>: View {
           .padding(.top, Spacing.s)
         }
       }
+    )
+  }
+
+  // The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more.
+  private var cardInsets: EdgeInsets {
+    EdgeInsets(
+      top: 0,
+      leading: max(WindowChrome.cardInset, windowInsets.leading),
+      bottom: max(WindowChrome.cardInset, windowInsets.bottom),
+      trailing: max(WindowChrome.cardInset, windowInsets.trailing)
     )
   }
 
