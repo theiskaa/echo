@@ -53,6 +53,9 @@ enum Palette {
   static let destructive = Color.red
   /// A status at rest.
   static let resting = Color(platform: .tertiaryLabelColor)
+  /// A tile's symbol: the system's label colour as a colour of its own. A symbol in SwiftUI's primary goes blank in an
+  /// iPad's sheet the moment the sheet starts to leave, while its words stay.
+  static let label = Color(platform: .labelColor)
   /// A window's own background, as Setup's.
   static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.

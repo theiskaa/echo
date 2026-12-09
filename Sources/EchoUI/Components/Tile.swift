@@ -12,7 +12,7 @@ struct Tile: View {
   var iconSize = ControlLayout.tileIcon
   var shape = Shape.circle
   var background = Palette.fill
-  var foreground = Color.primary
+  var foreground = Palette.label
 
   var body: some View {
     Image(systemName: symbol)

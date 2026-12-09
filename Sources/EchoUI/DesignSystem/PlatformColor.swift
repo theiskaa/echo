@@ -7,6 +7,7 @@ import SwiftUI
 
   extension UIColor {
     static var controlAccentColor: UIColor { .tintColor }
+    static var labelColor: UIColor { .label }
     static var tertiaryLabelColor: UIColor { .tertiaryLabel }
     static var windowBackgroundColor: UIColor { .systemGroupedBackground }
   }
