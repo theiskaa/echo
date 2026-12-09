@@ -1,6 +1,7 @@
 import EchoWire
 import Foundation
 import Network
+import Synchronization
 
 /// The viewer's side: reaches a Mac, proves who both are, and opens the three lanes.
 public enum LinkDialer {
@@ -15,7 +16,7 @@ public enum LinkDialer {
   ///   - identity: This Mac's certificate.
   ///   - expecting: The key it was paired with, or nil to accept any key while pairing.
   ///   - limit: How long to try, ``limit`` unless said. From four seconds, a connection that hasn't opened by half of
-  ///     it is tried once more, afresh.
+  ///     it is tried once more, afresh, unless Tailscale was found off here.
   /// - Returns: The link.
   /// - Throws: ``LinkError/otherKey(_:)`` when it answers with another key than `expecting`;
   ///   ``LinkError/unreachable(_:)`` when it doesn't answer in time, or ``LinkError/tailscaleOff(_:)`` when that was at
@@ -71,7 +72,7 @@ public enum LinkDialer {
     let first = limit / 2
     do {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: first)
-    } catch .unreachable, .tailscaleOff {
+    } catch .unreachable {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit - first)
     }
   }
@@ -84,7 +85,6 @@ public enum LinkDialer {
   // Tailscale: a handshake whose first packets came 600 ms late, as the shared Mac's Wi-Fi woke, was split by the
   // shared Mac across seven half-open connections from the one port, so none finished and the dial ran out at 5 s; a
   // new dial a few seconds later finished in 50 ms. A working handshake takes a round trip or two, well within half.
-  // Tailscale found off is tried again too, as it may be coming on.
   private static let retriedFrom = Duration.seconds(4)
 
   private static func attempt(
@@ -114,12 +114,20 @@ public enum LinkDialer {
     // A real dial waits on the real clock: it is reached over the network, never in a unit test.
     let pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     let started = ContinuousClock.now
+    // The path as the time runs out, kept before the deadline cancels the connection, whose path then shows no
+    // interface whatever it had. To a tailnet address it read `other` with Tailscale on (macOS 27) and `wifi` with it
+    // off (an iPad Air). A connection's first 10 ms show no interface either (macOS 27), so it is never read sooner.
+    let late = Mutex<NWPath?>(nil)
+    let runningOut: @Sendable (Duration) async throws -> Void = {
+      try await pause($0)
+      late.withLock { $0 = connection.currentPath }
+    }
     defer {
       refuse.finish()
-      log(connection, after: .now - started)
+      log(connection, late: late.withLock { $0 }, after: .now - started)
     }
     do {
-      return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: pause) {
+      return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: runningOut) {
         () async throws(LinkError) -> Link in
         let control = LaneStream<ControlMessage>(stream: try await open(.control, on: connection))
         let input = LaneStream<InputMessage>(stream: try await open(.input, on: connection))
@@ -150,11 +158,7 @@ public enum LinkDialer {
         )
       }
     } catch .unreachable {
-      // Judged only once the time has run out. A connection just made shows a path with no interface until Network
-      // has worked it out (10 ms on macOS 27), as one to a tailnet address still does after 2 s with Tailscale off (an
-      // iPad Air), and the one path update it gives lists the tunnel and Wi-Fi alike whatever the address (macOS 27),
-      // so nothing tells sooner.
-      guard case .hostPort(let host, _) = endpoint, let path = connection.currentPath,
+      guard case .hostPort(let host, _) = endpoint, let path = late.withLock({ $0 }),
         findsTailscaleOff(at: host, over: path.availableInterfaces.map(\.type))
       else {
         throw .unreachable(name)
@@ -163,11 +167,12 @@ public enum LinkDialer {
     }
   }
 
-  // How a dial ended, how long it took, and the way its path went, as Network saw it then: what tells a handshake's
-  // time on each network, and whether a path to a tailnet address shows Tailscale's tunnel. Never the address.
-  private static func log(_ connection: NetworkConnection<QUIC>, after time: Duration) {
+  // How a dial ended, how long it took, and the way its path went, as Network saw it when the time ran out or, once
+  // connected, now: what tells a handshake's time on each network, and whether a path to a tailnet address shows
+  // Tailscale's tunnel. A dial that ended any other way was cancelled, so its path is unknown. Never the address.
+  private static func log(_ connection: NetworkConnection<QUIC>, late: NWPath?, after time: Duration) {
     let state = String(describing: connection.state)
-    let path = connection.currentPath
+    let path = late ?? (connection.state == .ready ? connection.currentPath : nil)
     let status = path.map { String(describing: $0.status) } ?? "unknown"
     let interfaces = path.map { String(describing: $0.availableInterfaces.map(\.type)) } ?? "unknown"
     let reason = path.map { String(describing: $0.unsatisfiedReason) } ?? "unknown"
@@ -203,23 +208,23 @@ public enum LinkDialer {
     expecting.map { $0 == key } ?? true
   }
 
-  /// Whether a dial that nobody answered found Tailscale off here. An address in Tailscale's own ranges, 100.64.0.0/10
-  /// and fd7a:115c:a1e0::/48, is reached only through its tunnel, which Network shows as an interface of type `other`,
-  /// so a path there with none says it is off. A name is never judged, as its path is read before it resolves, nor is
-  /// any other address.
+  /// Whether a dial that nobody answered found Tailscale off here. An address in Tailscale's own ranges is reached only
+  /// through its tunnel, which Network shows as an interface of type `other`, so a path there with none says it is off.
+  /// A name is never judged, as its path is read before it resolves, nor is any other address. 100.64.0.0/10 is also
+  /// carriers' own space, so only an address Echo dials can be judged this way.
   ///
   /// - Parameters:
   ///   - host: Where the dial went.
-  ///   - interfaces: The types of the interfaces its path showed as it ended.
+  ///   - interfaces: The types of the interfaces its path showed as its time ran out.
   /// - Returns: Whether Tailscale is off on this device.
   static func findsTailscaleOff(at host: NWEndpoint.Host, over interfaces: [NWInterface.InterfaceType]) -> Bool {
-    let onTailnet =
+    let route: TailnetRoute? =
       switch host {
-      case .ipv4(let address): address.rawValue.starts(with: [100...100, 64...127]) { $1.contains($0) }
-      case .ipv6(let address): address.rawValue.starts(with: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0])
-      default: false
+      case .ipv4(let address): TailnetRoute(.ipv4, bytes: Array(address.rawValue))
+      case .ipv6(let address): TailnetRoute(.ipv6, bytes: Array(address.rawValue))
+      default: nil
       }
-    return onTailnet && !interfaces.contains(.other)
+    return route != nil && !interfaces.contains(.other)
   }
 
   private static func open(

@@ -27,14 +27,14 @@ public enum ViewerEnding: Equatable, Sendable {
   /// - Parameter error: Why the link ended.
   public init(_ error: LinkError) {
     switch error {
+    case .tailscaleOff:
+      self = .tailscaleOff
     case .declined, .refused:
       self = .notApproved
     case .forgotten:
       self = .lostPairing
     case .otherKey:
       self = .otherKey
-    case .tailscaleOff:
-      self = .tailscaleOff
     case .otherVersion(let newer):
       self = .otherVersion(newer: newer)
     default:

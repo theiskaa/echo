@@ -12,7 +12,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case cantListen
   /// The other Mac didn't answer in time.
   case unreachable(String)
-  /// The other Mac didn't answer at its tailnet address, and nothing led there: Tailscale is off on this device.
+  /// The other Mac didn't answer at its tailnet address, and the path there showed no tunnel: Tailscale is off on this
+  /// device.
   case tailscaleOff(String)
   /// The Mac at that address answered with another key than the one it was paired with: a clean install there, or
   /// another Mac.

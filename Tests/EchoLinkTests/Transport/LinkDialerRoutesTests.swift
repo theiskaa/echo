@@ -109,10 +109,9 @@ struct LinkDialerRoutesTests {
   @Test("Tailscale off ends the race only when nothing connects and no address has another key")
   func tailscaleOff() async throws {
     let clock = ManualClock()
-    let off: Dial = { address, _ async throws(LinkError) in
+    let fails = race(on: clock) { address, _ async throws(LinkError) in
       throw address == "work.local" ? LinkError.unreachable("work") : LinkError.tailscaleOff("work")
     }
-    let fails = race(on: clock, dial: off)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: .milliseconds(250))
     let failed = await fails.value
@@ -134,8 +133,8 @@ struct LinkDialerRoutesTests {
     }
     await eventually { clock.sleeping == 2 }
     clock.advance(by: .milliseconds(250))
-    let refused = await otherKey.value
-    #expect(throws: LinkError.otherKey("work")) { try refused.get() }
+    let keyed = await otherKey.value
+    #expect(throws: LinkError.otherKey("work")) { try keyed.get() }
   }
 
   @Test("once an address answers with another key, the others are given a second more, not the whole limit")
