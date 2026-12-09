@@ -111,7 +111,7 @@ enum MobilePresenter {
       picture: visit.map { picture($0.chrome, shape: shape) },
       isOnStage: isOnStage,
       front: front,
-      columns: columns.columns(onStage: isOnStage),
+      columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
       settings: settings
     )
   }

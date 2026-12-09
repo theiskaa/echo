@@ -39,7 +39,8 @@ struct MobilePresenterTests {
     foundNearby: Bool? = nil,
     name: String? = nil,
     visit: VisitShown? = nil,
-    shape: CGSize? = nil
+    shape: CGSize? = nil,
+    columns: MobileColumnsChoice = MobileColumnsChoice()
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -55,7 +56,7 @@ struct MobilePresenterTests {
       name: name,
       typed: "",
       front: .list,
-      columns: MobileColumnsChoice(),
+      columns: columns,
       settings: nil
     )
   }
@@ -64,6 +65,7 @@ struct MobilePresenterTests {
   // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
   private func visit(
     _ phase: ViewerPhase,
+    serial: Int = 1,
     onStage: Bool? = nil,
     typed: Bool = false,
     reconnectingShown: Bool = false
@@ -92,7 +94,7 @@ struct MobilePresenterTests {
     return VisitShown(
       address: "studio",
       choiceID: studio.choiceID,
-      serial: 1,
+      serial: serial,
       chrome: chrome,
       letIn: letIn,
       ended: ended,
@@ -371,6 +373,16 @@ struct MobilePresenterTests {
       #expect(shown.columns == .page)
       #expect(shown.isOnStage)
     }
+  }
+
+  @Test("the list brought back over one visit's picture is away again for the next visit's picture")
+  func listBroughtBackGoesWithItsVisit() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let broughtBack = MobileColumnsChoice(made: .both, onStage: 1)
+    let first = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 1), columns: broughtBack)
+    #expect(first.columns == .both)
+    let next = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 2), columns: broughtBack)
+    #expect(next.columns == .page)
   }
 
   @Test("the picture's overlay holds no note about control")

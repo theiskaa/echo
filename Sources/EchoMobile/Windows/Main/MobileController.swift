@@ -126,6 +126,9 @@ final class MobileController {
     case .main(.open(let id)):
       open(id)
     case .main(.viewer(let event)):
+      if event == .again, visit?.shown?.ended == true {
+        columns.visitStartsAgain()
+      }
       // No look starts by itself during a visit, so the Macs still read as they did before it.
       let wasShown = visit?.shown != nil
       visit?.send(event)
@@ -158,11 +161,11 @@ final class MobileController {
     }
   }
 
-  // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with whether a
-  // visit's picture has the window now. What the system only says back is not written again, so the window isn't
-  // drawn for it.
+  // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose
+  // picture has the window now. What the system only says back is not written again, so the window isn't drawn for
+  // it.
   private func keep(_ made: MobileColumns) {
-    let choice = MobileColumnsChoice(made: made, onStage: state.isOnStage)
+    let choice = MobileColumnsChoice(made: made, onStage: MobileColumnsChoice.onStage(visit?.shown))
     guard choice != columns else {
       return
     }

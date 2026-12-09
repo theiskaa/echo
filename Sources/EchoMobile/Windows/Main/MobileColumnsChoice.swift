@@ -1,24 +1,45 @@
+import EchoFront
 import EchoUI
 
 /// What the system's sidebar button, or the system laying the two out, last made of the list of Macs and the page
-/// while the window has room for both, with whether a visit's picture had the window then. A visit's picture has the
-/// whole window, so the list is away while it does and beside the page while none does; what was made holds until a
-/// picture takes the window or leaves it: the list brought back over a visit stays while that visit has the window,
-/// and the list put away beside a page stays away while no visit has it.
+/// while the window has room for both, with the visit whose picture had the window then. A visit's picture has the
+/// whole window, so the list is away while one has it and beside the page while none does. What was made holds while
+/// the same visit has the window, or while none has it if none had it then: the list brought back over a visit goes
+/// as a picture takes the window afresh, as the Mac's sidebar over its card does, and the list put away beside a page
+/// stays away while no visit has the window.
 nonisolated struct MobileColumnsChoice: Equatable {
   /// What was made of the two.
   var made = MobileColumns.both
-  /// Whether a visit's picture had the window when it was made.
-  var onStage = false
+  /// The serial of the visit whose picture had the window when it was made; nil when none had it.
+  var onStage: Int?
+
+  /// The serial of a visit while its picture has the window.
+  ///
+  /// - Parameter visit: The visit as it shows, if one does.
+  /// - Returns: Its serial while its picture has the window; nil otherwise.
+  static func onStage(_ visit: VisitShown?) -> Int? {
+    guard let visit, visit.onStage else {
+      return nil
+    }
+    return visit.serial
+  }
 
   /// What shows of the two.
   ///
-  /// - Parameter onStage: Whether a visit's picture has the window now.
+  /// - Parameter onStage: The serial of the visit whose picture has the window now; nil when none has it.
   /// - Returns: The list and the page, or the page alone.
-  func columns(onStage: Bool) -> MobileColumns {
+  func columns(onStage: Int?) -> MobileColumns {
     if self.onStage == onStage {
       return made
     }
-    return onStage ? .page : .both
+    return onStage == nil ? .both : .page
+  }
+
+  /// The visit starts again, as Try Again starts it, under the same serial: what was made over its picture goes, so
+  /// its next picture takes the window as a new visit's does.
+  mutating func visitStartsAgain() {
+    if onStage != nil {
+      self = MobileColumnsChoice()
+    }
   }
 }
