@@ -106,7 +106,14 @@ package enum ViewerPresenter {
       )
       // Silent: paused as while reconnecting, as a standby link may take over at any moment.
       if watching.silent {
-        pause(&state, name: name, chosen: mode, reconnectingShown: reconnectingShown, stillWaiting: stillWaiting)
+        pause(
+          &state,
+          name: name,
+          here: macs.here,
+          chosen: mode,
+          reconnectingShown: reconnectingShown,
+          stillWaiting: stillWaiting
+        )
       }
     case .reconnecting(let watching) where ReconnectRule.reopens(watching):
       // It was showing why there was no picture, so there is none to pause: the window says what is happening.
@@ -131,7 +138,14 @@ package enum ViewerPresenter {
         connectingShown: connectingShown,
         stillWaiting: false
       )
-      pause(&state, name: name, chosen: mode, reconnectingShown: reconnectingShown, stillWaiting: stillWaiting)
+      pause(
+        &state,
+        name: name,
+        here: macs.here,
+        chosen: mode,
+        reconnectingShown: reconnectingShown,
+        stillWaiting: stillWaiting
+      )
     case .ended(let ending):
       // The message has its own Close, which Esc presses.
       state.trailing = nil
@@ -159,9 +173,11 @@ package enum ViewerPresenter {
 
   // A picture that isn't live: dimmed, Reconnecting in the header, and nothing typed is sent, control coming back with
   // the next picture if it was on; the chip says so over it once the pause has lasted, so a short one shows little.
+  // Only a Mac says that nothing typed is sent: an iPad sends none.
   private static func pause(
     _ state: inout ViewerChromeState,
     name: String,
+    here: Here,
     chosen: ViewerMode,
     reconnectingShown: Bool,
     stillWaiting: Bool
@@ -177,7 +193,11 @@ package enum ViewerPresenter {
       return
     }
     state.reconnecting = ViewerWords.reconnecting
-    state.reconnectingDetail = stillWaiting ? ViewerWords.stillTrying(name) : ViewerWords.reconnectingDetail
+    if stillWaiting {
+      state.reconnectingDetail = ViewerWords.stillTrying(name)
+    } else if here == .mac {
+      state.reconnectingDetail = ViewerWords.reconnectingDetail
+    }
   }
 
   /// The full-screen button as the window stands: into full screen, or out of it. The window knows whether it is, so it

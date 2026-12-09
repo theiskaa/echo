@@ -498,6 +498,15 @@ struct ViewerPresenterTests {
     #expect(chrome(.connected(silent), still: true).reconnectingDetail == ViewerWords.stillTrying("work"))
   }
 
+  @Test("an iPad's paused picture leaves out the line about typing, and says what to check once it has lasted")
+  func pausedOnAnIPad() {
+    let paused = chrome(.reconnecting(watching()), here: .iPad)
+    #expect(paused.reconnecting == ViewerWords.reconnecting)
+    #expect(paused.reconnectingDetail == nil)
+    let still = chrome(.reconnecting(watching()), still: true, here: .iPad)
+    #expect(still.reconnectingDetail == ViewerWords.stillTrying("work"))
+  }
+
   @Test("the stats card has the delay, frames, picture, data, round trip, each stage, quality and late frames")
   func stats() {
     var watched = watching()
