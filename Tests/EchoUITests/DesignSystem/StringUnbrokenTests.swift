@@ -16,4 +16,11 @@ struct StringUnbrokenTests {
   func inSentenceOnMac() {
     #expect("MacBook Pro".inSentence == "MacBook Pro")
   }
+
+  @Test("an address may break after each of its dots and nowhere else, and keeps its letters")
+  func breakingAtDots() {
+    let address = "studio.example.ts.net".breakingAtDots
+    #expect(address.split(separator: "\u{200B}") == ["studio.", "example.", "ts.", "net"])
+    #expect(address.replacingOccurrences(of: "\u{200B}", with: "") == "studio.example.ts.net")
+  }
 }

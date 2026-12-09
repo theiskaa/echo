@@ -30,7 +30,7 @@
       openSettings: "Open Settings",
       noNew: nil,
       tailscale: "Over Tailscale",
-      typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
+      typedHint: "Type its Tailscale name, such as \("studio.example.ts.net".breakingAtDots), or its address.",
       typedPlaceholder: "Name or address",
       typed: "",
       canPairTyped: false,

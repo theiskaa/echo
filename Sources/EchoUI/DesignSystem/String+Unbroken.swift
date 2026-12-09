@@ -10,4 +10,11 @@ extension String {
   package var inSentence: String {
     Platform.pick(mac: self, mobile: unbroken)
   }
+
+  /// An address that, where a line can't hold it, breaks after one of its dots and never inside a part, so
+  /// "studio.example.ts.net" goes on as "studio.example." and "ts.net" rather than cut through "ts". It looks and reads
+  /// as before.
+  package var breakingAtDots: String {
+    replacingOccurrences(of: ".", with: ".\u{200B}")
+  }
 }
