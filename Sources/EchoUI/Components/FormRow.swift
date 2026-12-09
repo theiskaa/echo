@@ -48,7 +48,7 @@ struct FormRow<Name: View, Trailing: View>: View {
             .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
             .lineLimit(detailIsOneLine ? 1 : nil)
             .minimumScaleFactor(detailIsOneLine ? Typography.oneLineLeastScale : 1)
-            .truncationMode(.middle)
+            .truncationMode(detailIsOneLine ? .middle : .tail)
             .fixedSize(horizontal: false, vertical: true)
         }
         if let hint {
