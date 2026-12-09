@@ -36,6 +36,36 @@ struct ViewportReportTests {
     #expect(report.next(large) == large)
   }
 
+  @Test("a size reported while in the background sends no viewport")
+  func background() {
+    var report = ViewportReport()
+    _ = report.next(small)
+    report.hold(.background)
+    #expect(report.next(Viewport(display: 1, width: 1000, height: 1600)) == nil)
+    #expect(report.next(large) == nil)
+  }
+
+  @Test("back in the foreground at the same size sends none")
+  func backAtSameSize() {
+    var report = ViewportReport()
+    _ = report.next(small)
+    report.hold(.background)
+    _ = report.next(large)
+    report.release(.background)
+    #expect(report.next(small) == nil)
+  }
+
+  @Test("back in the foreground at a new size sends one")
+  func backAtNewSize() {
+    var report = ViewportReport()
+    _ = report.next(small)
+    report.hold(.background)
+    _ = report.next(large)
+    report.release(.background)
+    #expect(report.next(large) == large)
+    #expect(report.next(large) == nil)
+  }
+
   @Test("the picture asked for while held is asked for once let go, even at the same size")
   func askedWhileHeld() {
     var report = ViewportReport()

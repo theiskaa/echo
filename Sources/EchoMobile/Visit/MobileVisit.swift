@@ -184,7 +184,11 @@ final class MobileVisit {
   ///
   /// - Parameter foreground: Whether it is in the foreground.
   func enter(foreground: Bool) {
-    tell(viewport.enter(foreground: foreground))
+    if foreground {
+      tell(viewport.release(.background))
+    } else {
+      viewport.hold(.background)
+    }
   }
 
   /// Asks the person whether the codes match, for the visit shown; a visit left behind, such as one just switched

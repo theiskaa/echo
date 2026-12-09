@@ -28,9 +28,7 @@
     override func layoutSubviews() {
       super.layoutSubviews()
       let scale = window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
-      let width = bounds.width * scale
-      let height = bounds.height * scale
-      let pixels = CGSize(width: width.rounded(), height: height.rounded())
+      let pixels = StagePixels.of(bounds.size, nativeScale: scale)
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
       CATransaction.begin()
       CATransaction.setDisableActions(true)

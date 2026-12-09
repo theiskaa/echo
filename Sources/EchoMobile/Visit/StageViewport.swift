@@ -2,13 +2,12 @@ import CoreGraphics
 import EchoFront
 import EchoWire
 
-/// What the stage tells the Mac of its size: its pixels on the display shown, once per size, and nothing while the
-/// scene is away from the foreground.
+/// What the stage tells the Mac of its size: its pixels on the display shown, once per size, and nothing while held,
+/// as while the scene is away from the foreground or the window is being resized.
 struct StageViewport {
   private var report = ViewportReport()
   private var pixels = CGSize.zero
   private var display: UInt32?
-  private var foreground = true
 
   /// A visit begins, or begins again: it knows no display yet, and tells its size afresh.
   mutating func newVisit() {
@@ -47,17 +46,24 @@ struct StageViewport {
     return next()
   }
 
-  /// The scene came to the foreground or left it.
+  /// Holds what is told, for `reason`, until it is let go.
   ///
-  /// - Parameter foreground: Whether it is in the foreground.
-  /// - Returns: The viewport to tell, if any.
-  mutating func enter(foreground: Bool) -> Viewport? {
-    self.foreground = foreground
+  /// - Parameter reason: Why it waits.
+  mutating func hold(_ reason: ViewportHold) {
+    report.hold(reason)
+  }
+
+  /// Lets go of `reason`.
+  ///
+  /// - Parameter reason: Why it waited.
+  /// - Returns: The viewport to tell once nothing holds it, if it changed or the picture was asked for meanwhile.
+  mutating func release(_ reason: ViewportHold) -> Viewport? {
+    report.release(reason)
     return next()
   }
 
   private mutating func next() -> Viewport? {
-    guard foreground, let display else {
+    guard let display else {
       return nil
     }
     return report.next(Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height)))
