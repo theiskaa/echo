@@ -16,7 +16,7 @@ public enum LinkDialer {
   ///   - identity: This Mac's certificate.
   ///   - expecting: The key it was paired with, or nil to accept any key while pairing.
   ///   - limit: How long to try, ``limit`` unless said. From four seconds, a connection that hasn't opened by half of
-  ///     it is tried once more, afresh, unless Tailscale was found off here.
+  ///     it is tried once more, afresh.
   /// - Returns: The link.
   /// - Throws: ``LinkError/otherKey(_:)`` when it answers with another key than `expecting`;
   ///   ``LinkError/unreachable(_:)`` when it doesn't answer in time, or ``LinkError/tailscaleOff(_:)`` when that was at
@@ -72,7 +72,7 @@ public enum LinkDialer {
     let first = limit / 2
     do {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: first)
-    } catch .unreachable {
+    } catch .unreachable, .tailscaleOff {
       return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit - first)
     }
   }
@@ -85,6 +85,8 @@ public enum LinkDialer {
   // Tailscale: a handshake whose first packets came 600 ms late, as the shared Mac's Wi-Fi woke, was split by the
   // shared Mac across seven half-open connections from the one port, so none finished and the dial ran out at 5 s; a
   // new dial a few seconds later finished in 50 ms. A working handshake takes a round trip or two, well within half.
+  // Tailscale found off is tried again too, as it may still be coming up; in a race the address asked for takes its
+  // whole limit to give up anyway, so the second try costs nothing there.
   private static let retriedFrom = Duration.seconds(4)
 
   private static func attempt(
@@ -169,7 +171,8 @@ public enum LinkDialer {
 
   // How a dial ended, how long it took, and the way its path went, as Network saw it when the time ran out or, once
   // connected, now: what tells a handshake's time on each network, and whether a path to a tailnet address shows
-  // Tailscale's tunnel. A dial that ended any other way was cancelled, so its path is unknown. Never the address.
+  // Tailscale's tunnel. A dial that ended any other way was cancelled or failed, so its path is unknown. Never the
+  // address.
   private static func log(_ connection: NetworkConnection<QUIC>, late: NWPath?, after time: Duration) {
     let state = String(describing: connection.state)
     let path = late ?? (connection.state == .ready ? connection.currentPath : nil)
@@ -211,20 +214,20 @@ public enum LinkDialer {
   /// Whether a dial that nobody answered found Tailscale off here. An address in Tailscale's own ranges is reached only
   /// through its tunnel, which Network shows as an interface of type `other`, so a path there with none says it is off.
   /// A name is never judged, as its path is read before it resolves, nor is any other address. 100.64.0.0/10 is also
-  /// carriers' own space, so only an address Echo dials can be judged this way.
+  /// carriers' own space, so a Mac that doesn't answer at a carrier's address there reads as Tailscale off too.
   ///
   /// - Parameters:
   ///   - host: Where the dial went.
   ///   - interfaces: The types of the interfaces its path showed as its time ran out.
   /// - Returns: Whether Tailscale is off on this device.
   static func findsTailscaleOff(at host: NWEndpoint.Host, over interfaces: [NWInterface.InterfaceType]) -> Bool {
-    let route: TailnetRoute? =
+    let onTailnet =
       switch host {
-      case .ipv4(let address): TailnetRoute(.ipv4, bytes: Array(address.rawValue))
-      case .ipv6(let address): TailnetRoute(.ipv6, bytes: Array(address.rawValue))
-      default: nil
+      case .ipv4(let address): TailnetRoute(.ipv4, bytes: Array(address.rawValue)) != nil
+      case .ipv6(let address): TailnetRoute(.ipv6, bytes: Array(address.rawValue)) != nil
+      default: false
       }
-    return route != nil && !interfaces.contains(.other)
+    return onTailnet && !interfaces.contains(.other)
   }
 
   private static func open(
