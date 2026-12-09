@@ -246,19 +246,33 @@ struct MobilePresenterTests {
     (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
     var paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: away.choiceID)
-    guard case .mac(let page, _, let addByName) = state([away], paired: [paired], chosen: chosen).stage else {
+    guard case .mac(let page, _, let note) = state([away], paired: [paired], chosen: chosen).stage else {
       Issue.record("the Mac's page didn't show")
       return
     }
-    #expect(page.note == MobileWords.noRouteAway("Studio"))
-    #expect(addByName == MobileWords.addByName)
+    #expect(note == AwayNoteState(text: MobileWords.noRouteAway("Studio"), addByName: MobileWords.addByName))
+    #expect(page.note == nil)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
-    guard case .mac(let routed, _, let routedAddByName) = state([away], paired: [paired], chosen: chosen).stage else {
+    guard case .mac(let routed, _, let routedNote) = state([away], paired: [paired], chosen: chosen).stage else {
       Issue.record("the Mac's page didn't show")
       return
     }
+    #expect(routedNote == nil)
     #expect(routed.note == MacWords.notOpened(.iPad))
-    #expect(routedAddByName == nil)
+  }
+
+  @Test("a Mac that can be reached has no away note")
+  func reachedMacHasNoAwayNote() {
+    var known = studio
+    known.pairedKey = studioKey
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let chosen = Chosen.mac(choiceID: known.choiceID)
+    guard case .mac(let page, _, let note) = state([known], paired: [paired], chosen: chosen).stage else {
+      Issue.record("the Mac's page didn't show")
+      return
+    }
+    #expect(note == nil)
+    #expect(page.note == MacWords.notOpened(.iPad))
   }
 
   @Test("while connecting, Cancel is in the bar and not on the page")

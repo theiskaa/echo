@@ -51,15 +51,16 @@ public enum MainLayout {
   public static let screenRadius: CGFloat = Platform.pick(mac: 6, mobile: 10)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
-  static let pageLift: CGFloat = 80
+  static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)
   static let pageGap = Spacing.m
   /// A Mac drawn on its page, and the badge on its corner.
-  static let pageDevice = CGSize(width: 150, height: 112)
-  static let pageBadge: CGFloat = 28
-  static let pageBadgeIcon: CGFloat = 14
+  static let pageDevice = Platform.pick(mac: CGSize(width: 150, height: 112), mobile: CGSize(width: 168, height: 132))
+  static let pageBadge: CGFloat = Platform.pick(mac: 28, mobile: 34)
+  static let pageBadgeIcon: CGFloat = Platform.pick(mac: 14, mobile: 18)
   static let pageBadgeRing: CGFloat = 4
-  /// Where the page's badge sits: 2 in from the Mac's right edge, 6 up from its bottom.
-  static let pageBadgeOffset = CGSize(width: -2, height: -6)
+  /// Where the page's badge sits: 2 in from the Mac's right edge, 6 up from its bottom. On iOS, where the Mac is drawn
+  /// larger in a taller frame, 10 out past that edge and 14 up.
+  static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
   /// How faded an offline Mac's page is drawn.
   static let dimmed = 0.5
   /// The empty page's mark.
@@ -67,8 +68,8 @@ public enum MainLayout {
   /// Between a page's name and the pencil after it.
   static let pencilGap = Spacing.xs
   /// Above the page's name, and above its button.
-  static let pageTitleGap = Spacing.s
-  static let openGap: CGFloat = 10
+  static let pageTitleGap = Platform.pick(mac: Spacing.s, mobile: 10)
+  static let openGap: CGFloat = Platform.pick(mac: 10, mobile: 16)
   /// The connecting mark's rings, the mark in them, and their line.
   static let rings: CGFloat = Platform.pick(mac: 84, mobile: 96)
   static let ringMark: CGFloat = 52

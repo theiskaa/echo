@@ -85,7 +85,7 @@
       lookingTitle: "Looking for your Macs…",
       add: "Add a Mac…",
       settingsTitle: "Settings",
-      stage: .mac(mobilePage, naming: nil, addByName: nil),
+      stage: .mac(mobilePage, naming: nil, away: nil),
       bar: nil,
       picture: nil,
       front: .page,
@@ -119,19 +119,24 @@
       var state = mobileHome
       var page = mobilePage
       page.note = "Opening it asks isswork to allow this iPad."
-      state.stage = .mac(page, naming: nameFieldTyped, addByName: nil)
+      state.stage = .mac(page, naming: nameFieldTyped, away: nil)
       return state
     }
+
+    static let awayNote = AwayNoteState(
+      text: """
+        Away from its network, Echo reaches isswork only over Tailscale. Turn on Tailscale on isswork, then open it \
+        once from its network, or add it by its Tailscale name.
+        """,
+      addByName: "Add by Name"
+    )
 
     static var mobileNoRouteAway: MobileMainState {
       var state = mobileHome
       var page = cantReachPage
       page.edit = nil
-      page.note = """
-        Away from its network, Echo reaches isswork only over Tailscale. Turn on Tailscale on isswork, then open it \
-        once from its network, or add it by its Tailscale name.
-        """
-      state.stage = .mac(page, naming: nil, addByName: "Add by Name")
+      page.note = nil
+      state.stage = .mac(page, naming: nil, away: awayNote)
       return choosing("isswork", saying: "Can't reach", in: state)
     }
 
@@ -158,7 +163,7 @@
       page.edit = nil
       state.macs = macs
       state.selected = .mac(page.id)
-      state.stage = .mac(page, naming: nil, addByName: nil)
+      state.stage = .mac(page, naming: nil, away: nil)
       return state
     }
 

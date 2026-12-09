@@ -5,11 +5,11 @@ import Foundation
 
 /// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
 /// (``MacRowPresenter``, ``MacPagePresenter``), without the pencil: the iPad doesn't name Macs. A paired Mac out of
-/// reach with no route kept says how to reach it away from its network, or to add it by its Tailscale name. A look that
-/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one that
-/// found only Macs already paired says they are in the sidebar. A visit to a Mac no look lists, or one opened by the
-/// name typed, shows on the page for adding a Mac. A visit's picture takes the shown display's shape, under what the
-/// Mac's window draws over its own.
+/// reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
+/// network, over the button that adds it by its Tailscale name. A look that found no Mac on this network says where to
+/// turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says they
+/// are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for adding a
+/// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -77,12 +77,12 @@ enum MobilePresenter {
     {
       let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0) }
       var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
-      var addByName: String?
+      var away: AwayNoteState?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
-        shown.note = MobileWords.noRouteAway(row.name)
-        addByName = MobileWords.addByName
+        shown.note = nil
+        away = AwayNoteState(text: MobileWords.noRouteAway(row.name), addByName: MobileWords.addByName)
       }
-      stage = .mac(shown, naming: field, addByName: addByName)
+      stage = .mac(shown, naming: field, away: away)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
       let field = naming.map { nameField(MobileWords.yourMacSees, text: $0) }

@@ -13,6 +13,7 @@ public struct MobileMainView<Picture: View>: View {
   let send: (MobileEvent) -> Void
   let picture: Picture
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var textSize
 
   /// Creates the window's content.
   ///
@@ -78,18 +79,9 @@ public struct MobileMainView<Picture: View>: View {
 
   @ViewBuilder private var stage: some View {
     switch state.stage {
-    case .mac(let page, let naming, let addByName):
+    case .mac(let page, let naming, let away):
       PageScroll {
-        MacPage(page: page, send: { send(.main($0)) }) {
-          if let naming {
-            NameField(field: naming, send: send)
-          }
-        } below: {
-          if let addByName {
-            Button(addByName) { send(.main(.select(.add))) }
-              .buttonStyle(.capsule(.plain, .large))
-          }
-        }
+        macPage(page, naming: naming, away: away)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
@@ -110,6 +102,28 @@ public struct MobileMainView<Picture: View>: View {
     case .picture:
       EmptyView()
     }
+  }
+
+  // A Mac's page with what iOS adds in its two slots. The page keeps clear of the room's sides, which in a narrow
+  // room are nearer than the page is wide. The name's field is as wide as Open is at its least, and as the page once
+  // text is at an accessibility size, where a name is cut in less. The away note is a group that reads from its
+  // leading edge, though the page centres its lines.
+  private func macPage(_ page: MacPageState, naming: NameFieldState?, away: AwayNoteState?) -> some View {
+    MacPage(page: page, send: { send(.main($0)) }) {
+      if let naming {
+        NameField(field: naming, send: send)
+          .frame(maxWidth: textSize.isAccessibilitySize ? nil : ControlLayout.pageButtonMinWidth)
+      }
+    } below: {
+      if let away {
+        FormGroup(look: .page) {
+          NoteRow(text: away.text, action: away.addByName) { send(.main(.select(.add))) }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.top, Spacing.s)
+      }
+    }
+    .padding(.horizontal, Spacing.xl)
   }
 
   private var showsPicture: Bool {
