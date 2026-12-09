@@ -111,10 +111,17 @@ public struct PictureRenderer: @unchecked Sendable {
     commands.addCompletedHandler { _ in
       withExtendedLifetime(inUse) {}
     }
-    drawable.addPresentedHandler { drawable in
-      let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
-      presented(UInt64(time * 1_000_000_000))
-    }
+    #if targetEnvironment(simulator)
+      // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
+      commands.addCompletedHandler { _ in
+        presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
+      }
+    #else
+      drawable.addPresentedHandler { drawable in
+        let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
+        presented(UInt64(time * 1_000_000_000))
+      }
+    #endif
     let drawn = gate {
       commands.present(drawable)
       commands.commit()
