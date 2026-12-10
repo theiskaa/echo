@@ -1,0 +1,67 @@
+#if DEBUG && os(iOS)
+  import EchoFront
+  import EchoUI
+  import EchoViewer
+  import EchoWire
+
+  /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
+  /// its pane controls a Studio that isn't there, its input going nowhere and its layer clear, so the stand-in shows
+  /// through it, and fingers on it point as asked. What fingers do, the drawn pointer and the loupe can then be looked
+  /// at on a device or a simulator with no Mac to open.
+  @MainActor
+  enum StageSample {
+    // Studio's display, as the samples' stand-in picture has its shape.
+    private static let display = DisplayInfo(
+      id: 1,
+      name: "",
+      pixelWidth: 2880,
+      pixelHeight: 1800,
+      pointWidth: 1440,
+      pointHeight: 900
+    )
+
+    /// The pane, controlling Studio.
+    ///
+    /// - Parameter pointing: How fingers point on it.
+    /// - Returns: The pane.
+    static func pane(pointing: TouchMode) -> StagePane {
+      let clipboard = MobileClipboard(.live)
+      let pane = StagePane(
+        clipboard: clipboard,
+        choice: { KeyboardChoice() },
+        picked: { pointing },
+        clock: ContinuousClock()
+      )
+      pane.metalLayer.backgroundColor = nil
+      pane.begin(ViewerInput(clipboard: clipboard.reader(), send: { _ in }))
+      pane.show(display: display)
+      pane.input.activeChanged(true)
+      pane.draw(chrome)
+      // The gallery measures no room for the pane, so the way fingers point is set here rather than worked out.
+      pane.point(pointing)
+      return pane
+    }
+
+    // Studio's visit from this device once its picture has drawn, controlling.
+    private static var chrome: ViewerChromeState {
+      var watching = Watching(name: "Studio")
+      watching.display = display
+      watching.pictureShown = true
+      return ViewerPresenter.chrome(
+        macs: VisitMacs(own: "Studio", id: "studio", thisMac: "iPad", looks: MacLooks(), here: .iPad),
+        phase: .connected(watching),
+        mode: .controlling,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: ControlShortcut.mobileStandard.capped,
+        keysCapped: ControlShortcut.mobileStandard.capped
+      )
+    }
+  }
+#endif

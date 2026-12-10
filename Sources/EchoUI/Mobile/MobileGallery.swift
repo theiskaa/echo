@@ -8,9 +8,12 @@
   /// The system's sidebar button shows the list or puts it away. The gear shows Settings and Done takes it away. More
   /// on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Everything else goes
   /// nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately: it is
-  /// narrowed inside the window it is in.
-  public struct MobileGallery: View {
+  /// narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers do on
+  /// the picture can be looked at too.
+  public struct MobileGallery<Stage: View>: View {
     let name: String
+    // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
+    private let stage: Stage?
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -35,8 +38,10 @@
     ///   - width: How wide to draw it, in points; nil for the window's width.
     ///   - compact: Whether to draw it one column wide.
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
-    public init(name: String, width: CGFloat? = nil, compact: Bool = false, screen: Color? = nil) {
+    ///   - stage: A live stage to stand over the stand-in; nil for none.
+    public init(name: String, width: CGFloat?, compact: Bool, screen: Color?, stage: Stage?) {
       self.name = name
+      self.stage = stage
       self.width = width
       self.compact = compact
       self.screen = screen
@@ -65,10 +70,13 @@
     @ViewBuilder private var sample: some View {
       if let state {
         MobileMainView(state: state, send: answer) {
-          if let screen {
-            screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
-          } else {
-            PreviewStates.mobileStandIn
+          ZStack {
+            if let screen {
+              screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
+            } else {
+              PreviewStates.mobileStandIn
+            }
+            stage
           }
         }
       } else {
@@ -103,6 +111,19 @@
       default:
         break
       }
+    }
+  }
+
+  extension MobileGallery where Stage == EmptyView {
+    /// Creates the gallery over the stand-in alone.
+    ///
+    /// - Parameters:
+    ///   - name: The name of the sample to show.
+    ///   - width: How wide to draw it, in points; nil for the window's width.
+    ///   - compact: Whether to draw it one column wide.
+    ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
+    public init(name: String, width: CGFloat? = nil, compact: Bool = false, screen: Color? = nil) {
+      self.init(name: name, width: width, compact: compact, screen: screen, stage: nil)
     }
   }
 
