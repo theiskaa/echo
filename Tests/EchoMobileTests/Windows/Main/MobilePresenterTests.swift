@@ -42,7 +42,9 @@ struct MobilePresenterTests {
     visit: VisitShown? = nil,
     shape: CGSize? = nil,
     columns: MobileColumnsChoice = MobileColumnsChoice(),
-    lines: StageLines = StageLines()
+    lines: StageLines = StageLines(),
+    keys: KeyRowState? = nil,
+    lift: CGFloat = 0
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -61,7 +63,9 @@ struct MobilePresenterTests {
       front: .list,
       columns: columns,
       settings: nil,
-      lines: lines
+      lines: lines,
+      keys: keys,
+      lift: lift
     )
   }
 
@@ -346,6 +350,17 @@ struct MobilePresenterTests {
     #expect(unknown.picture != nil)
     #expect(unknown.picture?.shape == nil)
     #expect(state([studio], chosen: chosen).picture == nil)
+  }
+
+  @Test("the keys row shows only over the picture, which rises as the stage says")
+  func keysOverThePicture() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let row = KeyRowPresenter.state(latches: [:], page: 0, pages: 1, isEnabled: true)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, lift: 24)
+    #expect(shown.keys == row)
+    #expect(shown.picture?.lift == 24)
+    let connecting = state([studio], chosen: chosen, visit: visit(.connecting), keys: row)
+    #expect(connecting.keys == nil)
   }
 
   @Test("at 100% the picture has its whole room, and scrolls in it")

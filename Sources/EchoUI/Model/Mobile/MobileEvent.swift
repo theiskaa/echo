@@ -32,4 +32,8 @@ public enum MobileEvent: Equatable, Sendable {
   case spotlight
   /// Quits the app in front on the Mac, as ⌘Q there, from the menu bar.
   case quitApp
+  /// Shows the keys row while controlling, or hides it, from the menu bar.
+  case toggleKeys
+  /// What the person does on the keys row, and what the window measures for it.
+  case keys(KeyRowEvent)
 }

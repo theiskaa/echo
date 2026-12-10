@@ -365,6 +365,25 @@
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, hint: mobileSwitchHint))
     }
 
+    /// Studio's picture while controlling, with the keys row at its foot, as Show Keys asked, the card risen `lift`
+    /// points clear of it.
+    static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
+      state.keys = row
+      return state
+    }
+
+    /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
+    static var mobileKeysPaused: MobileMainState {
+      var chrome = stillReconnecting
+      chrome.controlReturns = true
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+      state.keys = keyRowPaused
+      return state
+    }
+
     /// Studio's picture at 100%, where it has its whole room and scrolls in it.
     static var mobileActualSize: MobileMainState {
       var chrome = mobileWatched
@@ -453,6 +472,11 @@
       PreviewSample(name: "watching", state: mobileWatching),
       PreviewSample(name: "controlling", state: mobileControlling),
       PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
+      PreviewSample(name: "keys", state: mobileKeys(keyRow)),
+      PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
+      PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
+      PreviewSample(name: "keys-paused", state: mobileKeysPaused),
+      PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
       PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
       PreviewSample(name: "watching-actual", state: mobileActualSize),

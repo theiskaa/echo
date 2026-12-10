@@ -9,8 +9,10 @@ import QuartzCore
 /// Where every visit's picture shows on this device, as the Mac's picture pane is there, and what the stage's view
 /// (``StageView``) reads: the layer the picture is drawn into, which outlives each visit, as a visit draws into it
 /// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
-/// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); and the
-/// control note, shown for a moment the first time control begins in a visit. It tells the Mac the stage's size once
+/// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); the
+/// control note, shown for a moment the first time control begins in a visit; and, while the keys row covers the foot
+/// of the picture's room, how far the picture's card rises at Fit to keep the place the person works at clear of it
+/// (``KeyboardLift``), the place being where the pointer last was or clicked. It tells the Mac the stage's size once
 /// per size, and nothing while held.
 @Observable
 final class StagePane {
@@ -27,6 +29,11 @@ final class StagePane {
   private(set) var switchLine: SwitchHint?
   /// How many times a line at the picture's foot has been asked to play: each switch line plays it again.
   private(set) var linePlays = 0
+  /// How far the picture's card rises at Fit, in points; none at 100%, where the picture already fills its room.
+  private(set) var lift: CGFloat = 0
+  /// How much of the foot of the picture's room the keys row covers, while it shows: at 100% the stage lets the
+  /// picture scroll clear of it.
+  private(set) var rowHeight: CGFloat?
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
@@ -44,6 +51,12 @@ final class StagePane {
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
+  // The picture's room and a key's width there, as the window last measured them.
+  @ObservationIgnored private var room: KeyRowRoom?
+  // Whether the keys row shows.
+  @ObservationIgnored private var rowShows = false
+  // Where the person last worked on the picture, as a share of its height: where the pointer last was or clicked.
+  @ObservationIgnored private var place: CGFloat?
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
@@ -117,6 +130,8 @@ final class StagePane {
     switchLine = nil
     _ = endReshaping()
     viewport.newVisit()
+    place = nil
+    relift()
   }
 
   /// A new session began, which knows no size yet.
@@ -136,6 +151,7 @@ final class StagePane {
         reshaping = true
         viewport.hold(.fitting)
       }
+      relift()
     }
     tell(viewport.shows(display.id))
   }
@@ -146,7 +162,39 @@ final class StagePane {
   func show(scale: ViewerScale) {
     if scale != self.scale {
       self.scale = scale
+      relift()
     }
+  }
+
+  /// The window measured the picture's room, and a key's width at the person's text size, which gives the keys row its
+  /// height.
+  ///
+  /// - Parameter room: The room.
+  func room(_ room: KeyRowRoom) {
+    self.room = room
+    recover()
+  }
+
+  /// Whether the keys row shows over the foot of the picture's room.
+  ///
+  /// - Parameter shows: Whether it does.
+  func row(shows: Bool) {
+    rowShows = shows
+    recover()
+  }
+
+  /// The pointer is over `point` of the picture, hovering, dragging or clicking: the place the person works at, which
+  /// the picture keeps clear of the keys row.
+  ///
+  /// - Parameters:
+  ///   - point: Where, in the picture's own points from its top left.
+  ///   - picture: The picture's size.
+  func place(_ point: CGPoint, in picture: CGSize) {
+    guard picture.height > 0 else {
+      return
+    }
+    place = point.y / picture.height
+    relift()
   }
 
   /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in
@@ -240,6 +288,29 @@ final class StagePane {
     noteTimer = nil
     if noteShown {
       noteShown = false
+    }
+  }
+
+  // The keys row's height over the picture's room, while it shows, and the lift for it.
+  private func recover() {
+    let height = rowShows ? room.map { KeyRowFit.height(key: $0.key) } : nil
+    if height != rowHeight {
+      rowHeight = height
+    }
+    relift()
+  }
+
+  // How far the card rises now: at Fit, as the place, the row and the picture's frame in its room stand.
+  private func relift() {
+    var next: CGFloat = 0
+    if scale == .fit, let room {
+      let frame = PictureFit.frame(display: shape ?? .zero, in: room.picture)
+      let place = place.map { frame.minY + $0 * frame.height }
+      let cover = rowHeight.map { room.picture.height - $0 }
+      next = KeyboardLift.lift(lift, place: place, cover: cover, bottom: frame.maxY)
+    }
+    if next != lift {
+      lift = next
     }
   }
 

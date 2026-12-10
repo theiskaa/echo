@@ -94,7 +94,7 @@
     func glide(_ link: CADisplayLink) {
       let step = gliding.offset(over: link.targetTimestamp - link.timestamp)
       let now = scroller.contentOffset
-      let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: bounds.size) ?? now
+      let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: uncovered.size) ?? now
       guard next != now else {
         glider.stop()
         return
@@ -111,7 +111,9 @@
       }
       switch hover.state {
       case .began, .changed:
-        input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
+        let point = hover.location(in: canvas)
+        input.move(to: point, in: canvas.bounds.size)
+        pane?.place(point, in: canvas.bounds.size)
         followPointer(hover.location(in: self))
       default:
         followPointer(nil)
@@ -132,8 +134,10 @@
         let button = PointerButton.wire(press.buttonMask.rawValue)
         heldButton = button
         input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
+        pane?.place(point, in: size)
       case .changed:
         input.move(to: point, in: size)
+        pane?.place(point, in: size)
         followPointer(press.location(in: self))
       case .ended, .cancelled, .failed:
         if let button = heldButton {
@@ -160,6 +164,7 @@
       let size = canvas.bounds.size
       input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
       input.release(button, at: point, in: size)
+      pane?.place(point, in: size)
     }
 
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {

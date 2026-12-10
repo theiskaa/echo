@@ -5,8 +5,11 @@ import SwiftUI
 /// picture comes and doesn't change as the bar shows. While a visit is in sight in a window that fills its screen, the
 /// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
 /// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
-/// system's overlays there include the window's own buttons. Settings' shortcut card takes the next key typed through
-/// the recorder given.
+/// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
+/// (``KeyRow``) stands across the foot of the picture's room, over the picture, in a slot that keeps the keyboard's
+/// room, so it rides on top of a keyboard that is up; the picture's card, which ignores the keyboard's room, never
+/// changes size for it, and rises at Fit as the state says. The window tells the picture's room and a key's width at
+/// the person's text size as they change. Settings' shortcut card takes the next key typed through the recorder given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -16,11 +19,14 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var keyWidth = KeyRowLayout.key
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
   @State private var windowInsets = EdgeInsets()
+  // The picture's room, as the keys row and the card's lift reckon with it.
+  @State private var pictureRoom = CGSize.zero
 
   /// Creates the window's content.
   ///
@@ -63,13 +69,22 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         PictureCard(state: state.picture) {
           picture
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+          proxy.size
+        } action: { size in
+          pictureRoom = size
+        }
         .padding(cardInsets)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         .opacity(showsPicture ? 1 : 0)
         .accessibilityHidden(!showsPicture)
         stage
+        keyRow
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .onChange(of: KeyRowRoom(picture: pictureRoom, key: keyWidth), initial: true) { _, room in
+        send(.keys(.room(room)))
+      }
       .background(Palette.page)
       .onGeometryChange(for: CGFloat.self) { proxy in
         proxy.size.width
@@ -182,6 +197,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver. It keeps
+  // the keyboard's room, which the card doesn't, so it rides on top of a keyboard that is up.
+  @ViewBuilder private var keyRow: some View {
+    if let keys = state.keys {
+      KeyRow(state: keys) { send(.keys($0)) }
+        .padding(rowInsets)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+    }
+  }
+
   // A Mac's page with what iOS adds in its two slots. The name's field is as wide as the page once text is at an
   // accessibility size, where a name is cut in less.
   private func macPage(_ page: MacPageState, naming: NameFieldState?, away: AwayNoteState?) -> some View {
@@ -213,6 +239,13 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       bottom: max(WindowChrome.cardInset, windowInsets.bottom),
       trailing: max(WindowChrome.cardInset, windowInsets.trailing)
     )
+  }
+
+  // The keys row's room from the window's sides and bottom: the card's.
+  private var rowInsets: EdgeInsets {
+    var insets = cardInsets
+    insets.top = .zero
+    return insets
   }
 
   private var showsPicture: Bool {

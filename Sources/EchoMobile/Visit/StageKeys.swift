@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import EchoWire
 
 /// The keyboard on the stage, from whichever view takes the keys: each press it sees comes here, and it says what the
@@ -8,7 +9,8 @@ import EchoWire
 /// own menu keys work. While controlling every press goes to the Mac as the Mac has it (``PressReader``), through the
 /// remaps (``Remaps``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only ⌘V
 /// goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the line
-/// about ⌘Tab can be told on coming back (``SwitchHint``).
+/// about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``RowKeys``), through the
+/// same shortcut, remaps and repeats, and every key goes with the modifiers latched on the row joined to those held.
 final class StageKeys {
   /// What a press did.
   enum Outcome: Equatable {
@@ -22,7 +24,10 @@ final class StageKeys {
 
   private let shortcut: () -> ControlShortcut
   private let remapsOn: () -> Bool
-  private let repeater: KeyRepeater
+  /// Repeats the newest key held, from a keyboard or the keys row.
+  let repeater: KeyRepeater
+  /// The keys row's keys, its latches and Switch Apps.
+  var row = RowKeys()
   private var reader = PressReader()
   private var remaps = Remaps(isOn: true)
   private var shortcutCatch = ShortcutCatch()
@@ -73,6 +78,7 @@ final class StageKeys {
     input = nil
     repeater.stop()
     remaps.letGo()
+    row.letGo()
     passedPaste = nil
   }
 
@@ -92,9 +98,12 @@ final class StageKeys {
     guard let read = reader.read(press, down: true) else {
       return isControlling ? .handled : .passOn
     }
+    // Another input: Switch Apps from the row lets ⌘ go first, which picks the app there.
+    sendRow(row.interrupt(held: reader.held))
+    let modifiers = read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: true, at: press.time)
-      send(Key(code: read.code, down: true, modifiers: read.modifiers))
+      send(Key(code: read.code, down: true, modifiers: modifiers))
       return isControlling ? .handled : .passOn
     }
     // A new press of a key a menu item took: that one's up isn't coming.
@@ -102,19 +111,19 @@ final class StageKeys {
     if reader.held.contains(.command) {
       command?.otherKey = true
     }
-    if shortcutCatch.down(read.code, modifiers: read.modifiers, shortcut: shortcut()) == .toggle {
+    if shortcutCatch.down(read.code, modifiers: modifiers, shortcut: shortcut()) == .toggle {
       repeater.stop()
       return .toggle
     }
     guard isControlling else {
       return .passOn
     }
-    if MenuKeys.isPaste(read.character, read.modifiers) {
+    if MenuKeys.isPaste(read.character, modifiers) {
       repeater.stop()
-      passedPaste = Key(code: read.code, down: true, modifiers: read.modifiers)
+      passedPaste = Key(code: read.code, down: true, modifiers: modifiers)
       return .passOn
     }
-    send(Key(code: read.code, down: true, modifiers: read.modifiers))
+    send(Key(code: read.code, down: true, modifiers: modifiers))
     return .handled
   }
 
@@ -126,25 +135,28 @@ final class StageKeys {
     guard let read = reader.read(press, down: false) else {
       return isControlling ? .handled : .passOn
     }
+    let modifiers = read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: false, at: press.time)
-      send(Key(code: read.code, down: false, modifiers: read.modifiers))
+      send(Key(code: read.code, down: false, modifiers: modifiers))
       return isControlling ? .handled : .passOn
     }
-    let caught = shortcutCatch.up(read.code, modifiers: read.modifiers, shortcut: shortcut())
+    let caught = shortcutCatch.up(read.code, modifiers: modifiers, shortcut: shortcut())
     if taken.remove(read.code) != nil || caught == .swallow {
       return .handled
     }
-    let up = Key(code: read.code, down: false, modifiers: read.modifiers)
+    let up = Key(code: read.code, down: false, modifiers: modifiers)
     if let pasted = passedPaste, pasted.code == read.code {
       passedPaste = nil
       send(up)
+      used()
       return .passOn
     }
     guard isControlling else {
       return .passOn
     }
     send(up)
+    used()
     return .handled
   }
 
@@ -167,7 +179,8 @@ final class StageKeys {
       return
     }
     repeater.stop()
-    let modifiers = reader.held
+    sendRow(row.interrupt(held: reader.held))
+    let modifiers = reader.held.union(row.modifiers)
     if remaps.isOn, modifiers.contains(.option), Remaps.remaps(code) {
       taken.insert(code)
       for down in [true, false] {
@@ -202,7 +215,8 @@ final class StageKeys {
     if let passedPaste {
       return (passedPaste, nil)
     }
-    let modifiers = reader.held.union(.command)
+    let modifiers = reader.held.union(row.modifiers)
+      .union(.command)
     guard let down = Key(code: KeyCode.v, down: true, modifiers: modifiers) else {
       return nil
     }
@@ -244,9 +258,39 @@ final class StageKeys {
     return line
   }
 
-  // Whether keys go to the Mac.
-  private var isControlling: Bool {
+  /// Whether keys go to the Mac.
+  var isControlling: Bool {
     input != nil
+  }
+
+  /// Keys from the keys row go to the Mac, in order, as a keyboard's go: through the control shortcut, the remaps and
+  /// the repeats. Nothing goes while watching.
+  ///
+  /// - Parameter keys: The keys.
+  /// - Returns: Whether the control shortcut went down among them, after which nothing more of them goes.
+  @discardableResult
+  func sendRow(_ keys: [Key]) -> Outcome {
+    guard isControlling else {
+      return .handled
+    }
+    for key in keys {
+      if !ModifierKeys.isModifier(key.code) {
+        let shortcut = shortcut()
+        let caught =
+          key.down
+          ? shortcutCatch.down(key.code, modifiers: key.modifiers, shortcut: shortcut)
+          : shortcutCatch.up(key.code, modifiers: key.modifiers, shortcut: shortcut)
+        if caught == .toggle {
+          repeater.stop()
+          return .toggle
+        }
+        if caught == .swallow {
+          continue
+        }
+      }
+      send(key)
+    }
+    return .handled
   }
 
   // ⌘ going down starts its press, unless the other ⌘ already did; the last ⌘ coming up ends it.

@@ -16,6 +16,16 @@ nonisolated enum MobileMenuWords {
     )
   }
 
+  static let showKeys = String(
+    localized: "Show Keys",
+    comment: "iPad menu bar: View, shows the row of Esc, Tab, the modifiers and the arrows while controlling the Mac"
+  )
+
+  static let hideKeys = String(
+    localized: "Hide Keys",
+    comment: "iPad menu bar: View, hides the row of Esc, Tab, the modifiers and the arrows"
+  )
+
   static func quitApp(_ name: String) -> String {
     String(
       localized: "Quit App on \(name)",

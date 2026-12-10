@@ -13,7 +13,8 @@ import Foundation
 /// the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
 /// place: the list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note
 /// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
-/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac.
+/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. The keys row shows at the picture's
+/// foot only while the picture does, and the picture rises clear of it as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -40,6 +41,8 @@ enum MobilePresenter {
   ///     page while the window has room for both.
   ///   - settings: Settings, while open.
   ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
+  ///   - keys: The keys row, while it shows.
+  ///   - lift: How far the picture's card rises at Fit, clear of the keys row.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -58,7 +61,9 @@ enum MobilePresenter {
     front: MobileFront,
     columns: MobileColumnsChoice,
     settings: MobileSettingsState?,
-    lines: StageLines = StageLines()
+    lines: StageLines = StageLines(),
+    keys: KeyRowState? = nil,
+    lift: CGFloat = 0
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let visitRow = visit?.row(in: macs)
@@ -121,11 +126,12 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      picture: visit.map { picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines) },
+      picture: visit.map { picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift) },
       isOnStage: isOnStage,
       front: front,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
-      settings: settings
+      settings: settings,
+      keys: stage == .picture ? keys : nil
     )
   }
 
@@ -147,13 +153,16 @@ enum MobilePresenter {
   }
 
   // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
-  // shows, and the line at its foot.
-  private static func picture(_ visit: VisitShown, shape: CGSize?, lines: StageLines) -> MobilePictureState {
+  // shows, the line at its foot, and how far it rises clear of the keys row.
+  private static func picture(_ visit: VisitShown, shape: CGSize?, lines: StageLines, lift: CGFloat)
+    -> MobilePictureState
+  {
     MobilePictureState(
       shape: shape,
       chrome: visit.chrome,
       showsControlNote: lines.noteShown,
-      hint: hint(visit, lines: lines)
+      hint: hint(visit, lines: lines),
+      lift: lift
     )
   }
 

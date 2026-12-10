@@ -8,9 +8,11 @@
   /// scrolls from the picture's top left, where the Mac's menu bar is, or, after a pinch, from where the pinch was;
   /// while the person controls the Mac there it doesn't scroll itself, as the scrolls are the Mac's, and the pointer
   /// resting near an edge glides it instead. It lays out again as the pane's shape or scale changes and as it moves to
-  /// another screen, whose scale may differ. It takes the keys while a visit on it could be controlled, and hands its
-  /// presses, the pointer's clicks and scrolls to the pane's input (``StageInput``). To VoiceOver it is one element:
-  /// the Mac's screen, valued by where the visit stands, which takes touches directly.
+  /// another screen, whose scale may differ. While the keys row covers its foot at 100%, the picture scrolls clear of
+  /// it and the pointer under it glides the picture. It takes the keys while a visit on it could be controlled, and
+  /// hands its presses, the pointer's clicks and scrolls to the pane's input (``StageInput``), telling the pane where
+  /// the pointer is, the place the picture keeps clear of the row at Fit. To VoiceOver it is one element: the Mac's
+  /// screen, valued by where the visit stands, which takes touches directly.
   final class StageView: UIView {
     /// Where the visit's picture shows; the stage is empty once it is gone.
     private(set) weak var pane: StagePane?
@@ -33,6 +35,8 @@
     var gliding = EdgeGlide()
     /// The button the pointer's press holds, while one does.
     var heldButton: UInt8?
+    /// How much of the stage's foot the keys row covers, while it shows.
+    private(set) var cover: CGFloat = 0
     /// The stage's own gestures, which a let go cuts short.
     var gestures: [UIGestureRecognizer] = []
     /// The press of the primary button, held from down to up: it takes no other button's press.
@@ -102,6 +106,11 @@
         }
         setNeedsLayout()
       }
+      let cover = pane.rowHeight ?? .zero
+      if cover != self.cover {
+        self.cover = cover
+        setNeedsLayout()
+      }
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
       takeKeys(pane.input.takesKeys)
@@ -153,10 +162,12 @@
       CATransaction.commit()
       scroller.contentSize = layout.size
       let margin = layout.margin
+      // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the card rises instead.
+      let covered = layout.roundsPicture ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
         left: margin.width,
-        bottom: margin.height,
+        bottom: margin.height + covered,
         right: margin.width
       )
       scrollsItself()
@@ -175,10 +186,16 @@
       scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: pane?.input.controlling == true)
     }
 
-    /// The part of the picture shown, on the stage.
+    /// The part of the picture shown, on the stage: none of it under the keys row.
     var shownRect: CGRect {
       convert(canvas.bounds, from: canvas)
-        .intersection(bounds)
+        .intersection(uncovered)
+    }
+
+    /// The stage less what the keys row covers at its foot.
+    var uncovered: CGRect {
+      let height = max(.zero, bounds.height - cover)
+      return CGRect(origin: bounds.origin, size: CGSize(width: bounds.width, height: height))
     }
 
     // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.

@@ -11,7 +11,7 @@ import SwiftUI
 /// Settings. The choice is kept in the preferences, so it opens on the last one, and shows nothing chosen until the
 /// paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it left, as
 /// ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the Mac
-/// meanwhile.
+/// meanwhile, and the keys row hides (``KeyRowShows``).
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -100,6 +100,11 @@ final class MobileController {
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
+    follow { [weak self] in
+      self.map { $0.rowShown != .hidden } ?? false
+    } apply: { [weak self] in
+      self?.stage?.row(shows: $0)
+    }
   }
 
   /// What the window draws.
@@ -130,7 +135,9 @@ final class MobileController {
           keys: keysChoice,
           here: kind.here
         ) : nil,
-      lines: stage?.lines ?? StageLines()
+      lines: stage?.lines ?? StageLines(),
+      keys: keyRow,
+      lift: stage?.pane.lift ?? 0
     )
   }
 
@@ -218,6 +225,10 @@ final class MobileController {
       stage?.spotlight()
     case .quitApp:
       stage?.quitApp()
+    case .toggleKeys:
+      preferences.showsKeys.toggle()
+    case .keys(let event):
+      stage?.keys(event)
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):
@@ -370,13 +381,44 @@ final class MobileController {
     return onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
-  // The control shortcut, its recording, and the remaps, as Settings and the menu bar show them.
+  // The control shortcut, its recording, the remaps, and whether the keys row was asked for, as Settings and the menu
+  // bar show them.
   private var keysChoice: MobileKeysChoice {
     MobileKeysChoice(
       shortcut: preferences.controlShortcut,
       recording: recorder.isRecording,
       typed: recorder.last,
-      remaps: preferences.remaps
+      remaps: preferences.remaps,
+      showsKeys: preferences.showsKeys
+    )
+  }
+
+  // Whether the keys row shows over the visit's picture now. The soft keyboard comes up with typing, which isn't here
+  // yet.
+  private var rowShown: KeyRowShows.Shown {
+    guard let input = stage?.pane.input else {
+      return .hidden
+    }
+    return KeyRowShows.shown(
+      visit?.shown?.chrome,
+      covered: listCoversPicture || settingsOpen,
+      asked: preferences.showsKeys,
+      keyboardUp: false,
+      last: input.lastInput
+    )
+  }
+
+  // The keys row as it shows, while it does.
+  private var keyRow: KeyRowState? {
+    let shown = rowShown
+    guard shown != .hidden, let input = stage?.pane.input else {
+      return nil
+    }
+    return KeyRowPresenter.state(
+      latches: input.latches,
+      page: input.page,
+      pages: input.pages,
+      isEnabled: shown == .live
     )
   }
 

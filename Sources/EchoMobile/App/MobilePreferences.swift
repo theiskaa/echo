@@ -6,7 +6,8 @@ import Observation
 /// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
-/// and ⌥Space send ⌘Tab and ⌘Space, and how many times the line about switching apps on the Mac has shown.
+/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, and whether the
+/// person asked for the keys row.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -17,6 +18,7 @@ final class MobilePreferences {
     static let controlShortcut = "controlShortcut"
     static let remaps = "remaps"
     static let switchHints = "switchHints"
+    static let showsKeys = "showsKeys"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -61,6 +63,12 @@ final class MobilePreferences {
     didSet { defaults.set(switchHints, forKey: Key.switchHints) }
   }
 
+  /// Whether the keys row shows while controlling whatever the person last used, as they asked with Show Keys, until
+  /// Hide Keys: a Magic Keyboard has no Esc.
+  var showsKeys: Bool {
+    didSet { defaults.set(showsKeys, forKey: Key.showsKeys) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -82,6 +90,7 @@ final class MobilePreferences {
       .flatMap { $0.mobileRefusal == nil ? $0 : nil } ?? .mobileStandard
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
+    showsKeys = defaults.bool(forKey: Key.showsKeys)
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.

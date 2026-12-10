@@ -1,6 +1,6 @@
 /// Everything the window draws on iOS: the Macs in its sidebar, the page beside them under a visit's bar, the shape of
-/// a visit's picture and what is over it, which of the two is in front while the window is one column wide, whether
-/// the list shows while it has room for both, and Settings over them.
+/// a visit's picture and what is over it, the keys row at its foot, which of the two is in front while the window is
+/// one column wide, whether the list shows while it has room for both, and Settings over them.
 public struct MobileMainState: Equatable, Sendable {
   /// "Your Macs".
   public var macsHeading: String
@@ -33,6 +33,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var columns: MobileColumns
   /// Settings, while open.
   public var settings: MobileSettingsState?
+  /// The keys row at the foot of the picture, while it shows.
+  public var keys: KeyRowState?
 
   /// Creates the state.
   public init(
@@ -49,7 +51,8 @@ public struct MobileMainState: Equatable, Sendable {
     isOnStage: Bool,
     front: MobileFront,
     columns: MobileColumns,
-    settings: MobileSettingsState?
+    settings: MobileSettingsState?,
+    keys: KeyRowState? = nil
   ) {
     self.macsHeading = macsHeading
     self.macs = macs
@@ -65,5 +68,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.front = front
     self.columns = columns
     self.settings = settings
+    self.keys = keys
   }
 }

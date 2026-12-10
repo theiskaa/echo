@@ -81,6 +81,22 @@ struct MobileMenuPresenterTests {
     #expect(viewer.statsTitle == MenuBarWords.hideStats)
   }
 
+  @Test("Show Keys applies while a visit is under way, controlling too, and says Hide Keys once asked for")
+  func showKeys() {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    let shown = MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)))
+    #expect(shown.keysOn)
+    #expect(shown.keysTitle == MobileMenuWords.showKeys)
+    let asked = MobileKeysChoice(showsKeys: true)
+    let hiding = MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)), keys: asked)
+    #expect(hiding.keysTitle == MobileMenuWords.hideKeys)
+    #expect(!MobileMenuPresenter.state(viewer: viewer, visit: nil).keysOn)
+  }
+
   @Test("while a shortcut is recorded, nothing of Echo's takes its keys, Take Control too")
   func quietWhileRecording() {
     var controllable = viewer

@@ -20,4 +20,9 @@ nonisolated struct MobileMenuState: Equatable {
   var statsOn = false
   /// Whether Fit and Actual Size apply: as the stats item.
   var scaleOn = false
+  /// "Show Keys", or "Hide Keys" while the person asked for the keys row.
+  var keysTitle = MobileMenuWords.showKeys
+  /// Whether Show Keys or Hide Keys applies: while a visit is under way. It has no key of its own, so it stays on
+  /// while the keys go to the Mac.
+  var keysOn = false
 }

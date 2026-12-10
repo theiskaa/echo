@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The Mac's picture as iOS draws it: the shape it stands in, what the visit shows over it, the control note while it
-/// shows, and the line at its foot, as the control hint.
+/// shows, the line at its foot, as the control hint, and how far it rises to keep the place the person works at clear
+/// of the keys row.
 public struct MobilePictureState: Equatable, Sendable {
   /// The shown display's size in pixels, of which only the shape counts; nil until the Mac says which display it
   /// shows, and at 100%, where the picture scrolls in it: the picture then has its whole room.
@@ -14,13 +15,22 @@ public struct MobilePictureState: Equatable, Sendable {
   /// The line at the picture's foot, played as it comes: the control shortcut as a visit's picture first arrives, or
   /// how to switch the Mac's apps; nil while none applies.
   public var hint: ControlHintState?
+  /// How far the picture's card rises at Fit, in whole points, so the place the person works at shows above the keys
+  /// row (``KeyboardLift``).
+  public var lift: CGFloat
 
   /// Creates the state.
-  public init(shape: CGSize?, chrome: ViewerChromeState, showsControlNote: Bool = false, hint: ControlHintState? = nil)
-  {
+  public init(
+    shape: CGSize?,
+    chrome: ViewerChromeState,
+    showsControlNote: Bool = false,
+    hint: ControlHintState? = nil,
+    lift: CGFloat = 0
+  ) {
     self.shape = shape
     self.chrome = chrome
     self.showsControlNote = showsControlNote
     self.hint = hint
+    self.lift = lift
   }
 }

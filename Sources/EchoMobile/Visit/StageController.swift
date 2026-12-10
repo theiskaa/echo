@@ -169,6 +169,39 @@ final class StageController {
     pane.input.sendCommand(KeyCode.q)
   }
 
+  /// What the person does on the keys row, and what the window measures for it.
+  ///
+  /// - Parameter event: What happened.
+  func keys(_ event: KeyRowEvent) {
+    let input = pane.input
+    switch event {
+    case .press(let key):
+      input.rowPress(key, at: elapsed())
+    case .lift(let key):
+      input.rowLift(key, at: elapsed())
+    case .slide(let translation):
+      input.rowSlide(translation)
+    case .activate(let key):
+      input.rowActivate(key)
+    case .fitted(let pages):
+      input.fitted(pages)
+    case .paste(let text):
+      input.rowPaste(text)
+    case .room(let room):
+      pane.room(room)
+    }
+  }
+
+  /// Whether the keys row shows: as it hides, every key it holds comes up, and the picture no longer keeps clear of it.
+  ///
+  /// - Parameter shows: Whether it shows.
+  func row(shows: Bool) {
+    pane.row(shows: shows)
+    if !shows {
+      pane.input.rowHidden()
+    }
+  }
+
   /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
   /// leaving active is when ⌘Tab or ⌘Space took the person to this device's own, which coming back may tell.
   ///
