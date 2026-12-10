@@ -37,7 +37,8 @@ public actor ViewerSession {
   private let copied: @Sendable (ClipboardText) -> Void
   private let offered: @Sendable (FilesOffered, Fetches.Session) -> Void
   private let dragged: @Sendable (DragOffered, Fetches.Session) -> Void
-  private let told: (@Sendable (ControlSignal) -> Void)?
+  private let pointerShape: (@Sendable (PointerShape) -> Void)?
+  private let refused: @Sendable (SystemAction) -> Void
   private let transfers: Transfers?
   private let fetches: Fetches?
   private let dial: Dial
@@ -103,9 +104,9 @@ public actor ViewerSession {
   ///     session's turn at fetching, on no particular thread.
   ///   - dragged: Called with the files a drag on the shared Mac carries, offered as the pointer left the picture with
   ///     the press that began it, and the session's turn at fetching, on no particular thread.
-  ///   - told: Called with the pointer's shape and each system action refused there, on no particular thread, for a
-  ///     viewer that draws the pointer itself; nothing is told unless given, as a Mac's own pointer shows over its
-  ///     picture.
+  ///   - pointerShape: Called with the shared Mac's pointer's shape, on no particular thread, for a viewer that draws
+  ///     the pointer itself; none is told unless given, as a Mac's own pointer shows over its picture.
+  ///   - refused: Called with each system action the shared Mac couldn't carry out, on no particular thread.
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
   ///   - dial: How the Mac is reached; directly unless said.
@@ -118,7 +119,8 @@ public actor ViewerSession {
     copied: @escaping @Sendable (ClipboardText) -> Void,
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
-    told: (@Sendable (ControlSignal) -> Void)? = nil,
+    pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     dial: @escaping Dial = dialDirectly,
@@ -133,7 +135,8 @@ public actor ViewerSession {
       copied: copied,
       offered: offered,
       dragged: dragged,
-      told: told,
+      pointerShape: pointerShape,
+      refused: refused,
       transfers: transfers,
       fetches: fetches,
       awake: awake,
@@ -150,7 +153,8 @@ public actor ViewerSession {
     copied: @escaping @Sendable (ClipboardText) -> Void,
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
-    told: (@Sendable (ControlSignal) -> Void)? = nil,
+    pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     awake: AwakeRule = .activities,
@@ -166,7 +170,8 @@ public actor ViewerSession {
     self.copied = copied
     self.offered = offered
     self.dragged = dragged
-    self.told = told
+    self.pointerShape = pointerShape
+    self.refused = refused
     self.transfers = transfers
     self.fetches = fetches
     self.dial = dial
@@ -629,12 +634,12 @@ public actor ViewerSession {
         self.routes = routes.list
         heardRoutes.yield(routes)
         continue
-      // On a stream of their own, so a shape changing never reports the session again.
+      // Told on their own, so a shape changing never reports the session again.
       case .pointerShape(let shape):
-        told?(.pointerShape(shape))
+        pointerShape?(shape)
         continue
       case .actionOff(let off):
-        told?(.actionOff(off.action))
+        refused(off.action)
         continue
       // The focus serves what no viewer here asks for yet.
       case .focus:

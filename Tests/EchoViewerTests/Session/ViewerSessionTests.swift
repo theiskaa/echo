@@ -471,12 +471,17 @@ struct ViewerSessionTests {
     _ = await run
   }
 
-  @Test("the Mac's pointer shape and an action refused there go on a stream of their own, never reporting the session")
-  func told() async throws {
+  @Test("the Mac's pointer shape and an action refused there are told on their own, never reporting the session")
+  func toldApart() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Recorder<ViewerState>()
-    let signals = Recorder<ControlSignal>()
-    let session = try makeSession(told: { signals.record($0) }, report: { reports.record($0) })
+    let shapes = Recorder<PointerShape>()
+    let refusals = Recorder<SystemAction>()
+    let session = try makeSession(
+      pointerShape: { shapes.record($0) },
+      refused: { refusals.record($0) },
+      report: { reports.record($0) }
+    )
     async let run: Link?? = try? session.run(viewer, name: "work")
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
@@ -490,8 +495,9 @@ struct ViewerSessionTests {
     try await host.control.send(.pointerShape(.iBeam))
     try await host.control.send(.actionOff(ActionOff(.notificationCenter)))
     try await host.control.send(.pointerShape(.arrow))
-    await eventually { signals.all.count == 3 }
-    #expect(signals.all == [.pointerShape(.iBeam), .actionOff(.notificationCenter), .pointerShape(.arrow)])
+    await eventually { shapes.all.count == 2 }
+    #expect(shapes.all == [.iBeam, .arrow])
+    #expect(refusals.all == [.notificationCenter])
     #expect(reports.all.count == before)
     close()
     _ = await run
@@ -501,7 +507,8 @@ struct ViewerSessionTests {
     clock: ManualClock = ManualClock(),
     store: PairedMacsStore? = nil,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
-    told: (@Sendable (ControlSignal) -> Void)? = nil,
+    pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     report: @escaping @Sendable (ViewerState) -> Void
   ) throws -> ViewerSession {
     let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
@@ -515,7 +522,8 @@ struct ViewerSessionTests {
       store: store ?? PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
       copied: { _ in },
-      told: told,
+      pointerShape: pointerShape,
+      refused: refused,
       report: report,
       dial: dial
     )
