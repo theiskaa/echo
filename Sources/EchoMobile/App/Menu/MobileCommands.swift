@@ -16,7 +16,7 @@ struct MobileCommands: Commands {
     CommandGroup(replacing: .appSettings) {
       Button(MenuBarWords.settings) { menu?.send(.openSettings) }
         .keyboardShortcut(KeyboardShortcut(MenuKeys.settings))
-        .disabled(menu == nil || quiet)
+        .disabled(menu?.state.settingsOn != true)
     }
     CommandGroup(replacing: .newItem) {}
     CommandGroup(replacing: .saveItem) {}
@@ -25,17 +25,17 @@ struct MobileCommands: Commands {
     CommandGroup(replacing: .textEditing) {}
     CommandGroup(replacing: .textFormatting) {}
     CommandGroup(after: .sidebar) {
-      Button(viewer?.controlling == true ? MenuBarWords.giveBack : MenuBarWords.takeControl) {
+      Button(viewer?.controlTitle ?? MenuBarWords.takeControl) {
         menu?.send(.toggleControl)
       }
       .keyboardShortcut(KeyboardShortcut(menu?.state.shortcut ?? .mobileStandard))
       .disabled(menu?.state.toggles != true)
       Divider()
-      Button(viewer?.showsStats == true ? MenuBarWords.hideStats : MenuBarWords.stats) {
+      Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))
       }
       .keyboardShortcut(KeyboardShortcut(MenuKeys.stats))
-      .disabled(viewer?.connected != true || quiet)
+      .disabled(menu?.state.statsOn != true)
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
       scaleItem(MenuBarWords.actualSize, .actual, key: MenuKeys.actualSize)
@@ -76,10 +76,6 @@ struct MobileCommands: Commands {
     menu?.state.viewer
   }
 
-  private var quiet: Bool {
-    menu?.state.quiet == true
-  }
-
   // Fit or Actual Size, checked while the picture is at it.
   private func scaleItem(_ title: String, _ scale: ViewerScale, key: MenuChord) -> some View {
     Toggle(
@@ -87,7 +83,7 @@ struct MobileCommands: Commands {
       isOn: Binding(get: { viewer?.scale == scale }, set: { _ in menu?.send(.main(.viewer(.scale(scale)))) })
     )
     .keyboardShortcut(KeyboardShortcut(key))
-    .disabled(viewer?.connected != true || quiet)
+    .disabled(menu?.state.scaleOn != true)
   }
 
   // An item that sends the Mac a key iPadOS keeps, with its own key while that is remapped; on only while controlling.

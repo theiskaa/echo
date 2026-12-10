@@ -66,12 +66,19 @@ struct MobileMenuPresenterTests {
     controlling.canControl = true
     controlling.controlling = true
     let state = MobileMenuPresenter.state(viewer: controlling, visit: nil)
-    #expect(state.quiet)
+    #expect(!state.settingsOn)
+    #expect(!state.statsOn)
+    #expect(!state.scaleOn)
     #expect(state.toggles)
     #expect(state.shortcut == .mobileStandard)
+    #expect(controlling.controlTitle == MenuBarWords.giveBack)
     let watching = MobileMenuPresenter.state(viewer: viewer, visit: nil)
-    #expect(!watching.quiet)
+    #expect(watching.settingsOn)
+    #expect(watching.statsOn)
+    #expect(watching.scaleOn)
     #expect(!watching.toggles)
+    #expect(viewer.controlTitle == MenuBarWords.takeControl)
+    #expect(viewer.statsTitle == MenuBarWords.hideStats)
   }
 
   @Test("while a shortcut is recorded, nothing of Echo's takes its keys, Take Control too")
@@ -79,7 +86,8 @@ struct MobileMenuPresenterTests {
     var controllable = viewer
     controllable.canControl = true
     let state = MobileMenuPresenter.state(viewer: controllable, visit: nil, keys: MobileKeysChoice(recording: true))
-    #expect(state.quiet)
+    #expect(!state.settingsOn)
+    #expect(!state.statsOn)
     #expect(!state.toggles)
   }
 

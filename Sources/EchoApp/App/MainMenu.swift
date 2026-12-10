@@ -92,8 +92,10 @@ enum MainMenu {
           chord: nil,
           look: {
             let now = viewer()
-            let title = now?.controlling == true ? MenuBarWords.giveBack : MenuBarWords.takeControl
-            return MenuAction.Look(enabled: now?.canControl == true, title: title)
+            return MenuAction.Look(
+              enabled: now?.canControl == true,
+              title: now?.controlTitle ?? MenuBarWords.takeControl
+            )
           },
           action: control
         )
@@ -110,8 +112,7 @@ enum MainMenu {
             chord: MenuKeys.stats,
             look: {
               let now = viewer()
-              let title = now?.showsStats == true ? MenuBarWords.hideStats : MenuBarWords.stats
-              return MenuAction.Look(enabled: now?.connected == true, title: title)
+              return MenuAction.Look(enabled: now?.connected == true, title: now?.statsTitle ?? MenuBarWords.stats)
             },
             action: stats
           )
