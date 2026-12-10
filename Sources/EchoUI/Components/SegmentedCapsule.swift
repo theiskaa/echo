@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
 /// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the
-/// chosen segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once. Read by VoiceOver
-/// as a segmented control.
+/// chosen segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once. VoiceOver reads it
+/// as a group named for the choice, holding one button per segment with the chosen one selected, each where it is
+/// drawn.
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
 /// choice changed in its own animation: so it travels however the choice arrives, from a click, a shortcut or the
@@ -74,15 +75,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     }
     .padding(Spacing.xxs)
     .controlFace(in: .capsule)
-    .accessibilityRepresentation {
-      Picker(label, selection: Binding(get: { selected }, set: { choose($0) })) {
-        ForEach(items, id: \.value) { item in
-          Text(item.title)
-            .tag(item.value)
-        }
-      }
-      .pickerStyle(.segmented)
-    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(label)
   }
 
   private var highlight: some View {
@@ -122,6 +116,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     }
     .buttonStyle(.plain)
     .help(item.help ?? item.title)
+    .accessibilityLabel(item.title)
+    .accessibilityAddTraits(item.value == selected ? .isSelected : [])
   }
 }
 
