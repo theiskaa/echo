@@ -15,9 +15,11 @@ enum MobileLayout {
   static let sheetBarInset = EdgeInsets(top: Spacing.m, leading: 14, bottom: Spacing.l, trailing: 14)
   /// A count's badge at a row's end: its words' inset in its capsule.
   static let badgeInset = EdgeInsets(top: Spacing.xxs, leading: Spacing.s, bottom: Spacing.xxs, trailing: Spacing.s)
-  /// A choice drawn as tiles, as Pointing's: a tile's least height, its corner, the ring round the one chosen, the gap
-  /// between the tiles and under each to its name, and the tiles' inset in their group.
+  /// A choice drawn as tiles, as Pointing's: a tile's least height, the room over and under its symbols where text
+  /// grows them past that height, its corner, the ring round the one chosen, the gap between the tiles and under each
+  /// to its name, and the tiles' inset in their group.
   static let choiceTile: CGFloat = 72
+  static let choiceSymbolInset = Spacing.m
   static let choiceRadius: CGFloat = 12
   static let choiceRing: CGFloat = 2
   static let choiceGap = Spacing.m

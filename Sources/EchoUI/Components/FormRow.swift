@@ -109,11 +109,8 @@ struct FormRow<Name: View, Trailing: View>: View {
     }
   }
 
-  // At an accessibility size a name and a control beside it often don't both fit, and the name would break inside a
-  // word, so there the control goes under the name where the two don't fit whole on one line. At other sizes, and on
-  // the Mac, where text keeps its size, it stays beside, and a long name wraps between its words.
   private var controlMayGoUnder: Bool {
-    ControlLayout.growsWithText && textSize.isAccessibilitySize
+    ControlLayout.controlMayGoUnder(at: textSize)
   }
 
   /// The row with the line under its name on one line, smaller where it doesn't fit, then shortened in its middle: an

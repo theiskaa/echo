@@ -38,6 +38,7 @@ struct ChoiceTiles: View {
         }
         .font(Typography.choiceSymbol)
         .foregroundStyle(Palette.label)
+        .padding(.vertical, MobileLayout.choiceSymbolInset)
         .frame(maxWidth: .infinity, minHeight: MobileLayout.choiceTile)
         .background(Palette.fill, in: RoundedRectangle(cornerRadius: MobileLayout.choiceRadius, style: .continuous))
         .overlay {

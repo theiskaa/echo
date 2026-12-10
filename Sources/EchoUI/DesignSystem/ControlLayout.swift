@@ -7,6 +7,18 @@ enum ControlLayout {
   /// row's height is the least it takes and a help line takes every line it needs. On the Mac text keeps its size, and
   /// each keeps its height.
   static let growsWithText = Platform.pick(mac: false, mobile: true)
+
+  /// Whether a row's control may go under its words. At an accessibility size a name and a control beside it often
+  /// don't both fit, and the name would break inside a word, so there the control goes under the name where the two
+  /// don't fit whole on one line, and a control wider than the row shrinks to it. At other sizes, and on the Mac,
+  /// where text keeps its size, the control stays beside at its own width, and a long name wraps between its words.
+  ///
+  /// - Parameter textSize: The person's text size.
+  /// - Returns: Whether it may.
+  static func controlMayGoUnder(at textSize: DynamicTypeSize) -> Bool {
+    growsWithText && textSize.isAccessibilitySize
+  }
+
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
   /// A Mac's row, as the panel and the sidebar both draw it: its height, its inset, the gap after its tile, and the
   /// symbol in the tile.
