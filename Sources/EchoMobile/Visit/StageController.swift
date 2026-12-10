@@ -440,7 +440,7 @@ final class StageController {
     Log.saving.notice("The screen \(lit ? "stays lit" : "may sleep", privacy: .public)")
   }
 
-  // The device's signals are followed from here, the reading as it is now coming at once.
+  // The device's signals are followed from here, the reading as it is now coming first.
   private func followSignals() {
     guard following == nil else {
       return

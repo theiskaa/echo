@@ -11,9 +11,9 @@
     }
 
     /// The device's own: its thermal state, Low Power Mode and battery as the system posts their changes, and whether
-    /// its network is metered or in Low Data Mode, from a path monitor. The monitor, the observers and battery
-    /// monitoring last only while the stream is read. The battery's level and state are logged as they change, for
-    /// reading a run afterwards.
+    /// its network is metered or in Low Data Mode, from a path monitor, whose first path the first reading waits for
+    /// (``SignalReadings``). The monitor, the observers and battery monitoring last only while the stream is read. The
+    /// battery's level and state are logged as they change, for reading a run afterwards.
     static let live = DeviceSignals {
       AsyncStream { readings in
         // Unstructured: follows the device for as long as the stream is read; cancelled as it ends, which stops the
@@ -25,17 +25,17 @@
       }
     }
 
-    // Tells the reading now, then each one that differs, until cancelled. The system posts its notifications on a
-    // queue of its own; each is taken on the main actor, where the device is read again.
+    // Tells the reading once the network's first path has come, then each one that differs, until cancelled. The
+    // system posts its notifications on a queue of its own; each is taken on the main actor, where the device is read
+    // again.
     @MainActor
     private static func follow(_ tell: (SavingFacts) -> Void) async {
       let device = UIDevice.current
       device.isBatteryMonitoringEnabled = true
       defer { device.isBatteryMonitoringEnabled = false }
       // The thermal state is read before its notification is followed, as Foundation asks.
-      var facts = SavingFacts()
-      read(device, into: &facts)
-      tell(facts)
+      var readings = SignalReadings()
+      read(device, into: &readings.facts)
       var battery = Self.battery(device)
       Log.saving.notice("Battery: \(battery, privacy: .public)")
       let (changes, changed) = AsyncStream<Change>.makeStream()
@@ -55,25 +55,23 @@
       monitor.start(queue: .global(qos: .utility))
       defer { monitor.cancel() }
       for await change in changes {
-        var next = facts
         switch change {
         case .device:
-          read(device, into: &next)
+          read(device, into: &readings.facts)
           let now = Self.battery(device)
           if now != battery {
             battery = now
             Log.saving.notice("Battery: \(now, privacy: .public)")
           }
         case .path(let path):
-          next.path(
+          readings.path(
             satisfied: path.status == .satisfied,
             metered: path.isExpensive,
             lowDataMode: path.isConstrained
           )
         }
-        if next != facts {
-          facts = next
-          tell(next)
+        if let reading = readings.next() {
+          tell(reading)
         }
       }
     }
