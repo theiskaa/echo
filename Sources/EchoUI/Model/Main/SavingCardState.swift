@@ -1,5 +1,5 @@
 /// The card the saving mark opens: why the device saves, in its title beside the mark's symbol, a line for each step
-/// that holds, and the switch that turns saving off, with a note under it.
+/// that holds, and the switch that turns saving off, with a note under it. Esc on a keyboard closes it.
 public struct SavingCardState: Equatable, Sendable {
   /// The mark's symbol, beside the title.
   public var symbol: String
@@ -13,6 +13,8 @@ public struct SavingCardState: Equatable, Sendable {
   public var saveEnergy: SwitchRowState
   /// Under the switch: where else it is, or that heat slows the picture either way.
   public var footnote: String
+  /// What Esc presses, which is never drawn: "Close".
+  public var close: String
 
   /// Creates the card.
   public init(
@@ -21,7 +23,8 @@ public struct SavingCardState: Equatable, Sendable {
     title: String,
     lines: [String],
     saveEnergy: SwitchRowState,
-    footnote: String
+    footnote: String,
+    close: String
   ) {
     self.symbol = symbol
     self.tone = tone
@@ -29,5 +32,6 @@ public struct SavingCardState: Equatable, Sendable {
     self.lines = lines
     self.saveEnergy = saveEnergy
     self.footnote = footnote
+    self.close = close
   }
 }

@@ -28,6 +28,7 @@ struct MobileControllerTests {
     nearby: @escaping @Sendable () async -> [FoundMac],
     ask: @escaping MacSearch.Ask = { _, _, _ in nil },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
+    signals: DeviceSignals = .cool,
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -44,7 +45,7 @@ struct MobileControllerTests {
       kind: .iPad,
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: preferences,
-      seams: .test(clock: ContinuousClock(), dial: dial, openSettings: openSettings)
+      seams: .test(clock: ContinuousClock(), dial: dial, signals: signals, openSettings: openSettings)
     )
   }
 
@@ -582,6 +583,48 @@ struct MobileControllerTests {
     #expect(controller.state.savingCard == nil)
   }
 
+  @Test(
+    "while the saving card is open nothing goes to the Mac, the stage takes no key, and the keys row stays, dimmed",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func savingCardCoversStage() async throws {
+    let script = SignalScript()
+    script.say { $0.lowPowerMode = true }
+    let (controller, close) = try await controlling(signals: script.signals)
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    await eventually { controller.state.bar?.saving != nil }
+    #expect(controller.state.keys?.isEnabled == true)
+    controller.send(.openSaving)
+    #expect(controller.state.savingCard != nil)
+    await eventually { !input.controlling }
+    #expect(!input.takesKeys)
+    #expect(controller.state.keys?.isEnabled == false)
+    controller.send(.closeSaving)
+    #expect(controller.state.savingCard == nil)
+    await eventually { input.controlling }
+    #expect(input.takesKeys)
+    #expect(controller.state.keys?.isEnabled == true)
+  }
+
+  @Test(
+    "asked for while there is no mark, the saving card stays shut and control never stops",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func savingCardNeedsMark() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    let stops = Recorder<Bool>()
+    input.follow(for: stops, StageFollower(controlChanged: { stops.record($0) }))
+    controller.send(.openSaving)
+    for _ in 0..<1_000 {
+      await Task.yield()
+    }
+    #expect(controller.state.savingCard == nil)
+    #expect(stops.all.isEmpty)
+  }
+
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
     let defaults = suite.defaults
@@ -762,6 +805,30 @@ struct MobileControllerTests {
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: key("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }
     #expect(controller.state.bar == nil)
+  }
+
+  // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
+  // row. The device says what `signals` do.
+  private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {
+    let studioKey = key("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    let controller = try await controller(
+      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer },
+      signals: signals
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await eventually { controller.state.isOnStage }
+    let input = try #require(controller.stage?.pane.input)
+    input.keyChanged(true)
+    controller.send(.toggleKeys)
+    controller.send(.toggleControl)
+    await eventually { input.controlling }
+    return (controller, close)
   }
 
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.

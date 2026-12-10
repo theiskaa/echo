@@ -22,6 +22,10 @@ extension ViewerWords {
     localized: "Also in Settings, under Picture.",
     comment: "Viewer: under Save Energy on the card the saving mark opens"
   )
+  static let savingClose = String(
+    localized: "Close",
+    comment: "Viewer: what Esc on a keyboard presses on the card the saving mark opens, which closes it; never shown"
+  )
 
   /// Why the device saves: the card's title, the mark's value for VoiceOver, and the stats card's Saving line.
   static func savingReason(_ reason: SavingReason, here: Here) -> String {

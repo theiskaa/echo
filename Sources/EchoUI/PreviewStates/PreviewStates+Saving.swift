@@ -34,7 +34,8 @@
         title: mark.value,
         lines: lines,
         saveEnergy: SwitchRowState(title: "Save Energy", detail: nil, isOn: isOn),
-        footnote: mark.tone == .heat ? savingHeatFootnote : "Also in Settings, under Picture."
+        footnote: mark.tone == .heat ? savingHeatFootnote : "Also in Settings, under Picture.",
+        close: "Close"
       )
     }
 

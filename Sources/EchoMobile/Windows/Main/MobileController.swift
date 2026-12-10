@@ -14,7 +14,8 @@ import SwiftUI
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
 /// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help ›
 /// Gestures. The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by
-/// itself once the device saves nothing.
+/// itself once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the
+/// keys row stays in its place, dimmed.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -37,7 +38,8 @@ final class MobileController {
   // are changed.
   private var settings = MobileSettingsSession()
   private var gesturesOpen = false
-  // Whether the person opened the card of the bar's saving mark.
+  // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
+  // mark's going has shut it.
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
@@ -114,7 +116,7 @@ final class MobileController {
     }
     owner = self
     follow { [weak self] in
-      self?.pictureCovered ?? false
+      self.map { $0.pictureCovered || $0.savingOpen } ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
@@ -322,7 +324,7 @@ final class MobileController {
     case .closeGestures:
       gesturesOpen = false
     case .openSaving:
-      savingOpen = true
+      savingOpen = visit?.shown?.chrome.saving != nil
     case .closeSaving:
       savingOpen = false
     case .saveEnergy(let on):
@@ -606,7 +608,7 @@ final class MobileController {
   }
 
   // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac
-  // meanwhile.
+  // meanwhile and the keys row goes.
   private var pictureCovered: Bool {
     listCoversPicture || settings.isOpen || gesturesOpen
   }

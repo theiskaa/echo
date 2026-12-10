@@ -5,8 +5,8 @@ import EchoUI
 /// the picture was a finger or the Pencil, the soft keyboard is up, or the person asked for it with Show Keys. With a
 /// hardware keyboard attached, a key from it or a click from a trackpad or mouse hides it, unless it was asked for or
 /// the soft keyboard is up: a Magic Keyboard has no Esc, so its owner asks once, and it stays until Hide Keys. While
-/// input doesn't go to the Mac, as the picture is paused, the window isn't key or the scene isn't active, it stays,
-/// dimmed, and its keys take no touch, so a tap is never lost without a sign. Pure.
+/// input doesn't go to the Mac, as the picture is paused, the window isn't key, the scene isn't active or the saving
+/// mark's card is open, it stays, dimmed, and its keys take no touch, so a tap is never lost without a sign. Pure.
 nonisolated enum KeyRowShows {
   /// Whether the row shows, and whether its keys send.
   enum Shown: Equatable {
@@ -22,7 +22,7 @@ nonisolated enum KeyRowShows {
   ///
   /// - Parameters:
   ///   - chrome: What the visit shows round its picture; nil with no visit.
-  ///   - covered: Whether a sheet or the list of Macs is over the picture.
+  ///   - covered: Whether the list of Macs, Settings or Help › Gestures is over the picture.
   ///   - asked: Whether the person asked for the row with Show Keys.
   ///   - keyboardUp: Whether the soft keyboard is up.
   ///   - last: What the person last used on the picture, if anything yet.

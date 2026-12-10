@@ -21,19 +21,11 @@ struct MobileSettingsView<Recorder: View>: View {
           destination(page)
         }
     }
+    // On the sheet and not in a page's bar, so the key reaches it whichever page is in front: the first page's bar has
+    // the button a person sees.
     .background {
-      escape
+      EscapeKey(title: state.close, isOn: state.closesOnEscape) { send(.closeSettings) }
     }
-  }
-
-  // What Esc presses: on the sheet and not in a page's bar, so the key reaches it whichever page is in front. It draws
-  // nothing, and takes no touch: the first page's bar has the button a person sees.
-  private var escape: some View {
-    Button(state.close) { send(.closeSettings) }
-      .keyboardShortcut(state.closesOnEscape ? .cancelAction : nil)
-      .opacity(0)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
   }
 
   // A page opened over the first. The Mac's own sections never open here, and a Mac no longer paired has no page.

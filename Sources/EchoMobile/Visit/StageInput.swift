@@ -189,7 +189,7 @@ final class StageInput {
     route()
   }
 
-  /// Whether something is over the picture, as the list of Macs or Settings.
+  /// Whether something is over the picture, as the list of Macs, Settings or the saving mark's card.
   ///
   /// - Parameter covered: Whether it is.
   func cover(_ covered: Bool) {
