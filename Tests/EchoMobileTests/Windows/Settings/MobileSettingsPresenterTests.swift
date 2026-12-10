@@ -9,39 +9,120 @@ import Testing
 
 @MainActor
 struct MobileSettingsPresenterTests {
-  @Test("Forget asks with the pair-again line")
-  func forgetAsks() throws {
-    let key = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: key, mayConnectHere: false)
-    let state = settings(paired: [studio])
-    let row = try #require(state.macs.macs.first)
+  private let studio = PairedMac(
+    name: "Studio",
+    address: "studio.local",
+    key: Self.key("Studio"),
+    mayConnectHere: false
+  )
+  private let desk = PairedMac(
+    name: "Desk",
+    address: "desk.example.ts.net",
+    key: Self.key("Desk"),
+    mayConnectHere: false
+  )
+
+  @Test("the first page lists General and Macs, then Keyboard, then About, each by the section's name")
+  func firstPage() {
+    let rows = settings().sections
+    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.keyboard], [.about]])
+    let titles = rows.joined()
+      .map(\.title)
+    #expect(titles == ["General", "Macs", "Keyboard", "About"])
+  }
+
+  @Test("General's row shows this iPad's name as the Macs see it, iPad until one is typed")
+  func generalRow() {
+    #expect(row(.general, in: settings())?.value == "iPad")
+    #expect(row(.general, in: settings(name: "  Maya's iPad "))?.value == "Maya's iPad")
+  }
+
+  @Test("Macs' row counts the paired Macs in a badge, and has none with no Mac paired")
+  func macsRow() {
+    #expect(row(.macs, in: settings(paired: [studio, desk]))?.badge == "2")
+    #expect(row(.macs, in: settings())?.badge == nil)
+    #expect(row(.macs, in: settings())?.value == nil)
+  }
+
+  @Test("Keyboard's row shows the control shortcut's keys, ⌘ / until another is picked")
+  func keyboardRow() {
+    #expect(row(.keyboard, in: settings())?.value == "⌘ /")
+    let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    let own = settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: picked)))
+    #expect(row(.keyboard, in: own)?.value == "⌃⌥ C")
+  }
+
+  @Test("About's row shows the version, and its page the app's name with the version and build")
+  func about() {
+    let state = settings()
+    #expect(row(.about, in: state)?.value == "1.0")
+    #expect(state.about.name == "Echo")
+    #expect(state.about.version == "Version 1.0 (7)")
+    #expect(state.about.checksForUpdates == nil)
+  }
+
+  @Test("General's page has this iPad's name in its field under This iPad, with who sees it")
+  func generalPage() {
+    let general = settings(name: "Maya's iPad").general
+    #expect(general.thisDevice == "This iPad")
+    #expect(general.name.text == "Maya's iPad")
+    #expect(general.name.placeholder == "iPad")
+    #expect(general.footnote == "Your Macs see this name.")
+  }
+
+  @Test(
+    "Macs' page lists each paired Mac by the name shown, with its address, and Forget asks with the pair-again line"
+  )
+  func macsPage() throws {
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk Mac", icon: .iMac), for: ListedMac.choiceID(key: desk.key))
+    let macs = settings(paired: [studio, desk], looks: looks).macs
+    #expect(macs.list.macs.map(\.name) == ["Studio", "Desk Mac"])
+    #expect(macs.list.macs.map(\.detail) == ["studio.local", "desk.example.ts.net"])
+    #expect(macs.list.macs.map(\.symbol) == [MacIcon.macStudio.symbol, MacIcon.iMac.symbol])
+    let row = try #require(macs.list.macs.first)
     #expect(row.forgetQuestion == "Forget Studio?")
     #expect(row.forgetDetail == "To open it again, pair again while you're near it. On Studio, forget this iPad too.")
     #expect(row.forgetEvent == .forgetOpened(row.id))
-    #expect(state.name.placeholder == "iPad")
+    #expect(macs.mac(row.id) == row)
+    #expect(macs.add == "Add a Mac…")
+    #expect(macs.forgetMac == "Forget This Mac")
+  }
+
+  @Test("the pages the person opened stay open while their Macs are paired")
+  func pathKept() {
+    let id = ListedMac.choiceID(key: studio.key)
+    let path: [MobileSettingsPage] = [.section(.macs), .mac(id)]
+    #expect(settings(paired: [studio], path: path).path == path)
+  }
+
+  @Test("a Mac's page goes, with any page over it, once its Mac is no longer paired")
+  func forgottenMacsPageGoes() {
+    let id = ListedMac.choiceID(key: studio.key)
+    #expect(settings(paired: [desk], path: [.section(.macs), .mac(id)]).path == [.section(.macs)])
   }
 
   @Test("the control shortcut's card is the Mac's, with ⌘/ and no way back while it is the one iOS starts with")
   func shortcutCard() {
-    let state = settings()
-    #expect(state.shortcut.keys == ["⌘", "/"])
-    #expect(state.shortcut.spoken == "⌘/")
-    #expect(state.shortcut.title == ShortcutWords.takeControl)
-    #expect(state.shortcut.change == ShortcutWords.changeShortcut)
-    #expect(state.shortcut.reset == nil)
+    let card = settings().keyboard.shortcut
+    #expect(card.keys == ["⌘", "/"])
+    #expect(card.spoken == "⌘/")
+    #expect(card.title == ShortcutWords.takeControl)
+    #expect(card.change == ShortcutWords.changeShortcut)
+    #expect(card.reset == nil)
     let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     let own = settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: picked)))
-    #expect(own.shortcut.reset == ShortcutWords.useShortcut("⌘/"))
+    #expect(own.keyboard.shortcut.reset == ShortcutWords.useShortcut("⌘/"))
   }
 
   @Test("a shortcut refused while recording says that iPadOS keeps it")
   func refusedNamesIPadOS() {
     let kept = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
     let keys = MobileKeysChoice(recording: true, typed: .refused(kept, .systemKeeps))
-    let state = settings(keys)
-    #expect(state.shortcut.isRecording)
-    #expect(state.shortcut.detail == "iPadOS keeps ⌘⇥ for itself.")
-    #expect(state.shortcut.change == ShortcutWords.cancel)
+    let card = settings(keys).keyboard.shortcut
+    #expect(card.isRecording)
+    #expect(card.detail == "iPadOS keeps ⌘⇥ for itself.")
+    #expect(card.change == ShortcutWords.cancel)
   }
 
   @Test("the switch for ⌥Tab and ⌥Space shows whether they go as ⌘Tab and ⌘Space, under Hardware Keyboard")
@@ -81,11 +162,12 @@ struct MobileSettingsPresenterTests {
     #expect(haptics?.isOn == false)
   }
 
-  @Test("the sliders stand at macOS's own pace, and a step moves the pace to it")
-  func repeatSliders() {
+  @Test("the steppers stand at macOS's own pace, showing its values, and a step moves the pace to it")
+  func repeatSteppers() {
     let keyboard = settings().keyboard
     #expect(keyboard.repeatDelay.steps == KeyRepeatPace.delays.count)
     #expect(KeyRepeatPace.delays[keyboard.repeatDelay.step] == .milliseconds(500))
+    #expect(keyboard.repeatDelay.value == "0.5s")
     #expect(KeyRepeatPace.intervals[keyboard.repeatRate.step] == KeyRepeatPace.standard.interval)
     #expect(keyboard.repeatRate.value == "12 a second")
     #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
@@ -95,18 +177,43 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
   }
 
-  // Settings with this iPad's name as it came, the Macs given, and the keys as said.
+  @Test("a step between whole repeats a second shows its tenth, and the shortest delay its thousandths")
+  func stepperValues() {
+    let slow = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, rate: 2)))
+    #expect(settings(slow).keyboard.repeatRate.value == "5.5 a second")
+    let quick = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, delay: 6)))
+    #expect(settings(quick).keyboard.repeatDelay.value == "0.225s")
+  }
+
+  // Settings with this iPad's name, the Macs, the keys and the pages open as given, at version 1.0, build 7.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
-    paired: [PairedMac] = []
+    name: String? = nil,
+    paired: [PairedMac] = [],
+    looks: MacLooks = MacLooks(),
+    path: [MobileSettingsPage] = []
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
-      name: nil,
+      name: name,
       paired: paired,
-      looks: MacLooks(),
+      looks: looks,
       forgetFailed: nil,
       keys: keys,
+      path: path,
+      version: ("1.0", "7"),
       here: .iPad
     )
+  }
+
+  // A section's row on the first page.
+  private func row(_ section: SettingsSection, in state: MobileSettingsState) -> SettingsSectionRow? {
+    state.sections
+      .joined()
+      .first { $0.section == section }
+  }
+
+  // A key that stands for the Mac named.
+  private static func key(_ name: String) -> KeyHash {
+    KeyHash(bytes: Data(SHA256.hash(data: Data(name.utf8))))
   }
 }

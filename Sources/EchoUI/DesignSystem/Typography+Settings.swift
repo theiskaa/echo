@@ -3,8 +3,8 @@ import SwiftUI
 extension Typography {
   /// A Settings section's title, at the top of the card.
   static let settingsTitle = Font.system(size: 22, weight: .bold)
-  /// The line under it.
-  static let settingsLead = Font.system(size: 12.5)
+  /// The line under it, and About's note; on iOS a text style, so About's note grows with the person's text size.
+  static let settingsLead = Platform.pick(mac: Font.system(size: 12.5), mobile: Font.subheadline)
   /// This Mac's name on its panel.
   static let thisMacPanelName = Font.system(size: 16, weight: .semibold)
   /// A row's detail on a card.
@@ -14,6 +14,20 @@ extension Typography {
   /// A large key cap's symbol, such as ⌘, and its word, such as Esc, smaller as a word is wider.
   static let keySymbol = Font.system(size: 16, weight: .semibold)
   static let keyWord = Font.system(size: 13, weight: .semibold)
-  /// The extra leading of the lines under a title in Settings: 12.5/18 and 11.5/16.
-  static let settingsLeading: CGFloat = 3
+  /// The extra leading of the lines under a title in Settings: 12.5/18 and 11.5/16. None on iOS, where a text style
+  /// carries its own.
+  static let settingsLeading: CGFloat = Platform.pick(mac: 3, mobile: 0)
+  /// Where a row stands, at its end before a chevron or a stepper: as large as a row's name, and regular.
+  static let rowValue = Platform.pick(mac: Font.system(size: 13), mobile: Font.callout)
+  /// The chevron at the end of a row that opens a page.
+  static let chevron = Platform.pick(
+    mac: Font.system(size: 11, weight: .semibold),
+    mobile: Font.footnote.weight(.semibold)
+  )
+  /// A count in a badge at a row's end.
+  static let badge = Platform.pick(
+    mac: Font.system(size: 11, weight: .medium),
+    mobile: Font.subheadline.weight(.medium)
+  )
+  .monospacedDigit()
 }

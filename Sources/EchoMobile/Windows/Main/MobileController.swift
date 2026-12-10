@@ -6,12 +6,12 @@ import Observation
 import SwiftUI
 
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person
-/// chose, whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and
-/// Settings. The choice is kept in the preferences, so it opens on the last one, and shows nothing chosen until the
-/// paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it left, as
-/// ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the Mac
-/// meanwhile, and the keys row hides (``KeyRowShows``); so does Help › Gestures.
+/// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person chose,
+/// whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and Settings,
+/// with the pages open in it. The choice is kept in the preferences, so it opens on the last one, and shows nothing
+/// chosen until the paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it
+/// left, as ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the
+/// Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help › Gestures.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -31,6 +31,8 @@ final class MobileController {
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
   private var settingsOpen = false
+  // The pages open over Settings' first page, while it is open.
+  private var settingsPath: [MobileSettingsPage] = []
   private var gesturesOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
@@ -49,6 +51,8 @@ final class MobileController {
   @ObservationIgnored private let playsHaptics: Bool
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
+  // The app's version and build, which Settings › About shows.
+  @ObservationIgnored private let version: (number: String, build: String)
   // Whether a hardware keyboard is attached, which the keys row follows while it shows automatically.
   private var hardwareKeyboard: Bool
   // Follows keyboards being attached and going, for as long as the window lives.
@@ -67,8 +71,8 @@ final class MobileController {
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
   ///   - seams: What the stage asks of the world outside: the system, the clipboard, the clock, the device's uptime
-  ///     and how each visit's link is reached; whether the device plays haptics; and how Echo's page in the system's
-  ///     Settings opens.
+  ///     and how each visit's link is reached; whether the device plays haptics; how Echo's page in the system's
+  ///     Settings opens; and the app's version.
   init(
     device: Result<ThisIPad, LinkError>,
     kind: DeviceKind,
@@ -82,6 +86,7 @@ final class MobileController {
     self.preferences = preferences
     playsHaptics = seams.playsHaptics()
     openSettings = seams.openSettings
+    version = seams.version
     hardwareKeyboard = seams.hardwareKeyboard()
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisIPad) = device else {
@@ -170,6 +175,8 @@ final class MobileController {
           looks: preferences.looks,
           forgetFailed: forgetFailed,
           keys: keysChoice,
+          path: settingsPath,
+          version: version,
           here: kind.here
         ) : nil,
       lines: stage?.lines ?? StageLines(),
@@ -241,12 +248,17 @@ final class MobileController {
     case .openSettings:
       settingsOpen = true
     case .closeSettings:
-      settingsOpen = false
-      forgetFailed = nil
-      recorder.stop()
+      closeSettings()
+    case .settingsPath(let path):
+      openPages(path)
+    case .addMac:
+      closeSettings()
+      chosen = .add
+      front = .page
     case .name(let text):
       preferences.name = MacName.typed(text)
     case .settings(.forgetOpened(let id)):
+      settingsPath.removeAll { $0 == .mac(id) }
       forget(id)
     case .settings(.recordShortcut):
       recorder.toggle()
@@ -294,6 +306,23 @@ final class MobileController {
     case .pairTyped:
       pairTyped()
     }
+  }
+
+  // Settings closes, ending what was under way in it, and opens on its first page next time.
+  private func closeSettings() {
+    settingsOpen = false
+    settingsPath = []
+    forgetFailed = nil
+    recorder.stop()
+  }
+
+  // The pages open in Settings now. Leaving Keyboard lets go of a shortcut being recorded there, so the keys typed
+  // after are the page's in front.
+  private func openPages(_ path: [MobileSettingsPage]) {
+    if path.last != .section(.keyboard) {
+      recorder.stop()
+    }
+    settingsPath = path
   }
 
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose

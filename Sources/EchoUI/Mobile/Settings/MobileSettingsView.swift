@@ -1,0 +1,68 @@
+import SwiftUI
+
+/// Settings on iOS, in a sheet over the window, organised as iOS's own Settings is: a first page with a row for each
+/// section, where it stands at the row's end, in groups; and a page for each, opened over the first in the sheet, with
+/// the way back in its bar. A paired Mac's page opens from Macs. The pages open are the state's, so Settings opens on
+/// its first page each time, and a sample can show any page. It is iOS's own because it is a sheet: the Mac's Settings
+/// is a window with a sidebar and a page for each section. Its sections, their symbols and names, its rows, the
+/// shortcut's card, About and Forget's question are the Mac's; the card's recorder is the view given, which takes the
+/// next key typed while the card waits.
+struct MobileSettingsView<Recorder: View>: View {
+  let state: MobileSettingsState
+  let send: (MobileEvent) -> Void
+  @ViewBuilder let recorder: Recorder
+
+  var body: some View {
+    NavigationStack(path: Binding(get: { state.path }, set: { send(.settingsPath($0)) })) {
+      MobileSettingsHome(state: state, send: send)
+        .navigationDestination(for: MobileSettingsPage.self) { page in
+          destination(page)
+        }
+    }
+  }
+
+  // A page opened over the first. The Mac's own sections never open here, and a Mac no longer paired has no page.
+  @ViewBuilder private func destination(_ page: MobileSettingsPage) -> some View {
+    switch page {
+    case .section(.general):
+      MobileGeneralPage(state: state.general, title: state.title(of: .general), send: send)
+    case .section(.macs):
+      MobileMacsPage(state: state.macs, title: state.title(of: .macs), send: send)
+    case .section(.keyboard):
+      MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send) {
+        recorder
+      }
+    case .section(.about):
+      SheetPage(title: state.title(of: .about)) {
+        AboutPage(state: state.about) { _ in }
+      }
+    case .section:
+      EmptyView()
+    case .mac(let id):
+      if let mac = state.macs.mac(id) {
+        MobileMacPage(mac: mac, state: state.macs, send: send)
+      }
+    case .gestures:
+      EmptyView()
+    }
+  }
+}
+
+#if DEBUG
+  #Preview("The first page") {
+    MobileSettingsView(state: PreviewStates.mobileSettings) { _ in
+    } recorder: {
+      EmptyView()
+    }
+    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+  }
+
+  #Preview("Keyboard, dark") {
+    MobileSettingsView(state: PreviewStates.mobileSettings(at: [.section(.keyboard)])) { _ in
+    } recorder: {
+      EmptyView()
+    }
+    .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
+    .preferredColorScheme(.dark)
+  }
+#endif

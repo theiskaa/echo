@@ -14,9 +14,14 @@ public enum MobileEvent: Equatable, Sendable {
   case openSettings
   /// Closes Settings.
   case closeSettings
+  /// Opens a page of Settings, or goes back: the pages open over the first, as they stand now.
+  case settingsPath([MobileSettingsPage])
+  /// Closes Settings and shows the page for adding a Mac, from Settings › Macs.
+  case addMac
   /// Types this iPad's name, as the Macs will see it.
   case name(String)
-  /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice.
+  /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,
+  /// and the control shortcut's card.
   case settings(SettingsEvent)
   /// Opens Echo's page in the iPad's Settings, where Local Network is turned on.
   case openSystemSettings
@@ -30,9 +35,9 @@ public enum MobileEvent: Equatable, Sendable {
   case showKeys(Int)
   /// Whether the keys row's keys play haptics.
   case haptics(Bool)
-  /// How long a key is held before it repeats: the step of its slider.
+  /// How long a key is held before it repeats: the step of its stepper.
   case repeatDelay(Int)
-  /// How fast a held key repeats: the step of its slider.
+  /// How fast a held key repeats: the step of its stepper.
   case repeatRate(Int)
   /// Whether ⌘. goes to the Mac as Esc.
   case periodEscapes(Bool)

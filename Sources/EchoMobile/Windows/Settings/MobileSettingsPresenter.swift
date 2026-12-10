@@ -2,17 +2,25 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The iPad's Settings: its name as typed; the keyboard's part (``keyboard(_:here:)``), with the control
-/// shortcut drawn as the Mac's Settings draws it; and the Macs it is paired with, each with Forget.
+/// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
+/// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own and Forget; Keyboard
+/// (``keyboard(_:here:)``), with the control shortcut drawn as the Mac's Settings draws it; and About, as the Mac's.
+/// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
+/// which goes with any page over it. Pure.
 enum MobileSettingsPresenter {
+  /// The first page's sections, in their groups, in order.
+  static let groups: [[SettingsSection]] = [[.general, .macs], [.keyboard], [.about]]
+
   /// Settings.
   ///
   /// - Parameters:
-  ///   - name: This iPad's name as typed, if it was.
-  ///   - paired: The Macs this iPad is paired with.
+  ///   - name: This device's name as typed, if it was.
+  ///   - paired: The Macs this device is paired with.
   ///   - looks: The names and icons shown.
   ///   - forgetFailed: Why the last Forget failed, if it did.
   ///   - keys: The keyboard's choices, and the shortcut's recording.
+  ///   - path: The pages open over the first.
+  ///   - version: The app's version and build.
   ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
   /// - Returns: What Settings draws.
   static func state(
@@ -21,6 +29,8 @@ enum MobileSettingsPresenter {
     looks: MacLooks,
     forgetFailed: String?,
     keys: MobileKeysChoice = MobileKeysChoice(),
+    path: [MobileSettingsPage] = [],
+    version: (number: String, build: String),
     here: Here
   ) -> MobileSettingsState {
     let macs = paired.map { mac in
@@ -38,26 +48,84 @@ enum MobileSettingsPresenter {
         forgetEvent: .forgetOpened(id)
       )
     }
+    let shortcut = ShortcutCardPresenter.card(
+      keys.keyboard.shortcut,
+      standard: .mobileStandard,
+      recording: keys.recording,
+      typed: keys.typed,
+      here: here
+    )
     return MobileSettingsState(
       title: MobileSettingsWords.title,
-      done: MobileSettingsWords.done,
-      thisIPad: MobileSettingsWords.thisIPad,
-      name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
-      shortcut: ShortcutCardPresenter.card(
-        keys.keyboard.shortcut,
-        standard: .mobileStandard,
-        recording: keys.recording,
-        typed: keys.typed,
-        here: here
+      close: MobileSettingsWords.close,
+      path: shown(path, paired: macs),
+      sections: groups.map { group in
+        group.map { section in
+          row(section, name: name, paired: macs.count, keys: keys.keyboard.shortcut, version: version.number)
+        }
+      },
+      general: MobileGeneralSettingsState(
+        thisDevice: MobileSettingsWords.thisDevice(here: here),
+        name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
+        footnote: MobileSettingsWords.nameFootnote
       ),
-      keyboard: keyboard(keys, here: here),
-      macs: MacListState(
-        title: MobileSettingsWords.macs,
-        macs: macs,
-        empty: MobileSettingsWords.none,
-        footnote: forgetFailed
+      macs: MobileMacsSettingsState(
+        list: MacListState(
+          title: MobileSettingsWords.pairedMacs,
+          macs: macs,
+          empty: MobileSettingsWords.none,
+          footnote: forgetFailed
+        ),
+        add: MobileWords.addMac,
+        address: MobileSettingsWords.address,
+        forgetMac: MobileSettingsWords.forgetMac,
+        forget: MobileSettingsWords.forget
       ),
-      forget: MobileSettingsWords.forget
+      keyboard: keyboard(keys, shortcut: shortcut, here: here),
+      about: AboutPageState(
+        name: MobileSettingsWords.appName,
+        version: MobileSettingsWords.version(version.number, version.build),
+        note: MobileSettingsWords.aboutNote,
+        checksForUpdates: nil
+      )
     )
+  }
+
+  // A section's row on the first page, with where the section stands: this device's name, how many Macs are paired,
+  // the control shortcut's keys, or the app's version.
+  private static func row(
+    _ section: SettingsSection,
+    name: String?,
+    paired: Int,
+    keys shortcut: ControlShortcut,
+    version: String
+  ) -> SettingsSectionRow {
+    switch section {
+    case .general:
+      SettingsSectionRow(
+        section: section,
+        title: section.title,
+        value: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) } ?? MobileWords.iPad
+      )
+    case .macs:
+      SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)
+    case .keyboard:
+      SettingsSectionRow(section: section, title: section.title, value: shortcut.capped)
+    case .about:
+      SettingsSectionRow(section: section, title: section.title, value: version)
+    case .sharing, .picture, .touch:
+      SettingsSectionRow(section: section, title: section.title)
+    }
+  }
+
+  // The pages open over the first, up to the page of a Mac no longer paired, which goes with any page over it.
+  private static func shown(_ path: [MobileSettingsPage], paired: [RememberedMac]) -> [MobileSettingsPage] {
+    let gone = path.firstIndex { page in
+      guard case .mac(let id) = page else {
+        return false
+      }
+      return !paired.contains { $0.id == id }
+    }
+    return gone.map { Array(path[..<$0]) } ?? path
   }
 }

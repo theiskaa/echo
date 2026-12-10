@@ -21,7 +21,7 @@ enum SettingsKeys {
     guard !hasModifiers, !recording else {
       return nil
     }
-    let all = SettingsSection.allCases
+    let all = SettingsPresenter.sections
     guard let index = all.firstIndex(of: section) else {
       return nil
     }

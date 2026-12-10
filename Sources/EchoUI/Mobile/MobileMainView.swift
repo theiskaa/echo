@@ -11,8 +11,9 @@ import SwiftUI
 /// goes, in the row's own move; at 100% it scrolls clear of the row. The row rides on top of Echo's own keyboard while
 /// it is up, never another app's. A keyboard takes none of the picture's room: the card rises at Fit as the state
 /// says, the bar's own ground showing under its controls while it has. The window tells the picture's room, and what
-/// stands at its foot, as they change. Settings' shortcut card takes the next key typed through the recorder given.
-/// Help › Gestures shows in a sheet of its own (``GestureList``).
+/// stands at its foot, as they change. Settings shows in a form sheet, which keeps its size as its pages open; its
+/// shortcut card takes the next key typed through the recorder given. Help › Gestures shows in a sheet of its own
+/// (``GestureList``).
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -182,7 +183,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         MobileSettingsView(state: settings, send: send) {
           recorder
         }
-        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+        .presentationSizing(.form)
       }
     }
   }

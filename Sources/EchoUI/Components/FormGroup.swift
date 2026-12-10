@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Rows on a rounded group with thin lines between them, as in Setup and Settings, drawn in its look (``FormLook``).
 /// Its title can end in words that do something for the whole group, such as looking again. It reads from its leading
-/// edge wherever it stands, also on a page that centres its lines.
+/// edge wherever it stands, also on a page that centres its lines. On a page its rows are cut to its corners, so one
+/// lit as it is pressed follows them.
 struct FormGroup<Content: View>: View {
   var title: String?
   var footnote: String?
@@ -19,26 +20,13 @@ struct FormGroup<Content: View>: View {
         titleLine(title)
           .padding(.leading, look.titleInset)
       }
-      VStack(spacing: 0) {
-        Group(subviews: content) { rows in
-          // Each row keeps its own identity, so one coming in fades in at its place as the rows after it make room,
-          // rather than the rows trading content by position.
-          ForEach(rows) { row in
-            if row.id != rows.first?.id {
-              Divider()
-                .padding(.leading, separator.leading)
-                .padding(.trailing, separator.trailing)
-            }
-            row
-          }
+      rows
+        .environment(\.formLook, look)
+        .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
+        .overlay {
+          RoundedRectangle(cornerRadius: Radius.group)
+            .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
         }
-      }
-      .environment(\.formLook, look)
-      .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
-      .overlay {
-        RoundedRectangle(cornerRadius: Radius.group)
-          .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
-      }
       if let footnote {
         Text(footnote)
           .font(Typography.caption)
@@ -49,6 +37,33 @@ struct FormGroup<Content: View>: View {
       }
     }
     .multilineTextAlignment(.leading)
+  }
+
+  // The rows with lines between them, cut to the group's corners where the look says (``FormLook/clipsRows``).
+  @ViewBuilder private var rows: some View {
+    if look.clipsRows {
+      stack
+        .clipShape(RoundedRectangle(cornerRadius: Radius.group))
+    } else {
+      stack
+    }
+  }
+
+  private var stack: some View {
+    VStack(spacing: 0) {
+      Group(subviews: content) { rows in
+        // Each row keeps its own identity, so one coming in fades in at its place as the rows after it make room,
+        // rather than the rows trading content by position.
+        ForEach(rows) { row in
+          if row.id != rows.first?.id {
+            Divider()
+              .padding(.leading, separator.leading)
+              .padding(.trailing, separator.trailing)
+          }
+          row
+        }
+      }
+    }
   }
 
   private var separator: EdgeInsets {
@@ -125,19 +140,19 @@ struct FormGroup<Content: View>: View {
   #Preview("On a page's ground, holding each kind of row, light and dark") {
     @Previewable @State var typed = ""
     let add = PreviewStates.addMacNoneNearby
-    let settings = PreviewStates.mobileSettings
+    let macs = PreviewStates.mobileSettings.macs
     let look = FormLook.page
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
         FormGroup(
-          title: settings.macs.title,
+          title: macs.list.title,
           footnote: add.nearby,
           look: look,
           action: add.lookAgain.map { FormAction(title: $0) {} }
         ) {
-          ForEach(settings.macs.macs) { mac in
+          ForEach(macs.list.macs) { mac in
             FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
-              Button(settings.forget) {}
+              Button(macs.forget) {}
                 .buttonStyle(.capsule(look.forget, .small))
             }
           }

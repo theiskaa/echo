@@ -1,5 +1,5 @@
-/// The keyboard's part of the iPad's Settings: when the keys row shows and whether its keys play haptics, how held keys
-/// repeat, and, under the control shortcut, the hardware keyboard's switches.
+/// Keyboard in Settings on iOS: when the keys row shows and whether its keys play haptics, how held keys repeat, and
+/// the hardware keyboard's control shortcut and switches.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -9,16 +9,18 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var haptics: SwitchRowState?
   /// Under the keys row's choices.
   public var keysFootnote: String
-  /// "Key Repeat", over its sliders.
+  /// "Key Repeat", over its steppers.
   public var keyRepeat: String
   /// How long a key is held before it repeats.
-  public var repeatDelay: SliderRowState
+  public var repeatDelay: StepperRowState
   /// How fast a held key repeats.
-  public var repeatRate: SliderRowState
-  /// Under the sliders.
+  public var repeatRate: StepperRowState
+  /// Under the steppers.
   public var repeatFootnote: String
   /// "Hardware Keyboard", over the control shortcut and the switches.
   public var hardwareKeyboard: String
+  /// The control shortcut, as the Mac's Settings draws it.
+  public var shortcut: ShortcutCardState
   /// The switch that sends ⌥Tab and ⌥Space as ⌘Tab and ⌘Space.
   public var remaps: SwitchRowState
   /// The switch that sends ⌘. as Esc.
@@ -26,17 +28,18 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// Under the switches.
   public var hardwareFootnote: String
 
-  /// Creates the keyboard's part.
+  /// Creates the page.
   public init(
     keys: String,
     showKeys: MenuRowState,
     haptics: SwitchRowState?,
     keysFootnote: String,
     keyRepeat: String,
-    repeatDelay: SliderRowState,
-    repeatRate: SliderRowState,
+    repeatDelay: StepperRowState,
+    repeatRate: StepperRowState,
     repeatFootnote: String,
     hardwareKeyboard: String,
+    shortcut: ShortcutCardState,
     remaps: SwitchRowState,
     periodEscapes: SwitchRowState,
     hardwareFootnote: String
@@ -50,6 +53,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.repeatRate = repeatRate
     self.repeatFootnote = repeatFootnote
     self.hardwareKeyboard = hardwareKeyboard
+    self.shortcut = shortcut
     self.remaps = remaps
     self.periodEscapes = periodEscapes
     self.hardwareFootnote = hardwareFootnote

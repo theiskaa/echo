@@ -497,6 +497,54 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
+  @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
+  func settingsPages() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.path == [])
+    controller.send(.settingsPath([.section(.keyboard)]))
+    #expect(controller.state.settings?.path == [.section(.keyboard)])
+    controller.send(.closeSettings)
+    #expect(controller.state.settings == nil)
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.path == [])
+  }
+
+  @Test("going back from Keyboard lets go of a shortcut being recorded")
+  func leavingKeyboardStopsRecording() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.openSettings)
+    controller.send(.settingsPath([.section(.keyboard)]))
+    controller.send(.settings(.recordShortcut))
+    #expect(controller.recorder.isRecording)
+    controller.send(.settingsPath([]))
+    #expect(!controller.recorder.isRecording)
+  }
+
+  @Test("Add a Mac in Settings closes it on the page for adding a Mac")
+  func addMacFromSettings() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.openSettings)
+    controller.send(.settingsPath([.section(.macs)]))
+    controller.send(.addMac)
+    #expect(controller.state.settings == nil)
+    #expect(controller.state.selected == .add)
+    #expect(controller.state.front == .page)
+  }
+
+  @Test("Forget on a Mac's page goes back to Macs, where the Mac leaves once forgotten")
+  func forgetGoesBack() async throws {
+    let controller = try await twoPaired()
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
+    controller.send(.settings(.forgetOpened(studio.id)))
+    #expect(controller.state.settings?.path == [.section(.macs)])
+    await eventually { controller.state.settings?.macs.list.macs.count == 1 }
+    #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
+  }
+
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,

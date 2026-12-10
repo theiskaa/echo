@@ -4,7 +4,7 @@ import EchoViewer
 
 extension MobileSeams {
   /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, a device up since zero, haptics
-  /// as the test says, none unless it does, and Settings opening as the test records it.
+  /// as the test says, none unless it does, Settings opening as the test records it, and version 1.0, build 7.
   ///
   /// - Parameters:
   ///   - system: What the stage asks of the system.
@@ -33,7 +33,8 @@ extension MobileSeams {
       playsHaptics: { playsHaptics },
       openSettings: openSettings,
       hardwareKeyboard: { hardwareKeyboard },
-      hardwareKeyboardChanges: { keyboardChanges }
+      hardwareKeyboardChanges: { keyboardChanges },
+      version: ("1.0", "7")
     )
   }
 }

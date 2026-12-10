@@ -4,12 +4,8 @@ import Foundation
 enum SettingsWords {
   static let title = String(localized: "Settings", comment: "The Settings window's title, first in its title band")
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
-  static let sharing = String(localized: "Sharing", comment: "Settings section, and the group of its switches")
-  static let macs = String(localized: "Macs", comment: "Settings section")
+  static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
   static let otherSharing = String(localized: "Sharing", comment: "Settings: another Mac found that is shared")
-  static let picture = String(localized: "Picture", comment: "Settings section")
-  static let keyboard = String(localized: "Keyboard", comment: "Settings section")
-  static let about = String(localized: "About", comment: "Settings section")
   static let sharingLead = String(
     localized: "Who can see and use this Mac, and what Echo needs from macOS.",
     comment: "Settings: under Sharing's title"

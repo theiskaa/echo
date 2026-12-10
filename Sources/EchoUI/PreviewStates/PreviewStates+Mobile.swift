@@ -429,27 +429,10 @@
       return state
     }
 
-    static var mobileWithSettings: MobileMainState {
+    /// The window under Settings, at `settings`.
+    static func mobileWithSettings(_ settings: MobileSettingsState) -> MobileMainState {
       var state = mobileHome
-      state.settings = mobileSettings
-      return state
-    }
-
-    static var mobileWithSettingsRecording: MobileMainState {
-      var state = mobileHome
-      var settings = mobileSettings
-      settings.shortcut.keys = ["Type a shortcut"]
-      settings.shortcut.spoken = "Type a shortcut"
-      settings.shortcut.isRecording = true
-      settings.shortcut.detail = "iPadOS keeps ⌘Tab for itself."
-      settings.shortcut.change = "Cancel"
       state.settings = settings
-      return state
-    }
-
-    static var mobileWithSettingsNoMacs: MobileMainState {
-      var state = mobileHome
-      state.settings = mobileSettingsNoMacs
       return state
     }
 
@@ -525,24 +508,50 @@
       PreviewSample(name: "older", state: mobileEnded(older, "Other version")),
       PreviewSample(name: "cant-draw", state: mobileEnded(cantDraw, "No picture")),
       PreviewSample(name: "cant-start", state: mobileCantStart),
-      PreviewSample(name: "settings", state: mobileWithSettings),
-      PreviewSample(name: "settings-empty", state: mobileWithSettingsNoMacs),
-      PreviewSample(name: "settings-recording", state: mobileWithSettingsRecording),
+      PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
+      PreviewSample(name: "settings-general", state: mobileWithSettings(mobileSettings(at: [.section(.general)]))),
+      PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
+      PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
+      PreviewSample(
+        name: "settings-mac",
+        state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
+      ),
+      PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
+      PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+      PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
     ]
 
     static let mobileSettings = MobileSettingsState(
       title: "Settings",
-      done: "Done",
-      thisIPad: "This iPad",
-      name: NameFieldState(label: "Name", text: "", placeholder: "iPad"),
-      shortcut: ShortcutCardState(
-        keys: ["⌘", "/"],
-        spoken: "⌘/",
-        isRecording: false,
-        title: "Take or give back control",
-        detail: nil,
-        change: "Change Shortcut…",
-        reset: nil
+      close: "Close",
+      path: [],
+      sections: [
+        [
+          SettingsSectionRow(section: .general, title: "General", value: "iPad"),
+          SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
+        ],
+        [SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /")],
+        [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
+      ],
+      general: MobileGeneralSettingsState(
+        thisDevice: "This iPad",
+        name: NameFieldState(label: "Name", text: "", placeholder: "iPad"),
+        footnote: "Your Macs see this name."
+      ),
+      macs: MobileMacsSettingsState(
+        list: MacListState(
+          title: "Paired Macs",
+          macs: [
+            pairedMac("isswork", "isswork.local", "laptopcomputer"),
+            pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+          ],
+          empty: "None yet. A Mac you pair with is listed here.",
+          footnote: nil
+        ),
+        add: "Add a Mac…",
+        address: "Address",
+        forgetMac: "Forget This Mac",
+        forget: "Forget"
       ),
       keyboard: MobileKeyboardSettingsState(
         keys: "Keys",
@@ -553,26 +562,21 @@
           them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
           """,
         keyRepeat: "Key Repeat",
-        repeatDelay: SliderRowState(
-          title: "Delay Until Repeat",
-          steps: 7,
-          step: 4,
-          least: "Long",
-          most: "Short",
-          value: "0.5 seconds"
-        ),
-        repeatRate: SliderRowState(
-          title: "Key Repeat Rate",
-          steps: 7,
-          step: 4,
-          least: "Slow",
-          most: "Fast",
-          value: "12 a second"
-        ),
+        repeatDelay: StepperRowState(title: "Delay Until Repeat", steps: 7, step: 4, value: "0.5s"),
+        repeatRate: StepperRowState(title: "Key Repeat Rate", steps: 7, step: 4, value: "12 a second"),
         repeatFootnote: """
           For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
           """,
         hardwareKeyboard: "Hardware Keyboard",
+        shortcut: ShortcutCardState(
+          keys: ["⌘", "/"],
+          spoken: "⌘/",
+          isRecording: false,
+          title: "Take or give back control",
+          detail: nil,
+          change: "Change Shortcut…",
+          reset: nil
+        ),
         remaps: SwitchRowState(
           title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
           detail: nil,
@@ -585,29 +589,51 @@
           as in iPadOS.
           """
       ),
-      macs: MacListState(
-        title: "Macs",
-        macs: [
-          RememberedMac(
-            id: "isswork",
-            name: "isswork",
-            detail: "isswork.local",
-            symbol: "laptopcomputer",
-            forgetQuestion: "Forget isswork?",
-            forgetDetail: "To open it again, pair again while you're near it. On isswork, forget this iPad too.",
-            forgetEvent: .forgetOpened("isswork")
-          )
-        ],
-        empty: "None yet. A Mac you pair with is listed here.",
-        footnote: nil
-      ),
-      forget: "Forget"
+      about: AboutPageState(
+        name: "Echo",
+        version: "Version 0.1.0 (1)",
+        note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
+        checksForUpdates: nil
+      )
     )
 
+    /// A paired Mac as Settings on iOS lists it, by its name, with its address and Forget's question.
+    static func pairedMac(_ name: String, _ address: String, _ symbol: String) -> RememberedMac {
+      RememberedMac(
+        id: name,
+        name: name,
+        detail: address,
+        symbol: symbol,
+        forgetQuestion: "Forget \(name)?",
+        forgetDetail: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
+        forgetEvent: .forgetOpened(name)
+      )
+    }
+
+    /// Settings with `path` open over its first page.
+    static func mobileSettings(at path: [MobileSettingsPage]) -> MobileSettingsState {
+      var settings = mobileSettings
+      settings.path = path
+      return settings
+    }
+
+    /// Settings' Macs with none paired: no count on the first page, and the list's sentence in its place.
     static var mobileSettingsNoMacs: MobileSettingsState {
-      var state = mobileSettings
-      state.macs.macs = []
-      return state
+      var settings = mobileSettings(at: [.section(.macs)])
+      settings.sections[0][1].badge = nil
+      settings.macs.list.macs = []
+      return settings
+    }
+
+    /// Keyboard recording a new control shortcut, after ⌘Tab was typed.
+    static var mobileSettingsRecording: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.keyboard)])
+      settings.keyboard.shortcut.keys = ["Type a shortcut"]
+      settings.keyboard.shortcut.spoken = "Type a shortcut"
+      settings.keyboard.shortcut.isRecording = true
+      settings.keyboard.shortcut.detail = "iPadOS keeps ⌘Tab for itself."
+      settings.keyboard.shortcut.change = "Cancel"
+      return settings
     }
   }
 #endif

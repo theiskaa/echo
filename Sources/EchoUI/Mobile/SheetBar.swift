@@ -52,13 +52,13 @@ struct SheetBar: View {
 
 #if DEBUG
   #Preview("In a sheet") {
-    SheetBar(title: PreviewStates.mobileSettings.title, done: PreviewStates.mobileSettings.done) {}
+    SheetBar(title: PreviewStates.gestures.title, done: PreviewStates.gestures.done) {}
       .frame(width: SettingsLayout.column)
       .background(Palette.page)
   }
 
   #Preview("Too narrow for the title in its middle, dark") {
-    SheetBar(title: PreviewStates.mobileSettings.title, done: PreviewStates.mobileSettings.done) {}
+    SheetBar(title: PreviewStates.gestures.title, done: PreviewStates.gestures.done) {}
       .frame(width: 160)
       .background(Palette.page)
       .preferredColorScheme(.dark)

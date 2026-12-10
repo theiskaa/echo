@@ -3,7 +3,8 @@ import EchoViewer
 /// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,
 /// its clipboard, the clock waits and repeats are timed on, the time since the device started, which key presses are
 /// timed on, how a visit's link is reached, whether the device plays haptics, how Echo's page in the system's Settings
-/// opens, and whether a hardware keyboard is attached. The app passes the live ones (``live``); tests pass their own.
+/// opens, whether a hardware keyboard is attached, and the app's version. The app passes the live ones (``live``);
+/// tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -23,4 +24,6 @@ struct MobileSeams {
   var hardwareKeyboard: @MainActor @Sendable () -> Bool
   /// Each time a hardware keyboard is attached or goes, whether one is attached now.
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
+  /// The app's version and build, as Settings › About shows them.
+  var version: (number: String, build: String)
 }

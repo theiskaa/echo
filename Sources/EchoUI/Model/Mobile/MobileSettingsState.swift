@@ -1,41 +1,51 @@
-/// The iPad's Settings: this iPad's name; the keyboard's part, with the control shortcut; and the Macs it opens, each
-/// with Forget, which asks first.
+/// Settings on iOS: a first page with a row for each section, where it stands at its end, in groups; each section's
+/// page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
-  /// "Done", which closes it.
-  public var done: String
-  /// "This iPad", over its name.
-  public var thisIPad: String
-  /// The field for this iPad's name.
-  public var name: NameFieldState
-  /// The control shortcut, as the Mac's Settings draws it.
-  public var shortcut: ShortcutCardState
-  /// The keyboard's part: the keys row, key repeat, and the hardware keyboard's switches.
+  /// "Close", which VoiceOver reads for the button that closes Settings.
+  public var close: String
+  /// The pages open over the first, in the order they opened; the last shows.
+  public var path: [MobileSettingsPage]
+  /// The first page's rows, in their groups.
+  public var sections: [[SettingsSectionRow]]
+  /// General: this device's name.
+  public var general: MobileGeneralSettingsState
+  /// Macs: the paired Macs, each with a page of its own, and the way to add one.
+  public var macs: MobileMacsSettingsState
+  /// Keyboard: the keys row, how held keys repeat, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
-  /// The Macs this iPad opens.
-  public var macs: MacListState
-  /// "Forget", on a row and in the question it asks first.
-  public var forget: String
+  /// About: the app's name and version.
+  public var about: AboutPageState
 
   /// Creates Settings.
   public init(
     title: String,
-    done: String,
-    thisIPad: String,
-    name: NameFieldState,
-    shortcut: ShortcutCardState,
+    close: String,
+    path: [MobileSettingsPage],
+    sections: [[SettingsSectionRow]],
+    general: MobileGeneralSettingsState,
+    macs: MobileMacsSettingsState,
     keyboard: MobileKeyboardSettingsState,
-    macs: MacListState,
-    forget: String
+    about: AboutPageState
   ) {
     self.title = title
-    self.done = done
-    self.thisIPad = thisIPad
-    self.name = name
-    self.shortcut = shortcut
-    self.keyboard = keyboard
+    self.close = close
+    self.path = path
+    self.sections = sections
+    self.general = general
     self.macs = macs
-    self.forget = forget
+    self.keyboard = keyboard
+    self.about = about
+  }
+
+  /// A section's name, as its row on the first page says it, which its page's bar shows.
+  ///
+  /// - Parameter section: The section.
+  /// - Returns: Its name; empty for a section the first page doesn't list.
+  public func title(of section: SettingsSection) -> String {
+    let rows = sections.joined()
+    return rows.first { $0.section == section }?
+      .title ?? ""
   }
 }

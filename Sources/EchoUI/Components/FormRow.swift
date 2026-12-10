@@ -1,11 +1,14 @@
 import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
-/// Its name is words, or a view that takes the row's room, such as a field to type in. Where text grows, the tile
-/// grows with it, less than the words; at an accessibility size the control goes under the name where the two don't
-/// fit side by side, so neither breaks inside a word.
+/// Its name is words, or a view that takes the row's room, such as a field to type in. Its tile is the look's, or, in
+/// a colour of its own, a square with the symbol filled in white, as on Settings' first page on iOS. Where text grows,
+/// the tile grows with it, less than the words; at an accessibility size the control goes under the name where the two
+/// don't fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
   let symbol: String?
+  /// The tile's colour, for a square tile of its own; nil for the look's tile.
+  let tint: Color?
   let detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
   let dot: Color?
@@ -24,6 +27,7 @@ struct FormRow<Name: View, Trailing: View>: View {
 
   init(
     symbol: String? = nil,
+    tint: Color? = nil,
     detail: String? = nil,
     dot: Color? = nil,
     detailIsWarning: Bool = false,
@@ -32,6 +36,7 @@ struct FormRow<Name: View, Trailing: View>: View {
     @ViewBuilder trailing: () -> Trailing
   ) {
     self.symbol = symbol
+    self.tint = tint
     self.detail = detail
     self.dot = dot
     self.detailIsWarning = detailIsWarning
@@ -43,12 +48,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   var body: some View {
     HStack(spacing: FormLook.rowGap) {
       if let symbol {
-        Tile(
-          symbol: symbol,
-          side: look.tile * tileScale,
-          iconSize: ControlLayout.formTileIcon * tileScale,
-          shape: look.tileShape
-        )
+        tile(symbol)
       }
       if controlMayGoUnder {
         BesideOrUnderLayout(gap: FormLook.rowGap, spacing: Spacing.s) {
@@ -64,6 +64,28 @@ struct FormRow<Name: View, Trailing: View>: View {
     .padding(look.rowInset)
     .frame(minHeight: look.rowHeight)
     .accessibilityElement(children: .contain)
+  }
+
+  // The look's tile, or a square in the row's own colour with the symbol filled in white.
+  @ViewBuilder private func tile(_ symbol: String) -> some View {
+    if let tint {
+      Tile(
+        symbol: symbol,
+        side: look.tile * tileScale,
+        iconSize: ControlLayout.formTileIcon * tileScale,
+        shape: .square,
+        background: tint,
+        foreground: Palette.onAccent
+      )
+      .symbolVariant(.fill)
+    } else {
+      Tile(
+        symbol: symbol,
+        side: look.tile * tileScale,
+        iconSize: ControlLayout.formTileIcon * tileScale,
+        shape: look.tileShape
+      )
+    }
   }
 
   private var words: some View {
@@ -107,13 +129,22 @@ extension FormRow where Trailing == EmptyView {
   /// A row with nothing at its end, such as one whose name is a field that takes the row's room.
   init(
     symbol: String? = nil,
+    tint: Color? = nil,
     detail: String? = nil,
     dot: Color? = nil,
     detailIsWarning: Bool = false,
     hint: String? = nil,
     @ViewBuilder name: () -> Name
   ) {
-    self.init(symbol: symbol, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint, name: name) {
+    self.init(
+      symbol: symbol,
+      tint: tint,
+      detail: detail,
+      dot: dot,
+      detailIsWarning: detailIsWarning,
+      hint: hint,
+      name: name
+    ) {
       EmptyView()
     }
   }
@@ -123,6 +154,7 @@ extension FormRow where Name == Text {
   /// A row with its name in words.
   init(
     symbol: String? = nil,
+    tint: Color? = nil,
     title: String,
     detail: String? = nil,
     dot: Color? = nil,
@@ -130,7 +162,7 @@ extension FormRow where Name == Text {
     hint: String? = nil,
     @ViewBuilder trailing: () -> Trailing
   ) {
-    self.init(symbol: symbol, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint) {
+    self.init(symbol: symbol, tint: tint, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint) {
       Text(title)
         .font(Typography.name)
     } trailing: {

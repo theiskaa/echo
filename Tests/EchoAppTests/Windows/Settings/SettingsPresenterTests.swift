@@ -81,13 +81,16 @@ struct SettingsPresenterTests {
     )
   }
 
-  @Test("every section's page is made, in the sidebar's order, and the chosen one is named in the title band")
+  @Test(
+    "every section of the Mac's is made, in the sidebar's order, iOS's own not among them, and the chosen one is named"
+  )
   func pages() {
     let macs = state(.macs)
-    #expect(macs.pages.map(\.section) == SettingsSection.allCases)
-    #expect(macs.sidebar.sections.map(\.section) == SettingsSection.allCases)
+    let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .about]
+    #expect(macs.pages.map(\.section) == sections)
+    #expect(macs.sidebar.sections.map(\.section) == sections)
     #expect(macs.sidebar.selected == .macs)
-    #expect(macs.sectionTitle == SettingsWords.macs)
+    #expect(macs.sectionTitle == SettingsSection.macs.title)
     #expect(macs.pages.first { $0.section == .about }?.lead == nil)
   }
 

@@ -6,6 +6,9 @@ import Foundation
 /// Settings' state, and the permission rows Setup shares. Every section's page is made each time, from values already
 /// read, so turning to a section changes only which page shows.
 enum SettingsPresenter {
+  /// The Mac's sections, in its sidebar's order.
+  static let sections: [SettingsSection] = [.sharing, .macs, .picture, .keyboard, .about]
+
   /// Settings.
   ///
   /// - Parameters:
@@ -49,8 +52,8 @@ enum SettingsPresenter {
     updates: Bool,
     macOS: OperatingSystemVersion
   ) -> SettingsState {
-    let pages = SettingsSection.allCases.map { section in
-      let content: SettingsContent =
+    let pages = sections.compactMap { section -> SettingsPage? in
+      let content: SettingsContent? =
         switch section {
         case .sharing:
           .sharing(
@@ -98,8 +101,11 @@ enum SettingsPresenter {
                 ) : nil
             )
           )
+        // iOS's own, which the Mac's Settings doesn't list.
+        case .general, .touch:
+          nil
         }
-      return SettingsPage(section: section, title: title(section), lead: lead(section), content: content)
+      return content.map { SettingsPage(section: section, title: section.title, lead: lead(section), content: $0) }
     }
     return SettingsState(
       sidebar: SettingsSidebarState(
@@ -116,27 +122,16 @@ enum SettingsPresenter {
           status: sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
           isSharing: sharing
         ),
-        sections: SettingsSection.allCases.map { SettingsSectionRow(section: $0, title: title($0)) },
+        sections: sections.map { SettingsSectionRow(section: $0, title: $0.title) },
         selected: session.section,
         label: SettingsWords.sections,
         version: SettingsWords.appVersion(version.number)
       ),
       title: SettingsWords.title,
-      sectionTitle: title(session.section),
+      sectionTitle: session.section.title,
       pages: pages,
       windowButtons: session.windowButtons
     )
-  }
-
-  // A section's name, in the sidebar, the title band and at the top of its page.
-  private static func title(_ section: SettingsSection) -> String {
-    switch section {
-    case .sharing: SettingsWords.sharing
-    case .macs: SettingsWords.macs
-    case .picture: SettingsWords.picture
-    case .keyboard: SettingsWords.keyboard
-    case .about: SettingsWords.about
-    }
   }
 
   // What a section is for, under its title; About says nothing more than its page does.
@@ -146,7 +141,7 @@ enum SettingsPresenter {
     case .macs: SettingsWords.macsLead
     case .picture: SettingsWords.pictureLead
     case .keyboard: SettingsWords.keyboardLead
-    case .about: nil
+    case .about, .general, .touch: nil
     }
   }
 

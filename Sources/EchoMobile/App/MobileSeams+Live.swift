@@ -6,8 +6,8 @@
 
   extension MobileSeams {
     /// The app's own: the system, the general pasteboard, the real clock, Echo's port at each Mac's address, the
-    /// device's own haptics, as its hardware tells, Echo's page in the system's Settings, and the hardware keyboards
-    /// GameController sees come and go.
+    /// device's own haptics, as its hardware tells, Echo's page in the system's Settings, the hardware keyboards
+    /// GameController sees come and go, and the version and build in the app's bundle.
     static let live = MobileSeams(
       system: .live,
       pasteboard: .live,
@@ -41,7 +41,11 @@
             gone.cancel()
           }
         }
-      }
+      },
+      version: (
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+      )
     )
   }
 #endif

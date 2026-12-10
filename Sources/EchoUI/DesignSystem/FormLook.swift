@@ -95,6 +95,32 @@ enum FormLook {
     }
   }
 
+  /// The title where headers are `prominence`: the look's own, or a heading in the label's ink where they stand out, as
+  /// on Settings' pages on iOS.
+  ///
+  /// - Parameter prominence: How far headers stand out where the group is.
+  /// - Returns: The title's font.
+  func title(_ prominence: Prominence) -> Font {
+    prominence == .increased ? Typography.headline : title
+  }
+
+  /// The title's ink where headers are `prominence`.
+  ///
+  /// - Parameter prominence: How far headers stand out where the group is.
+  /// - Returns: The title's ink.
+  func titleStyle(_ prominence: Prominence) -> HierarchicalShapeStyle {
+    prominence == .increased ? .primary : titleStyle
+  }
+
+  /// Whether the rows are cut to the group's corners, so a row lit as it is pressed, as one that opens a page, follows
+  /// them: on a page, where a row can open one.
+  var clipsRows: Bool {
+    switch self {
+    case .window, .card: false
+    case .page: true
+    }
+  }
+
   /// How far the group's title and footnote stand in from its sides: a little on a window and a card, and as far as
   /// its rows on a page, so they start where the rows do.
   var titleInset: CGFloat {
