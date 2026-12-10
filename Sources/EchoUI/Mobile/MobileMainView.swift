@@ -6,10 +6,10 @@ import SwiftUI
 /// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
 /// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
 /// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
-/// (``KeyRow``) stands across the foot of the picture's room, over the picture, in a slot that keeps the keyboard's
-/// room, so it rides on top of a keyboard that is up; the picture's card, which ignores the keyboard's room, never
-/// changes size for it, and rises at Fit as the state says. The window tells the picture's room and a key's width at
-/// the person's text size as they change. Settings' shortcut card takes the next key typed through the recorder given.
+/// (``KeyRow``) stands across the foot of the picture's room, over the picture, in the same room as the card, so the
+/// row coming and going never resizes the picture, and the card rises at Fit as the state says. The window tells the
+/// picture's room and a key's width at the person's text size as they change. Settings' shortcut card takes the next
+/// key typed through the recorder given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -197,14 +197,16 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver. It keeps
-  // the keyboard's room, which the card doesn't, so it rides on top of a keyboard that is up.
+  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver. It takes
+  // the card's room: a soft keyboard brought up by a text input of UIKit's ends the page above it, so the row rides on
+  // top of the keyboard; a slot that kept the keyboard's room as well counted it twice, and threw the row up under the
+  // bar (seen on the iPad's simulator, iOS 27.0).
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
       KeyRow(state: keys) { send(.keys($0)) }
         .padding(rowInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+        .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
   }
 

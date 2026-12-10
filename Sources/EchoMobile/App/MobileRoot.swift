@@ -38,6 +38,13 @@ struct MobileRoot: View {
     #if DEBUG
       if let sample = SampleLaunch.current {
         MobileGallery(name: sample.name, width: sample.width, compact: sample.compact)
+          #if os(iOS)
+            .background(alignment: .topLeading) {
+              if sample.keyboard {
+                KeyboardProbe()
+              }
+            }
+          #endif
       } else {
         window
       }
