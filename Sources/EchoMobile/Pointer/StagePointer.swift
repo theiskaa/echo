@@ -26,9 +26,7 @@ nonisolated struct StagePointer {
     guard picture.width > 0, picture.height > 0 else {
       return (0, 0)
     }
-    let x = min(max(point.x / picture.width, 0), 1) * Pointer.scale
-    let y = min(max(point.y / picture.height, 0), 1) * Pointer.scale
-    return (UInt16(x.rounded()), UInt16(y.rounded()))
+    return (Pointer.position(point.x / picture.width), Pointer.position(point.y / picture.height))
   }
 
   /// The pointer moved, hovering or dragging.

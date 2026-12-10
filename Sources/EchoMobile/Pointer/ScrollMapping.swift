@@ -63,11 +63,7 @@ nonisolated enum ScrollMapping {
   }
 
   private static func scroll(_ delta: CGPoint, lines: Bool, phase: ScrollPhase, momentum: ScrollMomentum) -> Scroll {
-    Scroll(dx: hundredths(delta.x), dy: hundredths(delta.y), lines: lines, phase: phase, momentum: momentum)
+    Scroll(dx: Scroll.units(delta.x), dy: Scroll.units(delta.y), lines: lines, phase: phase, momentum: momentum)
   }
 
-  private static func hundredths(_ value: CGFloat) -> Int32 {
-    let units = value * Scroll.unit
-    return Int32(clamping: Int(units.rounded()))
-  }
 }

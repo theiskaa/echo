@@ -57,9 +57,9 @@ nonisolated enum InputMapping {
     guard area.width > 0, area.height > 0 else {
       return (0, 0)
     }
-    let x = min(max((point.x - area.minX) / area.width, 0), 1) * Pointer.scale
-    let y = min(max(1 - (point.y - area.minY) / area.height, 0), 1) * Pointer.scale
-    return (UInt16(x.rounded()), UInt16(y.rounded()))
+    let x = Pointer.position((point.x - area.minX) / area.width)
+    let y = Pointer.position(1 - (point.y - area.minY) / area.height)
+    return (x, y)
   }
 
   /// The pointer moving to `point`, or nil when it is outside the picture and no button is held: a move outside isn't
@@ -195,17 +195,12 @@ nonisolated enum InputMapping {
     momentum: NSEvent.Phase
   ) -> Scroll {
     Scroll(
-      dx: hundredths(dx),
-      dy: hundredths(dy),
+      dx: Scroll.units(dx),
+      dy: Scroll.units(dy),
       lines: !precise,
       phase: scrollPhase(phase),
       momentum: momentumPhase(momentum)
     )
-  }
-
-  private static func hundredths(_ value: CGFloat) -> Int32 {
-    let units = value * Scroll.unit
-    return Int32(clamping: Int(units.rounded()))
   }
 
   private static func scrollPhase(_ phase: NSEvent.Phase) -> ScrollPhase {
