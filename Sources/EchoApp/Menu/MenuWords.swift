@@ -16,17 +16,12 @@ enum MenuWords {
     localized: "Off. No other Mac can see it.",
     comment: "Panel: what sharing means while off"
   )
-  static let yourMacs = String(localized: "Your Macs", comment: "Panel: the list of the person's other Macs")
   static let noMacsTitle = String(localized: "No other Macs yet", comment: "Panel: the Mac list is empty")
   static let noMacsDetail = String(
     localized: "On your other Mac, open Echo and turn on Share this Mac.",
     comment: "Panel: what to do when the Mac list is empty"
   )
   static let openSetup = String(localized: "Open Setup", comment: "Panel: opens Setup, from the empty Mac list")
-  static let lookingForMacs = String(
-    localized: "Looking for your Macs…",
-    comment: "Panel: the Mac list is empty while a look is under way"
-  )
   static let reopenFailed = String(
     localized: "Echo couldn't open again. Quit it, then open it yourself.",
     comment: "Setup and Settings: Reopen failed"

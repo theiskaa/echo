@@ -29,10 +29,6 @@ enum MobileSettingsWords {
     localized: "Forget This Mac",
     comment: "Settings › Macs, a Mac's page: forgets the Mac, after asking"
   )
-  static let forget = String(
-    localized: "Forget",
-    comment: "Settings › Macs, a Mac's page: the button of the question asked before forgetting the Mac"
-  )
   static let remaps = String(
     localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
     comment: "Settings › Keyboard: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
@@ -225,13 +221,6 @@ enum MobileSettingsWords {
     )
     return Measurement(value: delay / .seconds(1), unit: UnitDuration.seconds)
       .formatted(style)
-  }
-
-  static func forgetQuestion(_ name: String) -> String {
-    String(
-      localized: "Forget \(name)?",
-      comment: "Settings › Macs: asked before forgetting a Mac; the name is the Mac's"
-    )
   }
 
   static func forgetDetail(_ name: String) -> String {

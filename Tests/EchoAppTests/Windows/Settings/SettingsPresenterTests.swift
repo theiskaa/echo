@@ -130,7 +130,7 @@ struct SettingsPresenterTests {
     let macs = SettingsPresenter.macsPage(macs: [work], others: [], looks: looks)
     #expect(macs.allowed.macs.map(\.name) == ["Desk"])
     #expect(macs.opened.macs.map(\.symbol) == [MacIcon.iMac.symbol])
-    #expect(macs.allowed.macs.first?.forgetQuestion == SettingsWords.forgetQuestion("Desk"))
+    #expect(macs.allowed.macs.first?.forgetQuestion == MacWords.forgetQuestion("Desk"))
     guard case .sharing(let page) = state(.sharing, looks: looks).pages.first?.content else {
       Issue.record("Sharing shows another section's page")
       return

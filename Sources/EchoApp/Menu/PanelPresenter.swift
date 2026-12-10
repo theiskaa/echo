@@ -40,12 +40,12 @@ enum PanelPresenter {
       callout: problem.flatMap(callout),
       problemLine: problem.flatMap(line),
       person: person(host, since: since ?? now, looks: looks),
-      section: MenuWords.yourMacs,
+      section: MacWords.yourMacs,
       macs: macs.map {
         MacRowPresenter.row($0, look: looks.look(of: $0), opening: connection.opening, visiting: visiting)
       },
       isLooking: looking && macs.isEmpty,
-      lookingTitle: MenuWords.lookingForMacs,
+      lookingTitle: MacWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
       emptyDetail: MenuWords.noMacsDetail,
       openSetup: MenuWords.openSetup,

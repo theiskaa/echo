@@ -88,14 +88,14 @@ enum MobileSettingsPresenter {
           empty: MobileSettingsWords.none,
           footnote: forgetFailed
         ),
-        add: MobileWords.addMac,
+        add: MacWords.addMac,
         edit: MacEditorWords.edit,
         editor: editor(editing, paired: macs, here: here),
         address: MobileSettingsWords.address,
         pointing: Dictionary(uniqueKeysWithValues: macs.map { ($0.id, pointingMenu(picked: picks[$0.id])) }),
         pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,
-        forget: MobileSettingsWords.forget
+        forget: MacWords.forget
       ),
       picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner),
       keyboard: keyboard(keys, shortcut: shortcut, locale: locale),
@@ -127,7 +127,7 @@ enum MobileSettingsPresenter {
       detail: mac.address ?? "",
       symbol: look.shownIcon(own: mac.name)
         .symbol,
-      forgetQuestion: MobileSettingsWords.forgetQuestion(shown.inSentence),
+      forgetQuestion: MacWords.forgetQuestion(shown.inSentence),
       forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence),
       forgetEvent: .forgetOpened(id)
     )

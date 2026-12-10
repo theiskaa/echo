@@ -158,7 +158,7 @@ enum SettingsPresenter {
           detail: mac.mayControl ? SettingsWords.canControl : SettingsWords.canWatch,
           symbol: look.shownIcon(own: mac.name)
             .symbol,
-          forgetQuestion: SettingsWords.forgetQuestion(shown),
+          forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetDetail,
           forgetEvent: .forget(mac.rowID)
         )
@@ -173,7 +173,7 @@ enum SettingsPresenter {
           detail: address,
           symbol: look.shownIcon(own: mac.name)
             .symbol,
-          forgetQuestion: SettingsWords.forgetQuestion(shown),
+          forgetQuestion: MacWords.forgetQuestion(shown),
           forgetDetail: SettingsWords.forgetOpenedDetail,
           forgetEvent: .forgetOpened(mac.rowID)
         )
@@ -203,7 +203,7 @@ enum SettingsPresenter {
         footnote: SettingsWords.openedFootnote
       ),
       others: MacListState(title: SettingsWords.othersTitle, macs: found, empty: SettingsWords.noOthers, footnote: nil),
-      forget: SettingsWords.forget
+      forget: MacWords.forget
     )
   }
 

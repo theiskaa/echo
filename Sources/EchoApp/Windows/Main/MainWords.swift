@@ -14,8 +14,6 @@ enum MainWords {
     localized: "Can't be controlled yet",
     comment: "Main window: this Mac is shared, but Accessibility is off for Echo; a click opens Settings"
   )
-  static let addMac = String(localized: "Add a Mac…", comment: "Main window: the sidebar's last row")
-  static let addMacTitle = String(localized: "Add a Mac", comment: "Main window: the page for adding a Mac")
   static let noMacsDetail = String(
     localized: """
       On your other Mac, open Echo and turn on Share this Mac. It shows up here when both are on Tailscale or the \
@@ -23,7 +21,6 @@ enum MainWords {
       """,
     comment: "Main window: what to do on the other Mac, on the page with no Macs and the page for adding one"
   )
-  static let lookAgain = String(localized: "Look Again", comment: "Main window: looks for the other Macs again")
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")
   static let hideSidebar = String(localized: "Hide Sidebar", comment: "Main window and View menu: hides the sidebar")

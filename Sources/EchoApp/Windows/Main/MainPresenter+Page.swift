@@ -28,12 +28,12 @@ extension MainPresenter {
       let mac = macs.first(where: { $0.id == id }),
       let row = panel.macs.first(where: { $0.id == id })
     else {
-      let title = selected == .add ? MainWords.addMacTitle : panel.isLooking ? panel.lookingTitle : panel.emptyTitle
+      let title = selected == .add ? MacWords.addMacTitle : panel.isLooking ? panel.lookingTitle : panel.emptyTitle
       let empty = EmptyPageState(
         title: title,
         detail: MainWords.noMacsDetail,
         openSetup: panel.openSetup,
-        lookAgain: canLook ? MainWords.lookAgain : nil
+        lookAgain: canLook ? MacWords.lookAgain : nil
       )
       return (HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0), .empty(empty))
     }

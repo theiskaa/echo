@@ -4,17 +4,10 @@ import Foundation
 /// The iPad window's words. A Mac's row and page say what the Mac's window says (``MacWords``).
 enum MobileWords {
   static let iPad = String(localized: "iPad", comment: "iPad: what the Macs call this iPad until it is named")
-  static let yourMacs = String(localized: "Your Macs", comment: "iPad: the sidebar's title over the person's Macs")
-  static let looking = String(
-    localized: "Looking for your Macs…",
-    comment: "iPad: in the sidebar and on the page for adding a Mac, while a look finds none yet"
-  )
-  static let addMac = String(localized: "Add a Mac…", comment: "iPad: the sidebar's last row")
   static let rename = String(
     localized: "Rename…",
     comment: "iPad: in the menu of a paired Mac's row in the sidebar; opens the editor of its name and icon"
   )
-  static let addMacTitle = String(localized: "Add a Mac", comment: "iPad: the page for adding a Mac")
   static let getEcho = String(
     localized: "Echo needs to be open on your Mac too. Get it at echotail.net.",
     comment: "iPad: on the page for adding a Mac, above Share"
@@ -27,12 +20,7 @@ enum MobileWords {
     localized: "Pair while you're near your Mac: someone at it needs to click Allow.",
     comment: "Add a Mac: under the Macs found on this network"
   )
-  static let onThisNetwork = String(
-    localized: "On this network",
-    comment: "Add a Mac: the heading over the Macs found on this network"
-  )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
-  static let lookAgain = String(localized: "Look Again", comment: "iPad: looks for the Macs again")
   static let noneNearby = String(
     localized: "Echo found no Macs on this network. If Local Network is off for Echo, turn it on in Settings.",
     comment: "iPad: on the page for adding a Mac, above Open Settings, once a look found no Mac on this network"

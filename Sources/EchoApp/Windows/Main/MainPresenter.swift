@@ -82,7 +82,7 @@ enum MainPresenter {
         selected: selected,
         isLooking: panel.isLooking,
         lookingTitle: panel.lookingTitle,
-        add: MainWords.addMac,
+        add: MacWords.addMac,
         settings: MainWords.settings,
         editor: editor,
         rename: NamingWords.rename,

@@ -207,7 +207,7 @@ struct MainPresenterTests {
     }
     #expect(page.title == MenuWords.noMacsTitle)
     #expect(page.detail == MainWords.noMacsDetail)
-    #expect(page.lookAgain == MainWords.lookAgain)
+    #expect(page.lookAgain == MacWords.lookAgain)
     #expect(empty.sidebar.selected == nil)
   }
 

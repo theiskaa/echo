@@ -58,6 +58,24 @@ package enum MacWords {
     comment: "A Mac's page: under its name, when it was found on the local network"
   )
 
+  package static let yourMacs = String(
+    localized: "Your Macs",
+    comment: "The list of the person's Macs: its title in the sidebar and the panel"
+  )
+  package static let lookingForMacs = String(
+    localized: "Looking for your Macs…",
+    comment: "The list of Macs, and the page for adding a Mac: while a look finds none yet"
+  )
+  package static let addMac = String(localized: "Add a Mac…", comment: "The sidebar's last row")
+  package static let addMacTitle = String(localized: "Add a Mac", comment: "The page for adding a Mac")
+  package static let lookAgain = String(localized: "Look Again", comment: "Looks for the Macs again")
+
+  package static let forget = String(localized: "Forget", comment: "Forgets a Mac, after asking")
+
+  package static func forgetQuestion(_ name: String) -> String {
+    String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac's")
+  }
+
   package static func turnOnSharing(_ name: String) -> String {
     String(
       localized: "Turn on sharing on \(name) to open it",

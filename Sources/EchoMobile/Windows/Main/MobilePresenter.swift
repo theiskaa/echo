@@ -132,15 +132,15 @@ enum MobilePresenter {
       )
     }
     return MobileMainState(
-      macsHeading: MobileWords.yourMacs,
+      macsHeading: MacWords.yourMacs,
       macs: rows,
       selected: selected,
       isLooking: looking && macs.isEmpty,
-      lookingTitle: MobileWords.looking,
-      add: reading ? nil : MobileWords.addMac,
+      lookingTitle: MacWords.lookingForMacs,
+      add: reading ? nil : MacWords.addMac,
       menu: MacRowMenuState(
         rename: MobileWords.rename,
-        forget: MobileSettingsWords.forget,
+        forget: MacWords.forget,
         macs: remembered(macs, paired: paired, looks: looks)
       ),
       editor: editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) },
@@ -269,17 +269,17 @@ enum MobilePresenter {
     typed: String
   ) -> AddMacPageState {
     AddMacPageState(
-      title: MobileWords.addMacTitle,
+      title: MacWords.addMacTitle,
       getEcho: MobileWords.getEcho,
       share: MobileWords.share,
       link: download,
       nearby: MobileWords.pairNearby,
       naming: naming,
-      network: MobileWords.onThisNetwork,
+      network: MacWords.onThisNetwork,
       macs: found,
       pair: MobileWords.pair,
       isLooking: looking && found.isEmpty,
-      lookingTitle: MobileWords.looking,
+      lookingTitle: MacWords.lookingForMacs,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
       noNew: noNew,
@@ -288,7 +288,7 @@ enum MobilePresenter {
       typedPlaceholder: MobileWords.typedPlaceholder,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
-      lookAgain: looking ? nil : MobileWords.lookAgain
+      lookAgain: looking ? nil : MacWords.lookAgain
     )
   }
 }

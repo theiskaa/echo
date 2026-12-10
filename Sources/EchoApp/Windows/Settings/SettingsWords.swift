@@ -120,7 +120,6 @@ enum SettingsWords {
   )
   static let canControl = String(localized: "Can control", comment: "Settings: a remembered Mac")
   static let canWatch = String(localized: "Can watch", comment: "Settings: a remembered Mac")
-  static let forget = String(localized: "Forget", comment: "Settings: forgets a Mac")
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
   static let needsApplications = String(
     localized: "Echo needs to be in Applications for this.",
@@ -144,10 +143,6 @@ enum SettingsWords {
     localized: "It has to ask again, and be allowed here, before it opens this Mac.",
     comment: "Settings: what forgetting a Mac does"
   )
-
-  static func forgetQuestion(_ name: String) -> String {
-    String(localized: "Forget \(name)?", comment: "Settings: asked before forgetting a Mac")
-  }
 
   static let showStats = String(localized: "Show stats", comment: "Settings switch")
   static let showStatsDetail = String(

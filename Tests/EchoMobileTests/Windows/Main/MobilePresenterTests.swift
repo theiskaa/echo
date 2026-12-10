@@ -242,7 +242,7 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.network == MobileWords.onThisNetwork)
+    #expect(page.network == MacWords.onThisNetwork)
     #expect(page.tailscale == MobileWords.overTailscale)
   }
 
@@ -257,7 +257,7 @@ struct MobilePresenterTests {
       return
     }
     #expect([first, again].allSatisfy { $0.lookAgain == nil })
-    #expect([none, found].allSatisfy { $0.lookAgain == MobileWords.lookAgain })
+    #expect([none, found].allSatisfy { $0.lookAgain == MacWords.lookAgain })
   }
 
   @Test("a look that found only Macs already paired says they are in the sidebar")
