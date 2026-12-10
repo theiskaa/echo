@@ -6,9 +6,10 @@ import SwiftUI
 /// Keyboard at its trailing end; when room runs short, the keys go in a set order, the modifiers last of all but
 /// Keyboard, More and Esc. The tray holds what went, then the F-keys, then the keys that edit and move through a
 /// document, Paste at their head when it went too, then the system's keys: a group shares a line with the one before
-/// when it fits there whole, and no key stands alone on a line where it fits on the next or the one before. Pure, given
-/// the row's width, a key's width at the person's text size, the keys present and those More holds, so it holds at any
-/// width: a phone's, a folded Duo's, a window beside another.
+/// when it fits there whole, or runs on from it when it holds one key alone, a group's last line takes a key from the
+/// line before rather than hold one alone, and no key stands alone on a line where it fits on the next or the one
+/// before. Pure, given the row's width, a key's width at the person's text size, the keys present and those More holds,
+/// so it holds at any width: a phone's, a folded Duo's, a window beside another.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
@@ -134,9 +135,10 @@ enum KeyRowFit {
     }
   }
 
-  // The groups in lines `cells` wide: a group shares the line before when it fits there whole, else it starts a line of
-  // its own and runs on over as many as it needs, F-keys breaking only between fours. A key left alone on a line then
-  // joins the line after it, at its start, or else the one before, at its end, where it fits.
+  // The groups in lines `cells` wide: a group shares the line before when it fits there whole; else it runs on from
+  // the line before when that holds one key alone, or from a line of its own, over as many as it needs, F-keys breaking
+  // only between fours. A key left alone on a line then joins the line after it, at its start, or else the one before,
+  // at its end, where it fits.
   private static func lines(_ groups: [[KeyRowKey]], cells: Int) -> [[[KeyRowKey]]] {
     var lines: [[[KeyRowKey]]] = []
     for group in groups {
@@ -144,17 +146,37 @@ enum KeyRowFit {
         lines[lines.count - 1].append(group)
         continue
       }
+      var line = lines.last?.joined().count == 1 ? lines.removeLast() : []
       var block: [KeyRowKey] = []
+      var made = 0
       for run in runs(group, cells: cells) {
-        if block.count + run.count > cells {
-          lines.append([block])
+        if line.joined().count + block.count + run.count > cells {
+          lines.append(block.isEmpty ? line : line + [block])
+          made += block.isEmpty ? .zero : 1
+          line = []
           block = []
         }
         block += run
       }
-      lines.append([block])
+      lines.append(line + [block])
+      if made > .zero {
+        givingTheLastKey(&lines)
+      }
     }
     return joiningLoneKeys(lines, cells: cells)
+  }
+
+  // A group's last line, run on from the line before, holding one key: the line before gives it its last key, where
+  // that leaves it two and the key isn't one of the F-keys' fours.
+  private static func givingTheLastKey(_ lines: inout [[[KeyRowKey]]]) {
+    let last = lines.count - 1
+    guard lines[last].joined().count == 1, let given = lines[last - 1].last, given.count > 2,
+      let key = given.last, kind(key) != .function
+    else {
+      return
+    }
+    lines[last - 1][lines[last - 1].count - 1].removeLast()
+    lines[last][lines[last].startIndex].insert(key, at: .zero)
   }
 
   // Each line holding one key alone, joined to the line after it, at its start, where the key fits there, or else to

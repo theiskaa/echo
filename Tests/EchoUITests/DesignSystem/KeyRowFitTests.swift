@@ -13,22 +13,29 @@ struct KeyRowFitTests {
   private let withoutModeOrKeyboard: Set<KeyRowKey> = [
     .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
   ]
+  // The keys a row has with touch but before typing: the mode key, and no Keyboard key.
+  private let withoutKeyboard: Set<KeyRowKey> = [
+    .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .mode, .paste, .more,
+  ]
   private let functions = (1...12)
     .map(KeyRowKey.function)
   private let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
   private let system: [KeyRowKey] = [.switchApps, .spotlight]
+  // The Mac's system actions, which follow Switch Apps and Spotlight in the tray.
+  private let actions: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
 
   // The row in a window `width` points wide, inside the card's inset at each side.
   private func layout(
     _ width: CGFloat,
     key: CGFloat = KeyRowLayout.key,
-    present: Set<KeyRowKey>? = nil
+    present: Set<KeyRowKey>? = nil,
+    more: [KeyRowKey]? = nil
   ) -> KeyRowFit.Layout {
     KeyRowFit.layout(
       width: width - WindowChrome.cardInset * 2,
       key: key,
       present: present ?? every,
-      more: functions + moving + system
+      more: more ?? functions + moving + system
     )
   }
 
@@ -120,11 +127,32 @@ struct KeyRowFitTests {
       ]
     )
     for width: CGFloat in [320, 375, 393, 402, 430, 744, 1024] {
-      for present in [every, withoutModeOrKeyboard] {
-        let lines = layout(width, present: present).tray
-        #expect(lines.allSatisfy { $0.joined().count > 1 })
+      for present in [every, withoutModeOrKeyboard, withoutKeyboard] {
+        for more in [functions + moving + system, functions + moving + system + actions] {
+          let lines = layout(width, present: present, more: more).tray
+          #expect(lines.allSatisfy { $0.joined().count > 1 })
+        }
       }
     }
+  }
+
+  @Test("a key alone on a line takes the next group's first keys beside it, the F-keys still in fours")
+  func loneKeyTakesTheNextGroup() {
+    let row = layout(393, present: withoutKeyboard)
+    #expect(row.keys == [.escape, .tab, .control, .option, .command, .shift, .more, .arrows])
+    #expect(
+      row.tray == [
+        [[.mode], Array(functions[0..<4])], [Array(functions[4..<12])], [[.paste] + moving, system],
+      ]
+    )
+  }
+
+  @Test("a group's last line takes a key from the line before rather than hold one alone")
+  func lastLineTakesAKey() {
+    let row = layout(320, more: functions + moving + system + actions)
+    let tail = Array(row.tray.suffix(2))
+    #expect(tail == [[system + actions.prefix(3)], [Array(actions.suffix(2))]])
+    #expect(row.trayKeys == [.tab, .option, .shift, .mode] + functions + [.paste] + moving + system + actions)
   }
 
   @Test("F-keys break only between fours")
