@@ -22,6 +22,10 @@ enum MobileSettingsWords {
     localized: "None yet. A Mac you pair with is listed here.",
     comment: "Settings › Macs: in place of the Macs, before any is paired"
   )
+  static let edit = String(
+    localized: "Edit…",
+    comment: "Settings › Macs, a Mac's page: opens the editor of the Mac's name and icon"
+  )
   static let address = String(
     localized: "Address",
     comment: "Settings › Macs, a Mac's page: before the name or address the Mac is reached at"

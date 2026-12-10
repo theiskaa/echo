@@ -516,6 +516,7 @@
         name: "settings-mac",
         state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
       ),
+      PreviewSample(name: "settings-mac-editing", state: mobileWithSettings(mobileSettingsEditing)),
       PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
       PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
       PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
@@ -557,6 +558,8 @@
           footnote: nil
         ),
         add: "Add a Mac…",
+        edit: "Edit…",
+        editor: nil,
         address: "Address",
         forgetMac: "Forget This Mac",
         forget: "Forget"
@@ -648,6 +651,22 @@
       var settings = mobileSettings(at: [.section(.macs)])
       settings.sections[0][1].badge = nil
       settings.macs.list.macs = []
+      return settings
+    }
+
+    /// isswork's page with the editor of its name and icon open, a name typed and Mac mini picked.
+    static var mobileSettingsEditing: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.macs), .mac("isswork")])
+      settings.macs.editor = editor(
+        .mac("isswork"),
+        place: .onPage,
+        name: "Desk",
+        own: "isswork",
+        icon: .macMini,
+        note: "Only this iPad uses this name."
+      )
+      settings.macs.list.macs[0].name = "Desk"
+      settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
       return settings
     }
 

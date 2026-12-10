@@ -121,6 +121,22 @@ struct MobileSettingsPresenterTests {
     #expect(macs.forgetMac == "Forget This Mac")
   }
 
+  @Test("a Mac's page has the editor of its name and icon while it is changed there, which only this iPad's name uses")
+  func editor() throws {
+    let id = ListedMac.choiceID(key: studio.key)
+    var edit = MacEdit(.other(id: id), place: .onPage, own: "Studio", look: MacLook())
+    edit.change(.name("Desk"))
+    let macs = settings(paired: [studio], looks: edit.shown(over: MacLooks()), editing: edit).macs
+    let editor = try #require(macs.editor)
+    #expect(editor.shows(.mac(id), at: .onPage))
+    #expect(editor.name == "Desk")
+    #expect(editor.placeholder == "Studio")
+    #expect(editor.note == "Only this iPad uses this name.")
+    #expect(macs.list.macs.first?.name == "Desk")
+    #expect(macs.edit == "Edit…")
+    #expect(settings(paired: [desk], editing: edit).macs.editor == nil)
+  }
+
   @Test("the pages the person opened stay open while their Macs are paired")
   func pathKept() {
     let id = ListedMac.choiceID(key: studio.key)
@@ -224,6 +240,7 @@ struct MobileSettingsPresenterTests {
     name: String? = nil,
     paired: [PairedMac] = [],
     looks: MacLooks = MacLooks(),
+    editing: MacEdit? = nil,
     pointing: TouchMode? = nil,
     path: [MobileSettingsPage] = []
   ) -> MobileSettingsState {
@@ -231,6 +248,7 @@ struct MobileSettingsPresenterTests {
       name: name,
       paired: paired,
       looks: looks,
+      editing: editing,
       forgetFailed: nil,
       keys: keys,
       pointing: pointing,

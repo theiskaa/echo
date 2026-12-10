@@ -18,6 +18,8 @@ public enum MobileEvent: Equatable, Sendable {
   case settingsPath([MobileSettingsPage])
   /// Closes Settings and shows the page for adding a Mac, from Settings › Macs.
   case addMac
+  /// Opens the editor of a paired Mac's name and icon, from its page in Settings, by its row's id.
+  case editMac(String)
   /// Types this iPad's name, as the Macs will see it.
   case name(String)
   /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,

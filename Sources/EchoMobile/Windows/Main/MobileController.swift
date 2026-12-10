@@ -36,6 +36,9 @@ final class MobileController {
   private var gesturesOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
+  // A paired Mac's name and icon while they are changed on its page in Settings; every place the Mac shows follows the
+  // draft until it is saved or put back.
+  private var editing: MacEdit?
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
 
@@ -152,11 +155,12 @@ final class MobileController {
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
+    let looks = editing.map { $0.shown(over: preferences.looks) } ?? preferences.looks
     return MobilePresenter.state(
       macs: search.directory.listed,
       paired: paired,
       facts: facts,
-      looks: preferences.looks,
+      looks: looks,
       chosen: chosen,
       looking: search.isLooking,
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
@@ -172,7 +176,8 @@ final class MobileController {
         ? MobileSettingsPresenter.state(
           name: preferences.name,
           paired: paired,
-          looks: preferences.looks,
+          looks: looks,
+          editing: editing,
           forgetFailed: forgetFailed,
           keys: keysChoice,
           pointing: preferences.pointingDefault,
@@ -258,6 +263,10 @@ final class MobileController {
       front = .page
     case .name(let text):
       preferences.name = MacName.typed(text)
+    case .editMac(let id):
+      edit(id)
+    case .settings(.editor(let change)):
+      keep(MacEdit.answer(change, to: &editing))
     case .settings(.forgetOpened(let id)):
       settingsPath.removeAll { $0 == .mac(id) }
       forget(id)
@@ -311,8 +320,10 @@ final class MobileController {
     }
   }
 
-  // Settings closes, ending what was under way in it, and opens on its first page next time.
+  // Settings closes, ending what was under way in it, a name being changed kept as it shows, and opens on its first
+  // page next time.
   private func closeSettings() {
+    keep(MacEdit.answer(.save, to: &editing))
     settingsOpen = false
     settingsPath = []
     forgetFailed = nil
@@ -326,6 +337,22 @@ final class MobileController {
       recorder.stop()
     }
     settingsPath = path
+  }
+
+  // Starts changing a paired Mac's name and icon, keeping any other change still open.
+  private func edit(_ id: String) {
+    keep(MacEdit.answer(.save, to: &editing))
+    guard let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id }) else {
+      return
+    }
+    editing = MacEdit(.other(id: id), place: .onPage, own: mac.name, look: preferences.macLooks.look(id))
+  }
+
+  // Keeps a draft that was saved, in the looks chosen for the Macs.
+  private func keep(_ kept: MacEdit?) {
+    if let kept {
+      preferences.macLooks = kept.shown(over: preferences.macLooks)
+    }
   }
 
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose
@@ -410,7 +437,7 @@ final class MobileController {
     }
   }
 
-  // Forgets the Mac's key, its routes with it, then reads the paired list again.
+  // Forgets the Mac's key, its routes with it, and the name and icon chosen for it, then reads the paired list again.
   private func forget(_ id: String) {
     guard case .success(let device) = device,
       let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id })
@@ -422,6 +449,7 @@ final class MobileController {
       do throws(LinkError) {
         try await device.store.stopOpening(mac.key)
         forgetFailed = nil
+        preferences.macLooks.forget(id, at: mac.address)
       } catch {
         forgetFailed = error.description
       }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The editor of a Mac's name and icon: a popover wide enough for every Mac's icon in one row.
+/// The editor of a Mac's name and icon: a popover wide enough for every Mac's icon in one row. On iOS an icon is a
+/// finger's size, and the buttons are a row's, so the three of them fit beside each other as wide as the icons.
 enum EditorLayout {
   static let padding = Spacing.l
   /// Between the figure, the name, the icons and the buttons.
@@ -10,8 +11,8 @@ enum EditorLayout {
   /// Between the name's field and the note under it.
   static let noteGap = Spacing.xs
   /// An icon's tile, and the symbol in it.
-  static let choice: CGFloat = 36
-  static let choiceIcon: CGFloat = 17
+  static let choice: CGFloat = Platform.pick(mac: 36, mobile: 44)
+  static let choiceIcon: CGFloat = Platform.pick(mac: 17, mobile: 22)
   static let choiceGap = Spacing.xs
   /// Every icon and the gaps between them in one row, with the popover's padding on both sides.
   static let width = choice * icons + choiceGap * (icons - 1) + padding * 2
@@ -21,4 +22,6 @@ enum EditorLayout {
   static let renameInset = EdgeInsets(top: Spacing.xxs, leading: Spacing.xs, bottom: Spacing.xxs, trailing: Spacing.xs)
   /// Above the buttons, so they stand apart from the icons.
   static let buttonsGap = Spacing.xs
+  /// Reset, Cancel and Save: the large buttons of a popover on the Mac, and on iOS a row's, so the three fit.
+  static let buttons = Platform.pick(mac: CapsuleButtonStyle.Size.large, mobile: .small)
 }

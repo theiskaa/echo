@@ -88,6 +88,17 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults).pointingDefault == nil)
   }
 
+  @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")
+  func keepsMacLooks() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults)
+    first.name = "Maya's iPad"
+    first.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: "key AAAA")
+    let again = MobilePreferences(suite.defaults)
+    #expect(again.looks.look("key AAAA") == MacLook(name: "Desk", icon: .iMac))
+    #expect(again.looks.thisMac == MacLook(name: "Maya's iPad", icon: .iPad))
+  }
+
   @Test("the gesture tip is kept as shown once it has shown")
   func keepsGestureTip() throws {
     let suite = try TestDefaults()

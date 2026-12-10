@@ -23,8 +23,10 @@
     private static let otherNote = "Only this Mac uses this name."
     private static let thisMacNote = "Other Macs see this name."
 
-    private static func editor(
+    /// The editor of `target`'s name and icon at `place`, with `name` typed and `icon` drawn.
+    static func editor(
       _ target: EditTarget,
+      place: EditPlace = .onRow,
       name: String,
       own: String,
       icon: MacIcon,
@@ -32,7 +34,7 @@
     ) -> MacEditorState {
       MacEditorState(
         target: target,
-        place: .onRow,
+        place: place,
         name: name,
         placeholder: own,
         nameLabel: "Name",

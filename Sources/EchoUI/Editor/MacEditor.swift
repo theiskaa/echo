@@ -54,14 +54,14 @@ struct MacEditor: View {
       .accessibilityLabel(editor.iconsLabel)
       HStack(spacing: Spacing.s) {
         Button(editor.reset) { send(.reset) }
-          .buttonStyle(.capsule(.quiet, .large))
+          .buttonStyle(.capsule(.quiet, EditorLayout.buttons))
           .disabled(!editor.canReset)
         Spacer(minLength: 0)
         Button(editor.cancel) { send(.cancel) }
-          .buttonStyle(.capsule(.quiet, .large))
+          .buttonStyle(.capsule(.quiet, EditorLayout.buttons))
           .keyboardShortcut(.cancelAction)
         Button(editor.save) { send(.save) }
-          .buttonStyle(.capsule(.quietDefault, .large))
+          .buttonStyle(.capsule(.quietDefault, EditorLayout.buttons))
           .keyboardShortcut(.defaultAction)
       }
       .padding(.top, EditorLayout.buttonsGap)

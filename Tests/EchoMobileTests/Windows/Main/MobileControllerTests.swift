@@ -558,6 +558,53 @@ struct MobileControllerTests {
     #expect(touch?.value == "Trackpad")
   }
 
+  @Test("a Mac renamed on its page in Settings shows its new name everywhere as it is typed, and Save keeps it")
+  func renameAndSave() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
+    controller.send(.editMac(studio.id))
+    #expect(controller.state.settings?.macs.editor?.shows(.mac(studio.id), at: .onPage) == true)
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.icon(.iMac))))
+    let names = controller.state.macs.map(\.name)
+    #expect(names.contains("Desk"))
+    #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
+    controller.send(.settings(.editor(.save)))
+    #expect(controller.state.settings?.macs.editor == nil)
+    let kept = MobilePreferences(defaults)
+    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk", icon: .iMac))
+  }
+
+  @Test("Cancel in a Mac's editor puts its name and icon back")
+  func renameAndCancel() async throws {
+    let controller = try await twoPaired()
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.editMac(studio.id))
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.cancel)))
+    #expect(controller.state.settings?.macs.mac(studio.id)?.name == "Studio")
+    #expect(controller.state.settings?.macs.editor == nil)
+  }
+
+  @Test("forgetting a Mac forgets the name chosen for it")
+  func forgetForgetsLook() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.editMac(studio.id))
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.settings(.editor(.save)))
+    controller.send(.settings(.forgetOpened(studio.id)))
+    await eventually { controller.state.settings?.macs.list.macs.count == 1 }
+    let kept = MobilePreferences(defaults)
+    #expect(kept.macLooks.look(studio.id) == MacLook())
+  }
+
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,

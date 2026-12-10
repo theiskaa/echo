@@ -9,7 +9,8 @@ import Observation
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
 /// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
 /// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
-/// with no pick, and whether the tip about the Mac trackpad's gestures has shown.
+/// with no pick, whether the tip about the Mac trackpad's gestures has shown, and the names and icons chosen for the
+/// Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -29,6 +30,7 @@ final class MobilePreferences {
     static let pointing = "pointing"
     static let pointingDefault = "pointingDefault"
     static let gestureTip = "gestureTip"
+    static let macLooks = "macLooks"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -119,6 +121,18 @@ final class MobilePreferences {
     didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
   }
 
+  /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this iPad's own is
+  /// its name (``looks``).
+  var macLooks: MacLooks {
+    didSet {
+      // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
+      let encoder = JSONEncoder()
+      if let written = try? encoder.encode(macLooks) {
+        defaults.set(written, forKey: Key.macLooks)
+      }
+    }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -161,6 +175,10 @@ final class MobilePreferences {
     pointingDefault = defaults.string(forKey: Key.pointingDefault)
       .flatMap(TouchMode.init(rawValue:))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
+    // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
+    macLooks =
+      defaults.data(forKey: Key.macLooks)
+      .flatMap { try? decoder.decode(MacLooks.self, from: $0) } ?? MacLooks()
   }
 
   /// The choices for the keys that go to the Mac.
@@ -168,9 +186,10 @@ final class MobilePreferences {
     KeyboardChoice(shortcut: controlShortcut, remaps: remaps, pace: keyRepeat, periodEscapes: periodEscapes)
   }
 
-  /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.
+  /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's as chosen here, else
+  /// its own.
   var looks: MacLooks {
-    var looks = MacLooks()
+    var looks = macLooks
     looks.thisMac = MacLook(name: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) }, icon: .iPad)
     return looks
   }

@@ -3,7 +3,8 @@ import EchoLink
 import EchoUI
 
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
-/// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own and Forget; Keyboard
+/// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
+/// editor changes its name and icon, and Forget; Keyboard
 /// (``keyboard(_:shortcut:here:)``), with the control shortcut drawn as the Mac's Settings draws it; Touch
 /// (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
@@ -17,7 +18,8 @@ enum MobileSettingsPresenter {
   /// - Parameters:
   ///   - name: This device's name as typed, if it was.
   ///   - paired: The Macs this device is paired with.
-  ///   - looks: The names and icons shown.
+  ///   - looks: The names and icons shown, a Mac's being changed among them as its editor has it.
+  ///   - editing: A Mac's name and icon while they are changed on its page, if they are.
   ///   - forgetFailed: Why the last Forget failed, if it did.
   ///   - keys: The keyboard's choices, and the shortcut's recording.
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
@@ -29,6 +31,7 @@ enum MobileSettingsPresenter {
     name: String?,
     paired: [PairedMac],
     looks: MacLooks,
+    editing: MacEdit? = nil,
     forgetFailed: String?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     pointing: TouchMode? = nil,
@@ -87,6 +90,8 @@ enum MobileSettingsPresenter {
           footnote: forgetFailed
         ),
         add: MobileWords.addMac,
+        edit: MobileSettingsWords.edit,
+        editor: editor(editing, paired: macs, here: here),
         address: MobileSettingsWords.address,
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MobileSettingsWords.forget
@@ -131,6 +136,14 @@ enum MobileSettingsPresenter {
     case .sharing, .picture:
       SettingsSectionRow(section: section, title: section.title)
     }
+  }
+
+  // The editor of a paired Mac's name and icon on its page, while the Mac is changed there and is still paired.
+  private static func editor(_ edit: MacEdit?, paired: [RememberedMac], here: Here) -> MacEditorState? {
+    guard let edit, case .other(let id) = edit.mac, paired.contains(where: { $0.id == id }) else {
+      return nil
+    }
+    return MacEditorPresenter.state(edit, target: .mac(id), here: here)
   }
 
   // The pages open over the first, up to the page of a Mac no longer paired, which goes with any page over it.
