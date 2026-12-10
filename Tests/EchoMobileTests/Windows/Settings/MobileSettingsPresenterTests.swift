@@ -22,13 +22,13 @@ struct MobileSettingsPresenterTests {
     mayConnectHere: false
   )
 
-  @Test("the first page lists General and Macs, then Keyboard, then About, each by the section's name")
+  @Test("the first page lists General and Macs, then Keyboard and Touch, then About, each by the section's name")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.keyboard], [.about]])
+    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.keyboard, .touch], [.about]])
     let titles = rows.joined()
       .map(\.title)
-    #expect(titles == ["General", "Macs", "Keyboard", "About"])
+    #expect(titles == ["General", "Macs", "Keyboard", "Touch", "About"])
   }
 
   @Test("General's row shows this iPad's name as the Macs see it, iPad until one is typed")
@@ -50,6 +50,38 @@ struct MobileSettingsPresenterTests {
     let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     let own = settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: picked)))
     #expect(row(.keyboard, in: own)?.value == "⌃⌥ C")
+  }
+
+  @Test("Touch's row shows how fingers point on a Mac with no pick, Automatically until the person chooses")
+  func touchRow() {
+    #expect(row(.touch, in: settings())?.value == "Automatically")
+    #expect(row(.touch, in: settings(pointing: .trackpad))?.value == "Trackpad")
+  }
+
+  @Test("Pointing offers Automatically, Touch and Trackpad with the Pointing key's faces, the person's choice chosen")
+  func pointingTiles() {
+    let pointing = settings(pointing: .touch).touch.pointing
+    #expect(pointing.choices.map(\.title) == ["Automatically", "Touch", "Trackpad"])
+    #expect(
+      pointing.choices.map(\.symbols) == [
+        [KeyRowSymbols.mode, KeyRowSymbols.trackpadMode], [KeyRowSymbols.mode], [KeyRowSymbols.trackpadMode],
+      ]
+    )
+    #expect(pointing.chosen == 1)
+    #expect(settings().touch.pointing.chosen == 0)
+  }
+
+  @Test("Pointing's choices set Automatically, Touch and Trackpad, by their places")
+  func pointingPlaces() {
+    #expect(MobileSettingsPresenter.pointing(0) == nil)
+    #expect(MobileSettingsPresenter.pointing(1) == .touch)
+    #expect(MobileSettingsPresenter.pointing(2) == .trackpad)
+  }
+
+  @Test("Touch opens the gestures Help › Gestures lists")
+  func gestures() {
+    #expect(settings().touch.gestures == "Gestures")
+    #expect(settings().gestures == GestureListPresenter.state)
   }
 
   @Test("About's row shows the version, and its page the app's name with the version and build")
@@ -185,12 +217,14 @@ struct MobileSettingsPresenterTests {
     #expect(settings(quick).keyboard.repeatDelay.value == "0.225s")
   }
 
-  // Settings with this iPad's name, the Macs, the keys and the pages open as given, at version 1.0, build 7.
+  // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,
+  // build 7.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
     paired: [PairedMac] = [],
     looks: MacLooks = MacLooks(),
+    pointing: TouchMode? = nil,
     path: [MobileSettingsPage] = []
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
@@ -199,6 +233,7 @@ struct MobileSettingsPresenterTests {
       looks: looks,
       forgetFailed: nil,
       keys: keys,
+      pointing: pointing,
       path: path,
       version: ("1.0", "7"),
       here: .iPad

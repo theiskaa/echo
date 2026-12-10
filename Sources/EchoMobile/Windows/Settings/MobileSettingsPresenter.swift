@@ -4,12 +4,13 @@ import EchoUI
 
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own and Forget; Keyboard
-/// (``keyboard(_:here:)``), with the control shortcut drawn as the Mac's Settings draws it; and About, as the Mac's.
+/// (``keyboard(_:shortcut:here:)``), with the control shortcut drawn as the Mac's Settings draws it; Touch
+/// (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
 /// which goes with any page over it. Pure.
 enum MobileSettingsPresenter {
   /// The first page's sections, in their groups, in order.
-  static let groups: [[SettingsSection]] = [[.general, .macs], [.keyboard], [.about]]
+  static let groups: [[SettingsSection]] = [[.general, .macs], [.keyboard, .touch], [.about]]
 
   /// Settings.
   ///
@@ -19,6 +20,7 @@ enum MobileSettingsPresenter {
   ///   - looks: The names and icons shown.
   ///   - forgetFailed: Why the last Forget failed, if it did.
   ///   - keys: The keyboard's choices, and the shortcut's recording.
+  ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
@@ -29,6 +31,7 @@ enum MobileSettingsPresenter {
     looks: MacLooks,
     forgetFailed: String?,
     keys: MobileKeysChoice = MobileKeysChoice(),
+    pointing: TouchMode? = nil,
     path: [MobileSettingsPage] = [],
     version: (number: String, build: String),
     here: Here
@@ -61,7 +64,14 @@ enum MobileSettingsPresenter {
       path: shown(path, paired: macs),
       sections: groups.map { group in
         group.map { section in
-          row(section, name: name, paired: macs.count, keys: keys.keyboard.shortcut, version: version.number)
+          row(
+            section,
+            name: name,
+            paired: macs.count,
+            keys: keys.keyboard.shortcut,
+            pointing: pointing,
+            version: version.number
+          )
         }
       },
       general: MobileGeneralSettingsState(
@@ -82,6 +92,8 @@ enum MobileSettingsPresenter {
         forget: MobileSettingsWords.forget
       ),
       keyboard: keyboard(keys, shortcut: shortcut, here: here),
+      touch: touch(pointing),
+      gestures: GestureListPresenter.state,
       about: AboutPageState(
         name: MobileSettingsWords.appName,
         version: MobileSettingsWords.version(version.number, version.build),
@@ -92,12 +104,13 @@ enum MobileSettingsPresenter {
   }
 
   // A section's row on the first page, with where the section stands: this device's name, how many Macs are paired,
-  // the control shortcut's keys, or the app's version.
+  // the control shortcut's keys, how fingers point on a Mac with no pick, or the app's version.
   private static func row(
     _ section: SettingsSection,
     name: String?,
     paired: Int,
     keys shortcut: ControlShortcut,
+    pointing: TouchMode?,
     version: String
   ) -> SettingsSectionRow {
     switch section {
@@ -111,9 +124,11 @@ enum MobileSettingsPresenter {
       SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)
     case .keyboard:
       SettingsSectionRow(section: section, title: section.title, value: shortcut.capped)
+    case .touch:
+      SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
     case .about:
       SettingsSectionRow(section: section, title: section.title, value: version)
-    case .sharing, .picture, .touch:
+    case .sharing, .picture:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

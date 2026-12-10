@@ -77,6 +77,17 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults).pointing == ["studio": .trackpad])
   }
 
+  @Test("fingers point on a Mac with no pick as the room says until the person chooses a way, which is kept")
+  func keepsPointingDefault() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults)
+    #expect(first.pointingDefault == nil)
+    first.pointingDefault = .trackpad
+    #expect(MobilePreferences(suite.defaults).pointingDefault == .trackpad)
+    first.pointingDefault = nil
+    #expect(MobilePreferences(suite.defaults).pointingDefault == nil)
+  }
+
   @Test("the gesture tip is kept as shown once it has shown")
   func keepsGestureTip() throws {
     let suite = try TestDefaults()

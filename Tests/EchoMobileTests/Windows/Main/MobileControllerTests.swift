@@ -545,6 +545,19 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
   }
 
+  @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
+  func pointingChosen() async throws {
+    let defaults = suite.defaults
+    let controller = try await controller(defaults: defaults, nearby: { [] })
+    controller.send(.openSettings)
+    controller.send(.pointing(2))
+    #expect(MobilePreferences(defaults).pointingDefault == .trackpad)
+    let touch = controller.state.settings?.sections
+      .joined()
+      .first { $0.section == .touch }
+    #expect(touch?.value == "Trackpad")
+  }
+
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,

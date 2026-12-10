@@ -175,6 +175,7 @@ final class MobileController {
           looks: preferences.looks,
           forgetFailed: forgetFailed,
           keys: keysChoice,
+          pointing: preferences.pointingDefault,
           path: settingsPath,
           version: version,
           here: kind.here
@@ -278,6 +279,8 @@ final class MobileController {
       preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, rate: step)
     case .periodEscapes(let on):
       preferences.periodEscapes = on
+    case .pointing(let place):
+      preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
     case .toggleControl:
       stage?.toggleControl()
     case .switchApps:

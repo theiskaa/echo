@@ -15,6 +15,10 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var macs: MobileMacsSettingsState
   /// Keyboard: the keys row, how held keys repeat, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
+  /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
+  public var touch: MobileTouchSettingsState
+  /// The gestures on the Mac's picture, from Touch.
+  public var gestures: GestureListState
   /// About: the app's name and version.
   public var about: AboutPageState
 
@@ -27,6 +31,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     general: MobileGeneralSettingsState,
     macs: MobileMacsSettingsState,
     keyboard: MobileKeyboardSettingsState,
+    touch: MobileTouchSettingsState,
+    gestures: GestureListState,
     about: AboutPageState
   ) {
     self.title = title
@@ -36,6 +42,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.general = general
     self.macs = macs
     self.keyboard = keyboard
+    self.touch = touch
+    self.gestures = gestures
     self.about = about
   }
 

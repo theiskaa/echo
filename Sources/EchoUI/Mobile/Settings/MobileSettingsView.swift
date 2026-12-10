@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Settings on iOS, in a sheet over the window, organised as iOS's own Settings is: a first page with a row for each
 /// section, where it stands at the row's end, in groups; and a page for each, opened over the first in the sheet, with
-/// the way back in its bar. A paired Mac's page opens from Macs. The pages open are the state's, so Settings opens on
-/// its first page each time, and a sample can show any page. It is iOS's own because it is a sheet: the Mac's Settings
-/// is a window with a sidebar and a page for each section. Its sections, their symbols and names, its rows, the
-/// shortcut's card, About and Forget's question are the Mac's; the card's recorder is the view given, which takes the
-/// next key typed while the card waits.
+/// the way back in its bar. A paired Mac's page opens from Macs, and the gestures from Touch, as Help › Gestures lists
+/// them. The pages open are the state's, so Settings opens on its first page each time, and a sample can show any
+/// page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a sidebar and a page for each
+/// section. Its sections, their symbols and names, its rows, the shortcut's card, About and Forget's question are the
+/// Mac's; the card's recorder is the view given, which takes the next key typed while the card waits.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -32,6 +32,8 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send) {
         recorder
       }
+    case .section(.touch):
+      MobileTouchPage(state: state.touch, title: state.title(of: .touch), send: send)
     case .section(.about):
       SheetPage(title: state.title(of: .about)) {
         AboutPage(state: state.about) { _ in }
@@ -43,7 +45,8 @@ struct MobileSettingsView<Recorder: View>: View {
         MobileMacPage(mac: mac, state: state.macs, send: send)
       }
     case .gestures:
-      EmptyView()
+      GestureList(state: state.gestures, close: nil)
+        .sheetPageTitle(state.gestures.title)
     }
   }
 }

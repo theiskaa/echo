@@ -17,10 +17,7 @@ struct SheetPage<Content: View>: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(Palette.page)
-    .navigationTitle(title)
-    #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-    #endif
+    .sheetPageTitle(title)
   }
 }
 

@@ -254,6 +254,14 @@ struct StagePaneTests {
     #expect(pane.input.touchMode == .trackpad)
   }
 
+  @Test("a Mac with no pick points as Settings › Touch says, whatever the room")
+  func pointingPreferred() {
+    let pane = controllablePane(preferred: .trackpad)
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .trackpad)
+  }
+
   @Test("the gesture tip waits for the control note to fade, shows for as long, and is told as shown only then")
   func gestureTip() async {
     let clock = ManualClock()
@@ -338,9 +346,14 @@ struct StagePaneTests {
   }
 
   // A pane whose visit has begun, in a window that is key in an active scene, with the person's pick for the Mac.
-  private func controllablePane(picked: TouchMode? = nil, clock: ManualClock = ManualClock()) -> StagePane {
+  private func controllablePane(
+    picked: TouchMode? = nil,
+    preferred: TouchMode? = nil,
+    clock: ManualClock = ManualClock()
+  ) -> StagePane {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.picked = { picked }
+    pane.preferred = { preferred }
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.input.keyChanged(true)
     pane.input.activeChanged(true)

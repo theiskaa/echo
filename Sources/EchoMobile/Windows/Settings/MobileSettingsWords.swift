@@ -83,6 +83,33 @@ enum MobileSettingsWords {
     localized: "Use ⌘. as Esc",
     comment: "Settings › Keyboard: the switch that sends ⌘. to the Mac as the Esc key"
   )
+  static let pointing = String(
+    localized: "Pointing",
+    comment: "Settings › Touch: the group over how fingers point on a Mac the person picked no way for"
+  )
+  static let pointingAutomatically = String(
+    localized: "Automatically",
+    comment: "Settings › Touch: Pointing's choice that leaves it to the size of the window"
+  )
+  static let pointingTouch = String(
+    localized: "Touch",
+    comment: "Settings › Touch: Pointing's choice where a tap clicks where it lands"
+  )
+  static let pointingTrackpad = String(
+    localized: "Trackpad",
+    comment: "Settings › Touch: Pointing's choice where one finger moves a pointer, as on a laptop's trackpad"
+  )
+  static let pointingFootnote = String(
+    localized: """
+      Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the keys \
+      row sets it for one Mac.
+      """,
+    comment: "Settings › Touch: under Pointing's choices"
+  )
+  static let gestures = String(
+    localized: "Gestures",
+    comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
+  )
   static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
   static let aboutNote = String(
     localized: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",

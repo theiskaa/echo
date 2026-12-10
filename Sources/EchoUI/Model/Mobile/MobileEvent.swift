@@ -41,6 +41,8 @@ public enum MobileEvent: Equatable, Sendable {
   case repeatRate(Int)
   /// Whether ⌘. goes to the Mac as Esc.
   case periodEscapes(Bool)
+  /// How fingers point on a Mac the person picked no way for: the choice of Settings › Touch, by its place.
+  case pointing(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.

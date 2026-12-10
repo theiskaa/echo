@@ -518,6 +518,11 @@
       ),
       PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
       PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+      PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
+      PreviewSample(
+        name: "settings-gestures",
+        state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
+      ),
       PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
     ]
 
@@ -530,7 +535,10 @@
           SettingsSectionRow(section: .general, title: "General", value: "iPad"),
           SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
         ],
-        [SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /")],
+        [
+          SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
+          SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
+        ],
         [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
       ],
       general: MobileGeneralSettingsState(
@@ -589,6 +597,24 @@
           as in iPadOS.
           """
       ),
+      touch: MobileTouchSettingsState(
+        pointingTitle: "Pointing",
+        pointing: ChoiceTilesState(
+          title: "Pointing",
+          choices: [
+            .init(symbols: [KeyRowSymbols.mode, KeyRowSymbols.trackpadMode], title: "Automatically"),
+            .init(symbols: [KeyRowSymbols.mode], title: "Touch"),
+            .init(symbols: [KeyRowSymbols.trackpadMode], title: "Trackpad"),
+          ],
+          chosen: 0
+        ),
+        pointingFootnote: """
+          Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the \
+          keys row sets it for one Mac.
+          """,
+        gestures: "Gestures"
+      ),
+      gestures: gestures,
       about: AboutPageState(
         name: "Echo",
         version: "Version 0.1.0 (1)",

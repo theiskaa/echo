@@ -15,10 +15,10 @@ import QuartzCore
 /// the room ends above at Fit, and Echo's own keyboard, which the room can't make way for: while one is up, how far the
 /// picture's card rises at Fit to keep the place the person works at clear of it (``KeyboardLift``), the place being
 /// where they last clicked or reached an edge, and how much of the stage is covered; the Mac's pointer's shape, which
-/// Trackpad mode draws; and how fingers point, worked out from the room as control first starts in a visit to a Mac
-/// the person never picked a way for (``TouchModeDefault``). It tells the Mac the stage's size once per size, and
-/// nothing while held: as the keys row comes or goes the picture fits its room afresh, and the size the stage ends at
-/// is told once the room has stayed as it is for ``Motion/roomSettle``.
+/// Trackpad mode draws; and how fingers point on a Mac the person never picked a way for, as they chose in Settings or
+/// worked out from the room as control first starts in a visit (``TouchModeDefault``). It tells the Mac the stage's
+/// size once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and the
+/// size the stage ends at is told once the room has stayed as it is for ``Motion/roomSettle``.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -54,6 +54,9 @@ final class StagePane {
   /// Reads the person's pick of how fingers point on the visit's Mac, if they made one, set once its visits' runner
   /// attaches.
   @ObservationIgnored var picked: () -> TouchMode? = { nil }
+  /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
+  /// once its visits' runner attaches.
+  @ObservationIgnored var preferred: () -> TouchMode? = { nil }
   /// Whether the tip about the Mac trackpad's gestures shows, in the control note's place.
   private(set) var gestureTip = false
   /// The layer the picture is drawn into.
@@ -418,13 +421,13 @@ final class StagePane {
     }
   }
 
-  // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else what the
-  // room said as control first started in the visit.
+  // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else the way
+  // they chose in Settings, else what the room said as control first started in the visit.
   private func settlePointing() {
     guard input.controlling, let room = room?.whole, room.width > 0, room.height > 0 else {
       return
     }
-    pick(pointing.mode(room: room, picked: picked()))
+    pick(pointing.mode(room: room, picked: picked(), preferred: preferred()))
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear

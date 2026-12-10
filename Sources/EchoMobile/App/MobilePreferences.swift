@@ -8,8 +8,8 @@ import Observation
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
 /// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
-/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture, and whether
-/// the tip about the Mac trackpad's gestures has shown.
+/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
+/// with no pick, and whether the tip about the Mac trackpad's gestures has shown.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -27,6 +27,7 @@ final class MobilePreferences {
     static let periodEscapes = "periodEscapes"
     static let pasteTips = "pasteTips"
     static let pointing = "pointing"
+    static let pointingDefault = "pointingDefault"
     static let gestureTip = "gestureTip"
   }
 
@@ -107,6 +108,12 @@ final class MobilePreferences {
     didSet { defaults.set(pointing.mapValues(\.rawValue), forKey: Key.pointing) }
   }
 
+  /// How fingers point on a Mac the person picked no way for, as they chose in Settings: Touch or Trackpad, or nil,
+  /// Automatically, for the way its picture's room says.
+  var pointingDefault: TouchMode? {
+    didSet { defaults.set(pointingDefault?.rawValue, forKey: Key.pointingDefault) }
+  }
+
   /// Whether the tip about the Mac trackpad's gestures has shown, as it shows once ever.
   var gestureTipShown: Bool {
     didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
@@ -151,6 +158,8 @@ final class MobilePreferences {
     pasteTips = defaults.integer(forKey: Key.pasteTips)
     let picked = defaults.dictionary(forKey: Key.pointing) as? [String: String] ?? [:]
     pointing = picked.compactMapValues(TouchMode.init(rawValue:))
+    pointingDefault = defaults.string(forKey: Key.pointingDefault)
+      .flatMap(TouchMode.init(rawValue:))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
   }
 

@@ -100,6 +100,7 @@ final class StageController {
     pane.picked = { [weak visit] in
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
+    pane.preferred = { preferences.pointingDefault }
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
