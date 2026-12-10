@@ -46,6 +46,10 @@ final class RecordedFront {
   /// Everything asked so far. A draw that says nothing new of the steps since the last draw is left out, so the calls
   /// never hang on how fast a test runs.
   @ObservationIgnored private(set) var calls: [Call] = []
+  /// Whether the picture draws the other Mac's pointer itself, as fingers on glass need, set before the front is given.
+  @ObservationIgnored var drawsPointer = false
+  /// The other Mac's pointer's shapes drawn so far, while the picture draws the pointer.
+  @ObservationIgnored private(set) var shapes: [PointerShape] = []
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -92,6 +96,10 @@ final class RecordedFront {
       let next = await dial(name)
       return try next.get()
     }
+    var drawing: (@MainActor @Sendable (PointerShape) -> Void)?
+    if drawsPointer {
+      drawing = { [self] in shapes.append($0) }
+    }
     return VisitFront(
       identity: identity,
       store: store,
@@ -116,7 +124,8 @@ final class RecordedFront {
         askForPicture: { [self] in record(.askForPicture) },
         draw: { [self] in draw($0) },
         endDrag: { [self] in record(.endDrag) },
-        dragOut: { [self] _, _ in record(.dragOut) }
+        dragOut: { [self] _, _ in record(.dragOut) },
+        pointerShape: drawing
       ),
       present: { [self] in record(.present) },
       download: { [self] in record(.download) },

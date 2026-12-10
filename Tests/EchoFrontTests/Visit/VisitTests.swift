@@ -432,6 +432,27 @@ struct VisitTests {
     await drained?.value
   }
 
+  @Test("the Mac's pointer shape reaches a picture that draws its own pointer, an action refused there between")
+  func told() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    front.drawsPointer = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    try await mac.control.send(.pointerShape(.iBeam))
+    for _ in 0..<2 {
+      try await mac.control.send(.actionOff(ActionOff(.notificationCenter)))
+    }
+    try await mac.control.send(.actionOff(ActionOff(.apps)))
+    try await mac.control.send(.pointerShape(.pointingHand))
+    await eventually { front.shapes == [.iBeam, .pointingHand] }
+    visit.disconnect()
+  }
+
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
   private func recordedFront(
     paired: [PairedMac] = [],

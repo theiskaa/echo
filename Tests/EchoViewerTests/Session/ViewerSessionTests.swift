@@ -471,10 +471,37 @@ struct ViewerSessionTests {
     _ = await run
   }
 
+  @Test("the Mac's pointer shape and an action refused there go on a stream of their own, never reporting the session")
+  func told() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let reports = Recorder<ViewerState>()
+    let signals = Recorder<ControlSignal>()
+    let session = try makeSession(told: { signals.record($0) }, report: { reports.record($0) })
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
+    try await host.control.send(.displays(Displays(firstOf: [display])))
+    await eventually {
+      guard case .connected(let watching) = reports.last else {
+        return false
+      }
+      return watching.display == display
+    }
+    let before = reports.all.count
+    try await host.control.send(.pointerShape(.iBeam))
+    try await host.control.send(.actionOff(ActionOff(.notificationCenter)))
+    try await host.control.send(.pointerShape(.arrow))
+    await eventually { signals.all.count == 3 }
+    #expect(signals.all == [.pointerShape(.iBeam), .actionOff(.notificationCenter), .pointerShape(.arrow)])
+    #expect(reports.all.count == before)
+    close()
+    _ = await run
+  }
+
   private func makeSession(
     clock: ManualClock = ManualClock(),
     store: PairedMacsStore? = nil,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
+    told: (@Sendable (ControlSignal) -> Void)? = nil,
     report: @escaping @Sendable (ViewerState) -> Void
   ) throws -> ViewerSession {
     let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
@@ -488,6 +515,7 @@ struct ViewerSessionTests {
       store: store ?? PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
       copied: { _ in },
+      told: told,
       report: report,
       dial: dial
     )

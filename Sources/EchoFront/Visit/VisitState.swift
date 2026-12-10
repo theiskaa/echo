@@ -1,5 +1,6 @@
 import EchoUI
 import EchoViewer
+import EchoWire
 
 /// Everything one visit shows and remembers, apart from the window and the session themselves. Each visit starts from
 /// a fresh one, so nothing of a visit, such as control or a paused picture, reaches the next.
@@ -30,6 +31,8 @@ package struct VisitState {
   package var paused: (picture: Watching, mode: ViewerMode)?
   /// A note shown for a moment, such as that the Mac's clipboard can't be read.
   package var passingNote: String?
+  // The system actions the other Mac couldn't carry out in this visit, each said once.
+  private var refusedActions: Set<SystemAction> = []
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
@@ -45,6 +48,14 @@ package struct VisitState {
   /// - Parameter showsStats: Whether the stats show.
   package init(showsStats: Bool = false) {
     self.showsStats = showsStats
+  }
+
+  /// The other Mac couldn't carry out a system action: whether that is said, which it is the first time in the visit.
+  ///
+  /// - Parameter action: The action.
+  /// - Returns: Whether to say it.
+  package mutating func refused(_ action: SystemAction) -> Bool {
+    refusedActions.insert(action).inserted
   }
 
   /// What the person chose: while a reconnect is under way, what comes back with the picture.

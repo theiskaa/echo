@@ -25,6 +25,7 @@ package final class Visit {
     case copied(ClipboardText)
     case offered(FilesOffered, Fetches.Session)
     case dragged(DragOffered, Fetches.Session)
+    case told(ControlSignal)
   }
 
   private struct Opened {
@@ -615,6 +616,8 @@ package final class Visit {
       return nil
     }
     let (updates, report) = AsyncStream<Update>.makeStream()
+    // Only a front end that draws the other Mac's pointer itself hears it, and what was refused there.
+    let told: @Sendable (ControlSignal) -> Void = { report.yield(.told($0)) }
     let session = ViewerSession(
       identity: front.identity,
       name: macs(front.facts()).thisMac,
@@ -622,6 +625,7 @@ package final class Visit {
       copied: { report.yield(.copied($0)) },
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },
+      told: front.surface.pointerShape.map { _ in told },
       transfers: files?.transfers,
       fetches: files?.fetches,
       dial: front.dial,
@@ -668,6 +672,11 @@ package final class Visit {
           continue
         }
         front.surface.dragOut(drag) { delivery in fetches.fetch(drag: drag, from: session, delivery: delivery) }
+      case .told(let signal):
+        guard self.visit?.serial == visit.serial else {
+          continue
+        }
+        hear(signal)
       }
     }
     let end = await running
@@ -765,6 +774,21 @@ package final class Visit {
       return false
     }
     return input.write(files)
+  }
+
+  // The other Mac's pointer is drawn in its shape here; an action it couldn't carry out is said once a visit, with
+  // where to turn its shortcut on, as nothing happened there.
+  private func hear(_ signal: ControlSignal) {
+    switch signal {
+    case .pointerShape(let shape):
+      front.surface.pointerShape?(shape)
+    case .actionOff(let action):
+      guard state.refused(action) else {
+        return
+      }
+      showNote(ViewerWords.actionOff(action, on: macs(front.facts()).name))
+      redraw()
+    }
   }
 
   private func showNote(_ note: String) {

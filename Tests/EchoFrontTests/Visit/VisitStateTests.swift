@@ -37,6 +37,17 @@ struct VisitStateTests {
     return watching
   }
 
+  @Test("an action the Mac couldn't carry out is said the first time in a visit, each action once")
+  func refusedOnce() {
+    var state = VisitState()
+    let first = state.refused(.notificationCenter)
+    let again = state.refused(.notificationCenter)
+    let other = state.refused(.apps)
+    var next = VisitState()
+    let nextVisit = next.refused(.notificationCenter)
+    #expect([first, again, other, nextVisit] == [true, false, true, true])
+  }
+
   @Test("control given back while the picture is paused stays given back when it returns")
   func givenBackWhilePaused() {
     var state = VisitState()

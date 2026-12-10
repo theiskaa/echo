@@ -30,6 +30,9 @@ package struct VisitSurface: Sendable {
   /// The other Mac offered what its drag carries: a drag of it begins here, which starts the fetch once a place takes
   /// the drop.
   package var dragOut: @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void
+  /// The other Mac's pointer's shape, for a front end that draws the pointer itself, as fingers on glass leave no
+  /// pointer of the device's own; nil where the device's pointer shows the other Mac's own.
+  package var pointerShape: (@MainActor @Sendable (PointerShape) -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -46,6 +49,7 @@ package struct VisitSurface: Sendable {
   ///   - draw: Draws the chrome.
   ///   - endDrag: Ends a drag out.
   ///   - dragOut: Begins a drag out.
+  ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (ViewerInput) -> Void,
@@ -58,7 +62,8 @@ package struct VisitSurface: Sendable {
     askForPicture: @escaping @MainActor @Sendable () -> Void,
     draw: @escaping @MainActor @Sendable (ViewerChromeState) -> Void,
     endDrag: @escaping @MainActor @Sendable () -> Void,
-    dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void
+    dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void,
+    pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin
@@ -72,5 +77,6 @@ package struct VisitSurface: Sendable {
     self.draw = draw
     self.endDrag = endDrag
     self.dragOut = dragOut
+    self.pointerShape = pointerShape
   }
 }
