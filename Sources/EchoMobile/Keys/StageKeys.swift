@@ -256,13 +256,21 @@ final class StageKeys {
     guard let resigned, let command else {
       return nil
     }
-    return SwitchHint.after(
+    let line = SwitchHint.after(
       commandDown: command.down,
       commandUp: command.up,
       resigned: resigned,
       otherKey: command.otherKey,
       shown: shown
     )
+    // ⌘'s times against the resign go to the log, so a run on a device can check the window the line is told by.
+    let down = String(describing: command.down - resigned)
+    let up = command.up.map { String(describing: $0 - resigned) } ?? "held"
+    let told = line.map { String(describing: $0) } ?? "none"
+    Log.stage.notice(
+      "Back after a resign: ⌘ down \(down, privacy: .public), up \(up, privacy: .public), another key \(command.otherKey, privacy: .public), line \(told, privacy: .public)"
+    )
+    return line
   }
 
   // The modifiers a key goes with: its own, with ⌘. that iPadOS made an Escape given back its modifiers.
