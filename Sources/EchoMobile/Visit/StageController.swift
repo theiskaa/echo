@@ -31,10 +31,9 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
-  // The keys of the row that send nothing to the Mac themselves, and those of More's tray that ask it for an action.
-  private static let sendsNothing: Set<KeyRowKey> = [
-    .more, .paste, .mode, .keyboard, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
-  ]
+  // The keys of the row that send nothing to the Mac themselves; More's keys that ask it for an action send none
+  // either.
+  private static let sendsNothing: Set<KeyRowKey> = [.more, .paste, .mode, .keyboard]
   // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
   @ObservationIgnored private var inactive: Task<Void, Never>?
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
@@ -122,14 +121,17 @@ final class StageController {
       system.keepsScreenLit($0)
     }
     // The first time ever control is had by touch, the tip about the Mac trackpad's gestures shows.
+    // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch; it
+    // counts as shown only once it has shown.
     follow { [weak pane] in
-      pane.map { $0.input.controlling && $0.input.lastInput == .touch } ?? false
-    } apply: { [weak pane] byTouch in
-      guard byTouch, !preferences.gestureTipShown else {
+      pane?.input.controlling ?? false
+    } apply: { [weak pane] controlling in
+      guard controlling, pane?.input.lastInput == .touch, !preferences.gestureTipShown else {
         return
       }
-      preferences.gestureTipShown = true
-      pane?.showGestureTip()
+      pane?.showGestureTip {
+        preferences.gestureTipShown = true
+      }
     }
   }
 
@@ -202,10 +204,6 @@ final class StageController {
       input.closeTray()
     case .press(.mode), .activate(.mode):
       switchPointing()
-    case .press(let key) where RowKeys.action(key) != nil, .activate(let key) where RowKeys.action(key) != nil:
-      if let action = RowKeys.action(key) {
-        input.systemAction(action)
-      }
     case .press(.paste):
       input.armPaste()
     case .lift(.paste):
@@ -218,8 +216,14 @@ final class StageController {
       input.row(event, at: elapsed())
     case .openSystemSettings:
       pane.hidePasteTip()
-    case .press(let key), .lift(let key), .cancel(let key), .activate(let key):
-      if !Self.sendsNothing.contains(key) {
+    case .press(let key), .activate(let key):
+      if let action = RowKeys.action(key) {
+        input.systemAction(action)
+      } else if !Self.sendsNothing.contains(key) {
+        input.row(event, at: elapsed())
+      }
+    case .lift(let key), .cancel(let key):
+      if RowKeys.action(key) == nil, !Self.sendsNothing.contains(key) {
         input.row(event, at: elapsed())
       }
     case .slide:

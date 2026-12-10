@@ -2,6 +2,7 @@ import CryptoKit
 import EchoFront
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
@@ -233,6 +234,51 @@ struct StageControllerTests {
     #expect(!stage.pane.pasteTip)
   }
 
+  @Test("the mode key switches how fingers point, and the pick is kept for the visit's Mac")
+  func modeKeyKept() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in viewer }
+    try await open(stage, at: host)
+    let mac = try #require(stage.visit.shown?.choiceID)
+    let first = stage.pane.input.touchMode
+    stage.keys(.press(.mode))
+    #expect(stage.pane.input.touchMode != first)
+    #expect(preferences.pointing[mac] == stage.pane.input.touchMode)
+    stage.keys(.activate(.mode))
+    #expect(stage.pane.input.touchMode == first)
+    #expect(preferences.pointing[mac] == first)
+  }
+
+  @Test("a system key in More's tray asks the Mac for its action as it lands, and its lift sends nothing")
+  func systemKeySends() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage)
+    stage.keys(.press(.missionControl))
+    stage.keys(.lift(.missionControl))
+    #expect(sent.all == [.systemAction(SystemActionRequest(.missionControl))])
+  }
+
+  @Test("the gesture tip shows once on this device, the first time control starts by touch")
+  func gestureTipOnce() async throws {
+    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let input = stage.pane.input
+    _ = controlling(stage)
+    input.draw(.studio(.watching))
+    input.tap(Click.primary, at: .zero, in: CGSize(width: 100, height: 100), time: .zero)
+    input.draw(.studio(.controlling))
+    await eventually { stage.pane.gestureTip }
+    #expect(preferences.gestureTipShown)
+    // The tip's own wait, before it goes.
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.noteHold)
+    await eventually { !stage.pane.gestureTip }
+    input.draw(.studio(.watching))
+    input.draw(.studio(.controlling))
+    await settle()
+    #expect(!stage.pane.gestureTip)
+  }
+
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
@@ -274,6 +320,17 @@ struct StageControllerTests {
       }
       closed()
     }
+  }
+
+  // The stage's input controlling Studio, with no visit to run it: what it would send the Mac is kept.
+  private func controlling(_ stage: StageController) -> Recorder<InputMessage> {
+    let sent = Recorder<InputMessage>()
+    let input = stage.pane.input
+    input.begin(ViewerInput(clipboard: .empty, send: { sent.record($0) }))
+    input.draw(.studio(.controlling))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    return sent
   }
 
   // Lets what was started run as far as it goes.

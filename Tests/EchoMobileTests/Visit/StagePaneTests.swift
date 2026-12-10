@@ -174,22 +174,40 @@ struct StagePaneTests {
     #expect(pane.input.touchMode == .trackpad)
   }
 
-  @Test("the gesture tip waits for the control note to fade, shows for as long, and never while watching")
+  @Test("the gesture tip waits for the control note to fade, shows for as long, and is told as shown only then")
   func gestureTip() async {
     let clock = ManualClock()
     let pane = controllablePane(clock: clock)
+    let shown = Recorder<Void>()
     pane.room(CGSize(width: 1000, height: 700))
     pane.draw(.studio(.controlling))
-    pane.showGestureTip()
+    pane.showGestureTip { shown.record(()) }
     #expect(pane.noteShown)
     #expect(!pane.gestureTip)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
     await eventually { !pane.noteShown && clock.sleeping == 1 }
+    #expect(shown.all.isEmpty)
     clock.advance(by: Motion.noteGap)
     await eventually { pane.gestureTip }
+    #expect(shown.all.count == 1)
     pane.draw(.studio(.watching))
     #expect(!pane.gestureTip)
+  }
+
+  @Test("a gesture tip cut short by watching before it shows is never told as shown")
+  func gestureTipCutShort() async {
+    let clock = ManualClock()
+    let pane = controllablePane(clock: clock)
+    let shown = Recorder<Void>()
+    pane.room(CGSize(width: 1000, height: 700))
+    pane.draw(.studio(.controlling))
+    pane.showGestureTip { shown.record(()) }
+    pane.draw(.studio(.watching))
+    clock.advance(by: Motion.noteHold + Motion.noteGap)
+    await settle()
+    #expect(!pane.gestureTip)
+    #expect(shown.all.isEmpty)
   }
 
   @Test("at Fit only what reaches the picture covers the stage; at 100% the row covers its foot")
@@ -204,6 +222,26 @@ struct StagePaneTests {
     #expect(pane.covered.bottom == 52 - (room.height - frame.maxY))
     pane.show(scale: .actual)
     #expect(pane.covered.bottom == 52)
+  }
+
+  @Test("at Fit a card risen past the room's top margin goes under the bar by as much as it rose past it")
+  func coveredTop() throws {
+    let pane = quietPane(clock: ManualClock())
+    let room = CGSize(width: 1000, height: 700)
+    pane.show(display: studio)
+    pane.room(room)
+    pane.covered(300)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room)
+    pane.place(CGPoint(x: 500, y: frame.height - 10), in: frame.size)
+    try #require(pane.lift > frame.minY)
+    #expect(pane.covered.top == pane.lift - frame.minY)
+  }
+
+  // Lets what was started run as far as it goes.
+  private func settle() async {
+    for _ in 0..<100 {
+      await Task.yield()
+    }
   }
 
   private func quietPane(clock: ManualClock) -> StagePane {

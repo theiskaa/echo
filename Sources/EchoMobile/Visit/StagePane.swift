@@ -75,9 +75,11 @@ final class StagePane {
   @ObservationIgnored private var place: CGFloat?
   // How fingers point on a Mac the person never picked a way for, worked out once a visit.
   @ObservationIgnored private var pointing = TouchModeDefault()
-  // Whether the gesture tip waits for the control note to go, and the wait before it goes itself.
+  // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
+  // shows.
   @ObservationIgnored private var tipWaits = false
   @ObservationIgnored private var gestureTipTimer: Task<Void, Never>?
+  @ObservationIgnored private var tipPlayed: (() -> Void)?
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
@@ -139,7 +141,10 @@ final class StagePane {
 
   /// The tip about the Mac trackpad's gestures shows, in the control note's place and for as long: after the control
   /// note while that shows, at once otherwise, and only while the person controls the Mac.
-  func showGestureTip() {
+  ///
+  /// - Parameter shown: Told once the tip shows; never if control stops or the visit ends first.
+  func showGestureTip(then shown: @escaping () -> Void) {
+    tipPlayed = shown
     if noteShown {
       tipWaits = true
     } else {
@@ -164,13 +169,8 @@ final class StagePane {
     switchLine = line
     linePlays += 1
     lineTimer?.cancel()
-    // Unstructured: the line is let go once it has played; a new line or the visit ending cancels the wait.
-    lineTimer = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.hintLength)) != nil, !Task.isCancelled else {
-        return
-      }
-      self?.switchLine = nil
-    }
+    // The line is let go once it has played; a new line or the visit ending cancels the wait.
+    lineTimer = after(Motion.hintLength) { $0.switchLine = nil }
   }
 
   /// The control hint plays again at the picture's foot, as a touch or a click while watching asks.
@@ -182,14 +182,8 @@ final class StagePane {
   func showPasteTip() {
     pasteTip = true
     tipTimer?.cancel()
-    // Unstructured: the tip goes once it has been read; showing it again, its button or the visit ending cancel the
-    // wait.
-    tipTimer = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.tipLength)) != nil, !Task.isCancelled else {
-        return
-      }
-      self?.pasteTip = false
-    }
+    // The tip goes once it has been read; showing it again, its button or the visit ending cancel the wait.
+    tipTimer = after(Motion.tipLength) { $0.pasteTip = false }
   }
 
   /// The tip about pasting goes, as its button took the person to Settings or the visit ended.
@@ -378,13 +372,8 @@ final class StagePane {
   private func showNote() {
     noteShown = true
     noteTimer?.cancel()
-    // Unstructured: the note holds a moment, then fades; control stopping or the visit ending cancels it.
-    noteTimer = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: Motion.noteHold)) != nil, !Task.isCancelled else {
-        return
-      }
-      self?.hideNote()
-    }
+    // The note holds a moment, then fades; control stopping or the visit ending cancels it.
+    noteTimer = after(Motion.noteHold) { $0.hideNote() }
   }
 
   private func hideNote() {
@@ -402,23 +391,33 @@ final class StagePane {
   // The tip shows for as long as the control note does, once the note has faded, while the person controls the Mac.
   private func playGestureTip(after gap: Duration) {
     gestureTipTimer?.cancel()
-    // Unstructured: the tip waits for the note to fade, holds, then goes; control stopping or the visit ending cancels
-    // it.
-    gestureTipTimer = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: gap)) != nil, !Task.isCancelled, self?.input.controlling == true else {
+    // The tip waits for the note to fade, holds, then goes; control stopping or the visit ending cancels it.
+    gestureTipTimer = after(gap) { pane in
+      guard pane.input.controlling else {
         return
       }
-      self?.gestureTip = true
-      guard (try? await clock.sleep(for: Motion.noteHold)) != nil, !Task.isCancelled else {
+      pane.gestureTip = true
+      pane.tipPlayed?()
+      pane.tipPlayed = nil
+      pane.gestureTipTimer = pane.after(Motion.noteHold) { $0.gestureTip = false }
+    }
+  }
+
+  // After `wait` on the pane's clock, `then` acts on the pane, unless the wait is cancelled first or the pane is gone.
+  private func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
+    // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
+    Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
         return
       }
-      self?.gestureTip = false
+      then(self)
     }
   }
 
   private func hideGestureTip() {
     gestureTipTimer?.cancel()
     gestureTipTimer = nil
+    tipPlayed = nil
     if gestureTip {
       gestureTip = false
     }
