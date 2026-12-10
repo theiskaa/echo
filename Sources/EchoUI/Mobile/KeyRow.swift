@@ -30,6 +30,8 @@ struct KeyRow: View {
         }
       }
       .allowsHitTesting(false)
+      // What the finger hides, which VoiceOver reads on the key itself.
+      .accessibilityHidden(true)
     }
     .sensoryFeedback(.selection, trigger: state.beats) { _, _ in
       state.haptics
