@@ -37,55 +37,12 @@ nonisolated struct RowKeys {
     var count = 0
   }
 
-  // The modifiers, in the order their ups go.
-  private enum RowModifier: CaseIterable {
-    case control
-    case option
-    case command
-    case shift
+  // The modifiers, in the order their ups go, each with the wire's own.
+  private static let rowModifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
+    (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
+  ]
 
-    init?(_ key: KeyRowKey) {
-      switch key {
-      case .control: self = .control
-      case .option: self = .option
-      case .command: self = .command
-      case .shift: self = .shift
-      default: return nil
-      }
-    }
-
-    var key: KeyRowKey {
-      switch self {
-      case .control: .control
-      case .option: .option
-      case .command: .command
-      case .shift: .shift
-      }
-    }
-
-    var code: UInt16 {
-      switch self {
-      case .control: KeyCode.leftControl
-      case .option: KeyCode.leftOption
-      case .command: KeyCode.leftCommand
-      case .shift: KeyCode.leftShift
-      }
-    }
-
-    var modifier: Modifiers {
-      switch self {
-      case .control: .control
-      case .option: .option
-      case .command: .command
-      case .shift: .shift
-      }
-    }
-  }
-
-  private var control = ModifierLatch()
-  private var option = ModifierLatch()
-  private var command = ModifierLatch()
-  private var shift = ModifierLatch()
+  private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
   // The row's other keys down on the Mac, by key.
   private var down: [KeyRowKey: UInt16] = [:]
   private var pad = ArrowPad()
@@ -99,19 +56,20 @@ nonisolated struct RowKeys {
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
-    Self.modifiers(of: downModifiers)
+    Self.rowModifiers.reduce(into: Modifiers()) { held, modifier in
+      if isDown(modifier.key) {
+        held.insert(modifier.modifier)
+      }
+    }
   }
 
   /// What the row draws from now.
   var shown: Shown {
-    var latches: [KeyRowKey: Latch] = [:]
-    for modifier in RowModifier.allCases {
-      latches[modifier.key] = self[modifier].latch
-    }
+    var shown = Shown(latches: latches.mapValues(\.latch), trayOpen: trayOpen)
     if switching {
-      latches[.command] = .locked
+      shown.latches[.command] = .locked
     }
-    return Shown(latches: latches, trayOpen: trayOpen)
+    return shown
   }
 
   /// The arrow going now, and how many have gone.
@@ -133,10 +91,9 @@ nonisolated struct RowKeys {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func press(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
-    if let modifier = RowModifier(key) {
-      return press(modifier, at: time, held: held)
-    }
     switch key {
+    case .control, .option, .command, .shift:
+      return press(modifier: key, at: time, held: held)
     case .switchApps:
       return switchApps(held: held)
     case .spotlight:
@@ -158,9 +115,9 @@ nonisolated struct RowKeys {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func lift(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
-    if let modifier = RowModifier(key) {
-      let before = downModifiers
-      self[modifier].lift(at: time)
+    if key.isModifier {
+      let before = modifiers
+      latches[key]?.lift(at: time)
       return ups(from: before, held: held)
     }
     if key == .arrows {
@@ -181,9 +138,9 @@ nonisolated struct RowKeys {
     if key == .paste {
       pasteArmed = false
     }
-    if let modifier = RowModifier(key) {
-      let before = downModifiers
-      self[modifier].endTouch()
+    if key.isModifier {
+      let before = modifiers
+      latches[key]?.endTouch()
       return ups(from: before, held: held)
     }
     if key == .arrows {
@@ -216,14 +173,14 @@ nonisolated struct RowKeys {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func activate(_ key: KeyRowKey, held: Modifiers) -> [Key] {
-    guard let modifier = RowModifier(key) else {
+    guard key.isModifier else {
       return press(key, at: .zero, held: held) + lift(key, at: .zero, held: held)
     }
-    if modifier == .command, switching {
+    if key == .command, switching {
       return endSwitch(held: held)
     }
-    let before = downModifiers
-    self[modifier].step()
+    let before = modifiers
+    latches[key]?.step()
     return downs(from: before, held: held) + ups(from: before, held: held)
   }
 
@@ -256,8 +213,8 @@ nonisolated struct RowKeys {
   /// A modifier went down on a hardware keyboard: a touch held on one of the row's is a hold. Switch Apps goes on, so a
   /// hardware ⇧ steps the switcher back as the row's does.
   mutating func holdTouches() {
-    for modifier in RowModifier.allCases {
-      self[modifier].interrupt()
+    for key in latches.keys {
+      latches[key]?.interrupt()
     }
   }
 
@@ -270,9 +227,9 @@ nonisolated struct RowKeys {
     guard switching else {
       return []
     }
-    let before = downModifiers
+    let before = modifiers
     switching = false
-    command.letGo()
+    latches[.command]?.letGo()
     return ups(from: before, held: held)
   }
 
@@ -281,9 +238,9 @@ nonisolated struct RowKeys {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func use(held: Modifiers) -> [Key] {
-    let before = downModifiers
-    for modifier in RowModifier.allCases {
-      self[modifier].use()
+    let before = modifiers
+    for key in latches.keys {
+      latches[key]?.use()
     }
     return ups(from: before, held: held)
   }
@@ -328,10 +285,10 @@ nonisolated struct RowKeys {
   /// - Returns: The keys.
   mutating func hidden(held: Modifiers) -> [Key] {
     let ups = letUp(held: held)
-    let before = downModifiers
+    let before = modifiers
     switching = false
-    for modifier in RowModifier.allCases {
-      self[modifier].letGo()
+    for key in latches.keys {
+      latches[key]?.letGo()
     }
     trayOpen = false
     pasteArmed = false
@@ -340,8 +297,8 @@ nonisolated struct RowKeys {
 
   /// Everything was let go on the Mac: nothing here is down any more, and nothing is sent for it. More's tray closes.
   mutating func letGo() {
-    for modifier in RowModifier.allCases {
-      self[modifier].letGo()
+    for key in latches.keys {
+      latches[key]?.letGo()
     }
     down = [:]
     pad = ArrowPad()
@@ -370,7 +327,10 @@ nonisolated struct RowKeys {
     switch key {
     case .escape: KeyCode.escape
     case .tab: KeyCode.tab
-    case .control, .option, .command, .shift: RowModifier(key)?.code
+    case .control: KeyCode.leftControl
+    case .option: KeyCode.leftOption
+    case .command: KeyCode.leftCommand
+    case .shift: KeyCode.leftShift
     case .left: KeyCode.left
     case .right: KeyCode.right
     case .up: KeyCode.up
@@ -408,36 +368,9 @@ nonisolated struct RowKeys {
     return row.indices.contains(number - 1) ? row[number - 1] : nil
   }
 
-  private static func modifiers(of set: Set<RowModifier>) -> Modifiers {
-    set.reduce(into: Modifiers()) { $0.insert($1.modifier) }
-  }
-
-  private subscript(modifier: RowModifier) -> ModifierLatch {
-    get {
-      switch modifier {
-      case .control: control
-      case .option: option
-      case .command: command
-      case .shift: shift
-      }
-    }
-    set {
-      switch modifier {
-      case .control: control = newValue
-      case .option: option = newValue
-      case .command: command = newValue
-      case .shift: shift = newValue
-      }
-    }
-  }
-
-  // The modifiers down on the Mac.
-  private var downModifiers: Set<RowModifier> {
-    Set(RowModifier.allCases.filter(isDown))
-  }
-
-  private func isDown(_ modifier: RowModifier) -> Bool {
-    self[modifier].isDown || (modifier == .command && switching)
+  // Whether a modifier's key is down on the Mac.
+  private func isDown(_ key: KeyRowKey) -> Bool {
+    latches[key]?.isDown == true || (key == .command && switching)
   }
 
   // Every key of the row still down comes up, in key-code order, as their views went, and a finger's touch on a
@@ -447,28 +380,28 @@ nonisolated struct RowKeys {
       .flatMap { goUp($0.key, held: held, usesOnce: false) }
     pad = ArrowPad()
     lit = nil
-    let before = downModifiers
-    for modifier in RowModifier.allCases {
-      self[modifier].endTouch()
+    let before = modifiers
+    for key in latches.keys {
+      latches[key]?.endTouch()
     }
     return keys + ups(from: before, held: held)
   }
 
   // A finger on a modifier: it goes down if it wasn't. On ⌘ while Switch Apps holds it, ⌘ comes up instead, which picks
   // the app there, and the touch is that alone.
-  private mutating func press(_ modifier: RowModifier, at time: Duration, held: Modifiers) -> [Key] {
-    if modifier == .command, switching {
+  private mutating func press(modifier key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
+    if key == .command, switching {
       return endSwitch(held: held)
     }
-    let before = downModifiers
-    self[modifier].press(at: time)
+    let before = modifiers
+    latches[key]?.press(at: time)
     return downs(from: before, held: held)
   }
 
   // Switch Apps: with nothing else holding ⌘, ⌘ goes down and stays down for the next; Tab goes down and up with it.
   private mutating func switchApps(held: Modifiers) -> [Key] {
     holdTouches()
-    let before = downModifiers
+    let before = modifiers
     var keys: [Key] = []
     if !isDown(.command), !held.contains(.command) {
       switching = true
@@ -490,8 +423,8 @@ nonisolated struct RowKeys {
     if pressesCommand, let up = Key(code: KeyCode.leftCommand, down: false, modifiers: modifiers.union(held)) {
       keys.append(up)
     }
-    let before = downModifiers
-    command.use()
+    let before = modifiers
+    latches[.command]?.use()
     return keys + ups(from: before, held: held)
   }
 
@@ -532,21 +465,23 @@ nonisolated struct RowKeys {
   }
 
   // The downs of the modifiers down now that weren't, each with the modifiers down with it.
-  private func downs(from before: Set<RowModifier>, held: Modifiers) -> [Key] {
-    let all = modifiers.union(held)
-    return RowModifier.allCases.filter { !before.contains($0) && isDown($0) }
-      .compactMap { Key(code: $0.code, down: true, modifiers: all) }
+  private func downs(from before: Modifiers, held: Modifiers) -> [Key] {
+    let now = modifiers
+    return Self.rowModifiers.filter { now.contains($0.modifier) && !before.contains($0.modifier) }
+      .compactMap { modifier in
+        Self.code(modifier.key)
+          .flatMap { Key(code: $0, down: true, modifiers: now.union(held)) }
+      }
   }
 
   // The ups of the modifiers down before that aren't now, each with the modifiers left down after it, never itself.
-  private func ups(from before: Set<RowModifier>, held: Modifiers) -> [Key] {
-    var left = before.union(downModifiers)
+  private func ups(from before: Modifiers, held: Modifiers) -> [Key] {
+    let now = modifiers
+    var left = before.union(now)
     var keys: [Key] = []
-    for modifier in RowModifier.allCases where before.contains(modifier) && !isDown(modifier) {
-      left.remove(modifier)
-      let still = Self.modifiers(of: left)
-        .union(held)
-      if let up = Key(code: modifier.code, down: false, modifiers: still) {
+    for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !now.contains(modifier.modifier) {
+      left.remove(modifier.modifier)
+      if let code = Self.code(modifier.key), let up = Key(code: code, down: false, modifiers: left.union(held)) {
         keys.append(up)
       }
     }
