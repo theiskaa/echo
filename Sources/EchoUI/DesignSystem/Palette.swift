@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The colours macOS has no name for, each in light and dark. Everything else is a system colour: labels,
 /// separators, the accent, green, orange and red.
-enum Palette {
+public enum Palette {
   /// Tiles and hovered rows.
   static let fill = adaptive(light: .black.withAlphaComponent(0.065), dark: .white.withAlphaComponent(0.09))
   /// A row or button while pressed.

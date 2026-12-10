@@ -7,7 +7,7 @@
   extension StageView: UIPointerInteractionDelegate, UIGestureRecognizerDelegate {
     /// The pointer's own look over the stage, and its gestures: hovering, the primary button's press held from down to
     /// up, a click of the secondary or middle button, which UIKit tells only to a tap that asks for its button, and a
-    /// trackpad's pinch. Only a trackpad's or mouse's pointer, so a finger does nothing here yet.
+    /// trackpad's pinch. Only a trackpad's or mouse's pointer: fingers have gestures of their own.
     func addPointer() {
       addInteraction(UIPointerInteraction(delegate: self))
       let pointer = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
@@ -34,12 +34,47 @@
       .system()
     }
 
-    // The stage's gestures run beside each other and beside the scroll view's.
+    // The stage's gestures run beside each other and beside the scroll view's as their order says: a trackpad's or
+    // mouse's beside any, and fingers' as each pair's order is.
     func gestureRecognizer(
       _ gestureRecognizer: UIGestureRecognizer,
       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
-      true
+      GestureOrder.together(kind(of: gestureRecognizer), kind(of: other))
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRequireFailureOf other: UIGestureRecognizer
+    ) -> Bool {
+      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other))
+    }
+
+    // The scroll view's pan is its own delegate's, so the edge swipe says the pan waits for it.
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer))
+    }
+
+    // A finger landing ends a coast; on Trackpad mode's move it drags if it lands soon after a tap, and on two
+    // fingers' scroll it is a third, which ends the scroll there.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      guard touch.type == .direct, let input = pane?.input else {
+        return true
+      }
+      input.touched()
+      switch kind(of: gestureRecognizer) {
+      case .pointerMove:
+        fingers.armed = input.touchLands(at: .seconds(touch.timestamp))
+      case .twoFingerScroll where fingers.scrolling:
+        thirdFinger()
+        return false
+      default:
+        break
+      }
+      return true
     }
 
     // The primary button's press takes only the primary button's, so a secondary or middle click is the tap's alone.
@@ -50,15 +85,27 @@
       return event.buttonMask.isEmpty || event.buttonMask == .primary
     }
 
-    // The scrolls are the Mac's only while controlling; otherwise the scroll view's own.
+    // The scrolls are the Mac's only while controlling; otherwise the scroll view's own. Two fingers pinch only as two,
+    // and a swipe in from an edge only from its band, inward.
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-      guard scrolls(gestureRecognizer) else {
+      if scrolls(gestureRecognizer) {
+        return pane?.input.controlling == true
+      }
+      switch kind(of: gestureRecognizer) {
+      case .pinch:
+        return gestureRecognizer.numberOfTouches == StageGesture.pinch.fingers
+      case .edgeSwipe:
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+          return false
+        }
+        return edgePoint(pan) != nil
+      default:
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
       }
-      return pane?.input.controlling == true
     }
 
-    /// Everything the stage has under way stops: a press or pinch in progress is cut short, and a coast or glide ends.
+    /// Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
+    /// coast or glide ends, the loupe goes and the drawn pointer hides.
     func stopAll() {
       for gesture in gestures where gesture.isEnabled {
         gesture.isEnabled = false
@@ -68,6 +115,9 @@
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()
+      showLoupe(fingers.loupe.lifted())
+      fingers = StageFingers()
+      showCursor(false)
     }
 
     /// Switches between Fit and 100% about a point: at 100% the picture's point under it stays there. A trackpad's
@@ -100,8 +150,15 @@
         return
       }
       scroller.contentOffset = next
-      if let pointerAt {
-        pane?.input.move(to: convert(pointerAt, to: canvas), in: canvas.bounds.size)
+      guard let pointerAt else {
+        return
+      }
+      let point = convert(pointerAt, to: canvas)
+      if fingers.cursorGlides {
+        pane?.input.cursorGlided(to: point, in: canvas.bounds.size)
+        drawCursor()
+      } else {
+        pane?.input.move(to: point, in: canvas.bounds.size)
       }
     }
 
@@ -109,6 +166,8 @@
       guard let input = pane?.input else {
         return
       }
+      // One pointer at a time: the drawn one hides while the system's shows.
+      showCursor(false)
       switch hover.state {
       case .began, .changed:
         input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
@@ -178,9 +237,11 @@
       pane?.place(point, in: size)
     }
 
-    // Where the pointer is on the stage, hovering or dragging, and the glide for it there, at 100% while controlling;
-    // the refreshes step it while it glides.
-    private func followPointer(_ point: CGPoint?) {
+    /// Where the pointer is on the stage, hovering, dragging or drawn, and the glide for it there, at 100% while
+    /// controlling; the refreshes step it while it glides.
+    ///
+    /// - Parameter point: Where it is, on the stage; nil once it is gone.
+    func followPointer(_ point: CGPoint?) {
       pointerAt = point
       let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
       let glides = StageRules.glides(actual: actual, controlling: pane?.input.controlling == true)

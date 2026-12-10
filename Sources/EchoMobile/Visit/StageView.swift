@@ -1,6 +1,7 @@
 #if os(iOS)
   import EchoFront
   import EchoUI
+  import EchoWire
   import UIKit
 
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``): it hosts the
@@ -11,7 +12,9 @@
   /// another screen, whose scale may differ. While the keys row covers its foot at 100%, the picture scrolls clear of
   /// it and the pointer under it glides the picture. It takes the keys while a visit on it could be controlled, and
   /// hands its presses, the pointer's clicks and scrolls to the pane's input (``StageInput``), telling the pane where
-  /// it clicked, the place the picture keeps clear of the row at Fit. To VoiceOver it is one element: the Mac's
+  /// it clicked, the place the picture keeps clear of the row at Fit. Fingers on it point as the input's mode says,
+  /// tapping where they land or moving the pointer it draws over the picture in the Mac's own shape, and make the Mac
+  /// trackpad's gestures, each gesture in its order (``GestureOrder``). To VoiceOver it is one element: the Mac's
   /// screen, valued by where the visit stands, which takes touches directly.
   final class StageView: UIView {
     /// Where the visit's picture shows; the stage is empty once it is gone.
@@ -37,6 +40,23 @@
     var heldButton: UInt8?
     /// How much of the stage's foot the keys row covers, while it shows.
     private(set) var cover: CGFloat = 0
+    /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
+    private(set) var coverTop: CGFloat = 0
+    /// Each of the stage's gestures by what it does, which ``GestureOrder`` orders: the scroll view's pan and the
+    /// fingers' gestures; any other, as a trackpad's or mouse's, runs beside them.
+    var kinds: [ObjectIdentifier: StageGesture] = [:]
+    /// The fingers' gestures, on only as control and the mode say.
+    var fingerGestures: [UIGestureRecognizer] = []
+    /// What fingers on the stage have under way.
+    var fingers = StageFingers()
+    /// The pointer Trackpad mode draws over the picture, in the Mac's pointer's shape.
+    let cursorLayer = CALayer()
+    /// The shape the drawn pointer is in.
+    var cursorShape: PointerShape?
+    /// The system's magnifier over a hold, while it shows.
+    var loupe: UITextLoupeSession?
+    /// Whether the person asked for less motion, so a tap's ring only fades.
+    var reduceMotion = false
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     /// The stage's own gestures, which a let go cuts short.
@@ -80,6 +100,8 @@
       }
       addPointer()
       addScrolls()
+      addFingers()
+      addCursor()
       follow(pane?.input)
     }
 
@@ -108,12 +130,15 @@
         }
         setNeedsLayout()
       }
-      let cover = pane.cover ?? .zero
-      if cover != self.cover {
-        self.cover = cover
+      let covered = pane.covered
+      if covered.bottom != cover || covered.top != coverTop {
+        cover = covered.bottom
+        coverTop = covered.top
         coverChanged = true
         setNeedsLayout()
       }
+      lookCursor(pane.pointerShape)
+      point(pane.input.touchMode)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
       takeKeys(pane.input.takesKeys)
@@ -187,12 +212,25 @@
       pane.resize(layout.pixels)
     }
 
-    /// Whether the scroll view scrolls by itself: at 100%, but not while the person controls the Mac, whose own
-    /// scrolls the pointer's are then.
+    /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls
+    /// the pointer's and two fingers' are then, only to one finger in Touch mode. While controlling it takes a finger
+    /// alone, so a trackpad's or wheel's scroll goes to the Mac.
     func scrollsItself() {
       let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
-      scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: pane?.input.controlling == true)
+      let controlling = pane?.input.controlling == true
+      let mode = pane?.input.touchMode ?? .touch
+      scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: controlling, mode: mode)
+      let pan = scroller.panGestureRecognizer
+      pan.allowedScrollTypesMask = controlling ? [] : .all
+      pan.allowedTouchTypes = controlling ? Self.fingers : Self.anyTouch
+      pan.maximumNumberOfTouches = controlling ? 1 : .max
     }
+
+    /// A finger's touches alone.
+    static let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    // Every kind of touch, as a scroll view's pan takes them unless told.
+    private static let anyTouch = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
+      .map { NSNumber(value: $0.rawValue) }
 
     /// The part of the picture shown, on the stage: none of it under the keys row.
     var shownRect: CGRect {
@@ -200,10 +238,10 @@
         .intersection(uncovered)
     }
 
-    /// The stage less what the keys row covers at its foot.
+    /// The stage less what the keys row covers at its foot and the bar at its top.
     var uncovered: CGRect {
-      let height = max(.zero, bounds.height - cover)
-      return CGRect(origin: bounds.origin, size: CGSize(width: bounds.width, height: height))
+      let height = max(.zero, bounds.height - cover - coverTop)
+      return CGRect(x: bounds.minX, y: bounds.minY + coverTop, width: bounds.width, height: height)
     }
 
     // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.
@@ -220,7 +258,10 @@
     // cuts short what the stage has under way.
     private func follow(_ input: StageInput?) {
       let follower = StageFollower(
-        controlChanged: { [weak self] _ in self?.scrollsItself() },
+        controlChanged: { [weak self] _ in
+          self?.scrollsItself()
+          self?.point(self?.pane?.input.touchMode ?? .touch)
+        },
         keysChanged: { [weak self] in self?.takeKeys($0) },
         letGo: { [weak self] in self?.stopAll() }
       )

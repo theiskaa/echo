@@ -3,8 +3,9 @@ import EchoViewer
 
 extension VisitSurface {
   /// The stage's pane, which every visit uses in turn. What covers the picture, the list of Macs or Settings, is told
-  /// to the visit, so nothing goes to the Mac meanwhile; the stage draws nothing over the picture itself. The
-  /// modifiers held are those of the modifier keys the stage saw go down. Nothing is dragged out of it.
+  /// to the visit, so nothing goes to the Mac meanwhile. The modifiers held are those of the modifier keys the stage
+  /// saw go down. The Mac's pointer's shape reaches the pointer Trackpad mode draws, as fingers leave no pointer of
+  /// the iPad's own. Nothing is dragged out of it.
   ///
   /// - Parameter pane: The pane.
   /// - Returns: The surface over it.
@@ -21,7 +22,8 @@ extension VisitSurface {
       askForPicture: { pane.askForPicture() },
       draw: { pane.draw($0) },
       endDrag: {},
-      dragOut: { _, _ in }
+      dragOut: { _, _ in },
+      pointerShape: { pane.showPointer($0) }
     )
   }
 }

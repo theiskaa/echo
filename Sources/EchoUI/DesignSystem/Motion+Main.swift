@@ -39,6 +39,8 @@ extension Motion {
   public static let hintLength = Duration.seconds(hintIn + hintHold + hintOut)
   /// How long the tip over the keys row stays, long enough to read its two lines and reach its button.
   public static let tipLength = Duration.seconds(12)
+  /// A tap's ring growing and fading where the finger landed, in seconds: quick, as it answers the tap.
+  public static let ring = 0.35
 
   /// A row or a round button lighting under the pointer: quickly as it arrives, a little slower as it leaves.
   ///
