@@ -1,9 +1,8 @@
 import CoreGraphics
-import EchoUI
 
-/// When the system's magnifier shows over the picture: while a finger's hold presses in Touch mode, from its button
-/// going down to the lift, over the finger, so the end of a drag is aimed at the Mac's pixels under it. Never in
-/// Trackpad mode, whose pointer isn't under the finger. Pure.
+/// When the system's magnifier shows over the picture: while a finger's hold presses where the finger is, from its
+/// button going down to the lift, over the finger, so the end of a drag is aimed at the Mac's pixels under it. The
+/// stage asks only for a hold where the finger is, never at Trackpad mode's pointer, which isn't under it. Pure.
 nonisolated struct LoupeTrigger {
   /// What the magnifier does.
   enum Step: Equatable {
@@ -17,16 +16,11 @@ nonisolated struct LoupeTrigger {
 
   private var showing = false
 
-  /// A hold pressed.
+  /// A hold pressed where the finger is.
   ///
-  /// - Parameters:
-  ///   - point: Where the finger is, in the stage's points.
-  ///   - mode: How a finger points.
-  /// - Returns: The step; none in Trackpad mode.
-  mutating func pressed(at point: CGPoint, mode: TouchMode) -> Step? {
-    guard mode == .touch else {
-      return nil
-    }
+  /// - Parameter point: Where the finger is, in the stage's points.
+  /// - Returns: The step.
+  mutating func pressed(at point: CGPoint) -> Step {
     showing = true
     return .show(point)
   }

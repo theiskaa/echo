@@ -43,6 +43,16 @@ nonisolated struct TwoFingerRule {
     return kind
   }
 
+  /// The fingers are decided as `kind` already, unless they were decided before: two that swipe in from the right edge
+  /// scroll, and never pinch.
+  ///
+  /// - Parameter kind: What they do.
+  mutating func decide(_ kind: Kind) {
+    if self.kind == nil {
+      self.kind = kind
+    }
+  }
+
   /// The fingers lifted: the next two decide again.
   mutating func lifted() {
     kind = nil

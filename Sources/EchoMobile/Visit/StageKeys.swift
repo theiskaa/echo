@@ -29,6 +29,8 @@ final class StageKeys {
   var rowShown: (RowKeys.Shown) -> Void = { _ in }
   /// Receives the arrow going and how many have gone, each time it changes.
   var rowBeat: (RowKeys.Beat) -> Void = { _ in }
+  /// Receives each key as it goes to the Mac.
+  var sent: (InputMessage) -> Void = { _ in }
   private let repeater: KeyRepeater
   // The keys row's keys, its latches, Switch Apps, More's tray and Paste.
   private var row = RowKeys() {
@@ -224,6 +226,7 @@ final class StageKeys {
     ]
     for key in chord.compactMap(\.self) {
       input.input(.key(key))
+      sent(.key(key))
     }
   }
 
@@ -390,8 +393,9 @@ final class StageKeys {
     guard let input else {
       return
     }
-    for sent in remaps.key(key) {
-      input.input(.key(sent))
+    for remapped in remaps.key(key) {
+      input.input(.key(remapped))
+      sent(.key(remapped))
     }
   }
 }

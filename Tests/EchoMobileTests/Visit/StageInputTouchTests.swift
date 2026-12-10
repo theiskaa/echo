@@ -37,16 +37,81 @@ struct StageInputTouchTests {
     input.touchMode = .trackpad
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     #expect(sent.all.contains(try click(down: true, count: 1, half, half)))
-    #expect(input.touchLands(at: .milliseconds(200)))
-    input.holdPressed(Click.primary, at: landed, in: picture, time: .milliseconds(250), armed: true)
-    #expect(sent.all.last == (try click(down: true, count: 1, half, half)))
-    input.cursorMoved(by: CGPoint(x: 10, y: 0), speed: 50, in: picture)
-    guard case .pointer(let moved) = sent.all.last else {
+    input.fingerLanded(at: .milliseconds(200))
+    let before = sent.all.count
+    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .milliseconds(250))
+    let drag = Array(sent.all.dropFirst(before))
+    #expect(drag.contains(try click(down: true, count: 1, half, half)))
+    guard case .pointer(let moved) = drag.last else {
       Issue.record("the drag didn't move the pointer")
       return
     }
     #expect(moved.buttons == .left)
-    #expect(!input.touchLands(at: .seconds(5)))
+  }
+
+  @Test("a finger landing long after a tap in Trackpad mode only moves the drawn pointer")
+  func lateFingerMoves() throws {
+    let (input, sent) = controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.fingerLanded(at: .seconds(5))
+    let before = sent.all.count
+    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .seconds(5))
+    let moved = Array(sent.all.dropFirst(before))
+    #expect(moved.count == 1)
+    guard case .pointer(let pointer) = moved.first else {
+      Issue.record("the pointer didn't move")
+      return
+    }
+    #expect(pointer.buttons.isEmpty)
+  }
+
+  @Test("a two-finger tap in Trackpad mode, a right click, arms no drag")
+  func rightClickArmsNothing() {
+    let (input, sent) = controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.secondary, at: landed, in: picture, time: .zero)
+    input.fingerLanded(at: .milliseconds(200))
+    let before = sent.all.count
+    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .milliseconds(250))
+    let clicks = sent.all.dropFirst(before)
+      .filter { if case .click = $0 { true } else { false } }
+    #expect(clicks.isEmpty)
+  }
+
+  @Test("a drag after a Trackpad mode tap lets its button up at the drawn pointer, though fingers point by touch now")
+  func dragEndsAtThePointer() throws {
+    let (input, sent) = controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.fingerLanded(at: .milliseconds(200))
+    input.pointerPanBegan(by: .zero, speed: 50, in: picture, time: .milliseconds(250))
+    input.pointerPanMoved(by: CGPoint(x: 40, y: 20), speed: 50, in: picture)
+    let (x, y) = StagePointer.position(input.cursorPoint(in: picture), in: picture)
+    input.touchMode = .touch
+    input.pointerPanEnded(in: picture)
+    #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
+  }
+
+  @Test("a hold lets its button up where its drag last took the Mac's pointer")
+  func holdEndsWhereItDragged() throws {
+    let (input, sent) = controlling()
+    input.holdPressed(Click.primary, at: landed, in: picture, time: .zero)
+    let dragged = CGPoint(x: 300, y: 200)
+    input.holdMoved(to: dragged, by: CGPoint(x: 200, y: 100), speed: 50, in: picture)
+    input.holdLifted(Click.primary, in: picture)
+    let (x, y) = StagePointer.position(dragged, in: picture)
+    #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
+  }
+
+  @Test("a hold acts where the finger is in Touch mode, and at the drawn pointer in Trackpad mode")
+  func holdPlace() {
+    let (input, _) = controlling()
+    #expect(input.holdPressed(Click.primary, at: landed, in: picture, time: .zero) == .finger(landed))
+    input.holdLifted(Click.primary, in: picture)
+    input.touchMode = .trackpad
+    let pointer = input.cursorPoint(in: picture)
+    #expect(input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(1)) == .pointer(pointer))
   }
 
   @Test("a tap while watching sends nothing, bounces Control, and leaves touch as what the person last used")
@@ -65,13 +130,24 @@ struct StageInputTouchTests {
     #expect(input.lastInput == .touch)
   }
 
-  @Test("switching to Trackpad puts the drawn pointer where the Mac's pointer was last sent")
+  @Test("switching to Trackpad puts the drawn pointer where a finger last sent the Mac's pointer")
   func cursorStartsWhereThePointerWas() {
     let (input, _) = controlling()
     input.tap(Click.primary, at: CGPoint(x: 250, y: 400), in: picture, time: .zero)
     input.touchMode = .trackpad
     let point = input.cursorPoint(in: picture)
     #expect(abs(point.x - 250) < 0.1 && abs(point.y - 400) < 0.1)
+  }
+
+  @Test("in Trackpad mode a tap clicks where a trackpad's pointer last left the Mac's")
+  func cursorFollowsTheTrackpad() throws {
+    let (input, sent) = controlling()
+    input.touchMode = .trackpad
+    let hovered = CGPoint(x: 800, y: 400)
+    input.move(to: hovered, in: picture)
+    input.tap(Click.primary, at: landed, in: picture, time: .seconds(10))
+    let (x, y) = StagePointer.position(hovered, in: picture)
+    #expect(sent.all.contains(try click(down: true, count: 1, x, y)))
   }
 
   @Test("three fingers' swipe up sends Mission Control once, and down again sends it again to close it")
@@ -89,6 +165,17 @@ struct StageInputTouchTests {
     _ = input.began(KeyPress(usage: 0x29, flags: 0, characters: "", time: .zero))
     swipe(input, CGPoint(x: 0, y: 90))
     #expect(sent.all.last == action(.appWindows))
+  }
+
+  @Test("Esc from the keys row after Mission Control forgets it, so the next swipe up opens it again")
+  func rowKeyForgetsMissionControl() {
+    let (input, sent) = controlling()
+    swipe(input, CGPoint(x: 0, y: -90))
+    input.row(.press(.escape), at: .zero)
+    input.row(.lift(.escape), at: .milliseconds(50))
+    let before = sent.all.count
+    swipe(input, CGPoint(x: 0, y: -90))
+    #expect(Array(sent.all.dropFirst(before)) == [action(.missionControl)])
   }
 
   @Test("a system action lets no latch go and uses none up")
@@ -132,7 +219,7 @@ struct StageInputTouchTests {
     input.touchScroll(.zero, at: landed, picture: picture, display: display, phase: .ended)
     #expect(input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: display, at: .zero))
     _ = input.coast(at: .milliseconds(20))
-    input.touched()
+    input.fingerLanded(at: .milliseconds(30))
     #expect(sent.all.last == .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)))
     #expect(!input.isCoasting)
   }

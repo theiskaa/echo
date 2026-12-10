@@ -61,19 +61,6 @@ extension StageInput {
     keys.row { $0.hidden(held: $1) }
   }
 
-  /// The row's Paste: what was copied here is read now, in the person's tap, which iOS may ask them to allow, and goes
-  /// to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up, then the
-  /// modifiers held once come up, each waiting behind the paste being read. When nothing was copied, or the person
-  /// didn't allow the read, nothing goes. A copy marked private is never read, and the ⌘V pastes what the Mac holds.
-  func pasteFromRow() {
-    guard let visit, controlling, clipboard.pastingFromRow(), let pasted = keys.rowPaste() else {
-      return
-    }
-    visit.paste(pasted.down)
-    visit.input(.key(pasted.up))
-    keys.row { $0.use(held: $1) }
-  }
-
   // The control shortcut, typed on the row, takes control or gives it back.
   private func toggles(_ outcome: StageKeys.Outcome) {
     if outcome == .toggle {

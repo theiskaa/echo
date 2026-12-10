@@ -58,21 +58,20 @@
       GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer))
     }
 
-    // A finger landing ends a coast; on Trackpad mode's move it drags if it lands soon after a tap, and on two
-    // fingers' scroll it is a third, which ends the scroll there.
+    // A finger landing, once for each touch, ends a coast and may arm Trackpad mode's drag; on two fingers' scroll it
+    // is a third, which ends the scroll there.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
       guard touch.type == .direct, let input = pane?.input else {
         return true
       }
-      input.touched()
-      switch kind(of: gestureRecognizer) {
-      case .pointerMove:
-        fingers.armed = input.touchLands(at: .seconds(touch.timestamp))
-      case .twoFingerScroll where fingers.scrolling:
+      let landed = Duration.seconds(touch.timestamp)
+      if fingers.landed != landed {
+        fingers.landed = landed
+        input.fingerLanded(at: landed)
+      }
+      if kind(of: gestureRecognizer) == .twoFingerScroll, fingers.pan.state == .scrolling {
         thirdFinger()
         return false
-      default:
-        break
       }
       return true
     }
@@ -155,7 +154,7 @@
       }
       let point = convert(pointerAt, to: canvas)
       if fingers.cursorGlides {
-        pane?.input.cursorGlided(to: point, in: canvas.bounds.size)
+        pane?.input.pointerGlided(to: point, in: canvas.bounds.size)
         drawCursor()
       } else {
         pane?.input.move(to: point, in: canvas.bounds.size)

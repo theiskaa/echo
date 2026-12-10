@@ -76,75 +76,74 @@
       return edges.reach(from: CGPoint(x: location.x - travel.x, y: location.y - travel.y), moving: travel)
     }
 
-    // A tap of one finger or two: a click there in Touch mode, at the drawn pointer in Trackpad mode, with a ring
-    // where it landed in Touch mode; while watching, the hint.
+    // A tap of one finger or two: a click there in Touch mode, with a ring where it landed, or at the drawn pointer in
+    // Trackpad mode; while watching, the hint.
     @objc private func fingersTapped(_ tap: UITapGestureRecognizer) {
       guard tap.state == .ended, let input = pane?.input else {
         return
       }
       let size = canvas.bounds.size
-      let landed = tap.location(in: canvas)
       let button = kind(of: tap) == .tap ? Click.primary : Click.secondary
-      input.tap(button, at: landed, in: size, time: .seconds(CACurrentMediaTime()))
-      guard input.controlling else {
+      let time = Duration.seconds(CACurrentMediaTime())
+      guard let place = input.tap(button, at: tap.location(in: canvas), in: size, time: time) else {
         return
       }
-      if input.touchMode == .trackpad {
-        showCursor(true)
-        pane?.place(input.cursorPoint(in: size), in: size)
-      } else {
+      if case .finger = place {
         ring(at: tap.location(in: self))
-        pane?.place(landed, in: size)
+      } else {
+        showCursor(true)
       }
+      pane?.place(place.point, in: size)
     }
 
     // A hold of one finger or two: its button goes down at the wait's end, a drag follows the finger, with the loupe
-    // over one finger's in Touch mode, and the lift lets it up.
+    // over one finger's where it is, and the lift lets it up. One finger's hold follows that finger, so another
+    // landing beside it doesn't move the drag to their middle.
     @objc private func fingersHeld(_ hold: UILongPressGestureRecognizer) {
       guard let input = pane?.input else {
         return
       }
       let size = canvas.bounds.size
-      let point = hold.location(in: canvas)
-      let here = hold.location(in: self)
+      let one = kind(of: hold) == .hold
+      let here = one ? firstFinger(of: hold) : hold.location(in: self)
+      let point = convert(here, to: canvas)
       let now = Duration.seconds(CACurrentMediaTime())
       switch hold.state {
       case .began:
-        let button = kind(of: hold) == .hold ? Click.primary : Click.secondary
-        fingers.held = button
-        fingers.holdAt = (here, now)
-        input.holdPressed(button, at: point, in: size, time: now)
-        guard input.controlling else {
+        let button = one ? Click.primary : Click.secondary
+        guard let place = input.holdPressed(button, at: point, in: size, time: now) else {
           return
         }
-        let trackpad = input.touchMode == .trackpad
-        pane?.place(trackpad ? input.cursorPoint(in: size) : point, in: size)
-        showCursor(trackpad)
-        if button == Click.primary {
-          showLoupe(fingers.loupe.pressed(at: here, mode: input.touchMode))
+        fingers.held = button
+        fingers.track.began(at: here, time: now)
+        pane?.place(place.point, in: size)
+        if case .finger = place {
+          showCursor(false)
+          if one {
+            showLoupe(fingers.loupe.pressed(at: here))
+          }
+        } else {
+          showCursor(true)
         }
       case .changed:
-        guard let last = fingers.holdAt else {
+        guard fingers.held != nil else {
           return
         }
-        let travel = CGPoint(x: here.x - last.point.x, y: here.y - last.point.y)
-        let seconds = (now - last.time) / .seconds(1)
-        let speed = seconds > 0 ? hypot(travel.x, travel.y) / seconds : .zero
-        fingers.holdAt = (here, now)
-        input.holdMoved(to: point, by: travel, speed: speed, in: size)
+        let (travel, speed) = fingers.track.moved(to: here, at: now)
         showLoupe(fingers.loupe.moved(to: here))
-        if input.touchMode == .trackpad {
-          drawCursor()
-          followFinger(convert(input.cursorPoint(in: size), from: canvas))
-        } else {
+        switch input.holdMoved(to: point, by: travel, speed: speed, in: size) {
+        case .finger:
           followFinger(here)
+        case .pointer(let at):
+          drawCursor()
+          followFinger(convert(at, from: canvas))
         }
       case .ended, .cancelled, .failed:
         if let held = fingers.held {
-          input.holdLifted(held, at: point, in: size)
+          input.holdLifted(held, in: size)
         }
         fingers.held = nil
-        fingers.holdAt = nil
+        fingers.track.ended()
         showLoupe(fingers.loupe.lifted())
         followFinger(nil)
       default:
@@ -162,76 +161,52 @@
       pan.setTranslation(.zero, in: self)
       let velocity = pan.velocity(in: self)
       let speed = hypot(velocity.x, velocity.y)
+      let at: CGPoint
       switch pan.state {
       case .began:
         showCursor(true)
-        if fingers.armed {
-          fingers.dragging = true
-          input.holdPressed(Click.primary, at: .zero, in: size, time: .seconds(CACurrentMediaTime()), armed: true)
-        }
-        input.cursorMoved(by: travel, speed: speed, in: size)
+        at = input.pointerPanBegan(by: travel, speed: speed, in: size, time: .seconds(CACurrentMediaTime()))
       case .changed:
-        input.cursorMoved(by: travel, speed: speed, in: size)
+        at = input.pointerPanMoved(by: travel, speed: speed, in: size)
       case .ended, .cancelled, .failed:
-        if fingers.dragging {
-          input.holdLifted(Click.primary, at: .zero, in: size)
-        }
-        fingers.dragging = false
-        fingers.armed = false
+        input.pointerPanEnded(in: size)
         followFinger(nil)
         return
       default:
         return
       }
       drawCursor()
-      followFinger(convert(input.cursorPoint(in: size), from: canvas))
+      followFinger(convert(at, from: canvas))
     }
 
     // A swipe in from an edge in Touch mode: the Mac's pointer goes to that edge of its display, which becomes the
     // place the picture keeps clear of the keys row; at 100% the picture scrolls to it.
     @objc private func edgeSwiped(_ pan: UIPanGestureRecognizer) {
-      guard pan.state == .began, let input = pane?.input, let point = edgePoint(pan) else {
+      let size = canvas.bounds.size
+      guard pan.state == .began, let edge = edgePoint(pan), let point = pane?.input.reachEdge(edge, in: size) else {
         return
       }
-      let size = canvas.bounds.size
-      input.reachEdge(point, in: size)
       pane?.place(point, in: size)
       reveal(point)
     }
 
-    // Two fingers: a scroll of the Mac, unless they began near the right edge, which is Notification Center's swipe,
-    // or spread first, which is the pinch's.
+    // Two fingers: Notification Center's swipe when they landed at the right edge, else a scroll of the Mac once they
+    // move before they spread, coasting after a flick (``TwoFingerPan``).
     @objc private func twoFingersMoved(_ pan: UIPanGestureRecognizer) {
-      guard let input = pane?.input else {
-        return
-      }
       let travel = pan.translation(in: self)
       pan.setTranslation(.zero, in: self)
-      if pan.state == .began {
+      switch pan.state {
+      case .began:
         let location = pan.location(in: self)
         let landing = CGPoint(x: location.x - travel.x, y: location.y - travel.y)
-        fingers.pairTravel = .zero
-        fingers.scrolling = false
-        fingers.scrollEnded = false
-        fingers.rightEdge = edges.isNotificationCenter(landing)
-        if fingers.rightEdge {
-          input.swipeBegan(.twoFromRightEdge)
-        }
-      }
-      fingers.pairTravel.x += travel.x
-      fingers.pairTravel.y += travel.y
-      switch pan.state {
-      case .began, .changed:
-        if fingers.rightEdge {
-          input.swipeMoved(by: fingers.pairTravel)
-        } else if !fingers.scrollEnded, fingers.pair.moved(fingers.pairTravel) == .scroll {
-          scroll(fingers.scrolling ? travel : fingers.pairTravel, pan, phase: fingers.scrolling ? .changed : .began)
-          fingers.scrolling = true
-        }
+        go(fingers.pan.began(rightEdge: edges.isNotificationCenter(landing)), pan)
+        go(fingers.pan.moved(by: travel), pan)
+      case .changed:
+        go(fingers.pan.moved(by: travel), pan)
       case .ended:
-        endPair(pan, phase: .ended)
+        go(fingers.pan.lifted(cancelled: false), pan)
       case .cancelled, .failed:
-        endPair(pan, phase: .cancelled)
+        go(fingers.pan.lifted(cancelled: true), pan)
       default:
         break
       }
@@ -241,12 +216,12 @@
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
       switch pinch.state {
       case .began, .changed:
-        guard fingers.pair.pinched(pinch.scale) == .pinch, let scale = StageRules.scale(pinched: pinch.scale) else {
+        guard fingers.pan.pinched(pinch.scale), let scale = StageRules.scale(pinched: pinch.scale) else {
           return
         }
         switchScale(to: scale, about: pinch.location(in: self))
       case .ended, .cancelled, .failed:
-        fingers.pair.lifted()
+        fingers.pan.pinchEnded()
       default:
         break
       }
@@ -281,36 +256,35 @@
 
     /// A third finger landed on two fingers' scroll: it ends there, with no coast, and nothing more of it goes.
     func thirdFinger() {
-      guard fingers.scrolling, !fingers.scrollEnded else {
-        return
+      for step in fingers.pan.thirdFinger() {
+        if case .scroll(let travel, let phase) = step {
+          pane?.input.touchScroll(travel, at: .zero, picture: canvas.bounds.size, display: display, phase: phase)
+        }
       }
-      fingers.scrollEnded = true
-      pane?.input.touchScroll(.zero, at: .zero, picture: canvas.bounds.size, display: display, phase: .ended)
     }
 
-    // Two fingers' scroll goes on: in Touch mode the pointer goes to their middle as it begins.
-    private func scroll(_ travel: CGPoint, _ pan: UIPanGestureRecognizer, phase: ScrollPhase) {
-      let size = canvas.bounds.size
-      pane?.input.touchScroll(travel, at: pan.location(in: canvas), picture: size, display: display, phase: phase)
-    }
-
-    // Two fingers lifted or were taken: their swipe ends, or their scroll ends, coasting after a flick, and the next
-    // two decide again whether they pinch or scroll.
-    private func endPair(_ pan: UIPanGestureRecognizer, phase: ScrollPhase) {
-      fingers.pair.lifted()
-      if fingers.rightEdge {
-        pane?.input.swipeEnded()
+    // Two fingers' steps go: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to
+    // their middle as it begins; a scroll lifted after a flick coasts.
+    private func go(_ steps: [TwoFingerPan.Step], _ pan: UIPanGestureRecognizer) {
+      guard let input = pane?.input else {
         return
       }
-      guard fingers.scrolling, !fingers.scrollEnded, let input = pane?.input else {
-        return
-      }
-      fingers.scrolling = false
       let size = canvas.bounds.size
-      input.touchScroll(.zero, at: .zero, picture: size, display: display, phase: phase)
-      let now = Duration.seconds(CACurrentMediaTime())
-      if phase == .ended, input.touchLift(pan.velocity(in: self), picture: size, display: display, at: now) {
-        coaster.start(in: window?.windowScene)
+      for step in steps {
+        switch step {
+        case .swipeBegan:
+          input.swipeBegan(.twoFromRightEdge)
+        case .swipeMoved(let travel):
+          input.swipeMoved(by: travel)
+        case .swipeEnded:
+          input.swipeEnded()
+        case .scroll(let travel, let phase):
+          input.touchScroll(travel, at: pan.location(in: canvas), picture: size, display: display, phase: phase)
+          let now = Duration.seconds(CACurrentMediaTime())
+          if phase == .ended, input.touchLift(pan.velocity(in: self), picture: size, display: display, at: now) {
+            coaster.start(in: window?.windowScene)
+          }
+        }
       }
     }
 
@@ -343,8 +317,13 @@
     // A finger dragging, or the drawn pointer it moves, near an edge of the part shown at 100% glides the picture, as
     // the pointer's does; nil once it lifts.
     private func followFinger(_ point: CGPoint?) {
-      fingers.cursorGlides = point != nil && pane?.input.touchMode == .trackpad
+      fingers.cursorGlides = point != nil && !cursorLayer.isHidden
       followPointer(point)
+    }
+
+    // Where the first of a gesture's fingers is on the stage: a hold's own finger, wherever another lands beside it.
+    private func firstFinger(of gesture: UIGestureRecognizer) -> CGPoint {
+      gesture.numberOfTouches > 0 ? gesture.location(ofTouch: 0, in: self) : gesture.location(in: self)
     }
 
     private func taps(_ kind: StageGesture, _ action: Selector) -> UITapGestureRecognizer {

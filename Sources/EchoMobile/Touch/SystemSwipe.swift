@@ -88,9 +88,8 @@ nonisolated struct SystemSwipe {
     }
   }
 
-  /// A key went to the Mac, which may close what is open there, as Esc closes Mission Control: nothing is remembered
-  /// open.
-  mutating func forget() {
+  // What a swipe left open is closed now, as something else went there.
+  private mutating func forget() {
     open = nil
   }
 

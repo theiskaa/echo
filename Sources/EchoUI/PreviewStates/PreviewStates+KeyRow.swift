@@ -53,7 +53,7 @@
 
     /// Fingers pointing as a trackpad: the mode key shows the trackpad.
     static var keyRowTrackpad: KeyRowState {
-      keyRow(latches: [:], trayOpen: false, mode: .trackpad)
+      keyRow(latches: [:], trayOpen: false, trackpad: true)
     }
 
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
@@ -70,9 +70,9 @@
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
-    /// The row with every key, in the words the iPad shows in English, fingers pointing as `mode` says.
-    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool, mode: TouchMode = .touch) -> KeyRowState {
-      let touch = mode == .touch
+    /// The row with every key, in the words the iPad shows in English, fingers pointing by touch, or as a trackpad when
+    /// `trackpad`.
+    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool, trackpad: Bool = false) -> KeyRowState {
       let modifiers: [(KeyRowKey, String, String)] = [
         (.control, KeyRowSymbols.control, "Control"), (.option, KeyRowSymbols.option, "Option"),
         (.command, KeyRowSymbols.command, "Command"), (.shift, KeyRowSymbols.shift, "Shift"),
@@ -96,9 +96,9 @@
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
           KeyRowCap(
             key: .mode,
-            face: .symbol(touch ? KeyRowSymbols.mode : KeyRowSymbols.trackpadMode),
+            face: .symbol(trackpad ? KeyRowSymbols.trackpadMode : KeyRowSymbols.mode),
             name: "Pointing",
-            value: touch ? "Touch" : "Trackpad"
+            value: trackpad ? "Trackpad" : "Touch"
           ),
           KeyRowCap(
             key: .more,
