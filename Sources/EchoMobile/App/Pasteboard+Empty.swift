@@ -1,0 +1,12 @@
+#if DEBUG
+  extension Pasteboard {
+    /// A clipboard that holds nothing and keeps nothing, for the tests and the debug samples.
+    static let empty = Pasteboard(
+      changeCount: { 0 },
+      isPrivate: { false },
+      hasText: { false },
+      text: { nil },
+      put: { _ in }
+    )
+  }
+#endif

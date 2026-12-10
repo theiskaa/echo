@@ -6,8 +6,9 @@
 
   /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
   /// its pane controls a Studio that isn't there, its layer clear, so the stand-in shows through it, and fingers on it
-  /// point as asked. What it would send, and the scale a pinch would pick, go to the stage's log instead. What fingers
-  /// do, the drawn pointer and the loupe can then be looked at on a device or a simulator with no Mac to open.
+  /// point as asked. What kind of message it would send, never what it carries, and the scale a pinch would pick go to
+  /// the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer and the loupe can then be
+  /// looked at on a device or a simulator with no Mac to open.
   @MainActor
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
@@ -25,7 +26,7 @@
     /// - Parameter pointing: How fingers point on it.
     /// - Returns: The pane.
     static func pane(pointing: TouchMode) -> StagePane {
-      let clipboard = MobileClipboard(.live)
+      let clipboard = MobileClipboard(.empty)
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
@@ -39,7 +40,7 @@
       )
       pane.begin(
         ViewerInput(clipboard: clipboard.reader()) { message in
-          Log.stage.notice("Would send \(String(describing: message), privacy: .public)")
+          Log.stage.notice("Would send \(kind(of: message), privacy: .public)")
         }
       )
       pane.show(display: display)
@@ -70,6 +71,21 @@
         keys: ControlShortcut.mobileStandard.capped,
         keysCapped: ControlShortcut.mobileStandard.capped
       )
+    }
+
+    // What kind of message it is, never what it carries; a system action by its name, which carries nothing.
+    private static func kind(of message: InputMessage) -> String {
+      switch message {
+      case .pointer: "a pointer move"
+      case .click: "a click"
+      case .scroll: "a scroll"
+      case .key: "a key"
+      case .text: "typed text"
+      case .clipboard: "a copy"
+      case .systemAction(let request): "the system action \(request.action)"
+      case .letGo: "a let go"
+      case .frameAck, .draggedOut: "a message"
+      }
     }
   }
 #endif

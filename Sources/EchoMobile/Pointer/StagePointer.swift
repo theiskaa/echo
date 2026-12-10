@@ -69,12 +69,9 @@ nonisolated struct StagePointer {
     }
     let count = clicks.press(button, at: point, time: time, reach: reach)
     let (x, y) = Self.position(point, in: picture)
-    let move = Pointer(x: x, y: y, buttons: buttons)
-      .map(InputMessage.pointer)
+    let down = goesDown(button, count: count, x: x, y: y)
     buttons.insert(Self.held(button))
-    let click = Click(button: button, down: true, count: count, x: x, y: y)
-      .map(InputMessage.click)
-    return [move, click].compactMap(\.self)
+    return down
   }
 
   /// A button came up, wherever the pointer is: its release always goes, as its press may have.
@@ -118,13 +115,18 @@ nonisolated struct StagePointer {
       rowStart = point
     }
     let (x, y) = Self.position(rowStart, in: picture)
+    let up = Click(button: button, down: false, count: count, x: x, y: y)
+      .map(InputMessage.click)
+    return goesDown(button, count: count, x: x, y: y) + [up].compactMap(\.self)
+  }
+
+  // The pointer goes there with the buttons held now, then the button goes down there, counted.
+  private func goesDown(_ button: UInt8, count: UInt8, x: UInt16, y: UInt16) -> [InputMessage] {
     let move = Pointer(x: x, y: y, buttons: buttons)
       .map(InputMessage.pointer)
     let down = Click(button: button, down: true, count: count, x: x, y: y)
       .map(InputMessage.click)
-    let up = Click(button: button, down: false, count: count, x: x, y: y)
-      .map(InputMessage.click)
-    return [move, down, up].compactMap(\.self)
+    return [move, down].compactMap(\.self)
   }
 
   /// The next press counts one, however soon and near: Trackpad mode's drag armed by a tap goes down as a single click,
