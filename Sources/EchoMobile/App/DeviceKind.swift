@@ -25,14 +25,17 @@ public struct DeviceKind: Sendable {
 
   // Five minutes, a starting value: long enough to read a still page, short of leaving the screen lit for good.
   private static let iPadQuietAfter = Duration.seconds(300)
+  // Two minutes, the iPad's own Auto-Lock in Low Power Mode, a starting value.
+  private static let iPadLowPowerQuietAfter = Duration.seconds(120)
 
-  /// An iPad. In Low Power Mode its screen keeps the usual time for now: what an iPad's own Auto-Lock is in that mode,
-  /// and whether the system counts it afresh as Echo lets the screen go, are not read yet.
+  /// An iPad. In Low Power Mode a still picture keeps its screen lit 2 minutes, the iPad's own Auto-Lock in that mode,
+  /// a starting value. Whether the system starts its own countdown afresh as Echo lets the screen go isn't known yet;
+  /// if it does, the screen sleeps up to 4 minutes after the Mac's last change, never later than before.
   public static let iPad = DeviceKind(
     here: .iPad,
     defaultName: MobileWords.iPad,
     quietAfter: iPadQuietAfter,
-    lowPowerQuietAfter: iPadQuietAfter,
+    lowPowerQuietAfter: iPadLowPowerQuietAfter,
     heatAhead: 0
   )
 }

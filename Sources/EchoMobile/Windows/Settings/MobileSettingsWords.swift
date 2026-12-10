@@ -152,8 +152,8 @@ enum MobileSettingsWords {
     case (true, .mac), (true, .iPad):
       String(
         localized: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second and this iPad's \
-          screen sleeps sooner. A warm iPad slows the picture either way.
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
+          Power Mode this iPad's screen sleeps sooner. A warm iPad slows the picture either way.
           """,
         comment: "Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode"
       )

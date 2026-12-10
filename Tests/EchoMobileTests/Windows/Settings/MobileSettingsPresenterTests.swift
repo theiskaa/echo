@@ -298,7 +298,8 @@ struct MobileSettingsPresenterTests {
     let frames = "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second"
     #expect(keeps == "\(frames). A warm iPad slows the picture either way.")
     let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true, here: .iPad).saveEnergyNote
-    #expect(sooner == "\(frames) and this iPad's screen sleeps sooner. A warm iPad slows the picture either way.")
+    let screen = ", and in Low Power Mode this iPad's screen sleeps sooner"
+    #expect(sooner == "\(frames)\(screen). A warm iPad slows the picture either way.")
   }
 
   // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,

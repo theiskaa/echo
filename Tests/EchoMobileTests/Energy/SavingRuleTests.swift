@@ -68,13 +68,15 @@ struct SavingRuleTests {
     #expect(saved.note == nil)
   }
 
-  @Test("until an iPad's Low Power Mode quiet time is read, it keeps its five minutes there")
-  func iPadKeepsFiveMinutes() {
+  @Test("an iPad in Low Power Mode keeps a still picture's screen lit 2 minutes, its own Auto-Lock there, not 5")
+  func iPadTwoMinutes() {
     var facts = SavingFacts()
     facts.lowPowerMode = true
     let saved = SavingRule.saving(facts, heat: .cool, kind: .iPad)
     #expect(saved.cap == .thirty)
-    #expect(saved.quietAfter == .seconds(300))
+    #expect(saved.quietAfter == .seconds(120))
+    #expect(SavingRule.saving(SavingFacts(), heat: .cool, kind: .iPad).quietAfter == .seconds(300))
+    #expect(DeviceKind.iPad.sleepsSoonerInLowPowerMode)
   }
 
   @Test("Low Data Mode caps at 30")

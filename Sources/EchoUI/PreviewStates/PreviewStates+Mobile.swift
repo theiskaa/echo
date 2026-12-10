@@ -641,8 +641,8 @@
         showStats: nil,
         saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
         saveEnergyNote: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second and this iPad's screen \
-          sleeps sooner. A warm iPad slows the picture either way.
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
+          this iPad's screen sleeps sooner. A warm iPad slows the picture either way.
           """
       ),
       keyboard: MobileKeyboardSettingsState(
