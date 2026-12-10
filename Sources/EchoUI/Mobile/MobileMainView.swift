@@ -158,13 +158,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     // alone, by the room the scene says it takes (``EnvironmentValues/keyboardRoom``).
     .ignoresSafeArea(showsPicture ? .keyboard : [], edges: .bottom)
     .background {
+      // Measured from inside the room the keyboard is left out of: measured from outside it, a keyboard's room counts
+      // as the window's own foot, and the picture's room shrinks for the keyboard.
       Color.clear
-        .ignoresSafeArea(.keyboard)
         .onGeometryChange(for: EdgeInsets.self) { proxy in
           proxy.safeAreaInsets
         } action: { insets in
           windowInsets = insets
         }
+        .ignoresSafeArea(.keyboard)
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
     // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay.
