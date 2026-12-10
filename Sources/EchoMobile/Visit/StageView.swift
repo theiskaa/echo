@@ -35,6 +35,8 @@
     var heldButton: UInt8?
     /// The stage's own gestures, which a let go cuts short.
     var gestures: [UIGestureRecognizer] = []
+    /// The press of the primary button, held from down to up: it takes no other button's press.
+    var primaryPress: UIGestureRecognizer?
     // What it last laid out for, so a change lays it out again.
     private var shown: (scale: ViewerScale, shape: CGSize?)?
     // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a

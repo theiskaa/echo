@@ -8,20 +8,26 @@
     // How far a pinch goes before it switches: past this share of its start, out or in.
     private static let pinchSwitch: CGFloat = 1.25
 
-    /// The pointer's own look over the stage, and its gestures: hovering, pressing any of its buttons, and a trackpad's
-    /// pinch. Only a trackpad's or mouse's pointer, so a finger does nothing here yet.
+    /// The pointer's own look over the stage, and its gestures: hovering, the primary button's press held from down to
+    /// up, a click of the secondary or middle button, which UIKit tells only to a tap that asks for its button, and a
+    /// trackpad's pinch. Only a trackpad's or mouse's pointer, so a finger does nothing here yet.
     func addPointer() {
       addInteraction(UIPointerInteraction(delegate: self))
       let pointer = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
       let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
       let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
       press.minimumPressDuration = .zero
+      let secondary = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+      secondary.buttonMaskRequired = .secondary
+      let middle = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+      middle.buttonMaskRequired = .button(Int(Click.middle) + 1)
       let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
-      for gesture in [hover, press, pinch] {
+      for gesture in [hover, press, secondary, middle, pinch] {
         gesture.allowedTouchTypes = pointer
         gesture.delegate = self
         addGestureRecognizer(gesture)
       }
+      primaryPress = press
       gestures += [press, pinch]
     }
 
@@ -37,6 +43,14 @@
       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
       true
+    }
+
+    // The primary button's press takes only the primary button's, so a secondary or middle click is the tap's alone.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+      guard gestureRecognizer === primaryPress else {
+        return true
+      }
+      return event.buttonMask.isEmpty || event.buttonMask == .primary
     }
 
     // The scrolls are the Mac's only while controlling; otherwise the scroll view's own.
@@ -115,7 +129,7 @@
       let size = canvas.bounds.size
       switch press.state {
       case .began:
-        let button = Self.button(press.buttonMask)
+        let button = PointerButton.wire(press.buttonMask.rawValue)
         heldButton = button
         input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
       case .changed:
@@ -130,6 +144,19 @@
       default:
         break
       }
+    }
+
+    // A click of the secondary or middle button, told once it is let go: its down and up go together, counted as a
+    // Mac counts clicks.
+    @objc private func tapped(_ tap: UITapGestureRecognizer) {
+      guard tap.state == .ended, let input = pane?.input else {
+        return
+      }
+      let button = PointerButton.wire(tap.buttonMaskRequired.rawValue)
+      let point = tap.location(in: canvas)
+      let size = canvas.bounds.size
+      input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
+      input.release(button, at: point, in: size)
     }
 
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
@@ -156,12 +183,5 @@
       }
     }
 
-    // The wire's button for the buttons UIKit says are pressed: the primary, the secondary, else the middle.
-    private static func button(_ mask: UIEvent.ButtonMask) -> UInt8 {
-      if mask.contains(.primary) {
-        return Click.primary
-      }
-      return mask.contains(.secondary) ? Click.primary + 1 : Click.primary + 2
-    }
   }
 #endif

@@ -5,6 +5,10 @@ public struct Click: WireMessage {
   static let buttons: ClosedRange<UInt8> = 0...31
   /// The primary button's number.
   public static let primary: UInt8 = 0
+  /// The secondary button's number.
+  public static let secondary: UInt8 = 1
+  /// The middle button's number.
+  public static let middle: UInt8 = 2
 
   /// The button's number as macOS counts them: 0 the primary, 1 the secondary, 2 the middle, then back, forward and
   /// the rest.

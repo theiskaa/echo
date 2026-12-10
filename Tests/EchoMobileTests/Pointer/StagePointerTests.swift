@@ -67,4 +67,15 @@ struct StagePointerTests {
   private func click(down: Bool, count: UInt8, _ x: UInt16, _ y: UInt16) throws -> InputMessage {
     .click(try #require(Click(button: Click.primary, down: down, count: count, x: x, y: y)))
   }
+
+  @Test("a secondary click sends one down and one up, each counted one, after the pointer moves there")
+  func secondaryClick() throws {
+    var pointer = StagePointer()
+    let pressed = pointer.press(Click.secondary, at: middle, in: picture, time: .zero)
+    let released = pointer.release(Click.secondary, at: middle, in: picture)
+    let down = try #require(Click(button: Click.secondary, down: true, count: 1, x: half, y: half))
+    let up = try #require(Click(button: Click.secondary, down: false, count: 1, x: half, y: half))
+    #expect(pressed == [try move(half, half, []), .click(down)])
+    #expect(released == .click(up))
+  }
 }
