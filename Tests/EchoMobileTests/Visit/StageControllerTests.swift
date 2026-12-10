@@ -46,11 +46,7 @@ struct StageControllerTests {
     let (visit, pane) = (stage.visit, stage.pane)
     visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     #expect(pane.shape == nil)
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    try await host.welcome()
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
     let shape = CGSize(width: 3456, height: 2234)
@@ -82,7 +78,7 @@ struct StageControllerTests {
     stage.enter(.background)
     stage.enter(.inactive)
     stage.enter(.active)
-    try await letIn(hostAgain)
+    try await hostAgain.letIn()
     await eventually { dials.all.count == 2 }
     #expect(stage.visit.shown?.ended == false)
   }
@@ -108,7 +104,7 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
     stage.enter(.inactive)
     stage.enter(.active)
-    try await letIn(hostAgain)
+    try await hostAgain.letIn()
     await eventually { dials.all.count == 2 }
     #expect(closed.all.isEmpty)
     await eventually { clock.sleeping > 0 }
@@ -368,7 +364,7 @@ struct StageControllerTests {
     await eventually { !script.isFollowed }
     #expect(script.follows == 1)
     stage.enter(.active)
-    try await letIn(hostAgain)
+    try await hostAgain.letIn()
     await eventually { script.isFollowed }
     #expect(script.follows == 2)
     stage.visit.disconnect()
@@ -455,7 +451,7 @@ struct StageControllerTests {
     script.say { $0.heat = .cool }
     let caps = Recorder<FrameCap>()
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await letIn(hostAgain, caps: caps)
+    try await hostAgain.letIn(caps: caps)
     await eventually { stage.visit.frameCap == .sixty }
     await eventually { stage.visit.shown?.letIn == true }
     await settle()
@@ -472,36 +468,8 @@ struct StageControllerTests {
   ) async throws {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await letIn(host, caps: caps, closed: closed)
+    try await host.letIn(caps: caps, closed: closed)
     await eventually { stage.visit.shown?.letIn == true }
-  }
-
-  // Lets the viewer in on `host`, then answers its probes, keeping each frame cap it is told, until the link closes.
-  private func letIn(
-    _ host: Link,
-    caps: Recorder<FrameCap>? = nil,
-    closed: @escaping @Sendable () -> Void = {}
-  ) async throws {
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
-    // Unstructured: answers until the link closes, as the test ends or drops it.
-    Task {
-      while let message = try? await host.control.receive() {
-        switch message {
-        case .clockProbe(let probe):
-          let now = HostTime.now()
-          try? await host.control.send(.clockReply(ClockReply(answering: probe, received: now, replied: now)))
-        case .frameCap(let cap):
-          caps?.record(cap)
-        default:
-          break
-        }
-      }
-      closed()
-    }
   }
 
   // The stage's input controlling Studio, with no visit to run it: what it would send the Mac is kept.

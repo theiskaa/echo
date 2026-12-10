@@ -139,10 +139,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
+    try #require(await host.saysHello())
     controller.enter(.inactive)
     controller.enter(.active)
     for _ in 0..<1_000 {
@@ -167,10 +164,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ in viewer }
     )
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
+    try #require(await host.saysHello())
     controller.enter(.active)
     controller.send(.main(.viewer(.toggleStats)))
     for _ in 0..<1_000 {
@@ -243,20 +237,14 @@ struct MobileControllerTests {
       }
     )
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
+    try #require(await host.saysHello())
     controller.enter(.background)
     await #expect(throws: LinkError.self) {
       try await host.control.receive()
     }
     #expect(controller.stage?.visit.shown?.ended == false)
     controller.enter(.active)
-    guard case .hello = try await hostAgain.control.receive() else {
-      Issue.record("no hello came on the return")
-      return
-    }
+    try #require(await hostAgain.saysHello())
     #expect(dials.all.count == 2)
   }
 
@@ -280,11 +268,7 @@ struct MobileControllerTests {
     controller.send(.main(.select(.add)))
     controller.send(.typed("100.64.0.7"))
     controller.send(.pairTyped)
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+    try await host.welcome()
     await eventually { controller.state.selected == .mac("Studio.local") }
   }
 
@@ -484,10 +468,7 @@ struct MobileControllerTests {
     controller.enter(.active)
     await eventually { controller.state.macs.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello came")
-      return
-    }
+    try #require(await host.saysHello())
     #expect(controller.state.front == .page)
     controller.send(.goBack)
     try await host.control.send(.welcome(Welcome(name: "Studio", paired: true)))

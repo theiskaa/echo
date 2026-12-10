@@ -192,11 +192,7 @@ struct ViewerSessionTests {
     async let connect: SessionEnd = session.connect(to: "100.64.187.73", called: "100.64.187.73", expecting: nil) {
       _ in true
     }
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    try await host.welcome(as: "work")
     _ = try await host.control.receive()
     close()
     _ = await connect
@@ -214,11 +210,7 @@ struct ViewerSessionTests {
     try await store.keepRoutes([try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))], for: hostKey)
     let session = try makeSession(store: store, dial: { _, _, _, _, _ in viewer }, report: { _ in })
     async let connect = session.connect(to: "100.101.102.103", called: "work", expecting: hostKey) { _ in true }
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    try await host.welcome(as: "work")
     _ = try await host.control.receive()
     close()
     _ = await connect
@@ -346,11 +338,7 @@ struct ViewerSessionTests {
     let session = try makeSession(store: store) { _ in }
     session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
     async let connect = session.connect(to: "work", called: "work", expecting: hostKey, over: standby) { _ in true }
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    try await host.welcome(as: "work")
     var inputs: [InputMessage] = []
     while inputs.count < 2 {
       let message = try await host.input.receive()
@@ -398,11 +386,7 @@ struct ViewerSessionTests {
       report: { _ in }
     )
     async let connect = session.connect(to: "work", called: "work", expecting: hostKey) { _ in true }
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    try await host.welcome(as: "work")
     for _ in 0..<3 {
       await eventually { clock.sleeping == 3 }
       clock.advance(by: .milliseconds(250))
@@ -438,11 +422,7 @@ struct ViewerSessionTests {
       }
     )
     let visit = Task { await session.connect(to: "work", called: "work", expecting: hostKey) { _ in true } }
-    guard case .hello = try await host.control.receive() else {
-      Issue.record("no hello")
-      return
-    }
-    try await host.control.send(.welcome(Welcome(name: "work", paired: true)))
+    try await host.welcome(as: "work")
     await eventually { isIn.withLock { $0 } }
     visit.cancel()
     guard case .ended(.closed, inFor: .some) = await visit.value else {
