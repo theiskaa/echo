@@ -60,7 +60,7 @@ struct MobileSettingsView<Recorder: View>: View {
         MobileMacPage(mac: mac, state: state.macs, send: send)
       }
     case .gestures:
-      GestureList(state: state.gestures, close: nil)
+      GestureList(state: state.gestures, look: .sheet, close: nil)
         .sheetPageTitle(state.gestures.title)
     }
   }

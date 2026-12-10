@@ -2,10 +2,13 @@ import SwiftUI
 
 /// The gestures on the Mac's picture on iOS: each in a row of a group, its motion's symbol in the row's tile, and under
 /// them what the glass doesn't do. In Help › Gestures' sheet over the window it has a bar with the title and Done; in
-/// Settings, a page of its own under Touch, it has the sheet's bar. It is iOS's own: the Mac's viewer is driven by the
-/// Mac's own trackpad, whose gestures need no list. Its bar, groups, rows and sentences are the ones Settings uses.
+/// Settings, a page of its own under Touch, it has the sheet's bar and the look of the sheet's pages. It is iOS's own:
+/// the Mac's viewer is driven by the Mac's own trackpad, whose gestures need no list. Its bar, groups, rows and
+/// sentences are the ones Settings uses.
 struct GestureList: View {
   let state: GestureListState
+  /// The look its groups are drawn in.
+  var look = FormLook.page
   /// Closes its sheet, from the bar with Done; nil where it is a page with a bar of its own.
   let close: (() -> Void)?
 
@@ -16,16 +19,15 @@ struct GestureList: View {
       }
       ScrollView {
         VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
-          FormGroup(look: .page) {
+          FormGroup(look: look) {
             ForEach(state.lines, id: \.words) { line in
               FormRow(symbol: line.symbol) {
                 Text(line.words)
-                  .font(Typography.name)
                   .fixedSize(horizontal: false, vertical: true)
               }
             }
           }
-          FormGroup(look: .page) {
+          FormGroup(look: look) {
             ForEach(state.notes, id: \.self) { note in
               NoteRow(text: note)
             }
