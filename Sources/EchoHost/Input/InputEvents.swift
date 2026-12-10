@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import EchoLink
 import EchoWire
@@ -10,18 +11,27 @@ enum InputEvents {
   // UTF-16 units a key event carries. AppKit text took 400 whole from one event, measured; some apps are said to keep
   // only the first 20 of what arrives, and smaller pieces cost nothing where text arrives whole.
   static let textPiece = 20
+  // The four arrow keys, as macOS numbers them.
+  private static let arrows = Set([kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow].map { UInt16($0) })
+  // What a keyboard's arrow carries as it is pressed, beside the modifiers held.
+  private static let arrowFlags: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
 
-  /// A key going down or up, with exactly its modifiers: macOS would otherwise add its own, such as Fn on arrow keys,
-  /// and they stick.
+  /// A key going down or up, with exactly its modifiers, whatever macOS would add of its own, but for an arrow's
+  /// press, a repeat too: it carries what a keyboard's arrow does, fn and the numeric pad's flag, as macOS matches its
+  /// own shortcuts on them, and ⌃↑ pressed without them doesn't open Mission Control. An arrow's release carries its
+  /// modifiers alone, so once the key is up the session's flags are the modifiers held and nothing of the arrow's own.
   static func key(_ key: Key, repeating: Bool, source: CGEventSource) -> CGEvent? {
     let event = CGEvent(keyboardEventSource: source, virtualKey: key.code, keyDown: key.down)
+    let own: CGEventFlags = key.down && arrows.contains(key.code) ? arrowFlags : []
     event?.flags = flags(key.modifiers)
+      .union(own)
     event?.setIntegerValueField(.keyboardEventAutorepeat, value: repeating ? 1 : 0)
     return tagged(event)
   }
 
   /// A system action's shortcut as a keyboard types it (``SystemShortcut/keys(holding:)``), each key built as any key
-  /// is: with exactly its modifiers, so none of macOS's own, as fn on the arrows, goes with it and sticks.
+  /// is (``key(_:repeating:source:)``): an arrow in it is pressed as a keyboard's arrow, and once its keys are up
+  /// nothing but what the viewer holds is left.
   static func shortcut(_ shortcut: SystemShortcut, holding held: Modifiers, source: CGEventSource) -> [CGEvent] {
     shortcut.keys(holding: held)
       .compactMap { key($0, repeating: false, source: source) }

@@ -10,6 +10,9 @@ struct InputEventsTests {
   private let point = CGPoint(x: 100, y: 200)
   // Every modifier's flag, so macOS's own other flags are left out of what is compared.
   private let all = InputEvents.flags([.shift, .control, .option, .command, .capsLock, .function])
+  // What a keyboard's arrow carries as it is pressed, beside the modifiers held.
+  private let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+  private static let arrows = [kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow].map { UInt16($0) }
 
   private func source() throws -> CGEventSource {
     try #require(CGEventSource(stateID: .privateState))
@@ -132,15 +135,59 @@ struct InputEventsTests {
     let missionControl = SystemShortcut(code: UInt16(kVK_UpArrow), modifiers: .control)
     let events = InputEvents.shortcut(missionControl, holding: .control, source: try source())
     #expect(events.map(\.type) == [.keyDown, .keyUp])
-    #expect(events.allSatisfy { $0.flags.intersection(all) == .maskControl })
+    #expect(events.allSatisfy { $0.flags.contains(.maskControl) })
+  }
+
+  @Test("a system shortcut on an arrow presses it as a keyboard's arrow, and ends with only what the viewer holds")
+  func arrowShortcut() throws {
+    let missionControl = SystemShortcut(code: UInt16(kVK_UpArrow), modifiers: .control)
+    let events = InputEvents.shortcut(missionControl, holding: .shift, source: try source())
+    #expect(events.map(\.type) == [.flagsChanged, .keyDown, .keyUp, .flagsChanged])
+    let own = events.map { $0.flags.intersection(arrow) }
+    #expect(own == [[], arrow, [], []])
+    let held = events.map { $0.flags.intersection(all.subtracting(arrow)) }
+    #expect(held == [.maskControl, .maskControl, .maskControl, .maskShift])
   }
 
   @Test("a key goes with exactly its modifiers, marked as a repeat when held, and every event is tagged")
   func key() throws {
-    let key = try #require(Key(code: 123, down: true, modifiers: .shift))
+    let key = try #require(Key(code: UInt16(kVK_ANSI_A), down: true, modifiers: .shift))
     let event = try #require(InputEvents.key(key, repeating: true, source: try source()))
-    #expect(event.flags.intersection([.maskShift, .maskSecondaryFn, .maskCommand]) == .maskShift)
+    #expect(event.flags.intersection(all.union(arrow)) == .maskShift)
     #expect(event.getIntegerValueField(.keyboardEventAutorepeat) == 1)
     #expect(event.getIntegerValueField(.eventSourceUserData) == InputTag.value)
+  }
+
+  @Test(
+    "an arrow's press carries what a keyboard's arrow does beside its modifiers, and its release its modifiers alone",
+    arguments: arrows,
+    [Modifiers(), [.control], [.shift, .option]]
+  )
+  func arrowKey(code: UInt16, modifiers: Modifiers) throws {
+    let held = InputEvents.flags(modifiers)
+    let down = try #require(Key(code: code, down: true, modifiers: modifiers))
+    let press = try #require(InputEvents.key(down, repeating: false, source: try source()))
+    #expect(press.flags.intersection(all.union(arrow)) == held.union(arrow))
+    let up = try #require(Key(code: code, down: false, modifiers: modifiers))
+    let release = try #require(InputEvents.key(up, repeating: false, source: try source()))
+    #expect(release.flags.intersection(all.union(arrow)) == held)
+  }
+
+  @Test("a held arrow's repeat carries what its press does")
+  func arrowRepeat() throws {
+    let down = try #require(Key(code: UInt16(kVK_DownArrow), down: true, modifiers: .shift))
+    let event = try #require(InputEvents.key(down, repeating: true, source: try source()))
+    #expect(event.flags.intersection(all.union(arrow)) == arrow.union(.maskShift))
+    #expect(event.getIntegerValueField(.keyboardEventAutorepeat) == 1)
+  }
+
+  @Test(
+    "no key but an arrow gains an arrow's flags, the keys numbered beside them neither",
+    arguments: [kVK_ANSI_A, kVK_Return, kVK_F1, kVK_Home, kVK_PageDown, kVK_ANSI_Keypad5, 127].map { UInt16($0) }
+  )
+  func otherKeys(code: UInt16) throws {
+    let down = try #require(Key(code: code, down: true, modifiers: .control))
+    let event = try #require(InputEvents.key(down, repeating: false, source: try source()))
+    #expect(event.flags.intersection(all.union(arrow)) == .maskControl)
   }
 }
