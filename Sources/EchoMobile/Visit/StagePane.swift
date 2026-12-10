@@ -63,7 +63,10 @@ final class StagePane {
     didSet { input.events = events }
   }
   @ObservationIgnored private let clock: any Clock<Duration>
-  @ObservationIgnored private var viewport = StageViewport()
+  // What the Mac is told of the stage's size: its pixels on the display shown, once per size, nothing while held.
+  @ObservationIgnored private var report = ViewportReport()
+  @ObservationIgnored private var pixels = CGSize.zero
+  @ObservationIgnored private var display: UInt32?
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
   @ObservationIgnored private var reshaping = false
   // When the control note shows, and the wait before it fades.
@@ -186,7 +189,7 @@ final class StagePane {
   /// - Parameter input: The visit's input.
   func begin(_ input: ViewerInput) {
     self.input.begin(input)
-    viewport.newVisit()
+    newVisit()
   }
 
   /// The visit ended: the picture has its whole room again, at Fit, and nothing is told until a display of the next.
@@ -202,7 +205,7 @@ final class StagePane {
     hidePasteTip()
     _ = endReshaping()
     _ = endSettling()
-    viewport.newVisit()
+    newVisit()
     place = nil
     points = nil
     pointing = TouchModeDefault()
@@ -213,7 +216,7 @@ final class StagePane {
 
   /// A new session began, which knows no size yet.
   func newSession() {
-    viewport.newSession()
+    report.newSession()
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
@@ -230,11 +233,12 @@ final class StagePane {
       shape = pixels
       if !reshaping {
         reshaping = true
-        viewport.hold(.fitting)
+        report.hold(.fitting)
       }
       restand()
     }
-    tell(viewport.shows(display.id))
+    self.display = display.id
+    tell(next())
   }
 
   /// Fit, or 100%.
@@ -308,14 +312,16 @@ final class StagePane {
 
   /// The picture is asked for again, at the same size.
   func askForPicture() {
-    tell(viewport.ask())
+    report.ask()
+    tell(next())
   }
 
   /// The stage laid out, at the size it draws the picture at: a new shape waiting for it is told now.
   ///
   /// - Parameter pixels: The size in pixels the picture is drawn at.
   func resize(_ pixels: CGSize) {
-    let resized = viewport.resized(pixels)
+    self.pixels = pixels
+    let resized = next()
     tell(reshaping ? endReshaping() : resized)
   }
 
@@ -324,9 +330,9 @@ final class StagePane {
   /// - Parameter resizing: Whether they are.
   func resizing(_ resizing: Bool) {
     if resizing {
-      viewport.hold(.resizing)
+      report.hold(.resizing)
     } else {
-      tell(viewport.release(.resizing))
+      tell(release(.resizing))
     }
   }
 
@@ -351,9 +357,9 @@ final class StagePane {
   /// - Parameter away: Whether the scene is away.
   func away(_ away: Bool) {
     if away {
-      viewport.hold(.background)
+      report.hold(.background)
     } else {
-      tell(viewport.release(.background))
+      tell(release(.background))
     }
   }
 
@@ -443,7 +449,7 @@ final class StagePane {
   // The keys row came or went: the viewport is held, and let go once the room has stayed as it is. A wait under way
   // starts over, so only the room the row ends in is told.
   private func settle() {
-    viewport.hold(.settling)
+    report.hold(.settling)
     settleTimer?.cancel()
     settleTimer = after(Motion.roomSettle) { pane in
       pane.tell(pane.endSettling())
@@ -457,7 +463,7 @@ final class StagePane {
     }
     settleTimer.cancel()
     self.settleTimer = nil
-    return viewport.release(.settling)
+    return release(.settling)
   }
 
   // The stage is laid out at the new shape, or the visit it was for ended.
@@ -466,7 +472,27 @@ final class StagePane {
       return nil
     }
     reshaping = false
-    return viewport.release(.fitting)
+    return release(.fitting)
+  }
+
+  // A visit begins, or begins again: it knows no display yet, and tells its size afresh.
+  private func newVisit() {
+    report.newVisit()
+    display = nil
+  }
+
+  // Lets go of `reason`: the viewport to tell once nothing holds it, if it changed or the picture was asked for.
+  private func release(_ reason: ViewportHold) -> Viewport? {
+    report.release(reason)
+    return next()
+  }
+
+  // The stage's pixels on the display shown, unless told already or held.
+  private func next() -> Viewport? {
+    guard let display else {
+      return nil
+    }
+    return report.next(Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height)))
   }
 
   // Tells the visit a viewport, when there is one to tell, with a line in the log for each: every size told may start
