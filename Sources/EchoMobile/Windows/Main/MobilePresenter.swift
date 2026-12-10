@@ -172,7 +172,12 @@ enum MobilePresenter {
         plays: lines.plays
       )
     }
-    return ControlHintState(keys: line.keys, words: line.words(on: chrome.name), visit: visit.serial, plays: lines.plays)
+    return ControlHintState(
+      keys: line.keys,
+      words: line.words(on: chrome.name),
+      visit: visit.serial,
+      plays: lines.plays
+    )
   }
 
   // The visit's stage as the iPad draws it.

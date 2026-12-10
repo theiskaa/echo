@@ -19,6 +19,8 @@ package enum KeyCode {
   package static let f: UInt16 = 3
   package static let h: UInt16 = 4
   package static let q: UInt16 = 12
+  /// V, which pastes with ⌘.
+  package static let v: UInt16 = 9
   package static let slash: UInt16 = 44
   /// 3, 4 and 5 on the number row, macOS's screenshot keys.
   package static let screenshots: [UInt16] = [20, 21, 23]

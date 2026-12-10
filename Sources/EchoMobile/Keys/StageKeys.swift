@@ -194,7 +194,8 @@ final class StageKeys {
     if remaps.isOn, modifiers.contains(.option) {
       swallowed.insert(code)
       for down in [true, false] {
-        let sent = Key(code: code, down: down, modifiers: modifiers)
+        let sent =
+          Key(code: code, down: down, modifiers: modifiers)
           .map { remaps.key($0) } ?? []
         for key in sent {
           input.input(.key(key))
@@ -214,14 +215,26 @@ final class StageKeys {
     }
   }
 
-  /// The ⌘V gone on to the system is its paste: the key that pastes, to send once what was copied here is read.
+  /// The paste UIKit made, of a ⌘V or of its own menu's Paste: the V going down with ⌘, to send once what was copied
+  /// here is read, and its up where no V seen here will send one. A ⌘V that went on to the system comes up as any key
+  /// does. Otherwise the menu's key took the ⌘V before the stage saw it, or the person chose Paste: the up goes at
+  /// once, and a V's own up, if it comes, is swallowed.
   ///
-  /// - Returns: The V going down with ⌘, if a ⌘V went on and control still holds.
-  func pasteKey() -> Key? {
+  /// - Returns: The keys, while controlling.
+  func paste() -> (down: Key, up: Key?)? {
     guard isControlling else {
       return nil
     }
-    return passedPaste
+    if let passedPaste {
+      return (passedPaste, nil)
+    }
+    let modifiers = held.modifiers.union(.command)
+    guard let down = Key(code: KeyCode.v, down: true, modifiers: modifiers) else {
+      return nil
+    }
+    stopRepeating()
+    swallowed.insert(KeyCode.v)
+    return (down, Key(code: KeyCode.v, down: false, modifiers: modifiers))
   }
 
   /// The scene resigned active, as ⌘Tab, ⌘Space or ⌘H take the person to the iPad's own.

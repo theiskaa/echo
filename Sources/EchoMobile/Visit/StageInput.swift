@@ -210,14 +210,17 @@ final class StageInput {
     return pointer.isCoasting
   }
 
-  /// The ⌘V gone on to the system became its paste: what was copied here is read now, inside it, and goes ahead of
-  /// the ⌘V.
+  /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
+  /// of the ⌘V.
   func paste() {
-    guard let key = keys.pasteKey(), let visit else {
+    guard let keys = keys.paste(), let visit else {
       return
     }
     clipboard.pasting()
-    visit.paste(key)
+    visit.paste(keys.down)
+    if let up = keys.up {
+      visit.input(.key(up))
+    }
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is

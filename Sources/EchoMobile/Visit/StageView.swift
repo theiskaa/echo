@@ -106,8 +106,18 @@
       center.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: nil)
       center.removeObserver(self, name: UIWindow.didResignKeyNotification, object: nil)
       if let window {
-        center.addObserver(self, selector: #selector(keyChanged), name: UIWindow.didBecomeKeyNotification, object: window)
-        center.addObserver(self, selector: #selector(keyChanged), name: UIWindow.didResignKeyNotification, object: window)
+        center.addObserver(
+          self,
+          selector: #selector(keyChanged),
+          name: UIWindow.didBecomeKeyNotification,
+          object: window
+        )
+        center.addObserver(
+          self,
+          selector: #selector(keyChanged),
+          name: UIWindow.didResignKeyNotification,
+          object: window
+        )
       }
       keyChanged()
       setNeedsLayout()
@@ -171,7 +181,10 @@
       }
       let size = canvas.bounds.size
       let wanted = CGPoint(x: anchor.share.x * size.width - anchor.at.x, y: anchor.share.y * size.height - anchor.at.y)
-      let farthest = CGPoint(x: size.width - bounds.width + margin.width, y: size.height - bounds.height + margin.height)
+      let farthest = CGPoint(
+        x: size.width - bounds.width + margin.width,
+        y: size.height - bounds.height + margin.height
+      )
       return CGPoint(
         x: min(max(wanted.x, topLeft.x), max(topLeft.x, farthest.x)),
         y: min(max(wanted.y, topLeft.y), max(topLeft.y, farthest.y))

@@ -6,9 +6,9 @@ import SwiftUI
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
 /// visit's stage as its picture. Through the scene's bridge it tells the window's content whether the window fills
 /// its screen, which hides the status bar while a picture shows in a window that does, and gives the scene its title;
-/// it gives the menu bar its items. While the person resizes the window by hand, the stage tells the Mac nothing. A
-/// debug build launched as a sample (``SampleLaunch``) draws it instead and makes no controller, so it reads no key
-/// and dials nothing.
+/// it gives the menu bar its items, and Settings the view that takes a new control shortcut's keys. While the person
+/// resizes the window by hand, the stage tells the Mac nothing. A debug build launched as a sample (``SampleLaunch``)
+/// draws it instead and makes no controller, so it reads no key and dials nothing.
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
@@ -55,6 +55,10 @@ struct MobileRoot: View {
             if let pane = controller.stage?.pane {
               StagePicture(pane: pane)
             }
+          #endif
+        } recorder: {
+          #if os(iOS)
+            ShortcutResponder(recorder: controller.recorder)
           #endif
         }
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))

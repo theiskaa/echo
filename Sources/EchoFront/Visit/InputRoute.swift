@@ -41,7 +41,8 @@ package enum InputRoute {
   ///   - systemShortcuts: Whether system shortcuts go to the other Mac.
   ///   - covered: Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
   /// - Returns: What the tap catches.
-  package static func caught(_ focus: WindowFocus, _ chrome: ViewerChromeState?, systemShortcuts: Bool, covered: Bool) -> Caught
+  package static func caught(_ focus: WindowFocus, _ chrome: ViewerChromeState?, systemShortcuts: Bool, covered: Bool)
+    -> Caught
   {
     guard let chrome else {
       return .nothing

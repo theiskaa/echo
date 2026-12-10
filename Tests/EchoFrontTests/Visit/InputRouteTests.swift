@@ -134,7 +134,9 @@ struct InputRouteTests {
     let controlling = chrome(.connected(picture()), mode: .controlling)
     #expect(InputRoute.isControlling(WindowFocus(isKey: true), controlling, covered: false))
     #expect(!InputRoute.isControlling(WindowFocus(isKey: false), controlling, covered: false))
-    #expect(InputRoute.caught(WindowFocus(isKey: false), controlling, systemShortcuts: false, covered: false) == .nothing)
+    #expect(
+      InputRoute.caught(WindowFocus(isKey: false), controlling, systemShortcuts: false, covered: false) == .nothing
+    )
     #expect(InputRoute.isControlling(WindowFocus(isKey: true), controlling, covered: false))
   }
 }

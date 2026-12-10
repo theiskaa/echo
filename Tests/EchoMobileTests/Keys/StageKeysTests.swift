@@ -66,10 +66,25 @@ struct StageKeysTests {
     keys.start(input(sent))
     #expect(!keys.began(press(leftCommand, command)))
     #expect(keys.began(press(v, command, "v")))
-    let paste = try #require(keys.pasteKey())
-    #expect(try InputMessage.key(paste) == key(0x09, down: true, .command))
+    let paste = try #require(keys.paste())
+    #expect(try InputMessage.key(paste.down) == key(0x09, down: true, .command))
+    #expect(paste.up == nil)
     #expect(keys.ended(press(v, command, "v")))
     #expect(try sent.all.last == key(0x09, down: false, .command))
+  }
+
+  @Test("a paste UIKit's menu made before the stage saw a ⌘V sends the V down and up, and swallows its own up")
+  func pasteFromTheMenu() throws {
+    let (keys, _, sent) = stage()
+    #expect(keys.paste() == nil)
+    keys.start(input(sent))
+    _ = keys.began(press(leftCommand, command))
+    let paste = try #require(keys.paste())
+    #expect(try InputMessage.key(paste.down) == key(0x09, down: true, .command))
+    #expect(try paste.up.map(InputMessage.key) == key(0x09, down: false, .command))
+    let before = sent.all.count
+    #expect(!keys.ended(press(v, command, "v")))
+    #expect(sent.all.count == before)
   }
 
   @Test("a held key repeats on the keys' clock until it comes up")

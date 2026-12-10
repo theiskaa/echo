@@ -16,7 +16,11 @@ package struct ControlShortcut: Equatable, Sendable {
   }
 
   /// ⌘Esc.
-  package static let standard = ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command)
+  package static let standard = ControlShortcut(
+    keyCode: KeyCode.escape,
+    character: KeyCharacters.escape,
+    modifiers: .command
+  )
 
   /// The shortcuts macOS keeps on every Mac as it ships, for when the ones it has on can't be read: switching apps and
   /// windows, Spotlight and input sources, Force Quit, locking and logging out, screenshots, the Dock, Mission Control

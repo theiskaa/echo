@@ -16,7 +16,8 @@ public struct MobilePictureState: Equatable, Sendable {
   public var hint: ControlHintState?
 
   /// Creates the state.
-  public init(shape: CGSize?, chrome: ViewerChromeState, showsControlNote: Bool = false, hint: ControlHintState? = nil) {
+  public init(shape: CGSize?, chrome: ViewerChromeState, showsControlNote: Bool = false, hint: ControlHintState? = nil)
+  {
     self.shape = shape
     self.chrome = chrome
     self.showsControlNote = showsControlNote

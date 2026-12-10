@@ -3,8 +3,9 @@ import SwiftUI
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
 /// picture comes and doesn't change as the bar shows. While a visit is in sight with the whole window, the home
-/// indicator is asked to dim and, in a window that fills its screen, the status bar hides. Settings' shortcut card
-/// takes the next key typed through the recorder given.
+/// indicator is asked to dim and, in a window that fills its screen, the status bar hides and the system's gestures
+/// from the top edge wait for a second swipe. Settings' shortcut card takes the next key typed through the recorder
+/// given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -126,6 +127,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .persistentSystemOverlays(state.visitInSight(oneColumn: oneColumn) ? .hidden : .automatic)
     #if os(iOS)
       .statusBarHidden(state.visitInSight(oneColumn: oneColumn) && fillsScreen)
+      // A swipe from the top edge reaches the picture first, as the Mac's menu bar is there.
+      .defersSystemGestures(on: state.visitInSight(oneColumn: oneColumn) && fillsScreen ? .top : [])
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {

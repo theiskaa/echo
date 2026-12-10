@@ -58,7 +58,12 @@ final class MobileShortcutRecorder {
       _ = held.note(code, down: true, flags: flags)
       return true
     }
-    let modifiers = PressRules.modifiers(usage: press.usage, isEscape: press.isEscape, flags: flags, held: held.modifiers)
+    let modifiers = PressRules.modifiers(
+      usage: press.usage,
+      isEscape: press.isEscape,
+      flags: flags,
+      held: held.modifiers
+    )
     // The period key that iPadOS made an Escape types a period.
     let character = press.isEscape && code == KeyCode.period ? "." : MobileKeyCharacters.mac(press.characters)
     let outcome = ShortcutTyped.of(
