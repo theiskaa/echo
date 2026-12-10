@@ -325,6 +325,11 @@ final class MobileController {
 
   // Settings closes, ending what was under way in it, a name being changed kept as it shows.
   private func closeSettings() {
+    #if DEBUG
+      let pages = "\(settings.path.count) pages deep"
+      let draft = settings.editing == nil ? "no draft" : "a draft open"
+      StageTrace.write("settings: closes, \(pages), recording \(recorder.isRecording), \(draft)")
+    #endif
     keepLook(settings.close())
     recorder.stop()
   }
