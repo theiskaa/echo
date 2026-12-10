@@ -44,14 +44,55 @@ struct MobileSettingsPresenterTests {
     #expect(state.shortcut.change == ShortcutWords.cancel)
   }
 
-  @Test("the switch for ⌥Tab and ⌥Space shows whether they go as ⌘Tab and ⌘Space")
+  @Test("the switch for ⌥Tab and ⌥Space shows whether they go as ⌘Tab and ⌘Space, under Hardware Keyboard")
   func remapSwitch() {
-    let on = settings()
+    let on = settings().keyboard
     #expect(on.remaps.isOn)
     #expect(on.remaps.title == MobileSettingsWords.remaps)
-    let keys = MobileKeysChoice(remaps: false)
-    let off = settings(keys)
+    #expect(on.hardwareKeyboard == "Hardware Keyboard")
+    let off = settings(MobileKeysChoice(remaps: false)).keyboard
     #expect(!off.remaps.isOn)
+  }
+
+  @Test("⌘. as Esc is on unless the person turned it off, and the footnote names iPadOS")
+  func periodEscapes() {
+    let on = settings().keyboard
+    #expect(on.periodEscapes.isOn)
+    #expect(on.periodEscapes.title == "Use ⌘. as Esc")
+    #expect(on.hardwareFootnote.hasPrefix("iPadOS keeps ⌘Tab and ⌘Space for itself."))
+    #expect(!settings(MobileKeysChoice(periodEscapes: false)).keyboard.periodEscapes.isOn)
+  }
+
+  @Test("Show Keys offers Automatically and Always, Automatically unless the person asked for the row")
+  func showKeys() {
+    let automatic = settings().keyboard.showKeys
+    #expect(automatic.choices == ["Automatically", "Always"])
+    #expect(automatic.chosen == 0)
+    #expect(settings(MobileKeysChoice(showsKeys: true)).keyboard.showKeys.chosen == 1)
+    #expect(MobileKeyboardSettingsPresenter.showsKeys(1))
+    #expect(!MobileKeyboardSettingsPresenter.showsKeys(0))
+  }
+
+  @Test("the haptics switch shows only where the device plays haptics")
+  func hapticsSwitch() {
+    #expect(settings().keyboard.haptics == nil)
+    let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).keyboard.haptics
+    #expect(haptics?.title == "Haptics")
+    #expect(haptics?.isOn == false)
+  }
+
+  @Test("the sliders stand at macOS's own pace, and a step moves the pace to it")
+  func repeatSliders() {
+    let keyboard = settings().keyboard
+    #expect(keyboard.repeatDelay.steps == KeyRepeatPace.delays.count)
+    #expect(KeyRepeatPace.delays[keyboard.repeatDelay.step] == .milliseconds(500))
+    #expect(KeyRepeatPace.intervals[keyboard.repeatRate.step] == KeyRepeatPace.standard.interval)
+    #expect(keyboard.repeatRate.value == "12 a second")
+    #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
+    let longest = MobileKeyboardSettingsPresenter.pace(.standard, delay: 0)
+    #expect(longest.delay == KeyRepeatPace.delays[0])
+    #expect(longest.interval == KeyRepeatPace.standard.interval)
+    #expect(MobileKeyboardSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
   }
 
   // Settings with this iPad's name as it came, the Macs given, and the keys as said.

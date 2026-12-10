@@ -2,8 +2,8 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The iPad's Settings: its name as typed; the control shortcut, drawn as the Mac's Settings draws it, with the switch
-/// for ⌥Tab and ⌥Space; and the Macs it is paired with, each with Forget.
+/// The iPad's Settings: its name as typed; the keyboard's part (``MobileKeyboardSettingsPresenter``), with the control
+/// shortcut drawn as the Mac's Settings draws it; and the Macs it is paired with, each with Forget.
 enum MobileSettingsPresenter {
   /// Settings.
   ///
@@ -12,8 +12,8 @@ enum MobileSettingsPresenter {
   ///   - paired: The Macs this iPad is paired with.
   ///   - looks: The names and icons shown.
   ///   - forgetFailed: Why the last Forget failed, if it did.
-  ///   - keys: The control shortcut and the remaps, and the shortcut's recording.
-  ///   - here: The device, whose system a refused shortcut names.
+  ///   - keys: The keyboard's choices, and the shortcut's recording.
+  ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
   /// - Returns: What Settings draws.
   static func state(
     name: String?,
@@ -50,13 +50,7 @@ enum MobileSettingsPresenter {
         typed: keys.typed,
         here: here
       ),
-      whileControlling: ShortcutWords.whileControlling,
-      remaps: SwitchRowState(
-        title: MobileSettingsWords.remaps,
-        detail: MobileSettingsWords.remapsDetail(here: here),
-        isOn: keys.remaps,
-        symbol: "keyboard"
-      ),
+      keyboard: MobileKeyboardSettingsPresenter.state(keys, here: here),
       macs: MacListState(
         title: MobileSettingsWords.macs,
         macs: macs,

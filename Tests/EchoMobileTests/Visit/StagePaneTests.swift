@@ -153,6 +153,6 @@ struct StagePaneTests {
   }
 
   private func quietPane(clock: ManualClock) -> StagePane {
-    StagePane(clipboard: MobileClipboard(.empty), shortcut: { .mobileStandard }, remaps: { true }, clock: clock)
+    StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
   }
 }

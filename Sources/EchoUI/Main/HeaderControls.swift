@@ -4,14 +4,38 @@ import SwiftUI
 /// full screen. On the Mac's card they are glass capsules, in one glass container so they are drawn in one pass and
 /// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
 /// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
-/// one menu of the same choices, with the same events.
-struct HeaderControls: View {
+/// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys.
+struct HeaderControls<More: View>: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
   /// Whether they fold into one menu.
   var folded = false
   let send: (MainEvent) -> Void
+  /// What the folded menu holds after the controls.
+  let more: More
+
+  /// Creates the controls.
+  ///
+  /// - Parameters:
+  ///   - state: What they draw.
+  ///   - pulse: Bumped when the person clicks the picture while watching.
+  ///   - folded: Whether they fold into one menu.
+  ///   - send: Receives what the person does.
+  ///   - more: What the folded menu holds after the controls.
+  init(
+    state: ViewerChromeState,
+    pulse: Int,
+    folded: Bool = false,
+    send: @escaping (MainEvent) -> Void,
+    @ViewBuilder more: () -> More
+  ) {
+    self.state = state
+    self.pulse = pulse
+    self.folded = folded
+    self.send = send
+    self.more = more()
+  }
 
   var body: some View {
     if folded {
@@ -106,6 +130,7 @@ struct HeaderControls: View {
       Toggle(isOn: showsStats) {
         Label(state.stats, systemImage: Self.statsSymbol)
       }
+      more
     } label: {
       Label(state.controlsMenu, systemImage: "ellipsis")
     }
@@ -142,7 +167,9 @@ struct HeaderControls: View {
     .fixedSize()
   }
 
-  private static let statsSymbol = "waveform.path.ecg"
+  private static var statsSymbol: String {
+    "waveform.path.ecg"
+  }
 
   private func iconButton(
     _ symbol: String,

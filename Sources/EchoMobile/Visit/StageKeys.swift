@@ -24,8 +24,7 @@ final class StageKeys {
     case toggle
   }
 
-  private let shortcut: () -> ControlShortcut
-  private let remapsOn: () -> Bool
+  private let choice: () -> KeyboardChoice
   /// Receives what the keys row draws from, each time it changes.
   var rowShown: (RowKeys.Shown) -> Void = { _ in }
   private let repeater: KeyRepeater
@@ -53,12 +52,10 @@ final class StageKeys {
   /// Creates the keys, watching.
   ///
   /// - Parameters:
-  ///   - shortcut: Reads the control shortcut.
-  ///   - remaps: Reads whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
+  ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What repeats are timed on.
-  init(shortcut: @escaping () -> ControlShortcut, remaps: @escaping () -> Bool, clock: any Clock<Duration>) {
-    self.shortcut = shortcut
-    remapsOn = remaps
+  init(choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
+    self.choice = choice
     repeater = KeyRepeater(clock: clock)
     repeater.send = { [weak self] in
       self?.sendRemapped($0)
@@ -78,7 +75,7 @@ final class StageKeys {
   /// - Parameter input: Where they go.
   func start(_ input: ViewerInput) {
     self.input = input
-    remaps.isOn = remapsOn()
+    remaps.isOn = choice().remaps
     row.letGo()
     for key in reader.heldDowns {
       sendRemapped(key)
@@ -108,7 +105,7 @@ final class StageKeys {
   /// - Parameter press: The press.
   /// - Returns: What it did.
   func began(_ press: KeyPress) -> Outcome {
-    guard let read = reader.read(press, down: true) else {
+    guard let read = reader.read(press, down: true, periodEscapes: choice().periodEscapes) else {
       return isControlling ? .handled : .passOn
     }
     // Another input. A modifier only makes a finger's touch on the row's a hold, so a hardware ⇧ steps Switch Apps
@@ -129,7 +126,7 @@ final class StageKeys {
     if reader.held.contains(.command) {
       command?.otherKey = true
     }
-    if shortcutCatch.down(read.code, modifiers: modifiers, shortcut: shortcut()) == .toggle {
+    if shortcutCatch.down(read.code, modifiers: modifiers, shortcut: choice().shortcut) == .toggle {
       repeater.stop()
       return .toggle
     }
@@ -152,7 +149,7 @@ final class StageKeys {
   /// - Parameter press: The press.
   /// - Returns: What it did.
   func ended(_ press: KeyPress) -> Outcome {
-    guard let read = reader.read(press, down: false) else {
+    guard let read = reader.read(press, down: false, periodEscapes: choice().periodEscapes) else {
       return isControlling ? .handled : .passOn
     }
     let modifiers = read.modifiers.union(row.modifiers)
@@ -161,7 +158,7 @@ final class StageKeys {
       send(Key(code: read.code, down: false, modifiers: modifiers))
       return isControlling ? .handled : .passOn
     }
-    let caught = shortcutCatch.up(read.code, modifiers: modifiers, shortcut: shortcut())
+    let caught = shortcutCatch.up(read.code, modifiers: modifiers, shortcut: choice().shortcut)
     if taken.remove(read.code) != nil || caught == .swallow {
       return .handled
     }
@@ -185,7 +182,7 @@ final class StageKeys {
   ///
   /// - Returns: Whether it toggles.
   func menuToggles() -> Bool {
-    shortcutCatch.menu(held: reader.held, shortcut: shortcut())
+    shortcutCatch.menu(held: reader.held, shortcut: choice().shortcut)
   }
 
   /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab and Quit App ⌘Q. Switch Apps' and
@@ -324,7 +321,7 @@ final class StageKeys {
     }
     for key in keys {
       if !ModifierKeys.isModifier(key.code) {
-        let shortcut = shortcut()
+        let shortcut = choice().shortcut
         let caught =
           key.down
           ? shortcutCatch.down(key.code, modifiers: key.modifiers, shortcut: shortcut)
@@ -362,7 +359,7 @@ final class StageKeys {
       return
     }
     sendRemapped(key)
-    repeater.note(key, repeats: repeats)
+    repeater.note(key, repeats: repeats, pace: choice().pace)
   }
 
   // A key goes to the Mac through the remaps, as itself or with ⌥ and ⌘ swapped around it.

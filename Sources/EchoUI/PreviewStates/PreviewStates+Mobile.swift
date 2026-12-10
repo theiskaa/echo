@@ -523,12 +523,46 @@
         change: "Change Shortcut…",
         reset: nil
       ),
-      whileControlling: "While you control",
-      remaps: SwitchRowState(
-        title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
-        detail: "iPadOS keeps ⌘Tab and ⌘Space for itself.",
-        isOn: true,
-        symbol: "keyboard"
+      keyboard: MobileKeyboardSettingsState(
+        keys: "Keys",
+        showKeys: MenuRowState(title: "Show Keys", choices: ["Automatically", "Always"], chosen: 0),
+        haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+        keysFootnote: """
+          Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
+          them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
+          """,
+        keyRepeat: "Key Repeat",
+        repeatDelay: SliderRowState(
+          title: "Delay Until Repeat",
+          steps: 7,
+          step: 4,
+          least: "Long",
+          most: "Short",
+          value: "0.5 seconds"
+        ),
+        repeatRate: SliderRowState(
+          title: "Key Repeat Rate",
+          steps: 7,
+          step: 4,
+          least: "Slow",
+          most: "Fast",
+          value: "12 a second"
+        ),
+        repeatFootnote: """
+          For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
+          """,
+        hardwareKeyboard: "Hardware Keyboard",
+        remaps: SwitchRowState(
+          title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+          detail: nil,
+          isOn: true,
+          symbol: "keyboard"
+        ),
+        periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true, symbol: "escape"),
+        hardwareFootnote: """
+          iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, \
+          as in iPadOS.
+          """
       ),
       macs: MacListState(
         title: "Macs",

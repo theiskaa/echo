@@ -119,7 +119,14 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           // window one column wide has no room for them beside the Mac's name, so they fold into one menu there.
           if let controls = bar.controls, oneColumn {
             ToolbarItem(placement: .primaryAction) {
-              HeaderControls(state: controls, pulse: bar.pulse, folded: true) { send(.main($0)) }
+              HeaderControls(state: controls, pulse: bar.pulse, folded: true) {
+                send(.main($0))
+              } more: {
+                // The keys row's Show Keys, as the menu bar has it, for a phone, which has no menu bar.
+                if let keysItem = state.keysItem {
+                  Button(keysItem, systemImage: KeyRowSymbols.keyboard) { send(.toggleKeys) }
+                }
+              }
             }
           } else if let controls = bar.controls {
             ToolbarItem(placement: .primaryAction) {

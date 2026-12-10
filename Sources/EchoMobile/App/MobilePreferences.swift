@@ -7,7 +7,7 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
-/// person asked for the keys row, and whether its keys play haptics.
+/// person asked for the keys row, whether its keys play haptics, how a held key repeats, and whether ⌘. goes as Esc.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -20,6 +20,9 @@ final class MobilePreferences {
     static let switchHints = "switchHints"
     static let showsKeys = "showsKeys"
     static let haptics = "haptics"
+    static let repeatDelay = "repeatDelay"
+    static let repeatInterval = "repeatInterval"
+    static let periodEscapes = "periodEscapes"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -75,12 +78,25 @@ final class MobilePreferences {
     didSet { defaults.set(haptics, forKey: Key.haptics) }
   }
 
+  /// How a held key repeats, on the keys row and on a keyboard: macOS's own pace unless the person chose another.
+  var keyRepeat: KeyRepeatPace {
+    didSet {
+      defaults.set(Int(keyRepeat.delay / .nanoseconds(1)), forKey: Key.repeatDelay)
+      defaults.set(Int(keyRepeat.interval / .nanoseconds(1)), forKey: Key.repeatInterval)
+    }
+  }
+
+  /// Whether ⌘., which iPadOS gives as a bare Escape, goes to the Mac as Esc: on unless the person turned it off.
+  var periodEscapes: Bool {
+    didSet { defaults.set(periodEscapes, forKey: Key.periodEscapes) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
   init(_ defaults: UserDefaults) {
     self.defaults = defaults
-    defaults.register(defaults: [Key.remaps: true, Key.haptics: true])
+    defaults.register(defaults: [Key.remaps: true, Key.haptics: true, Key.periodEscapes: true])
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
@@ -98,6 +114,19 @@ final class MobilePreferences {
     switchHints = defaults.integer(forKey: Key.switchHints)
     showsKeys = defaults.bool(forKey: Key.showsKeys)
     haptics = defaults.bool(forKey: Key.haptics)
+    let standard = KeyRepeatPace.standard
+    let delay = defaults.object(forKey: Key.repeatDelay) as? Int
+    let interval = defaults.object(forKey: Key.repeatInterval) as? Int
+    keyRepeat = KeyRepeatPace(
+      delay: delay.map(Duration.nanoseconds) ?? standard.delay,
+      interval: interval.map(Duration.nanoseconds) ?? standard.interval
+    )
+    periodEscapes = defaults.bool(forKey: Key.periodEscapes)
+  }
+
+  /// The choices for the keys that go to the Mac.
+  var keyboard: KeyboardChoice {
+    KeyboardChoice(shortcut: controlShortcut, remaps: remaps, pace: keyRepeat, periodEscapes: periodEscapes)
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.

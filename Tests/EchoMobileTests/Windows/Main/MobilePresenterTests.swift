@@ -44,6 +44,7 @@ struct MobilePresenterTests {
     columns: MobileColumnsChoice = MobileColumnsChoice(),
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
+    keysItem: String? = nil,
     lift: CGFloat = 0
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -65,6 +66,7 @@ struct MobilePresenterTests {
       settings: nil,
       lines: lines,
       keys: keys,
+      keysItem: keysItem,
       lift: lift
     )
   }
@@ -361,6 +363,14 @@ struct MobilePresenterTests {
     #expect(shown.picture?.lift == 24)
     let connecting = state([studio], chosen: chosen, visit: visit(.connecting), keys: row)
     #expect(connecting.keys == nil)
+  }
+
+  @Test("Show Keys stands in the bar's folded menu only while there is a visit")
+  func keysItem() {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)), keysItem: "Show Keys")
+    #expect(visiting.keysItem == "Show Keys")
+    #expect(state([studio], chosen: chosen, keysItem: "Show Keys").keysItem == nil)
   }
 
   @Test("at 100% the picture has its whole room, and scrolls in it")

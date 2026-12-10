@@ -42,6 +42,7 @@ enum MobilePresenter {
   ///   - settings: Settings, while open.
   ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
   ///   - keys: The keys row, while it shows.
+  ///   - keysItem: Show Keys or Hide Keys, for the bar's folded menu, while there is a visit.
   ///   - lift: How far the picture's card rises at Fit, clear of the keys row.
   /// - Returns: What the window draws.
   static func state(
@@ -63,6 +64,7 @@ enum MobilePresenter {
     settings: MobileSettingsState?,
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
+    keysItem: String? = nil,
     lift: CGFloat = 0
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -131,7 +133,8 @@ enum MobilePresenter {
       front: front,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
       settings: settings,
-      keys: stage == .picture ? keys : nil
+      keys: stage == .picture ? keys : nil,
+      keysItem: visit == nil ? nil : keysItem
     )
   }
 

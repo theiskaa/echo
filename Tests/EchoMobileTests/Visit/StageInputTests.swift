@@ -126,7 +126,7 @@ struct StageInputTests {
   // Input over a visit whose messages are kept, with a clipboard that holds nothing.
   private func made() -> (StageInput, Recorder<InputMessage>) {
     let clipboard = MobileClipboard(.empty)
-    let input = StageInput(clipboard: clipboard, shortcut: { .mobileStandard }, remaps: { true }, clock: ManualClock())
+    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
     let sent = Recorder<InputMessage>()
     input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
     return (input, sent)

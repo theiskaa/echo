@@ -60,17 +60,11 @@ final class StagePane {
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
-  ///   - shortcut: Reads the control shortcut.
-  ///   - remaps: Reads whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
+  ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What the control note, the switch line and key repeats are timed on.
-  init(
-    clipboard: MobileClipboard,
-    shortcut: @escaping () -> ControlShortcut,
-    remaps: @escaping () -> Bool,
-    clock: any Clock<Duration>
-  ) {
+  init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
     self.clock = clock
-    input = StageInput(clipboard: clipboard, shortcut: shortcut, remaps: remaps, clock: clock)
+    input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
     PictureLayer.setUp(metalLayer)
   }
 

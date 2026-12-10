@@ -137,6 +137,7 @@ final class MobileController {
         ) : nil,
       lines: stage?.lines ?? StageLines(),
       keys: keyRow,
+      keysItem: preferences.showsKeys ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys,
       lift: stage?.pane.lift ?? 0
     )
   }
@@ -217,6 +218,16 @@ final class MobileController {
       break
     case .remaps(let on):
       preferences.remaps = on
+    case .showKeys(let place):
+      preferences.showsKeys = MobileKeyboardSettingsPresenter.showsKeys(place)
+    case .haptics(let on):
+      preferences.haptics = on
+    case .repeatDelay(let step):
+      preferences.keyRepeat = MobileKeyboardSettingsPresenter.pace(preferences.keyRepeat, delay: step)
+    case .repeatRate(let step):
+      preferences.keyRepeat = MobileKeyboardSettingsPresenter.pace(preferences.keyRepeat, rate: step)
+    case .periodEscapes(let on):
+      preferences.periodEscapes = on
     case .toggleControl:
       stage?.toggleControl()
     case .switchApps:
@@ -393,7 +404,11 @@ final class MobileController {
       recording: recorder.isRecording,
       typed: recorder.last,
       remaps: preferences.remaps,
-      showsKeys: preferences.showsKeys
+      showsKeys: preferences.showsKeys,
+      haptics: preferences.haptics,
+      playsHaptics: playsHaptics,
+      pace: preferences.keyRepeat,
+      periodEscapes: preferences.periodEscapes
     )
   }
 

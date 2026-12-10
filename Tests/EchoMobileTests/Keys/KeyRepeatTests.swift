@@ -26,6 +26,25 @@ struct KeyRepeatTests {
     #expect(repeats.next == .nanoseconds(666_666_666))
   }
 
+  @Test("a held key repeats at the pace chosen, its first repeat after the chosen delay")
+  func chosenPace() throws {
+    var repeating = KeyRepeat()
+    let pace = KeyRepeatPace(delay: .milliseconds(225), interval: .milliseconds(50))
+    let down = try key(a)
+    repeating.note(down, at: .zero, pace: pace)
+    #expect(repeating.next == .milliseconds(225))
+    #expect(repeating.fire(at: .milliseconds(225)) == down)
+    #expect(repeating.next == .milliseconds(275))
+  }
+
+  @Test("a key that goes once stops the one repeating and doesn't repeat itself")
+  func goesOnce() throws {
+    var repeating = KeyRepeat()
+    repeating.note(try key(a), at: .zero)
+    repeating.note(try key(b), at: .milliseconds(100), repeats: false)
+    #expect(repeating.next == nil)
+  }
+
   @Test("a new key stops the old one repeating, and letting go of the old one leaves the new one repeating")
   func newestRepeats() throws {
     var repeats = KeyRepeat()

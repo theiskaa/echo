@@ -28,8 +28,9 @@ final class KeyRepeater {
   /// - Parameters:
   ///   - key: The key, with the modifiers it went with.
   ///   - repeats: Whether it repeats while held.
-  func note(_ key: Key, repeats: Bool = true) {
-    repeating.note(key, at: elapsed(), repeats: repeats)
+  ///   - pace: How it repeats.
+  func note(_ key: Key, repeats: Bool = true, pace: KeyRepeatPace = .standard) {
+    repeating.note(key, at: elapsed(), repeats: repeats, pace: pace)
     wait()
   }
 

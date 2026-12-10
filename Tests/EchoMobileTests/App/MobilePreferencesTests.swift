@@ -39,6 +39,26 @@ struct MobilePreferencesTests {
     #expect(again.switchHints == 2)
   }
 
+  @Test("haptics and ⌘. as Esc are on and keys repeat at macOS's pace until the person changes them, all kept")
+  func keepsKeyboard() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    let first = MobilePreferences(defaults)
+    #expect(first.haptics)
+    #expect(first.periodEscapes)
+    #expect(first.keyRepeat == .standard)
+    let pace = KeyRepeatPace(delay: .milliseconds(225), interval: .nanoseconds(33_333_333))
+    first.haptics = false
+    first.periodEscapes = false
+    first.keyRepeat = pace
+    let again = MobilePreferences(defaults)
+    #expect(!again.haptics)
+    #expect(!again.periodEscapes)
+    #expect(again.keyRepeat == pace)
+    #expect(again.keyboard.pace == pace)
+    #expect(!again.keyboard.periodEscapes)
+  }
+
   @Test("a kept shortcut that iPadOS keeps reads as ⌃⌘`")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()

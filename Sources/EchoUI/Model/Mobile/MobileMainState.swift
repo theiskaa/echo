@@ -35,6 +35,9 @@ public struct MobileMainState: Equatable, Sendable {
   public var settings: MobileSettingsState?
   /// The keys row at the foot of the picture, while it shows.
   public var keys: KeyRowState?
+  /// "Show Keys" or "Hide Keys", in the menu the bar folds the Mac's controls into, as the menu bar has it; nil with no
+  /// visit.
+  public var keysItem: String?
 
   /// Creates the state.
   public init(
@@ -52,7 +55,8 @@ public struct MobileMainState: Equatable, Sendable {
     front: MobileFront,
     columns: MobileColumns,
     settings: MobileSettingsState?,
-    keys: KeyRowState? = nil
+    keys: KeyRowState? = nil,
+    keysItem: String? = nil
   ) {
     self.macsHeading = macsHeading
     self.macs = macs
@@ -69,5 +73,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.columns = columns
     self.settings = settings
     self.keys = keys
+    self.keysItem = keysItem
   }
 }

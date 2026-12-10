@@ -2,17 +2,12 @@ import EchoWire
 
 /// A held key repeating, as a Mac's own keyboard repeats it. iPadOS gives a held key one press and no repeats, and the
 /// shared Mac makes none of its own: it marks as a repeat each down for a key already down there. So the iPad sends
-/// the downs again: the newest key held repeats, with the modifiers held now, until its up, a new key, or a let go.
+/// the downs again: the newest key held repeats, with the modifiers held now, at the pace the person chose
+/// (``KeyRepeatPace``), until its up, a new key, or a let go.
 nonisolated struct KeyRepeat: Equatable {
-  // macOS's own defaults, as a Mac whose Keyboard settings are untouched has them in the I/O Registry: 500 ms before
-  // the first repeat (`HIDInitialKeyRepeat`, 500,000,000 ns), then one every 83 ms, twelve a second (`HIDKeyRepeat`,
-  // 83,333,333 ns). iPadOS doesn't tell apps the person's own Key Repeat settings; measured on the iPad, they would
-  // take these places.
-  static let delay = Duration.milliseconds(500)
-  static let interval = Duration.nanoseconds(83_333_333)
-
   private var code: UInt16?
   private var modifiers: Modifiers = []
+  private var pace = KeyRepeatPace.standard
 
   /// When the next repeat goes, on the clock the keys came on; nil while no key repeats.
   private(set) var next: Duration?
@@ -25,7 +20,8 @@ nonisolated struct KeyRepeat: Equatable {
   ///   - key: The key, with the modifiers it went with.
   ///   - now: When it went.
   ///   - repeats: Whether it repeats while held.
-  mutating func note(_ key: Key, at now: Duration, repeats: Bool = true) {
+  ///   - pace: How it repeats.
+  mutating func note(_ key: Key, at now: Duration, repeats: Bool = true, pace: KeyRepeatPace = .standard) {
     if ModifierKeys.isModifier(key.code) {
       modifiers = key.modifiers
     } else if key.down, !repeats {
@@ -33,7 +29,8 @@ nonisolated struct KeyRepeat: Equatable {
     } else if key.down {
       code = key.code
       modifiers = key.modifiers
-      next = now + Self.delay
+      self.pace = pace
+      next = now + pace.delay
     } else if key.code == code {
       stop()
     }
@@ -54,9 +51,9 @@ nonisolated struct KeyRepeat: Equatable {
     guard let code, let due = next, now >= due else {
       return nil
     }
-    var following = due + Self.interval
+    var following = due + pace.interval
     while following <= now {
-      following += Self.interval
+      following += pace.interval
     }
     next = following
     return Key(code: code, down: true, modifiers: modifiers)

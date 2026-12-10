@@ -26,6 +26,16 @@ public enum MobileEvent: Equatable, Sendable {
   case pairTyped
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling.
   case remaps(Bool)
+  /// When the keys row shows: the choice of Show Keys' menu, by its place.
+  case showKeys(Int)
+  /// Whether the keys row's keys play haptics.
+  case haptics(Bool)
+  /// How long a key is held before it repeats: the step of its slider.
+  case repeatDelay(Int)
+  /// How fast a held key repeats: the step of its slider.
+  case repeatRate(Int)
+  /// Whether ⌘. goes to the Mac as Esc.
+  case periodEscapes(Bool)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.

@@ -92,12 +92,12 @@ struct StageKeysTests {
     keys.start(input(sent))
     _ = keys.began(press(a))
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: KeyRepeat.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
     #expect(try sent.all.last == key(0x00, down: true))
     _ = keys.ended(press(a))
     await eventually { clock.sleeping == 0 }
-    clock.advance(by: KeyRepeat.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
   }
 
@@ -127,7 +127,7 @@ struct StageKeysTests {
     #expect(try sent.all.last == key(KeyCode.grave, down: false, [.control, .command]))
     await eventually { clock.sleeping == 0 }
     let before = sent.all.count
-    clock.advance(by: KeyRepeat.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     #expect(sent.all.count == before)
   }
 
@@ -234,7 +234,7 @@ struct StageKeysTests {
 
   // Keys watching, with the control shortcut iOS starts with and ⌥Tab remapped, and what reached the Mac.
   private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<InputMessage>) {
-    (StageKeys(shortcut: { .mobileStandard }, remaps: { true }, clock: clock), Recorder<InputMessage>())
+    (StageKeys(choice: { KeyboardChoice() }, clock: clock), Recorder<InputMessage>())
   }
 
   private func input(_ sent: Recorder<InputMessage>) -> ViewerInput {

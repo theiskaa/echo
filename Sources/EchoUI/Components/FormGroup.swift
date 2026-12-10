@@ -82,10 +82,7 @@ struct FormGroup<Content: View>: View {
   }
 
   private func titleText(_ title: String) -> some View {
-    Text(title)
-      .font(look.title)
-      .foregroundStyle(look.titleStyle)
-      .accessibilityAddTraits(.isHeader)
+    FormTitle(title: title, look: look)
   }
 
   // The words that act. They take a touch as tall as a small button; in the title's line, none of the line's height,
