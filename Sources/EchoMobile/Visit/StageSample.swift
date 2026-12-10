@@ -5,9 +5,9 @@
   import EchoWire
 
   /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
-  /// its pane controls a Studio that isn't there, its input going nowhere and its layer clear, so the stand-in shows
-  /// through it, and fingers on it point as asked. What fingers do, the drawn pointer and the loupe can then be looked
-  /// at on a device or a simulator with no Mac to open.
+  /// its pane controls a Studio that isn't there, its layer clear, so the stand-in shows through it, and fingers on it
+  /// point as asked. What it would send, and the scale a pinch would pick, go to the stage's log instead. What fingers
+  /// do, the drawn pointer and the loupe can then be looked at on a device or a simulator with no Mac to open.
   @MainActor
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
@@ -33,7 +33,19 @@
         clock: ContinuousClock()
       )
       pane.metalLayer.backgroundColor = nil
-      pane.begin(ViewerInput(clipboard: clipboard.reader(), send: { _ in }))
+      pane.events = StageEvents(
+        resized: { _ in },
+        scale: { scale in
+          Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
+        },
+        toggle: {},
+        watchingInput: {}
+      )
+      pane.begin(
+        ViewerInput(clipboard: clipboard.reader()) { message in
+          Log.stage.notice("Would send \(String(describing: message), privacy: .public)")
+        }
+      )
       pane.show(display: display)
       pane.input.activeChanged(true)
       pane.draw(chrome)
