@@ -1,3 +1,4 @@
+import EchoUI
 import Foundation
 
 /// The keys row's words: what its keys show, and what VoiceOver reads for them. Glyphs, as ⌘ and ⌦, aren't words.
@@ -76,6 +77,66 @@ nonisolated enum KeyRowWords {
 
   static func function(_ number: Int) -> String {
     String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F12, on its face and to VoiceOver")
+  }
+
+  static let touch = String(
+    localized: "Touch",
+    comment: "Keys row, VoiceOver: the value of Pointing while a tap clicks where it lands"
+  )
+  static let trackpad = String(
+    localized: "Trackpad",
+    comment: "Keys row, VoiceOver: the value of Pointing while one finger moves a pointer, as on a laptop's trackpad"
+  )
+  static let missionControl = String(
+    localized: "Mission Control",
+    comment: "Keys row: More's key that opens or closes the Mac's Mission Control; macOS's own name"
+  )
+  static let appWindows = String(
+    localized: "App Windows",
+    comment: "Keys row: More's key that shows the windows of the app in front on the Mac, as App Exposé"
+  )
+  static let showDesktop = String(
+    localized: "Show Desktop",
+    comment: "Keys row: More's key that shows the Mac's desktop; macOS's own name"
+  )
+  static let apps = String(
+    localized: "Apps",
+    comment: "Keys row: More's key that opens the Mac's Apps, which shows every app; macOS's own name"
+  )
+  static let notificationCenter = String(
+    localized: "Notification Center",
+    comment: "Keys row: More's key that opens or closes the Mac's Notification Center; macOS's own name"
+  )
+
+  /// What VoiceOver reads of a key after a pause: what the mode does, and the gesture that does a system action.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: The hint; nil for a key that needs none.
+  static func hint(_ key: KeyRowKey) -> String? {
+    switch key {
+    case .mode:
+      String(
+        localized: "Touch clicks where you tap. Trackpad moves the pointer with one finger.",
+        comment: "Keys row, VoiceOver: the hint of Pointing, which switches between Touch and Trackpad"
+      )
+    case .missionControl:
+      String(
+        localized: "Or swipe up with three fingers",
+        comment: "Keys row, VoiceOver: the hint of Mission Control, the gesture that does the same"
+      )
+    case .appWindows:
+      String(
+        localized: "Or swipe down with three fingers",
+        comment: "Keys row, VoiceOver: the hint of App Windows, the gesture that does the same"
+      )
+    case .notificationCenter:
+      String(
+        localized: "Or swipe in from the right edge with two fingers",
+        comment: "Keys row, VoiceOver: the hint of Notification Center, the gesture that does the same"
+      )
+    default:
+      nil
+    }
   }
 
   static let trayShown = String(

@@ -152,7 +152,75 @@ struct StagePaneTests {
     #expect(pane.lift == .zero)
   }
 
+  @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")
+  func pointingByRoom() {
+    let pane = controllablePane()
+    pane.room(CGSize(width: 1000, height: 700))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .touch)
+    pane.room(CGSize(width: 400, height: 700))
+    #expect(pane.input.touchMode == .touch)
+    pane.end()
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .trackpad)
+  }
+
+  @Test("the person's pick for the Mac wins over the room")
+  func pointingPicked() {
+    let pane = controllablePane(picked: .trackpad)
+    pane.room(CGSize(width: 1000, height: 700))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .trackpad)
+  }
+
+  @Test("the gesture tip waits for the control note to fade, shows for as long, and never while watching")
+  func gestureTip() async {
+    let clock = ManualClock()
+    let pane = controllablePane(clock: clock)
+    pane.room(CGSize(width: 1000, height: 700))
+    pane.draw(.studio(.controlling))
+    pane.showGestureTip()
+    #expect(pane.noteShown)
+    #expect(!pane.gestureTip)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.noteHold)
+    await eventually { !pane.noteShown && clock.sleeping == 1 }
+    clock.advance(by: Motion.noteGap)
+    await eventually { pane.gestureTip }
+    pane.draw(.studio(.watching))
+    #expect(!pane.gestureTip)
+  }
+
+  @Test("at Fit only what reaches the picture covers the stage; at 100% the row covers its foot")
+  func coveredStage() {
+    let pane = quietPane(clock: ManualClock())
+    let room = CGSize(width: 1000, height: 700)
+    pane.show(display: studio)
+    pane.room(room)
+    pane.covered(52)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room)
+    #expect(pane.covered.top == .zero)
+    #expect(pane.covered.bottom == 52 - (room.height - frame.maxY))
+    pane.show(scale: .actual)
+    #expect(pane.covered.bottom == 52)
+  }
+
   private func quietPane(clock: ManualClock) -> StagePane {
     StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+  }
+
+  // A pane whose visit has begun, in a window that is key in an active scene, with the person's pick for the Mac.
+  private func controllablePane(picked: TouchMode? = nil, clock: ManualClock = ManualClock()) -> StagePane {
+    let pane = StagePane(
+      clipboard: MobileClipboard(.empty),
+      choice: { KeyboardChoice() },
+      picked: { picked },
+      clock: clock
+    )
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.input.keyChanged(true)
+    pane.input.activeChanged(true)
+    return pane
   }
 }

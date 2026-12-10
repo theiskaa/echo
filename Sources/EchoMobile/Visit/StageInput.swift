@@ -11,7 +11,8 @@ import Observation
 /// as theirs do. Everything held is let go in one place, ``letGo()``, as control stops for any reason: the keys held
 /// and repeating, a remap, the keys row's latches and keys, the buttons held, a coast, and, through whoever follows the
 /// input (``StageFollower``), whatever they have under way. What the keys row draws from and what the person last used
-/// are observed, and whether input goes to the Mac, which dims the row while it doesn't.
+/// are observed, and whether input goes to the Mac, which dims the row while it doesn't, and how fingers point on the
+/// picture, by touch or as a trackpad, which the stage's gestures and the row's mode key follow.
 @Observable
 final class StageInput {
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
@@ -26,6 +27,14 @@ final class StageInput {
   private(set) var row = RowKeys().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
+  /// How fingers point on the picture: where they tap, or moving Trackpad mode's pointer.
+  var touchMode = TouchMode.touch {
+    didSet {
+      if touchMode == .trackpad, oldValue == .touch, let last = lastPointer {
+        cursor.put(share: last)
+      }
+    }
+  }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
   /// The keyboard on the stage, the keys row's keys among its keys.
@@ -35,7 +44,14 @@ final class StageInput {
   /// The visit's input, while there is a visit.
   @ObservationIgnored private(set) var visit: ViewerInput?
 
-  @ObservationIgnored private var pointer = StagePointer()
+  /// The Mac's one pointer, from a trackpad, a mouse or fingers.
+  @ObservationIgnored var pointer = StagePointer()
+  /// Trackpad mode's pointer, which one finger moves.
+  @ObservationIgnored var cursor = TouchCursor()
+  /// The Mac trackpad's system swipes as fingers make them, and what the last left open there.
+  @ObservationIgnored var swipe = SystemSwipe()
+  // Where the Mac's pointer was last sent, as a share of the display, which Trackpad mode's pointer starts from.
+  @ObservationIgnored private var lastPointer: CGPoint?
   @ObservationIgnored private var chrome: ViewerChromeState?
   @ObservationIgnored private var covered = false
   @ObservationIgnored private var isKey = false
@@ -90,6 +106,7 @@ final class StageInput {
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     note(.keyOrClick)
+    swipe.forget()
     let outcome = keys.began(press)
     if outcome == .toggle {
       events.toggle()
@@ -117,6 +134,7 @@ final class StageInput {
   ///
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
+    swipe.forget()
     keys.sendCommand(code)
   }
 
@@ -197,6 +215,7 @@ final class StageInput {
     for follower in followers.values {
       follower.letGo()
     }
+    swipe.sent(.letGo(LetGo()))
     visit?.input(.letGo(LetGo()))
   }
 
@@ -217,25 +236,60 @@ final class StageInput {
   ///   - picture: The picture's size.
   ///   - time: When it went down.
   ///   - input: What pressed it: a trackpad's or mouse's click, or a finger's or the Pencil's tap.
-  func press(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration, by input: LastInput) {
+  ///   - reach: How far from the last press one may be and still count with it: a pointer's, or a finger's.
+  func press(
+    _ button: UInt8,
+    at point: CGPoint,
+    in picture: CGSize,
+    time: Duration,
+    by input: LastInput,
+    reach: CGFloat = ClickCount.pointerReach
+  ) {
+    switch clickBegins(at: point, in: picture, by: input) {
+    case .goes:
+      for message in pointer.press(button, at: point, in: picture, time: time, reach: reach) {
+        send(message)
+      }
+    case .picksApp:
+      picking.insert(button)
+    case .watching:
+      break
+    }
+  }
+
+  /// How a click begins.
+  enum ClickStart {
+    /// It goes to the Mac.
+    case goes
+    /// It only picked the app under the pointer in the Mac's switcher.
+    case picksApp
+    /// It went nowhere, as the person only watches: Control bounced.
+    case watching
+  }
+
+  /// A click begins, which closes More's tray over the picture. While watching, Control bounces instead. While Switch
+  /// Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes up,
+  /// and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  ///
+  /// - Parameters:
+  ///   - point: Where it clicks, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - input: What clicks: a trackpad's or mouse's click, or a finger's or the Pencil's tap.
+  /// - Returns: How it begins.
+  func clickBegins(at point: CGPoint, in picture: CGSize, by input: LastInput) -> ClickStart {
+    note(input)
     guard controlling else {
       events.watchingInput()
-      return
+      return .watching
     }
-    note(input)
     closeTray()
-    // While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and
-    // ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))
       keys.row { $0.endSwitch(held: $1) }
-      picking.insert(button)
-      return
+      return .picksApp
     }
     keys.row { $0.interrupt(held: $1) }
-    for message in pointer.press(button, at: point, in: picture, time: time) {
-      send(message)
-    }
+    return .goes
   }
 
   /// A button came up.
@@ -357,16 +411,30 @@ final class StageInput {
     note(.keyOrClick)
   }
 
-  // Keeps what the person last used on the picture.
-  private func note(_ input: LastInput) {
+  /// What the person last used on the picture.
+  ///
+  /// - Parameter input: What they used.
+  func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input
     }
   }
 
-  private func send(_ message: InputMessage?) {
+  /// Sends a message to the Mac, while controlling.
+  ///
+  /// - Parameter message: The message; nothing goes for none.
+  func send(_ message: InputMessage?) {
     guard controlling, let message else {
       return
+    }
+    swipe.sent(message)
+    switch message {
+    case .pointer(let moved):
+      lastPointer = Self.share(moved.x, moved.y)
+    case .click(let click):
+      lastPointer = Self.share(click.x, click.y)
+    default:
+      break
     }
     #if DEBUG
       if case .click(let click) = message {
@@ -374,5 +442,10 @@ final class StageInput {
       }
     #endif
     visit?.input(message)
+  }
+
+  // A place on the wire as a share of the display.
+  private static func share(_ x: UInt16, _ y: UInt16) -> CGPoint {
+    CGPoint(x: Double(x) / Pointer.scale, y: Double(y) / Pointer.scale)
   }
 }

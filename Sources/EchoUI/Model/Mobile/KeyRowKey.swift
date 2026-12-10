@@ -46,6 +46,16 @@ public enum KeyRowKey: Hashable, Sendable {
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there.
   case spotlight
+  /// The Mac's Mission Control, as three fingers up.
+  case missionControl
+  /// The Mac's front app's windows, as three fingers down.
+  case appWindows
+  /// Shows the Mac's desktop.
+  case showDesktop
+  /// The Mac's Apps, every app on it.
+  case apps
+  /// The Mac's Notification Center, as two fingers in from the right edge.
+  case notificationCenter
 
   /// Whether it is a modifier, which latches.
   public var isModifier: Bool {

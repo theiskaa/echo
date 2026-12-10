@@ -81,11 +81,17 @@ nonisolated struct SystemSwipe {
       case .desktopRight, .desktopLeft:
         break
       case .showDesktop, .apps, .notificationCenter, .lookUp:
-        open = nil
+        forget()
       }
     case .frameAck, .key, .click, .scroll, .letGo, .draggedOut, .clipboard, .text:
-      open = nil
+      forget()
     }
+  }
+
+  /// A key went to the Mac, which may close what is open there, as Esc closes Mission Control: nothing is remembered
+  /// open.
+  mutating func forget() {
+    open = nil
   }
 
   // A swipe up opens Mission Control and down the app's windows, unless one is open: the other way closes it with its

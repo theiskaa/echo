@@ -12,7 +12,9 @@ import SwiftUI
 /// phases it does as ``SceneRule`` says: a visit that leaves pauses, its link closed politely within the time the
 /// system gives, and is kept as left, so a scene made again soon after opens it again. While the scene is active the
 /// screen stays lit as the visit says. Coming back active while controlling after ⌘Tab or ⌘Space went to this device,
-/// a line says how to send them to the Mac (``SwitchHint``), at most twice ever.
+/// a line says how to send them to the Mac (``SwitchHint``), at most twice ever. How fingers point on each Mac is the
+/// person's pick, kept for that Mac, and the first time ever they control a Mac by touch, a tip says the Mac trackpad's
+/// gestures.
 @Observable
 final class StageController {
   /// Every visit in turn.
@@ -29,8 +31,10 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
-  // The keys of the row that send nothing to the Mac themselves.
-  private static let sendsNothing: Set<KeyRowKey> = [.more, .paste, .mode, .keyboard]
+  // The keys of the row that send nothing to the Mac themselves, and those of More's tray that ask it for an action.
+  private static let sendsNothing: Set<KeyRowKey> = [
+    .more, .paste, .mode, .keyboard, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+  ]
   // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
   @ObservationIgnored private var inactive: Task<Void, Never>?
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
@@ -60,7 +64,14 @@ final class StageController {
   ) {
     let clock = seams.clock
     let clipboard = MobileClipboard(seams.pasteboard)
-    let pane = StagePane(clipboard: clipboard, choice: { preferences.keyboard }, clock: clock)
+    // The visit is made after the pane, which reads the pick for its Mac once there is one.
+    weak var opened: Visit?
+    let pane = StagePane(
+      clipboard: clipboard,
+      choice: { preferences.keyboard },
+      picked: { opened?.shown.flatMap { preferences.pointing[$0.choiceID] } },
+      clock: clock
+    )
     self.pane = pane
     self.preferences = preferences
     system = seams.system
@@ -94,6 +105,7 @@ final class StageController {
       clock: clock
     )
     self.visit = visit
+    opened = visit
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
@@ -110,6 +122,16 @@ final class StageController {
       self.map { $0.isActive && $0.visit.screenAwake } ?? false
     } apply: { [system = seams.system] in
       system.keepsScreenLit($0)
+    }
+    // The first time ever control is had by touch, the tip about the Mac trackpad's gestures shows.
+    follow { [weak pane] in
+      pane.map { $0.input.controlling && $0.input.lastInput == .touch } ?? false
+    } apply: { [weak pane] byTouch in
+      guard byTouch, !preferences.gestureTipShown else {
+        return
+      }
+      preferences.gestureTipShown = true
+      pane?.showGestureTip()
     }
   }
 
@@ -168,8 +190,9 @@ final class StageController {
 
   /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More opens or
   /// closes its tray, Paste reads what was copied here as the finger first lifts and sends it, the first time showing
-  /// the tip about pasting without being asked, once ever, and the mode and the keyboard are this device's. The tip's
-  /// button takes it away.
+  /// the tip about pasting without being asked, once ever, the mode switches how fingers point, kept for the Mac, and
+  /// the keyboard is this device's. A system action's key asks the Mac for it as the finger lands. The tip's button
+  /// takes it away.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
@@ -179,6 +202,12 @@ final class StageController {
       input.toggleTray()
     case .press(.keyboard), .activate(.keyboard):
       input.closeTray()
+    case .press(.mode), .activate(.mode):
+      switchPointing()
+    case .press(let key) where RowKeys.action(key) != nil, .activate(let key) where RowKeys.action(key) != nil:
+      if let action = RowKeys.action(key) {
+        input.systemAction(action)
+      }
     case .press(.paste):
       input.armPaste()
     case .lift(.paste):
@@ -197,6 +226,15 @@ final class StageController {
       }
     case .slide:
       input.row(event, at: elapsed())
+    }
+  }
+
+  // Touch, or Trackpad, the other of the two from now: kept for the visit's Mac.
+  private func switchPointing() {
+    let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch
+    pane.point(mode)
+    if let shown = visit.shown {
+      preferences.pointing[shown.choiceID] = mode
     }
   }
 

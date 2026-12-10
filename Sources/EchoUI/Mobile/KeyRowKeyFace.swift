@@ -47,6 +47,7 @@ struct KeyRowKeyFace: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
       .accessibilityValue(cap.value ?? "")
+      .accessibilityHint(cap.hint ?? "")
       .accessibilityAddTraits(cap.isToggle ? [.isButton, .isToggle] : .isButton)
       .accessibilityAction { send(.activate(cap.key)) }
       .accessibilityShowsLargeContentViewer {

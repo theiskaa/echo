@@ -200,6 +200,14 @@ nonisolated struct StagePointer {
     momentum.lift(ScrollMapping.onMac(velocity, picture: picture, display: display) ?? .zero, at: now)
   }
 
+  /// A finger touched the glass while coasting: the coast ends, as a finger on a Mac's trackpad ends it.
+  ///
+  /// - Returns: The scroll that ends it; none if it hadn't begun.
+  mutating func endCoast() -> InputMessage? {
+    momentum.end()
+      .map(InputMessage.scroll)
+  }
+
   /// A refresh while coasting: the coast's step due, if one is.
   ///
   /// - Parameter now: When, on the refreshes' clock.

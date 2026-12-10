@@ -10,10 +10,13 @@ import QuartzCore
 /// (``StageView``) reads: the layer the picture is drawn into, which outlives each visit, as a visit draws into it
 /// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
 /// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); the
-/// control note, shown for a moment the first time control begins in a visit; and, while something covers the foot of
-/// the picture's room, as the keys row, how far the picture's card rises at Fit to keep the place the person works at
-/// clear of it (``KeyboardLift``), the place being where they last clicked. It tells the Mac the stage's size once per
-/// size, and nothing while held.
+/// control note, shown for a moment the first time control begins in a visit, and once ever, after it, the tip about
+/// the Mac trackpad's gestures; while something covers the foot of the picture's room, as the keys row, how far the
+/// picture's card rises at Fit to keep the place the person works at clear of it (``KeyboardLift``), the place being
+/// where they last clicked or reached an edge, and how much of the stage is covered; the Mac's pointer's shape, which
+/// Trackpad mode draws; and how fingers point, worked out from the room as control first starts in a visit to a Mac
+/// the person never picked a way for (``TouchModeDefault``). It tells the Mac the stage's size once per size, and
+/// nothing while held.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -36,6 +39,12 @@ final class StagePane {
   /// How far up from the foot of the picture's room what covers it reaches, while something does: at 100% the stage
   /// lets the picture scroll clear of it.
   private(set) var cover: CGFloat?
+  /// The shown display's size in the Mac's points, which a finger's scroll is scaled to; nil until the Mac says.
+  private(set) var points: CGSize?
+  /// The Mac's pointer's shape, which Trackpad mode draws.
+  private(set) var pointerShape = PointerShape.arrow
+  /// Whether the tip about the Mac trackpad's gestures shows, in the control note's place.
+  private(set) var gestureTip = false
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
@@ -58,15 +67,29 @@ final class StagePane {
   @ObservationIgnored private var room: CGSize?
   // Where the person last worked on the picture, as a share of its height: where they last clicked.
   @ObservationIgnored private var place: CGFloat?
+  // The person's pick of how fingers point on the visit's Mac, if they made one.
+  @ObservationIgnored private let picked: () -> TouchMode?
+  // How fingers point on a Mac the person never picked a way for, worked out once a visit.
+  @ObservationIgnored private var pointing = TouchModeDefault()
+  // Whether the gesture tip waits for the control note to go, and the wait before it goes itself.
+  @ObservationIgnored private var tipWaits = false
+  @ObservationIgnored private var gestureTipTimer: Task<Void, Never>?
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
+  ///   - picked: Reads the person's pick of how fingers point on the visit's Mac, if they made one.
   ///   - clock: What the control note, the switch line and key repeats are timed on.
-  init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
+  init(
+    clipboard: MobileClipboard,
+    choice: @escaping () -> KeyboardChoice,
+    picked: @escaping () -> TouchMode? = { nil },
+    clock: any Clock<Duration>
+  ) {
     self.clock = clock
+    self.picked = picked
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
     PictureLayer.setUp(metalLayer)
   }
@@ -81,11 +104,53 @@ final class StagePane {
   isolated deinit {
     noteTimer?.cancel()
     lineTimer?.cancel()
+    gestureTipTimer?.cancel()
   }
 
   /// What the stage says over the visit's picture now.
   var lines: StageLines {
-    StageLines(noteShown: noteShown, switchLine: switchLine, plays: linePlays)
+    StageLines(noteShown: noteShown, gestureTip: gestureTip, switchLine: switchLine, plays: linePlays)
+  }
+
+  /// How much of the stage what covers the picture's room covers: the bar at its top, the keys row or the keyboard at
+  /// its foot. At 100% the stage fills the room, under the bar, and only the foot is covered; at Fit the stage is the
+  /// picture, standing in its room as it fits and risen by the lift, so only what reaches it covers it.
+  var covered: (top: CGFloat, bottom: CGFloat) {
+    guard scale == .fit, let room else {
+      return (.zero, cover ?? .zero)
+    }
+    let frame = PictureFit.frame(display: shape ?? .zero, in: room)
+    let top = max(.zero, lift - frame.minY)
+    let bottom = max(.zero, (cover ?? .zero) - (room.height - frame.maxY) - lift)
+    return (top, bottom)
+  }
+
+  /// The Mac's pointer is in this shape now.
+  ///
+  /// - Parameter shape: Its shape.
+  func showPointer(_ shape: PointerShape) {
+    if shape != pointerShape {
+      pointerShape = shape
+    }
+  }
+
+  /// The tip about the Mac trackpad's gestures shows, in the control note's place and for as long: after the control
+  /// note while that shows, at once otherwise, and only while the person controls the Mac.
+  func showGestureTip() {
+    if noteShown {
+      tipWaits = true
+    } else {
+      playGestureTip(after: .zero)
+    }
+  }
+
+  /// The person picked how fingers point on the visit's Mac.
+  ///
+  /// - Parameter mode: Touch or Trackpad.
+  func point(_ mode: TouchMode) {
+    if input.touchMode != mode {
+      input.touchMode = mode
+    }
   }
 
   /// Plays the line about how the scene left at the picture's foot. Once it has played it is let go, so the line
@@ -148,6 +213,10 @@ final class StagePane {
     _ = endReshaping()
     viewport.newVisit()
     place = nil
+    points = nil
+    pointing = TouchModeDefault()
+    tipWaits = false
+    hideGestureTip()
     relift()
   }
 
@@ -162,6 +231,10 @@ final class StagePane {
   /// - Parameter display: The display.
   func show(display: DisplayInfo) {
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
+    if points != self.points {
+      self.points = points
+    }
     if pixels != shape {
       shape = pixels
       if !reshaping {
@@ -189,6 +262,7 @@ final class StagePane {
   func room(_ room: CGSize) {
     self.room = room
     relift()
+    settlePointing()
   }
 
   /// The window measured how far up from the foot of the picture's room what covers it reaches.
@@ -225,10 +299,13 @@ final class StagePane {
       self.chrome = chrome
     }
     input.draw(chrome)
+    settlePointing()
     if noteRule.drawn(chrome, hasScreen: false) {
       showNote()
     } else if !ControlNoteRule.shows(chrome) {
+      tipWaits = false
       hideNote()
+      hideGestureTip()
     }
   }
 
@@ -308,6 +385,44 @@ final class StagePane {
     if noteShown {
       noteShown = false
     }
+    if tipWaits {
+      tipWaits = false
+      playGestureTip(after: Motion.noteGap)
+    }
+  }
+
+  // The tip shows for as long as the control note does, once the note has faded, while the person controls the Mac.
+  private func playGestureTip(after gap: Duration) {
+    gestureTipTimer?.cancel()
+    // Unstructured: the tip waits for the note to fade, holds, then goes; control stopping or the visit ending cancels
+    // it.
+    gestureTipTimer = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: gap)) != nil, !Task.isCancelled, self?.input.controlling == true else {
+        return
+      }
+      self?.gestureTip = true
+      guard (try? await clock.sleep(for: Motion.noteHold)) != nil, !Task.isCancelled else {
+        return
+      }
+      self?.gestureTip = false
+    }
+  }
+
+  private func hideGestureTip() {
+    gestureTipTimer?.cancel()
+    gestureTipTimer = nil
+    if gestureTip {
+      gestureTip = false
+    }
+  }
+
+  // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else what the
+  // room said as control first started in the visit.
+  private func settlePointing() {
+    guard input.controlling, let room, room.width > 0, room.height > 0 else {
+      return
+    }
+    point(pointing.mode(window: room, picked: picked()))
   }
 
   // How far the card rises now: at Fit, as the place, the cover and the picture's frame in its room stand.

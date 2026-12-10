@@ -4,17 +4,19 @@ import EchoUI
 /// for it and, for a modifier, its latch; whether the tray is open, which More reads out and shows filled; the arrow
 /// going, with how many have gone; whether its keys play haptics; the tip about pasting, while it shows; and whether
 /// its keys send. Esc, Tab and More show as words, as a Mac prints its keys' names, the modifiers and ⌦ as their
-/// glyphs, the arrows, Paste, Switch Apps and Spotlight as symbols. No key for how fingers point yet, as touch has no
-/// gestures, and none for the soft keyboard, which nothing brings up yet. Pure.
+/// glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system actions as symbols. The mode key
+/// shows how fingers point now, Touch or Trackpad, and the system actions' keys say the gesture that does the same. No
+/// key for the soft keyboard, which nothing brings up yet. Pure.
 nonisolated enum KeyRowPresenter {
   // The keys the row can hold.
   private static let first: [KeyRowKey] = [
-    .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
+    .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .mode, .more,
   ]
   // The keys More's tray holds after the row's that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page Down, Switch
-  // Apps and Spotlight.
+  // Apps and Spotlight, then the Mac's system actions, for the gestures glass can't make and anyone who can't swipe.
   private static let more: [KeyRowKey] =
-    functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
+    functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight] + systemKeys
+  private static let systemKeys: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
   private static let functionKeys = (1...12)
     .map(KeyRowKey.function)
 
@@ -25,16 +27,18 @@ nonisolated enum KeyRowPresenter {
   ///   - isEnabled: Whether its keys send.
   ///   - haptics: Whether its keys play haptics.
   ///   - tip: Whether the tip about pasting without being asked shows over it.
+  ///   - mode: How fingers point now, which the mode key shows.
   /// - Returns: What the row draws.
   static func state(
     _ shown: RowKeys.Shown,
     isEnabled: Bool,
     haptics: Bool = false,
-    tip: Bool = false
+    tip: Bool = false,
+    mode: TouchMode = .touch
   ) -> KeyRowState {
     KeyRowState(
-      caps: first.map { cap($0, shown) },
-      more: more.map { cap($0, shown) },
+      caps: first.map { cap($0, shown, mode: mode) },
+      more: more.map { cap($0, shown, mode: mode) },
       trayOpen: shown.trayOpen,
       haptics: haptics,
       tip: tip ? KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings) : nil,
@@ -42,10 +46,15 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows.
-  private static func cap(_ key: KeyRowKey, _ shown: RowKeys.Shown) -> KeyRowCap {
+  // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with
+  // the mode, and a system action's key with its gesture.
+  private static func cap(_ key: KeyRowKey, _ shown: RowKeys.Shown, mode: TouchMode) -> KeyRowCap {
     let (face, name) = look(key)
-    var cap = KeyRowCap(key: key, face: face, name: name)
+    var cap = KeyRowCap(key: key, face: face, name: name, hint: KeyRowWords.hint(key))
+    if key == .mode {
+      cap.face = .symbol(mode == .touch ? KeyRowSymbols.mode : KeyRowSymbols.trackpadMode)
+      cap.value = mode == .touch ? KeyRowWords.touch : KeyRowWords.trackpad
+    }
     if key.isModifier {
       let latch = shown.latches[key] ?? .off
       cap.latch = latch
@@ -57,7 +66,7 @@ nonisolated enum KeyRowPresenter {
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
-        .map { Self.cap($0, shown) }
+        .map { Self.cap($0, shown, mode: mode) }
     }
     return cap
   }
@@ -88,6 +97,11 @@ nonisolated enum KeyRowPresenter {
     case .pageDown: (.word(KeyRowWords.pageDownFace), KeyRowWords.pageDown)
     case .switchApps: (.symbol(KeyRowSymbols.switchApps), KeyRowWords.switchApps)
     case .spotlight: (.symbol(KeyRowSymbols.spotlight), KeyRowWords.spotlight)
+    case .missionControl: (.symbol(KeyRowSymbols.missionControl), KeyRowWords.missionControl)
+    case .appWindows: (.symbol(KeyRowSymbols.appWindows), KeyRowWords.appWindows)
+    case .showDesktop: (.symbol(KeyRowSymbols.showDesktop), KeyRowWords.showDesktop)
+    case .apps: (.symbol(KeyRowSymbols.apps), KeyRowWords.apps)
+    case .notificationCenter: (.symbol(KeyRowSymbols.notificationCenter), KeyRowWords.notificationCenter)
     }
   }
 

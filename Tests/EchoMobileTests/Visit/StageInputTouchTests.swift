@@ -1,0 +1,181 @@
+import CoreGraphics
+import EchoFront
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StageInputTouchTests {
+  private let picture = CGSize(width: 1000, height: 500)
+  private let landed = CGPoint(x: 100, y: 100)
+  // The middle of the picture on the wire, where Trackpad mode's pointer starts.
+  private let half: UInt16 = 32_768
+
+  @Test("a tap in Touch mode moves the pointer there and clicks at once, a counted tap where its row began")
+  func touchTap() throws {
+    let (input, sent) = controlling()
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.tap(Click.primary, at: CGPoint(x: 110, y: 112), in: picture, time: .milliseconds(300))
+    let (x, y) = StagePointer.position(landed, in: picture)
+    #expect(
+      sent.all == [
+        try move(x, y), try click(down: true, count: 1, x, y), try click(down: false, count: 1, x, y),
+        try move(x, y), try click(down: true, count: 2, x, y), try click(down: false, count: 2, x, y),
+      ]
+    )
+  }
+
+  @Test("a tap in Trackpad mode clicks at the drawn pointer, and a finger landing soon after drags as a single click")
+  func trackpadTapThenDrag() throws {
+    let (input, sent) = controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    #expect(sent.all.contains(try click(down: true, count: 1, half, half)))
+    #expect(input.touchLands(at: .milliseconds(200)))
+    input.holdPressed(Click.primary, at: landed, in: picture, time: .milliseconds(250), armed: true)
+    #expect(sent.all.last == (try click(down: true, count: 1, half, half)))
+    input.cursorMoved(by: CGPoint(x: 10, y: 0), speed: 50, in: picture)
+    guard case .pointer(let moved) = sent.all.last else {
+      Issue.record("the drag didn't move the pointer")
+      return
+    }
+    #expect(moved.buttons == .left)
+    #expect(!input.touchLands(at: .seconds(5)))
+  }
+
+  @Test("a tap while watching sends nothing, bounces Control, and leaves touch as what the person last used")
+  func tapWhileWatching() {
+    let (input, sent) = made()
+    let bounces = Recorder<Int>()
+    var events = StageEvents.none
+    events.watchingInput = { bounces.record(bounces.all.count) }
+    input.events = events
+    input.draw(.studio(.watching))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    #expect(sent.all.isEmpty)
+    #expect(bounces.all.count == 1)
+    #expect(input.lastInput == .touch)
+  }
+
+  @Test("switching to Trackpad puts the drawn pointer where the Mac's pointer was last sent")
+  func cursorStartsWhereThePointerWas() {
+    let (input, _) = controlling()
+    input.tap(Click.primary, at: CGPoint(x: 250, y: 400), in: picture, time: .zero)
+    input.touchMode = .trackpad
+    let point = input.cursorPoint(in: picture)
+    #expect(abs(point.x - 250) < 0.1 && abs(point.y - 400) < 0.1)
+  }
+
+  @Test("three fingers' swipe up sends Mission Control once, and down again sends it again to close it")
+  func missionControl() {
+    let (input, sent) = controlling()
+    swipe(input, CGPoint(x: 0, y: -90))
+    swipe(input, CGPoint(x: 0, y: 90))
+    #expect(sent.all == [action(.missionControl), action(.missionControl)])
+  }
+
+  @Test("a key between Mission Control and the swipe down makes it the front app's windows")
+  func keyForgetsMissionControl() {
+    let (input, sent) = controlling()
+    swipe(input, CGPoint(x: 0, y: -90))
+    _ = input.began(KeyPress(usage: 0x29, flags: 0, characters: "", time: .zero))
+    swipe(input, CGPoint(x: 0, y: 90))
+    #expect(sent.all.last == action(.appWindows))
+  }
+
+  @Test("a system action lets no latch go and uses none up")
+  func systemActionKeepsLatch() {
+    let (input, sent) = controlling()
+    input.row(.press(.command), at: .zero)
+    input.row(.lift(.command), at: .milliseconds(100))
+    let before = sent.all.count
+    input.systemAction(.showDesktop)
+    #expect(Array(sent.all.dropFirst(before)) == [action(.showDesktop)])
+    #expect(input.row.latches[.command] == .once)
+  }
+
+  @Test("Look Up goes at the fingers' middle in Touch mode, the pointer moving there first, and at the pointer else")
+  func lookUp() throws {
+    let (input, sent) = controlling()
+    input.lookUp(at: landed, in: picture)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    #expect(sent.all == [try move(x, y), action(.lookUp)])
+    input.touchMode = .trackpad
+    input.lookUp(at: landed, in: picture)
+    #expect(sent.all.last == action(.lookUp))
+    #expect(sent.all.count == 3)
+  }
+
+  @Test("two fingers' scroll moves the pointer to their middle as it begins and goes as far as they moved, on the Mac")
+  func touchScroll() throws {
+    let (input, sent) = controlling()
+    let display = CGSize(width: 2000, height: 1000)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .began)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    let scroll = Scroll(dx: 0, dy: -2_000, lines: false, phase: .began, momentum: .none)
+    #expect(sent.all == [try move(x, y), .scroll(scroll)])
+  }
+
+  @Test("a finger touching ends a coast, as on a Mac's trackpad")
+  func touchEndsCoast() {
+    let (input, sent) = controlling()
+    let display = CGSize(width: 1000, height: 500)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .began)
+    input.touchScroll(.zero, at: landed, picture: picture, display: display, phase: .ended)
+    #expect(input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: display, at: .zero))
+    _ = input.coast(at: .milliseconds(20))
+    input.touched()
+    #expect(sent.all.last == .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)))
+    #expect(!input.isCoasting)
+  }
+
+  @Test("a swipe in from an edge sends the pointer to that edge of the display, with no click")
+  func edge() throws {
+    let (input, sent) = controlling()
+    input.reachEdge(CGPoint(x: 300, y: picture.height), in: picture)
+    let (x, _) = StagePointer.position(CGPoint(x: 300, y: picture.height), in: picture)
+    #expect(sent.all == [try move(x, UInt16.max)])
+  }
+
+  // Three fingers swiping as far as `travel`, then lifting.
+  private func swipe(_ input: StageInput, _ travel: CGPoint) {
+    input.swipeBegan(.three)
+    input.swipeMoved(by: travel)
+    input.swipeEnded()
+  }
+
+  private func action(_ action: SystemAction) -> InputMessage {
+    .systemAction(SystemActionRequest(action))
+  }
+
+  private func move(_ x: UInt16, _ y: UInt16) throws -> InputMessage {
+    .pointer(try #require(Pointer(x: x, y: y, buttons: [])))
+  }
+
+  private func click(down: Bool, count: UInt8, _ x: UInt16, _ y: UInt16) throws -> InputMessage {
+    .click(try #require(Click(button: Click.primary, down: down, count: count, x: x, y: y)))
+  }
+
+  // Input over a visit whose messages are kept, with a clipboard that holds nothing.
+  private func made() -> (StageInput, Recorder<InputMessage>) {
+    let clipboard = MobileClipboard(.empty)
+    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
+    let sent = Recorder<InputMessage>()
+    input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    return (input, sent)
+  }
+
+  // The same, controlling Studio.
+  private func controlling() -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = made()
+    input.draw(.studio(.controlling))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    return (input, sent)
+  }
+}

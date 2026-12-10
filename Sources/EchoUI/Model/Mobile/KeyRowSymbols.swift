@@ -28,12 +28,24 @@ public enum KeyRowSymbols {
   public static let padRight = "chevron.right"
   /// Paste.
   public static let paste = "doc.on.clipboard"
-  /// Touch or Trackpad.
+  /// Touch, how fingers point: where they tap.
   public static let mode = "hand.point.up.left"
+  /// Trackpad, how fingers point: moving a pointer.
+  public static let trackpadMode = "rectangle.and.hand.point.up.left"
   /// The soft keyboard.
   public static let keyboard = "keyboard"
   /// Switch Apps.
   public static let switchApps = "square.on.square"
   /// Spotlight.
   public static let spotlight = "magnifyingglass"
+  /// Mission Control.
+  public static let missionControl = "rectangle.3.group"
+  /// The front app's windows.
+  public static let appWindows = "macwindow.stack"
+  /// Show Desktop.
+  public static let showDesktop = "menubar.dock.rectangle"
+  /// Apps.
+  public static let apps = "square.grid.3x3"
+  /// Notification Center.
+  public static let notificationCenter = "bell.badge"
 }

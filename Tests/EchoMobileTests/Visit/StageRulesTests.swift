@@ -11,10 +11,13 @@ struct StageRulesTests {
     #expect(!StageRules.atActualSize(.fit, shape: CGSize(width: 1920, height: 1080)))
   }
 
-  @Test("at 100% the scroll view scrolls itself while watching, and the pointer glides the picture while controlling")
+  @Test(
+    "at 100% the scroll view scrolls itself while watching, and to one finger in Touch mode while the pointer glides it"
+  )
   func scrollOrGlide() {
-    #expect(StageRules.scrollsItself(actual: true, controlling: false))
-    #expect(!StageRules.scrollsItself(actual: true, controlling: true))
+    #expect(StageRules.scrollsItself(actual: true, controlling: false, mode: .trackpad))
+    #expect(StageRules.scrollsItself(actual: true, controlling: true, mode: .touch))
+    #expect(!StageRules.scrollsItself(actual: true, controlling: true, mode: .trackpad))
     #expect(!StageRules.scrollsItself(actual: false, controlling: false))
     #expect(StageRules.glides(actual: true, controlling: true))
     #expect(!StageRules.glides(actual: true, controlling: false))

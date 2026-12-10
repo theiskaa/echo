@@ -381,7 +381,24 @@ nonisolated struct RowKeys {
     case .end: KeyCode.end
     case .pageUp: KeyCode.pageUp
     case .pageDown: KeyCode.pageDown
-    case .arrows, .mode, .paste, .more, .keyboard, .switchApps, .spotlight: nil
+    case .arrows, .mode, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
+      .apps, .notificationCenter:
+      nil
+    }
+  }
+
+  /// The system action a key of More's tray asks the Mac for; nil for a key that is none.
+  ///
+  /// - Parameter key: The key.
+  /// - Returns: The action.
+  static func action(_ key: KeyRowKey) -> SystemAction? {
+    switch key {
+    case .missionControl: .missionControl
+    case .appWindows: .appWindows
+    case .showDesktop: .showDesktop
+    case .apps: .apps
+    case .notificationCenter: .notificationCenter
+    default: nil
     }
   }
 

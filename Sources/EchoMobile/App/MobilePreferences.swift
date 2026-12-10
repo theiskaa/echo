@@ -7,8 +7,9 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
-/// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, and
-/// how many times the tip about pasting from the keys row has shown.
+/// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
+/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture, and whether
+/// the tip about the Mac trackpad's gestures has shown.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -25,6 +26,8 @@ final class MobilePreferences {
     static let repeatInterval = "repeatInterval"
     static let periodEscapes = "periodEscapes"
     static let pasteTips = "pasteTips"
+    static let pointing = "pointing"
+    static let gestureTip = "gestureTip"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -98,6 +101,17 @@ final class MobilePreferences {
     didSet { defaults.set(pasteTips, forKey: Key.pasteTips) }
   }
 
+  /// How fingers point on each Mac's picture, by touch or as a trackpad, as the person last picked it there, by the
+  /// Mac's paired key or else its address; a Mac with no pick points as its window's room says.
+  var pointing: [String: TouchMode] {
+    didSet { defaults.set(pointing.mapValues(\.rawValue), forKey: Key.pointing) }
+  }
+
+  /// Whether the tip about the Mac trackpad's gestures has shown, as it shows once ever.
+  var gestureTipShown: Bool {
+    didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -135,6 +149,9 @@ final class MobilePreferences {
     )
     periodEscapes = defaults.bool(forKey: Key.periodEscapes)
     pasteTips = defaults.integer(forKey: Key.pasteTips)
+    let picked = defaults.dictionary(forKey: Key.pointing) as? [String: String] ?? [:]
+    pointing = picked.compactMapValues(TouchMode.init(rawValue:))
+    gestureTipShown = defaults.bool(forKey: Key.gestureTip)
   }
 
   /// The choices for the keys that go to the Mac.

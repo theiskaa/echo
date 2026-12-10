@@ -9,6 +9,9 @@ public struct KeyRowCap: Equatable, Sendable {
   public var name: String
   /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More's tray shows, "Shown".
   public var value: String?
+  /// What VoiceOver reads after a pause: what it does, or the gesture that does the same, "Or swipe up with three
+  /// fingers".
+  public var hint: String?
   /// A modifier's latch; nil for a key that doesn't latch.
   public var latch: Latch?
   /// The arrow pad's four arrows, which VoiceOver offers as its actions; none for any other key.
@@ -22,6 +25,7 @@ public struct KeyRowCap: Equatable, Sendable {
     face: KeyRowFace,
     name: String,
     value: String? = nil,
+    hint: String? = nil,
     latch: Latch? = nil,
     parts: [KeyRowCap] = [],
     isOn: Bool = false
@@ -30,6 +34,7 @@ public struct KeyRowCap: Equatable, Sendable {
     self.face = face
     self.name = name
     self.value = value
+    self.hint = hint
     self.latch = latch
     self.parts = parts
     self.isOn = isOn

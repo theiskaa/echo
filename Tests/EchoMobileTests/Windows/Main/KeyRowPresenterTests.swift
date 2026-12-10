@@ -61,13 +61,36 @@ struct KeyRowPresenterTests {
     #expect(pad.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
   }
 
-  @Test("More holds the F-keys, then the keys above the arrows, Switch Apps and Spotlight")
+  @Test("More holds the F-keys, then the keys above the arrows, Switch Apps, Spotlight and the Mac's system keys")
   func moreKeys() {
     let state = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: false)
     let functions = (1...12)
       .map(KeyRowKey.function)
     let others: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
-    #expect(state.more.map(\.key) == functions + others)
+    let system: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
+    #expect(state.more.map(\.key) == functions + others + system)
     #expect(!state.isEnabled)
+  }
+
+  @Test("the mode key shows how fingers point now, reads it as Pointing's value, and says what each does")
+  func modeKey() throws {
+    let touch = try cap(.mode, in: KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, mode: .touch))
+    let trackpad = try cap(.mode, in: KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, mode: .trackpad))
+    #expect(touch.name == "Pointing")
+    #expect([touch.value, trackpad.value] == ["Touch", "Trackpad"])
+    #expect(touch.face != trackpad.face)
+    #expect(touch.hint != nil)
+  }
+
+  @Test("Mission Control, App Windows and Notification Center say the gesture that does the same")
+  func systemKeyHints() throws {
+    let state = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
+    let hinted = try [KeyRowKey.missionControl, .appWindows, .notificationCenter]
+      .map { try cap($0, in: state).hint }
+    let gestures = [
+      "Or swipe up with three fingers", "Or swipe down with three fingers",
+      "Or swipe in from the right edge with two fingers",
+    ]
+    #expect(hinted == gestures)
   }
 }

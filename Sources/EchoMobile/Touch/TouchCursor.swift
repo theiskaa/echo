@@ -29,7 +29,14 @@ nonisolated struct TouchCursor {
     guard picture.width > 0, picture.height > 0 else {
       return
     }
-    place = Self.kept(CGPoint(x: point.x / picture.width, y: point.y / picture.height))
+    put(share: CGPoint(x: point.x / picture.width, y: point.y / picture.height))
+  }
+
+  /// Puts it at a place of the display, as where the Mac's pointer was last sent.
+  ///
+  /// - Parameter share: The place, as a share of the display across and down from its top left.
+  mutating func put(share: CGPoint) {
+    place = Self.kept(share)
   }
 
   /// The finger moved: the pointer moves by its travel, sped up as the finger is fast, and stays on the display.

@@ -486,7 +486,8 @@ final class MobileController {
       pane.input.row,
       isEnabled: shown == .live,
       haptics: playsHaptics && preferences.haptics,
-      tip: pane.pasteTip
+      tip: pane.pasteTip,
+      mode: pane.input.touchMode
     )
   }
 

@@ -47,7 +47,11 @@ public enum Motion {
   /// How long the control note holds.
   public static let noteHold = Duration.milliseconds(2400)
   /// The control note going out.
-  static let noteOut = strong(0.3)
+  static let noteOut = strong(noteFade)
+  // How long the control note takes to fade, in seconds.
+  private static let noteFade = 0.3
+  /// How long a line waits to take the control note's place, as the note fades.
+  public static let noteGap = Duration.seconds(noteFade)
   /// How long connecting waits before it shows, so a quick connect never flashes it.
   public static let connectingDelay = Duration.milliseconds(300)
   /// How long files coming from the other Mac go before their card shows, so a small copy never flashes a ring.

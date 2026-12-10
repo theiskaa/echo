@@ -91,6 +91,15 @@ nonisolated struct MomentumRule: Equatable {
     return ends ? [ScrollMapping.coast(.zero, momentum: .ended), scroll] : [scroll]
   }
 
+  /// The coast ends early, as a finger touched: its end goes, if it began.
+  ///
+  /// - Returns: The scroll that ends it; none if it hadn't begun.
+  mutating func end() -> Scroll? {
+    let ends = began
+    stop()
+    return ends ? ScrollMapping.coast(.zero, momentum: .ended) : nil
+  }
+
   /// The coast stops with nothing more sent, as control ended.
   mutating func stop() {
     velocity = .zero
