@@ -400,6 +400,38 @@ struct StageControllerTests {
     await eventually { caps.all == [.thirty, .sixty, .thirty] }
   }
 
+  @Test("a Mac opened an hour after a hot visit, on an iPad long cool, is not capped")
+  func coolsWhileNobodyWatches() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let script = SignalScript()
+    let dials = Recorder<Int>()
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    script.say { $0.heat = .hot }
+    await eventually { stage.visit.frameCap == .fifteen }
+    stage.visit.disconnect()
+    await eventually { !script.isFollowed }
+    clock.advance(by: .seconds(3_600))
+    script.say { $0.heat = .cool }
+    let caps = Recorder<FrameCap>()
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await letIn(hostAgain, caps: caps)
+    await eventually { stage.visit.frameCap == .sixty }
+    await eventually { stage.visit.shown?.letIn == true }
+    await settle()
+    #expect(stage.visit.shown?.chrome.saving == nil)
+    #expect(caps.all.isEmpty)
+  }
+
   // Opens Studio on the stage, its scene active, and waits until Studio lets it in.
   private func open(
     _ stage: StageController,

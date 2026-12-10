@@ -17,7 +17,7 @@ import SwiftUI
 /// gestures. While a visit is under way and not paused, it follows what the device says of its heat, power and network,
 /// and gives every visit what ``SavingRule`` makes of it and of the person's Save Energy: the most new pictures a
 /// second, and how long a still picture keeps the screen lit. Nothing watches the device through a pause, the
-/// background or with no visit.
+/// background or with no visit, and the heat step held cools by that time at the next reading (``HeatSteps``).
 @Observable
 final class StageController {
   /// Every visit in turn.
@@ -455,12 +455,14 @@ final class StageController {
     }
   }
 
-  // Nothing watches the device from here, and no step down is waited for; the heat step held stays.
+  // Nothing watches the device from here, and no step down is waited for; the heat step held stays until the next
+  // reading, which counts the time between as cooling.
   private func stopSignals() {
     following?.cancel()
     following = nil
     cooling?.cancel()
     cooling = nil
+    heat.unwatched(at: elapsed())
   }
 
   private func read(_ reading: SavingFacts) {
