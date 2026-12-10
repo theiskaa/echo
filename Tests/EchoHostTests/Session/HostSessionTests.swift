@@ -544,6 +544,55 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("a resting Mac answers every probe of the viewer and sends none of its own, until a beat of 50 comes")
+  func rests() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: FakeHands().posting,
+      mayControl: true,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    // What this Mac sent of its own until it answered the viewer's probe `id`, which says the messages before it were
+    // read.
+    func probesUntilAnswered(_ id: UInt32) async throws -> Int {
+      try await viewer.control.send(.clockProbe(ClockProbe(id: id, sent: 42)))
+      var probes = 0
+      while true {
+        switch try await viewer.control.receive() {
+        case .clockProbe:
+          probes += 1
+        case .clockReply(let reply) where reply.id == id:
+          return probes
+        default:
+          break
+        }
+      }
+    }
+    // A tick of the probes' clock, once they and the Accessibility check wait on it.
+    func tick() async {
+      await eventually { clock.sleeping == 2 }
+      clock.advance(by: ProbeBeat.interval)
+      await eventually { clock.sleeping == 2 }
+    }
+    try await viewer.control.send(.beat(try #require(Beat(every: 1_000))))
+    #expect(try await probesUntilAnswered(1) == 0)
+    for _ in 0..<3 {
+      await tick()
+    }
+    #expect(try await probesUntilAnswered(2) == 0)
+    try await viewer.control.send(.beat(try #require(Beat(every: Beat.fastest))))
+    #expect(try await probesUntilAnswered(3) == 0)
+    await tick()
+    #expect(try await probesUntilAnswered(4) == 1)
+    close()
+    _ = await session
+  }
+
   @Test("the viewport starts the picture, frames go out in order, and every acknowledgement reaches the picture")
   func picture() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

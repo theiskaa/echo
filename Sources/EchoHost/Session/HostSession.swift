@@ -4,7 +4,8 @@ import Synchronization
 
 /// One viewer's session on this Mac, from the moment it is let in until it leaves: the displays, the picture for
 /// what the viewer shows, its acknowledgements, its input, clock replies, this Mac's own clock probes, which time the
-/// path for the picture's pacing and the side pace, what was copied here, and files going either way.
+/// path for the picture's pacing and the side pace and rest while the viewer says its own come slower, what was copied
+/// here, and files going either way.
 ///
 /// Each lane has one reader for the session's life, and the control lane's reader never waits on the screen, so a
 /// clock probe is answered the moment it arrives.
@@ -100,6 +101,8 @@ enum HostSession {
     let (arriving, arrive) = AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.makeStream()
     let (leaving, leave) = AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.makeStream()
     let pacing = SidePacing()
+    // The newest beat the viewer said, which this Mac's own probes rest on.
+    let beat = Mutex<Beat?>(nil)
     // Whether the end from here stopped the picture or left it to `retire` already.
     let pictureSettled = Mutex(false)
     // What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe up.
@@ -128,7 +131,11 @@ enum HostSession {
     do {
       try await withThrowingTaskGroup(of: Void.self) { group in
         group.addTask { try await describe(capturing, on: link, pause: pause, told: told) }
-        group.addTask { try await control(link, capturing, pacing, show: { show.yield($0) }) }
+        group.addTask {
+          try await control(link, capturing, pacing, show: { show.yield($0) }) { said in
+            beat.withLock { $0 = said }
+          }
+        }
         group.addTask {
           try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) {
             follow.yield(.shown($0))
@@ -167,7 +174,11 @@ enum HostSession {
             }
           }
         }
-        group.addTask { try await probe(link, pause: pause) { askHealth.yield() } }
+        group.addTask {
+          try await probe(link, pause: pause, beat: { beat.withLock { $0 } }, sendingSide: { pacing.isSending }) {
+            askHealth.yield()
+          }
+        }
         group.addTask {
           for await _ in healthAsks {
             await logHealth(of: link)
@@ -218,18 +229,42 @@ enum HostSession {
     throw why
   }
 
+  // This Mac's clock probes, one each tick but while they rest (``ProbeBeat``): a rest is judged afresh each tick, so
+  // the first tick after the viewer's beat is fast again, or a transfer's bytes start to go, probes. The numbers count
+  // on across a rest, so every fifth still times the picture.
   private static func probe(
     _ link: Link,
     pause: @escaping @Sendable (Duration) async throws -> Void,
+    beat: @Sendable () -> Beat?,
+    sendingSide: @Sendable () -> Bool,
     askHealth: @Sendable () -> Void
   ) async throws(LinkError) {
     var id: UInt32 = 0
+    var resting = false
     while (try? await pause(ProbeBeat.interval)) != nil {
+      let said = beat()
+      let rests = ProbeBeat.rests(beat: said, sendingSide: sendingSide())
+      if rests != resting {
+        resting = rests
+        logRest(rests ? said : nil)
+      }
+      guard !rests else {
+        continue
+      }
       id &+= 1
       try await link.control.send(.clockProbe(ClockProbe(id: id, sent: HostTime.now())))
       if ProbeBeat.logsHealth(id) {
         askHealth()
       }
+    }
+  }
+
+  // A rest's start, with the viewer's beat, or its end, for reading beside the viewer's log.
+  private static func logRest(_ beat: Beat?) {
+    if let beat {
+      Log.sharing.notice("Resting while the viewer probes every \(beat.every, privacy: .public) ms")
+    } else {
+      Log.sharing.notice("Probing again")
     }
   }
 
@@ -295,7 +330,8 @@ enum HostSession {
     _ link: Link,
     _ capturing: Capturing,
     _ pacing: SidePacing,
-    show: @escaping @Sendable (Viewport) -> Void
+    show: @escaping @Sendable (Viewport) -> Void,
+    beat: @Sendable (Beat) -> Void
   ) async throws(LinkError) {
     while true {
       switch try await link.control.receive() {
@@ -322,6 +358,8 @@ enum HostSession {
         }
       case .frameCap(let cap):
         capturing.cap(cap)
+      case .beat(let said):
+        beat(said)
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,

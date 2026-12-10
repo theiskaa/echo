@@ -22,6 +22,12 @@ public final class SidePacing: Sendable {
   /// A pace at its first rate, nothing sent yet.
   public init() {}
 
+  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:)`` until
+  /// ``ended(_:handed:of:over:)``.
+  public var isSending: Bool {
+    state.withLock { $0.run != nil }
+  }
+
   /// A clock probe came back, which sets the pace.
   ///
   /// - Parameters:

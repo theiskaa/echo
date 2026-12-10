@@ -176,6 +176,26 @@ struct ControlMessageTests {
     }
   }
 
+  @Test("a beat under 50 or over 60,000 can't be made or read")
+  func beatOutOfRange() {
+    #expect(Beat(every: Beat.fastest) != nil)
+    #expect(Beat(every: Beat.slowest) != nil)
+    #expect(Beat(every: Beat.fastest - 1) == nil)
+    #expect(Beat(every: Beat.slowest + 1) == nil)
+    // The same, read: 49, then 60,001.
+    for every: [UInt8] in [[49, 0], [0x61, 0xEA]] {
+      #expect(throws: WireError.unknownValue) {
+        try ControlMessage.decode(kind: 14, body: Data(every))
+      }
+    }
+  }
+
+  @Test("beat is the viewer's alone")
+  func beatSender() throws {
+    let beat = try #require(Beat(every: 200))
+    #expect(ControlMessage.beat(beat).sender == .viewer)
+  }
+
   @Test(
     "only the viewer may cap frames, and only the shared Mac may send routes, the pointer's shape, focus or action off"
   )

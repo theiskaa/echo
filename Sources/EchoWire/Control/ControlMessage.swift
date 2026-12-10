@@ -26,6 +26,8 @@ public enum ControlMessage: Sendable, Equatable {
   case clockProbe(ClockProbe)
   /// The answer to a clock reading.
   case clockReply(ClockReply)
+  /// How far apart the viewer's clock probes come from now on.
+  case beat(Beat)
   /// Text copied on the shared Mac, sent when the viewer lets go.
   case clipboard(ClipboardText)
   /// Files or a picture copied on the shared Mac, offered when the viewer lets go.

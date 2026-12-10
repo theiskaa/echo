@@ -65,6 +65,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
       return ControlMessage.routes(Routes(firstOf: [name, ipv4, ipv6]))
     },
     Sample("control-frame-cap") { ControlMessage.frameCap(.thirty) },
+    Sample("control-beat") { ControlMessage.beat(try #require(Beat(every: 1_000))) },
     Sample("control-focus") {
       let window = try #require(Region(x: 4096, y: 8192, width: 32768, height: 32768))
       let caret = try #require(Region(x: 16384, y: 20000, width: 64, height: 512))

@@ -26,6 +26,7 @@ extension ControlMessage: LaneMessage {
     case Notice.kind: .notice(try Framing.decode(Notice.self, from: body))
     case ClockProbe.kind: .clockProbe(try Framing.decode(ClockProbe.self, from: body))
     case ClockReply.kind: .clockReply(try Framing.decode(ClockReply.self, from: body))
+    case Beat.kind: .beat(try Framing.decode(Beat.self, from: body))
     case ClipboardText.kind: .clipboard(try Framing.decode(ClipboardText.self, from: body))
     case FilesOffered.kind: .filesOffered(try Framing.decode(FilesOffered.self, from: body))
     case DragOffered.kind: .dragOffered(try Framing.decode(DragOffered.self, from: body))
@@ -54,6 +55,7 @@ extension ControlMessage: LaneMessage {
     case .notice(let message): Framing.encode(message)
     case .clockProbe(let message): Framing.encode(message)
     case .clockReply(let message): Framing.encode(message)
+    case .beat(let message): Framing.encode(message)
     case .clipboard(let message): Framing.encode(message)
     case .filesOffered(let message): Framing.encode(message)
     case .dragOffered(let message): Framing.encode(message)
@@ -68,7 +70,7 @@ extension ControlMessage: LaneMessage {
   /// Which Mac may send it.
   public var sender: Sender {
     switch self {
-    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap: .viewer
+    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat: .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
       .routes, .pointerShape, .focus, .actionOff:
       .sharedMac
