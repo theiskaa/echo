@@ -6,7 +6,7 @@ import Foundation
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
 /// editor changes its name and icon, with how fingers point on it and Forget; Picture
-/// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard (``keyboard(_:shortcut:here:)``), with the
+/// (``picture(saveEnergy:sleepsSooner:)``), with Save Energy; Keyboard (``keyboard(_:shortcut:locale:)``), with the
 /// control shortcut drawn as the Mac's Settings draws it; Touch (``touch(_:)``), how fingers point on a Mac with no
 /// pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
@@ -31,7 +31,7 @@ enum MobileSettingsPresenter {
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
-  ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
+  ///   - here: The device, whose system a refused shortcut names.
   ///   - locale: The region whose numbers the values Settings shows are written in.
   /// - Returns: What Settings draws.
   static func state(
@@ -77,7 +77,7 @@ enum MobileSettingsPresenter {
         }
       },
       general: MobileGeneralSettingsState(
-        thisDevice: MobileSettingsWords.thisDevice(here: here),
+        thisDevice: MobileSettingsWords.thisDevice,
         name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
         footnote: MobileSettingsWords.nameFootnote
       ),
@@ -97,8 +97,8 @@ enum MobileSettingsPresenter {
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MobileSettingsWords.forget
       ),
-      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
-      keyboard: keyboard(keys, shortcut: shortcut, here: here, locale: locale),
+      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner),
+      keyboard: keyboard(keys, shortcut: shortcut, locale: locale),
       touch: touch(pointing),
       gestures: GestureListPresenter.state,
       about: AboutPageState(

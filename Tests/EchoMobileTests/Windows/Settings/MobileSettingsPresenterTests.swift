@@ -287,17 +287,17 @@ struct MobileSettingsPresenterTests {
     #expect(on.saveEnergy?.detail == "Automatically")
     #expect(on.saveEnergy?.isOn == true)
     #expect(row(.picture, in: settings())?.value == "Automatically")
-    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false, here: .iPad)
+    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false)
     #expect(off.saveEnergy?.detail == "Off")
     #expect(off.saveEnergy?.isOn == false)
   }
 
   @Test("Save Energy's note says the screen sleeps sooner only on a device whose screen does in Low Power Mode")
   func pictureNote() {
-    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false, here: .iPad).saveEnergyNote
+    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false).saveEnergyNote
     let frames = "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second"
     #expect(keeps == "\(frames). A warm iPad slows the picture either way.")
-    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true, here: .iPad).saveEnergyNote
+    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true).saveEnergyNote
     let screen = ", and in Low Power Mode this iPad's screen sleeps sooner"
     #expect(sooner == "\(frames)\(screen). A warm iPad slows the picture either way.")
   }

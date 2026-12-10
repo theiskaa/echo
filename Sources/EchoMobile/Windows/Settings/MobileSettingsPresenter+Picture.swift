@@ -10,9 +10,8 @@ extension MobileSettingsPresenter {
   /// - Parameters:
   ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode, which the note says only then.
-  ///   - here: The device, which the note names.
   /// - Returns: What it draws.
-  static func picture(saveEnergy: Bool, sleepsSooner: Bool, here: Here) -> PicturePageState {
+  static func picture(saveEnergy: Bool, sleepsSooner: Bool) -> PicturePageState {
     PicturePageState(
       title: nil,
       showStats: nil,
@@ -23,8 +22,7 @@ extension MobileSettingsPresenter {
       ),
       saveEnergyNote: MobileSettingsWords.saveEnergyNote(
         frames: Int(SavingRule.modeCap.rawValue),
-        sleepsSooner: sleepsSooner,
-        here: here
+        sleepsSooner: sleepsSooner
       )
     )
   }

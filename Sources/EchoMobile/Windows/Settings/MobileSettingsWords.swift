@@ -1,4 +1,3 @@
-import EchoFront
 import Foundation
 
 /// The words of Settings on iOS.
@@ -136,20 +135,26 @@ enum MobileSettingsWords {
     comment: "Settings › About: under the app's version"
   )
 
-  static func thisDevice(here: Here) -> String {
-    switch here {
-    // The Mac names itself in its own Settings.
-    case .mac, .iPad:
-      String(localized: "This iPad", comment: "Settings › General: the group over this device's name")
-    }
-  }
+  static let thisDevice = String(
+    localized: "This iPad",
+    comment: "Settings › General: the group over this device's name"
+  )
+  static let repeatFootnote = String(
+    localized: "For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.",
+    comment: "Settings › Keyboard: under the Key Repeat steppers"
+  )
+  static let hardwareFootnote = String(
+    localized: """
+      iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in \
+      iPadOS.
+      """,
+    comment: "Settings › Keyboard: under the hardware keyboard's switches"
+  )
 
   /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
   /// sleeps sooner in Low Power Mode, that it does.
-  static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
-    switch (sleepsSooner, here) {
-    // The Mac saves nothing, and its own Settings has no Save Energy.
-    case (true, .mac), (true, .iPad):
+  static func saveEnergyNote(frames: Int, sleepsSooner: Bool) -> String {
+    if sleepsSooner {
       String(
         localized: """
           In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
@@ -157,40 +162,13 @@ enum MobileSettingsWords {
           """,
         comment: "Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode"
       )
-    case (false, .mac), (false, .iPad):
+    } else {
       String(
         localized: """
           In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPad \
           slows the picture either way.
           """,
         comment: "Settings › Picture: under Save Energy"
-      )
-    }
-  }
-
-  static func repeatFootnote(here: Here) -> String {
-    switch here {
-    // The Mac shows none of Settings' keyboard words; its own Settings says its own.
-    case .mac, .iPad:
-      String(
-        localized: """
-          For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
-          """,
-        comment: "Settings › Keyboard: under the Key Repeat steppers"
-      )
-    }
-  }
-
-  static func hardwareFootnote(here: Here) -> String {
-    switch here {
-    // The Mac shows none of Settings' keyboard words; its own Settings says its own.
-    case .mac, .iPad:
-      String(
-        localized: """
-          iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
-          in iPadOS.
-          """,
-        comment: "Settings › Keyboard: under the hardware keyboard's switches"
       )
     }
   }
