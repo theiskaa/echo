@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Settings' first page on iOS: a row for each section in its group, with the section's coloured tile, its name and
-/// where it stands, each opening the section's page; and the button that closes Settings in the bar.
+/// Settings' first page on iOS: a row for each section in its group, with the section's icon in its colour, its name
+/// and where it stands, each opening the section's page; and the button that closes Settings in the bar.
 struct MobileSettingsHome: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -9,7 +9,7 @@ struct MobileSettingsHome: View {
   var body: some View {
     SheetPage(title: state.title) {
       ForEach(state.sections, id: \.first?.section) { group in
-        FormGroup(look: .page) {
+        FormGroup(look: .sheet, icons: true) {
           ForEach(group) { row in
             PageLink(
               page: MobileSettingsPage.section(row.section),

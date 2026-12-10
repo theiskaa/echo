@@ -17,8 +17,9 @@ extension Typography {
   /// The extra leading of the lines under a title in Settings: 12.5/18 and 11.5/16. None on iOS, where a text style
   /// carries its own.
   static let settingsLeading: CGFloat = Platform.pick(mac: 3, mobile: 0)
-  /// Where a row stands, at its end before a chevron or a stepper: as large as a row's name, and regular.
-  static let rowValue = Platform.pick(mac: Font.system(size: 13), mobile: Font.callout)
+  /// Where a row stands, at its end before a chevron or a stepper: as large as a row's name, and regular. Only iOS
+  /// draws it, on a sheet's pages, where a name is in running text.
+  static let rowValue = Platform.pick(mac: Font.system(size: 13), mobile: Font.body)
   /// The chevron at the end of a row that opens a page.
   static let chevron = Platform.pick(
     mac: Font.system(size: 11, weight: .semibold),

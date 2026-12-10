@@ -12,25 +12,25 @@ struct MobileKeyboardPage<Recorder: View>: View {
 
   var body: some View {
     SheetPage(title: title) {
-      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .page, tiles: false) {
+      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, tiles: false) {
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
         if let haptics = state.haptics {
           SwitchRow(row: haptics) { send(.haptics($0)) }
         }
       }
-      FormGroup(title: state.keyRepeat, footnote: state.repeatFootnote, look: .page, tiles: false) {
+      FormGroup(title: state.keyRepeat, footnote: state.repeatFootnote, look: .sheet, tiles: false) {
         StepperRow(row: state.repeatDelay) { send(.repeatDelay($0)) }
         StepperRow(row: state.repeatRate) { send(.repeatRate($0)) }
       }
       VStack(alignment: .leading, spacing: SettingsLayout.partGap) {
         VStack(alignment: .leading, spacing: Spacing.s) {
-          FormTitle(title: state.hardwareKeyboard, look: .page)
-            .padding(.leading, FormLook.page.titleInset)
+          FormTitle(title: state.hardwareKeyboard, look: .sheet)
+            .padding(.leading, FormLook.sheet.titleInset)
           ShortcutCard(state: state.shortcut, send: { send(.settings($0)) }) {
             recorder
           }
         }
-        FormGroup(footnote: state.hardwareFootnote, look: .page) {
+        FormGroup(footnote: state.hardwareFootnote, look: .sheet) {
           SwitchRow(row: state.remaps) { send(.remaps($0)) }
           SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
         }

@@ -9,11 +9,11 @@ struct MobileTouchPage: View {
 
   var body: some View {
     SheetPage(title: title) {
-      FormGroup(title: state.pointingTitle, footnote: state.pointingFootnote, look: .page) {
+      FormGroup(title: state.pointingTitle, footnote: state.pointingFootnote, look: .sheet) {
         ChoiceTiles(state: state.pointing) { send(.pointing($0)) }
           .padding(MobileLayout.choiceInset)
       }
-      FormGroup(look: .page) {
+      FormGroup(look: .sheet) {
         PageLink(page: MobileSettingsPage.gestures, title: state.gestures)
       }
     }

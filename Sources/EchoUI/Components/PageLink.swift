@@ -8,7 +8,7 @@ struct PageLink<Page: Hashable>: View {
   /// The page it opens.
   let page: Page
   var symbol: String?
-  /// The tile's colour, for a square tile of its own; nil for the group's look.
+  /// The tile's colour, for an icon of its own; nil for the group's look.
   var tint: Color?
   let title: String
   var detail: String?
@@ -50,7 +50,7 @@ struct PageLink<Page: Hashable>: View {
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
         NavigationStack {
-          FormGroup(look: .page) {
+          FormGroup(look: .sheet, icons: true) {
             ForEach(Array(PreviewStates.mobileSettings.sections.joined())) { row in
               PageLink(
                 page: row.section,

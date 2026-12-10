@@ -9,7 +9,7 @@ struct MobileGeneralPage: View {
 
   var body: some View {
     SheetPage(title: title) {
-      FormGroup(title: state.thisDevice, footnote: state.footnote, look: .page) {
+      FormGroup(title: state.thisDevice, footnote: state.footnote, look: .sheet) {
         FormRow(title: state.name.label) {
           TextField(
             state.name.label,

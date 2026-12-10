@@ -64,7 +64,7 @@ struct ChoiceTiles: View {
   #Preview("Pointing, light and dark") {
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .page) {
+        FormGroup(look: .sheet) {
           ChoiceTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
             .padding(Spacing.l)
         }

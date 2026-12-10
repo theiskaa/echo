@@ -11,10 +11,10 @@ struct MobileMacsPage: View {
 
   var body: some View {
     SheetPage(title: title) {
-      MacList(list: state.list, look: .page) { mac in
+      MacList(list: state.list, look: .sheet) { mac in
         PageLink(page: MobileSettingsPage.mac(mac.id), symbol: mac.symbol, title: mac.name, detail: mac.detail)
       }
-      FormGroup(look: .page) {
+      FormGroup(look: .sheet) {
         ActionRow(symbol: "plus", title: state.add) { send(.addMac) }
       }
     }

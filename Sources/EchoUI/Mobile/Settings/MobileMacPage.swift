@@ -13,7 +13,7 @@ struct MobileMacPage: View {
 
   var body: some View {
     SheetPage(title: mac.name) {
-      FormGroup(look: .page) {
+      FormGroup(look: .sheet) {
         FormRow(symbol: mac.symbol, title: mac.name) {
           Button(state.edit) { send(.editMac(mac.id)) }
             .buttonStyle(.capsule(.quiet, .small))
@@ -30,11 +30,11 @@ struct MobileMacPage: View {
         }
       }
       if let pointing = state.pointing[mac.id] {
-        FormGroup(footnote: state.pointingFootnote, look: .page, tiles: false) {
+        FormGroup(footnote: state.pointingFootnote, look: .sheet, tiles: false) {
           MenuRow(row: pointing) { send(.macPointing(mac.id, $0)) }
         }
       }
-      FormGroup(look: .page) {
+      FormGroup(look: .sheet) {
         ActionRow(title: state.forgetMac, isDestructive: true) { forgetting = mac }
       }
     }

@@ -26,10 +26,10 @@ struct ActionRow: View {
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
         VStack(spacing: Spacing.l) {
-          FormGroup(look: .page) {
+          FormGroup(look: .sheet) {
             ActionRow(symbol: "plus", title: macs.add) {}
           }
-          FormGroup(look: .page) {
+          FormGroup(look: .sheet) {
             ActionRow(title: macs.forgetMac, isDestructive: true) {}
           }
         }

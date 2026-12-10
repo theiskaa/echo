@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
-/// Its name is words, or a view that takes the row's room, such as a field to type in. Its tile is the look's, or, in
-/// a colour of its own, a square with the symbol filled in white, as on Settings' first page on iOS. Where text grows,
-/// the tile grows with it, less than the words; at an accessibility size the control goes under the name where the two
-/// don't fit side by side, so neither breaks inside a word.
+/// Its name is words, in the look's type, or a view that takes the row's room, such as a field to type in. Its tile is
+/// the look's, or, in a colour of its own, an icon with the symbol filled in white, as on Settings' first page on iOS.
+/// Where text grows, the tile grows with it, less than the words; at an accessibility size the control goes under the
+/// name where the two don't fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
   let symbol: String?
-  /// The tile's colour, for a square tile of its own; nil for the look's tile.
+  /// The tile's colour, for an icon of its own; nil for the look's tile.
   let tint: Color?
   let detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
@@ -66,18 +66,17 @@ struct FormRow<Name: View, Trailing: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  // The look's tile, or a square in the row's own colour with the symbol filled in white.
+  // The look's tile, or an icon in the row's own colour with the symbol in white.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if let tint {
       Tile(
         symbol: symbol,
-        side: look.tile * tileScale,
-        iconSize: ControlLayout.formTileIcon * tileScale,
-        shape: .square,
+        side: MobileLayout.icon * tileScale,
+        iconSize: MobileLayout.iconSymbol * tileScale,
+        shape: .icon,
         background: tint,
         foreground: Palette.onAccent
       )
-      .symbolVariant(.fill)
     } else {
       Tile(
         symbol: symbol,
@@ -91,6 +90,7 @@ struct FormRow<Name: View, Trailing: View>: View {
   private var words: some View {
     VStack(alignment: .leading, spacing: look.detailGap) {
       name
+        .font(look.name)
       if let detail {
         StateLine(detail: detail, dot: dot)
           .font(look.detail)
@@ -161,7 +161,6 @@ extension FormRow where Name == Text {
   ) {
     self.init(symbol: symbol, tint: tint, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint) {
       Text(title)
-        .font(Typography.name)
     } trailing: {
       trailing()
     }

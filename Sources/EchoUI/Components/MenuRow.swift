@@ -48,7 +48,7 @@ struct MenuRow: View {
   #Preview("Show Keys, light and dark") {
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .page) {
+        FormGroup(look: .sheet) {
           MenuRow(row: PreviewStates.mobileSettings.keyboard.showKeys) { _ in }
         }
         .padding(SettingsLayout.columnInset)

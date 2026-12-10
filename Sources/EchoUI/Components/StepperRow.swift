@@ -42,7 +42,7 @@ struct StepperRow: View {
     let keyboard = PreviewStates.mobileSettings.keyboard
     HStack(alignment: .top, spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .page) {
+        FormGroup(look: .sheet) {
           StepperRow(row: keyboard.repeatDelay) { _ in }
           StepperRow(row: keyboard.repeatRate) { _ in }
         }

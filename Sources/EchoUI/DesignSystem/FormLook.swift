@@ -3,7 +3,8 @@ import SwiftUI
 /// How a group of rows is drawn: on a window's ground with square tiles, as Setup's, or on a card with round tiles and
 /// quiet buttons, as Settings', in the main window's style.
 /// A third stands on a page's ground, where the group is itself the card and a row is a finger's height, as on iOS's
-/// pages.
+/// pages. A fourth is a page's on a sheet that opens pages, as Settings' on iOS: its rows stand as close as a list's
+/// on iOS, and their names are in running text.
 enum FormLook {
   /// On the window's ground.
   case window
@@ -11,6 +12,8 @@ enum FormLook {
   case card
   /// On a page's ground.
   case page
+  /// On the ground of a sheet's page.
+  case sheet
 
   /// Between a row's tile, its words and its control.
   static let rowGap = Spacing.m
@@ -23,7 +26,7 @@ enum FormLook {
     switch self {
     case .window: Palette.group
     case .card: Palette.groupOnCard
-    case .page: Palette.card
+    case .page, .sheet: Palette.card
     }
   }
 
@@ -31,7 +34,7 @@ enum FormLook {
   var tileShape: Tile.Shape {
     switch self {
     case .window: .square
-    case .card, .page: .circle
+    case .card, .page, .sheet: .circle
     }
   }
 
@@ -40,7 +43,7 @@ enum FormLook {
     switch self {
     case .window: ControlLayout.tile
     case .card: 30
-    case .page: ControlLayout.tile
+    case .page, .sheet: ControlLayout.tile
     }
   }
 
@@ -50,6 +53,7 @@ enum FormLook {
     case .window: EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: Spacing.l)
     case .card: EdgeInsets(top: 11, leading: Spacing.m, bottom: 11, trailing: 14)
     case .page: EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: 14)
+    case .sheet: EdgeInsets(top: 10, leading: Spacing.l, bottom: 10, trailing: Spacing.l)
     }
   }
 
@@ -59,6 +63,15 @@ enum FormLook {
     case .window: ControlLayout.rowHeight
     case .card: 52
     case .page: 64
+    case .sheet: 52
+    }
+  }
+
+  /// A row's name in words: a name's type, or running text on a sheet's page, as a list's row on iOS has it.
+  var name: Font {
+    switch self {
+    case .window, .card, .page: Typography.name
+    case .sheet: Typography.body
     }
   }
 
@@ -67,7 +80,7 @@ enum FormLook {
     switch self {
     case .window: Typography.caption
     case .card: Typography.cardDetail
-    case .page: Typography.caption
+    case .page, .sheet: Typography.caption
     }
   }
 
@@ -75,7 +88,7 @@ enum FormLook {
   var detailGap: CGFloat {
     switch self {
     case .window: Typography.lineGap
-    case .card, .page: Spacing.xxs
+    case .card, .page, .sheet: Spacing.xxs
     }
   }
 
@@ -83,7 +96,7 @@ enum FormLook {
   var title: Font {
     switch self {
     case .window: Typography.headline
-    case .card, .page: Typography.section
+    case .card, .page, .sheet: Typography.section
     }
   }
 
@@ -91,7 +104,7 @@ enum FormLook {
   var titleStyle: HierarchicalShapeStyle {
     switch self {
     case .window: .primary
-    case .card, .page: .secondary
+    case .card, .page, .sheet: .secondary
     }
   }
 
@@ -117,7 +130,7 @@ enum FormLook {
   var clipsRows: Bool {
     switch self {
     case .window, .card: false
-    case .page: true
+    case .page, .sheet: true
     }
   }
 
@@ -126,7 +139,7 @@ enum FormLook {
   var titleInset: CGFloat {
     switch self {
     case .window, .card: Spacing.xs
-    case .page: rowInset.leading
+    case .page, .sheet: rowInset.leading
     }
   }
 
@@ -135,7 +148,7 @@ enum FormLook {
   var noteInset: CGFloat {
     switch self {
     case .window, .card: 0
-    case .page: Spacing.l
+    case .page, .sheet: Spacing.l
     }
   }
 
@@ -150,7 +163,7 @@ enum FormLook {
   var button: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .plain
-    case .card, .page: .quiet
+    case .card, .page, .sheet: .quiet
     }
   }
 
@@ -159,7 +172,7 @@ enum FormLook {
   var allow: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .plain
-    case .card, .page: .quietDefault
+    case .card, .page, .sheet: .quietDefault
     }
   }
 
@@ -168,7 +181,7 @@ enum FormLook {
   var reopen: CapsuleButtonStyle.Kind {
     switch self {
     case .window: .primary
-    case .card, .page: .quiet
+    case .card, .page, .sheet: .quiet
     }
   }
 }
