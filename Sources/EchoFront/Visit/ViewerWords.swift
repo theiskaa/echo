@@ -452,6 +452,11 @@ package enum ViewerWords {
     String(localized: "Display \(number)", comment: "Viewer: a display with no name, by its place in the list")
   }
 
+  package static let takesControl = String(
+    localized: "takes control",
+    comment: "Main window: the hint as a visit's picture arrives, after the control shortcut, ⌘ Esc unless changed"
+  )
+
   static func controlNote(_ name: String) -> String {
     String(localized: "Your keys and clicks go to \(name)", comment: "Viewer: control note, before the key")
   }

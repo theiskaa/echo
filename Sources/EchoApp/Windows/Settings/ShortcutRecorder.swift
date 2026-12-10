@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoWire
 import Observation
 
@@ -7,22 +8,10 @@ import Observation
 /// click, stops it.
 @Observable
 final class ShortcutRecorder {
-  /// What a key typed while recording does.
-  nonisolated enum Outcome: Equatable, Sendable {
-    /// Esc alone: recording stops, the shortcut as it was.
-    case stop
-    /// A key that types nothing, as a dead key's first press: there is nothing a menu could show, so it waits on.
-    case typesNothing
-    /// A shortcut that can't take control, and why; it waits on.
-    case refused(ControlShortcut, ControlShortcut.Refusal)
-    /// A shortcut that can: kept, and recording stops.
-    case kept(ControlShortcut)
-  }
-
   /// Whether it waits for a shortcut.
   private(set) var isRecording = false
   /// What the last key typed while it waits did, when it waits on.
-  private(set) var last: Outcome?
+  private(set) var last: ShortcutTyped?
   @ObservationIgnored private let preferences: Preferences
   @ObservationIgnored private let macOSKeeps: () -> Set<KeyChord>
   @ObservationIgnored private var monitor: Any?
@@ -39,33 +28,6 @@ final class ShortcutRecorder {
 
   isolated deinit {
     stop()
-  }
-
-  /// What a key typed while recording does.
-  ///
-  /// - Parameters:
-  ///   - keyCode: The key's code.
-  ///   - character: The key's character with no modifier applied, if it types one.
-  ///   - modifiers: The modifiers held.
-  ///   - macOSKeeps: The shortcuts macOS has on now.
-  /// - Returns: The outcome.
-  nonisolated static func outcome(
-    keyCode: UInt16,
-    character: String?,
-    modifiers: Modifiers,
-    macOSKeeps: Set<KeyChord>
-  ) -> Outcome {
-    if keyCode == KeyCode.escape, modifiers.isDisjoint(with: KeyChord.chordModifiers) {
-      return .stop
-    }
-    guard let character, !character.isEmpty else {
-      return .typesNothing
-    }
-    let shortcut = ControlShortcut(keyCode: keyCode, character: character, modifiers: modifiers)
-    if let refusal = shortcut.refusal(macOSKeeps: macOSKeeps) {
-      return .refused(shortcut, refusal)
-    }
-    return .kept(shortcut)
   }
 
   /// Starts waiting for a shortcut, or stops if it waits.
@@ -100,11 +62,12 @@ final class ShortcutRecorder {
   }
 
   private func take(_ event: NSEvent, macOSKeeps: Set<KeyChord>) {
-    let outcome = Self.outcome(
+    let outcome = ShortcutTyped.of(
       keyCode: event.keyCode,
       character: event.characters(byApplyingModifiers: []),
       modifiers: Modifiers(event.modifierFlags),
-      macOSKeeps: macOSKeeps
+      systemKeeps: macOSKeeps,
+      fallback: ControlShortcut.macOSFallback
     )
     switch outcome {
     case .stop:

@@ -68,7 +68,7 @@ struct SettingsPresenterTests {
     macOS: OperatingSystemVersion? = nil,
     shortcut: ControlShortcut = .standard,
     recording: Bool = false,
-    typed: ShortcutRecorder.Outcome? = nil
+    typed: ShortcutTyped? = nil
   ) -> KeyboardPageState {
     var preferences = preferences
     preferences.controlShortcut = shortcut
@@ -220,18 +220,18 @@ struct SettingsPresenterTests {
     #expect(keyboard().shortcut.keys == ["⌘", "Esc"])
     #expect(keyboard().shortcut.spoken == "⌘Esc")
     #expect(keyboard().shortcut.reset == nil)
-    #expect(keyboard().shortcut.change == SettingsWords.changeShortcut)
+    #expect(keyboard().shortcut.change == ShortcutWords.changeShortcut)
     #expect(keyboard(shortcut: chosen).shortcut.keys == ["⌃", "⌥", "C"])
-    #expect(keyboard(shortcut: chosen).shortcut.reset == SettingsWords.useShortcut("⌘Esc"))
+    #expect(keyboard(shortcut: chosen).shortcut.reset == ShortcutWords.useShortcut("⌘Esc"))
     let waiting = keyboard(shortcut: chosen, recording: true).shortcut
-    #expect(waiting.keys == [SettingsWords.typeShortcut])
-    #expect(waiting.detail == SettingsWords.typeShortcutDetail)
-    #expect(waiting.change == SettingsWords.cancel)
+    #expect(waiting.keys == [ShortcutWords.typeShortcut])
+    #expect(waiting.detail == ShortcutWords.typeShortcutDetail)
+    #expect(waiting.change == ShortcutWords.cancel)
     #expect(waiting.reset == nil)
     let tab = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
-    let refused = keyboard(recording: true, typed: .refused(tab, .macOSKeeps)).shortcut
-    #expect(refused.detail == SettingsWords.shortcutRefused(.macOSKeeps, keys: "⌘⇥"))
-    #expect(keyboard(recording: true, typed: .typesNothing).shortcut.detail == SettingsWords.typesNothing)
+    let refused = keyboard(recording: true, typed: .refused(tab, .systemKeeps)).shortcut
+    #expect(refused.detail == ShortcutWords.refused(.systemKeeps, keys: "⌘⇥", here: .mac))
+    #expect(keyboard(recording: true, typed: .typesNothing).shortcut.detail == ShortcutWords.typesNothing)
   }
 
   @Test("Macs that may open this one and Macs this one opens are listed apart, each with its own Forget")

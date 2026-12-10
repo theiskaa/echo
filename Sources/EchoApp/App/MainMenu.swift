@@ -88,11 +88,11 @@ enum MainMenu {
     menu.addItem(
       submenu(MenuBarWords.view) { view in
         let controlItem = MenuAction.item(
-          MainMenuWords.takeControl,
+          MenuBarWords.takeControl,
           chord: nil,
           look: {
             let now = viewer()
-            let title = now?.controlling == true ? MainMenuWords.giveBack : MainMenuWords.takeControl
+            let title = now?.controlling == true ? MenuBarWords.giveBack : MenuBarWords.takeControl
             return MenuAction.Look(enabled: now?.canControl == true, title: title)
           },
           action: control

@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import EchoFront
 import EchoWire
 import Testing
 

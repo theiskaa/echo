@@ -27,10 +27,6 @@ enum MainWords {
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")
   static let hideSidebar = String(localized: "Hide Sidebar", comment: "Main window and View menu: hides the sidebar")
-  static let takesControl = String(
-    localized: "takes control",
-    comment: "Main window: the hint as a visit's picture arrives, after the control shortcut, ⌘ Esc unless changed"
-  )
   static let stay = String(localized: "Stay", comment: "Main window: keeps the Mac open, from the switch prompt")
   static let switchMacs = String(
     localized: "Switch",

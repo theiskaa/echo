@@ -1,3 +1,4 @@
+import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
@@ -364,7 +365,7 @@ struct MainPresenterTests {
     controlled.control = .allowed
     let visit = shown(.connected(controlled), onStage: true)
     let hint = state(macs: [listed("isswork")], visiting: "isswork", visit: visit).hint
-    #expect(hint?.words == MainWords.takesControl)
+    #expect(hint?.words == ViewerWords.takesControl)
     #expect(hint?.keys == visit.chrome.controlNote.keys)
     let connecting = shown(.connecting, onStage: false)
     #expect(state(macs: [listed("isswork")], visiting: "isswork", visit: connecting).hint == nil)

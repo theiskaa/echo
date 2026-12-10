@@ -165,7 +165,7 @@ enum MainPresenter {
     }
     return ControlHintState(
       keys: visit.chrome.controlNote.keys,
-      words: MainWords.takesControl,
+      words: ViewerWords.takesControl,
       visit: visit.serial,
       plays: plays
     )

@@ -1,10 +1,9 @@
-import EchoFront
 import EchoUI
 import EchoViewer
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct InputRouteTests {
@@ -128,5 +127,14 @@ struct InputRouteTests {
     let early = WindowFocus(isKey: true, isOnActiveSpace: false, isAway: false)
     #expect(!InputRoute.isControlling(early, chrome(.connected(picture()), mode: .controlling), covered: false))
     #expect(InputRoute.isControlling(focused, chrome(.connected(picture()), mode: .controlling), covered: false))
+  }
+
+  @Test("where windows have no Spaces, losing key lets go though the Space never changes, and coming back takes over")
+  func keyWithoutSpaces() {
+    let controlling = chrome(.connected(picture()), mode: .controlling)
+    #expect(InputRoute.isControlling(WindowFocus(isKey: true), controlling, covered: false))
+    #expect(!InputRoute.isControlling(WindowFocus(isKey: false), controlling, covered: false))
+    #expect(InputRoute.caught(WindowFocus(isKey: false), controlling, systemShortcuts: false, covered: false) == .nothing)
+    #expect(InputRoute.isControlling(WindowFocus(isKey: true), controlling, covered: false))
   }
 }

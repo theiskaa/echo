@@ -6,14 +6,6 @@ enum MainMenuWords {
   static let copy = String(localized: "Copy", comment: "Main menu: Edit")
   static let paste = String(localized: "Paste", comment: "Main menu: Edit")
   static let selectAll = String(localized: "Select All", comment: "Main menu: Edit")
-  static let takeControl = String(
-    localized: "Take Control",
-    comment: "Main menu: View, the control shortcut while watching"
-  )
-  static let giveBack = String(
-    localized: "Give Back Control",
-    comment: "Main menu: View, the control shortcut while controlling"
-  )
   static let about = String(localized: "About Echo", comment: "Main menu: Echo")
   static let hide = String(localized: "Hide Echo", comment: "Main menu: Echo")
   static let hideOthers = String(localized: "Hide Others", comment: "Main menu: Echo")

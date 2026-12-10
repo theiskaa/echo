@@ -1,12 +1,13 @@
+import EchoFront
 import EchoWire
 import Testing
 
 @testable import EchoMobile
 
 struct RemapsTests {
-  private let tab: UInt16 = 48
-  private let space: UInt16 = 49
-  private let q: UInt16 = 12
+  private let tab = KeyCode.tab
+  private let space = KeyCode.space
+  private let q = KeyCode.q
   private let a: UInt16 = 0
   private let right: UInt16 = 124
   private let leftOption = ModifierKeys.leftOption

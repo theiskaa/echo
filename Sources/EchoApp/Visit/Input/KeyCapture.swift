@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import EchoFront
 import EchoLink
 import EchoWire
 

@@ -1,5 +1,6 @@
 import ApplicationServices
 import CoreGraphics
+import EchoFront
 import EchoLink
 import EchoWire
 import Testing

@@ -1,0 +1,44 @@
+/// Key codes Echo itself acts on, as AppKit's events, the event tap and macOS's own shortcuts give them, and as the
+/// iPad sends its keys: where a key is on the keyboard, whatever it types.
+package enum KeyCode {
+  /// Escape: alone, answers or puts away what is over the card, and stops recording a shortcut; with ⌘, the control
+  /// shortcut Echo starts with.
+  package static let escape: UInt16 = 53
+  package static let tab: UInt16 = 48
+  /// ↑ and ↓: in Settings, the section before or after.
+  package static let up: UInt16 = 126
+  package static let down: UInt16 = 125
+  package static let space: UInt16 = 49
+  /// The key left of 1, ` on an ANSI keyboard.
+  package static let grave: UInt16 = 50
+  /// ., which iPadOS turns into Escape with ⌘.
+  package static let period: UInt16 = 47
+  package static let b: UInt16 = 11
+  package static let c: UInt16 = 8
+  package static let d: UInt16 = 2
+  package static let f: UInt16 = 3
+  package static let h: UInt16 = 4
+  package static let q: UInt16 = 12
+  package static let slash: UInt16 = 44
+  /// 3, 4 and 5 on the number row, macOS's screenshot keys.
+  package static let screenshots: [UInt16] = [20, 21, 23]
+  package static let arrows: Set<UInt16> = [123, 124, 125, 126]
+  package static let f1: UInt16 = 122
+  package static let f5: UInt16 = 96
+  /// F1 to F8, then the rest to F20.
+  package static let functionKeys: [UInt16] = [122, 120, 99, 118, 96, 97, 98, 100]
+  package static let laterFunctionKeys: Set<UInt16> = [101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
+  /// Help, Home, Page Up, Forward Delete, End and Page Down.
+  package static let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121]
+  /// The number pad's keys, which type what the number row and others type.
+  package static let keypad: Set<UInt16> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
+
+  /// Whether a key's events carry Fn whether or not Fn is held: the function keys, the arrows and the keys above them.
+  ///
+  /// - Parameter code: The key's code.
+  /// - Returns: Whether it does.
+  package static func carriesFunction(_ code: UInt16) -> Bool {
+    arrows.contains(code) || functionKeys.contains(code) || laterFunctionKeys.contains(code)
+      || navigation.contains(code)
+  }
+}

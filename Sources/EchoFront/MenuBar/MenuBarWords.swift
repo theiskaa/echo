@@ -12,6 +12,14 @@ package enum MenuBarWords {
     comment: "Main menu: View, shows the stats over the picture"
   )
   package static let hideStats = String(localized: "Hide Stats", comment: "Main menu: View, hides the stats")
+  package static let takeControl = String(
+    localized: "Take Control",
+    comment: "Main menu: View, the control shortcut while watching"
+  )
+  package static let giveBack = String(
+    localized: "Give Back Control",
+    comment: "Main menu: View, the control shortcut while controlling"
+  )
   package static let fit = String(localized: "Fit", comment: "Main menu: View, ⌘0")
   package static let actualSize = String(localized: "Actual Size", comment: "Main menu: View, ⌘1")
 }

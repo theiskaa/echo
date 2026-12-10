@@ -1,11 +1,17 @@
 import EchoWire
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
-struct ShortcutRecorderTests {
-  private func outcome(_ code: UInt16, _ character: String?, _ modifiers: Modifiers) -> ShortcutRecorder.Outcome {
-    ShortcutRecorder.outcome(keyCode: code, character: character, modifiers: modifiers, macOSKeeps: [])
+struct ShortcutTypedTests {
+  private func outcome(_ code: UInt16, _ character: String?, _ modifiers: Modifiers) -> ShortcutTyped {
+    ShortcutTyped.of(
+      keyCode: code,
+      character: character,
+      modifiers: modifiers,
+      systemKeeps: [],
+      fallback: ControlShortcut.macOSFallback
+    )
   }
 
   @Test("Esc alone stops; a key that types nothing is noted; a refused shortcut says why; one that can is kept")
@@ -15,7 +21,7 @@ struct ShortcutRecorderTests {
     #expect(outcome(KeyCode.c, "", [.control, .option]) == .typesNothing)
     #expect(outcome(KeyCode.c, nil, [.control, .option]) == .typesNothing)
     let tab = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
-    #expect(outcome(KeyCode.tab, "\t", .command) == .refused(tab, .macOSKeeps))
+    #expect(outcome(KeyCode.tab, "\t", .command) == .refused(tab, .systemKeeps))
     let chosen = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     #expect(outcome(KeyCode.c, "c", [.control, .option]) == .kept(chosen))
   }

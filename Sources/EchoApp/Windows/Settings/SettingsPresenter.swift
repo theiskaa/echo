@@ -38,7 +38,7 @@ enum SettingsPresenter {
     looks: MacLooks = MacLooks(),
     preferences: PreferenceValues,
     recording: Bool = false,
-    typed: ShortcutRecorder.Outcome? = nil,
+    typed: ShortcutTyped? = nil,
     permissions: [Permission: Bool],
     openAtLogin: Bool,
     openAtLoginFailed: Bool = false,
@@ -229,22 +229,18 @@ enum SettingsPresenter {
   static func keyboardPage(
     _ preferences: PreferenceValues,
     recording: Bool,
-    typed: ShortcutRecorder.Outcome?,
+    typed: ShortcutTyped?,
     accessibility: Bool,
     macOS: OperatingSystemVersion
   ) -> KeyboardPageState {
-    let shortcut = preferences.controlShortcut
-    let standard = ControlShortcut.standard
     let permission = Permission.accessibility.title(on: macOS)
     return KeyboardPageState(
-      shortcut: ShortcutCardState(
-        keys: recording ? [SettingsWords.typeShortcut] : shortcut.keys,
-        spoken: recording ? SettingsWords.typeShortcut : shortcut.shown,
-        isRecording: recording,
-        title: SettingsWords.takeControl,
-        detail: recording ? recordingDetail(typed) : nil,
-        change: recording ? SettingsWords.cancel : SettingsWords.changeShortcut,
-        reset: shortcut == standard || recording ? nil : SettingsWords.useShortcut(standard.shown)
+      shortcut: ShortcutCardPresenter.card(
+        preferences.controlShortcut,
+        standard: .standard,
+        recording: recording,
+        typed: typed,
+        here: .mac
       ),
       title: SettingsWords.whileControlling,
       systemShortcuts: SwitchRowState(
@@ -255,17 +251,5 @@ enum SettingsPresenter {
       ),
       footnote: accessibility ? SettingsWords.shortcutsOn(permission) : SettingsWords.shortcutsOff(permission)
     )
-  }
-
-  // Under the keys while it records: why the last key typed did nothing, else what to type.
-  private static func recordingDetail(_ typed: ShortcutRecorder.Outcome?) -> String {
-    switch typed {
-    case .refused(let shortcut, let refusal):
-      SettingsWords.shortcutRefused(refusal, keys: shortcut.shown)
-    case .typesNothing:
-      SettingsWords.typesNothing
-    case .stop, .kept, nil:
-      SettingsWords.typeShortcutDetail
-    }
   }
 }

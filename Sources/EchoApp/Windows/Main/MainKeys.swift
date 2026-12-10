@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// Keys the main window answers itself, before its content sees them.

@@ -1,3 +1,4 @@
+import EchoFront
 import EchoWire
 
 /// ⌥Tab and ⌥Space, which reach Echo, go to the Mac as ⌘Tab and ⌘Space, which iPadOS keeps for its own app switcher and
@@ -5,9 +6,7 @@ import EchoWire
 /// Tabs step through its switcher, ⇧Tab steps back, Q quits the app picked, and letting go of ⌥ picks it. A key other
 /// than Tab or Space pressed with ⌥ before a remap goes as it is.
 nonisolated struct Remaps: Equatable {
-  private static let tab: UInt16 = 48
-  private static let space: UInt16 = 49
-  private static let starters: Set<UInt16> = [tab, space]
+  private static let starters: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   private static let optionKeys: Set<UInt16> = [ModifierKeys.leftOption, ModifierKeys.rightOption]
 
   /// Whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space. On by default; off, a person can type ⌥Space's non-breaking space

@@ -2,9 +2,9 @@ import EchoUI
 
 /// When the person's input goes to the other Mac: only during a visit, while controlling, with the window key, a live
 /// picture, and nothing over it.
-enum InputRoute {
+package enum InputRoute {
   /// Which keys the tap catches.
-  enum Caught: Equatable {
+  package enum Caught: Equatable {
     /// None: the window isn't in front, or shows no Mac that can be controlled.
     case nothing
     /// The control shortcut alone, so no other app's shortcut takes it first.
@@ -22,7 +22,7 @@ enum InputRoute {
   ///   - chrome: What the window shows of the visit; nil while there is none.
   ///   - covered: Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
   /// - Returns: Whether keys, clicks and the clipboard go to the other Mac.
-  static func isControlling(_ focus: WindowFocus, _ chrome: ViewerChromeState?, covered: Bool) -> Bool {
+  package static func isControlling(_ focus: WindowFocus, _ chrome: ViewerChromeState?, covered: Bool) -> Bool {
     guard let chrome else {
       return false
     }
@@ -41,7 +41,7 @@ enum InputRoute {
   ///   - systemShortcuts: Whether system shortcuts go to the other Mac.
   ///   - covered: Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
   /// - Returns: What the tap catches.
-  static func caught(_ focus: WindowFocus, _ chrome: ViewerChromeState?, systemShortcuts: Bool, covered: Bool) -> Caught
+  package static func caught(_ focus: WindowFocus, _ chrome: ViewerChromeState?, systemShortcuts: Bool, covered: Bool) -> Caught
   {
     guard let chrome else {
       return .nothing

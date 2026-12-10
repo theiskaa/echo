@@ -133,7 +133,8 @@ final class Preferences {
     controlShortcut =
       defaults.data(forKey: Key.controlShortcut)
       .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
-      .flatMap { $0.refusal(macOSKeeps: macOSKeeps) == nil ? $0 : nil } ?? .standard
+      .flatMap { $0.refusal(systemKeeps: macOSKeeps, fallback: ControlShortcut.macOSFallback) == nil ? $0 : nil }
+      ?? .standard
     setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)

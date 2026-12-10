@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 
 /// The screen's edges in full screen, decided in this one place. While the person controls the other Mac
 /// (``InputRoute/isControlling(_:_:covered:)``), this Mac's menu bar, and the title bar with it, stays away, so the top

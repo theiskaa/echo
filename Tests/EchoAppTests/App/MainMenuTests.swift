@@ -22,7 +22,7 @@ struct MainMenuTests {
       showWindow: {}
     )
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
-    let keyed = items.filter { !$0.keyEquivalent.isEmpty && $0.title != MainMenuWords.takeControl }
+    let keyed = items.filter { !$0.keyEquivalent.isEmpty && $0.title != MenuBarWords.takeControl }
     let chords = keyed.compactMap { item in
       item.keyEquivalent.first.map { MenuChord($0, Modifiers(item.keyEquivalentModifierMask)) }
     }
