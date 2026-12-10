@@ -1,8 +1,14 @@
 import EchoUI
 import Foundation
 
-/// The words of the editor of a Mac's name and icon.
+/// The words of the editor of a Mac's name and icon, and the button that opens it in Settings.
 package enum MacEditorWords {
+  /// The button that opens the editor: on this Mac's panel in the Mac's Settings, and on a Mac's page in Settings on
+  /// iOS.
+  package static let edit = String(
+    localized: "Edit…",
+    comment: "Settings, beside a Mac's name: opens the name and icon editor"
+  )
   /// What VoiceOver calls the name's field.
   package static let name = String(
     localized: "Name",

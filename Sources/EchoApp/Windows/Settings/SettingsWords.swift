@@ -185,8 +185,4 @@ enum SettingsWords {
     localized: "Your screen goes straight from Mac to Mac.\nEcho has no account and no servers.",
     comment: "About"
   )
-
-  static func version(_ version: String, _ build: String) -> String {
-    String(localized: "Version \(version) (\(build))", comment: "About: the app's version")
-  }
 }

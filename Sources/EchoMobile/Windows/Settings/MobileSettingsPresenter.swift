@@ -97,7 +97,7 @@ enum MobileSettingsPresenter {
           footnote: forgetFailed
         ),
         add: MobileWords.addMac,
-        edit: MobileSettingsWords.edit,
+        edit: MacEditorWords.edit,
         editor: editor(editing, paired: macs, here: here),
         address: MobileSettingsWords.address,
         pointing: Dictionary(uniqueKeysWithValues: macs.map { ($0.id, pointingMenu(picked: picks[$0.id])) }),
@@ -110,7 +110,7 @@ enum MobileSettingsPresenter {
       gestures: GestureListPresenter.state,
       about: AboutPageState(
         name: MobileSettingsWords.appName,
-        version: MobileSettingsWords.version(version.number, version.build),
+        version: AboutWords.version(version.number, version.build),
         note: MobileSettingsWords.aboutNote,
         checksForUpdates: nil
       )

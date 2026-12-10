@@ -24,7 +24,7 @@ extension SettingsPresenter {
       symbol: looks.thisMac.shownIcon(own: name)
         .symbol,
       nameDetail: SettingsWords.nameDetail,
-      edit: NamingWords.edit,
+      edit: MacEditorWords.edit,
       editor: editing.map { MacEditorPresenter.state($0, target: .thisMac, here: .mac) },
       sharingTitle: SettingsWords.sharing,
       share: SwitchRowState(

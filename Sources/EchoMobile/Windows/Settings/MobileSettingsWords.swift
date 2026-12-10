@@ -22,10 +22,6 @@ enum MobileSettingsWords {
     localized: "None yet. A Mac you pair with is listed here.",
     comment: "Settings › Macs: in place of the Macs, before any is paired"
   )
-  static let edit = String(
-    localized: "Edit…",
-    comment: "Settings › Macs, a Mac's page: opens the editor of the Mac's name and icon"
-  )
   static let address = String(
     localized: "Address",
     comment: "Settings › Macs, a Mac's page: before the name or address the Mac is reached at"
@@ -215,10 +211,6 @@ enum MobileSettingsWords {
     )
     return Measurement(value: delay / .seconds(1), unit: UnitDuration.seconds)
       .formatted(style)
-  }
-
-  static func version(_ number: String, _ build: String) -> String {
-    String(localized: "Version \(number) (\(build))", comment: "Settings › About: the app's version and build")
   }
 
   static func forgetQuestion(_ name: String) -> String {

@@ -90,7 +90,7 @@ enum SettingsPresenter {
           .about(
             AboutPageState(
               name: MenuWords.title,
-              version: SettingsWords.version(version.number, version.build),
+              version: AboutWords.version(version.number, version.build),
               note: SettingsWords.aboutNote,
               checksForUpdates: updates
                 ? SwitchRowState(

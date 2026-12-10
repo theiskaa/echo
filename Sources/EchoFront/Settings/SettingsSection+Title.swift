@@ -7,7 +7,7 @@ extension SettingsSection {
   package var title: String {
     switch self {
     case .general: String(localized: "General", comment: "Settings section: this device's name")
-    case .sharing: String(localized: "Sharing", comment: "Settings section, and the group of its switches")
+    case .sharing: String(localized: "Sharing", comment: "Settings section")
     case .macs: String(localized: "Macs", comment: "Settings section")
     case .picture: String(localized: "Picture", comment: "Settings section")
     case .keyboard: String(localized: "Keyboard", comment: "Settings section")
