@@ -60,8 +60,7 @@ final class ViewerController {
             here: .mac,
             looks: preferences.looks,
             showsStats: preferences.showStats,
-            keys: preferences.controlShortcut.shown,
-            keysCapped: preferences.controlShortcut.capped
+            shortcut: preferences.controlShortcut
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },

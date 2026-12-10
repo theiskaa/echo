@@ -178,8 +178,9 @@ struct VisitTests {
     let id = try #require(visit.shown?.choiceID)
     front.facts.looks.keep(MacLook(name: "Office"), for: id)
     await eventually { visit.shown?.chrome.name == "Office" }
-    front.facts.keysCapped = "⌃ ⌥ C"
-    await eventually { visit.shown?.chrome.controlNote.keys == "⌃ ⌥ C" }
+    let chosen = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    front.facts.shortcut = chosen
+    await eventually { visit.shown?.chrome.controlNote.keys == chosen.capped }
   }
 
   @Test("They Don't Match cancels the dial before it answers no")

@@ -25,8 +25,8 @@ struct InputRouteTests {
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
-      keys: ControlShortcut.standard.shown,
-      keysCapped: ControlShortcut.standard.capped
+      keys: "⌘Esc",
+      keysCapped: "⌘ Esc"
     )
   }
 

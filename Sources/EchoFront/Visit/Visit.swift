@@ -879,8 +879,8 @@ package final class Visit {
       pairAgainFailed: state.pairAgainFailed,
       routed: state.routed,
       typed: visit?.typed == true && visit?.key == nil,
-      keys: facts.keys,
-      keysCapped: facts.keysCapped
+      keys: facts.shortcut.shown,
+      keysCapped: facts.shortcut.capped
     )
   }
 

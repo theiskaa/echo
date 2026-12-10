@@ -1,6 +1,7 @@
 import EchoWire
 import Testing
 
+@testable import EchoApp
 @testable import EchoFront
 
 struct ControlShortcutTests {
@@ -81,5 +82,10 @@ struct ControlShortcutTests {
     #expect(!chosen.matches(KeyCode.c, [.control, .option, .command]))
     #expect(!chosen.matches(KeyCode.c, .control))
     #expect(!chosen.matches(9, [.control, .option]))
+  }
+
+  @Test("⌃⌘`, the control shortcut iOS starts with, is one macOS keeps neither")
+  func iOSStandardFree() {
+    #expect(refusal(shortcut(KeyCode.grave, "`", [.control, .command])) == nil)
   }
 }

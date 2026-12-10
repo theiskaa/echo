@@ -52,8 +52,7 @@ final class RecordedFront {
     here: .mac,
     looks: MacLooks(),
     showsStats: false,
-    keys: "⌘Esc",
-    keysCapped: "⌘ Esc"
+    shortcut: ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command)
   )
 
   private let identity: Identity

@@ -87,8 +87,7 @@ final class StageController {
             here: kind.here,
             looks: preferences.looks,
             showsStats: false,
-            keys: preferences.controlShortcut.shown,
-            keysCapped: preferences.controlShortcut.capped
+            shortcut: preferences.controlShortcut
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },

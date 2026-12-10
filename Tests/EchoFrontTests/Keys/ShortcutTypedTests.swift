@@ -9,14 +9,15 @@ struct ShortcutTypedTests {
       keyCode: code,
       character: character,
       modifiers: modifiers,
-      kept: ControlShortcut.macOSFallback
+      kept: [KeyChord(keyCode: KeyCode.tab, modifiers: .command)]
     )
   }
 
   @Test("Esc alone stops; a key that types nothing is noted; a refused shortcut says why; one that can is kept")
   func outcomes() {
     #expect(outcome(KeyCode.escape, KeyCharacters.escape, []) == .stop)
-    #expect(outcome(KeyCode.escape, KeyCharacters.escape, .command) == .kept(.standard))
+    let escape = ControlShortcut(keyCode: KeyCode.escape, character: KeyCharacters.escape, modifiers: .command)
+    #expect(outcome(KeyCode.escape, KeyCharacters.escape, .command) == .kept(escape))
     #expect(outcome(KeyCode.c, "", [.control, .option]) == .typesNothing)
     #expect(outcome(KeyCode.c, nil, [.control, .option]) == .typesNothing)
     let tab = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)

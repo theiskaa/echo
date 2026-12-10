@@ -9,10 +9,8 @@ package struct VisitFacts {
   package var looks: MacLooks
   /// Whether a visit opens with the stats showing.
   package var showsStats: Bool
-  /// The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
-  package var keys: String
-  /// The same shortcut as a key cap writes it: "⌘ Esc".
-  package var keysCapped: String
+  /// The shortcut that takes control and gives it back.
+  package var shortcut: ControlShortcut
 
   /// Creates the facts.
   ///
@@ -21,14 +19,12 @@ package struct VisitFacts {
   ///   - here: The device this is.
   ///   - looks: The names and icons chosen.
   ///   - showsStats: Whether a visit opens with the stats showing.
-  ///   - keys: The control shortcut, as a menu writes it.
-  ///   - keysCapped: The control shortcut, as a key cap writes it.
-  package init(name: String, here: Here, looks: MacLooks, showsStats: Bool, keys: String, keysCapped: String) {
+  ///   - shortcut: The control shortcut.
+  package init(name: String, here: Here, looks: MacLooks, showsStats: Bool, shortcut: ControlShortcut) {
     self.name = name
     self.here = here
     self.looks = looks
     self.showsStats = showsStats
-    self.keys = keys
-    self.keysCapped = keysCapped
+    self.shortcut = shortcut
   }
 }

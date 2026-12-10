@@ -33,18 +33,10 @@ struct MobileShortcutTests {
     }
   }
 
-  @Test("iOS's default is ⌃⌘` and the Mac's stays ⌘Esc")
-  func defaults() {
+  @Test("iOS's default is ⌃⌘`, refused by neither iOS's list nor Echo's menu keys")
+  func standard() {
     #expect(ControlShortcut.mobileStandard.shown == "⌃⌘`")
-    #expect(ControlShortcut.standard.keyCode == KeyCode.escape)
-    #expect(ControlShortcut.standard.modifiers == .command)
-  }
-
-  @Test("⌃⌘` is refused by neither system's list nor Echo's menu keys")
-  func standardAccepted() {
-    let shortcut = ControlShortcut.mobileStandard
-    #expect(shortcut.mobileRefusal == nil)
-    #expect(shortcut.refusal(kept: ControlShortcut.macOSFallback) == nil)
+    #expect(ControlShortcut.mobileStandard.mobileRefusal == nil)
   }
 
   @Test("⌥Tab, ⇧⌥Tab and ⌥Space are Echo's own keys on iOS, whatever the remap switch says")
