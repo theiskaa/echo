@@ -110,6 +110,14 @@ enum MobileSettingsWords {
       """,
     comment: "Settings › Touch: under Pointing's choices"
   )
+  static let pointingDefault = String(
+    localized: "Default",
+    comment: "Settings › Macs, a Mac's page: Pointing's choice that follows the way chosen in Settings › Touch"
+  )
+  static let macPointingFootnote = String(
+    localized: "Default follows Settings › Touch.",
+    comment: "Settings › Macs, a Mac's page: under Pointing's menu"
+  )
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"

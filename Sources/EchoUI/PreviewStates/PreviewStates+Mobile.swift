@@ -562,6 +562,11 @@
         edit: "Edit…",
         editor: nil,
         address: "Address",
+        pointing: [
+          "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0),
+          "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2),
+        ],
+        pointingFootnote: "Default follows Settings › Touch.",
         forgetMac: "Forget This Mac",
         forget: "Forget"
       ),

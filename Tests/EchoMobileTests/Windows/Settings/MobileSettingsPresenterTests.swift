@@ -78,6 +78,15 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.pointing(2) == .trackpad)
   }
 
+  @Test("a Mac's page offers Default, Touch and Trackpad for that Mac alone, Default until the person picks a way")
+  func macPointing() {
+    let id = ListedMac.choiceID(key: studio.key)
+    let macs = settings(paired: [studio, desk], picks: [id: .trackpad]).macs
+    #expect(macs.pointing[id] == MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2))
+    #expect(macs.pointing[ListedMac.choiceID(key: desk.key)]?.chosen == 0)
+    #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
+  }
+
   @Test("Touch opens the gestures Help › Gestures lists")
   func gestures() {
     #expect(settings().touch.gestures == "Gestures")
@@ -281,6 +290,7 @@ struct MobileSettingsPresenterTests {
     looks: MacLooks = MacLooks(),
     editing: MacEdit? = nil,
     pointing: TouchMode? = nil,
+    picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
     locale: Locale = Locale(identifier: "en_US")
   ) -> MobileSettingsState {
@@ -292,6 +302,7 @@ struct MobileSettingsPresenterTests {
       forgetFailed: nil,
       keys: keys,
       pointing: pointing,
+      picks: picks,
       path: path,
       version: ("1.0", "7"),
       here: .iPad,

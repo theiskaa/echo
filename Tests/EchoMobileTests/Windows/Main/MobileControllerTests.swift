@@ -577,6 +577,23 @@ struct MobileControllerTests {
     #expect(touch?.value == "Trackpad")
   }
 
+  @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
+  func macPointing() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.macPointing(studio.id, 2))
+    #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 2)
+    let picked = MobilePreferences(defaults)
+    #expect(picked.pointing == [studio.id: .trackpad])
+    #expect(picked.pointingDefault == nil)
+    controller.send(.macPointing(studio.id, 0))
+    #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 0)
+    let kept = MobilePreferences(defaults)
+    #expect(kept.pointing.isEmpty)
+  }
+
   @Test("a Mac renamed on its page in Settings shows its new name everywhere as it is typed, and Save keeps it")
   func renameAndSave() async throws {
     let defaults = suite.defaults

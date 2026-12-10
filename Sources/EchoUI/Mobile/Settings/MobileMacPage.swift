@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// A paired Mac's page in Settings on iOS: its icon and name, with Edit…, which opens the Mac's own editor of them as
-/// the Mac does, in a popover by the button, which a phone shows as a sheet; where it is reached; and Forget This Mac,
-/// in red, which asks first, as the Mac's Settings does.
+/// the Mac does, in a popover by the button, which a phone shows as a sheet; where it is reached; how fingers point on
+/// it, the way chosen for every Mac or one of its own; and Forget This Mac, in red, which asks first, as the Mac's
+/// Settings does.
 struct MobileMacPage: View {
   let mac: RememberedMac
   let state: MobileMacsSettingsState
@@ -26,6 +27,11 @@ struct MobileMacPage: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.middle)
+        }
+      }
+      if let pointing = state.pointing[mac.id] {
+        FormGroup(footnote: state.pointingFootnote, look: .page, tiles: false) {
+          MenuRow(row: pointing) { send(.macPointing(mac.id, $0)) }
         }
       }
       FormGroup(look: .page) {

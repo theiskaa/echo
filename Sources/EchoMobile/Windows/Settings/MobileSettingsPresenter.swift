@@ -5,7 +5,7 @@ import Foundation
 
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
-/// editor changes its name and icon, and Forget; Keyboard
+/// editor changes its name and icon, with how fingers point on it and Forget; Keyboard
 /// (``keyboard(_:shortcut:here:)``), with the control shortcut drawn as the Mac's Settings draws it; Touch
 /// (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
@@ -25,6 +25,7 @@ enum MobileSettingsPresenter {
   ///   - forgetFailed: Why the last Forget failed, if it did.
   ///   - keys: The keyboard's choices, and the shortcut's recording.
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
+  ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
@@ -38,6 +39,7 @@ enum MobileSettingsPresenter {
     forgetFailed: String?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     pointing: TouchMode? = nil,
+    picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
     version: (number: String, build: String),
     here: Here,
@@ -98,6 +100,8 @@ enum MobileSettingsPresenter {
         edit: MobileSettingsWords.edit,
         editor: editor(editing, paired: macs, here: here),
         address: MobileSettingsWords.address,
+        pointing: Dictionary(uniqueKeysWithValues: macs.map { ($0.id, pointingMenu(picked: picks[$0.id])) }),
+        pointingFootnote: MobileSettingsWords.macPointingFootnote,
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MobileSettingsWords.forget
       ),

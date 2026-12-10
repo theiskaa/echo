@@ -1,5 +1,5 @@
 /// Macs in Settings on iOS: the paired Macs, each opening a page of its own with its name and icon, which the Mac's
-/// editor changes, its address and Forget, which asks first; and Add a Mac at their foot.
+/// editor changes, its address, how fingers point on it, and Forget, which asks first; and Add a Mac at their foot.
 public struct MobileMacsSettingsState: Equatable, Sendable {
   /// The paired Macs, each with its address; what the list says without any; and, under it, why the last Forget
   /// failed.
@@ -12,6 +12,10 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
   public var editor: MacEditorState?
   /// "Address", on a Mac's page, before where it is reached.
   public var address: String
+  /// Pointing's menu on each Mac's page, by the Mac's id: Default, which follows Settings › Touch, Touch or Trackpad.
+  public var pointing: [String: MenuRowState]
+  /// Under a Mac's Pointing: what Default follows.
+  public var pointingFootnote: String
   /// "Forget This Mac", on a Mac's page.
   public var forgetMac: String
   /// "Forget", in the question it asks first.
@@ -24,6 +28,8 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
     edit: String,
     editor: MacEditorState?,
     address: String,
+    pointing: [String: MenuRowState],
+    pointingFootnote: String,
     forgetMac: String,
     forget: String
   ) {
@@ -32,6 +38,8 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
     self.edit = edit
     self.editor = editor
     self.address = address
+    self.pointing = pointing
+    self.pointingFootnote = pointingFootnote
     self.forgetMac = forgetMac
     self.forget = forget
   }

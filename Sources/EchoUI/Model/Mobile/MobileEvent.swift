@@ -45,6 +45,9 @@ public enum MobileEvent: Equatable, Sendable {
   case periodEscapes(Bool)
   /// How fingers point on a Mac the person picked no way for: the choice of Settings › Touch, by its place.
   case pointing(Int)
+  /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page in Settings, by the Mac's
+  /// id there and the choice's place.
+  case macPointing(String, Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.

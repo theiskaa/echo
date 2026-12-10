@@ -176,6 +176,7 @@ final class MobileController {
           forgetFailed: settings.forgetFailed,
           keys: keysChoice,
           pointing: preferences.pointingDefault,
+          picks: preferences.pointing,
           path: settings.path,
           version: version,
           here: kind.here
@@ -285,6 +286,8 @@ final class MobileController {
       preferences.periodEscapes = on
     case .pointing(let place):
       preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
+    case .macPointing(let id, let place):
+      preferences.pointing[id] = MobileSettingsPresenter.pointing(place)
     case .toggleControl:
       stage?.toggleControl()
     case .switchApps:
