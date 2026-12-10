@@ -667,10 +667,10 @@ actor Picture {
       spacing = SpacingTally()
       return
     }
-    if let line = spacing.line(at: now, gap: expected.gap, slack: expected.slack) {
+    if let line = spacing.line(at: now) {
       Log.picture.notice("Spacing: \(line, privacy: .public)")
     }
-    spacing.sent(capturedAt: capturedAt, key: key, at: now)
+    spacing.sent(capturedAt: capturedAt, key: key, at: now, gap: expected.gap, slack: expected.slack)
   }
 
   private func notify(_ notice: Notice) {
