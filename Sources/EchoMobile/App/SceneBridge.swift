@@ -10,9 +10,12 @@
     let fills: (Bool) -> Void
     /// Receives the scene's phase, at first and each time it changes, before the system goes on.
     let phase: (ScenePhase) -> Void
+    /// Receives how far up the window's foot Echo's own keyboard reaches, each time it changes, and how long the
+    /// keyboard takes to get there.
+    let keyboard: (CGFloat, Double) -> Void
 
     func makeUIView(context: Context) -> SceneBridgeView {
-      SceneBridgeView(title: title, fills: fills, phase: phase)
+      SceneBridgeView(title: title, fills: fills, phase: phase, keyboard: keyboard)
     }
 
     func updateUIView(_ view: SceneBridgeView, context: Context) {

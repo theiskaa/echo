@@ -6,11 +6,11 @@ import SwiftUI
 /// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
 /// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
 /// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
-/// (``KeyRow``) stands across the foot of the picture's room, over the picture, and rides on top of a keyboard that is
-/// up; the row and the keyboard coming and going never resize the picture, and the card rises at Fit as the state says,
-/// the bar's own ground showing under its controls while it has. The window tells the picture's room, and how far up
-/// its foot the row reaches, as they change. Settings' shortcut card takes the next key typed through the recorder
-/// given.
+/// (``KeyRow``) stands across the foot of the picture's room, over the picture, and rides on top of Echo's own keyboard
+/// while it is up, never another app's; the row and any keyboard coming and going never resize the picture, and the
+/// card rises at Fit as the state says, the bar's own ground showing under its controls while it has. The window tells
+/// the picture's room, and how far up its foot the row reaches, as they change. Settings' shortcut card takes the next
+/// key typed through the recorder given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -20,6 +20,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
+  @Environment(\.keyboardRoom) private var keyboardRoom
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
@@ -29,8 +30,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   @State private var pictureRoom = CGRect.zero
   // The keys row's top in the window, while it shows.
   @State private var rowTop: CGFloat?
-  // The window's own bottom safe area with the keyboard's room: how far up a keyboard that is up reaches.
-  @State private var keyboardFoot: CGFloat = 0
 
   /// Creates the window's content.
   ///
@@ -138,9 +137,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         }
       }
     }
-    // While a picture shows, a keyboard coming up doesn't move or resize anything here; the keys row is set on top of
-    // it by the keyboard's room measured at the window's root, as within the split view's page that room is counted
-    // twice (seen on the iPad's simulator, iOS 27.0).
+    // While a picture shows, no keyboard makes room here: iPadOS gives this room for any app's keyboard, another's
+    // beside Echo too, and within the split view's page it is counted twice. The keys row stands on Echo's own keyboard
+    // alone, by the room the scene says it takes (``EnvironmentValues/keyboardRoom``).
     .ignoresSafeArea(showsPicture ? .keyboard : [], edges: .bottom)
     .background {
       Color.clear
@@ -149,14 +148,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           proxy.safeAreaInsets
         } action: { insets in
           windowInsets = insets
-        }
-    }
-    .background {
-      Color.clear
-        .onGeometryChange(for: CGFloat.self) { proxy in
-          proxy.safeAreaInsets.bottom
-        } action: { bottom in
-          keyboardFoot = bottom
         }
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
@@ -218,7 +209,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   }
 
   // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver, on top of
-  // a keyboard that is up.
+  // Echo's own keyboard while it is up.
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
       KeyRow(state: keys) { send(.keys($0)) }
@@ -271,7 +262,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   private var rowInsets: EdgeInsets {
     var insets = cardInsets
     insets.top = .zero
-    insets.bottom = max(insets.bottom, keyboardFoot)
+    insets.bottom = max(insets.bottom, keyboardRoom)
     return insets
   }
 

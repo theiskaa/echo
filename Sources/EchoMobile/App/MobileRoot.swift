@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
 /// visit's stage as its picture. Through the scene's bridge it tells the window's content whether the window fills
-/// its screen, which hides the status bar while a picture shows in a window that does, and gives the scene its title;
+/// its screen, which hides the status bar while a picture shows in a window that does, and how far up its foot Echo's
+/// own keyboard reaches, which the keys row stands on, moving as the keyboard does; and it gives the scene its title;
 /// it gives the menu bar its items, and Settings the view that takes a new control shortcut's keys. While the person
 /// resizes the window by hand, the stage tells the Mac nothing. A debug build launched as a sample (``SampleLaunch``)
 /// draws it instead and makes no controller, so it reads no key and dials nothing.
@@ -18,10 +19,13 @@ struct MobileRoot: View {
   @State private var fillsScreen = false
   // The scene's phase, as the scene last said, for a controller made after it did.
   @State private var phase = ScenePhase.active
+  // How far up the window's foot Echo's own keyboard reaches, as the scene last said.
+  @State private var keyboardRoom: CGFloat = 0
 
   var body: some View {
     content
       .environment(\.windowFillsScreen, fillsScreen)
+      .environment(\.keyboardRoom, keyboardRoom)
       #if os(iOS)
         .background {
           SceneBridge(title: controller?.sceneTitle) {
@@ -29,6 +33,10 @@ struct MobileRoot: View {
           } phase: {
             phase = $0
             controller?.enter($0)
+          } keyboard: { room, duration in
+            withAnimation(.easeOut(duration: duration)) {
+              keyboardRoom = room
+            }
           }
         }
       #endif
@@ -40,8 +48,13 @@ struct MobileRoot: View {
         MobileGallery(name: sample.name, width: sample.width, compact: sample.compact)
           #if os(iOS)
             .background(alignment: .topLeading) {
-              if sample.keyboard {
+              if sample.keyboard == "YES" {
                 KeyboardProbe()
+              }
+            }
+            .task {
+              if sample.keyboard == "other" {
+                ForeignKeyboard.comesUp()
               }
             }
           #endif

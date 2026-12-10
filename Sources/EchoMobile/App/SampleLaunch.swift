@@ -14,8 +14,8 @@
     let width: CGFloat?
     /// Whether it is drawn one column wide.
     let compact: Bool
-    /// Whether the keyboard comes up over it.
-    let keyboard: Bool
+    /// Whether the keyboard comes up over it: "YES" for one of Echo's own, "other" for another app's.
+    let keyboard: String?
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -30,7 +30,7 @@
         name: name,
         width: width,
         compact: arguments["compact"] as? String == "YES",
-        keyboard: arguments["keyboard"] as? String == "YES"
+        keyboard: arguments["keyboard"] as? String
       )
     }()
   }

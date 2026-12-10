@@ -7,8 +7,10 @@
   /// in the app switcher and the window's menus, and the least size its window may be made, where windows can be
   /// resized at all. It reads whether the window fills its screen (``SceneFill``), as it is laid out whenever its
   /// window's room changes: as the device turns, the window is made smaller or put beside another app, or the device
-  /// folds. And it says the scene's phase in the system's own notifications, before they return, so what must happen
-  /// before the system takes the app's snapshot has.
+  /// folds. It says the scene's phase in the system's own notifications, before they return, so what must happen
+  /// before the system takes the app's snapshot has. And it says how far up the window's foot Echo's own keyboard
+  /// reaches (``KeyboardRoom``), from the keyboard's own notifications, which iPadOS sends every app in sight of a
+  /// keyboard: another app's leaves it at zero.
   final class SceneBridgeView: UIView {
     /// The scene's title; nil for the app's name.
     var title: String? {
@@ -21,9 +23,14 @@
 
     private let fills: (Bool) -> Void
     private let phase: (ScenePhase) -> Void
+    private let keyboard: (CGFloat, Double) -> Void
     // What it last said of each, so the same answer is said once.
     private var saidFills: Bool?
     private var saidPhase: ScenePhase?
+    private var saidKeyboard: CGFloat = .zero
+    // The keyboard as it last ended, on the screen, and whether it was Echo's, so the room is worked out again as the
+    // window's room changes.
+    private var lastKeyboard: (frame: CGRect, isLocal: Bool)?
 
     /// Creates the view.
     ///
@@ -31,10 +38,18 @@
     ///   - title: The scene's title; nil for the app's name.
     ///   - fills: Receives whether the window fills its screen.
     ///   - phase: Receives the scene's phase.
-    init(title: String?, fills: @escaping (Bool) -> Void, phase: @escaping (ScenePhase) -> Void) {
+    ///   - keyboard: Receives how far up the window's foot Echo's own keyboard reaches, and how long the keyboard takes
+    ///     to get there, in seconds.
+    init(
+      title: String?,
+      fills: @escaping (Bool) -> Void,
+      phase: @escaping (ScenePhase) -> Void,
+      keyboard: @escaping (CGFloat, Double) -> Void
+    ) {
       self.title = title
       self.fills = fills
       self.phase = phase
+      self.keyboard = keyboard
       super.init(frame: .zero)
       isUserInteractionEnabled = false
     }
@@ -63,6 +78,9 @@
       for name in phases {
         center.addObserver(self, selector: #selector(phaseChanged), name: name, object: scene)
       }
+      for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+        center.addObserver(self, selector: #selector(keyboardChanged), name: name, object: nil)
+      }
       say(Self.phase(of: scene.activationState))
     }
 
@@ -71,6 +89,7 @@
       guard let window, let screen = window.windowScene?.screen else {
         return
       }
+      tellKeyboard(duration: .zero)
       let fillsScreen = SceneFill.fills(window: window.bounds.size, screen: screen.bounds.size)
       guard fillsScreen != saidFills else {
         return
@@ -93,6 +112,29 @@
       default:
         say(.inactive)
       }
+    }
+
+    // The keyboard is coming up, moving or going down, Echo's own or another app's.
+    @objc private func keyboardChanged(_ notification: Notification) {
+      let info = notification.userInfo
+      let frame = (info?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+      let isLocal = info?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true
+      lastKeyboard = notification.name == UIResponder.keyboardWillHideNotification ? nil : (frame, isLocal)
+      tellKeyboard(duration: info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? .zero)
+    }
+
+    // How far up the window's foot Echo's own keyboard reaches now, said when it changed.
+    private func tellKeyboard(duration: Double) {
+      var room = CGFloat.zero
+      if let lastKeyboard, let window, let screen = window.windowScene?.screen {
+        let frame = window.convert(lastKeyboard.frame, from: screen.coordinateSpace)
+        room = KeyboardRoom.height(keyboard: frame, isLocal: lastKeyboard.isLocal, window: window.bounds)
+      }
+      guard room != saidKeyboard else {
+        return
+      }
+      saidKeyboard = room
+      keyboard(room, duration)
     }
 
     private func say(_ next: ScenePhase) {
