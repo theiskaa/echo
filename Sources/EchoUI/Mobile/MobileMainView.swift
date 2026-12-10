@@ -3,9 +3,10 @@ import SwiftUI
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
 /// picture comes and doesn't change as the bar shows. While a visit is in sight in a window that fills its screen, the
-/// visit has the screen: the home indicator is asked to dim, the status bar hides and the system's gestures from the
-/// top edge wait for a second swipe; in a window none of that is asked, as the system's overlays there include the
-/// window's own buttons. Settings' shortcut card takes the next key typed through the recorder given.
+/// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
+/// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
+/// system's overlays there include the window's own buttons. Settings' shortcut card takes the next key typed through
+/// the recorder given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -128,8 +129,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
       .statusBarHidden(visitHasScreen)
-      // A swipe from the top edge reaches the picture first, as the Mac's menu bar is there.
-      .defersSystemGestures(on: visitHasScreen ? .top : [])
+      // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
+      // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar.
+      .defersSystemGestures(on: visitHasScreen && state.controlInSight(oneColumn: oneColumn) ? .top : [])
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
@@ -217,8 +219,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     state.stage == .picture
   }
 
-  // Whether a visit's picture is in sight in a window that fills its screen: the status bar, the home indicator and
-  // the system's gestures from the top edge give way to it then, and only then.
+  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator give
+  // way to it then, and only then, and the system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }

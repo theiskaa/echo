@@ -22,4 +22,14 @@ struct MobileMainStateTests {
     #expect(locked.stage != .picture)
     #expect(locked.visitInSight(oneColumn: false))
   }
+
+  @Test("control is in sight only while the picture in sight is controlled")
+  func controlInSight() throws {
+    let watching = try #require(PreviewStates.mobileMains.first { $0.name == "watching" }?.state)
+    #expect(!watching.controlInSight(oneColumn: false))
+    var controlling = try #require(PreviewStates.mobileMains.first { $0.name == "controlling" }?.state)
+    #expect(controlling.controlInSight(oneColumn: false))
+    controlling.front = .list
+    #expect(!controlling.controlInSight(oneColumn: true))
+  }
 }

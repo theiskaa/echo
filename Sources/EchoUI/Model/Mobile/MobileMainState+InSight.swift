@@ -7,4 +7,12 @@ extension MobileMainState {
   func visitInSight(oneColumn: Bool) -> Bool {
     isOnStage && (!oneColumn || front == .page)
   }
+
+  /// Whether the person controls the Mac on the picture in sight, as the picture's chrome says.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: Whether they do.
+  func controlInSight(oneColumn: Bool) -> Bool {
+    visitInSight(oneColumn: oneColumn) && picture?.chrome.mode == .controlling
+  }
 }
