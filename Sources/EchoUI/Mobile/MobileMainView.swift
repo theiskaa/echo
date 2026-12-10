@@ -217,8 +217,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     state.stage == .picture
   }
 
-  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator
-  // give way to it then, and only then.
+  // Whether a visit's picture is in sight in a window that fills its screen: the status bar, the home indicator and
+  // the system's gestures from the top edge give way to it then, and only then.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }

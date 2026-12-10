@@ -140,7 +140,7 @@ nonisolated struct StagePointer {
   private static func held(_ button: UInt8) -> PointerButtons {
     switch button {
     case Click.primary: .left
-    case Click.primary + 1: .right
+    case Click.secondary: .right
     default: .other
     }
   }

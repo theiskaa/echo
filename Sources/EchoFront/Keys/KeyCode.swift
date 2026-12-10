@@ -29,9 +29,9 @@ package enum KeyCode {
   package static let f5: UInt16 = 96
   /// F1 to F8, then the rest to F20.
   package static let functionKeys: [UInt16] = [122, 120, 99, 118, 96, 97, 98, 100]
-  package static let laterFunctionKeys: Set<UInt16> = [101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
+  static let laterFunctionKeys: Set<UInt16> = [101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
   /// Help, Home, Page Up, Forward Delete, End and Page Down.
-  package static let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121]
+  static let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121]
   /// The number pad's keys, which type what the number row and others type.
   package static let keypad: Set<UInt16> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
 

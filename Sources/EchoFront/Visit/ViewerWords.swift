@@ -454,7 +454,7 @@ package enum ViewerWords {
 
   package static let takesControl = String(
     localized: "takes control",
-    comment: "Main window: the hint as a visit's picture arrives, after the control shortcut, ⌘ Esc unless changed"
+    comment: "Main window: the hint as a picture arrives, after the control shortcut: ⌘ Esc on a Mac, ⌃ ⌘ ` on iOS"
   )
 
   static func controlNote(_ name: String) -> String {

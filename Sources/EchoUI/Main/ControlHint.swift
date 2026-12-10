@@ -37,6 +37,15 @@ struct ControlHint: View {
     .onAppear { plays = true }
   }
 
+  /// The hint, played afresh for each visit and each time it is asked to play again.
+  ///
+  /// - Parameter hint: The hint.
+  /// - Returns: The hint's view.
+  static func played(_ hint: ControlHintState) -> some View {
+    ControlHint(hint: hint)
+      .id([hint.visit, hint.plays])
+  }
+
   private var hidden: ControlHintPose {
     ControlHintPose(opacity: 0, rise: reduceMotion ? 0 : MainLayout.hintRise)
   }

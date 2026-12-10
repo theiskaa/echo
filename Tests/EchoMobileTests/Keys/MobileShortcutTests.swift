@@ -6,7 +6,7 @@ import Testing
 @testable import EchoMobile
 
 struct MobileShortcutTests {
-  @Test("a shortcut iPadOS keeps is refused")
+  @Test("a shortcut iOS keeps is refused")
   func keptRefused() {
     let kept: [(code: UInt16, modifiers: Modifiers)] = [
       (KeyCode.tab, .command), (KeyCode.space, .command), (KeyCode.tab, [.shift, .command]),
@@ -19,13 +19,13 @@ struct MobileShortcutTests {
     #expect(screenshot.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
   }
 
-  @Test("⌘. is never accepted on iPad")
+  @Test("⌘. is never accepted on iOS")
   func commandPeriodRefused() {
     let shortcut = ControlShortcut(keyCode: KeyCode.period, character: ".", modifiers: .command)
     #expect(shortcut.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
   }
 
-  @Test("⌘F, ⌘B and ⌘H are refused on iPad")
+  @Test("⌘F, ⌘B and ⌘H are refused on iOS")
   func findBoldHomeRefused() {
     for (code, character) in [(KeyCode.f, "f"), (KeyCode.b, "b"), (KeyCode.h, "h")] {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: .command)
@@ -33,7 +33,7 @@ struct MobileShortcutTests {
     }
   }
 
-  @Test("the iPad's default is ⌃⌘` and the Mac's stays ⌘Esc")
+  @Test("iOS's default is ⌃⌘` and the Mac's stays ⌘Esc")
   func defaults() {
     #expect(ControlShortcut.mobileStandard.shown == "⌃⌘`")
     #expect(ControlShortcut.standard.keyCode == KeyCode.escape)
@@ -66,7 +66,7 @@ struct MobileShortcutTests {
     }
   }
 
-  @Test("⌘Q is refused on iOS as iPadOS's own, which closes the app's windows")
+  @Test("⌘Q is refused on iOS as the system's own, which closes the app's windows")
   func quitKept() {
     let quit = ControlShortcut(keyCode: KeyCode.q, character: "q", modifiers: .command)
     #expect(quit.mobileRefusal == ControlShortcut.Refusal.systemKeeps)

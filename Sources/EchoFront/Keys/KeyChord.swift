@@ -4,7 +4,7 @@ import EchoWire
 /// sees keys: Caps Lock never counts, and Fn only on a key whose events don't carry it anyway, as ⌃fn F does.
 package struct KeyChord: Hashable, Sendable {
   /// The modifiers a chord can have.
-  package static let chordModifiers: Modifiers = [.control, .option, .shift, .command, .function]
+  static let chordModifiers: Modifiers = [.control, .option, .shift, .command, .function]
 
   /// The key's code.
   package let keyCode: UInt16

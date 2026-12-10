@@ -81,8 +81,7 @@ struct Card<Picture: View>: View {
       // Kept while the visit keeps the card, so a message in the picture's place and back never plays it again.
       .overlay(alignment: .bottom) {
         if let hint = state.hint {
-          ControlHint(hint: hint)
-            .id([hint.visit, hint.plays])
+          ControlHint.played(hint)
             .padding(.bottom, MainLayout.stageInset + MainLayout.hintBottom)
             .opacity(showsPicture ? 1 : 0)
         }

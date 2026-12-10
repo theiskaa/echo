@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The control shortcut, centred on a panel: its keys, what it does, and Change Shortcut…, with Use ⌘Esc beside it
-/// once another is chosen. While it waits for a new one, the keys say what to type, lit, the line under them says what
-/// it takes or why the last one was refused, and the button cancels. The changes come in one soft step. Where the
-/// next key typed is taken by a view, rather than seen before every view as on a Mac, that view, the recorder, sits
-/// behind the card, drawing nothing.
+/// The control shortcut, centred on a panel: its keys, what it does, and Change Shortcut…, with Use and the shortcut
+/// the device starts with beside it once another is chosen. While it waits for a new one, the keys say what to type,
+/// lit, the line under them says what it takes or why the last one was refused, and the button cancels. The changes
+/// come in one soft step. Where the next key typed is taken by a view, rather than seen before every view as on a Mac,
+/// that view, the recorder, sits behind the card, drawing nothing.
 struct ShortcutCard<Recorder: View>: View {
   let state: ShortcutCardState
   let send: (SettingsEvent) -> Void

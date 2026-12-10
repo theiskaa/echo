@@ -1,7 +1,12 @@
 import Foundation
 
-/// The words of the control shortcut's card in Settings, wherever it shows.
+/// The words of the keyboard's part of Settings, wherever it shows: the control shortcut's card, and the group of what
+/// the keys do while controlling.
 package enum ShortcutWords {
+  package static let whileControlling = String(
+    localized: "While you control",
+    comment: "Settings: the group of what the keys do while controlling"
+  )
   package static let takeControl = String(
     localized: "Take or give back control",
     comment: "Settings: the control shortcut"
@@ -20,15 +25,15 @@ package enum ShortcutWords {
   )
   package static let changeShortcut = String(
     localized: "Change Shortcut…",
-    comment: "Settings › Keyboard: records another control shortcut"
+    comment: "Settings: records another control shortcut"
   )
   package static let cancel = String(
     localized: "Cancel",
-    comment: "Settings › Keyboard: stops recording the control shortcut, keeping it as it was"
+    comment: "Settings: stops recording the control shortcut, keeping it as it was"
   )
 
   package static func useShortcut(_ keys: String) -> String {
-    String(localized: "Use \(keys)", comment: "Settings: gives the control shortcut back to the first one, as ⌘Esc")
+    String(localized: "Use \(keys)", comment: "Settings: gives back the control shortcut the device starts with, as ⌘Esc")
   }
 
   package static func refused(_ refusal: ControlShortcut.Refusal, keys: String, here: Here) -> String {

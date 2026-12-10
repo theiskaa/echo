@@ -30,8 +30,7 @@ struct PictureCard<Picture: View>: View {
       }
       .overlay(alignment: .bottom) {
         if let hint = state?.hint {
-          ControlHint(hint: hint)
-            .id([hint.visit, hint.plays])
+          ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom)
         }
       }

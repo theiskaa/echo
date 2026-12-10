@@ -1,9 +1,9 @@
 import EchoUI
 
 /// When the person's input goes to the other Mac: only during a visit, while controlling, with the window key, a live
-/// picture, and nothing over it.
+/// picture, and nothing over it; and which keys are caught first, by the Mac's event tap or the iPad's stage.
 package enum InputRoute {
-  /// Which keys the tap catches.
+  /// Which keys are caught first.
   package enum Caught: Equatable {
     /// None: the window isn't in front, or shows no Mac that can be controlled.
     case nothing

@@ -12,10 +12,6 @@ enum MobileSettingsWords {
     localized: "None yet. A Mac you pair with is listed here.",
     comment: "iPad Settings: in place of the Macs, before any is paired"
   )
-  static let whileControlling = String(
-    localized: "While you control",
-    comment: "iPad Settings: the group over the switch for ⌥Tab and ⌥Space"
-  )
   static let remaps = String(
     localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
     comment: "iPad Settings: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"

@@ -1,9 +1,9 @@
 import EchoWire
 
-/// The shortcut that takes control and gives it back: ⌘Esc on a Mac unless the person chose another in Settings. It
-/// stays this device's while every other key goes to the other Mac, so it needs ⌘, ⌃ or ⌥, and it can't be one the
-/// system or Echo's own menus already answer. It is told apart by where its key is, as the tap and the picture see
-/// keys; its character only names it and shows it in the menu.
+/// The shortcut that takes control and gives it back: ⌘Esc on a Mac and ⌃⌘` on iOS, unless the person chose another in
+/// Settings. It stays this device's while every other key goes to the other Mac, so it needs ⌘, ⌃ or ⌥, and it can't
+/// be one the system or Echo's own menus already answer. It is told apart by where its key is, as the Mac's tap and
+/// picture and the iPad's stage see keys; its character only names it and shows it in the menu.
 package struct ControlShortcut: Equatable, Sendable {
   /// Why a shortcut can't take control.
   package enum Refusal: Equatable, Sendable {

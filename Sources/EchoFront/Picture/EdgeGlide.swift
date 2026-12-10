@@ -1,8 +1,8 @@
 import CoreGraphics
 
 /// How the picture glides at 100% while the pointer rests near an edge of the part shown, so the rest of it can be
-/// reached without a scroll: faster the deeper into that edge's band the pointer is, as the screen refreshes. The Mac
-/// and the iPad glide alike.
+/// reached without a scroll: faster the deeper into that edge's band the pointer is, as the screen refreshes. The Mac's
+/// picture view and the iPad's stage glide alike, each giving the part shown as a rect. Pure.
 package struct EdgeGlide: Equatable, Sendable {
   // The picture glides while the pointer is within this of an edge of the part shown, in points, faster the deeper it
   // is, up to this speed in points a second at the edge itself.

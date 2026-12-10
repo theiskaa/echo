@@ -50,7 +50,7 @@ enum MobileSettingsPresenter {
         typed: keys.typed,
         here: here
       ),
-      whileControlling: MobileSettingsWords.whileControlling,
+      whileControlling: ShortcutWords.whileControlling,
       remaps: SwitchRowState(
         title: MobileSettingsWords.remaps,
         detail: MobileSettingsWords.remapsDetail(here: here),

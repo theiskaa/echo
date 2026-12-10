@@ -242,7 +242,7 @@ enum SettingsPresenter {
         typed: typed,
         here: .mac
       ),
-      title: SettingsWords.whileControlling,
+      title: ShortcutWords.whileControlling,
       systemShortcuts: SwitchRowState(
         title: SettingsWords.systemShortcuts,
         detail: SettingsWords.systemShortcutsDetail,

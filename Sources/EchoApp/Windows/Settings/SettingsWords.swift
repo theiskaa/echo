@@ -34,10 +34,6 @@ enum SettingsWords {
   )
   static let permissions = String(localized: "Permissions", comment: "Settings › Sharing: the group of permissions")
   static let whileWatching = String(localized: "While you watch", comment: "Settings › Picture: the group of rows")
-  static let whileControlling = String(
-    localized: "While you control",
-    comment: "Settings › Keyboard: the group of rows"
-  )
 
   static func appVersion(_ version: String) -> String {
     String(localized: "Echo \(version)", comment: "Settings: the app and its version, at the sidebar's foot")
