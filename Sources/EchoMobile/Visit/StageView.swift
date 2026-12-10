@@ -87,6 +87,10 @@
       }
       scroller.addSubview(canvas)
       addSubview(scroller)
+      // Every finger on the picture reaches the stage, whichever of its views it lands on.
+      isMultipleTouchEnabled = true
+      scroller.isMultipleTouchEnabled = true
+      canvas.isMultipleTouchEnabled = true
       isAccessibilityElement = true
       accessibilityTraits = .allowsDirectInteraction
       registerForTraitChanges([UITraitDisplayScale.self]) { (view: StageView, _) in
