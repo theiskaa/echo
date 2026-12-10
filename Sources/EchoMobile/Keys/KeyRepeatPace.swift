@@ -11,10 +11,11 @@ nonisolated struct KeyRepeatPace: Equatable, Sendable {
 
   /// macOS's own.
   static let standard = KeyRepeatPace(delay: .milliseconds(500), interval: .nanoseconds(83_333_333))
-  /// The delays Settings offers, longest first.
-  static let delays: [Duration] = [1800, 1400, 1000, 750, 500, 375, 225]
+  /// The delays Settings offers, shortest first, so a step up on its stepper is a longer delay.
+  static let delays: [Duration] = [225, 375, 500, 750, 1000, 1400, 1800]
     .map(Duration.milliseconds)
-  /// The repeats a second Settings offers, slowest first: two to thirty, twelve macOS's own.
+  /// The repeats a second Settings offers, slowest first, so a step up is more of them: two to thirty, twelve macOS's
+  /// own.
   static let rates: [Double] = [2, 4, 5.5, 8, 12, 20, 30]
   /// The intervals Settings offers, slowest first, one for each rate, in whole nanoseconds.
   static let intervals: [Duration] = rates.map { .nanoseconds(Int64(1e9 / $0)) }

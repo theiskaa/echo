@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoUI
+import Foundation
 
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
@@ -26,6 +27,7 @@ enum MobileSettingsPresenter {
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
+  ///   - locale: The region whose numbers the values Settings shows are written in.
   /// - Returns: What Settings draws.
   static func state(
     name: String?,
@@ -37,7 +39,8 @@ enum MobileSettingsPresenter {
     pointing: TouchMode? = nil,
     path: [MobileSettingsPage] = [],
     version: (number: String, build: String),
-    here: Here
+    here: Here,
+    locale: Locale = .current
   ) -> MobileSettingsState {
     let macs = paired.map { mac in
       let look = looks.look(of: mac)
@@ -96,7 +99,7 @@ enum MobileSettingsPresenter {
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MobileSettingsWords.forget
       ),
-      keyboard: keyboard(keys, shortcut: shortcut, here: here),
+      keyboard: keyboard(keys, shortcut: shortcut, here: here, locale: locale),
       touch: touch(pointing),
       gestures: GestureListPresenter.state,
       about: AboutPageState(

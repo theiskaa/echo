@@ -573,8 +573,20 @@
           them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
           """,
         keyRepeat: "Key Repeat",
-        repeatDelay: StepperRowState(title: "Delay Until Repeat", steps: 7, step: 4, value: "0.5s"),
-        repeatRate: StepperRowState(title: "Key Repeat Rate", steps: 7, step: 4, value: "12 a second"),
+        repeatDelay: StepperRowState(
+          title: "Delay Until Repeat",
+          steps: 7,
+          step: 2,
+          value: "0.5s",
+          spoken: "0.5 seconds"
+        ),
+        repeatRate: StepperRowState(
+          title: "Key Repeat Rate",
+          steps: 7,
+          step: 4,
+          value: "12 a second",
+          spoken: "12 a second"
+        ),
         repeatFootnote: """
           For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
           """,

@@ -155,19 +155,58 @@ enum MobileSettingsWords {
     }
   }
 
-  static func repeatDelayValue(_ delay: Duration) -> String {
-    let seconds = Measurement(value: delay / .seconds(1), unit: UnitDuration.seconds)
-    return seconds.formatted(
-      .measurement(width: .narrow, numberFormatStyle: .number.precision(.fractionLength(delayDigits)))
+  /// A delay as its stepper shows it, short: "0.5s".
+  ///
+  /// - Parameters:
+  ///   - delay: The delay.
+  ///   - locale: The region whose numbers and units it is written in.
+  /// - Returns: The delay in seconds.
+  static func repeatDelayValue(_ delay: Duration, locale: Locale = .current) -> String {
+    seconds(delay, width: .narrow, locale: locale)
+  }
+
+  /// A delay as VoiceOver reads it, in words: "0.5 seconds".
+  ///
+  /// - Parameters:
+  ///   - delay: The delay.
+  ///   - locale: The region whose numbers and units it is written in.
+  /// - Returns: The delay in seconds.
+  static func repeatDelaySpoken(_ delay: Duration, locale: Locale = .current) -> String {
+    seconds(delay, width: .wide, locale: locale)
+  }
+
+  /// How many times a held key repeats a second, as its stepper shows it and VoiceOver reads it: "5.5 a second".
+  ///
+  /// - Parameters:
+  ///   - perSecond: The repeats a second.
+  ///   - locale: The region whose numbers it is written in.
+  /// - Returns: The rate.
+  static func repeatRateValue(perSecond: Double, locale: Locale = .current) -> String {
+    let digits = FloatingPointFormatStyle<Double>(locale: locale)
+      .precision(.fractionLength(rateDigits))
+    let rate = perSecond.formatted(digits)
+    return String(
+      localized: "\(rate) a second",
+      locale: locale,
+      comment: "Settings › Keyboard: how many times a held key repeats a second, beside its stepper"
     )
   }
 
-  static func repeatRateValue(perSecond: Double) -> String {
-    let rate = perSecond.formatted(.number.precision(.fractionLength(rateDigits)))
-    return String(
-      localized: "\(rate) a second",
-      comment: "Settings › Keyboard: how many times a held key repeats a second, beside its stepper"
+  private static func seconds(
+    _ delay: Duration,
+    width: Measurement<UnitDuration>.FormatStyle.UnitWidth,
+    locale: Locale
+  ) -> String {
+    let digits = FloatingPointFormatStyle<Double>(locale: locale)
+      .precision(.fractionLength(delayDigits))
+    let style = Measurement<UnitDuration>.FormatStyle(
+      width: width,
+      locale: locale,
+      usage: .asProvided,
+      numberFormatStyle: digits
     )
+    return Measurement(value: delay / .seconds(1), unit: UnitDuration.seconds)
+      .formatted(style)
   }
 
   static func version(_ number: String, _ build: String) -> String {

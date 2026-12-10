@@ -219,22 +219,47 @@ struct MobileSettingsPresenterTests {
     #expect(KeyRepeatPace.intervals[keyboard.repeatRate.step] == KeyRepeatPace.standard.interval)
     #expect(keyboard.repeatRate.value == "12 a second")
     #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
-    let longest = MobileSettingsPresenter.pace(.standard, delay: 0)
-    #expect(longest.delay == KeyRepeatPace.delays[0])
-    #expect(longest.interval == KeyRepeatPace.standard.interval)
+    let shortest = MobileSettingsPresenter.pace(.standard, delay: 0)
+    #expect(shortest.delay == KeyRepeatPace.delays[0])
+    #expect(shortest.interval == KeyRepeatPace.standard.interval)
     #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
+  }
+
+  @Test("the plus on Delay Until Repeat makes the delay longer, and the plus on Key Repeat Rate the repeats faster")
+  func stepUp() {
+    let keyboard = settings().keyboard
+    let longer = MobileSettingsPresenter.pace(.standard, delay: keyboard.repeatDelay.step + 1)
+    #expect(longer.delay == .milliseconds(750))
+    let faster = MobileSettingsPresenter.pace(.standard, rate: keyboard.repeatRate.step + 1)
+    #expect(faster.interval < KeyRepeatPace.standard.interval)
   }
 
   @Test("a step between whole repeats a second shows its tenth, and the shortest delay its thousandths")
   func stepperValues() {
     let slow = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, rate: 2)))
     #expect(settings(slow).keyboard.repeatRate.value == "5.5 a second")
-    let quick = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, delay: 6)))
+    let quick = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, delay: 0)))
     #expect(settings(quick).keyboard.repeatDelay.value == "0.225s")
   }
 
+  @Test("VoiceOver reads a stepper's value in words")
+  func stepperSpoken() {
+    let keyboard = settings().keyboard
+    #expect(keyboard.repeatDelay.spoken == "0.5 seconds")
+    #expect(keyboard.repeatRate.spoken == "12 a second")
+  }
+
+  @Test("a stepper's value is written with the region's decimal mark")
+  func stepperRegion() {
+    let keys = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, rate: 2)))
+    let keyboard = settings(keys, locale: Locale(identifier: "de_DE")).keyboard
+    #expect(keyboard.repeatDelay.value.hasPrefix("0,5"))
+    #expect(keyboard.repeatDelay.spoken.hasPrefix("0,5"))
+    #expect(keyboard.repeatRate.value.hasPrefix("5,5"))
+  }
+
   // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,
-  // build 7.
+  // build 7, its numbers written as in the United States unless told another region.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
@@ -242,7 +267,8 @@ struct MobileSettingsPresenterTests {
     looks: MacLooks = MacLooks(),
     editing: MacEdit? = nil,
     pointing: TouchMode? = nil,
-    path: [MobileSettingsPage] = []
+    path: [MobileSettingsPage] = [],
+    locale: Locale = Locale(identifier: "en_US")
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
       name: name,
@@ -254,7 +280,8 @@ struct MobileSettingsPresenterTests {
       pointing: pointing,
       path: path,
       version: ("1.0", "7"),
-      here: .iPad
+      here: .iPad,
+      locale: locale
     )
   }
 

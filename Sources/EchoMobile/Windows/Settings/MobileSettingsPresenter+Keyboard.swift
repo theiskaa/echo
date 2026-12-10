@@ -1,5 +1,6 @@
 import EchoFront
 import EchoUI
+import Foundation
 
 /// Keyboard in Settings on iOS, one page for every device: Show Keys, Automatically or Always, and the switch for the
 /// keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row and on a
@@ -12,11 +13,20 @@ extension MobileSettingsPresenter {
   ///   - keys: The person's choices, and whether the device plays haptics.
   ///   - shortcut: The control shortcut's card.
   ///   - here: The device, whose system the footnotes name.
+  ///   - locale: The region whose numbers the steppers' values are written in.
   /// - Returns: What it draws.
-  static func keyboard(_ keys: MobileKeysChoice, shortcut: ShortcutCardState, here: Here) -> MobileKeyboardSettingsState
-  {
+  static func keyboard(
+    _ keys: MobileKeysChoice,
+    shortcut: ShortcutCardState,
+    here: Here,
+    locale: Locale
+  ) -> MobileKeyboardSettingsState {
     let delay = KeyRepeatPace.step(of: keys.keyboard.pace.delay, in: KeyRepeatPace.delays)
     let rate = KeyRepeatPace.step(of: keys.keyboard.pace.interval, in: KeyRepeatPace.intervals)
+    let perSecond = MobileSettingsWords.repeatRateValue(
+      perSecond: .seconds(1) / KeyRepeatPace.intervals[rate],
+      locale: locale
+    )
     return MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
       showKeys: MenuRowState(
@@ -31,13 +41,15 @@ extension MobileSettingsPresenter {
         title: MobileSettingsWords.repeatDelay,
         steps: KeyRepeatPace.delays.count,
         step: delay,
-        value: MobileSettingsWords.repeatDelayValue(KeyRepeatPace.delays[delay])
+        value: MobileSettingsWords.repeatDelayValue(KeyRepeatPace.delays[delay], locale: locale),
+        spoken: MobileSettingsWords.repeatDelaySpoken(KeyRepeatPace.delays[delay], locale: locale)
       ),
       repeatRate: StepperRowState(
         title: MobileSettingsWords.repeatRate,
         steps: KeyRepeatPace.intervals.count,
         step: rate,
-        value: MobileSettingsWords.repeatRateValue(perSecond: .seconds(1) / KeyRepeatPace.intervals[rate])
+        value: perSecond,
+        spoken: perSecond
       ),
       repeatFootnote: MobileSettingsWords.repeatFootnote(here: here),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
@@ -75,7 +87,7 @@ extension MobileSettingsPresenter {
   ///
   /// - Parameters:
   ///   - pace: The pace now.
-  ///   - step: The step, from the longest.
+  ///   - step: The step, from the shortest.
   /// - Returns: The pace.
   static func pace(_ pace: KeyRepeatPace, delay step: Int) -> KeyRepeatPace {
     var pace = pace
