@@ -569,6 +569,27 @@
         state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
       ),
       PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
+      PreviewSample(name: "saving-leaf", state: mobileSaving(savingMarks[0].state)),
+      PreviewSample(name: "saving-warm", state: mobileSaving(savingMarks[1].state)),
+      PreviewSample(name: "saving-hot", state: mobileSaving(savingMarks[2].state, note: savingHotNote)),
+      PreviewSample(name: "saving-warm-off", state: mobileSaving(savingMarks[1].state, note: savingWarmNote)),
+      PreviewSample(name: "saving-card-low-power", state: mobileSaving(savingMarks[0].state, card: savingLowPower)),
+      PreviewSample(
+        name: "saving-card-low-data",
+        state: mobileSaving(savingMark("leaf.fill", .chosen, "Low Data Mode is on"), card: savingLowData)
+      ),
+      PreviewSample(name: "saving-card-warm", state: mobileSaving(savingMarks[1].state, card: savingWarm)),
+      PreviewSample(
+        name: "saving-card-hot",
+        state: mobileSaving(savingMarks[2].state, note: savingHotNote, card: savingHot)
+      ),
+      PreviewSample(
+        name: "saving-card-warm-off",
+        state: mobileSaving(savingMarks[1].state, note: savingWarmNote, card: savingWarmOff)
+      ),
+      PreviewSample(name: "saving-stats", state: mobileSavingStats),
+      PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
+      PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
     ]
 
     static let mobileSettings = MobileSettingsState(
@@ -582,6 +603,7 @@
           SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
         ],
         [
+          SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
           SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
           SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
         ],
@@ -613,6 +635,15 @@
         pointingFootnote: "Default follows Settings › Touch.",
         forgetMac: "Forget This Mac",
         forget: "Forget"
+      ),
+      picture: PicturePageState(
+        title: nil,
+        showStats: nil,
+        saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
+        saveEnergyNote: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second and this iPad's screen \
+          sleeps sooner. A warm iPad slows the picture either way.
+          """
       ),
       keyboard: MobileKeyboardSettingsState(
         keys: "Keys",

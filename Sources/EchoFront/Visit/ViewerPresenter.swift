@@ -26,6 +26,8 @@ package enum ViewerPresenter {
   ///     nobody asks them to check it.
   ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
   ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
+  ///   - saving: What the device saves while it shows the Mac, where it saves; a Mac gives none, and shows nothing of
+  ///     it.
   /// - Returns: What the window draws around and over the picture.
   package static func chrome(
     macs: VisitMacs,
@@ -41,7 +43,8 @@ package enum ViewerPresenter {
     routed: Bool,
     typed: Bool = false,
     keys: String,
-    keysCapped: String
+    keysCapped: String,
+    saving: SavingShown? = nil
   ) -> ViewerChromeState {
     // The name as the sentences below hold it; the header shows it as it is.
     let name = macs.name.inSentence
@@ -108,7 +111,8 @@ package enum ViewerPresenter {
         mode: mode,
         passingNote: passingNote,
         connectingShown: connectingShown,
-        stillWaiting: stillWaiting
+        stillWaiting: stillWaiting,
+        saving: saving
       )
       // Silent: paused as while reconnecting, as a standby link may take over at any moment.
       if watching.silent {
@@ -142,7 +146,8 @@ package enum ViewerPresenter {
         mode: .watching,
         passingNote: nil,
         connectingShown: connectingShown,
-        stillWaiting: false
+        stillWaiting: false,
+        saving: saving
       )
       pause(
         &state,
@@ -378,7 +383,8 @@ package enum ViewerPresenter {
     mode: ViewerMode,
     passingNote: String?,
     connectingShown: Bool,
-    stillWaiting: Bool
+    stillWaiting: Bool,
+    saving: SavingShown?
   ) {
     if watching.displays.count > 1 {
       state.displays = watching.displays.enumerated()
@@ -447,7 +453,7 @@ package enum ViewerPresenter {
       return
     }
     state.hasPicture = true
-    state.statsLines = state.showsStats ? stats(watching) : []
+    state.statsLines = state.showsStats ? stats(watching, saving: saving.map { savingLine($0, here: here) }) : []
     state.canControl = watching.control == .allowed
     state.mode = state.canControl ? mode : .watching
     state.status =
@@ -462,6 +468,12 @@ package enum ViewerPresenter {
       state.note = ViewerWords.watchOnly(name)
     case .allowed:
       state.note = passingNote
+    }
+    if let saving {
+      state.saving = savingMark(saving, here: here)
+      state.savingCard = savingCard(saving, name: name, here: here)
+      // Why the picture is slower gives way to a note already there.
+      state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: name, here: here) }
     }
   }
 
@@ -515,10 +527,11 @@ package enum ViewerPresenter {
   }
 
   /// The stats card: how long a picture takes from screen to screen (the median, and the slowest twentieth), how
-  /// often and how large it comes, the round trip, where the time goes, how sharp it is, and how many are late.
-  static func stats(_ watching: Watching) -> [StatsLine] {
+  /// often and how large it comes, the round trip, where the time goes, how sharp it is, and how many are late; and
+  /// last, where the device saves while it shows a Mac, the line that says why.
+  static func stats(_ watching: Watching, saving: StatsLine? = nil) -> [StatsLine] {
     let summary = watching.stats
-    return [
+    let lines = [
       StatsLine(label: ViewerWords.delay, value: delay(summary)),
       StatsLine(label: ViewerWords.frames, value: summary.map { ViewerWords.perSecond($0.framesPerSecond) } ?? none),
       StatsLine(
@@ -534,6 +547,7 @@ package enum ViewerPresenter {
       StatsLine(label: ViewerWords.quality, value: summary.map { ViewerWords.qp($0.qp) } ?? none),
       StatsLine(label: ViewerWords.late, value: summary.map { ViewerWords.lateFrames($0.late) } ?? none),
     ]
+    return lines + [saving].compactMap { $0 }
   }
 
   private static func delay(_ summary: StatsSummary?) -> String {

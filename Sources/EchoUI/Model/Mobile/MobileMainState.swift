@@ -45,6 +45,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var keysItem: String?
   /// Help › Gestures, while open.
   public var gestures: GestureListState?
+  /// The card the bar's saving mark opens, while open.
+  public var savingCard: SavingCardState?
 
   /// Creates the state.
   public init(
@@ -66,7 +68,8 @@ public struct MobileMainState: Equatable, Sendable {
     settings: MobileSettingsState?,
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
-    gestures: GestureListState? = nil
+    gestures: GestureListState? = nil,
+    savingCard: SavingCardState? = nil
   ) {
     self.macsHeading = macsHeading
     self.macs = macs
@@ -87,5 +90,6 @@ public struct MobileMainState: Equatable, Sendable {
     self.keys = keys
     self.keysItem = keysItem
     self.gestures = gestures
+    self.savingCard = savingCard
   }
 }

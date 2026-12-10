@@ -18,6 +18,11 @@ public struct DeviceKind: Sendable {
   /// where it is held in the hand.
   let heatAhead: Int
 
+  /// Whether the screen sleeps sooner for a still picture while Low Power Mode is on, which Settings says only then.
+  var sleepsSoonerInLowPowerMode: Bool {
+    lowPowerQuietAfter < quietAfter
+  }
+
   // Five minutes, a starting value: long enough to read a still page, short of leaving the screen lit for good.
   private static let iPadQuietAfter = Duration.seconds(300)
 

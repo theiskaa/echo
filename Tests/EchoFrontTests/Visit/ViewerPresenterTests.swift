@@ -527,6 +527,159 @@ struct ViewerPresenterTests {
     #expect(lines[2].value == "1512 × 982")
   }
 
+  // What an iPad shows of Studio's picture while it saves as `saving` says, the stats on.
+  private func saved(
+    _ saving: SavingShown,
+    watching: Watching? = nil,
+    note: String? = nil
+  ) -> ViewerChromeState {
+    var macs = VisitMacs.plain("Studio", thisMac: "iPad")
+    macs.here = .iPad
+    return ViewerPresenter.chrome(
+      macs: macs,
+      phase: .connected(watching ?? self.watching()),
+      mode: .watching,
+      scale: .fit,
+      showsStats: true,
+      connectingShown: true,
+      reconnectingShown: true,
+      stillWaiting: false,
+      passingNote: note,
+      pairAgainFailed: nil,
+      routed: false,
+      keys: "⌘/",
+      keysCapped: "⌘ /",
+      saving: saving
+    )
+  }
+
+  private func saving(
+    _ reason: SavingReason?,
+    cap: FrameCap = .thirty,
+    sleepsSooner: Bool = false,
+    saveEnergy: Bool = true,
+    note: SavingShown.Note? = nil
+  ) -> SavingShown {
+    SavingShown(reason: reason, cap: cap, sleepsSooner: sleepsSooner, saveEnergy: saveEnergy, note: note)
+  }
+
+  @Test("a Mac's header carries no mark and its stats card is as it was")
+  func noMarkOnAMac() {
+    let shown = chrome(.connected(watching()))
+    #expect(shown.saving == nil)
+    #expect(shown.savingCard == nil)
+    #expect(shown.note == nil)
+    let labels = ViewerPresenter.stats(watching())
+      .map(\.label)
+    #expect(!labels.contains(ViewerWords.saving))
+    let visit = VisitShown(
+      address: "work",
+      choiceID: "work",
+      serial: 1,
+      chrome: shown,
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(visit.page?.0.saving == nil)
+  }
+
+  @Test("the iPad's mark is a leaf in Low Power Mode and a thermometer when warm")
+  func mark() {
+    let leaf = saved(saving(.lowPowerMode)).saving
+    #expect(leaf?.symbol == "leaf.fill")
+    #expect(leaf?.tone == .chosen)
+    #expect(leaf?.label == "Saving energy")
+    #expect(leaf?.value == "Low Power Mode is on")
+    #expect(leaf?.hint == "Shows what Echo saves, and turns it off.")
+    #expect(saved(saving(.lowDataMode)).saving?.symbol == "leaf.fill")
+    #expect(saved(saving(.lowDataMode)).saving?.value == "Low Data Mode is on")
+    let warm = saved(saving(.warm)).saving
+    #expect(warm?.symbol == "thermometer.medium")
+    #expect(warm?.tone == .heat)
+    #expect(warm?.value == "This iPad is warm")
+    let hot = saved(saving(.hot, cap: .fifteen)).saving
+    #expect(hot?.symbol == "thermometer.high")
+    #expect(hot?.value == "This iPad is hot")
+    // Nothing a person can feel is saved: no mark, and no card.
+    let nothing = saved(saving(nil, cap: .sixty))
+    #expect(nothing.saving == nil)
+    #expect(nothing.savingCard == nil)
+  }
+
+  @Test("the mark stands in the bar's header beside the state, and stays while the picture is paused")
+  func markInTheHeader() {
+    let shown = saved(saving(.lowPowerMode))
+    let visit = VisitShown(
+      address: "studio",
+      choiceID: "studio",
+      serial: 1,
+      chrome: shown,
+      letIn: true,
+      ended: false,
+      onStage: true,
+      pulse: 0
+    )
+    #expect(visit.page?.0.saving == shown.saving)
+    var silent = watching()
+    silent.silent = true
+    #expect(saved(saving(.lowPowerMode), watching: silent).saving == shown.saving)
+    // With no picture to show, there is no mark.
+    #expect(saved(saving(.lowPowerMode), watching: watching(.locked)).saving == nil)
+  }
+
+  @Test("the card names the reason and each step that holds")
+  func card() {
+    let lowPower = saved(saving(.lowPowerMode, sleepsSooner: true)).savingCard
+    #expect(lowPower?.title == "Low Power Mode is on")
+    #expect(lowPower?.symbol == "leaf.fill")
+    let lines = [
+      "Studio's picture shows up to 30 frames a second.",
+      "This iPad's screen may sleep sooner while Studio's screen is still.",
+    ]
+    #expect(lowPower?.lines == lines)
+    #expect(lowPower?.saveEnergy == SwitchRowState(title: "Save Energy", detail: nil, isOn: true))
+    #expect(lowPower?.footnote == "Also in Settings, under Picture.")
+    // A device whose screen keeps its usual time doesn't say it sleeps sooner.
+    #expect(saved(saving(.lowDataMode)).savingCard?.lines == [lines[0]])
+    let hot = saved(saving(.hot, cap: .fifteen, sleepsSooner: true)).savingCard
+    #expect(hot?.title == "This iPad is hot")
+    #expect(hot?.lines.first == "Studio's picture shows up to 15 frames a second.")
+    #expect(hot?.footnote == "A warm iPad slows the picture even with Save Energy off, to protect it.")
+    let off = saved(saving(.warm, saveEnergy: false, note: .warm)).savingCard
+    #expect(off?.title == "This iPad is warm")
+    #expect(off?.saveEnergy.isOn == false)
+    #expect(off?.footnote == hot?.footnote)
+  }
+
+  @Test("the iPad's stats card says what it saves")
+  func savingLine() {
+    let lines = saved(saving(.lowDataMode)).statsLines
+    #expect(lines.count == 12)
+    #expect(lines.last == StatsLine(label: "Saving", value: "Low Data Mode is on"))
+    #expect(saved(saving(nil, cap: .sixty)).statsLines.last == StatsLine(label: "Saving", value: ViewerWords.none))
+  }
+
+  @Test("a hot iPad says so at the picture's foot, under a note already there")
+  func hotNote() {
+    let hot = saving(.hot, cap: .fifteen, note: .hot)
+    let words = "This iPad is hot. Studio's picture is slower until it cools."
+    #expect(saved(hot).note == words)
+    // A note already there stays: why Control is greyed out, or one that passes.
+    #expect(saved(hot, watching: watching(.watchOnly)).note == ViewerWords.watchOnly("Studio"))
+    #expect(saved(hot, note: "copied").note == "copied")
+    // While only warm, with Save Energy on, the mark alone says it.
+    #expect(saved(saving(.warm)).note == nil)
+  }
+
+  @Test("with Save Energy off, a warm iPad's note says why")
+  func warmNote() {
+    let warm = saving(.warm, saveEnergy: false, note: .warm)
+    #expect(saved(warm).note == "This iPad is warm. Studio's picture is slower until it cools.")
+    #expect(saved(warm).saving?.symbol == "thermometer.medium")
+  }
+
   @Test("until the first frame is drawn the page stays, or Connecting shows once connecting has taken a moment")
   func heldUntilDrawn() {
     let quick = chrome(.connected(watching(drawn: false)), shown: false)

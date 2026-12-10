@@ -5,10 +5,10 @@ import SwiftUI
 /// the way back in its bar. A paired Mac's page opens from Macs, and the gestures from Touch, as Help › Gestures lists
 /// them. The pages open are the state's, so Settings opens on its first page each time, and a sample can show any
 /// page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a sidebar and a page for each
-/// section. Its sections, their symbols and names, its rows, the shortcut's card, About and Forget's question are the
-/// Mac's; the card's recorder is the view given, which takes the next key typed while the card waits. Esc on a
-/// keyboard closes Settings from whichever page is in front, as it closes a sheet on iOS, while the state says it
-/// does; a page back is the bar's own button.
+/// section. Its sections, their symbols and names, its rows, Picture's page, the shortcut's card, About and Forget's
+/// question are the Mac's; the card's recorder is the view given, which takes the next key typed while the card waits.
+/// Esc on a keyboard closes Settings from whichever page is in front, as it closes a sheet on iOS, while the state says
+/// it does; a page back is the bar's own button.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -43,6 +43,10 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileGeneralPage(state: state.general, title: state.title(of: .general), send: send)
     case .section(.macs):
       MobileMacsPage(state: state.macs, title: state.title(of: .macs), send: send)
+    case .section(.picture):
+      SheetPage(title: state.title(of: .picture)) {
+        PicturePage(state: state.picture, look: .sheet, send: { send(.settings($0)) }) { send(.saveEnergy($0)) }
+      }
     case .section(.keyboard):
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send) {
         recorder
@@ -53,7 +57,7 @@ struct MobileSettingsView<Recorder: View>: View {
       SheetPage(title: state.title(of: .about)) {
         AboutPage(state: state.about) { _ in }
       }
-    case .section(.sharing), .section(.picture):
+    case .section(.sharing):
       EmptyView()
     case .mac(let id):
       if let mac = state.macs.mac(id) {

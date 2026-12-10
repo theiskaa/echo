@@ -1,5 +1,5 @@
 /// Settings' sections. Each front end shows its own, in its own order: the Mac's sidebar lists sharing, Macs, picture,
-/// keyboard and about; iOS's first page lists general, Macs, keyboard, touch and about.
+/// keyboard and about; iOS's first page lists general, Macs, picture, keyboard, touch and about.
 public enum SettingsSection: String, Sendable, Identifiable {
   /// This device's name, on iOS.
   case general

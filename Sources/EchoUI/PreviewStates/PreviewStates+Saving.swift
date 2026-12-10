@@ -1,0 +1,103 @@
+#if DEBUG
+  import SwiftUI
+
+  extension PreviewStates {
+    /// The mark in each of its three drawings: the leaf of Low Power Mode, and the thermometer of a warm and a hot
+    /// device.
+    static let savingMarks = [
+      PreviewSample(name: "leaf", state: savingMark("leaf.fill", .chosen, "Low Power Mode is on")),
+      PreviewSample(name: "warm", state: savingMark("thermometer.medium", .heat, "This iPad is warm")),
+      PreviewSample(name: "hot", state: savingMark("thermometer.high", .heat, "This iPad is hot")),
+    ]
+
+    static func savingMark(_ symbol: String, _ tone: SavingMarkState.Tone, _ reason: String) -> SavingMarkState {
+      SavingMarkState(
+        symbol: symbol,
+        tone: tone,
+        label: "Saving energy",
+        value: reason,
+        hint: "Shows what Echo saves, and turns it off."
+      )
+    }
+
+    static let savingCapLine = "Studio's picture shows up to 30 frames a second."
+    static let savingScreenLine = "This iPad's screen may sleep sooner while Studio's screen is still."
+    static let savingHeatFootnote = "A warm iPad slows the picture even with Save Energy off, to protect it."
+    static let savingHotNote = "This iPad is hot. Studio's picture is slower until it cools."
+    static let savingWarmNote = "This iPad is warm. Studio's picture is slower until it cools."
+
+    /// The card as the mark `mark` opens it, with `lines` for its steps.
+    static func savingCard(_ mark: SavingMarkState, lines: [String], isOn: Bool = true) -> SavingCardState {
+      SavingCardState(
+        symbol: mark.symbol,
+        tone: mark.tone,
+        title: mark.value,
+        lines: lines,
+        saveEnergy: SwitchRowState(title: "Save Energy", detail: nil, isOn: isOn),
+        footnote: mark.tone == .heat ? savingHeatFootnote : "Also in Settings, under Picture."
+      )
+    }
+
+    static let savingLowPower = savingCard(savingMarks[0].state, lines: [savingCapLine, savingScreenLine])
+    static let savingLowData = savingCard(
+      savingMark("leaf.fill", .chosen, "Low Data Mode is on"),
+      lines: [savingCapLine]
+    )
+    static let savingWarm = savingCard(savingMarks[1].state, lines: [savingCapLine])
+    static let savingHot = savingCard(
+      savingMarks[2].state,
+      lines: ["Studio's picture shows up to 15 frames a second.", savingScreenLine]
+    )
+    /// A warm device whose person turned Save Energy off: the picture is slower all the same.
+    static let savingWarmOff = savingCard(savingMarks[1].state, lines: [savingCapLine], isOn: false)
+
+    /// The card for each reason, and for a warm device with Save Energy off.
+    static let savingCards = [
+      PreviewSample(name: "low-power", state: savingLowPower),
+      PreviewSample(name: "low-data", state: savingLowData),
+      PreviewSample(name: "warm", state: savingWarm),
+      PreviewSample(name: "hot", state: savingHot),
+      PreviewSample(name: "warm-off", state: savingWarmOff),
+    ]
+
+    /// The card a mark opens where a sample has none of its own: the one that names the mark's reason.
+    static func savingCard(for mark: SavingMarkState?) -> SavingCardState {
+      savingCards.first { $0.state.title == mark?.value }?
+        .state ?? savingLowPower
+    }
+
+    /// Studio's picture while the device saves: `mark` beside the bar's state, `note` at the picture's foot, and the
+    /// mark's card open when `card` is given.
+    static func mobileSaving(
+      _ mark: SavingMarkState,
+      note: String? = nil,
+      card: SavingCardState? = nil
+    ) -> MobileMainState {
+      var chrome = mobileWatched
+      chrome.note = note
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+      state.bar?.saving = mark
+      state.savingCard = card
+      return state
+    }
+
+    /// Studio's picture with the stats over it, their last line saying why the device saves.
+    static var mobileSavingStats: MobileMainState {
+      var chrome = mobileWatched
+      chrome.showsStats = true
+      chrome.statsLines = controlling.statsLines + [StatsLine(label: "Saving", value: "Low Power Mode is on")]
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+      state.bar?.saving = savingMarks[0].state
+      return state
+    }
+
+    /// Settings' Picture with Save Energy turned off.
+    static var mobileSettingsSaveEnergyOff: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.picture)])
+      settings.picture.saveEnergy?.isOn = false
+      settings.picture.saveEnergy?.detail = "Off"
+      settings.sections[1][0].value = "Off"
+      return settings
+    }
+  }
+#endif

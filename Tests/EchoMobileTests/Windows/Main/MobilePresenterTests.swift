@@ -48,7 +48,8 @@ struct MobilePresenterTests {
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
     lift: CGFloat = 0,
-    last: LastInput? = nil
+    last: LastInput? = nil,
+    savingOpen: Bool = false
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -72,7 +73,8 @@ struct MobilePresenterTests {
       keys: keys,
       keysItem: keysItem,
       lift: lift,
-      last: last
+      last: last,
+      savingOpen: savingOpen
     )
   }
 
@@ -85,7 +87,8 @@ struct MobilePresenterTests {
     typed: Bool = false,
     reconnectingShown: Bool = false,
     scale: ViewerScale = .fit,
-    keys: String = ""
+    keys: String = "",
+    saving: SavingShown? = nil
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -106,7 +109,8 @@ struct MobilePresenterTests {
       pairAgainFailed: nil,
       routed: false,
       keys: keys,
-      keysCapped: keys
+      keysCapped: keys,
+      saving: saving
     )
     return VisitShown(
       address: "studio",
@@ -164,6 +168,24 @@ struct MobilePresenterTests {
     #expect(editor.note == "Only this iPad uses this name.")
     #expect(drawn.macs.map(\.name) == ["Garage"])
     #expect(state([paired]).editor == nil)
+  }
+
+  @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
+  func savingCard() {
+    let lowPower = SavingShown(reason: .lowPowerMode, cap: .thirty, sleepsSooner: false, saveEnergy: true)
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let saves = visit(.connected(watching), saving: lowPower)
+    let shut = state([studio], chosen: chosen, visit: saves)
+    #expect(shut.bar?.saving?.symbol == "leaf.fill")
+    #expect(shut.savingCard == nil)
+    let open = state([studio], chosen: chosen, visit: saves, savingOpen: true)
+    #expect(open.savingCard?.title == "Low Power Mode is on")
+    #expect(open.savingCard == saves.chrome.savingCard)
+    // Once nothing is saved the mark goes, and its card with it.
+    let nothing = SavingShown(reason: nil, cap: .sixty, sleepsSooner: false, saveEnergy: false)
+    let lifted = state([studio], chosen: chosen, visit: visit(.connected(watching), saving: nothing), savingOpen: true)
+    #expect(lifted.bar?.saving == nil)
+    #expect(lifted.savingCard == nil)
   }
 
   @Test("the add page shows when no Mac is known")

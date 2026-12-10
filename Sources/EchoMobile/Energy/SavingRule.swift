@@ -15,6 +15,8 @@ import EchoWire
 nonisolated enum SavingRule {
   /// How long a still picture keeps a hot device's screen lit.
   static let hotQuietAfter = Duration.seconds(60)
+  /// The most new pictures a second the Mac is asked for in Low Power Mode and in Low Data Mode.
+  static let modeCap = FrameCap.thirty
 
   /// What Echo saves now.
   ///
@@ -25,12 +27,12 @@ nonisolated enum SavingRule {
   /// - Returns: The steps to take.
   static func saving(_ facts: SavingFacts, heat: Heat, kind: DeviceKind) -> Saving {
     let asked = facts.saveEnergy
-    let modeCap: FrameCap = asked && (facts.lowPowerMode || facts.lowDataMode) ? .thirty : .sixty
+    let inMode = asked && (facts.lowPowerMode || facts.lowDataMode)
     let cap: FrameCap =
       switch heat {
       case .hot: .fifteen
       case .warm: .thirty
-      case .fair, .cool: modeCap
+      case .fair, .cool: inMode ? modeCap : .sixty
       }
     var quiet = kind.quietAfter
     if asked, facts.lowPowerMode {

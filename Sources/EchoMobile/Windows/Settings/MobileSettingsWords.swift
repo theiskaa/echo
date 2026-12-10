@@ -118,6 +118,18 @@ enum MobileSettingsWords {
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"
   )
+  static let saveEnergy = String(
+    localized: "Save Energy",
+    comment: "Settings › Picture: the switch that lets Echo save while Low Power Mode or Low Data Mode is on"
+  )
+  static let saveEnergyAutomatically = String(
+    localized: "Automatically",
+    comment: "Settings › Picture: where Save Energy stands while it is on, as Echo then saves whenever a mode is on"
+  )
+  static let saveEnergyOff = String(
+    localized: "Off",
+    comment: "Settings › Picture: where Save Energy stands while it is off"
+  )
   static let appName = String(localized: "Echo", comment: "Settings › About: the app's name")
   static let aboutNote = String(
     localized: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
@@ -129,6 +141,30 @@ enum MobileSettingsWords {
     // The Mac names itself in its own Settings.
     case .mac, .iPad:
       String(localized: "This iPad", comment: "Settings › General: the group over this device's name")
+    }
+  }
+
+  /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
+  /// sleeps sooner in Low Power Mode, that it does.
+  static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
+    switch (sleepsSooner, here) {
+    // The Mac saves nothing, and its own Settings has no Save Energy.
+    case (true, .mac), (true, .iPad):
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second and this iPad's \
+          screen sleeps sooner. A warm iPad slows the picture either way.
+          """,
+        comment: "Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode"
+      )
+    case (false, .mac), (false, .iPad):
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPad \
+          slows the picture either way.
+          """,
+        comment: "Settings › Picture: under Save Energy"
+      )
     }
   }
 

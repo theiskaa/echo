@@ -94,6 +94,18 @@ struct SettingsPresenterTests {
     #expect(macs.pages.first { $0.section == .about }?.lead == nil)
   }
 
+  @Test("the Mac's Picture page has its stats switch and no Save Energy")
+  func picturePage() {
+    let pages = state(.picture).pages
+    guard case .picture(let picture) = pages.first(where: { $0.section == .picture })?.content else {
+      Issue.record("the Mac's Settings has no Picture page")
+      return
+    }
+    #expect(picture.showStats != nil)
+    #expect(picture.saveEnergy == nil)
+    #expect(picture.saveEnergyNote == nil)
+  }
+
   @Test("the sidebar says whether this Mac is shared, under the name and icon chosen for it")
   func thisMacSummary() {
     var looks = MacLooks()

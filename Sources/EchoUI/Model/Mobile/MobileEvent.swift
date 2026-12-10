@@ -62,6 +62,12 @@ public enum MobileEvent: Equatable, Sendable {
   case showGestures
   /// Closes Help › Gestures.
   case closeGestures
+  /// Opens the card that says what the device saves, from the bar's saving mark.
+  case openSaving
+  /// Closes that card.
+  case closeSaving
+  /// Whether Echo saves energy in Low Power Mode and Low Data Mode, from that card's switch or Settings › Picture's.
+  case saveEnergy(Bool)
   /// What the person does on the keys row.
   case keys(KeyRowEvent)
   /// The room the Mac's picture has and what stands at its foot, the keys row and Echo's own keyboard, as the window

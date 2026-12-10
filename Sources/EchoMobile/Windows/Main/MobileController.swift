@@ -13,7 +13,8 @@ import SwiftUI
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
 /// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help ›
-/// Gestures.
+/// Gestures. The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by
+/// itself once the device saves nothing.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -36,6 +37,8 @@ final class MobileController {
   // are changed.
   private var settings = MobileSettingsSession()
   private var gesturesOpen = false
+  // Whether the person opened the card of the bar's saving mark.
+  private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
 
@@ -120,6 +123,14 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
+    // Once the device saves nothing, the mark goes and its card with it, which then stays shut until asked for again.
+    follow { [weak self] in
+      self?.visit?.shown?.chrome.saving == nil
+    } apply: { [weak self] gone in
+      if gone {
+        self?.savingOpen = false
+      }
+    }
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
     keyboards = Task { [weak self] in
@@ -180,6 +191,8 @@ final class MobileController {
           keys: keysChoice,
           pointing: preferences.pointingDefault,
           picks: preferences.pointing,
+          saveEnergy: preferences.saveEnergy,
+          sleepsSooner: kind.sleepsSoonerInLowPowerMode,
           path: settings.path,
           version: version,
           here: kind.here
@@ -190,7 +203,8 @@ final class MobileController {
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
-      gestures: gesturesOpen ? GestureListPresenter.state : nil
+      gestures: gesturesOpen ? GestureListPresenter.state : nil,
+      savingOpen: savingOpen
     )
   }
 
@@ -307,6 +321,12 @@ final class MobileController {
       gesturesOpen = true
     case .closeGestures:
       gesturesOpen = false
+    case .openSaving:
+      savingOpen = true
+    case .closeSaving:
+      savingOpen = false
+    case .saveEnergy(let on):
+      preferences.saveEnergy = on
     case .keys(let event):
       if event == .openSystemSettings {
         openSettings()

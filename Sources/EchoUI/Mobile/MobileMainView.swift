@@ -13,7 +13,8 @@ import SwiftUI
 /// says, the bar's own ground showing under its controls while it has. The window tells the picture's room, and what
 /// stands at its foot, as they change. Settings shows in a form sheet, which keeps its size as its pages open; its
 /// shortcut card takes the next key typed through the recorder given. Help › Gestures shows in a sheet of its own
-/// (``GestureList``).
+/// (``GestureList``). While the device saves, the mark that says so stands beside the bar's words (``SavingMark``),
+/// and opens its card in a popover (``SavingCard``).
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -219,12 +220,28 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
   // room first where its words are a little shorter than the name, as its dot and gap don't shrink.
   private func title(_ bar: HeaderState) -> some View {
-    ViewThatFits(in: .horizontal) {
-      HeaderTitle(header: bar)
-        .fixedSize()
-      HeaderTitle(header: bar)
+    HStack(spacing: MainLayout.headerGap) {
+      ViewThatFits(in: .horizontal) {
+        HeaderTitle(header: bar)
+          .fixedSize()
+        HeaderTitle(header: bar)
+      }
+      if let saving = bar.saving {
+        savingMark(saving)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
+  // opens from it while the state has one.
+  private func savingMark(_ saving: SavingMarkState) -> some View {
+    SavingMark(state: saving) { send(.openSaving) }
+      .popover(isPresented: Binding(get: { state.savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
+        if let card = state.savingCard {
+          SavingCard(state: card) { send(.saveEnergy($0)) }
+        }
+      }
   }
 
   // The keys row, as wide as the picture's room, whose layout stands it across the room's foot. Its height is its own,

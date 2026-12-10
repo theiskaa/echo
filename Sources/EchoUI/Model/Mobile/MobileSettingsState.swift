@@ -16,6 +16,8 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var general: MobileGeneralSettingsState
   /// Macs: the paired Macs, each with a page of its own, and the way to add one.
   public var macs: MobileMacsSettingsState
+  /// Picture: Save Energy.
+  public var picture: PicturePageState
   /// Keyboard: the keys row, how held keys repeat, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
@@ -34,6 +36,7 @@ public struct MobileSettingsState: Equatable, Sendable {
     sections: [[SettingsSectionRow]],
     general: MobileGeneralSettingsState,
     macs: MobileMacsSettingsState,
+    picture: PicturePageState,
     keyboard: MobileKeyboardSettingsState,
     touch: MobileTouchSettingsState,
     gestures: GestureListState,
@@ -46,6 +49,7 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.sections = sections
     self.general = general
     self.macs = macs
+    self.picture = picture
     self.keyboard = keyboard
     self.touch = touch
     self.gestures = gestures

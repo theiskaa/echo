@@ -1,5 +1,5 @@
 /// The card's header: the Mac's name and where it stands, and while a visit goes on, its controls and the button that
-/// leaves it.
+/// leaves it; where the device saves while it shows a Mac, the mark that says so.
 public struct HeaderState: Equatable, Sendable {
   /// The Mac's name.
   public var name: String
@@ -13,6 +13,8 @@ public struct HeaderState: Equatable, Sendable {
   public var leave: String?
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   public var pulse: Int
+  /// The mark beside the state while the device saves; nil while it saves nothing, and on a Mac, which never does.
+  public var saving: SavingMarkState?
 
   /// Creates the header.
   public init(
@@ -21,7 +23,8 @@ public struct HeaderState: Equatable, Sendable {
     dot: ViewerDot?,
     controls: ViewerChromeState?,
     leave: String?,
-    pulse: Int
+    pulse: Int,
+    saving: SavingMarkState? = nil
   ) {
     self.name = name
     self.status = status
@@ -29,5 +32,6 @@ public struct HeaderState: Equatable, Sendable {
     self.controls = controls
     self.leave = leave
     self.pulse = pulse
+    self.saving = saving
   }
 }

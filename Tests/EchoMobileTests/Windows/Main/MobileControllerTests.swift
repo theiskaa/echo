@@ -564,6 +564,24 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work"])
   }
 
+  @Test("Save Energy turned off is kept, and shows on Settings' Picture page and its row")
+  func saveEnergyTurnedOff() async throws {
+    let defaults = suite.defaults
+    let controller = try await controller(defaults: defaults, nearby: { [] })
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.picture.saveEnergy?.isOn == true)
+    controller.send(.saveEnergy(false))
+    #expect(!MobilePreferences(defaults).saveEnergy)
+    #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
+    let picture = controller.state.settings?.sections
+      .joined()
+      .first { $0.section == .picture }
+    #expect(picture?.value == "Off")
+    // With no visit there is no mark, so its card never shows.
+    controller.send(.openSaving)
+    #expect(controller.state.savingCard == nil)
+  }
+
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
     let defaults = suite.defaults

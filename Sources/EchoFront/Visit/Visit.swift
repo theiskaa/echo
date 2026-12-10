@@ -935,7 +935,8 @@ package final class Visit {
       routed: state.routed,
       typed: visit?.typed == true && visit?.key == nil,
       keys: facts.shortcut.shown,
-      keysCapped: facts.shortcut.capped
+      keysCapped: facts.shortcut.capped,
+      saving: facts.saving
     )
   }
 

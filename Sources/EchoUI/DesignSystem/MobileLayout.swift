@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The sizes of what only iOS draws: a page of one column of sections down the page's ground, as the page for adding a
-/// Mac and Settings' pages are, the bar at a sheet's top, a row's count, a section's icon, and a choice drawn as tiles.
+/// Mac and Settings' pages are, the bar at a sheet's top, a row's count, a section's icon, a choice drawn as tiles, and
+/// the card that says what the device saves.
 enum MobileLayout {
   /// The most the column takes across.
   static let column: CGFloat = 600
@@ -48,4 +49,11 @@ enum MobileLayout {
   static let scenePadRadius: CGFloat = 4
   static let scenePadGap: CGFloat = 4
   static let scenePadTouch: CGFloat = 5
+  /// The card the saving mark opens: the most it takes across, and at an accessibility text size, its inset, and the
+  /// gaps between its title, its lines and its switch, and between two lines.
+  static let savingCard: CGFloat = 340
+  static let savingCardWide: CGFloat = 560
+  static let savingCardInset = Spacing.xl
+  static let savingCardGap = Spacing.l
+  static let savingLineGap = Spacing.xs
 }

@@ -53,6 +53,9 @@ public enum Palette {
   static let destructive = Color.red
   /// A status at rest.
   static let resting = Color(platform: .tertiaryLabelColor)
+  /// The mark that says the device saves by the person's own choice, as in Low Power Mode: the state line's own quiet
+  /// ink, so it reads as part of the state and not as a warning, and never as the green of a live picture.
+  static let saving = Color.secondary
   /// A tile's symbol: the system's label colour as a colour of its own. A symbol in SwiftUI's primary goes blank in an
   /// iPad's sheet the moment the sheet starts to leave, while its words stay.
   static let label = Color(platform: .labelColor)

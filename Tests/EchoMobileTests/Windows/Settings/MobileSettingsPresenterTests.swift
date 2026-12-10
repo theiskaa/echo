@@ -22,13 +22,15 @@ struct MobileSettingsPresenterTests {
     mayConnectHere: false
   )
 
-  @Test("the first page lists General and Macs, then Keyboard and Touch, then About, each by the section's name")
+  @Test(
+    "the first page lists General and Macs, then Picture, Keyboard and Touch, then About, each by the section's name"
+  )
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.keyboard, .touch], [.about]])
+    #expect(rows.map { $0.map(\.section) } == [[.general, .macs], [.picture, .keyboard, .touch], [.about]])
     let titles = rows.joined()
       .map(\.title)
-    #expect(titles == ["General", "Macs", "Keyboard", "Touch", "About"])
+    #expect(titles == ["General", "Macs", "Picture", "Keyboard", "Touch", "About"])
   }
 
   @Test("General's row shows this iPad's name as the Macs see it, iPad until one is typed")
@@ -275,6 +277,28 @@ struct MobileSettingsPresenterTests {
     #expect(keyboard.repeatDelay.value.hasPrefix("0,5"))
     #expect(keyboard.repeatDelay.spoken.hasPrefix("0,5"))
     #expect(keyboard.repeatRate.value.hasPrefix("5,5"))
+  }
+
+  @Test("the iPad's Picture page has Save Energy, Automatically while on and Off once turned off, and no stats switch")
+  func picture() {
+    let on = settings().picture
+    #expect(on.showStats == nil)
+    #expect(on.saveEnergy?.title == "Save Energy")
+    #expect(on.saveEnergy?.detail == "Automatically")
+    #expect(on.saveEnergy?.isOn == true)
+    #expect(row(.picture, in: settings())?.value == "Automatically")
+    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false, here: .iPad)
+    #expect(off.saveEnergy?.detail == "Off")
+    #expect(off.saveEnergy?.isOn == false)
+  }
+
+  @Test("Save Energy's note says the screen sleeps sooner only on a device whose screen does in Low Power Mode")
+  func pictureNote() {
+    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false, here: .iPad).saveEnergyNote
+    let frames = "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second"
+    #expect(keeps == "\(frames). A warm iPad slows the picture either way.")
+    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true, here: .iPad).saveEnergyNote
+    #expect(sooner == "\(frames) and this iPad's screen sleeps sooner. A warm iPad slows the picture either way.")
   }
 
   // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,

@@ -5,15 +5,16 @@ import Foundation
 
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
-/// editor changes its name and icon, with how fingers point on it and Forget; Keyboard
-/// (``keyboard(_:shortcut:here:)``), with the control shortcut drawn as the Mac's Settings draws it; Touch
-/// (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
+/// editor changes its name and icon, with how fingers point on it and Forget; Picture
+/// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard (``keyboard(_:shortcut:here:)``), with the
+/// control shortcut drawn as the Mac's Settings draws it; Touch (``touch(_:)``), how fingers point on a Mac with no
+/// pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
 /// which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded or a Mac's name
 /// changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The first page's sections, in their groups, in order.
-  static let groups: [[SettingsSection]] = [[.general, .macs], [.keyboard, .touch], [.about]]
+  static let groups: [[SettingsSection]] = [[.general, .macs], [.picture, .keyboard, .touch], [.about]]
 
   /// Settings.
   ///
@@ -26,6 +27,8 @@ enum MobileSettingsPresenter {
   ///   - keys: The keyboard's choices, and the shortcut's recording.
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
+  ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
+  ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
   ///   - here: The device, whose system a refused shortcut and the keyboard's footnotes name.
@@ -40,6 +43,8 @@ enum MobileSettingsPresenter {
     keys: MobileKeysChoice = MobileKeysChoice(),
     pointing: TouchMode? = nil,
     picks: [String: TouchMode] = [:],
+    saveEnergy: Bool = true,
+    sleepsSooner: Bool = false,
     path: [MobileSettingsPage] = [],
     version: (number: String, build: String),
     here: Here,
@@ -66,6 +71,7 @@ enum MobileSettingsPresenter {
             paired: macs.count,
             keys: keys.keyboard.shortcut,
             pointing: pointing,
+            saveEnergy: saveEnergy,
             version: version.number
           )
         }
@@ -91,6 +97,7 @@ enum MobileSettingsPresenter {
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MobileSettingsWords.forget
       ),
+      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
       keyboard: keyboard(keys, shortcut: shortcut, here: here, locale: locale),
       touch: touch(pointing),
       gestures: GestureListPresenter.state,
@@ -127,13 +134,15 @@ enum MobileSettingsPresenter {
   }
 
   // A section's row on the first page, with where the section stands: this device's name, how many Macs are paired,
-  // the control shortcut's keys, how fingers point on a Mac with no pick, or the app's version.
+  // whether Echo saves energy, the control shortcut's keys, how fingers point on a Mac with no pick, or the app's
+  // version.
   private static func row(
     _ section: SettingsSection,
     name: String?,
     paired: Int,
     keys shortcut: ControlShortcut,
     pointing: TouchMode?,
+    saveEnergy: Bool,
     version: String
   ) -> SettingsSectionRow {
     switch section {
@@ -151,7 +160,9 @@ enum MobileSettingsPresenter {
       SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
     case .about:
       SettingsSectionRow(section: section, title: section.title, value: version)
-    case .sharing, .picture:
+    case .picture:
+      SettingsSectionRow(section: section, title: section.title, value: saveEnergyWord(saveEnergy))
+    case .sharing:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

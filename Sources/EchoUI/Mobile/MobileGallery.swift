@@ -9,7 +9,8 @@
   /// Rename… opens the sample's editor beside the row. The gear shows Settings, its rows open their pages, an editor's
   /// Save and Cancel put it away, and its close button takes it away. More on the keys row opens or closes its tray,
   /// and the paste tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu of a window one column
-  /// wide, take the sample's keys row away and bring it back. Everything else goes nowhere. Drawn narrower than the
+  /// wide, take the sample's keys row away and bring it back. The saving mark opens its card, whose switch turns, as
+  /// Settings' Save Energy does, and a tap away closes it. Everything else goes nowhere. Drawn narrower than the
   /// window, or one column wide, it stands for a narrower window, approximately: it is narrowed inside the window it is
   /// in. Given a live stage, it stands that over the stand-in, so what fingers do on the picture can be looked at too,
   /// and tells it the picture's room as the window does.
@@ -32,6 +33,8 @@
     private let settings: MobileSettingsState
     // The sample's keys row, which Show Keys brings back.
     private let keys: KeyRowState?
+    // What the saving mark opens: the sample's own card, or the usual one for its mark.
+    private let savingCard: SavingCardState
 
     /// The names of the samples it can show.
     static var names: [String] {
@@ -70,6 +73,7 @@
       _state = State(initialValue: sample)
       settings = sample?.settings ?? PreviewStates.mobileSettings
       keys = sample?.keys
+      savingCard = sample?.savingCard ?? PreviewStates.savingCard(for: sample?.bar?.saving)
     }
 
     /// The view's content.
@@ -144,6 +148,13 @@
         room(measured)
       case .closeGestures:
         state?.gestures = nil
+      case .openSaving:
+        state?.savingCard = savingCard
+      case .closeSaving:
+        state?.savingCard = nil
+      case .saveEnergy(let on):
+        state?.savingCard?.saveEnergy.isOn = on
+        state?.settings?.picture.saveEnergy?.isOn = on
       default:
         break
       }

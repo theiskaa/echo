@@ -51,6 +51,7 @@ enum MobilePresenter {
   ///   - footCover: How much of the picture's foot the keys row or a keyboard covers, which the notes stand above.
   ///   - last: What the person last used on the picture, which the note and the hint talk to.
   ///   - gestures: Help › Gestures, while open.
+  ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -76,7 +77,8 @@ enum MobilePresenter {
     lift: CGFloat = 0,
     footCover: CGFloat = 0,
     last: LastInput? = nil,
-    gestures: GestureListState? = nil
+    gestures: GestureListState? = nil,
+    savingOpen: Bool = false
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let visitRow = visit?.row(in: macs)
@@ -161,7 +163,8 @@ enum MobilePresenter {
       settings: settings,
       keys: stage == .picture ? keys : nil,
       keysItem: visit == nil ? nil : keysItem,
-      gestures: gestures
+      gestures: gestures,
+      savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     )
   }
 
