@@ -6,8 +6,9 @@
   /// launch's arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names
   /// the sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide,
   /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, `-screen white` or
-  /// `-screen black` shows the Mac's screen all white or all black, and `-stage touch` or `-stage trackpad` stands a
-  /// live stage over the sample's picture, controlling a Mac that isn't there, fingers pointing so.
+  /// `-screen black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's
+  /// screen that shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the
+  /// sample's picture, controlling a Mac that isn't there, fingers pointing so.
   /// A narrower window is approximate: the sample is narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
@@ -20,6 +21,8 @@
     let keyboard: String?
     /// The Mac's screen as one colour, "white" or "black"; nil for the sample's own picture.
     let screen: String?
+    /// The size in pixels of a Mac's screen of the shape asked for; nil for the sample's own.
+    let shape: CGSize?
     /// How fingers point on a live stage over the picture, "touch" or "trackpad"; nil for no stage.
     let stage: String?
 
@@ -32,14 +35,36 @@
       let width = (arguments["width"] as? String)
         .flatMap(Double.init)
         .map { CGFloat($0) }
+      let shape = (arguments["shape"] as? String)
+        .flatMap { screen(shaped: $0) }
       return SampleLaunch(
         name: name,
         width: width,
         compact: arguments["compact"] as? String == "YES",
         keyboard: arguments["keyboard"] as? String,
         screen: arguments["screen"] as? String,
+        shape: shape,
         stage: arguments["stage"] as? String
       )
     }()
+
+    // How many pixels down a screen of the shape asked for is taken to be.
+    private static let shapeHeight = 1000.0
+
+    /// The size in pixels of a screen in a shape, 1,000 pixels down.
+    ///
+    /// - Parameter words: The shape, as its width to its height, "16:9", or the one over the other, "1.54".
+    /// - Returns: The size; nil for words that are no shape.
+    static func screen(shaped words: String) -> CGSize? {
+      let parts = words.split(separator: ":", omittingEmptySubsequences: false)
+        .map { Double($0) }
+      guard parts.count <= 2, let across = parts.first ?? nil, let down = parts.count == 2 ? parts[1] : 1,
+        across > 0, down > 0
+      else {
+        return nil
+      }
+      let width = across / down * shapeHeight
+      return CGSize(width: width.rounded(), height: shapeHeight)
+    }
   }
 #endif

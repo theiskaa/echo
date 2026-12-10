@@ -1,4 +1,5 @@
 #if DEBUG && os(iOS)
+  import CoreGraphics
   import EchoFront
   import EchoUI
   import EchoViewer
@@ -12,20 +13,24 @@
   @MainActor
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
-    private static let display = DisplayInfo(
-      id: 1,
-      name: "",
-      pixelWidth: 2880,
-      pixelHeight: 1800,
-      pointWidth: 1440,
-      pointHeight: 900
-    )
+    private static let studio = CGSize(width: 2880, height: 1800)
 
     /// The pane, controlling Studio.
     ///
-    /// - Parameter pointing: How fingers point on it.
+    /// - Parameters:
+    ///   - pointing: How fingers point on it.
+    ///   - shape: The size in pixels of Studio's display; nil for the samples' own.
     /// - Returns: The pane.
-    static func pane(pointing: TouchMode) -> StagePane {
+    static func pane(pointing: TouchMode, shape: CGSize?) -> StagePane {
+      let pixels = shape ?? studio
+      let display = DisplayInfo(
+        id: 1,
+        name: "",
+        pixelWidth: UInt32(pixels.width),
+        pixelHeight: UInt32(pixels.height),
+        pointWidth: UInt32(pixels.width / 2),
+        pointHeight: UInt32(pixels.height / 2)
+      )
       let clipboard = MobileClipboard(.empty)
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
       pane.picked = { pointing }
@@ -45,14 +50,14 @@
       )
       pane.show(display: display)
       pane.input.activeChanged(true)
-      pane.draw(chrome)
-      // The gallery measures no room for the pane, so the way fingers point is set here rather than worked out.
+      pane.draw(chrome(showing: display))
+      // The way fingers point is the launch's, set here rather than worked out from the room.
       pane.pick(pointing)
       return pane
     }
 
     // Studio's visit from this device once its picture has drawn, controlling.
-    private static var chrome: ViewerChromeState {
+    private static func chrome(showing display: DisplayInfo) -> ViewerChromeState {
       var watching = Watching(name: "Studio")
       watching.display = display
       watching.pictureShown = true

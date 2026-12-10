@@ -392,6 +392,15 @@
       return mobileShowing(MobilePictureState(shape: nil, chrome: chrome))
     }
 
+    /// Studio's picture at 100% while controlling: it has its whole room, the keys row over the room's foot, where the
+    /// picture scrolls clear of it.
+    static var mobileKeysActualSize: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.picture?.shape = nil
+      state.picture?.chrome.scale = .actual
+      return state
+    }
+
     /// Studio's picture with the stats over it.
     static var mobileStats: MobileMainState {
       var chrome = mobileWatched
@@ -484,6 +493,7 @@
       PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
       PreviewSample(name: "keys-paused", state: mobileKeysPaused),
       PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
+      PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
       PreviewSample(name: "keys-trackpad", state: mobileKeys(keyRowTrackpad)),
       PreviewSample(name: "touch-hint", state: mobileTouchHint),
       PreviewSample(name: "touch-note", state: mobileTouchNote),

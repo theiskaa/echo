@@ -56,8 +56,13 @@ struct MobileRoot: View {
           width: sample.width,
           compact: sample.compact,
           screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
+          shape: sample.shape,
           stage: sampleStage
-        )
+        ) { room in
+          #if os(iOS)
+            samplePane?.room(room)
+          #endif
+        }
         #if os(iOS)
           .background(alignment: .topLeading) {
             if sample.keyboard == "YES" {
@@ -69,7 +74,7 @@ struct MobileRoot: View {
               ForeignKeyboard.comesUp()
             }
             if samplePane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
-              samplePane = StageSample.pane(pointing: pointing)
+              samplePane = StageSample.pane(pointing: pointing, shape: sample.shape)
             }
           }
         #endif

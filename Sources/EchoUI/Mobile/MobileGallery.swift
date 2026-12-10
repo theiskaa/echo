@@ -6,14 +6,17 @@
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column wide.
   /// The system's sidebar button shows the list or puts it away. The gear shows Settings and Done takes it away. More
-  /// on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Everything else goes
-  /// nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately: it is
-  /// narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers do on
-  /// the picture can be looked at too.
+  /// on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Hide Keys and Show Keys,
+  /// in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. Everything else
+  /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
+  /// it is narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers
+  /// do on the picture can be looked at too, and tells it the picture's room as the window does.
   public struct MobileGallery<Stage: View>: View {
     let name: String
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
     private let stage: Stage?
+    // Receives the picture's room as the window measures it, for a live stage.
+    private let room: (PictureRoom) -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -25,6 +28,8 @@
     @State private var state: MobileMainState?
     // What the gear shows: the sample's own Settings, or the usual one when the sample has none.
     private let settings: MobileSettingsState
+    // The sample's keys row, which Show Keys brings back.
+    private let keys: KeyRowState?
 
     /// The names of the samples it can show.
     static var names: [String] {
@@ -38,16 +43,31 @@
     ///   - width: How wide to draw it, in points; nil for the window's width.
     ///   - compact: Whether to draw it one column wide.
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
+    ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - stage: A live stage to stand over the stand-in; nil for none.
-    public init(name: String, width: CGFloat?, compact: Bool, screen: Color?, stage: Stage?) {
+    ///   - room: Receives the picture's room as the window measures it, for a live stage.
+    public init(
+      name: String,
+      width: CGFloat?,
+      compact: Bool,
+      screen: Color?,
+      shape: CGSize? = nil,
+      stage: Stage?,
+      room: @escaping (PictureRoom) -> Void = { _ in }
+    ) {
       self.name = name
       self.stage = stage
+      self.room = room
       self.width = width
       self.compact = compact
       self.screen = screen
-      let sample = PreviewStates.mobileMains.first { $0.name == name }?.state
+      var sample = PreviewStates.mobileMains.first { $0.name == name }?.state
+      if let shape, sample?.picture?.shape != nil {
+        sample?.picture?.shape = shape
+      }
       _state = State(initialValue: sample)
       settings = sample?.settings ?? PreviewStates.mobileSettings
+      keys = sample?.keys
     }
 
     /// The view's content.
@@ -106,6 +126,11 @@
         }
       case .keys(.openSystemSettings):
         state?.keys?.tip = nil
+      case .toggleKeys:
+        state?.keys = state?.keys == nil ? keys : nil
+        state?.keysItem = state?.keys == nil ? "Show Keys" : "Hide Keys"
+      case .pictureRoom(let measured):
+        room(measured)
       case .closeGestures:
         state?.gestures = nil
       default:
@@ -122,8 +147,15 @@
     ///   - width: How wide to draw it, in points; nil for the window's width.
     ///   - compact: Whether to draw it one column wide.
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
-    public init(name: String, width: CGFloat? = nil, compact: Bool = false, screen: Color? = nil) {
-      self.init(name: name, width: width, compact: compact, screen: screen, stage: nil)
+    ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
+    public init(
+      name: String,
+      width: CGFloat? = nil,
+      compact: Bool = false,
+      screen: Color? = nil,
+      shape: CGSize? = nil
+    ) {
+      self.init(name: name, width: width, compact: compact, screen: screen, shape: shape, stage: nil)
     }
   }
 
