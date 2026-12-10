@@ -3,7 +3,8 @@ import SwiftUI
 /// The card the saving mark opens, in a popover: why the device saves, beside the mark's symbol, a line for each step
 /// that holds, and Save Energy's switch with its note, on a group as Settings draws one. It takes at most its width,
 /// wider at an accessibility text size, and less in a narrower room; it grows down with its words, and where they are
-/// taller than its room, as at the largest text sizes, it scrolls.
+/// taller than its room, as at the largest text sizes, it scrolls. In a taller room than it needs, as a sheet's on a
+/// phone, it stands at the top.
 struct SavingCard: View {
   let state: SavingCardState
   let set: (Bool) -> Void
@@ -17,7 +18,7 @@ struct SavingCard: View {
       }
     }
     .frame(idealWidth: width, maxWidth: width)
-    .background(Palette.page)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 
   private var width: CGFloat {
@@ -60,6 +61,7 @@ struct SavingCard: View {
         ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
           ForEach(PreviewStates.savingCards, id: \.name) { sample in
             SavingCard(state: sample.state) { _ in }
+              .background(Palette.page)
               .environment(\.colorScheme, scheme)
           }
         }

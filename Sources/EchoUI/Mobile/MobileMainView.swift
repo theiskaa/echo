@@ -234,12 +234,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   }
 
   // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
-  // opens from it while the state has one.
+  // opens from it while the state has one, on the page's ground, in a popover, which a room too narrow for one shows as
+  // a sheet half the screen's height.
   private func savingMark(_ saving: SavingMarkState) -> some View {
     SavingMark(state: saving) { send(.openSaving) }
       .popover(isPresented: Binding(get: { state.savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
         if let card = state.savingCard {
           SavingCard(state: card) { send(.saveEnergy($0)) }
+            .presentationBackground(Palette.page)
+            #if os(iOS)
+              .presentationDetents([.medium, .large])
+            #endif
         }
       }
   }
