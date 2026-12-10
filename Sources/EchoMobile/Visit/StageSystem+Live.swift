@@ -12,9 +12,4 @@
       endTime: { UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: $0)) }
     )
   }
-#else
-  extension StageSystem {
-    /// Off iOS, where the stage runs only in tests, there is nothing of the system's to ask.
-    static let live = StageSystem.inert
-  }
 #endif

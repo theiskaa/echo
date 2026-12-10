@@ -14,9 +14,4 @@
       put: { UIPasteboard.general.string = $0 }
     )
   }
-#else
-  extension Pasteboard {
-    /// Off iOS, where the stage runs only in tests, which give their own: one that holds nothing.
-    static let live = Pasteboard(changeCount: { 0 }, isPrivate: { false }, text: { nil }, put: { _ in })
-  }
 #endif

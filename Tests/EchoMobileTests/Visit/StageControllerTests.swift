@@ -249,10 +249,7 @@ struct StageControllerTests {
       device: ThisIPad(identity: identity, store: store),
       kind: .iPad,
       preferences: preferences,
-      system: system.system,
-      clock: clock,
-      pasteboard: .empty,
-      dial: dial
+      seams: .test(system: system.system, clock: clock, dial: dial)
     ) {}
     return (stage, preferences)
   }

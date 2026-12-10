@@ -25,7 +25,7 @@ final class StageController {
   @ObservationIgnored private let system: StageSystem
   @ObservationIgnored private let clock: any Clock<Duration>
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
-  @ObservationIgnored private let uptime: () -> Duration
+  @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
@@ -44,27 +44,20 @@ final class StageController {
   ///   - device: This device's key and paired Macs.
   ///   - kind: What this device is called and how long its screen stays lit for a still picture.
   ///   - preferences: Its name, when each Mac was last opened from it, and the visit the stage left.
-  ///   - system: What it asks of the system as visits come and go.
-  ///   - clock: What its waits, and its visits', are timed on; the real clock unless a test says otherwise.
-  ///   - pasteboard: This device's clipboard.
-  ///   - uptime: The time since the device started, the clock key presses are timed on.
+  ///   - seams: The system, the clipboard, the clock, the device's uptime and how each link is reached.
   ///   - rule: When a dropped link is tried again.
-  ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   init(
     device: ThisIPad,
     kind: DeviceKind,
     preferences: MobilePreferences,
-    system: StageSystem = .inert,
-    clock: any Clock<Duration> = ContinuousClock(),
-    pasteboard: Pasteboard,
-    uptime: @escaping () -> Duration = { .seconds(ProcessInfo.processInfo.systemUptime) },
+    seams: MobileSeams,
     rule: ReconnectRule = ReconnectRule(),
-    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     onChange: @escaping () -> Void
   ) {
-    let clipboard = MobileClipboard(pasteboard)
+    let clock = seams.clock
+    let clipboard = MobileClipboard(seams.pasteboard)
     let pane = StagePane(
       clipboard: clipboard,
       shortcut: { preferences.controlShortcut },
@@ -73,9 +66,9 @@ final class StageController {
     )
     self.pane = pane
     self.preferences = preferences
-    self.system = system
+    system = seams.system
     self.clock = clock
-    self.uptime = uptime
+    uptime = seams.uptime
     elapsed = clock.elapsed()
     let visit = Visit(
       front: VisitFront(
@@ -91,7 +84,7 @@ final class StageController {
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
-        dial: dial,
+        dial: seams.dial,
         rule: rule,
         awake: .screen(quietAfter: kind.quietAfter),
         clipboard: { clipboard.reader() },
@@ -118,7 +111,7 @@ final class StageController {
     // The screen stays lit only while the scene is active and the visit says so.
     follow { [weak self] in
       self.map { $0.isActive && $0.visit.screenAwake } ?? false
-    } apply: {
+    } apply: { [system = seams.system] in
       system.keepsScreenLit($0)
     }
   }

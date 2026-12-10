@@ -57,19 +57,14 @@ final class MobileController {
   ///   - kind: The kind of device it is.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
-  ///   - system: What the stage asks of the system as visits come and go.
-  ///   - pasteboard: This device's clipboard.
-  ///   - clock: What the stage's waits are timed on; the real clock unless a test says otherwise.
-  ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
+  ///   - seams: What the stage asks of the world outside: the system, the clipboard, the clock, the device's uptime
+  ///     and how each visit's link is reached.
   init(
     device: Result<ThisIPad, LinkError>,
     kind: DeviceKind,
     search: MacSearch,
     preferences: MobilePreferences,
-    system: StageSystem = .inert,
-    pasteboard: Pasteboard,
-    clock: any Clock<Duration> = ContinuousClock(),
-    dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
+    seams: MobileSeams
   ) {
     self.device = device
     self.kind = kind
@@ -86,10 +81,7 @@ final class MobileController {
       device: thisIPad,
       kind: kind,
       preferences: preferences,
-      system: system,
-      clock: clock,
-      pasteboard: pasteboard,
-      dial: dial
+      seams: seams
     ) { [store = thisIPad.store] in
       let owner = owner
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the

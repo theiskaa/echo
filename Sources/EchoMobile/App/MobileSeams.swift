@@ -1,0 +1,17 @@
+import EchoViewer
+
+/// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,
+/// its clipboard, the clock waits and repeats are timed on, the time since the device started, which key presses are
+/// timed on, and how a visit's link is reached. The app passes the live ones (``live``); tests pass their own.
+struct MobileSeams {
+  /// What the stage asks of the system as visits come and go.
+  var system: StageSystem
+  /// This device's clipboard.
+  var pasteboard: Pasteboard
+  /// What waits, repeats and the visits are timed on.
+  var clock: any Clock<Duration>
+  /// The time since the device started, the clock key presses are timed on.
+  var uptime: @MainActor @Sendable () -> Duration
+  /// How each visit's link is reached.
+  var dial: ViewerSession.Dial
+}
