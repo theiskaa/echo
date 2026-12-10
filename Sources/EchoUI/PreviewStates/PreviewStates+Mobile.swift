@@ -666,9 +666,9 @@
         pointing: ChoiceTilesState(
           title: "Pointing",
           choices: [
-            .init(symbols: [KeyRowSymbols.mode, KeyRowSymbols.trackpadMode], title: "Automatically"),
-            .init(symbols: [KeyRowSymbols.mode], title: "Touch"),
-            .init(symbols: [KeyRowSymbols.trackpadMode], title: "Trackpad"),
+            .init(ways: [.touch, .trackpad], title: "Automatically"),
+            .init(ways: [.touch], title: "Touch"),
+            .init(ways: [.trackpad], title: "Trackpad"),
           ],
           chosen: 0
         ),

@@ -74,8 +74,7 @@ struct FormRow<Name: View, Trailing: View>: View {
         side: MobileLayout.icon * tileScale,
         iconSize: MobileLayout.iconSymbol * tileScale,
         shape: .icon,
-        background: tint,
-        foreground: Palette.onAccent
+        background: tint
       )
     } else {
       Tile(

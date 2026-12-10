@@ -1,9 +1,9 @@
 import EchoUI
 
 /// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Automatically
-/// first, then Touch and Trackpad, each with the symbol the keys row's Pointing key wears for it, Automatically with
-/// both; and the row that opens the gestures. A paired Mac's page has the same choice for that Mac alone, as a menu,
-/// its first choice Default, which follows this one.
+/// first, then Touch and Trackpad, each with its way to point drawn on it, Automatically with both; and the row that
+/// opens the gestures. A paired Mac's page has the same choice for that Mac alone, as a menu, its first choice Default,
+/// which follows this one.
 extension MobileSettingsPresenter {
   /// Pointing's choices, in their order: Automatically, which leaves it to the window, or on a Mac's page Default,
   /// which leaves it to Settings › Touch, then Touch and Trackpad.
@@ -18,7 +18,7 @@ extension MobileSettingsPresenter {
       pointingTitle: MobileSettingsWords.pointing,
       pointing: ChoiceTilesState(
         title: MobileSettingsWords.pointing,
-        choices: pointings.map { ChoiceTilesState.Choice(symbols: symbols($0), title: pointingWord($0)) },
+        choices: pointings.map { ChoiceTilesState.Choice(ways: ways($0), title: pointingWord($0)) },
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
       pointingFootnote: MobileSettingsWords.pointingFootnote,
@@ -58,12 +58,12 @@ extension MobileSettingsPresenter {
     }
   }
 
-  // The symbols on a way's tile: the Pointing key's face for it, both of them for Automatically.
-  private static func symbols(_ pointing: TouchMode?) -> [String] {
+  // What a choice's tile draws: its way to point, both of them for Automatically.
+  private static func ways(_ pointing: TouchMode?) -> [ChoiceTilesState.Way] {
     switch pointing {
-    case .touch: [KeyRowSymbols.mode]
-    case .trackpad: [KeyRowSymbols.trackpadMode]
-    case nil: [KeyRowSymbols.mode, KeyRowSymbols.trackpadMode]
+    case .touch: [.touch]
+    case .trackpad: [.trackpad]
+    case nil: [.touch, .trackpad]
     }
   }
 }

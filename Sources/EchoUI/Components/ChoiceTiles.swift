@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A choice among a few, each a tile with its symbols over its name, as iOS's own Settings offers a look: side by side,
-/// or one under another where their names don't fit beside each other. The chosen tile is ringed in the accent and its
-/// name stands in the label's ink. VoiceOver reads each as a button, the chosen one as selected.
+/// A choice among a few, each a tile with its scene over its name, as iOS's own Settings offers a look: side by side,
+/// or one under another where their names don't fit beside each other. A tile's ground is soft, lit from above. The
+/// chosen tile is ringed in the accent, its ground and its scene are in the accent too, and its name stands in the
+/// label's ink. VoiceOver reads each as a button, the chosen one as selected.
 struct ChoiceTiles: View {
   let state: ChoiceTilesState
   let choose: (Int) -> Void
@@ -31,21 +32,15 @@ struct ChoiceTiles: View {
   private func tile(_ choice: ChoiceTilesState.Choice, isChosen: Bool, choose: @escaping () -> Void) -> some View {
     Button(action: choose) {
       VStack(spacing: MobileLayout.choiceCaptionGap) {
-        HStack(spacing: Spacing.s) {
-          ForEach(choice.symbols, id: \.self) { symbol in
-            Image(systemName: symbol)
+        PointingScene(ways: choice.ways, isChosen: isChosen)
+          .padding(.vertical, MobileLayout.choiceSceneInset)
+          .frame(maxWidth: .infinity, minHeight: MobileLayout.choiceTile)
+          .background(Palette.choiceLight, in: outline)
+          .background(isChosen ? Palette.accentSoft : Palette.fill, in: outline)
+          .overlay {
+            outline
+              .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: MobileLayout.choiceRing)
           }
-        }
-        .font(Typography.choiceSymbol)
-        .foregroundStyle(Palette.label)
-        .padding(.vertical, MobileLayout.choiceSymbolInset)
-        .frame(maxWidth: .infinity, minHeight: MobileLayout.choiceTile)
-        .background(Palette.fill, in: RoundedRectangle(cornerRadius: MobileLayout.choiceRadius, style: .continuous))
-        .overlay {
-          RoundedRectangle(cornerRadius: MobileLayout.choiceRadius, style: .continuous)
-            .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: MobileLayout.choiceRing)
-        }
-        .accessibilityHidden(true)
         Text(choice.title)
           .font(Typography.choiceTitle)
           .fontWeight(isChosen ? .semibold : .regular)
@@ -57,6 +52,10 @@ struct ChoiceTiles: View {
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+
+  private var outline: RoundedRectangle {
+    RoundedRectangle(cornerRadius: MobileLayout.choiceRadius, style: .continuous)
   }
 }
 

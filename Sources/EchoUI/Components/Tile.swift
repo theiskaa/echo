@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// A symbol on a soft square or circle, before a row's name; or on an icon's square, which stands off its row as an
-/// app's icon does: its colour lighter at its top, a light rim round it, a glow of its colour under it, and its symbol
-/// filled, the symbol's lesser parts softer.
+/// A symbol on a soft square or circle, before a row's name; or on an icon's square in its colour, which stands off
+/// its row as an app's icon does, the symbol filled in white.
 struct Tile: View {
   enum Shape {
     case square
@@ -34,34 +33,13 @@ struct Tile: View {
 
   private var icon: some View {
     Image(systemName: symbol)
-      .symbolVariant(.fill)
-      .symbolRenderingMode(.palette)
-      .font(.system(size: iconSize, weight: .semibold))
-      .foregroundStyle(foreground, foreground.opacity(MobileLayout.iconSymbolSoft))
-      .shadow(
-        color: Palette.shadow.opacity(MobileLayout.iconSymbolShadow),
-        radius: ControlLayout.hairline,
-        y: ControlLayout.hairline
-      )
+      .iconSymbol(size: iconSize)
       .frame(width: side, height: side)
       .background {
-        iconOutline
-          .fill(Palette.iconGround(background))
-          .shadow(
-            color: background.opacity(MobileLayout.iconGlow),
-            radius: MobileLayout.iconGlowRadius,
-            y: MobileLayout.iconGlowDrop
-          )
-      }
-      .overlay {
-        iconOutline
-          .strokeBorder(Palette.iconRim, lineWidth: MobileLayout.iconRim)
+        RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
+          .iconFace(background)
       }
       .accessibilityHidden(true)
-  }
-
-  private var iconOutline: RoundedRectangle {
-    RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
   }
 }
 
@@ -85,8 +63,7 @@ struct Tile: View {
               side: MobileLayout.icon,
               iconSize: MobileLayout.iconSymbol,
               shape: .icon,
-              background: section.tile,
-              foreground: Palette.onAccent
+              background: section.tile
             )
           }
         }

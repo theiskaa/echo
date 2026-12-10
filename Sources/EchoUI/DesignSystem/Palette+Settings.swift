@@ -21,6 +21,15 @@ extension Palette {
     startPoint: .top,
     endPoint: .bottom
   )
+  /// The light on a choice's tile from above, over its ground: strongest at its top, gone by its foot.
+  static let choiceLight = LinearGradient(
+    colors: [
+      adaptive(light: .white.withAlphaComponent(0.45), dark: .white.withAlphaComponent(0.06)),
+      .white.opacity(0),
+    ],
+    startPoint: .top,
+    endPoint: .bottom
+  )
 
   /// An icon's ground in `colour`: the colour at its foot, lighter at its top.
   static func iconGround(_ colour: Color) -> LinearGradient {

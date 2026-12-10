@@ -58,15 +58,11 @@ struct MobileSettingsPresenterTests {
     #expect(row(.touch, in: settings(pointing: .trackpad))?.value == "Trackpad")
   }
 
-  @Test("Pointing offers Automatically, Touch and Trackpad with the Pointing key's faces, the person's choice chosen")
+  @Test("Pointing offers Automatically, Touch and Trackpad, each drawing its way to point, the person's choice chosen")
   func pointingTiles() {
     let pointing = settings(pointing: .touch).touch.pointing
     #expect(pointing.choices.map(\.title) == ["Automatically", "Touch", "Trackpad"])
-    #expect(
-      pointing.choices.map(\.symbols) == [
-        [KeyRowSymbols.mode, KeyRowSymbols.trackpadMode], [KeyRowSymbols.mode], [KeyRowSymbols.trackpadMode],
-      ]
-    )
+    #expect(pointing.choices.map(\.ways) == [[.touch, .trackpad], [.touch], [.trackpad]])
     #expect(pointing.chosen == 1)
     #expect(settings().touch.pointing.chosen == 0)
   }

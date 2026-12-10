@@ -1,16 +1,32 @@
-/// A choice among a few, each drawn as a tile with its symbols over its name, the chosen one ringed, as iOS's own
+/// A choice among a few, each drawn as a tile with a small scene over its name, the chosen one ringed, as iOS's own
 /// Settings offers a look: Pointing's Automatically, Touch and Trackpad.
 public struct ChoiceTilesState: Equatable, Sendable {
-  /// One choice: its symbols, side by side on its tile, and its name under it.
+  /// A way to point on the Mac's screen, as a tile's scene draws it.
+  public enum Way: Equatable, Sendable {
+    /// A finger on the screen, tapping it.
+    case touch
+    /// The pointer on the screen, and under the screen the trackpad that moves it.
+    case trackpad
+
+    /// The symbol on the screen.
+    public var symbol: String {
+      switch self {
+      case .touch: "hand.tap"
+      case .trackpad: "cursorarrow"
+      }
+    }
+  }
+
+  /// One choice: the ways to point its tile's scene draws, and its name under it.
   public struct Choice: Equatable, Sendable {
-    /// The symbols.
-    public var symbols: [String]
+    /// The ways, side by side on the scene's screen.
+    public var ways: [Way]
     /// The name: "Trackpad".
     public var title: String
 
     /// Creates the choice.
-    public init(symbols: [String], title: String) {
-      self.symbols = symbols
+    public init(ways: [Way], title: String) {
+      self.ways = ways
       self.title = title
     }
   }

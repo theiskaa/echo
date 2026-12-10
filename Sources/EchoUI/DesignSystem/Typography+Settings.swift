@@ -31,7 +31,6 @@ extension Typography {
     mobile: Font.subheadline.weight(.medium)
   )
   .monospacedDigit()
-  /// A choice's symbols on its tile, and its name under it, as Pointing's.
-  static let choiceSymbol = Platform.pick(mac: Font.system(size: 22), mobile: Font.title2)
+  /// A choice's name under its tile, as Pointing's.
   static let choiceTitle = Platform.pick(mac: Font.system(size: 12), mobile: Font.footnote)
 }
