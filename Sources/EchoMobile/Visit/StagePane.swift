@@ -116,19 +116,27 @@ final class StagePane {
     }
   }
 
-  /// The scene went to the background, or came back from it. Away, the picture hides before the system takes the
-  /// app's snapshot, so the snapshot never holds the Mac's screen, and nothing is told as the system lays the scene
-  /// out at other sizes for it; back, the picture shows and the size the stage ends at is told, if it changed.
+  /// Hides the picture, or shows it again. Hidden as the scene stops being active, before the handler that said so
+  /// returns, so neither the app switcher, which shows an inactive app as it is, nor the snapshot the system takes in
+  /// the background ever holds the Mac's screen: they show the card's ground under the bar.
+  ///
+  /// - Parameter hidden: Whether the picture hides.
+  func hide(_ hidden: Bool) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    metalLayer.isHidden = hidden
+    CATransaction.commit()
+    if hidden {
+      CATransaction.flush()
+    }
+  }
+
+  /// The scene went to the background, or came back from it. Away, nothing is told as the system lays the scene out
+  /// at other sizes for it; back, the size the stage ends at is told, if it changed.
   ///
   /// - Parameter away: Whether the scene is away.
   func away(_ away: Bool) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    metalLayer.isHidden = away
-    CATransaction.commit()
     if away {
-      // Drawn before the handler that hid it returns, so the snapshot taken after it shows the card's ground.
-      CATransaction.flush()
       viewport.hold(.background)
     } else {
       tell(viewport.release(.background))

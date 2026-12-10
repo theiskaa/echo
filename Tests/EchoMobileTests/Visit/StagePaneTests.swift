@@ -70,12 +70,19 @@ struct StagePaneTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 2360, height: 1526))
     pane.away(true)
-    #expect(pane.metalLayer.isHidden)
     pane.resize(CGSize(width: 1640, height: 1060))
     #expect(told.all.count == 1)
     pane.away(false)
-    #expect(!pane.metalLayer.isHidden)
     #expect(told.all.last == Viewport(display: 1, width: 1640, height: 1060))
+  }
+
+  @Test("a hidden picture is gone from the layer until it shows again")
+  func hiddenPictureLeavesTheLayer() {
+    let (pane, _) = paneTelling()
+    pane.hide(true)
+    #expect(pane.metalLayer.isHidden)
+    pane.hide(false)
+    #expect(!pane.metalLayer.isHidden)
   }
 
   // A pane whose visit has begun, and what it tells.

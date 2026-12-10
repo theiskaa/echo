@@ -155,7 +155,9 @@ final class StageController {
       switch step {
       case .stopDrawing:
         visit.showPicture(false)
+        pane.hide(true)
       case .draw:
+        pane.hide(false)
         visit.showPicture(true)
       case .startWait:
         waitWhileInactive()

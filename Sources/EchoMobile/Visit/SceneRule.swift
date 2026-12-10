@@ -12,16 +12,15 @@ import SwiftUI
 nonisolated struct SceneRule {
   /// What the stage does.
   enum Step: Equatable {
-    /// The picture stops drawing.
+    /// The picture stops drawing and hides, so the app switcher and the system's snapshot never hold the Mac's screen.
     case stopDrawing
-    /// The picture draws again.
+    /// The picture shows and draws again.
     case draw
     /// The wait of ``inactiveLimit`` starts.
     case startWait
     /// The wait stops, no longer wanted.
     case cancelWait
-    /// The stage is away: its picture hides from the system's snapshot, and it tells the Mac no size as the system
-    /// lays the scene out for it.
+    /// The stage is away: it tells the Mac no size as the system lays the scene out for it.
     case away
     /// The stage is back from the background.
     case back
