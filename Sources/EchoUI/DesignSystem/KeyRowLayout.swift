@@ -19,8 +19,8 @@ enum KeyRowLayout {
   static let hairline: CGFloat = 1
   /// How tall the line between two groups stands, of a cell's height.
   static let hairlineShare: CGFloat = 0.5
-  /// How far in from a key's sides its word sets, two lines at most, as "page" over "down".
-  static let wordInset: CGFloat = 3
+  /// How far in from a key's sides its word sets, two lines at most, as "page" over "down": just inside its fill.
+  static let wordInset: CGFloat = fillInset + 1
   /// How far in from the arrow pad's edges its chevrons sit.
   static let padInset: CGFloat = 5
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
@@ -31,8 +31,12 @@ enum KeyRowLayout {
   static let fillInset: CGFloat = 4
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
-  /// How far up from a cell's foot the lock bar sits, inside the fill.
-  static let lockBarLift: CGFloat = 10
+  /// Between a locked modifier's glyph and its bar, which stand centred in the fill as one.
+  static let lockBarGap: CGFloat = 3
+  /// A glyph's size on a key at the default text size, as its text style sets it, which the key reads its ink at.
+  static let glyphSize: CGFloat = 20
+  /// A word's size on a key at the default text size, as its text style sets it.
+  static let wordSize: CGFloat = 13
   /// The dot on More while a modifier in its tray is held or locked.
   static let moreDot: CGFloat = 6
   /// How far in from More's top trailing corner the dot sits.

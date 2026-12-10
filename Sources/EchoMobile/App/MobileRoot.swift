@@ -26,6 +26,7 @@ struct MobileRoot: View {
     content
       .environment(\.windowFillsScreen, fillsScreen)
       .environment(\.keyboardRoom, keyboardRoom)
+      .environment(\.keyInk, KeyInkReader.of)
       #if os(iOS)
         .background {
           SceneBridge(title: controller?.sceneTitle) {

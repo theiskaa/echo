@@ -36,6 +36,16 @@
       return row
     }
 
+    /// ⌃ and ⌘ held once, ⌥ and ⇧ locked, so each modifier's look can be measured against the other's.
+    static var keyRowLatchesA: KeyRowState {
+      keyRow(latches: [.control: .once, .option: .locked, .command: .once, .shift: .locked], trayOpen: false)
+    }
+
+    /// ⌃ and ⌘ locked, ⌥ and ⇧ held once.
+    static var keyRowLatchesB: KeyRowState {
+      keyRow(latches: [.control: .locked, .option: .once, .command: .locked, .shift: .once], trayOpen: false)
+    }
+
     /// The up arrow going from the pad, lit.
     static var keyRowLit: KeyRowState {
       var row = keyRow

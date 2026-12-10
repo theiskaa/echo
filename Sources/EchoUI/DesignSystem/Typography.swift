@@ -59,8 +59,10 @@ enum Typography {
   /// with from its 44 pt, so the two grow together.
   static let rowKey = Font.system(KeyRowLayout.keyGrowth)
   /// A word on a key of the keys row, as "esc" or "page down": smaller than a glyph, as a Mac's keyboard prints its
-  /// words.
+  /// words. Its style is the one the key reads the word's ink at (``KeyRowLayout/wordSize``).
   static let rowKeyWord = Font.footnote.weight(.medium)
+  /// The text style a key's word grows with.
+  static let rowKeyWordStyle = Font.TextStyle.footnote
   /// The arrow pad's four chevrons, small enough to sit by its edges in one key.
   static let rowPad = Font.caption.weight(.semibold)
   /// The name in a pressed key's callout on the keys row.

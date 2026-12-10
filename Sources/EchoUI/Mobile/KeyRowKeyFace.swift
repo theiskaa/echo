@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// One key of the keys row (``RowKeyFace``): pressed as a real key is, down as the finger lands and up as it lifts, so
-/// a held arrow repeats, with its glyph and name shown above the finger while it presses. Its press is a gesture state,
+/// a held arrow repeats, with its glyph and name shown above the finger while it presses. Its word or glyph stands with
+/// its ink, not its line, at the cell's middle (``KeyInk``), and locked, with the bar under it, the two centred as one.
+/// Its press is a gesture state,
 /// which resets as the finger lifts and as the system takes the touch alike, and the reset sends the up, as does the
 /// gesture's own end, which a press and lift in one moment leave as the only sign; a repeated up sends nothing. A key
 /// whose view goes while pressed, as the row narrows or More's tray closes, sends a cancel as it goes, which lets it up
@@ -18,9 +20,12 @@ struct KeyRowKeyFace: View {
   let haptics: Bool
   let send: (KeyRowEvent) -> Void
   @GestureState private var pressed = false
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
+  @ScaledMetric(relativeTo: Typography.rowKeyWordStyle) private var wordSize = KeyRowLayout.wordSize
+  @Environment(\.keyInk) private var keyInk
 
   var body: some View {
-    KeyRowGlyph(face: cap.face)
+    face
       .frame(width: side, height: side)
       .rowKeyFace(latch: cap.latch, pressed: pressed || cap.isOn)
       .gesture(press)
@@ -47,6 +52,32 @@ struct KeyRowKeyFace: View {
       .accessibilityShowsLargeContentViewer {
         KeyRowGlyph(face: cap.face)
       }
+  }
+
+  // The glyph with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's
+  // room so they stand centred as one.
+  private var face: some View {
+    let ink = ink
+    let locked = cap.latch == .locked
+    let lift = locked ? (KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height) / 2 : .zero
+    return ZStack {
+      KeyRowGlyph(face: cap.face)
+        .offset(y: ink.offset - lift)
+      Capsule()
+        .fill(Palette.onAccent)
+        .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
+        .offset(y: ink.height / 2 + KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height / 2 - lift)
+        .opacity(locked ? 1 : 0)
+    }
+  }
+
+  // Where the face's ink stands in its line; a symbol's is drawn centred already.
+  private var ink: KeyInk {
+    switch cap.face {
+    case .word(let word): keyInk(word, wordSize)
+    case .glyph(let glyph): keyInk(glyph, glyphSize)
+    case .symbol, .arrows: KeyInk(offset: .zero, height: glyphSize)
+    }
   }
 
   // Down as the finger lands, once; up as it lifts.
