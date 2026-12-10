@@ -1,0 +1,280 @@
+import CoreGraphics
+
+/// Which of the fingers' gestures acts on the picture, as fingers land, move and lift. Each gesture of one finger
+/// count has a recognizer of its own, and those of different counts recognize beside one another, so none fails
+/// another; which of them acts is decided here, by how many fingers are down (``FingerCount``). Until the count has
+/// settled a gesture holds what it would send: one more finger drops it, and the gesture is the larger count's; none,
+/// and it goes at once, a scroll and Trackpad mode's pointer starting with all their fingers moved meanwhile. A finger
+/// landing later takes over the same way, ending cleanly what fewer fingers had under way: a scroll with no coast,
+/// the pointer's move, a hold's drag where its finger last was. Fewer fingers never take it back: nothing of a smaller
+/// count goes until every finger has lifted, so a finger lifting early from three scrolls, coasts and pinches
+/// nothing, and no tap is read as a smaller count's. Three fingers' swipe is measured from where they were as the
+/// third landed. Pure.
+nonisolated struct FingerGestures {
+  /// What goes, for the stage to carry out.
+  enum Step: Equatable {
+    /// Trackpad mode's pointer begins to move, by this travel on the glass.
+    case pointerBegan(CGPoint)
+    /// It moves on, by this travel.
+    case pointerMoved(CGPoint)
+    /// The finger moving it lifted, or another joined it.
+    case pointerEnded
+    /// The Mac's pointer goes to the edge a finger swiped in from: the edge's point, in the picture's own points.
+    case edge(CGPoint)
+    /// Two fingers' step: Notification Center's swipe, or the Mac's scroll.
+    case two(TwoFingerPan.Step)
+    /// Three fingers began a system swipe.
+    case swipeBegan
+    /// The three have travelled this far since the third landed, in the window's points.
+    case swipeMoved(CGPoint)
+    /// Their swipe ended.
+    case swipeEnded
+    /// A hold's drag ends where its finger last was, as another finger joined it.
+    case holdEnded
+    /// The picture's own pan under one finger ends, as another joined it.
+    case pictureScrollEnded
+  }
+
+  private var count = FingerCount()
+  private var pan = TwoFingerPan()
+  // One finger's travel kept while the count settles, and whether Trackpad mode's pointer moves by it yet.
+  private var pointerHeld = CGPoint.zero
+  private var pointerMoves = false
+  // The edge a finger swiped in from, kept while the count settles.
+  private var edge: CGPoint?
+  // Whether three fingers swipe, and how far the fingers' middle has travelled since the count last grew.
+  private var swipes = false
+  private var travel = CGPoint.zero
+  // How many fingers hold a button down, while a hold does.
+  private var holding: Int?
+
+  /// A finger landed.
+  ///
+  /// - Parameter time: When, on the touches' clock.
+  /// - Returns: The steps: what fewer fingers had under way ends, as this one makes more.
+  mutating func landed(at time: Duration) -> [Step] {
+    let first = count.down == .zero
+    let fewer = count.landed(at: time)
+    if first || fewer != nil {
+      travel = .zero
+    }
+    return fewer.map { takeOver(from: $0) } ?? []
+  }
+
+  /// A finger lifted, or its touch was cancelled.
+  ///
+  /// - Parameter time: When, on the touches' clock.
+  mutating func lifted(at time: Duration) {
+    count.lifted(at: time)
+  }
+
+  /// The fingers moved.
+  ///
+  /// - Parameters:
+  ///   - delta: How far their middle moved since the last, in the window's points.
+  ///   - time: When, on the touches' clock.
+  mutating func travelled(by delta: CGPoint, at time: Duration) {
+    count.moved(at: time)
+    travel = CGPoint(x: travel.x + delta.x, y: travel.y + delta.y)
+  }
+
+  /// Whether a tap of `fingers` acts: only as the count they reached, so two fingers that land a moment apart never
+  /// tap as one first.
+  ///
+  /// - Parameter fingers: How many fingers tapped.
+  /// - Returns: Whether it acts.
+  func taps(_ fingers: Int) -> Bool {
+    count.standing(of: fingers) == .acts
+  }
+
+  /// A hold of `fingers` ran its wait: whether its button goes down, as no more fingers were down since.
+  ///
+  /// - Parameter fingers: How many fingers hold.
+  /// - Returns: Whether it presses.
+  mutating func holdPressed(_ fingers: Int) -> Bool {
+    guard count.standing(of: fingers) != .passed else {
+      return false
+    }
+    holding = fingers
+    return true
+  }
+
+  /// The hold's fingers lifted, or it ended.
+  mutating func holdLifted() {
+    holding = nil
+  }
+
+  /// One finger moved in Trackpad mode.
+  ///
+  /// - Parameter delta: Its travel since the last, in points on the glass.
+  /// - Returns: The steps: the pointer begins to move by all the finger travelled, once the count has settled at
+  ///   one, and moves on after.
+  mutating func pointerPanned(by delta: CGPoint) -> [Step] {
+    switch count.standing(of: 1) {
+    case .passed:
+      return []
+    case .settling:
+      pointerHeld = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
+      return []
+    case .acts:
+      guard !pointerMoves else {
+        return [.pointerMoved(delta)]
+      }
+      let whole = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
+      pointerHeld = .zero
+      pointerMoves = true
+      return [.pointerBegan(whole)]
+    }
+  }
+
+  /// The finger moving Trackpad mode's pointer lifted, or its pan was cancelled.
+  ///
+  /// - Parameter cancelled: Whether it was cancelled rather than lifted.
+  /// - Returns: The steps: the move ends; a finger that moved and lifted before the count settled moves the pointer
+  ///   by all it travelled as it lifts.
+  mutating func pointerPanEnded(cancelled: Bool) -> [Step] {
+    defer {
+      pointerHeld = .zero
+      pointerMoves = false
+    }
+    if pointerMoves {
+      return [.pointerEnded]
+    }
+    guard !cancelled, pointerHeld != .zero, count.standing(of: 1) == .acts else {
+      return []
+    }
+    return [.pointerBegan(pointerHeld), .pointerEnded]
+  }
+
+  /// One finger swiped in from an edge of the picture.
+  ///
+  /// - Parameter point: The edge's point, in the picture's own points.
+  /// - Returns: The steps: the pointer goes there, now if the count has settled at one.
+  mutating func edgeSwiped(to point: CGPoint) -> [Step] {
+    switch count.standing(of: 1) {
+    case .passed:
+      return []
+    case .settling:
+      edge = point
+      return []
+    case .acts:
+      return [.edge(point)]
+    }
+  }
+
+  /// The finger that swiped in from an edge moved on, lifted, or its pan was cancelled.
+  ///
+  /// - Parameter cancelled: Whether it was cancelled.
+  /// - Returns: The steps: the pointer goes to the edge kept, once the count has settled at one.
+  mutating func edgeSwipeMoved(cancelled: Bool) -> [Step] {
+    guard let point = edge, !cancelled, count.standing(of: 1) == .acts else {
+      if cancelled {
+        edge = nil
+      }
+      return []
+    }
+    edge = nil
+    return [.edge(point)]
+  }
+
+  /// Two fingers began to move, having landed in Notification Center's band at the right edge or not.
+  ///
+  /// - Parameter rightEdge: Whether they landed in the band.
+  mutating func twoBegan(rightEdge: Bool) {
+    pan.began(rightEdge: rightEdge)
+  }
+
+  /// Two fingers moved.
+  ///
+  /// - Parameter delta: Their middle's travel since the last, in the stage's points.
+  /// - Returns: The steps: their swipe or scroll begins with all they moved, once the count has settled at two.
+  mutating func twoMoved(by delta: CGPoint) -> [Step] {
+    let standing = count.standing(of: 2)
+    guard standing != .passed else {
+      return []
+    }
+    return pan.moved(by: delta, acts: standing == .acts)
+      .map(Step.two)
+  }
+
+  /// Two fingers lifted, or their pan was cancelled.
+  ///
+  /// - Parameter cancelled: Whether it was cancelled rather than lifted.
+  /// - Returns: The steps: what they had under way ends.
+  mutating func twoLifted(cancelled: Bool) -> [Step] {
+    pan.lifted(cancelled: cancelled, acts: count.standing(of: 2) == .acts)
+      .map(Step.two)
+  }
+
+  /// Two fingers spread or closed: whether the pinch switches the picture's scale, which it never does before the
+  /// count has settled at two, nor while a third finger was down.
+  ///
+  /// - Parameter scale: How far, as a share of their first distance.
+  /// - Returns: Whether it does.
+  mutating func pinched(_ scale: CGFloat) -> Bool {
+    count.standing(of: 2) == .acts && pan.pinched(scale)
+  }
+
+  /// The pinch ended.
+  mutating func pinchEnded() {
+    pan.pinchEnded()
+  }
+
+  /// Three fingers moved.
+  ///
+  /// - Returns: The steps: their swipe, by their travel since the third landed, once the count has settled at three.
+  mutating func threeMoved() -> [Step] {
+    guard count.standing(of: StageGesture.systemFingers) == .acts else {
+      return []
+    }
+    var steps: [Step] = []
+    if !swipes {
+      swipes = true
+      steps.append(.swipeBegan)
+    }
+    steps.append(.swipeMoved(travel))
+    return steps
+  }
+
+  /// Three fingers lifted, or their pan was cancelled.
+  ///
+  /// - Parameter cancelled: Whether it was cancelled rather than lifted.
+  /// - Returns: The steps: the swipe ends; fingers that swiped and lifted before the count settled swipe as they
+  ///   lift.
+  mutating func threeLifted(cancelled: Bool) -> [Step] {
+    var steps = cancelled ? [] : threeMoved()
+    if swipes {
+      swipes = false
+      steps.append(.swipeEnded)
+    }
+    return steps
+  }
+
+  // Another finger made more than `fewer`: what those had under way ends, and what they held is dropped.
+  private mutating func takeOver(from fewer: Int) -> [Step] {
+    var steps: [Step] = []
+    if holding == fewer {
+      holding = nil
+      steps.append(.holdEnded)
+    }
+    switch fewer {
+    case 1:
+      if pointerMoves {
+        pointerMoves = false
+        steps.append(.pointerEnded)
+      }
+      pointerHeld = .zero
+      edge = nil
+      steps.append(.pictureScrollEnded)
+    case 2:
+      steps += pan.thirdFinger()
+        .map(Step.two)
+    default:
+      if swipes {
+        swipes = false
+        steps.append(.swipeEnded)
+      }
+    }
+    return steps
+  }
+}

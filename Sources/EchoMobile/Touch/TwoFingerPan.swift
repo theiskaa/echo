@@ -3,8 +3,10 @@ import EchoWire
 
 /// Two fingers moving on the picture, from landing to lift: Notification Center's swipe when they land in its band at
 /// the right edge, which makes them no pinch; else, once they have moved before spreading (``TwoFingerRule``), a scroll
-/// of the Mac, its first step all they moved; else nothing, as they pinch. A third finger ends a scroll there, and
-/// nothing more of these two goes. Every lift ends what is under way and leaves the next two to decide afresh. Pure.
+/// of the Mac, its first step all they moved; else nothing, as they pinch. Nothing of them goes until the count of
+/// fingers has settled at two (``FingerCount``): what they moved meanwhile is kept and goes with their first step,
+/// also when they lift before then. A third finger ends what is under way there, a scroll with no coast, and nothing
+/// more of these two goes. Every lift ends what is under way and leaves the next two to decide afresh. Pure.
 nonisolated struct TwoFingerPan {
   /// What the two fingers make now.
   enum State: Equatable {
@@ -35,27 +37,29 @@ nonisolated struct TwoFingerPan {
   private var rule = TwoFingerRule()
   // How far their middle has travelled since they began to move.
   private var travel = CGPoint.zero
+  // Whether they swipe for Notification Center once they act: they landed in its band, and didn't pinch first.
+  private var fromRightEdge = false
 
-  /// The fingers began to move, having landed in Notification Center's band at the right edge or not.
+  /// The fingers began to move, having landed in Notification Center's band at the right edge or not: from the band
+  /// they never pinch.
   ///
   /// - Parameter rightEdge: Whether they landed in the band.
-  /// - Returns: The steps.
-  mutating func began(rightEdge: Bool) -> [Step] {
+  mutating func began(rightEdge: Bool) {
     travel = .zero
-    guard rightEdge, rule.kind != .pinch else {
-      state = .idle
-      return []
+    state = .idle
+    fromRightEdge = rightEdge && rule.kind != .pinch
+    if fromRightEdge {
+      rule.decide(.scroll)
     }
-    state = .swipe
-    rule.decide(.scroll)
-    return [.swipeBegan]
   }
 
   /// The fingers moved by `translation` since the last.
   ///
-  /// - Parameter translation: The movement, in the stage's points.
+  /// - Parameters:
+  ///   - translation: The movement, in the stage's points.
+  ///   - acts: Whether the count of fingers has settled at two; until it has, nothing begins.
   /// - Returns: The steps.
-  mutating func moved(by translation: CGPoint) -> [Step] {
+  mutating func moved(by translation: CGPoint, acts: Bool) -> [Step] {
     travel = CGPoint(x: travel.x + translation.x, y: travel.y + translation.y)
     switch state {
     case .swipe:
@@ -63,11 +67,7 @@ nonisolated struct TwoFingerPan {
     case .scrolling:
       return [.scroll(translation, .changed)]
     case .idle:
-      guard rule.moved(travel) == .scroll else {
-        return []
-      }
-      state = .scrolling
-      return [.scroll(travel, .began)]
+      return acts ? begun() : []
     case .ended:
       return []
     }
@@ -86,34 +86,52 @@ nonisolated struct TwoFingerPan {
     rule.lifted()
   }
 
-  /// A third finger landed.
+  /// A third finger landed: nothing more of these two goes.
   ///
-  /// - Returns: The steps: a scroll under way ends, with no coast.
+  /// - Returns: The steps: the swipe or the scroll under way ends, the scroll where it is, to coast nowhere.
   mutating func thirdFinger() -> [Step] {
-    guard state == .scrolling else {
-      return []
-    }
-    state = .ended
-    return [.scroll(.zero, .ended)]
+    defer { state = .ended }
+    return ended(cancelled: false)
   }
 
   /// The fingers lifted, or their pan was cancelled or failed.
   ///
-  /// - Parameter cancelled: Whether it was cancelled or failed rather than lifted.
+  /// - Parameters:
+  ///   - cancelled: Whether it was cancelled or failed rather than lifted.
+  ///   - acts: Whether the count of fingers is theirs; fingers that moved and lifted before it settled begin and end
+  ///     what they made as they lift, so a quick flick isn't lost.
   /// - Returns: The steps: the swipe or the scroll under way ends.
-  mutating func lifted(cancelled: Bool) -> [Step] {
+  mutating func lifted(cancelled: Bool, acts: Bool) -> [Step] {
     defer {
       state = .idle
       travel = .zero
+      fromRightEdge = false
       rule.lifted()
     }
-    switch state {
-    case .swipe:
-      return [.swipeEnded]
-    case .scrolling:
-      return [.scroll(.zero, cancelled ? .cancelled : .ended)]
-    case .idle, .ended:
+    let late = state == .idle && acts && !cancelled ? begun() : []
+    return late + ended(cancelled: cancelled)
+  }
+
+  // What the fingers begin, their count settled: Notification Center's swipe from its band, else a scroll once they
+  // have travelled before spreading, its first step all they moved.
+  private mutating func begun() -> [Step] {
+    if fromRightEdge {
+      state = .swipe
+      return [.swipeBegan, .swipeMoved(travel)]
+    }
+    guard rule.moved(travel) == .scroll else {
       return []
+    }
+    state = .scrolling
+    return [.scroll(travel, .began)]
+  }
+
+  // The swipe or the scroll under way ends.
+  private func ended(cancelled: Bool) -> [Step] {
+    switch state {
+    case .swipe: [.swipeEnded]
+    case .scrolling: [.scroll(.zero, cancelled ? .cancelled : .ended)]
+    case .idle, .ended: []
     }
   }
 }

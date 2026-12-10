@@ -20,16 +20,26 @@ struct GestureOrderTests {
     #expect(Set(waiting) == expected)
   }
 
-  @Test("among fingers only the two-finger scroll and the pinch recognize together, and a trackpad's runs beside any")
+  @Test(
+    "fingers' gestures of different counts recognize together, so none fails another, and of one count only the scroll and the pinch"
+  )
   func together() {
-    let fingers = all.filter { $0 != .system }
+    let fingers = all.filter { $0.fingers != nil }
     for gesture in fingers {
       for other in fingers where gesture != other {
-        let fingersTogether = Set([gesture, other]) == [.twoFingerScroll, .pinch]
-        let expected = fingersTogether || gesture == .pointerDevice || other == .pointerDevice
+        let sameCountTogether = Set([gesture, other]) == [.twoFingerScroll, .pinch]
+        let expected = gesture.fingers != other.fingers || sameCountTogether
         #expect(GestureOrder.together(gesture, other) == expected)
         #expect(GestureOrder.together(gesture, other) == GestureOrder.together(other, gesture))
       }
+    }
+  }
+
+  @Test("a trackpad's or mouse's gesture runs beside every finger's")
+  func pointerDevice() {
+    for gesture in all {
+      #expect(GestureOrder.together(.pointerDevice, gesture))
+      #expect(GestureOrder.together(gesture, .pointerDevice))
     }
   }
 

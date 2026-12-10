@@ -38,8 +38,8 @@ nonisolated struct SystemSwipe {
 
   /// The fingers moved: the action to send, once and only once a swipe, as its direction is decided.
   ///
-  /// - Parameter travel: The middle's travel since the fingers landed, in the window's points, so neither the picture's
-  ///   zoom nor its scrolling changes it.
+  /// - Parameter travel: The middle's travel since the last of its fingers landed, in the window's points, so neither
+  ///   the picture's zoom nor its scrolling changes it.
   /// - Returns: The action, at most once a swipe.
   mutating func moved(by travel: CGPoint) -> SystemAction? {
     guard let fingers else {
