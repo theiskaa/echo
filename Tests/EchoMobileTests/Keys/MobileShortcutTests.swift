@@ -65,4 +65,10 @@ struct MobileShortcutTests {
       #expect(typed == .refused(shortcut, .echoUses))
     }
   }
+
+  @Test("⌘Q is refused on iOS as iPadOS's own, which closes the app's windows")
+  func quitKept() {
+    let quit = ControlShortcut(keyCode: KeyCode.q, character: "q", modifiers: .command)
+    #expect(quit.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
+  }
 }

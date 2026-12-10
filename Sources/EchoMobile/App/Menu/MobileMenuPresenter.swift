@@ -26,6 +26,7 @@ nonisolated enum MobileMenuPresenter {
       shownDisplay: chrome.shownDisplay,
       switchApps: MobileMenuWords.switchApps(chrome.name),
       spotlight: MobileMenuWords.spotlight(chrome.name),
+      quitApp: MobileMenuWords.quitApp(chrome.name),
       remapped: keys.remaps,
       sends: viewer?.controlling == true,
       leave: leave

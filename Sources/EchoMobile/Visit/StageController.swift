@@ -169,6 +169,11 @@ final class StageController {
     pane.input.keys.sendCommand(KeyCode.space)
   }
 
+  /// Quits the app in front on the Mac, as ⌘Q does there.
+  func quitApp() {
+    pane.input.keys.sendCommand(KeyCode.q)
+  }
+
   /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
   /// leaving active is when ⌘Tab or ⌘Space took the person to this device's own, which coming back may tell.
   ///

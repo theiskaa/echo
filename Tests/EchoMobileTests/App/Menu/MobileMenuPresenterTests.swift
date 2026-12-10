@@ -93,6 +93,7 @@ struct MobileMenuPresenterTests {
     let mac = try #require(MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching))).mac)
     #expect(mac.switchApps == "Switch Apps on Studio")
     #expect(mac.spotlight == "Spotlight on Studio")
+    #expect(mac.quitApp == "Quit App on Studio")
     #expect(mac.sends)
     #expect(mac.remapped)
     let plain = MobileKeysChoice(remaps: false)

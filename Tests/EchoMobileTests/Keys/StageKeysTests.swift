@@ -183,6 +183,22 @@ struct StageKeysTests {
     #expect(through.all.count == 5)
   }
 
+  @Test("Quit App sends a quick ⌘Q, also with ⌥ held, as ⌥Q is no remap")
+  func quitAppSendsCommandQ() throws {
+    let (keys, _, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(press(leftOption, option))
+    keys.sendCommand(KeyCode.q)
+    #expect(
+      try sent.all == [
+        key(ModifierKeys.leftOption, down: true, .option),
+        key(ModifierKeys.leftCommand, down: true, [.option, .command]),
+        key(KeyCode.q, down: true, [.option, .command]),
+        key(KeyCode.q, down: false, [.option, .command]), key(ModifierKeys.leftCommand, down: false, .option),
+      ]
+    )
+  }
+
   @Test("⌘ let go just before the scene resigned tells the switch line, once a leaving")
   func switchLineFromCommand() throws {
     let (keys, _, _) = stage()

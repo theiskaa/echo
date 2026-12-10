@@ -15,4 +15,11 @@ nonisolated enum MobileMenuWords {
       comment: "iPad menu bar: the Mac's menu, sends ⌘Space; the name is the Mac's"
     )
   }
+
+  static func quitApp(_ name: String) -> String {
+    String(
+      localized: "Quit App on \(name)",
+      comment: "iPad menu bar: the Mac's menu, sends ⌘Q, which iPadOS keeps; the name is the Mac's"
+    )
+  }
 }

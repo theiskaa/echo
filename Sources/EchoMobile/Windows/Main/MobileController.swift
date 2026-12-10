@@ -224,6 +224,8 @@ final class MobileController {
       stage?.switchApps()
     case .spotlight:
       stage?.spotlight()
+    case .quitApp:
+      stage?.quitApp()
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):

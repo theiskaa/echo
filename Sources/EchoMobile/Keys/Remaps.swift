@@ -53,6 +53,14 @@ nonisolated struct Remaps: Equatable {
     return Self.keys(key.code, down: key.down, modifiers.union(.command))
   }
 
+  /// Whether a key, pressed with ⌥, is one the remaps send with ⌘: Tab or Space.
+  ///
+  /// - Parameter code: The key.
+  /// - Returns: Whether it is.
+  static func remaps(_ code: UInt16) -> Bool {
+    starters.contains(code)
+  }
+
   /// Everything was let go on the Mac: a remap under way ends there, and the ⌥ keys still held here are no longer held
   /// there.
   mutating func letGo() {

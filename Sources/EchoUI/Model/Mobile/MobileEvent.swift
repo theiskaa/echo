@@ -30,4 +30,6 @@ public enum MobileEvent: Equatable, Sendable {
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there, from the menu bar.
   case spotlight
+  /// Quits the app in front on the Mac, as ⌘Q there, from the menu bar.
+  case quitApp
 }

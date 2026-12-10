@@ -187,10 +187,10 @@ final class StageKeys {
     shortcutCatch.menu(held: held.modifiers, shortcut: shortcut())
   }
 
-  /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab. Its own key, the key with ⌥, takes the
-  /// press before any view sees it, so chosen by that key, ⌥ held and remapped, the key goes as it would have gone,
-  /// through the remaps, down and at once up, and its own up, if it comes, is swallowed. Chosen otherwise, a quick ⌘
-  /// press of the key goes.
+  /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab and Quit App ⌘Q. Switch Apps' and
+  /// Spotlight's own keys, the key with ⌥, take the press before any view sees it, so chosen by that key, ⌥ held and
+  /// remapped, the key goes as it would have gone, through the remaps, down and at once up, and its own up, if it
+  /// comes, is swallowed. Chosen otherwise, a quick ⌘ press of the key goes.
   ///
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
@@ -199,7 +199,7 @@ final class StageKeys {
     }
     stopRepeating()
     let modifiers = held.modifiers
-    if remaps.isOn, modifiers.contains(.option) {
+    if remaps.isOn, modifiers.contains(.option), Remaps.remaps(code) {
       taken.insert(code)
       for down in [true, false] {
         let sent =

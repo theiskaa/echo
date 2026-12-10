@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Take Control, the stats, Fit
 /// and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu named
-/// for the Mac with its displays, Switch Apps and Spotlight there, and the way out. What Echo has no use for, new
-/// items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is the
+/// for the Mac with its displays, Switch Apps, Spotlight and Quit App there, and the way out. What Echo has no use for,
+/// new items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is the
 /// system's while the person controls the Mac. While the keys go to the Mac, Echo's own items with keys are off, so
 /// their keys go there too; Take Control, which gives control back, and the Mac's items, stay on. Each item applies
 /// only while the window in front says so.
@@ -62,6 +62,9 @@ struct MobileCommands: Commands {
         }
         sendItem(mac.spotlight, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil, mac: mac) {
           menu?.send(.spotlight)
+        }
+        sendItem(mac.quitApp, key: nil, mac: mac) {
+          menu?.send(.quitApp)
         }
         Divider()
         Button(mac.leave) { menu?.send(.main(.viewer(.leave))) }
