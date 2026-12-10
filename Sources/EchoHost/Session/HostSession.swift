@@ -140,6 +140,7 @@ enum HostSession {
           }
           group.addTask { await followFocus(follows, posting, gate: allowed) }
           group.addTask { try await focus(posting.focuses, on: link, gate: allowed, pause: pause) }
+          group.addTask { try await refusals(posting.refusals, on: link, gate: allowed) }
         }
         group.addTask {
           try await input(link, capturing, posting, allowed: allowed, onLetGo: { copy.yield() }) { press.yield($0) }
@@ -672,6 +673,17 @@ enum HostSession {
       guard (try? await pause(focusGap)) != nil else {
         return
       }
+    }
+  }
+
+  // Each system action this Mac couldn't carry out goes back as action off, while the viewer may still control it.
+  private static func refusals(
+    _ refusals: AsyncStream<SystemAction>,
+    on link: Link,
+    gate: InputGate
+  ) async throws(LinkError) {
+    for await action in refusals where gate.isAllowed && !gate.isLocked {
+      try await link.control.send(.actionOff(ActionOff(action)))
     }
   }
 

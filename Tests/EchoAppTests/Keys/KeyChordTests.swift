@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import EchoFront
+import EchoHost
 import EchoWire
 import Testing
 
@@ -17,5 +18,17 @@ struct KeyChordTests {
     let all = KeyChord.carbon(code: Int(KeyCode.q), modifiers: cmdKey | shiftKey | optionKey)
     #expect(all == KeyChord(keyCode: KeyCode.q, modifiers: [.shift, .option, .command]))
     #expect(KeyChord.carbon(code: Int(UInt16.max), modifiers: cmdKey) == nil)
+  }
+
+  @Test("the shortcuts macOS keeps are the listed ones that are on and name a key, each chord once")
+  func shortcuts() {
+    let fn = Int(kEventKeyModifierFnMask)
+    let listed = [
+      SymbolicHotKey(code: Int(KeyCode.f), modifiers: controlKey | fn, enabled: true),
+      SymbolicHotKey(code: Int(KeyCode.f), modifiers: controlKey | fn, enabled: true),
+      SymbolicHotKey(code: Int(KeyCode.q), modifiers: cmdKey, enabled: false),
+      SymbolicHotKey(code: Int(UInt16.max), modifiers: cmdKey, enabled: true),
+    ]
+    #expect(KeyChord.shortcuts(listed) == [KeyChord(keyCode: KeyCode.f, modifiers: [.function, .control])])
   }
 }

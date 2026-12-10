@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import EchoFront
+import EchoHost
 import EchoLink
 import EchoWire
 
@@ -66,24 +67,7 @@ final class KeyCapture {
 
   /// The shortcuts macOS has on now, which the control shortcut can't take; empty when they can't be read.
   static func macOSShortcuts() -> Set<KeyChord> {
-    var listed: Unmanaged<CFArray>?
-    // Unsafe: the array is written through a pointer to a local that outlives the call, and handed over retained.
-    guard unsafe CopySymbolicHotKeys(&listed) == noErr,
-      let entries = unsafe listed?.takeRetainedValue() as? [[String: Any]]
-    else {
-      return []
-    }
-    let enabled = entries.filter { $0[kHISymbolicHotKeyEnabled as String] as? Bool == true }
-    return Set(
-      enabled.compactMap { entry in
-        guard let code = entry[kHISymbolicHotKeyCode as String] as? Int,
-          let modifiers = entry[kHISymbolicHotKeyModifiers as String] as? Int
-        else {
-          return nil
-        }
-        return KeyChord.carbon(code: code, modifiers: modifiers)
-      }
-    )
+    KeyChord.shortcuts(SymbolicHotKeys.read() ?? [])
   }
 
   isolated deinit {

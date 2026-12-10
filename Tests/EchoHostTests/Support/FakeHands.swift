@@ -40,6 +40,8 @@ final class FakeHands: Sendable {
   private let locks: AsyncStream<Bool>
   private let focused: AsyncStream<Focus>.Continuation
   private let focuses: AsyncStream<Focus>
+  private let refused: AsyncStream<SystemAction>.Continuation
+  private let refusals: AsyncStream<SystemAction>
   /// How many times letting go began.
   let finishing = Mutex(0)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
@@ -53,6 +55,7 @@ final class FakeHands: Sendable {
     held = Mutex((holdsFinish, []))
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    (refusals, refused) = AsyncStream.makeStream()
   }
 
   /// Lets every letting go waiting, and any later, finish.
@@ -105,6 +108,7 @@ final class FakeHands: Sendable {
       pointerShape: readsShape ? readShape : nil,
       follow: { display in self.following.withLock { $0.append(display) } },
       focuses: focuses,
+      refusals: refusals,
       finish: {
         self.finishing.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -134,6 +138,11 @@ final class FakeHands: Sendable {
       shape.reads += 1
       return shape.now
     }
+  }
+
+  /// Refuses a system action, as the poster does one it couldn't carry out.
+  func refuse(_ action: SystemAction) {
+    refused.yield(action)
   }
 
   /// Tells a focus, as Accessibility would, only while it is followed.

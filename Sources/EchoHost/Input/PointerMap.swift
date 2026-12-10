@@ -25,4 +25,21 @@ enum PointerMap {
       y: display.minY + min(display.height - inside, down)
     )
   }
+
+  /// Where the pointer goes so it is on the display shown: its last place there, or the display's middle.
+  ///
+  /// - Parameters:
+  ///   - display: The display's bounds in global points.
+  ///   - pointer: Where the pointer is now, in global points.
+  ///   - last: Where the viewer last put it, if anywhere.
+  /// - Returns: The point; nil while the pointer is on the display already, or no display is shown.
+  static func onto(_ display: CGRect, from pointer: CGPoint, last: CGPoint?) -> CGPoint? {
+    guard !display.isEmpty, !display.contains(pointer) else {
+      return nil
+    }
+    if let last, display.contains(last) {
+      return last
+    }
+    return CGPoint(x: display.midX, y: display.midY)
+  }
 }

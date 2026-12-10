@@ -428,6 +428,31 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("a system action this Mac couldn't carry out goes back to the viewer as action off, each time")
+  func actionOff() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    hands.refuse(.notificationCenter)
+    hands.refuse(.notificationCenter)
+    let refused = { (message: ControlMessage) -> ActionOff? in
+      if case .actionOff(let off) = message { off } else { nil }
+    }
+    let first = try await Self.next(on: viewer, refused)
+    let second = try await Self.next(on: viewer, refused)
+    #expect([first, second] == [ActionOff(.notificationCenter), ActionOff(.notificationCenter)])
+    close()
+    _ = await session
+  }
+
   @Test("a viewer that sends what only the shared Mac may ends its session, and the picture stops")
   func wrongSender() async throws {
     let (viewer, host, _) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -617,7 +642,9 @@ struct HostSessionTests {
       .stamped(now &- 5_000_000_000)
     let up = InputMessage.key(try #require(Key(code: 2, down: false, modifiers: [])))
       .stamped(now &- 5_000_000_000)
-    for message in [fresh, late, up] {
+    let lateAction = InputMessage.systemAction(SystemActionRequest(.missionControl))
+      .stamped(now &- 5_000_000_000)
+    for message in [fresh, late, lateAction, up] {
       try await viewer.input.send(message)
     }
     await eventually { hands.posted.withLock { $0.count } == 2 }

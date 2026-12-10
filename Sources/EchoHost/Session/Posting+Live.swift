@@ -14,9 +14,14 @@ extension Posting {
   static func live(opening: DropOpening, hidden: HiddenWindows) -> Posting {
     let clipboard = Clipboard(skipsCurrent: true)
     let dropper = PostedDrop(opening: opening, hidden: hidden)
-    let poster = InputPoster(clipboard: clipboard) { files, point in
-      await dropper.drop(files, at: point)
-    }
+    let (refusals, refuse) = AsyncStream<SystemAction>.makeStream()
+    let poster = InputPoster(
+      clipboard: clipboard,
+      opening: .live,
+      hotKeys: { await SymbolicHotKeys.read() },
+      refused: { refuse.yield($0) },
+      dropping: { files, point in await dropper.drop(files, at: point) }
+    )
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }
     let (locks, report) = AsyncStream<Bool>.makeStream()
@@ -40,6 +45,7 @@ extension Posting {
       pointerShape: { await PointerShapes.current() },
       follow: { display in await focus.follow(display.map(CGDisplayBounds)) },
       focuses: focuses,
+      refusals: refusals,
       finish: {
         watch.stop()
         report.finish()
@@ -47,6 +53,7 @@ extension Posting {
         focused.finish()
         poster?.finish()
         await working.value
+        refuse.finish()
       }
     )
   }

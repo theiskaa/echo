@@ -104,6 +104,17 @@ struct InputEventsTests {
     #expect(event.getIntegerValueField(.mouseEventButtonNumber) == 2)
   }
 
+  @Test("a system action's shortcut goes down then up at once, each with exactly its modifiers, tagged")
+  func shortcut() throws {
+    let lookUp = SystemShortcut(code: 2, modifiers: [.control, .command])
+    let events = InputEvents.shortcut(lookUp, source: try source())
+    #expect(events.map(\.type) == [.keyDown, .keyUp])
+    #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == 2 })
+    let all = InputEvents.flags([.shift, .control, .option, .command, .capsLock, .function])
+    #expect(events.allSatisfy { $0.flags.intersection(all) == [.maskControl, .maskCommand] })
+    #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
+  }
+
   @Test("a key goes with exactly its modifiers, marked as a repeat when held, and every event is tagged")
   func key() throws {
     let key = try #require(Key(code: 123, down: true, modifiers: .shift))

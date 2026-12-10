@@ -25,4 +25,13 @@ struct InputStateTests {
     #expect(again)
     #expect(state.modifiers == .shift)
   }
+
+  @Test("a system action changes no modifier held, so the click after it carries only the viewer's")
+  func systemAction() throws {
+    var state = InputState()
+    state.note(.key(try #require(Key(code: 56, down: true, modifiers: .shift))))
+    state.note(.systemAction(SystemActionRequest(.missionControl)))
+    #expect(state.modifiers == .shift)
+    #expect(state.held.keys == [56])
+  }
 }

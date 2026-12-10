@@ -5,7 +5,8 @@ import EchoWire
 
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
-/// app drops tagged events that reach Echo's own windows.
+/// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front.
 actor InputPoster {
   private enum Order {
     case post(InputMessage)
@@ -18,6 +19,9 @@ actor InputPoster {
   private let source: CGEventSource
   private let clipboard: Clipboard
   private let dropping: @Sendable ([URL], CGPoint) async -> Bool
+  private let opening: SystemOpening
+  private let hotKeys: @Sendable () async -> [SymbolicHotKey]?
+  private let refused: @Sendable (SystemAction) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
   private var state = InputState()
@@ -30,14 +34,26 @@ actor InputPoster {
   ///
   /// - Parameters:
   ///   - clipboard: Where text the viewer copied goes, before the ⌘V that pastes it.
+  ///   - opening: Opens the app a system action is.
+  ///   - hotKeys: Reads macOS's own shortcuts, to judge a system action's; nil when they can't be read.
+  ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would; whether the place there took them.
-  init?(clipboard: Clipboard, dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool) {
+  init?(
+    clipboard: Clipboard,
+    opening: SystemOpening,
+    hotKeys: @escaping @Sendable () async -> [SymbolicHotKey]?,
+    refused: @escaping @Sendable (SystemAction) -> Void,
+    dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool
+  ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
     guard let source = CGEventSource(stateID: .privateState) else {
       return nil
     }
     self.source = source
     self.clipboard = clipboard
+    self.opening = opening
+    self.hotKeys = hotKeys
+    self.refused = refused
     self.dropping = dropping
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
@@ -107,9 +123,12 @@ actor InputPoster {
       guard !locked else {
         return
       }
-      if case .clipboard(let text) = message {
+      switch message {
+      case .clipboard(let text):
         await clipboard.write(text)
-      } else {
+      case .systemAction(let request):
+        await carryOut(request.action)
+      default:
         deliver(message)
       }
     case .show(let display):
@@ -134,6 +153,43 @@ actor InputPoster {
       at = point
       taken.resume(returning: took)
     }
+  }
+
+  // Apps is opened; a shortcut macOS's list can judge goes only when it is on there, read afresh, and the others go
+  // unchecked. The shortcut goes down and up as one, outside what the viewer holds.
+  private func carryOut(_ action: SystemAction) async {
+    switch SystemActions.route(action) {
+    case .open(let app):
+      guard await opening.open(app) else {
+        refused(action)
+        return
+      }
+    case .post(let shortcut, let judged):
+      if judged {
+        guard let listed = await hotKeys(), SystemHotKeys.allows(shortcut, in: listed) else {
+          refused(action)
+          return
+        }
+      }
+      if SystemActions.followsPointer(action) {
+        pointerOntoShown()
+      }
+      for event in InputEvents.shortcut(shortcut, source: source) {
+        event.post(tap: .cgSessionEventTap)
+      }
+    }
+  }
+
+  // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.
+  private func pointerOntoShown() {
+    guard let now = CGEvent(source: nil)?.location,
+      let point = PointerMap.onto(CGDisplayBounds(display), from: now, last: at)
+    else {
+      return
+    }
+    at = point
+    InputEvents.move(to: point, buttons: [], modifiers: state.modifiers, source: source)?
+      .post(tap: .cgSessionEventTap)
   }
 
   private func deliver(_ message: InputMessage) {

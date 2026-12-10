@@ -34,6 +34,9 @@ struct Posting: Sendable {
   var follow: @Sendable (_ display: UInt32?) async -> Void = { _ in }
   /// The focused window and caret while followed, the newest only, so one that waits is replaced.
   var focuses = AsyncStream<Focus> { $0.finish() }
+  /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
+  /// or the shortcuts couldn't be read.
+  var refusals = AsyncStream<SystemAction> { $0.finish() }
   /// Lets go of everything, stops watching, and ends `locks`.
   var finish: @Sendable () async -> Void
 }
