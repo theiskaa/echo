@@ -221,6 +221,17 @@ struct StageControllerTests {
     #expect(!stage.pane.input.row.trayOpen)
   }
 
+  @Test("the row's Paste shows the paste tip the first time only, and the tip's button takes it away")
+  func pasteTipOnce() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    stage.keys(.lift(.paste))
+    #expect(stage.pane.pasteTip)
+    stage.keys(.openSettings)
+    #expect(!stage.pane.pasteTip)
+    stage.keys(.activate(.paste))
+    #expect(!stage.pane.pasteTip)
+  }
+
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }

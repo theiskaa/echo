@@ -26,6 +26,16 @@
       keyRow(latches: [.option: .once, .shift: .locked], trayOpen: false)
     }
 
+    /// The tip over the row the first time its Paste is used.
+    static var keyRowPasteTip: KeyRowState {
+      var row = keyRow
+      row.tip = KeyRowTip(
+        words: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
+        open: "Open Settings"
+      )
+      return row
+    }
+
     /// The up arrow going from the pad, lit.
     static var keyRowLit: KeyRowState {
       var row = keyRow
@@ -70,12 +80,13 @@
           KeyRowCap(key: .tab, face: .word("tab"), name: "Tab"),
         ] + latched + arrows + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
-          KeyRowCap(key: .paste, face: .paste, name: ""),
+          KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
           KeyRowCap(
             key: .more,
-            face: .symbol(trayOpen ? KeyRowSymbols.moreOpen : KeyRowSymbols.more),
+            face: .word("more"),
             name: "More Keys",
-            value: trayOpen ? "Shown" : "Hidden"
+            value: trayOpen ? "Shown" : "Hidden",
+            isOn: trayOpen
           ),
         ]
       let functions = (1...12)

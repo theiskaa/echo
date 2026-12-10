@@ -10,6 +10,7 @@
     static let live = Pasteboard(
       changeCount: { UIPasteboard.general.changeCount },
       isPrivate: { UIPasteboard.general.contains(pasteboardTypes: privateTypes) },
+      hasText: { UIPasteboard.general.hasStrings },
       text: { UIPasteboard.general.string },
       put: { UIPasteboard.general.string = $0 }
     )

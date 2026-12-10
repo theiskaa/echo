@@ -5,6 +5,8 @@ nonisolated struct Pasteboard: Sendable {
   var changeCount: @MainActor @Sendable () -> Int
   /// Whether the copy on it is marked private by its app, concealed or transient, read without asking.
   var isPrivate: @MainActor @Sendable () -> Bool
+  /// Whether the copy on it has text, read without asking.
+  var hasText: @MainActor @Sendable () -> Bool
   /// Its text, if any: reading asks the person, unless it is read inside their own paste.
   var text: @MainActor @Sendable () -> String?
   /// Puts text on it.

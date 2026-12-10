@@ -37,6 +37,8 @@ extension Motion {
   static let hintOut = 0.84
   /// How long the control hint plays, from coming in to gone.
   public static let hintLength = Duration.seconds(hintIn + hintHold + hintOut)
+  /// How long the tip over the keys row stays, long enough to read its two lines and reach its button.
+  public static let tipLength = Duration.seconds(12)
 
   /// A row or a round button lighting under the pointer: quickly as it arrives, a little slower as it leaves.
   ///

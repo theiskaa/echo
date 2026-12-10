@@ -36,7 +36,20 @@ nonisolated enum KeyRowWords {
     localized: "Show Keyboard",
     comment: "Keys row, VoiceOver: the key that brings up the soft keyboard"
   )
-  static let more = String(localized: "More Keys", comment: "Keys row, VoiceOver: steps to the row's next page")
+  static let more = String(localized: "More Keys", comment: "Keys row, VoiceOver: opens the tray of more keys")
+  static let moreFace = String(
+    localized: "more",
+    comment: "Keys row: the face of More, which opens the tray of more keys, set small as esc and tab are"
+  )
+  static let paste = String(localized: "Paste", comment: "Keys row, VoiceOver: pastes what was copied here on the Mac")
+  static let pasteTip = String(
+    localized: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
+    comment: "Keys row: the tip the first time Paste is used; Settings › Echo is Echo's page in the system's Settings"
+  )
+  static let openSettings = String(
+    localized: "Open Settings",
+    comment: "Keys row: the paste tip's button, which opens Echo's page in the system's Settings"
+  )
   static let forwardDelete = String(localized: "Forward Delete", comment: "Keys row, VoiceOver: the ⌦ key")
   static let home = String(localized: "Home", comment: "Keys row, VoiceOver: the Home key")
   static let end = String(localized: "End", comment: "Keys row, VoiceOver: the End key")

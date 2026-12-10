@@ -7,7 +7,8 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
-/// person asked for the keys row, whether its keys play haptics, how a held key repeats, and whether ⌘. goes as Esc.
+/// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, and
+/// how many times the tip about pasting from the keys row has shown.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -23,6 +24,7 @@ final class MobilePreferences {
     static let repeatDelay = "repeatDelay"
     static let repeatInterval = "repeatInterval"
     static let periodEscapes = "periodEscapes"
+    static let pasteTips = "pasteTips"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -91,6 +93,11 @@ final class MobilePreferences {
     didSet { defaults.set(periodEscapes, forKey: Key.periodEscapes) }
   }
 
+  /// How many times the tip about pasting from the keys row without being asked has shown, as it shows once ever.
+  var pasteTips: Int {
+    didSet { defaults.set(pasteTips, forKey: Key.pasteTips) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
@@ -122,6 +129,7 @@ final class MobilePreferences {
       interval: interval.map(Duration.nanoseconds) ?? standard.interval
     )
     periodEscapes = defaults.bool(forKey: Key.periodEscapes)
+    pasteTips = defaults.integer(forKey: Key.pasteTips)
   }
 
   /// The choices for the keys that go to the Mac.

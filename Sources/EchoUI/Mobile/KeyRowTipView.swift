@@ -1,0 +1,25 @@
+import SwiftUI
+
+/// The paste tip over the keys row's trailing end (``KeyRowTip``), on the control note's dark chip with its corners
+/// rounded, as its words run to two lines or more: the words, then Open Settings in the accent.
+struct KeyRowTipView: View {
+  let tip: KeyRowTip
+  let open: () -> Void
+
+  var body: some View {
+    OverlayChip(height: ControlLayout.noteChip, corner: KeyRowLayout.tipCorner) {
+      Text(tip.words)
+        .font(Typography.small)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, KeyRowLayout.tipPadding)
+      Button(tip.open, action: open)
+        .font(Typography.small.weight(.semibold))
+        .foregroundStyle(Color.accentColor)
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+    .frame(maxWidth: KeyRowLayout.tipWidth)
+    // As tall as its words, wherever it stands: over the row it stands on nothing as tall.
+    .fixedSize(horizontal: false, vertical: true)
+  }
+}

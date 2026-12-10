@@ -63,7 +63,7 @@ struct KeyRowFitTests {
       let row = layout(width)
       #expect(row.leading == [[.escape], [.control, .option, .command, .shift]])
       #expect(row.trailing == [.more, .arrows, .keyboard])
-      #expect(row.tray.first == [[.tab, .paste, .mode]])
+      #expect(row.tray.first == [[.tab, .mode]])
     }
   }
 
@@ -71,15 +71,15 @@ struct KeyRowFitTests {
   func at320() {
     let row = layout(320)
     #expect(row.keys == [.escape, .control, .command, .more, .arrows, .keyboard])
-    #expect(row.tray.first == [[.tab, .option, .shift, .paste, .mode]])
+    #expect(row.tray.first == [[.tab, .option, .shift, .mode]])
   }
 
-  @Test("before touch and typing, a phone's row keeps every modifier and Tab, and Paste goes to the tray")
+  @Test("before touch and typing, a phone's row keeps every modifier and Tab, and Paste heads the tray's editing keys")
   func withoutModeKeys() {
     let row = layout(393, present: withoutModeOrKeyboard)
     #expect(row.leading == [[.escape, .tab], [.control, .option, .command, .shift]])
     #expect(row.trailing == [.more, .arrows])
-    #expect(row.trayKeys.first == .paste)
+    #expect(row.tray.last == [[.paste] + moving, system])
   }
 
   @Test("with keys 64 points wide, as at the largest text size, 393 points keep Keyboard, More, Esc, ⌃ and ⌘")
@@ -93,10 +93,10 @@ struct KeyRowFitTests {
     #expect(row.keys.contains(.more))
   }
 
-  @Test("the tray holds what went, then the F-keys, then ⌦ to Page Down, then the system's keys, each group whole")
+  @Test("the tray holds what went, then the F-keys, then Paste and ⌦ to Page Down, then the system's keys")
   func trayOrder() {
-    let row = layout(393, present: withoutModeOrKeyboard)
-    #expect(row.trayKeys == [.paste] + functions + moving + system)
+    let row = layout(320, present: withoutModeOrKeyboard)
+    #expect(row.trayKeys == [.tab, .option] + functions + [.paste] + moving + system)
   }
 
   @Test("a group shares the line before when it fits there whole, and starts its own when it doesn't")
@@ -104,11 +104,27 @@ struct KeyRowFitTests {
     let phone = layout(393, present: withoutModeOrKeyboard)
     #expect(
       phone.tray == [
-        [[.paste]], [Array(functions[0..<8])], [Array(functions[8..<12])], [moving, system],
+        [Array(functions[0..<8])], [Array(functions[8..<12])], [[.paste] + moving, system],
       ]
     )
     #expect(layout(744).tray == [[functions], [moving, system]])
     #expect(layout(1024).tray == [[functions, moving, system]])
+  }
+
+  @Test("a key never stands alone on a line where it fits on another")
+  func noLoneKey() {
+    let row = layout(430)
+    #expect(
+      row.tray == [
+        [[.mode], Array(functions[0..<8])], [Array(functions[8..<12])], [[.paste] + moving, system],
+      ]
+    )
+    for width: CGFloat in [320, 375, 393, 402, 430, 744, 1024] {
+      for present in [every, withoutModeOrKeyboard] {
+        let lines = layout(width, present: present).tray
+        #expect(lines.allSatisfy { $0.joined().count > 1 })
+      }
+    }
   }
 
   @Test("F-keys break only between fours")

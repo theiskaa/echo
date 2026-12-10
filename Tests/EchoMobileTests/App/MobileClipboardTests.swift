@@ -54,6 +54,39 @@ struct MobileClipboardTests {
     #expect(input.copiedForPaste() == nil)
   }
 
+  @Test("the row's Paste reads what was copied here, even a copy already sent, and hands it on once")
+  func rowPasteReads() {
+    let (clipboard, board) = made()
+    board.text = "hello"
+    board.count = 4
+    let reader = clipboard.reader()
+    #expect(clipboard.pastingFromRow())
+    #expect(reader.copiedForPaste() != nil)
+    #expect(reader.copiedForPaste() == nil)
+    #expect(clipboard.pastingFromRow())
+    #expect(board.reads == 2)
+  }
+
+  @Test("the row's Paste never reads a private copy, and goes on to paste what the Mac holds")
+  func rowPastePrivate() {
+    let (clipboard, board) = made()
+    board.text = "secret"
+    board.isPrivate = true
+    let reader = clipboard.reader()
+    #expect(clipboard.pastingFromRow())
+    #expect(reader.copiedForPaste() == nil)
+    #expect(board.reads == 0)
+  }
+
+  @Test("the row's Paste stops when nothing was copied here, without reading")
+  func rowPasteNothing() {
+    let (clipboard, board) = made()
+    board.text = nil
+    _ = clipboard.reader()
+    #expect(!clipboard.pastingFromRow())
+    #expect(board.reads == 0)
+  }
+
   @Test("a copy one visit sent goes again with the next visit's first ⌘V, as each input reads afresh")
   func eachInputReadsAfresh() {
     let (clipboard, board) = made()
@@ -71,6 +104,7 @@ struct MobileClipboardTests {
     let pasteboard = Pasteboard(
       changeCount: { board.count },
       isPrivate: { board.isPrivate },
+      hasText: { board.text != nil },
       text: {
         board.reads += 1
         return board.text

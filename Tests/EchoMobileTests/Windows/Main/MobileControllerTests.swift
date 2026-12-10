@@ -25,7 +25,8 @@ struct MobileControllerTests {
     defaults: UserDefaults? = nil,
     nearby: @escaping @Sendable () async -> [FoundMac],
     ask: @escaping MacSearch.Ask = { _, _, _ in nil },
-    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed }
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
+    openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
@@ -41,8 +42,16 @@ struct MobileControllerTests {
       kind: .iPad,
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: preferences,
-      seams: .test(clock: ContinuousClock(), dial: dial)
+      seams: .test(clock: ContinuousClock(), dial: dial, openSettings: openSettings)
     )
+  }
+
+  @Test("the paste tip's button opens Echo's page in the system's Settings")
+  func tipOpensSettings() async throws {
+    let opened = Recorder<Int>()
+    let controller = try await controller(nearby: { [] }, openSettings: { opened.record(1) })
+    controller.send(.keys(.openSettings))
+    #expect(opened.all.count == 1)
   }
 
   @Test("a look runs when the scene becomes active and never while one is under way")

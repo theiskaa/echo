@@ -59,6 +59,15 @@ struct MobilePreferencesTests {
     #expect(!again.keyboard.periodEscapes)
   }
 
+  @Test("the tip about pasting from the keys row has shown no times until it does, and that is kept")
+  func keepsPasteTips() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults)
+    #expect(first.pasteTips == 0)
+    first.pasteTips = 1
+    #expect(MobilePreferences(suite.defaults).pasteTips == 1)
+  }
+
   @Test("a kept shortcut that iPadOS keeps reads as ⌃⌘`")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()

@@ -1,11 +1,11 @@
 import EchoUI
 
 /// The keys row as it shows: the keys it can hold and those More's tray holds, each with its face, what VoiceOver reads
-/// for it and, for a modifier, its latch; whether the tray is open, which More reads out and shows by its chevron; the
-/// arrow going, with how many have gone; whether its keys play haptics; and whether its keys send. Esc
-/// and Tab show as a Mac prints them, the modifiers and ⌦ as their glyphs, the arrows, Switch Apps and Spotlight as
-/// symbols. No key for how fingers point yet, as touch has no gestures, and none for the soft keyboard, which nothing
-/// brings up yet. Pure.
+/// for it and, for a modifier, its latch; whether the tray is open, which More reads out and shows filled; the arrow
+/// going, with how many have gone; whether its keys play haptics; the tip about pasting, while it shows; and whether
+/// its keys send. Esc, Tab and More show as words, as a Mac prints its keys' names, the modifiers and ⌦ as their
+/// glyphs, the arrows, Paste, Switch Apps and Spotlight as symbols. No key for how fingers point yet, as touch has no
+/// gestures, and none for the soft keyboard, which nothing brings up yet. Pure.
 nonisolated enum KeyRowPresenter {
   // The keys the row can hold.
   private static let first: [KeyRowKey] = [
@@ -24,8 +24,14 @@ nonisolated enum KeyRowPresenter {
   ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
   ///   - isEnabled: Whether its keys send.
   ///   - haptics: Whether its keys play haptics.
+  ///   - tip: Whether the tip about pasting without being asked shows over it.
   /// - Returns: What the row draws.
-  static func state(_ shown: RowKeys.Shown, isEnabled: Bool, haptics: Bool = false) -> KeyRowState {
+  static func state(
+    _ shown: RowKeys.Shown,
+    isEnabled: Bool,
+    haptics: Bool = false,
+    tip: Bool = false
+  ) -> KeyRowState {
     KeyRowState(
       caps: first.map { cap($0, shown) },
       more: more.map { cap($0, shown) },
@@ -33,6 +39,7 @@ nonisolated enum KeyRowPresenter {
       lit: shown.lit,
       beats: shown.beats,
       haptics: haptics,
+      tip: tip ? KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings) : nil,
       isEnabled: isEnabled
     )
   }
@@ -47,8 +54,8 @@ nonisolated enum KeyRowPresenter {
       cap.value = value(latch)
     }
     if key == .more {
-      cap.face = .symbol(shown.trayOpen ? KeyRowSymbols.moreOpen : KeyRowSymbols.more)
       cap.value = shown.trayOpen ? KeyRowWords.trayShown : KeyRowWords.trayHidden
+      cap.isOn = shown.trayOpen
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
@@ -72,9 +79,8 @@ nonisolated enum KeyRowPresenter {
     case .down: (.symbol(KeyRowSymbols.down), KeyRowWords.down)
     case .arrows: (.arrows, KeyRowWords.arrows)
     case .mode: (.symbol(KeyRowSymbols.mode), KeyRowWords.pointing)
-    // The system's paste button reads its own name.
-    case .paste: (.paste, "")
-    case .more: (.symbol(KeyRowSymbols.more), KeyRowWords.more)
+    case .paste: (.symbol(KeyRowSymbols.paste), KeyRowWords.paste)
+    case .more: (.word(KeyRowWords.moreFace), KeyRowWords.more)
     case .keyboard: (.symbol(KeyRowSymbols.keyboard), KeyRowWords.showKeyboard)
     case .function(let number): (.word(KeyRowWords.function(number)), KeyRowWords.function(number))
     case .forwardDelete: (.glyph(KeyRowSymbols.forwardDelete), KeyRowWords.forwardDelete)

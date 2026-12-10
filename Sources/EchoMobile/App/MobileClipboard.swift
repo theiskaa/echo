@@ -69,15 +69,24 @@ final class MobileClipboard {
       .flatMap(ClipboardText.init)
   }
 
-  /// The person pasted with the system's own paste button, which read `text` itself: it goes ahead of the ⌘V, unless
-  /// its copy is marked private, and the copy counts as read, so the next ⌘V doesn't send it again.
+  /// The person pasted with the keys row's Paste: what was copied here is read now, in their tap, which iOS may ask
+  /// them to allow, to go ahead of the ⌘V, and the copy counts as read, so the next ⌘V doesn't send it again. A copy
+  /// marked private is never read, which never asks, and the ⌘V pastes what the Mac holds.
   ///
-  /// - Parameter text: What the button read.
-  func pasting(_ text: String) {
+  /// - Returns: Whether the paste goes on: false when nothing was copied here, or the person didn't allow the read.
+  func pastingFromRow() -> Bool {
     guard let current else {
-      return
+      return false
     }
+    current.taken = nil
     current.seen = pasteboard.changeCount()
-    current.taken = pasteboard.isPrivate() ? nil : ClipboardText(text)
+    guard !pasteboard.isPrivate() else {
+      return true
+    }
+    guard pasteboard.hasText(), let text = pasteboard.text() else {
+      return false
+    }
+    current.taken = ClipboardText(text)
+    return current.taken != nil
   }
 }

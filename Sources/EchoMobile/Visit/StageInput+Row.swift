@@ -20,8 +20,9 @@ extension StageInput {
       toggles(keys.row { $0.activate(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
-    case .paste(let text):
-      paste(text)
+    case .openSettings:
+      // Echo's page in the system's Settings opens through the window; nothing goes to the Mac.
+      break
     }
   }
 
@@ -47,14 +48,14 @@ extension StageInput {
     keys.row { $0.hidden(held: $1) }
   }
 
-  // The row's Paste read `text` from this device's clipboard, as the person tapped the system's own paste button: the
-  // text goes to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up, then
-  // the modifiers held once come up, each waiting behind the paste being read.
-  private func paste(_ text: String) {
-    guard let visit, let pasted = keys.rowPaste() else {
+  /// The row's Paste: what was copied here is read now, in the person's tap, which iOS may ask them to allow, and goes
+  /// to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up, then the
+  /// modifiers held once come up, each waiting behind the paste being read. When nothing was copied, or the person
+  /// didn't allow the read, nothing goes. A copy marked private is never read, and the ⌘V pastes what the Mac holds.
+  func pasteFromRow() {
+    guard let visit, controlling, clipboard.pastingFromRow(), let pasted = keys.rowPaste() else {
       return
     }
-    clipboard.pasting(text)
     visit.paste(pasted.down)
     visit.input(.key(pasted.up))
     keys.row { $0.use(held: $1) }

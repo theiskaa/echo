@@ -70,9 +70,6 @@ enum Palette {
   static let keyCapFill = HierarchicalShapeStyle.quaternary
   /// A key of the keys row while a finger presses it.
   static let keyPressed = HierarchicalShapeStyle.tertiary
-  /// The keys row's Paste, the system's own button, in a grey near the row's glass: the system draws the button solid,
-  /// so it can't be bare like its neighbours.
-  static let pasteKey = adaptive(light: PlatformColor(hex: 0xE5E5EA), dark: PlatformColor(hex: 0x3A3A3C))
   /// The line between two groups of the keys row's keys.
   static let keyRowLine = HierarchicalShapeStyle.tertiary
   /// A control's small drop shadow, its strength set where it is used.

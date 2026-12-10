@@ -8,16 +8,32 @@ struct KeyRowPresenterTests {
     try #require(state.caps([key]).first)
   }
 
-  @Test("More reads whether its tray shows, and points up to open it and down to close it")
+  @Test("More is the word more, filled while its tray shows, and reads whether it does")
   func moreTray() throws {
     let closed = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
     #expect(try cap(.more, in: closed).value == "Hidden")
-    #expect(try cap(.more, in: closed).face == .symbol(KeyRowSymbols.more))
+    #expect(try cap(.more, in: closed).face == .word("more"))
+    #expect(try !cap(.more, in: closed).isOn)
     let open = KeyRowPresenter.state(RowKeys.Shown(trayOpen: true), isEnabled: true)
     #expect(try cap(.more, in: open).name == "More Keys")
     #expect(try cap(.more, in: open).value == "Shown")
-    #expect(try cap(.more, in: open).face == .symbol(KeyRowSymbols.moreOpen))
+    #expect(try cap(.more, in: open).isOn)
     #expect(open.trayOpen)
+  }
+
+  @Test("Paste is a key like the others, its glyph on its face and its name read")
+  func pasteKey() throws {
+    let state = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
+    #expect(try cap(.paste, in: state).face == .symbol(KeyRowSymbols.paste))
+    #expect(try cap(.paste, in: state).name == "Paste")
+  }
+
+  @Test("the tip about pasting stands over the row while the stage shows it")
+  func pasteTip() {
+    #expect(KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true).tip == nil)
+    let tip = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, tip: true).tip
+    #expect(tip?.words == "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.")
+    #expect(tip?.open == "Open Settings")
   }
 
   @Test("the arrow going and how many have gone reach the row, with haptics as asked")

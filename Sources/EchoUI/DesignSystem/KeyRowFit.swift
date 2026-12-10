@@ -4,8 +4,10 @@ import SwiftUI
 /// or pages, as a key that presses when the finger lands would stop a sideways scroll or press at the start of each.
 /// The row holds two groups, Esc, Tab and the modifiers at its leading end, and Paste, the mode, More, the arrows and
 /// Keyboard at its trailing end; when room runs short, the keys go in a set order, the modifiers last of all but
-/// Keyboard, More and Esc. The tray holds what went, then the F-keys, the keys that move through a document, and the
-/// system's keys, a group sharing a line with the one before when it fits there whole. Pure, given the row's width, a
+/// Keyboard, More and Esc. The tray holds what went, then the F-keys, then the keys that edit and move through a
+/// document, Paste at their head when it went too, then the system's keys: a group shares a line with the one before
+/// when it fits there whole, and no key stands alone on a line where it fits on the next or the one before. Pure, given
+/// the row's width, a
 /// key's width at the person's text size, the keys present and those More holds, so it holds at any width: a phone's,
 /// a folded Duo's, a window beside another.
 enum KeyRowFit {
@@ -95,7 +97,9 @@ enum KeyRowFit {
     let used = kept.count + (four ? fourArrows.count - 1 : .zero)
     let left = (leading.flatMap(\.self) + trailing)
       .filter { present.contains($0) && !kept.contains($0) }
-    let groups = ([left] + groups(more))
+    // Paste, when it went, heads the keys that edit; the rest of the row's keys that went stand first.
+    let first = left.filter { kind($0) != editing }
+    let groups = ([first] + groups(left.filter { kind($0) == editing } + more))
       .filter { !$0.isEmpty }
     return Layout(
       leading: leading.map { $0.filter(kept.contains) }
@@ -107,31 +111,31 @@ enum KeyRowFit {
     )
   }
 
-  // More's keys in their groups: the F-keys, the keys that move through a document, the system's keys, each a run of
-  // keys of one kind.
+  // The tray's keys in their groups, in this order: the F-keys, the keys that edit and move through a document, the
+  // system's keys; each keeps the order it came in.
   private static func groups(_ keys: [KeyRowKey]) -> [[KeyRowKey]] {
-    var groups: [[KeyRowKey]] = []
-    for key in keys {
-      if let last = groups.last?.last, kind(last) == kind(key) {
-        groups[groups.count - 1].append(key)
-      } else {
-        groups.append([key])
-      }
+    [function, editing, system].map { kind in
+      keys.filter { Self.kind($0) == kind }
     }
-    return groups
   }
 
-  // Which group a key of More's goes in.
+  // The tray's groups, by kind.
+  private static let function = 0
+  private static let editing = 1
+  private static let system = 2
+
+  // Which of the tray's groups a key goes in.
   private static func kind(_ key: KeyRowKey) -> Int {
     switch key {
-    case .function: 0
-    case .forwardDelete, .home, .end, .pageUp, .pageDown: 1
-    default: 2
+    case .function: function
+    case .paste, .forwardDelete, .home, .end, .pageUp, .pageDown: editing
+    default: system
     }
   }
 
   // The groups in lines `cells` wide: a group shares the line before when it fits there whole, else it starts a line of
-  // its own and runs on over as many as it needs, F-keys breaking only between fours.
+  // its own and runs on over as many as it needs, F-keys breaking only between fours. A key left alone on a line then
+  // joins the line after it, at its start, or else the one before, at its end, where it fits.
   private static func lines(_ groups: [[KeyRowKey]], cells: Int) -> [[[KeyRowKey]]] {
     var lines: [[[KeyRowKey]]] = []
     for group in groups {
@@ -149,12 +153,36 @@ enum KeyRowFit {
       }
       lines.append([block])
     }
+    return joiningLoneKeys(lines, cells: cells)
+  }
+
+  // Each line holding one key alone, joined to the line after it, at its start, where the key fits there, or else to
+  // the one before, at its end.
+  private static func joiningLoneKeys(_ lines: [[[KeyRowKey]]], cells: Int) -> [[[KeyRowKey]]] {
+    var lines = lines
+    var index = lines.startIndex
+    while index < lines.endIndex {
+      let line = lines[index]
+      guard line.joined().count == 1 else {
+        index += 1
+        continue
+      }
+      if index + 1 < lines.endIndex, lines[index + 1].joined().count < cells {
+        lines[index + 1].insert(contentsOf: line, at: .zero)
+        lines.remove(at: index)
+      } else if index > lines.startIndex, lines[index - 1].joined().count < cells {
+        lines[index - 1].append(contentsOf: line)
+        lines.remove(at: index)
+      } else {
+        index += 1
+      }
+    }
     return lines
   }
 
   // A group in the runs no line breaks: F-keys in fours, any other key alone; none longer than a line.
   private static func runs(_ group: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
-    let length = group.allSatisfy { kind($0) == .zero } ? min(functionRun, cells) : 1
+    let length = group.allSatisfy { kind($0) == function } ? min(functionRun, cells) : 1
     return stride(from: 0, to: group.count, by: length)
       .map { Array(group[$0..<min($0 + length, group.count)]) }
   }

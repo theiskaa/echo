@@ -166,8 +166,10 @@ final class StageController {
     pane.input.sendCommand(KeyCode.q)
   }
 
-  /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More turns the
-  /// page, Paste is the system's own button, which sends its text, and the mode and the keyboard are this device's.
+  /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More opens or
+  /// closes its tray, Paste reads what was copied here as the finger lifts and sends it, the first time showing the
+  /// tip about pasting without being asked, once ever, and the mode and the keyboard are this device's. The tip's
+  /// button takes it away.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
@@ -177,13 +179,27 @@ final class StageController {
       input.toggleTray()
     case .press(.keyboard), .activate(.keyboard):
       input.closeTray()
+    case .lift(.paste), .activate(.paste):
+      pasteFromRow()
+    case .openSettings:
+      pane.hidePasteTip()
     case .press(let key), .lift(let key), .cancel(let key), .activate(let key):
       if !Self.sendsNothing.contains(key) {
         input.row(event, at: elapsed())
       }
-    case .slide, .paste:
+    case .slide:
       input.row(event, at: elapsed())
     }
+  }
+
+  // The row's Paste, and the tip about pasting without being asked the first time it is used, once ever.
+  private func pasteFromRow() {
+    pane.input.pasteFromRow()
+    guard preferences.pasteTips == .zero else {
+      return
+    }
+    preferences.pasteTips += 1
+    pane.showPasteTip()
   }
 
   /// The window measured the picture's room.

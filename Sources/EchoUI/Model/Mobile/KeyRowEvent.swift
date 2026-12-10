@@ -13,6 +13,6 @@ public enum KeyRowEvent: Equatable, Sendable {
   case slide(CGSize)
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)
-  /// The system's paste button read this text from the clipboard.
-  case paste(String)
+  /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
+  case openSettings
 }

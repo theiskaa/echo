@@ -26,10 +26,8 @@ public enum KeyRowSymbols {
   public static let padLeft = "chevron.left"
   /// The arrow pad's right chevron.
   public static let padRight = "chevron.right"
-  /// More, while its tray is closed: it opens upward.
-  public static let more = "chevron.up"
-  /// More, while its tray is open.
-  public static let moreOpen = "chevron.down"
+  /// Paste.
+  public static let paste = "doc.on.clipboard"
   /// Touch or Trackpad.
   public static let mode = "hand.point.up.left"
   /// The soft keyboard.

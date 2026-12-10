@@ -24,7 +24,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case arrows
   /// Touch or Trackpad, for how fingers on the picture point.
   case mode
-  /// Pastes what was copied on this device, through the system's own paste button.
+  /// Pastes what was copied on this device, read as it is tapped.
   case paste
   /// Steps to the row's next page, and from the last back to the first.
   case more

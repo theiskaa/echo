@@ -46,6 +46,8 @@ final class MobileController {
   @ObservationIgnored private let preferences: MobilePreferences
   // Whether the device plays haptics, as its hardware tells once.
   @ObservationIgnored private let playsHaptics: Bool
+  // Opens Echo's page in the system's Settings.
+  @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
   // Whether the scene is active, as a look that nobody asked for starts only then.
   @ObservationIgnored private var isActive = false
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
@@ -60,7 +62,8 @@ final class MobileController {
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
   ///   - seams: What the stage asks of the world outside: the system, the clipboard, the clock, the device's uptime
-  ///     and how each visit's link is reached; and whether the device plays haptics.
+  ///     and how each visit's link is reached; whether the device plays haptics; and how Echo's page in the system's
+  ///     Settings opens.
   init(
     device: Result<ThisIPad, LinkError>,
     kind: DeviceKind,
@@ -73,6 +76,7 @@ final class MobileController {
     self.search = search
     self.preferences = preferences
     playsHaptics = seams.playsHaptics()
+    openSettings = seams.openSettings
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisIPad) = device else {
       stage = nil
@@ -239,6 +243,9 @@ final class MobileController {
     case .toggleKeys:
       preferences.showsKeys.toggle()
     case .keys(let event):
+      if event == .openSettings {
+        openSettings()
+      }
       stage?.keys(event)
     case .pictureRoom(let room):
       stage?.pictureRoom(room)
@@ -431,10 +438,15 @@ final class MobileController {
   // The keys row as it shows, while it does.
   private var keyRow: KeyRowState? {
     let shown = rowShown
-    guard shown != .hidden, let input = stage?.pane.input else {
+    guard shown != .hidden, let pane = stage?.pane else {
       return nil
     }
-    return KeyRowPresenter.state(input.row, isEnabled: shown == .live, haptics: playsHaptics && preferences.haptics)
+    return KeyRowPresenter.state(
+      pane.input.row,
+      isEnabled: shown == .live,
+      haptics: playsHaptics && preferences.haptics,
+      tip: pane.pasteTip
+    )
   }
 
   // Whether the list of Macs or Settings is over a visit's picture, so nothing goes to the Mac meanwhile.

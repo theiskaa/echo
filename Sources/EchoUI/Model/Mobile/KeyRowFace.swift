@@ -8,6 +8,4 @@ public enum KeyRowFace: Equatable, Sendable {
   case symbol(String)
   /// The arrow pad: one key with four chevrons, pressed by sliding.
   case arrows
-  /// The system's own paste button, which the system draws.
-  case paste
 }

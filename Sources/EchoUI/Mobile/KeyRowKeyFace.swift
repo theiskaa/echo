@@ -22,7 +22,7 @@ struct KeyRowKeyFace: View {
   var body: some View {
     KeyRowGlyph(face: cap.face)
       .frame(width: side, height: side)
-      .rowKeyFace(latch: cap.latch, pressed: pressed)
+      .rowKeyFace(latch: cap.latch, pressed: pressed || cap.isOn)
       .gesture(press)
       .onChange(of: pressed) { _, pressed in
         if !pressed {

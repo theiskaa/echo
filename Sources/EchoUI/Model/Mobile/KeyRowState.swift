@@ -15,6 +15,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var beats: Int
   /// Whether its keys play haptics: where the device plays them and the person keeps them on.
   public var haptics: Bool
+  /// The tip over it the first time its Paste is used; nil once it has gone.
+  public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
   public var isEnabled: Bool
 
@@ -26,6 +28,7 @@ public struct KeyRowState: Equatable, Sendable {
     lit: KeyRowKey? = nil,
     beats: Int = 0,
     haptics: Bool = false,
+    tip: KeyRowTip? = nil,
     isEnabled: Bool = true
   ) {
     self.caps = caps
@@ -34,6 +37,7 @@ public struct KeyRowState: Equatable, Sendable {
     self.lit = lit
     self.beats = beats
     self.haptics = haptics
+    self.tip = tip
     self.isEnabled = isEnabled
   }
 

@@ -29,6 +29,8 @@ final class StagePane {
   private(set) var switchLine: SwitchHint?
   /// How many times a line at the picture's foot has been asked to play: each switch line plays it again.
   private(set) var linePlays = 0
+  /// Whether the tip about pasting without being asked shows over the keys row.
+  private(set) var pasteTip = false
   /// How far the picture's card rises at Fit, in points; none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
   /// How far up from the foot of the picture's room what covers it reaches, while something does: at 100% the stage
@@ -51,6 +53,7 @@ final class StagePane {
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
+  @ObservationIgnored private var tipTimer: Task<Void, Never>?
   // The picture's room, as the window last measured it.
   @ObservationIgnored private var room: CGSize?
   // Where the person last worked on the picture, as a share of its height: where they last clicked.
@@ -102,6 +105,27 @@ final class StagePane {
     }
   }
 
+  /// Shows the tip about pasting without being asked over the keys row, for as long as it takes to read.
+  func showPasteTip() {
+    pasteTip = true
+    tipTimer?.cancel()
+    // Unstructured: the tip goes once it has been read; showing it again, its button or the visit ending cancel the
+    // wait.
+    tipTimer = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.tipLength)) != nil, !Task.isCancelled else {
+        return
+      }
+      self?.pasteTip = false
+    }
+  }
+
+  /// The tip about pasting goes, as its button took the person to Settings or the visit ended.
+  func hidePasteTip() {
+    tipTimer?.cancel()
+    tipTimer = nil
+    pasteTip = false
+  }
+
   /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
   ///
   /// - Parameter input: The visit's input.
@@ -120,6 +144,7 @@ final class StagePane {
     noteRule.newVisit()
     lineTimer?.cancel()
     switchLine = nil
+    hidePasteTip()
     _ = endReshaping()
     viewport.newVisit()
     place = nil

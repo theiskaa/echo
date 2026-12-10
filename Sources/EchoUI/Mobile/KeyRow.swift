@@ -5,13 +5,15 @@ import SwiftUI
 /// modifiers at its leading end and Paste, More and the arrows at its trailing end, in cells that touch; where every
 /// key fits with a cell to spare the two groups stand apart on glass of their own, the picture between them. The rest,
 /// with the F-keys and the keys More always holds, are in More's tray, which opens above the row and covers the picture
-/// until More again, or until the stage closes it; while it is closed, More wears a dot when a modifier in it is held
-/// or locked. Its keys are pressed as real keys (``KeyRowKeyFace``), each showing its glyph and name above the finger,
-/// the arrows where four don't fit as one pad slid on (``ArrowPadFace``), and Paste is the system's own button, which
-/// reads what was copied here without asking. Keys grow with the person's text up to the most a key takes; the tray
-/// grows from the row, or cross-fades with Reduce Motion, and VoiceOver reads its keys after the row's. While input
-/// doesn't go to the Mac its keys are dimmed and take no touch. iOS's own: the Mac's picture has a keyboard beside it,
-/// and a phone's or a folded Duo's row is this one at their width.
+/// until More again, or until the stage closes it; More, the word, is filled while it is open, and while it is closed
+/// wears a dot when a modifier in it is held or locked. Its keys are pressed as real keys (``KeyRowKeyFace``), each
+/// showing its glyph and name above the finger, the arrows where four don't fit as one pad slid on (``ArrowPadFace``),
+/// and Paste among them, which the stage answers by reading what was copied here. The first time it is used, a tip
+/// above the row says how to paste without iOS asking, with a button to Echo's page in Settings. Keys grow with the
+/// person's text up to the most a key takes; the tray grows from the row, or cross-fades with Reduce Motion, and
+/// VoiceOver reads its keys after the row's. While input doesn't go to the Mac its keys are dimmed and take no touch.
+/// iOS's own: the Mac's picture has a keyboard beside it, and a phone's or a folded Duo's row is this one at their
+/// width.
 struct KeyRow: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -40,6 +42,7 @@ struct KeyRow: View {
     .disabled(!state.isEnabled)
     .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
+    .animation(Motion.strong(Motion.crossFade), value: state.tip)
   }
 
   // The row's two groups, on one glass or, with a cell to spare, apart on glass of their own; More's tray above it
@@ -64,15 +67,22 @@ struct KeyRow: View {
       }
     }
     .overlay(alignment: .top) {
-      // On nothing as tall, so it stands above the row whatever its own height, and adds none to the row's.
+      // On nothing as tall, so they stand above the row whatever their own height, and add none to the row's.
       Color.clear
         .frame(height: .zero)
         .overlay(alignment: .bottom) {
-          if state.trayOpen {
-            KeyRowTray(lines: layout.tray, side: side) { key($0, marked: false) }
-              .padding(.bottom, KeyRowLayout.lift)
-              .transition(trayMotion)
+          VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
+            if let tip = state.tip {
+              KeyRowTipView(tip: tip) { send(.openSettings) }
+                .transition(AnyTransition(OpacityTransition()))
+            }
+            if state.trayOpen {
+              KeyRowTray(lines: layout.tray, side: side) { key($0, marked: false) }
+                .transition(trayMotion)
+            }
           }
+          .padding(.bottom, KeyRowLayout.lift)
+          .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
   }
@@ -108,21 +118,6 @@ struct KeyRow: View {
     switch cap.face {
     case .arrows:
       ArrowPadFace(cap: cap, side: side, lit: state.lit, beats: state.beats, haptics: state.haptics, send: send)
-    case .paste:
-      PasteButton(payloadType: String.self) { strings in
-        guard let text = strings.first else {
-          return
-        }
-        // Unstructured: the button may hand over what it read off the main thread; the event goes on the main actor,
-        // a short hop that runs to its end on its own.
-        Task { @MainActor in
-          send(.paste(text))
-        }
-      }
-      .labelStyle(.iconOnly)
-      .buttonBorderShape(.capsule)
-      .pasteLikeKeys(KeyRowLayout.pasteLikeKeys)
-      .frame(width: side, height: side)
     case .word, .glyph, .symbol:
       KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
     }

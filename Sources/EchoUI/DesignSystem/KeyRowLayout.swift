@@ -26,10 +26,13 @@ enum KeyRowLayout {
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
   /// in hue.
   static let onceRing: CGFloat = 2
+  /// How far a key's fill, pressed, held once, locked or held, stands in from its cell all round, so a line of the
+  /// row's glass shows round it, also at the row's round ends; the cell the finger touches keeps its whole size.
+  static let fillInset: CGFloat = 4
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
-  /// How far up from a cell's foot the lock bar sits.
-  static let lockBarLift: CGFloat = 7
+  /// How far up from a cell's foot the lock bar sits, inside the fill.
+  static let lockBarLift: CGFloat = 10
   /// The dot on More while a modifier in its tray is held or locked.
   static let moreDot: CGFloat = 6
   /// How far in from More's top trailing corner the dot sits.
@@ -49,7 +52,10 @@ enum KeyRowLayout {
   static let dialScale: CGFloat = 2
   /// How far in from the dial's edge its chevrons sit.
   static let dialInset: CGFloat = 14
-  /// Whether Paste looks like the keys beside it, its glyph alone on a bare cell, rather than the system's own tinted
-  /// button. The system refuses a paste button it judges hard to see; set this false for its own look.
-  static let pasteLikeKeys = true
+  /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.
+  static let tipWidth: CGFloat = 420
+  /// The paste tip's corners.
+  static let tipCorner: CGFloat = 16
+  /// Above and below the paste tip's words.
+  static let tipPadding: CGFloat = 8
 }
