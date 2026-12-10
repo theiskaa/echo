@@ -86,4 +86,25 @@ struct TwoFingerPanTests {
     #expect(pan.moved(by: CGPoint(x: -80, y: 0), acts: true).isEmpty)
     #expect(pan.lifted(cancelled: true, acts: true).isEmpty)
   }
+
+  @Test("two fingers that move together scroll, and neither a drift apart nor a later spread switches the scale")
+  func travelFirst() {
+    var pan = TwoFingerPan()
+    pan.began(rightEdge: false)
+    let drifts = pan.pinched(1.05)
+    #expect(pan.moved(by: CGPoint(x: 6, y: -8), acts: true) == [.scroll(CGPoint(x: 6, y: -8), .began)])
+    let spreads = pan.pinched(1.6)
+    #expect(!drifts)
+    #expect(!spreads)
+  }
+
+  @Test("the next two fingers decide again")
+  func decidesAgain() {
+    var pan = TwoFingerPan()
+    pan.began(rightEdge: false)
+    _ = pan.moved(by: along, acts: true)
+    _ = pan.lifted(cancelled: false, acts: true)
+    let pinches = pan.pinched(0.85)
+    #expect(pinches)
+  }
 }

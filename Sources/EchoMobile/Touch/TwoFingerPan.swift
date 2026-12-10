@@ -2,11 +2,11 @@ import CoreGraphics
 import EchoWire
 
 /// Two fingers moving on the picture, from landing to lift: Notification Center's swipe when they land in its band at
-/// the right edge, which makes them no pinch; else, once they have moved before spreading (``TwoFingerRule``), a scroll
-/// of the Mac, its first step all they moved; else nothing, as they pinch. Nothing of them goes until the count of
-/// fingers has settled at two (``FingerCount``): what they moved meanwhile is kept and goes with their first step,
-/// also when they lift before then. A third finger ends what is under way there, a scroll with no coast, and nothing
-/// more of these two goes. Every lift ends what is under way and leaves the next two to decide afresh. Pure.
+/// the right edge, which makes them no pinch; else, once they have moved before spreading, a scroll of the Mac, its
+/// first step all they moved; else nothing, as they pinch. Nothing of them goes until the count of fingers has settled
+/// at two (``FingerCount``): what they moved meanwhile is kept and goes with their first step, also when they lift
+/// before then. A third finger ends what is under way there, a scroll with no coast, and nothing more of these two
+/// goes. Every lift ends what is under way and leaves the next two to decide afresh. Pure.
 nonisolated struct TwoFingerPan {
   /// What the two fingers make now.
   enum State: Equatable {
@@ -32,9 +32,17 @@ nonisolated struct TwoFingerPan {
     case scroll(CGPoint, ScrollPhase)
   }
 
+  /// How far the fingers spread or close, as a share of their first distance, for a pinch: two fingers scrolling
+  /// together drift apart a little, which mustn't switch the scale. A starting value, to be set by feel on the device.
+  static let spread: CGFloat = 0.1
+  /// How far their middle travels, in points, for a scroll. A starting value, to be set by feel on the device.
+  static let travel: CGFloat = 10
+
   /// What they make now.
   private(set) var state = State.idle
-  private var rule = TwoFingerRule()
+  // Whether they pinch, which scrolls nothing, or scroll, which never switches the scale: decided once while they
+  // stay down, by which comes first, the spread or the travel.
+  private var pinches: Bool?
   // How far their middle has travelled since they began to move.
   private var travel = CGPoint.zero
   // Whether they swipe for Notification Center once they act: they landed in its band, and didn't pinch first.
@@ -47,9 +55,9 @@ nonisolated struct TwoFingerPan {
   mutating func began(rightEdge: Bool) {
     travel = .zero
     state = .idle
-    fromRightEdge = rightEdge && rule.kind != .pinch
+    fromRightEdge = rightEdge && pinches != true
     if fromRightEdge {
-      rule.decide(.scroll)
+      pinches = false
     }
   }
 
@@ -78,12 +86,15 @@ nonisolated struct TwoFingerPan {
   /// - Parameter scale: How far, as a share of their first distance.
   /// - Returns: Whether it does.
   mutating func pinched(_ scale: CGFloat) -> Bool {
-    rule.pinched(scale) == .pinch
+    if pinches == nil, abs(scale - 1) >= Self.spread {
+      pinches = true
+    }
+    return pinches == true
   }
 
   /// The pinch ended.
   mutating func pinchEnded() {
-    rule.lifted()
+    pinches = nil
   }
 
   /// A third finger landed: nothing more of these two goes.
@@ -106,7 +117,7 @@ nonisolated struct TwoFingerPan {
       state = .idle
       travel = .zero
       fromRightEdge = false
-      rule.lifted()
+      pinches = nil
     }
     let late = state == .idle && acts && !cancelled ? begun() : []
     return late + ended(cancelled: cancelled)
@@ -119,7 +130,10 @@ nonisolated struct TwoFingerPan {
       state = .swipe
       return [.swipeBegan, .swipeMoved(travel)]
     }
-    guard rule.moved(travel) == .scroll else {
+    if pinches == nil, hypot(travel.x, travel.y) >= Self.travel {
+      pinches = false
+    }
+    guard pinches == false else {
       return []
     }
     state = .scrolling

@@ -19,7 +19,7 @@ nonisolated enum GestureOrder {
 
   /// Whether two gestures recognize together: a trackpad's or mouse's beside any, the system's beside any, fingers'
   /// of different counts, as the count decides which of them acts, and the two-finger scroll beside the pinch, as
-  /// ``TwoFingerRule`` decides between those.
+  /// ``TwoFingerPan`` decides between those.
   ///
   /// - Parameters:
   ///   - gesture: One gesture.
