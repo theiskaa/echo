@@ -32,19 +32,19 @@ struct StagePaneTests {
     let pane = quietPane(clock: clock)
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.watching))
-    #expect(!pane.noteShown)
+    #expect(!pane.lines.noteShown)
     pane.draw(.studio(.controlling))
-    #expect(pane.noteShown)
+    #expect(pane.lines.noteShown)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
-    await eventually { !pane.noteShown }
+    await eventually { !pane.lines.noteShown }
     pane.draw(.studio(.watching))
     pane.draw(.studio(.controlling))
-    #expect(!pane.noteShown)
+    #expect(!pane.lines.noteShown)
     pane.end()
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.controlling))
-    #expect(pane.noteShown)
+    #expect(pane.lines.noteShown)
   }
 
   @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
@@ -284,17 +284,17 @@ struct StagePaneTests {
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     pane.showGestureTip { shown.record(()) }
-    #expect(pane.noteShown)
-    #expect(!pane.gestureTip)
+    #expect(pane.lines.noteShown)
+    #expect(!pane.lines.gestureTip)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
-    await eventually { !pane.noteShown && clock.sleeping == 1 }
+    await eventually { !pane.lines.noteShown && clock.sleeping == 1 }
     #expect(shown.all.isEmpty)
     clock.advance(by: Motion.noteGap)
-    await eventually { pane.gestureTip }
+    await eventually { pane.lines.gestureTip }
     #expect(shown.all.count == 1)
     pane.draw(.studio(.watching))
-    #expect(!pane.gestureTip)
+    #expect(!pane.lines.gestureTip)
   }
 
   @Test("a gesture tip cut short by watching before it shows is never told as shown")
@@ -308,7 +308,7 @@ struct StagePaneTests {
     pane.draw(.studio(.watching))
     clock.advance(by: Motion.noteHold + Motion.noteGap)
     await settle()
-    #expect(!pane.gestureTip)
+    #expect(!pane.lines.gestureTip)
     #expect(shown.all.isEmpty)
   }
 

@@ -267,16 +267,16 @@ struct StageControllerTests {
     input.draw(.studio(.watching))
     input.tap(Click.primary, at: .zero, in: CGSize(width: 100, height: 100), time: .zero)
     input.draw(.studio(.controlling))
-    await eventually { stage.pane.gestureTip }
+    await eventually { stage.pane.lines.gestureTip }
     #expect(preferences.gestureTipShown)
     // The tip's own wait, before it goes.
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.noteHold)
-    await eventually { !stage.pane.gestureTip }
+    await eventually { !stage.pane.lines.gestureTip }
     input.draw(.studio(.watching))
     input.draw(.studio(.controlling))
     await settle()
-    #expect(!stage.pane.gestureTip)
+    #expect(!stage.pane.lines.gestureTip)
   }
 
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")

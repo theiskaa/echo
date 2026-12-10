@@ -28,12 +28,9 @@ final class StagePane {
   private(set) var scale = ViewerScale.fit
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
-  /// Whether the control note shows over the picture.
-  private(set) var noteShown = false
-  /// The line about how the scene last left, while it plays at the picture's foot.
-  private(set) var switchLine: SwitchHint?
-  /// How many times a line at the picture's foot has been asked to play: each switch line plays it again.
-  private(set) var linePlays = 0
+  /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
+  /// about how the scene last left while it plays at the picture's foot.
+  private(set) var lines = StageLines()
   /// Whether the tip about pasting without being asked shows over the keys row.
   private(set) var pasteTip = false
   /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
@@ -57,8 +54,6 @@ final class StagePane {
   /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
   /// once its visits' runner attaches.
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
-  /// Whether the tip about the Mac trackpad's gestures shows, in the control note's place.
-  private(set) var gestureTip = false
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
@@ -121,11 +116,6 @@ final class StagePane {
     settleTimer?.cancel()
   }
 
-  /// What the stage says over the visit's picture now.
-  var lines: StageLines {
-    StageLines(noteShown: noteShown, gestureTip: gestureTip, switchLine: switchLine, plays: linePlays)
-  }
-
   /// The Mac's pointer is in this shape now.
   ///
   /// - Parameter shape: Its shape.
@@ -143,7 +133,7 @@ final class StagePane {
   /// - Parameter shown: Told once the tip shows; never if control stops or the visit ends first.
   func showGestureTip(then shown: @escaping () -> Void) {
     tipPlayed = shown
-    if noteShown {
+    if lines.noteShown {
       tipWaits = true
     } else {
       playGestureTip(after: .zero)
@@ -164,16 +154,16 @@ final class StagePane {
   ///
   /// - Parameter line: The line.
   func play(_ line: SwitchHint) {
-    switchLine = line
-    linePlays += 1
+    lines.switchLine = line
+    lines.plays += 1
     lineTimer?.cancel()
     // The line is let go once it has played; a new line or the visit ending cancels the wait.
-    lineTimer = after(Motion.hintLength) { $0.switchLine = nil }
+    lineTimer = after(Motion.hintLength) { $0.lines.switchLine = nil }
   }
 
   /// The control hint plays again at the picture's foot, as a touch or a click while watching asks.
   func replayHint() {
-    linePlays += 1
+    lines.plays += 1
   }
 
   /// Shows the tip about pasting without being asked over the keys row, for as long as it takes to read.
@@ -208,7 +198,7 @@ final class StagePane {
     hideNote()
     noteRule.newVisit()
     lineTimer?.cancel()
-    switchLine = nil
+    lines.switchLine = nil
     hidePasteTip()
     _ = endReshaping()
     _ = endSettling()
@@ -368,7 +358,7 @@ final class StagePane {
   }
 
   private func showNote() {
-    noteShown = true
+    lines.noteShown = true
     noteTimer?.cancel()
     // The note holds a moment, then fades; control stopping or the visit ending cancels it.
     noteTimer = after(Motion.noteHold) { $0.hideNote() }
@@ -377,8 +367,8 @@ final class StagePane {
   private func hideNote() {
     noteTimer?.cancel()
     noteTimer = nil
-    if noteShown {
-      noteShown = false
+    if lines.noteShown {
+      lines.noteShown = false
     }
     if tipWaits {
       tipWaits = false
@@ -394,10 +384,10 @@ final class StagePane {
       guard pane.input.controlling else {
         return
       }
-      pane.gestureTip = true
+      pane.lines.gestureTip = true
       pane.tipPlayed?()
       pane.tipPlayed = nil
-      pane.gestureTipTimer = pane.after(Motion.noteHold) { $0.gestureTip = false }
+      pane.gestureTipTimer = pane.after(Motion.noteHold) { $0.lines.gestureTip = false }
     }
   }
 
@@ -416,8 +406,8 @@ final class StagePane {
     gestureTipTimer?.cancel()
     gestureTipTimer = nil
     tipPlayed = nil
-    if gestureTip {
-      gestureTip = false
+    if lines.gestureTip {
+      lines.gestureTip = false
     }
   }
 
