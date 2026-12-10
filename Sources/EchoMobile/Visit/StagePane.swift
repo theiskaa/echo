@@ -10,10 +10,10 @@ import QuartzCore
 /// (``StageView``) reads: the layer the picture is drawn into, which outlives each visit, as a visit draws into it
 /// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
 /// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); the
-/// control note, shown for a moment the first time control begins in a visit; and, while the keys row covers the foot
-/// of the picture's room, how far the picture's card rises at Fit to keep the place the person works at clear of it
-/// (``KeyboardLift``), the place being where the pointer last was or clicked. It tells the Mac the stage's size once
-/// per size, and nothing while held.
+/// control note, shown for a moment the first time control begins in a visit; and, while something covers the foot of
+/// the picture's room, as the keys row, how far the picture's card rises at Fit to keep the place the person works at
+/// clear of it (``KeyboardLift``), the place being where they last clicked. It tells the Mac the stage's size once per
+/// size, and nothing while held.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -31,9 +31,9 @@ final class StagePane {
   private(set) var linePlays = 0
   /// How far the picture's card rises at Fit, in points; none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
-  /// How much of the foot of the picture's room the keys row covers, while it shows: at 100% the stage lets the
-  /// picture scroll clear of it.
-  private(set) var rowHeight: CGFloat?
+  /// How far up from the foot of the picture's room what covers it reaches, while something does: at 100% the stage
+  /// lets the picture scroll clear of it.
+  private(set) var cover: CGFloat?
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
@@ -51,11 +51,9 @@ final class StagePane {
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
-  // The picture's room and a key's width there, as the window last measured them.
-  @ObservationIgnored private var room: KeyRowRoom?
-  // Whether the keys row shows.
-  @ObservationIgnored private var rowShows = false
-  // Where the person last worked on the picture, as a share of its height: where the pointer last was or clicked.
+  // The picture's room, as the window last measured it.
+  @ObservationIgnored private var room: CGSize?
+  // Where the person last worked on the picture, as a share of its height: where they last clicked.
   @ObservationIgnored private var place: CGFloat?
 
   /// Creates the pane, its layer set as the Mac's is.
@@ -166,25 +164,27 @@ final class StagePane {
     }
   }
 
-  /// The window measured the picture's room, and a key's width at the person's text size, which gives the keys row its
-  /// height.
+  /// The window measured the picture's room.
   ///
-  /// - Parameter room: The room.
-  func room(_ room: KeyRowRoom) {
+  /// - Parameter room: Its size, in points.
+  func room(_ room: CGSize) {
     self.room = room
-    recover()
+    relift()
   }
 
-  /// Whether the keys row shows over the foot of the picture's room.
+  /// The window measured how far up from the foot of the picture's room what covers it reaches.
   ///
-  /// - Parameter shows: Whether it does.
-  func row(shows: Bool) {
-    rowShows = shows
-    recover()
+  /// - Parameter cover: How far, in points; nil while nothing covers it.
+  func covered(_ cover: CGFloat?) {
+    if cover != self.cover {
+      self.cover = cover
+    }
+    relift()
   }
 
-  /// The pointer is over `point` of the picture, hovering, dragging or clicking: the place the person works at, which
-  /// the picture keeps clear of the keys row.
+  /// The person clicked `point` of the picture: the place they work at, which the picture keeps clear of what covers
+  /// its room's foot. Only a click, never the pointer passing, so the picture doesn't creep under a pointer resting
+  /// near the row.
   ///
   /// - Parameters:
   ///   - point: Where, in the picture's own points from its top left.
@@ -291,22 +291,13 @@ final class StagePane {
     }
   }
 
-  // The keys row's height over the picture's room, while it shows, and the lift for it.
-  private func recover() {
-    let height = rowShows ? room.map { KeyRowFit.height(key: $0.key) } : nil
-    if height != rowHeight {
-      rowHeight = height
-    }
-    relift()
-  }
-
-  // How far the card rises now: at Fit, as the place, the row and the picture's frame in its room stand.
+  // How far the card rises now: at Fit, as the place, the cover and the picture's frame in its room stand.
   private func relift() {
     var next: CGFloat = 0
     if scale == .fit, let room {
-      let frame = PictureFit.frame(display: shape ?? .zero, in: room.picture)
+      let frame = PictureFit.frame(display: shape ?? .zero, in: room)
       let place = place.map { frame.minY + $0 * frame.height }
-      let cover = rowHeight.map { room.picture.height - $0 }
+      let cover = cover.map { room.height - $0 }
       next = KeyboardLift.lift(lift, place: place, cover: cover, bottom: frame.maxY)
     }
     if next != lift {

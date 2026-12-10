@@ -6,10 +6,11 @@ import SwiftUI
 /// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
 /// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
 /// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
-/// (``KeyRow``) stands across the foot of the picture's room, over the picture, in the same room as the card, so the
-/// row coming and going never resizes the picture, and the card rises at Fit as the state says. The window tells the
-/// picture's room and a key's width at the person's text size as they change. Settings' shortcut card takes the next
-/// key typed through the recorder given.
+/// (``KeyRow``) stands across the foot of the picture's room, over the picture, and rides on top of a keyboard that is
+/// up; the row and the keyboard coming and going never resize the picture, and the card rises at Fit as the state says,
+/// the bar's own ground showing under its controls while it has. The window tells the picture's room, and how far up
+/// its foot the row reaches, as they change. Settings' shortcut card takes the next key typed through the recorder
+/// given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -19,14 +20,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
-  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var keyWidth = KeyRowLayout.key
   // The page's width, as the bar measures its words again when they change but not when the page's width does.
   @State private var pageWidth: CGFloat = 0
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
   @State private var windowInsets = EdgeInsets()
-  // The picture's room, as the keys row and the card's lift reckon with it.
-  @State private var pictureRoom = CGSize.zero
+  // The picture's room in the window, which the card's lift reckons with.
+  @State private var pictureRoom = CGRect.zero
+  // The keys row's top in the window, while it shows.
+  @State private var rowTop: CGFloat?
+  // The window's own bottom safe area with the keyboard's room: how far up a keyboard that is up reaches.
+  @State private var keyboardFoot: CGFloat = 0
 
   /// Creates the window's content.
   ///
@@ -69,10 +73,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         PictureCard(state: state.picture) {
           picture
         }
-        .onGeometryChange(for: CGSize.self) { proxy in
-          proxy.size
-        } action: { size in
-          pictureRoom = size
+        .onGeometryChange(for: CGRect.self) { proxy in
+          proxy.frame(in: .global)
+        } action: { frame in
+          pictureRoom = frame
         }
         .padding(cardInsets)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
@@ -82,8 +86,11 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         keyRow
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .onChange(of: KeyRowRoom(picture: pictureRoom, key: keyWidth), initial: true) { _, room in
-        send(.keys(.room(room)))
+      .onChange(of: pictureRoom.size, initial: true) { _, room in
+        send(.pictureRoom(room))
+      }
+      .onChange(of: cover, initial: true) { _, cover in
+        send(.cover(cover))
       }
       .background(Palette.page)
       .onGeometryChange(for: CGFloat.self) { proxy in
@@ -95,7 +102,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       // With the editor's role the system's bar keeps its title at the leading side, in any room.
       .toolbarRole(.editor)
       #if os(iOS)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbarBackground(Palette.page, for: .navigationBar)
+        .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
       #endif
       .toolbar {
         if let bar = state.bar {
@@ -130,6 +138,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         }
       }
     }
+    // While a picture shows, a keyboard coming up doesn't move or resize anything here; the keys row is set on top of
+    // it by the keyboard's room measured at the window's root, as within the split view's page that room is counted
+    // twice (seen on the iPad's simulator, iOS 27.0).
+    .ignoresSafeArea(showsPicture ? .keyboard : [], edges: .bottom)
     .background {
       Color.clear
         .ignoresSafeArea(.keyboard)
@@ -137,6 +149,14 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           proxy.safeAreaInsets
         } action: { insets in
           windowInsets = insets
+        }
+    }
+    .background {
+      Color.clear
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.safeAreaInsets.bottom
+        } action: { bottom in
+          keyboardFoot = bottom
         }
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
@@ -197,13 +217,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver. It takes
-  // the card's room: a soft keyboard brought up by a text input of UIKit's ends the page above it, so the row rides on
-  // top of the keyboard; a slot that kept the keyboard's room as well counted it twice, and threw the row up under the
-  // bar (seen on the iPad's simulator, iOS 27.0).
+  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver, on top of
+  // a keyboard that is up.
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
       KeyRow(state: keys) { send(.keys($0)) }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.frame(in: .global).minY
+        } action: { top in
+          rowTop = top
+        }
+        .onDisappear { rowTop = nil }
         .padding(rowInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
@@ -243,11 +267,22 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     )
   }
 
-  // The keys row's room from the window's sides and bottom: the card's.
+  // The keys row's room from the window's sides and bottom: the card's, or above a keyboard that is up.
   private var rowInsets: EdgeInsets {
     var insets = cardInsets
     insets.top = .zero
+    insets.bottom = max(insets.bottom, keyboardFoot)
     return insets
+  }
+
+  // How far up from the foot of the picture's room the keys row reaches, while it shows.
+  private var cover: CGFloat? {
+    rowTop.map { pictureRoom.maxY - $0 }
+  }
+
+  // Whether the picture's card has risen, its top under the bar.
+  private var cardRisen: Bool {
+    (state.picture?.lift ?? .zero) > .zero
   }
 
   private var showsPicture: Bool {

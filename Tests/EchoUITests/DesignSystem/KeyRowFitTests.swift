@@ -13,6 +13,10 @@ struct KeyRowFitTests {
   private let withoutModeOrKeyboard: Set<KeyRowKey> = [
     .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
   ]
+  // The keys More holds after the first page's that didn't fit.
+  private let more: [KeyRowKey] =
+    (1...12)
+    .map(KeyRowKey.function) + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
   // The keys as they stand across with the four arrows.
   private let acrossWithFour: [KeyRowKey] = [
     .escape, .tab, .control, .option, .command, .shift, .left, .up, .down, .right, .mode, .paste, .more, .keyboard,
@@ -26,7 +30,7 @@ struct KeyRowFitTests {
   private func pages(_ width: CGFloat, key: CGFloat = KeyRowLayout.key, present: Set<KeyRowKey>? = nil)
     -> [KeyRowFit.Page]
   {
-    KeyRowFit.pages(width: width - WindowChrome.cardInset * 2, key: key, present: present ?? every)
+    KeyRowFit.pages(width: width - WindowChrome.cardInset * 2, key: key, present: present ?? every, more: more)
   }
 
   @Test("at 1,373, 1,024 and 744 points every key stands, with four arrows")
@@ -74,15 +78,16 @@ struct KeyRowFitTests {
       .dropFirst()
       .flatMap(\.leading)
     #expect(Array(more.prefix(5)) == [.option, .shift, .mode, .paste, .function(1)])
-    #expect(more == [.option, .shift, .mode, .paste] + KeyRowFit.moreKeys)
+    #expect(more == [.option, .shift, .mode, .paste] + self.more)
   }
 
   @Test("More's pages are as wide as the row, with More and Keyboard at the same place on each")
   func morePages() {
     let all = pages(744)
+    let slots = KeyRowFit.slots(width: 744 - WindowChrome.cardInset * 2, key: KeyRowLayout.key)
     #expect(all.count == 3)
     for page in all.dropFirst() {
-      #expect(page.keys.count <= 15)
+      #expect(page.keys.count <= slots)
       #expect(page.trailing == [.more, .keyboard])
     }
     #expect(all[0].trailing == [.mode, .paste, .more, .keyboard])

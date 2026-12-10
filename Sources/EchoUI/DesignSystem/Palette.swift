@@ -66,6 +66,8 @@ enum Palette {
   static let pausedText = Color.white.opacity(ViewerLayout.pausedText)
   /// Words and symbols on the accent colour.
   static let onAccent = Color.white
+  /// A key cap's face, in a line of words and on the keys row: a fill that follows the appearance.
+  static let keyCapFill = HierarchicalShapeStyle.quaternary
   /// A control's small drop shadow, its strength set where it is used.
   static let shadow = Color.black
   private static let ink = PlatformColor(hex: 0x161618)

@@ -31,7 +31,7 @@ struct StageInputTests {
     let stopped = Recorder<Int>()
     input.follow(for: stopped, StageFollower(letGo: { stopped.record(stopped.all.count) }))
     takeControl(input)
-    input.press(Click.primary, at: inside, in: picture, time: .zero)
+    input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick)
     input.draw(.studio(.watching))
     #expect(sent.all.last == .letGo(LetGo()))
     #expect(sent.all.filter { $0 == .letGo(LetGo()) }.count == 1)
@@ -50,7 +50,7 @@ struct StageInputTests {
     input.draw(.studio(.watching))
     input.keyChanged(true)
     input.activeChanged(true)
-    input.press(Click.primary, at: inside, in: picture, time: .zero)
+    input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick)
     #expect(watched.all.count == 1)
     #expect(sent.all.isEmpty)
   }

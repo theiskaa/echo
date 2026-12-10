@@ -1,101 +1,83 @@
 import EchoUI
 
-/// The keys row as it shows: every key it has, each with its face, what VoiceOver reads for it and, for a modifier,
-/// its latch; which page shows, which More reads out; and whether its keys send. Esc and Tab show as a Mac prints
-/// them, the modifiers and ⌦ as their glyphs, the arrows and Switch Apps and Spotlight as symbols. Its keys are those
-/// a touch screen lacks: no key for how fingers point, as touch has no gestures yet, and none for the soft keyboard,
-/// which nothing brings up yet. Pure.
+/// The keys row as it shows: the keys its first page can hold and those More holds, each with its face, what VoiceOver
+/// reads for it and, for a modifier, its latch; which page shows, which More reads out; and whether its keys send. Esc
+/// and Tab show as a Mac prints them, the modifiers and ⌦ as their glyphs, the arrows, Switch Apps and Spotlight as
+/// symbols. No key for how fingers point yet, as touch has no gestures, and none for the soft keyboard, which nothing
+/// brings up yet. Pure.
 nonisolated enum KeyRowPresenter {
-  // The keys of the first page, before More's own.
-  private static let firstKeys: [KeyRowKey] = [
+  // The keys the first page can hold.
+  private static let first: [KeyRowKey] = [
     .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
   ]
+  // The keys More holds after the first page's that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page Down,
+  // Switch Apps and Spotlight.
+  private static let more: [KeyRowKey] =
+    functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
+  private static let functionKeys = (1...12)
+    .map(KeyRowKey.function)
 
   /// The row's state.
   ///
   /// - Parameters:
-  ///   - latches: The modifiers' latches.
-  ///   - page: Which page shows: 0 for the first.
-  ///   - pages: How many pages the row has at its width.
-  ///   - isEnabled: Whether its keys send: not while the picture is paused.
+  ///   - shown: The modifiers' latches, and which page shows of how many.
+  ///   - isEnabled: Whether its keys send.
   /// - Returns: What the row draws.
-  static func state(latches: [KeyRowKey: Latch], page: Int, pages: Int, isEnabled: Bool) -> KeyRowState {
-    let caps = (firstKeys + KeyRowFit.moreKeys)
-      .map { cap($0, latches: latches, page: page, pages: pages) }
-    return KeyRowState(caps: caps, page: page, isEnabled: isEnabled)
+  static func state(_ shown: RowKeys.Shown, isEnabled: Bool) -> KeyRowState {
+    KeyRowState(
+      caps: first.map { cap($0, shown) },
+      more: more.map { cap($0, shown) },
+      page: shown.page,
+      isEnabled: isEnabled
+    )
   }
 
-  // One key as it shows.
-  private static func cap(_ key: KeyRowKey, latches: [KeyRowKey: Latch], page: Int, pages: Int) -> KeyRowCap {
-    switch key {
-    case .control, .option, .command, .shift:
-      let latch = latches[key] ?? .off
-      return KeyRowCap(key: key, face: .glyph(glyph(key)), name: name(key), value: value(latch), latch: latch)
-    case .arrows:
-      let parts = [KeyRowKey.up, .down, .left, .right]
-        .map { cap($0, latches: latches, page: page, pages: pages) }
-      return KeyRowCap(key: key, face: .arrows, name: KeyRowWords.arrows, parts: parts)
-    case .more:
-      let value = KeyRowWords.page(page + 1, of: max(pages, 1))
-      return KeyRowCap(key: key, face: .symbol("ellipsis"), name: KeyRowWords.more, value: value)
-    case .paste:
-      return KeyRowCap(key: key, face: .paste, name: KeyRowWords.paste)
-    default:
-      return KeyRowCap(key: key, face: face(key), name: name(key))
+  // One key as it shows: a modifier with its latch, More with its page, the pad with its four arrows.
+  private static func cap(_ key: KeyRowKey, _ shown: RowKeys.Shown) -> KeyRowCap {
+    let (face, name) = look(key)
+    var cap = KeyRowCap(key: key, face: face, name: name)
+    if key.isModifier {
+      let latch = shown.latches[key] ?? .off
+      cap.latch = latch
+      cap.value = value(latch)
     }
-  }
-
-  private static func glyph(_ key: KeyRowKey) -> String {
-    switch key {
-    case .control: "⌃"
-    case .option: "⌥"
-    case .command: "⌘"
-    default: "⇧"
+    if key == .more {
+      cap.value = KeyRowWords.page(shown.page + 1, of: shown.pages)
     }
-  }
-
-  // The face of a key that neither latches nor is drawn by the system.
-  private static func face(_ key: KeyRowKey) -> KeyRowFace {
-    switch key {
-    case .escape: .word(KeyRowWords.escFace)
-    case .tab: .word(KeyRowWords.tabFace)
-    case .left: .symbol("arrow.left")
-    case .right: .symbol("arrow.right")
-    case .up: .symbol("arrow.up")
-    case .down: .symbol("arrow.down")
-    case .function(let number): .word(KeyRowWords.function(number))
-    case .forwardDelete: .glyph("⌦")
-    case .home: .word(KeyRowWords.homeFace)
-    case .end: .word(KeyRowWords.endFace)
-    case .pageUp: .word(KeyRowWords.pageUpFace)
-    case .pageDown: .word(KeyRowWords.pageDownFace)
-    case .switchApps: .symbol("square.on.square")
-    case .spotlight: .symbol("magnifyingglass")
-    default: .word("")
+    if key == .arrows {
+      cap.parts = [KeyRowKey.up, .down, .left, .right]
+        .map { Self.cap($0, shown) }
     }
+    return cap
   }
 
-  private static func name(_ key: KeyRowKey) -> String {
+  // What a key shows on its face, and what VoiceOver calls it.
+  private static func look(_ key: KeyRowKey) -> (KeyRowFace, String) {
     switch key {
-    case .escape: KeyRowWords.escape
-    case .tab: KeyRowWords.tab
-    case .control: KeyRowWords.control
-    case .option: KeyRowWords.option
-    case .command: KeyRowWords.command
-    case .shift: KeyRowWords.shift
-    case .left: KeyRowWords.left
-    case .right: KeyRowWords.right
-    case .up: KeyRowWords.up
-    case .down: KeyRowWords.down
-    case .function(let number): KeyRowWords.function(number)
-    case .forwardDelete: KeyRowWords.forwardDelete
-    case .home: KeyRowWords.home
-    case .end: KeyRowWords.end
-    case .pageUp: KeyRowWords.pageUp
-    case .pageDown: KeyRowWords.pageDown
-    case .switchApps: KeyRowWords.switchApps
-    case .spotlight: KeyRowWords.spotlight
-    default: ""
+    case .escape: (.word(KeyRowWords.escFace), KeyRowWords.escape)
+    case .tab: (.word(KeyRowWords.tabFace), KeyRowWords.tab)
+    case .control: (.glyph(KeyRowSymbols.control), KeyRowWords.control)
+    case .option: (.glyph(KeyRowSymbols.option), KeyRowWords.option)
+    case .command: (.glyph(KeyRowSymbols.command), KeyRowWords.command)
+    case .shift: (.glyph(KeyRowSymbols.shift), KeyRowWords.shift)
+    case .left: (.symbol(KeyRowSymbols.left), KeyRowWords.left)
+    case .right: (.symbol(KeyRowSymbols.right), KeyRowWords.right)
+    case .up: (.symbol(KeyRowSymbols.up), KeyRowWords.up)
+    case .down: (.symbol(KeyRowSymbols.down), KeyRowWords.down)
+    case .arrows: (.arrows, KeyRowWords.arrows)
+    case .mode: (.symbol(KeyRowSymbols.mode), KeyRowWords.pointing)
+    // The system's paste button reads its own name.
+    case .paste: (.paste, "")
+    case .more: (.symbol(KeyRowSymbols.more), KeyRowWords.more)
+    case .keyboard: (.symbol(KeyRowSymbols.keyboard), KeyRowWords.showKeyboard)
+    case .function(let number): (.word(KeyRowWords.function(number)), KeyRowWords.function(number))
+    case .forwardDelete: (.glyph(KeyRowSymbols.forwardDelete), KeyRowWords.forwardDelete)
+    case .home: (.word(KeyRowWords.homeFace), KeyRowWords.home)
+    case .end: (.word(KeyRowWords.endFace), KeyRowWords.end)
+    case .pageUp: (.word(KeyRowWords.pageUpFace), KeyRowWords.pageUp)
+    case .pageDown: (.word(KeyRowWords.pageDownFace), KeyRowWords.pageDown)
+    case .switchApps: (.symbol(KeyRowSymbols.switchApps), KeyRowWords.switchApps)
+    case .spotlight: (.symbol(KeyRowSymbols.spotlight), KeyRowWords.spotlight)
     }
   }
 

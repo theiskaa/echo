@@ -31,6 +31,26 @@ struct ArrowPadTests {
     #expect(pad.lift() == nil)
   }
 
+  @Test("a finger resting at the reach holds its arrow rather than flickering")
+  func restsAtTheReach() {
+    var pad = ArrowPad()
+    #expect(pad.slide(CGSize(width: 0, height: 8.1)) == (nil, .down))
+    for height in [7.9, 8.1, 7.9, 5.0] {
+      #expect(pad.slide(CGSize(width: 0, height: height)) == (nil, nil))
+    }
+    #expect(pad.slide(CGSize(width: 0, height: 3)) == (.down, nil))
+  }
+
+  @Test("a slide on a diagonal holds one arrow until the other way clearly leads")
+  func diagonal() {
+    var pad = ArrowPad()
+    #expect(pad.slide(CGSize(width: 10, height: 10.1)) == (nil, .down))
+    for (width, height) in [(10.1, 10.0), (10.0, 10.1), (13.0, 10.0)] {
+      #expect(pad.slide(CGSize(width: width, height: height)) == (nil, nil))
+    }
+    #expect(pad.slide(CGSize(width: 15, height: 10)) == (.down, .right))
+  }
+
   @Test("a touch that doesn't slide presses nothing")
   func stillTouch() {
     var pad = ArrowPad()

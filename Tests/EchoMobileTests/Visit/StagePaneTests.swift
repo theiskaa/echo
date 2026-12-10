@@ -135,6 +135,23 @@ struct StagePaneTests {
   }
 
   // A pane over a clipboard that holds nothing, with the control shortcut iOS starts with.
+  @Test("the card rises so the place clicked shows above what covers the room's foot, and settles as the cover goes")
+  func lift() {
+    let pane = quietPane(clock: ManualClock())
+    let room = CGSize(width: 1000, height: 625)
+    pane.show(display: studio)
+    pane.room(room)
+    pane.covered(52)
+    #expect(pane.lift == .zero)
+    pane.place(CGPoint(x: 10, y: 600), in: room)
+    #expect(pane.lift == 600 - (625 - 52) + KeyboardLift.margin)
+    pane.covered(nil)
+    #expect(pane.lift == .zero)
+    pane.covered(52)
+    pane.show(scale: .actual)
+    #expect(pane.lift == .zero)
+  }
+
   private func quietPane(clock: ManualClock) -> StagePane {
     StagePane(clipboard: MobileClipboard(.empty), shortcut: { .mobileStandard }, remaps: { true }, clock: clock)
   }

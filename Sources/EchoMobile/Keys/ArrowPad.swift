@@ -4,12 +4,18 @@ import EchoUI
 /// The four arrows as one key of the keys row, where four keys don't fit. Its quarters would be under the touch
 /// minimum, so it is pressed by sliding, not by tapping a quarter: a touch that slides ``reach`` from where it landed
 /// presses the arrow in the slide's main direction. A flick presses it once; a slide that stays holds it, repeating
-/// as a held key does, until the finger lifts or slides back to the middle; a slide toward another arrow presses that
-/// one instead. A touch that doesn't slide presses nothing. Pure.
-nonisolated struct ArrowPad: Equatable {
+/// as a held key does, until the finger lifts or comes back within ``release`` of where it landed; it turns to another
+/// arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never flickers
+/// between two. A touch that doesn't slide presses nothing. Pure.
+nonisolated struct ArrowPad {
   /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands; the device run
   /// judges it.
   static let reach: CGFloat = 8
+  /// How near where it landed a finger comes back before the arrow held is let go: half the reach, so a finger
+  /// resting at the reach holds it.
+  static let release = reach / 2
+  /// How far the other way must lead before a held arrow turns to another, so a slide on a diagonal holds one.
+  static let turn: CGFloat = 4
 
   /// The arrow the touch holds down, while it does.
   private(set) var arrow: KeyRowKey?
@@ -19,7 +25,7 @@ nonisolated struct ArrowPad: Equatable {
   /// - Parameter translation: How far, across and down.
   /// - Returns: The arrow that comes up and the one that goes down, where the one held changes.
   mutating func slide(_ translation: CGSize) -> (up: KeyRowKey?, down: KeyRowKey?) {
-    let next = Self.arrow(translation)
+    let next = Self.arrow(translation, holding: arrow)
     guard next != arrow else {
       return (nil, nil)
     }
@@ -35,12 +41,26 @@ nonisolated struct ArrowPad: Equatable {
     return arrow
   }
 
-  // The arrow a slide this far points at: none within reach of where it landed.
-  private static func arrow(_ translation: CGSize) -> KeyRowKey? {
-    guard hypot(translation.width, translation.height) >= reach else {
+  // The arrow a slide this far points at, holding `held` until the finger is back near the middle or clearly the
+  // other way.
+  private static func arrow(_ translation: CGSize, holding held: KeyRowKey?) -> KeyRowKey? {
+    let distance = hypot(translation.width, translation.height)
+    let across = abs(translation.width)
+    let upright = abs(translation.height)
+    guard let held else {
+      return distance >= reach ? main(translation, across: across > upright) : nil
+    }
+    guard distance >= release else {
       return nil
     }
-    if abs(translation.width) > abs(translation.height) {
+    let heldAcross = held == .left || held == .right
+    let leads = heldAcross ? upright - across : across - upright
+    return main(translation, across: leads > turn ? !heldAcross : heldAcross)
+  }
+
+  // The arrow along one axis, by the slide's side of where it landed.
+  private static func main(_ translation: CGSize, across: Bool) -> KeyRowKey {
+    if across {
       return translation.width < 0 ? .left : .right
     }
     return translation.height < 0 ? .up : .down

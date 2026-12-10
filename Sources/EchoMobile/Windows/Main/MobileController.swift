@@ -93,10 +93,7 @@ final class MobileController {
     }
     owner = self
     follow { [weak self] in
-      guard let self else {
-        return false
-      }
-      return listCoversPicture || settingsOpen
+      self?.pictureCovered ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
@@ -229,6 +226,10 @@ final class MobileController {
       preferences.showsKeys.toggle()
     case .keys(let event):
       stage?.keys(event)
+    case .pictureRoom(let room):
+      stage?.pictureRoom(room)
+    case .cover(let cover):
+      stage?.covered(cover)
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):
@@ -401,10 +402,11 @@ final class MobileController {
     }
     return KeyRowShows.shown(
       visit?.shown?.chrome,
-      covered: listCoversPicture || settingsOpen,
+      covered: pictureCovered,
       asked: preferences.showsKeys,
       keyboardUp: false,
-      last: input.lastInput
+      last: input.lastInput,
+      sending: input.controlling
     )
   }
 
@@ -414,12 +416,12 @@ final class MobileController {
     guard shown != .hidden, let input = stage?.pane.input else {
       return nil
     }
-    return KeyRowPresenter.state(
-      latches: input.latches,
-      page: input.page,
-      pages: input.pages,
-      isEnabled: shown == .live
-    )
+    return KeyRowPresenter.state(input.row, isEnabled: shown == .live)
+  }
+
+  // Whether the list of Macs or Settings is over a visit's picture, so nothing goes to the Mac meanwhile.
+  private var pictureCovered: Bool {
+    listCoversPicture || settingsOpen
   }
 
   // The visit on the stage, while there is one.

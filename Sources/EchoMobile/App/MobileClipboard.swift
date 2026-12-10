@@ -69,8 +69,8 @@ final class MobileClipboard {
       .flatMap(ClipboardText.init)
   }
 
-  /// The person pasted with the system's own paste button, which read `text` itself: it goes ahead of the ⌘V, and the
-  /// copy it came from counts as read, so the next ⌘V doesn't send it again.
+  /// The person pasted with the system's own paste button, which read `text` itself: it goes ahead of the ⌘V, unless
+  /// its copy is marked private, and the copy counts as read, so the next ⌘V doesn't send it again.
   ///
   /// - Parameter text: What the button read.
   func pasting(_ text: String) {
@@ -78,6 +78,6 @@ final class MobileClipboard {
       return
     }
     current.seen = pasteboard.changeCount()
-    current.taken = ClipboardText(text)
+    current.taken = pasteboard.isPrivate() ? nil : ClipboardText(text)
   }
 }

@@ -49,7 +49,7 @@ struct RowKeysTests {
       repeats.note(sent, at: .zero)
     }
     #expect(try repeats.fire(at: .seconds(1)) == key(125, true))
-    let up = row.lift(.down, at: .seconds(1), held: [])
+    let up = row.cancel(.down, held: [])
     #expect(try up == [key(125, false)])
     for sent in up {
       repeats.note(sent, at: .seconds(1))
@@ -65,7 +65,7 @@ struct RowKeysTests {
     #expect(row.modifiers == .command)
     #expect(try row.lift(.left, at: .seconds(2), held: []) == [key(123, false, .command), key(55, false)])
     #expect(row.modifiers.isEmpty)
-    #expect(row.shown[.command] == .off)
+    #expect(row.shown.latches[.command] == .off)
   }
 
   @Test("a row modifier's up never carries itself")
@@ -83,11 +83,11 @@ struct RowKeysTests {
   func holding() throws {
     var row = RowKeys()
     #expect(try row.press(.option, at: .zero, held: []) == [key(58, true, .option)])
-    #expect(row.shown[.option] == .held)
+    #expect(row.shown.latches[.option] == .held)
     #expect(try row.press(.escape, at: .milliseconds(100), held: []) == [key(53, true, .option)])
     _ = row.lift(.escape, at: .milliseconds(150), held: [])
     #expect(try row.lift(.option, at: .milliseconds(200), held: []) == [key(58, false)])
-    #expect(row.shown[.option] == .off)
+    #expect(row.shown.latches[.option] == .off)
   }
 
   @Test("hiding the row lets up every row key still down")
@@ -105,10 +105,12 @@ struct RowKeysTests {
   @Test("turning the page lets up the keys still down and keeps the latches")
   func paging() throws {
     var row = RowKeys()
+    _ = row.fitted(3, held: [])
     _ = tap(&row, .command)
     _ = row.press(.tab, at: .zero, held: [])
-    #expect(try row.paged(held: []) == [key(48, false, .command)])
-    #expect(row.shown[.command] == .once)
+    #expect(try row.turnPage(held: []) == [key(48, false, .command)])
+    #expect(row.shown.page == 1)
+    #expect(row.shown.latches[.command] == .once)
     #expect(try tap(&row, .function(5)) == [key(96, true, .command), key(96, false, .command), key(55, false)])
   }
 
@@ -131,10 +133,10 @@ struct RowKeysTests {
     #expect(
       try tap(&row, .switchApps) == [key(55, true, .command), key(48, true, .command), key(48, false, .command)]
     )
-    #expect(row.shown[.command] == .locked)
+    #expect(row.shown.latches[.command] == .locked)
     #expect(try tap(&row, .switchApps) == [key(48, true, .command), key(48, false, .command)])
     #expect(try row.press(.escape, at: .seconds(1), held: []) == [key(55, false), key(53, true)])
-    #expect(row.shown[.command] == .off)
+    #expect(row.shown.latches[.command] == .off)
   }
 
   @Test("a tap on ⌘ while switching apps lets ⌘ go and does nothing more")
@@ -142,7 +144,7 @@ struct RowKeysTests {
     var row = RowKeys()
     _ = tap(&row, .switchApps)
     #expect(try tap(&row, .command, at: .seconds(1)) == [key(55, false)])
-    #expect(row.shown[.command] == .off)
+    #expect(row.shown.latches[.command] == .off)
   }
 
   @Test("Switch Apps with ⇧ latched steps back")
@@ -155,7 +157,7 @@ struct RowKeysTests {
         key(55, true, [.command, .shift]), key(48, true, [.command, .shift]), key(48, false, [.command, .shift]),
       ]
     )
-    #expect(row.shown[.shift] == .locked)
+    #expect(row.shown.latches[.shift] == .locked)
   }
 
   @Test("Spotlight sends ⌘ Space and leaves the other latches")
@@ -167,7 +169,7 @@ struct RowKeysTests {
         key(55, true, .command), key(49, true, .command), key(49, false, .command), key(55, false, .option),
       ]
     )
-    #expect(row.shown[.option] == .once)
+    #expect(row.shown.latches[.option] == .once)
   }
 
   @Test("the arrow pad presses the arrow it slides toward, and lets it up at the lift")
@@ -185,8 +187,104 @@ struct RowKeysTests {
     #expect(try row.activate(.tab, held: []) == [key(48, true), key(48, false)])
     #expect(try row.activate(.control, held: []) == [key(59, true, .control)])
     #expect(row.activate(.control, held: []).isEmpty)
-    #expect(row.shown[.control] == .locked)
+    #expect(row.shown.latches[.control] == .locked)
     #expect(try row.activate(.control, held: []) == [key(59, false)])
+  }
+
+  @Test("More turns the pages, from the last back to the first, and a narrower row keeps its page while it has it")
+  func pages() {
+    var row = RowKeys()
+    _ = row.fitted(3, held: [])
+    for _ in 0..<2 {
+      _ = row.turnPage(held: [])
+    }
+    #expect(row.shown.page == 2)
+    _ = row.turnPage(held: [])
+    #expect(row.shown.page == 0)
+    _ = row.turnPage(held: [])
+    _ = row.fitted(2, held: [])
+    #expect(row.shown.page == 1)
+    _ = row.fitted(1, held: [])
+    #expect(row.shown.page == 0)
+  }
+
+  @Test("a touch on a modifier that ends with no lift lets it up and counts as no tap")
+  func cancelledModifier() throws {
+    var row = RowKeys()
+    _ = row.press(.shift, at: .zero, held: [])
+    #expect(try row.cancel(.shift, held: []) == [key(56, false)])
+    #expect(row.shown.latches[.shift] == .off)
+    #expect(row.lift(.shift, at: .milliseconds(150), held: []).isEmpty)
+    #expect(row.shown.latches[.shift] == .off)
+  }
+
+  @Test("a lift repeated sends nothing")
+  func repeatedLift() throws {
+    var row = RowKeys()
+    _ = row.press(.escape, at: .zero, held: [])
+    #expect(try row.lift(.escape, at: .zero, held: []) == [key(53, false)])
+    #expect(row.lift(.escape, at: .zero, held: []).isEmpty)
+    _ = tap(&row, .control)
+    #expect(row.lift(.control, at: .seconds(1), held: []).isEmpty)
+    #expect(row.shown.latches[.control] == .once)
+  }
+
+  @Test("Switch Apps over a finger on ⌘ only taps Tab, shows ⌘ held, and leaves nothing down")
+  func switchAppsUnderAFinger() throws {
+    var row = RowKeys()
+    _ = row.press(.command, at: .zero, held: [])
+    let tabs = row.press(.switchApps, at: .milliseconds(500), held: [])
+    #expect(try tabs == [key(48, true, .command), key(48, false, .command)])
+    #expect(!row.isSwitching)
+    #expect(row.shown.latches[.command] == .held)
+    #expect(row.lift(.switchApps, at: .milliseconds(600), held: []).isEmpty)
+    #expect(try row.lift(.command, at: .milliseconds(900), held: []) == [key(55, false)])
+    #expect(row.modifiers.isEmpty)
+  }
+
+  @Test("Switch Apps over a ⌘ locked only taps Tab, and ⌘ stays locked")
+  func switchAppsUnderALock() throws {
+    var row = RowKeys()
+    _ = tap(&row, .command)
+    _ = tap(&row, .command, at: .milliseconds(300))
+    #expect(try tap(&row, .switchApps, at: .seconds(1)) == [key(48, true, .command), key(48, false, .command)])
+    #expect(!row.isSwitching)
+    #expect(row.shown.latches[.command] == .locked)
+  }
+
+  @Test("ending Switch Apps lets ⌘ up and leaves it off, however it ends")
+  func endingSwitchApps() throws {
+    var row = RowKeys()
+    _ = tap(&row, .switchApps)
+    #expect(try row.activate(.command, held: []) == [key(55, false)])
+    #expect(row.shown.latches[.command] == .off)
+    _ = tap(&row, .switchApps, at: .seconds(1))
+    #expect(try row.endSwitch(held: []) == [key(55, false)])
+    #expect(row.shown.latches[.command] == .off)
+    #expect(row.modifiers.isEmpty)
+  }
+
+  @Test("Spotlight lets a ⌘ held once go with it")
+  func spotlightUsesOnce() throws {
+    var row = RowKeys()
+    _ = tap(&row, .command)
+    #expect(
+      try tap(&row, .spotlight, at: .seconds(1)) == [
+        key(49, true, .command), key(49, false, .command), key(55, false),
+      ]
+    )
+    #expect(row.shown.latches[.command] == .off)
+  }
+
+  @Test("a hardware modifier makes a finger on the row's a hold, and goes on with Switch Apps")
+  func hardwareModifierHolds() throws {
+    var row = RowKeys()
+    _ = tap(&row, .switchApps)
+    _ = row.press(.option, at: .seconds(1), held: [])
+    row.holdTouches()
+    #expect(row.isSwitching)
+    #expect(try row.lift(.option, at: .seconds(1) + .milliseconds(100), held: []) == [key(58, false, .command)])
+    #expect(row.shown.latches[.option] == .off)
   }
 
   @Test("a let go clears every latch and Switch Apps")
@@ -196,7 +294,7 @@ struct RowKeysTests {
     _ = tap(&row, .switchApps)
     row.letGo()
     #expect(row.modifiers.isEmpty)
-    #expect(row.shown.values.allSatisfy { $0 == .off })
+    #expect(row.shown.latches.values.allSatisfy { $0 == .off })
     #expect(!row.isSwitching)
   }
 }

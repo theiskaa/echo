@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// What the person does on the keys row, and what the window measures for it.
+/// What the person does on the keys row, and what the row tells of its layout.
 public enum KeyRowEvent: Equatable, Sendable {
-  /// A finger landed on a key: it goes down, or, for More, steps to the next page.
+  /// A finger landed on a key: it goes down, or, for More, the next page shows.
   case press(KeyRowKey)
-  /// The finger lifted, or its press ended without a lift, as when the system took the touch or the key went away: it
-  /// goes up.
+  /// The finger lifted: the key comes up, and a modifier's tap moves its latch on.
   case lift(KeyRowKey)
+  /// The touch on a key ended with no lift, as when the system took it or the key went away: the key comes up, and a
+  /// modifier's touch counts as no tap.
+  case cancel(KeyRowKey)
   /// The finger on the arrow pad is this far from where it landed.
   case slide(CGSize)
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
@@ -15,6 +17,4 @@ public enum KeyRowEvent: Equatable, Sendable {
   case fitted(pages: Int)
   /// The system's paste button read this text from the clipboard.
   case paste(String)
-  /// The picture's room, at whose foot the row stands, and a key's width at the person's text size.
-  case room(KeyRowRoom)
 }

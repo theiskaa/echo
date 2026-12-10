@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person
-/// controls it. As many keys stand on its first page as its width holds at the person's text size (``KeyRowFit``), the
-/// rest on More's pages, each as wide as the row, with More where it is on every page; it tells how many pages that
-/// makes. Its keys are pressed as real keys (``KeyRowKeyFace``), the arrows where four don't fit as one pad slid on
+/// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
+/// it. As many keys stand on its first page as its width holds at the person's text size (``KeyRowFit``), the rest on
+/// More's pages, each as wide as the row, with More where it is on every page; it tells how many pages that makes. Its
+/// keys are pressed as real keys (``KeyRowKeyFace``), the arrows where four don't fit as one pad slid on
 /// (``ArrowPadFace``), and Paste is the system's own button, which reads what was copied here without asking. Keys grow
 /// with the person's text up to the most a key takes, and its pages slide in, or cross-fade with Reduce Motion. While
-/// the picture is paused its keys are dimmed and take no touch. iOS's own: the Mac's picture has a keyboard beside it,
-/// and a phone's or a folded Duo's row is this one at their width.
+/// input doesn't go to the Mac its keys are dimmed and take no touch. iOS's own: the Mac's picture has a keyboard
+/// beside it, and a phone's or a folded Duo's row is this one at their width.
 struct KeyRow: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -16,7 +16,7 @@ struct KeyRow: View {
 
   var body: some View {
     GeometryReader { room in
-      page(KeyRowFit.pages(width: room.size.width, key: scaled, present: state.present))
+      pages(KeyRowFit.pages(width: room.size.width, key: scaled, present: state.present, more: state.more.map(\.key)))
     }
     .frame(height: KeyRowFit.height(key: scaled))
     .clipShape(RoundedRectangle(cornerRadius: KeyRowLayout.corner, style: .continuous))
@@ -27,20 +27,25 @@ struct KeyRow: View {
     .animation(Motion.strong(Motion.crossFade), value: state.page)
   }
 
-  // The page shown, of the row's pages at its width, with how many there are told.
-  private func page(_ pages: [KeyRowFit.Page]) -> some View {
-    let shown = pages[state.page % pages.count]
-    return HStack(spacing: KeyRowLayout.gap) {
-      keys(shown.leading)
-      Spacer(minLength: .zero)
-      keys(shown.trailing)
+  // The page shown, of the row's pages at its width, with how many there are told as that changes.
+  private func pages(_ pages: [KeyRowFit.Page]) -> some View {
+    ZStack {
+      page(pages[state.page % pages.count])
+        .id(state.page)
+        .transition(reduceMotion ? AnyTransition(OpacityTransition()) : AnyTransition(PushTransition(edge: .trailing)))
     }
-    .padding(KeyRowLayout.padding)
-    .id(state.page)
-    .transition(PageTurn(slides: !reduceMotion))
     .onChange(of: pages.count, initial: true) { _, count in
       send(.fitted(pages: count))
     }
+  }
+
+  private func page(_ page: KeyRowFit.Page) -> some View {
+    HStack(spacing: KeyRowLayout.gap) {
+      keys(page.leading)
+      Spacer(minLength: .zero)
+      keys(page.trailing)
+    }
+    .padding(KeyRowLayout.padding)
   }
 
   private func keys(_ keys: [KeyRowKey]) -> some View {
@@ -55,7 +60,12 @@ struct KeyRow: View {
       ArrowPadFace(cap: cap, side: side, send: send)
     case .paste:
       PasteButton(payloadType: String.self) { strings in
-        if let text = strings.first {
+        guard let text = strings.first else {
+          return
+        }
+        // Unstructured: the button may hand over what it read off the main thread; the event goes on the main actor,
+        // a short hop that runs to its end on its own.
+        Task { @MainActor in
           send(.paste(text))
         }
       }

@@ -29,6 +29,8 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
+  // The keys of the row that send nothing to the Mac themselves.
+  private static let sendsNothing: Set<KeyRowKey> = [.more, .paste, .mode, .keyboard]
   // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
   @ObservationIgnored private var inactive: Task<Void, Never>?
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
@@ -169,34 +171,42 @@ final class StageController {
     pane.input.sendCommand(KeyCode.q)
   }
 
-  /// What the person does on the keys row, and what the window measures for it.
+  /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More turns the
+  /// page, Paste is the system's own button, which sends its text, and the mode and the keyboard are this device's.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
     let input = pane.input
     switch event {
-    case .press(let key):
-      input.rowPress(key, at: elapsed())
-    case .lift(let key):
-      input.rowLift(key, at: elapsed())
-    case .slide(let translation):
-      input.rowSlide(translation)
-    case .activate(let key):
-      input.rowActivate(key)
-    case .fitted(let pages):
-      input.fitted(pages)
-    case .paste(let text):
-      input.rowPaste(text)
-    case .room(let room):
-      pane.room(room)
+    case .press(.more), .activate(.more):
+      input.turnPage()
+    case .press(let key), .lift(let key), .cancel(let key), .activate(let key):
+      if !Self.sendsNothing.contains(key) {
+        input.row(event, at: elapsed())
+      }
+    case .slide, .fitted, .paste:
+      input.row(event, at: elapsed())
     }
   }
 
-  /// Whether the keys row shows: as it hides, every key it holds comes up, and the picture no longer keeps clear of it.
+  /// The window measured the picture's room.
+  ///
+  /// - Parameter room: Its size, in points.
+  func pictureRoom(_ room: CGSize) {
+    pane.room(room)
+  }
+
+  /// The window measured how far up from the foot of the picture's room what covers it reaches.
+  ///
+  /// - Parameter cover: How far, in points; nil while nothing covers it.
+  func covered(_ cover: CGFloat?) {
+    pane.covered(cover)
+  }
+
+  /// Whether the keys row shows: as it hides, every key it holds comes up.
   ///
   /// - Parameter shows: Whether it shows.
   func row(shows: Bool) {
-    pane.row(shows: shows)
     if !shows {
       pane.input.rowHidden()
     }

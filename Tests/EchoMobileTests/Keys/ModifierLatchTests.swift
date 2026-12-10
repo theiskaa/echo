@@ -64,6 +64,17 @@ struct ModifierLatchTests {
     #expect(latch.latch == .once)
   }
 
+  @Test("a touch that ends with no lift leaves the latch as it was")
+  func endedTouch() {
+    var latch = ModifierLatch()
+    latch.press(at: .zero)
+    latch.endTouch()
+    #expect(latch.latch == .off)
+    #expect(!latch.isDown)
+    latch.lift(at: .milliseconds(100))
+    #expect(latch.latch == .off)
+  }
+
   @Test("VoiceOver's presses step it from off to once, to locked, to off")
   func steps() {
     var latch = ModifierLatch()

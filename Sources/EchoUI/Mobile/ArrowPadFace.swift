@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The four arrows as one key of the keys row, where four keys don't fit: a key cap with a chevron toward each side.
 /// Its quarters would be under the touch minimum, so it isn't tapped but slid on: it tells where the finger is from
-/// where it landed, and the stage presses the arrow the slide points at. Its touch is a gesture state, which resets
-/// when the system takes it as when it lifts, and the reset sends the lift. VoiceOver offers the four arrows as its
+/// where it landed, and the stage presses the arrow the slide points at. Its touch is a gesture state, which resets as
+/// the finger lifts and as the system takes the touch alike, and the reset sends the lift, as does the gesture's own
+/// end; a pad whose view goes while touched sends a cancel as it goes. VoiceOver offers the four arrows as its
 /// actions.
 struct ArrowPadFace: View {
   /// The pad, with its four arrows as its parts.
@@ -27,16 +28,14 @@ struct ArrowPadFace: View {
     }
     .padding(KeyRowLayout.padInset)
     .frame(width: side, height: side)
-    .background(slide == nil ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.tertiary), in: shape)
-    .contentShape(shape)
+    .rowKeyFace(latch: nil, pressed: slide != nil)
     .gesture(sliding)
     .onChange(of: slide == nil) { _, lifted in
       if lifted {
         send(.lift(cap.key))
       }
     }
-    // A pad whose view goes while touched has no gesture left to end.
-    .onDisappear { send(.lift(cap.key)) }
+    .onDisappear { send(.cancel(cap.key)) }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(cap.name)
     .accessibilityAddTraits(.isButton)
@@ -65,11 +64,7 @@ struct ArrowPadFace: View {
 
   private func chevron(_ name: String) -> some View {
     Image(systemName: name)
-      .font(Typography.rowKeyWord)
+      .font(Typography.rowPad)
       .foregroundStyle(.secondary)
-  }
-
-  private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: KeyRowLayout.keyCorner, style: .continuous)
   }
 }

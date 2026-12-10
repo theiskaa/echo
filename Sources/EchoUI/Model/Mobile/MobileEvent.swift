@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// What the person does in the iPad's window.
 public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
@@ -34,6 +36,10 @@ public enum MobileEvent: Equatable, Sendable {
   case quitApp
   /// Shows the keys row while controlling, or hides it, from the menu bar.
   case toggleKeys
-  /// What the person does on the keys row, and what the window measures for it.
+  /// What the person does on the keys row.
   case keys(KeyRowEvent)
+  /// The room the Mac's picture has, as the window lays it out.
+  case pictureRoom(CGSize)
+  /// How far up from the foot of the picture's room what covers it reaches, as the keys row: nil while nothing does.
+  case cover(CGFloat?)
 }

@@ -7,33 +7,32 @@ import Observation
 /// Where the person's keys, clicks and scrolls on the stage go: to the Mac only while controlling, with the stage's
 /// window key, its scene active, a live picture, and nothing over it (``InputRoute``). While a visit could be
 /// controlled, a view on the stage takes the keys, watching too, so the control shortcut is caught and the modifier
-/// keys held are known (``StageKeys``); any view taking them hands its presses here. Everything held is let go in one
-/// place, ``letGo()``, as control stops for any reason: the keys held and repeating, a remap, the buttons held, a
-/// coast, the keys row's latches and keys, and, through whoever follows the input (``StageFollower``), whatever they
-/// have under way. The keys row's keys come here as the keyboard's do (``StageKeys``); its page turns here, every key
-/// of it still down coming up as it does. What the row draws from, its latches and page, is observed.
+/// keys held are known (``StageKeys``); any view taking them hands its presses here, and the keys row's keys come here
+/// as theirs do. Everything held is let go in one place, ``letGo()``, as control stops for any reason: the keys held
+/// and repeating, a remap, the keys row's latches and keys, the buttons held, a coast, and, through whoever follows the
+/// input (``StageFollower``), whatever they have under way. What the keys row draws from and what the person last used
+/// are observed, and whether input goes to the Mac, which dims the row while it doesn't.
 @Observable
 final class StageInput {
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
   /// comes back with a paused one, and nothing is over it.
-  private(set) var takesKeys = false
-  /// The keys row's modifiers as their keys draw them.
-  private(set) var latches: [KeyRowKey: Latch] = [:]
-  /// Which of the keys row's pages shows: 0 for the first.
-  private(set) var page = 0
-  /// How many pages the keys row has at its width.
-  private(set) var pages = 1
-  /// What the person last used on the picture, if anything yet, which says whether the keys row shows.
-  private(set) var lastInput: KeyRowShows.Input?
+  @ObservationIgnored private(set) var takesKeys = false
+  /// What the keys row draws from: its latches, and which page shows of how many.
+  private(set) var row = RowKeys().shown
+  /// What the person last used on the picture, if anything yet.
+  private(set) var lastInput: LastInput?
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
+  /// The keyboard on the stage, the keys row's keys among its keys.
+  @ObservationIgnored let keys: StageKeys
+  /// This device's clipboard, read inside a paste.
+  @ObservationIgnored let clipboard: MobileClipboard
+  /// The visit's input, while there is a visit.
+  @ObservationIgnored private(set) var visit: ViewerInput?
 
-  @ObservationIgnored private let keys: StageKeys
-  @ObservationIgnored private let clipboard: MobileClipboard
   @ObservationIgnored private var pointer = StagePointer()
-  @ObservationIgnored private var visit: ViewerInput?
   @ObservationIgnored private var chrome: ViewerChromeState?
   @ObservationIgnored private var covered = false
   @ObservationIgnored private var isKey = false
@@ -58,6 +57,9 @@ final class StageInput {
   ) {
     self.clipboard = clipboard
     keys = StageKeys(shortcut: shortcut, remaps: remaps, clock: clock)
+    keys.rowShown = { [weak self] in
+      self?.row = $0
+    }
   }
 
   /// The modifiers of the modifier keys held, as their own presses showed them.
@@ -88,7 +90,6 @@ final class StageInput {
   func began(_ press: KeyPress) -> Bool {
     note(.keyOrClick)
     let outcome = keys.began(press)
-    publish()
     if outcome == .toggle {
       events.toggle()
     }
@@ -100,9 +101,7 @@ final class StageInput {
   /// - Parameter press: The press.
   /// - Returns: Whether it goes on to the system.
   func ended(_ press: KeyPress) -> Bool {
-    let outcome = keys.ended(press)
-    publish()
-    return outcome == .passOn
+    keys.ended(press) == .passOn
   }
 
   /// Takes control or gives it back, as the menu's item does: once for each press of the shortcut, however often the
@@ -118,7 +117,6 @@ final class StageInput {
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
     keys.sendCommand(code)
-    publish()
   }
 
   /// The scene resigned active, as ⌘Tab, ⌘Space or ⌘H take the person to the iPad's own.
@@ -195,7 +193,6 @@ final class StageInput {
     keys.stop()
     pointer.letGo()
     picking = []
-    publish()
     for follower in followers.values {
       follower.letGo()
     }
@@ -218,22 +215,22 @@ final class StageInput {
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
   ///   - time: When it went down.
-  func press(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) {
+  ///   - input: What pressed it: a trackpad's or mouse's click, or a finger's or the Pencil's tap.
+  func press(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration, by input: LastInput) {
     guard controlling else {
       events.watchingInput()
       return
     }
-    note(.keyOrClick)
-    defer { publish() }
+    note(input)
     // While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and
     // ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))
-      keys.endSwitch()
+      keys.row { $0.endSwitch(held: $1) }
       picking.insert(button)
       return
     }
-    keys.interrupted()
+    keys.row { $0.interrupt(held: $1) }
     for message in pointer.press(button, at: point, in: picture, time: time) {
       send(message)
     }
@@ -250,8 +247,7 @@ final class StageInput {
       return
     }
     send(pointer.release(button, at: point, in: picture))
-    keys.used()
-    publish()
+    keys.row { $0.use(held: $1) }
   }
 
   /// A trackpad's two fingers scrolled.
@@ -264,15 +260,14 @@ final class StageInput {
       return
     }
     if phase == .began {
-      keys.interrupted()
+      keys.row { $0.interrupt(held: $1) }
     }
     for message in pointer.scroll(translation, phase: phase) {
       send(message)
     }
     if phase == .ended || phase == .cancelled {
-      keys.used()
+      keys.row { $0.use(held: $1) }
     }
-    publish()
   }
 
   /// A mouse wheel stepped.
@@ -282,12 +277,11 @@ final class StageInput {
     guard controlling else {
       return
     }
-    keys.interrupted()
+    keys.row { $0.interrupt(held: $1) }
     for message in pointer.wheel(translation, pointsPerNotch: nil) {
       send(message)
     }
-    keys.used()
-    publish()
+    keys.row { $0.use(held: $1) }
   }
 
   /// The fingers lifted after a scroll: whether it coasts, as the stage's refreshes then step it.
@@ -319,89 +313,8 @@ final class StageInput {
     visit.paste(pasted.down)
     if let up = pasted.up {
       visit.input(.key(up))
-      keys.used()
-      publish()
+      keys.row { $0.use(held: $1) }
     }
-  }
-
-  /// A finger landed on a key of the keys row: it goes down, or, on More, the next page shows.
-  ///
-  /// - Parameters:
-  ///   - key: The key.
-  ///   - time: When, on the stage's clock.
-  func rowPress(_ key: KeyRowKey, at time: Duration) {
-    guard key != .more else {
-      turnPage()
-      return
-    }
-    row(keys.rowPressed(key, at: time))
-  }
-
-  /// The finger on a key of the keys row lifted, or its press ended without a lift: it comes up.
-  ///
-  /// - Parameters:
-  ///   - key: The key.
-  ///   - time: When, on the stage's clock.
-  func rowLift(_ key: KeyRowKey, at time: Duration) {
-    row(keys.rowLifted(key, at: time))
-  }
-
-  /// The finger on the keys row's arrow pad slid.
-  ///
-  /// - Parameter translation: How far it is from where it landed.
-  func rowSlide(_ translation: CGSize) {
-    row(keys.rowSlid(translation))
-  }
-
-  /// VoiceOver, Full Keyboard Access or Switch Control pressed a key of the keys row.
-  ///
-  /// - Parameter key: The key.
-  func rowActivate(_ key: KeyRowKey) {
-    guard key != .more else {
-      turnPage()
-      return
-    }
-    row(keys.rowActivated(key))
-  }
-
-  /// The keys row's Paste read `text` from this device's clipboard, as the person tapped the system's own paste button:
-  /// the text goes to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up,
-  /// then the modifiers held once come up, each waiting behind the paste being read.
-  ///
-  /// - Parameter text: The text.
-  func rowPaste(_ text: String) {
-    guard controlling, let visit, let pasted = keys.rowPaste() else {
-      return
-    }
-    clipboard.pasting(text)
-    visit.paste(pasted.down)
-    visit.input(.key(pasted.up))
-    keys.used()
-    publish()
-  }
-
-  /// The keys row laid its keys out on `pages` pages at its width: the page shown stays if it still is one, and every
-  /// key of the row still down comes up, as the keys moved.
-  ///
-  /// - Parameter pages: How many.
-  func fitted(_ pages: Int) {
-    guard pages != self.pages else {
-      return
-    }
-    self.pages = pages
-    if page >= pages {
-      page = 0
-    }
-    keys.rowPaged()
-    publish()
-  }
-
-  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, and it shows its first page
-  /// when it comes back.
-  func rowHidden() {
-    keys.rowHidden()
-    page = 0
-    publish()
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
@@ -434,36 +347,10 @@ final class StageInput {
     }
   }
 
-  // More: the row's next page, and from the last back to the first, every key of it still down coming up.
-  private func turnPage() {
-    guard controlling else {
-      return
-    }
-    page = (page + 1) % max(pages, 1)
-    keys.rowPaged()
-    publish()
-  }
-
-  // What a key of the row did: the control shortcut, typed on the row, takes control or gives it back.
-  private func row(_ outcome: StageKeys.Outcome) {
-    publish()
-    if outcome == .toggle {
-      events.toggle()
-    }
-  }
-
   // What the person last used on the picture.
-  private func note(_ input: KeyRowShows.Input) {
+  private func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input
-    }
-  }
-
-  // The keys row's latches, as observed, when they changed.
-  private func publish() {
-    let latches = keys.latches
-    if latches != self.latches {
-      self.latches = latches
     }
   }
 

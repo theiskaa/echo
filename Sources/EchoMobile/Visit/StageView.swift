@@ -11,7 +11,7 @@
   /// another screen, whose scale may differ. While the keys row covers its foot at 100%, the picture scrolls clear of
   /// it and the pointer under it glides the picture. It takes the keys while a visit on it could be controlled, and
   /// hands its presses, the pointer's clicks and scrolls to the pane's input (``StageInput``), telling the pane where
-  /// the pointer is, the place the picture keeps clear of the row at Fit. To VoiceOver it is one element: the Mac's
+  /// it clicked, the place the picture keeps clear of the row at Fit. To VoiceOver it is one element: the Mac's
   /// screen, valued by where the visit stands, which takes touches directly.
   final class StageView: UIView {
     /// Where the visit's picture shows; the stage is empty once it is gone.
@@ -37,6 +37,8 @@
     var heldButton: UInt8?
     /// How much of the stage's foot the keys row covers, while it shows.
     private(set) var cover: CGFloat = 0
+    // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
+    private var coverChanged = false
     /// The stage's own gestures, which a let go cuts short.
     var gestures: [UIGestureRecognizer] = []
     /// The press of the primary button, held from down to up: it takes no other button's press.
@@ -106,9 +108,10 @@
         }
         setNeedsLayout()
       }
-      let cover = pane.rowHeight ?? .zero
+      let cover = pane.cover ?? .zero
       if cover != self.cover {
         self.cover = cover
+        coverChanged = true
         setNeedsLayout()
       }
       accessibilityLabel = pane.chrome?.screenLabel
@@ -171,6 +174,11 @@
         right: margin.width
       )
       scrollsItself()
+      // As the row goes at 100%, the part shown comes back inside the picture rather than leaving a band past its foot.
+      if coverChanged, !layout.roundsPicture {
+        scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
+      }
+      coverChanged = false
       if opensAtTopLeft, !layout.roundsPicture {
         opensAtTopLeft = false
         scroller.contentOffset = opening(layout)

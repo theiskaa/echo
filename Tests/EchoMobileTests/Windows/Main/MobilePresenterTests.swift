@@ -355,7 +355,7 @@ struct MobilePresenterTests {
   @Test("the keys row shows only over the picture, which rises as the stage says")
   func keysOverThePicture() {
     let chosen = Chosen.mac(choiceID: studio.choiceID)
-    let row = KeyRowPresenter.state(latches: [:], page: 0, pages: 1, isEnabled: true)
+    let row = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, lift: 24)
     #expect(shown.keys == row)
     #expect(shown.picture?.lift == 24)

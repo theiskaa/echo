@@ -111,9 +111,7 @@
       }
       switch hover.state {
       case .began, .changed:
-        let point = hover.location(in: canvas)
-        input.move(to: point, in: canvas.bounds.size)
-        pane?.place(point, in: canvas.bounds.size)
+        input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
         followPointer(hover.location(in: self))
       default:
         followPointer(nil)
@@ -133,11 +131,9 @@
       case .began:
         let button = PointerButton.wire(press.buttonMask.rawValue)
         heldButton = button
-        input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
-        pane?.place(point, in: size)
+        click(button, at: point, in: size)
       case .changed:
         input.move(to: point, in: size)
-        pane?.place(point, in: size)
         followPointer(press.location(in: self))
       case .ended, .cancelled, .failed:
         if let button = heldButton {
@@ -162,9 +158,8 @@
       let button = PointerButton.wire(tap.buttonMaskRequired.rawValue)
       let point = tap.location(in: canvas)
       let size = canvas.bounds.size
-      input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()))
+      click(button, at: point, in: size)
       input.release(button, at: point, in: size)
-      pane?.place(point, in: size)
     }
 
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
@@ -174,6 +169,13 @@
       if let scale = StageRules.scale(pinched: pinch.scale) {
         switchScale(to: scale, about: pinch.location(in: self))
       }
+    }
+
+    // A trackpad's or mouse's button went down at `point` of the picture: the press goes to the input, and the point is
+    // where the person works, which the picture keeps clear of what covers it.
+    private func click(_ button: UInt8, at point: CGPoint, in size: CGSize) {
+      pane?.input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()), by: .keyOrClick)
+      pane?.place(point, in: size)
     }
 
     // Where the pointer is on the stage, hovering or dragging, and the glide for it there, at 100% while controlling;

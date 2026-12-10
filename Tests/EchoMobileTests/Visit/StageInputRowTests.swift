@@ -11,22 +11,35 @@ import Testing
 struct StageInputRowTests {
   private let picture = CGSize(width: 100, height: 100)
   private let inside = CGPoint(x: 10, y: 10)
+  // `UIKeyModifierFlags`' bits and HID usages, as UIKit gives them.
+  private let shiftFlag = 1 << 17
+  private let commandFlag = 1 << 20
+  private let usageA = 0x04
+  private let usageV = 0x19
+  private let leftShift = 0xE1
+  private let leftCommand = 0xE3
 
   private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> InputMessage {
     .key(try #require(Key(code: code, down: down, modifiers: modifiers)))
   }
 
   // A tap on a key of the row, its lift a tenth of a second after it lands.
-  private func tap(_ input: StageInput, _ key: KeyRowKey, at time: Duration = .zero) {
-    input.rowPress(key, at: time)
-    input.rowLift(key, at: time + .milliseconds(100))
+  private func tap(_ input: StageInput, _ rowKey: KeyRowKey, at time: Duration = .zero) {
+    input.row(.press(rowKey), at: time)
+    input.row(.lift(rowKey), at: time + .milliseconds(100))
+  }
+
+  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> KeyPress {
+    KeyPress(usage: usage, flags: flags, characters: characters, time: .zero)
   }
 
   // Input over a visit Studio lets this device control, whose messages are kept, with `text` copied here.
-  private func controlling(clock: ManualClock = ManualClock(), copied text: String? = nil)
-    -> (StageInput, Recorder<InputMessage>)
-  {
-    let pasteboard = Pasteboard(changeCount: { 1 }, isPrivate: { false }, text: { text }, put: { _ in })
+  private func controlling(
+    clock: ManualClock = ManualClock(),
+    copied text: String? = nil,
+    isPrivate: Bool = false
+  ) -> (StageInput, Recorder<InputMessage>) {
+    let pasteboard = Pasteboard(changeCount: { 1 }, isPrivate: { isPrivate }, text: { text }, put: { _ in })
     let clipboard = MobileClipboard(pasteboard)
     let input = StageInput(clipboard: clipboard, shortcut: { .mobileStandard }, remaps: { true }, clock: clock)
     let sent = Recorder<InputMessage>()
@@ -41,7 +54,7 @@ struct StageInputRowTests {
   func paste() async throws {
     let (input, sent) = controlling()
     tap(input, .option)
-    input.rowPaste("hello")
+    input.row(.paste("hello"), at: .seconds(1))
     await eventually { sent.all.count == 5 }
     let text = try #require(ClipboardText("hello"))
     #expect(
@@ -50,7 +63,95 @@ struct StageInputRowTests {
         key(KeyCode.v, false, .option), key(KeyCode.leftOption, false),
       ]
     )
-    #expect(input.latches[.option] == .off)
+    #expect(input.row.latches[.option] == .off)
+  }
+
+  @Test("the row's Paste sends no copy its app marked private, and the ⌘V pastes what the Mac holds")
+  func pastePrivate() async throws {
+    let (input, sent) = controlling(isPrivate: true)
+    input.row(.paste("secret"), at: .zero)
+    await eventually { sent.all.count == 2 }
+    #expect(try sent.all == [key(KeyCode.v, true, .command), key(KeyCode.v, false)])
+  }
+
+  @Test("the menu's Paste lets V up with no ⌘ when none is held, so the next click isn't a ⌘-click")
+  func menuPasteUp() async throws {
+    let (input, sent) = controlling()
+    input.paste()
+    await eventually { sent.all.count == 2 }
+    #expect(try sent.all == [key(KeyCode.v, true, .command), key(KeyCode.v, false)])
+  }
+
+  @Test("the menu's Quit App, Switch Apps and Spotlight send ⌘ and their key alone, whatever the row has latched")
+  func menuCommandsIgnoreLatches() throws {
+    for code in [KeyCode.q, KeyCode.tab, KeyCode.space] {
+      let (input, sent) = controlling()
+      tap(input, .control)
+      tap(input, .option, at: .seconds(1))
+      tap(input, .shift, at: .seconds(2))
+      let before = sent.all.count
+      input.sendCommand(code)
+      #expect(
+        try Array(sent.all.dropFirst(before)) == [
+          key(KeyCode.leftCommand, true, .command), key(code, true, .command), key(code, false, .command),
+          key(KeyCode.leftCommand, false),
+        ]
+      )
+      #expect(input.row.latches[.shift] == .once)
+    }
+  }
+
+  @Test("the row's ⌘ with a hardware V goes to the Mac as its own ⌘V, not on to the system")
+  func rowCommandWithHardwareV() throws {
+    let (input, sent) = controlling()
+    tap(input, .command)
+    #expect(!input.began(press(usageV, 0, "v")))
+    #expect(try sent.all.last == key(KeyCode.v, true, .command))
+    #expect(!input.ended(press(usageV, 0, "v")))
+    #expect(try Array(sent.all.suffix(2)) == [key(KeyCode.v, false, .command), key(KeyCode.leftCommand, false)])
+  }
+
+  @Test("a hardware key goes with the row's latches, and its up lets a modifier held once go")
+  func hardwareKeysJoinTheRow() throws {
+    let (input, sent) = controlling()
+    tap(input, .command)
+    _ = input.began(press(usageA, 0, "a"))
+    #expect(try sent.all.last == key(0x00, true, .command))
+    #expect(input.row.latches[.command] == .once)
+    _ = input.ended(press(usageA, 0, "a"))
+    #expect(try Array(sent.all.suffix(2)) == [key(0x00, false, .command), key(KeyCode.leftCommand, false)])
+    #expect(input.row.latches[.command] == .off)
+  }
+
+  @Test("a hardware ⇧ during Switch Apps steps the switcher back rather than picking an app")
+  func hardwareShiftStepsBack() throws {
+    let (input, sent) = controlling()
+    tap(input, .switchApps)
+    let before = sent.all.count
+    _ = input.began(press(leftShift, shiftFlag))
+    tap(input, .switchApps, at: .seconds(1))
+    let both: Modifiers = [.command, .shift]
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        key(KeyCode.leftShift, true, both), key(KeyCode.tab, true, both), key(KeyCode.tab, false, both),
+      ]
+    )
+    #expect(input.keys.isSwitching)
+  }
+
+  @Test("with a hardware ⌘ held, Switch Apps only taps Tab, and ⌘ comes up with the hardware key")
+  func switchAppsUnderHardwareCommand() throws {
+    let (input, sent) = controlling()
+    _ = input.began(press(leftCommand, commandFlag))
+    tap(input, .switchApps, at: .seconds(1))
+    _ = input.ended(press(leftCommand, commandFlag))
+    #expect(
+      try sent.all == [
+        key(KeyCode.leftCommand, true, .command), key(KeyCode.tab, true, .command), key(KeyCode.tab, false, .command),
+        key(KeyCode.leftCommand, false),
+      ]
+    )
+    #expect(input.row.latches[.command] == .off)
   }
 
   @Test("a tap that ends Switch Apps sends the pointer there and ⌘'s up, and no click")
@@ -58,13 +159,13 @@ struct StageInputRowTests {
     let (input, sent) = controlling()
     tap(input, .switchApps)
     let before = sent.all.count
-    input.press(Click.primary, at: inside, in: picture, time: .seconds(1))
+    input.press(Click.primary, at: inside, in: picture, time: .seconds(1), by: .keyOrClick)
     input.release(Click.primary, at: inside, in: picture)
     let after = Array(sent.all.dropFirst(before))
     #expect(after.count == 2)
     #expect(after.first.map { if case .pointer = $0 { true } else { false } } == true)
     #expect(try after.last == key(KeyCode.leftCommand, false))
-    #expect(input.latches[.command] == .off)
+    #expect(input.row.latches[.command] == .off)
   }
 
   @Test("a key typed after Switch Apps goes after ⌘'s up, so q types q rather than quitting the app picked")
@@ -79,14 +180,14 @@ struct StageInputRowTests {
   func clickAndScrollUseOnce() throws {
     let (input, sent) = controlling()
     tap(input, .command)
-    input.press(Click.primary, at: inside, in: picture, time: .seconds(1))
-    #expect(input.latches[.command] == .once)
+    input.press(Click.primary, at: inside, in: picture, time: .seconds(1), by: .keyOrClick)
+    #expect(input.row.latches[.command] == .once)
     input.release(Click.primary, at: inside, in: picture)
     #expect(try sent.all.last == key(KeyCode.leftCommand, false))
     tap(input, .shift, at: .seconds(2))
     input.scroll(CGPoint(x: 0, y: 5), phase: .began)
     input.scroll(CGPoint(x: 0, y: 5), phase: .changed)
-    #expect(input.latches[.shift] == .once)
+    #expect(input.row.latches[.shift] == .once)
     input.scroll(.zero, phase: .ended)
     #expect(try sent.all.last == key(KeyCode.leftShift, false))
   }
@@ -95,11 +196,11 @@ struct StageInputRowTests {
   func repeatsUntilCancelled() async throws {
     let clock = ManualClock()
     let (input, sent) = controlling(clock: clock)
-    input.rowPress(.down, at: .zero)
+    input.row(.press(.down), at: .zero)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeat.delay)
     await eventually { sent.all.count == 2 }
-    input.rowLift(.down, at: .seconds(1))
+    input.row(.cancel(.down), at: .seconds(1))
     await eventually { clock.sleeping == 0 }
     clock.advance(by: KeyRepeat.delay)
     #expect(try sent.all == [key(KeyCode.down, true), key(KeyCode.down, true), key(KeyCode.down, false)])
@@ -111,11 +212,11 @@ struct StageInputRowTests {
     let (input, sent) = controlling(clock: clock)
     tap(input, .control)
     tap(input, .switchApps)
-    input.rowPress(.pageDown, at: .seconds(1))
+    input.row(.press(.pageDown), at: .seconds(1))
     await eventually { clock.sleeping == 1 }
     input.cover(true)
     #expect(sent.all.last == .letGo(LetGo()))
-    #expect(input.latches.values.allSatisfy { $0 == .off })
+    #expect(input.row.latches.values.allSatisfy { $0 == .off })
     await eventually { clock.sleeping == 0 }
     input.cover(false)
     let before = sent.all.count
@@ -127,23 +228,23 @@ struct StageInputRowTests {
   func hidingLetsUp() throws {
     let (input, sent) = controlling()
     tap(input, .command)
-    input.rowPress(.left, at: .seconds(1))
+    input.row(.press(.left), at: .seconds(1))
     input.rowHidden()
     #expect(try Array(sent.all.suffix(2)) == [key(KeyCode.left, false, .command), key(KeyCode.leftCommand, false)])
-    #expect(input.latches[.command] == .off)
+    #expect(input.row.latches[.command] == .off)
   }
 
   @Test("More turns the page, back to the first after the last, and a key still down comes up as it does")
   func more() throws {
     let (input, sent) = controlling()
-    input.fitted(3)
-    input.rowPress(.tab, at: .zero)
-    input.rowPress(.more, at: .zero)
-    #expect(input.page == 1)
+    input.row(.fitted(pages: 3), at: .zero)
+    input.row(.press(.tab), at: .zero)
+    input.turnPage()
+    #expect(input.row.page == 1)
     #expect(try sent.all.last == key(KeyCode.tab, false))
-    input.rowActivate(.more)
-    input.rowActivate(.more)
-    #expect(input.page == 0)
+    input.turnPage()
+    input.turnPage()
+    #expect(input.row.page == 0)
   }
 
   @Test("nothing on the row goes while watching")
@@ -152,8 +253,7 @@ struct StageInputRowTests {
     input.draw(.studio(.watching))
     let before = sent.all.count
     tap(input, .escape)
-    tap(input, .command)
+    input.row(.press(.down), at: .zero)
     #expect(sent.all.count == before)
-    #expect(input.latches[.command] != .once)
   }
 }

@@ -12,7 +12,7 @@ struct KeyboardLiftTests {
   func lifts() {
     let lift = KeyboardLift.lift(.zero, place: 780, cover: cover, bottom: bottom)
     #expect(lift == 36)
-    #expect(780 - lift == cover - KeyRowLayout.liftMargin)
+    #expect(780 - lift == cover - KeyboardLift.margin)
   }
 
   @Test("a place already clear lifts nothing")
@@ -25,7 +25,7 @@ struct KeyboardLiftTests {
   func lowers() {
     let lift = KeyboardLift.lift(36, place: 30, cover: cover, bottom: bottom)
     #expect(lift == 14)
-    #expect(30 - lift == KeyRowLayout.liftMargin)
+    #expect(30 - lift == KeyboardLift.margin)
     #expect(KeyboardLift.lift(36, place: 4, cover: cover, bottom: bottom) == .zero)
   }
 

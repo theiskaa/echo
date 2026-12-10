@@ -3,34 +3,26 @@ import SwiftUI
 /// Which keys of the keys row stand on its first page at a width, and how the rest fall into More's pages: pages as
 /// wide as the row, never a row that scrolls, as a key that presses when the finger lands would stop a sideways scroll
 /// or press at the start of each. The order across never changes, only what stays. Pure, given the row's width, a
-/// key's width at the person's text size and the keys present, so it holds at any width: a phone's, a folded Duo's, a
-/// window beside another.
-public enum KeyRowFit {
+/// key's width at the person's text size, the keys present and those More holds, so it holds at any width: a phone's,
+/// a folded Duo's, a window beside another.
+enum KeyRowFit {
   /// One page of the row.
-  public struct Page: Equatable, Sendable {
+  struct Page: Equatable {
     /// The keys from the row's leading edge, in their order across.
-    public var leading: [KeyRowKey]
+    var leading: [KeyRowKey]
     /// The keys at its trailing end: on the first page the mode, Paste, More and Keyboard; on More's, More and
     /// Keyboard, which stand at the same place on every page.
-    public var trailing: [KeyRowKey]
+    var trailing: [KeyRowKey]
 
     /// Every key on the page, across.
-    public var keys: [KeyRowKey] {
+    var keys: [KeyRowKey] {
       leading + trailing
     }
   }
 
-  /// The keys More always holds, after the first page's keys that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page
-  /// Down, Switch Apps and Spotlight.
-  public static let moreKeys: [KeyRowKey] =
-    functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
-
   /// The four arrows, in their order across, where they stand in place of the pad.
-  public static let fourArrows: [KeyRowKey] = [.left, .up, .down, .right]
+  static let fourArrows: [KeyRowKey] = [.left, .up, .down, .right]
 
-  // F1 to F12.
-  private static let functionKeys = (1...12)
-    .map(KeyRowKey.function)
   // The first page's order across, with the arrows as their pad.
   private static let across: [KeyRowKey] = [
     .escape, .tab, .control, .option, .command, .shift, .arrows, .mode, .paste, .more, .keyboard,
@@ -50,7 +42,7 @@ public enum KeyRowFit {
   ///
   /// - Parameter scaled: The key's width, scaled with the text.
   /// - Returns: Its width.
-  public static func key(_ scaled: CGFloat) -> CGFloat {
+  static func key(_ scaled: CGFloat) -> CGFloat {
     min(max(scaled, KeyRowLayout.key), KeyRowLayout.keyMost)
   }
 
@@ -58,7 +50,7 @@ public enum KeyRowFit {
   ///
   /// - Parameter key: A key's width, as scaled.
   /// - Returns: Its height.
-  public static func height(key: CGFloat) -> CGFloat {
+  static func height(key: CGFloat) -> CGFloat {
     Self.key(key) + KeyRowLayout.padding * 2
   }
 
@@ -79,9 +71,11 @@ public enum KeyRowFit {
   /// - Parameters:
   ///   - width: The row's width, its padding included.
   ///   - key: A key's width, as scaled.
-  ///   - present: The keys the row has; More stands whatever else is left out, as only it reaches the F-keys.
+  ///   - present: The keys the first page can hold; More stands whatever else is left out, as only it reaches the
+  ///     F-keys.
+  ///   - more: The keys More always holds, in their order, after the first page's that didn't fit.
   /// - Returns: The pages, the first first.
-  public static func pages(width: CGFloat, key: CGFloat, present: Set<KeyRowKey>) -> [Page] {
+  static func pages(width: CGFloat, key: CGFloat, present: Set<KeyRowKey>, more: [KeyRowKey]) -> [Page] {
     let present = present.union([.more])
     let slots = slots(width: width, key: key)
     let standing = Self.standing.filter(present.contains)
@@ -94,7 +88,7 @@ public enum KeyRowFit {
       leading: first.filter { !trailing.contains($0) },
       trailing: first.filter(trailing.contains)
     )
-    let rest = across.filter { present.contains($0) && !kept.contains($0) } + moreKeys
+    let rest = across.filter { present.contains($0) && !kept.contains($0) } + more
     let room = max(1, slots - standing.count)
     let morePages = stride(from: 0, to: rest.count, by: room)
       .map { Page(leading: Array(rest[$0..<min($0 + room, rest.count)]), trailing: standing) }

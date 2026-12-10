@@ -10,7 +10,9 @@ import EchoWire
 /// remaps (``Remaps``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only ⌘V
 /// goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the line
 /// about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``RowKeys``), through the
-/// same shortcut, remaps and repeats, and every key goes with the modifiers latched on the row joined to those held.
+/// same shortcut, remaps and repeats, and every key typed goes with the modifiers latched on the row joined to those
+/// held; the menu's items that send a key with ⌘ go with those held alone, as a latch left on the row must never turn
+/// Quit App into logging out. What the row draws from is handed up as it changes.
 final class StageKeys {
   /// What a press did.
   enum Outcome: Equatable {
@@ -24,10 +26,18 @@ final class StageKeys {
 
   private let shortcut: () -> ControlShortcut
   private let remapsOn: () -> Bool
-  /// Repeats the newest key held, from a keyboard or the keys row.
-  let repeater: KeyRepeater
-  /// The keys row's keys, its latches and Switch Apps.
-  var row = RowKeys()
+  /// Receives what the keys row draws from, each time it changes.
+  var rowShown: (RowKeys.Shown) -> Void = { _ in }
+  private let repeater: KeyRepeater
+  // The keys row's keys, its latches, Switch Apps and its pages.
+  private var row = RowKeys() {
+    didSet {
+      let shown = row.shown
+      if shown != oldValue.shown {
+        rowShown(shown)
+      }
+    }
+  }
   private var reader = PressReader()
   private var remaps = Remaps(isOn: true)
   private var shortcutCatch = ShortcutCatch()
@@ -61,12 +71,14 @@ final class StageKeys {
   }
 
   /// Control began: keys go to `input` from now, the modifier keys held going down first, through the remaps, so a ⌥
-  /// held now comes up there after a remap as one pressed later does.
+  /// held now comes up there after a remap as one pressed later does. The keys row begins afresh, as nothing of it is
+  /// down on the Mac.
   ///
   /// - Parameter input: Where they go.
   func start(_ input: ViewerInput) {
     self.input = input
     remaps.isOn = remapsOn()
+    row.letGo()
     for key in reader.heldDowns {
       sendRemapped(key)
     }
@@ -98,8 +110,13 @@ final class StageKeys {
     guard let read = reader.read(press, down: true) else {
       return isControlling ? .handled : .passOn
     }
-    // Another input: Switch Apps from the row lets ⌘ go first, which picks the app there.
-    sendRow(row.interrupt(held: reader.held))
+    // Another input. A modifier only makes a finger's touch on the row's a hold, so a hardware ⇧ steps Switch Apps
+    // back; any other key lets Switch Apps' ⌘ go first, which picks the app there.
+    if read.isModifier {
+      row.holdTouches()
+    } else {
+      sendRow(row.interrupt(held: reader.held))
+    }
     let modifiers = read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: true, at: press.time)
@@ -118,7 +135,9 @@ final class StageKeys {
     guard isControlling else {
       return .passOn
     }
-    if MenuKeys.isPaste(read.character, modifiers) {
+    // Told by the press's own modifiers, as only a ⌘ UIKit sees makes its paste: the row's ⌘ with a hardware V goes
+    // to the Mac as its own ⌘V.
+    if MenuKeys.isPaste(read.character, read.modifiers) {
       repeater.stop()
       passedPaste = Key(code: read.code, down: true, modifiers: modifiers)
       return .passOn
@@ -149,14 +168,14 @@ final class StageKeys {
     if let pasted = passedPaste, pasted.code == read.code {
       passedPaste = nil
       send(up)
-      used()
+      sendRow(row.use(held: reader.held))
       return .passOn
     }
     guard isControlling else {
       return .passOn
     }
     send(up)
-    used()
+    sendRow(row.use(held: reader.held))
     return .handled
   }
 
@@ -171,7 +190,9 @@ final class StageKeys {
   /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab and Quit App ⌘Q. Switch Apps' and
   /// Spotlight's own keys, the key with ⌥, take the press before any view sees it, so chosen by that key, ⌥ held and
   /// remapped, the key goes as it would have gone, through the remaps, down and at once up, and its own up, if it
-  /// comes, is swallowed. Chosen otherwise, a quick ⌘ press of the key goes.
+  /// comes, is swallowed. Chosen otherwise, a quick ⌘ press of the key goes. Either goes with the modifiers held on a
+  /// hardware keyboard alone, never the row's latches, which it leaves as they were; Switch Apps from the row ends
+  /// first.
   ///
   /// - Parameter code: The key.
   func sendCommand(_ code: UInt16) {
@@ -179,8 +200,8 @@ final class StageKeys {
       return
     }
     repeater.stop()
-    sendRow(row.interrupt(held: reader.held))
-    let modifiers = reader.held.union(row.modifiers)
+    sendRow(row.endSwitch(held: reader.held))
+    let modifiers = reader.held
     if remaps.isOn, modifiers.contains(.option), Remaps.remaps(code) {
       taken.insert(code)
       for down in [true, false] {
@@ -205,7 +226,8 @@ final class StageKeys {
   /// The paste UIKit made, of a ⌘V or of its own menu's Paste: the V going down with ⌘, to send once what was copied
   /// here is read, and its up where no V seen here will send one. A ⌘V that went on to the system comes up as any key
   /// does. Otherwise the menu's key took the ⌘V before the stage saw it, or the person chose Paste: the up goes at
-  /// once, and a V's own up, if it comes, is swallowed.
+  /// once, and a V's own up, if it comes, is swallowed. That up goes with the modifiers left held, ⌘ only if a hardware
+  /// keyboard holds it, so the Mac's next click isn't a ⌘-click.
   ///
   /// - Returns: The keys, while controlling.
   func paste() -> (down: Key, up: Key?)? {
@@ -215,14 +237,43 @@ final class StageKeys {
     if let passedPaste {
       return (passedPaste, nil)
     }
-    let modifiers = reader.held.union(row.modifiers)
-      .union(.command)
-    guard let down = Key(code: KeyCode.v, down: true, modifiers: modifiers) else {
+    let held = reader.held.union(row.modifiers)
+    guard let down = Key(code: KeyCode.v, down: true, modifiers: held.union(.command)) else {
       return nil
     }
     repeater.stop()
     taken.insert(KeyCode.v)
-    return (down, Key(code: KeyCode.v, down: false, modifiers: modifiers))
+    return (down, Key(code: KeyCode.v, down: false, modifiers: held))
+  }
+
+  /// What a key of the keys row did, or the row itself: it changes as `change` says, given the modifiers a hardware
+  /// keyboard holds, and the keys it returns go to the Mac in order, as a keyboard's do. The row changes whether or not
+  /// the person controls the Mac, so its layout keeps up while watching; its keys go only while controlling, and the
+  /// row is let go as control stops.
+  ///
+  /// - Parameter change: The change.
+  /// - Returns: Whether the control shortcut went down among the keys.
+  @discardableResult
+  func row(_ change: (inout RowKeys, Modifiers) -> [Key]) -> Outcome {
+    sendRow(change(&row, reader.held))
+  }
+
+  /// Whether Switch Apps from the keys row holds ⌘ while the Mac's switcher shows.
+  var isSwitching: Bool {
+    row.isSwitching
+  }
+
+  /// The keys row's Paste, which read what was copied here: Switch Apps' ⌘ goes up first, and nothing repeats.
+  ///
+  /// - Returns: The V going down with ⌘ and the latched modifiers, to send once the copy has gone, and its up after
+  ///   it; nil while watching.
+  func rowPaste() -> (down: Key, up: Key)? {
+    guard isControlling, let paste = row.paste(held: reader.held) else {
+      return nil
+    }
+    repeater.stop()
+    sendRow(paste.before)
+    return (paste.down, paste.up)
   }
 
   /// The scene resigned active, as ⌘Tab, ⌘Space or ⌘H take the person to the iPad's own.
@@ -258,18 +309,15 @@ final class StageKeys {
     return line
   }
 
-  /// Whether keys go to the Mac.
-  var isControlling: Bool {
+  // Whether keys go to the Mac.
+  private var isControlling: Bool {
     input != nil
   }
 
-  /// Keys from the keys row go to the Mac, in order, as a keyboard's go: through the control shortcut, the remaps and
-  /// the repeats. Nothing goes while watching.
-  ///
-  /// - Parameter keys: The keys.
-  /// - Returns: Whether the control shortcut went down among them, after which nothing more of them goes.
+  // Keys from the keys row go to the Mac, in order, as a keyboard's go: through the control shortcut, the remaps and
+  // the repeats; after the control shortcut, nothing more of them goes. Nothing goes while watching.
   @discardableResult
-  func sendRow(_ keys: [Key]) -> Outcome {
+  private func sendRow(_ keys: [Key]) -> Outcome {
     guard isControlling else {
       return .handled
     }

@@ -3,15 +3,21 @@ import EchoUI
 /// One modifier on the keys row, latched as iOS's own Shift is. A tap holds it for the next key, click or scroll; a
 /// second tap soon after locks it until it is tapped again; a tap later lets it go. A touch that stays on the key past
 /// ``tapLimit``, or while another input comes, is a hold: the modifier is down while the finger stays, and the latch is
-/// left as it was. Its key is down on the Mac from the moment a finger lands, so a click there meanwhile is a ⌘-click
-/// and menus show their ⌥ items. Pure.
-nonisolated struct ModifierLatch: Equatable {
+/// left as it was; so is a touch that ends with no lift. Its key is down on the Mac from the moment a finger lands, so
+/// a click there meanwhile is a ⌘-click and menus show their ⌥ items. Pure.
+nonisolated struct ModifierLatch {
   /// How long a touch on the key stays a tap, and how soon after a tap the next one locks it: 0.4 s, near iOS's own
   /// double tap on Shift; the device run judges it.
   static let tapLimit = Duration.milliseconds(400)
 
-  // Off, once or locked, as taps and uses left it.
-  private var settled = Latch.off
+  // Where taps and uses left it.
+  private enum Settled {
+    case off
+    case once
+    case locked
+  }
+
+  private var settled = Settled.off
   // When the finger on the key landed, while one is on it.
   private var touched: Duration?
   // Whether the touch on the key is a hold by now, as another input came during it.
@@ -21,7 +27,14 @@ nonisolated struct ModifierLatch: Equatable {
 
   /// Where it stands, as the row draws it: held while a finger is on its key.
   var latch: Latch {
-    touched == nil ? settled : .held
+    guard touched == nil else {
+      return .held
+    }
+    switch settled {
+    case .off: return .off
+    case .once: return .once
+    case .locked: return .locked
+    }
   }
 
   /// Whether its key is down on the Mac: while a finger is on it, or latched.
@@ -56,12 +69,13 @@ nonisolated struct ModifierLatch: Equatable {
     case .once:
       let soon = tapped.map { touched - $0 <= Self.tapLimit } ?? false
       settled = soon ? .locked : .off
-    case .locked, .held:
+    case .locked:
       settled = .off
     }
   }
 
-  /// The touch on its key ended with no lift, as when the key went away: it was a hold.
+  /// The touch on its key ended with no lift, as when the system took it or the key went away: it was a hold, and the
+  /// latch stays as it was.
   mutating func endTouch() {
     touched = nil
   }
@@ -86,7 +100,7 @@ nonisolated struct ModifierLatch: Equatable {
     switch settled {
     case .off: settled = .once
     case .once: settled = .locked
-    case .locked, .held: settled = .off
+    case .locked: settled = .off
     }
   }
 
