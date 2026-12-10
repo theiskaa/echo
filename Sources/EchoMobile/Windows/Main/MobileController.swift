@@ -429,7 +429,7 @@ final class MobileController {
     }
   }
 
-  // Forgets the Mac's key, its routes with it, and the name and icon chosen for it, then reads the paired list again.
+  // Forgets the Mac's key, its routes with it, and what was kept for it, then reads the paired list again.
   private func forget(_ id: String) {
     guard case .success(let device) = device,
       let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id })
@@ -440,12 +440,25 @@ final class MobileController {
     Task {
       do throws(LinkError) {
         try await device.store.stopOpening(mac.key)
-        settings.forgot(id)
-        preferences.macLooks.forget(id, at: mac.address)
+        forgot(mac, id: id)
       } catch {
         settings.couldNotForget(error.description)
       }
       search.paired(await device.store.macs)
+    }
+  }
+
+  // What goes with a Mac's key once it is forgotten: the name and icon chosen for it, the way fingers point on it,
+  // both also as kept at its address before it was paired, and the visit to it, left as Disconnect leaves it.
+  private func forgot(_ mac: PairedMac, id: String) {
+    settings.forgot(id)
+    preferences.macLooks.forget(id, at: mac.address)
+    preferences.pointing[id] = nil
+    if let address = mac.address {
+      preferences.pointing[address] = nil
+    }
+    if visit?.shown?.choiceID == id {
+      send(.main(.viewer(.leave)))
     }
   }
 

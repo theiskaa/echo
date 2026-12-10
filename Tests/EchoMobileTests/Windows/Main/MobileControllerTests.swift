@@ -670,6 +670,32 @@ struct MobileControllerTests {
     #expect(kept.macLooks.look(studio.id) == MacLook())
   }
 
+  @Test("forgetting a Mac forgets the way fingers point on it, and leaves another Mac's")
+  func forgetForgetsPointing() async throws {
+    let defaults = suite.defaults
+    let studio = ListedMac.choiceID(key: key("Studio"))
+    let work = ListedMac.choiceID(key: key("Work"))
+    let picked = MobilePreferences(defaults)
+    picked.pointing = [studio: .trackpad, "Studio.local": .trackpad, work: .touch]
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.settings(.forgetOpened(studio)))
+    await eventually { controller.state.macs.count == 1 }
+    let kept = MobilePreferences(defaults)
+    #expect(kept.pointing == [work: .touch])
+  }
+
+  @Test("forgetting the Mac being visited ends the visit, and forgetting another leaves it")
+  func forgetEndsItsVisit() async throws {
+    let (controller, _, close) = try await pairFound()
+    defer { close() }
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: key("Work")))))
+    await eventually { controller.state.macs.map(\.name) == ["Studio"] }
+    #expect(controller.stage?.visit.shown != nil)
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: key("Studio")))))
+    await eventually { controller.stage?.visit.shown == nil }
+    #expect(controller.state.bar == nil)
+  }
+
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,
