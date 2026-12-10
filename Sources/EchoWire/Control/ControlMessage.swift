@@ -40,4 +40,6 @@ public enum ControlMessage: Sendable, Equatable {
   case pointerShape(PointerShape)
   /// Where the shared Mac's focus is, for a viewer showing a part of its display.
   case focus(Focus)
+  /// A system action the viewer asked for that the shared Mac couldn't carry out.
+  case actionOff(ActionOff)
 }

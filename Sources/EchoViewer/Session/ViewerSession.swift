@@ -621,8 +621,8 @@ public actor ViewerSession {
         self.routes = routes.list
         heardRoutes.yield(routes)
         continue
-      // The pointer's shape and the focus serve what no viewer here draws or asks for yet.
-      case .pointerShape, .focus:
+      // The pointer's shape, the focus and a system action refused serve what no viewer here draws or asks for yet.
+      case .pointerShape, .focus, .actionOff:
         continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
       case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap:

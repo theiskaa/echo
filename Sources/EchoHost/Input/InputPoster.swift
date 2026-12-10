@@ -167,7 +167,7 @@ actor InputPoster {
     case .letGo:
       release()
       return
-    case .frameAck, .clipboard, .draggedOut:
+    case .frameAck, .clipboard, .draggedOut, .systemAction:
       return
     }
     event?.post(tap: .cgSessionEventTap)

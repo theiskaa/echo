@@ -18,4 +18,6 @@ public enum InputMessage: Sendable, Equatable {
   case clipboard(ClipboardText)
   /// Text typed as text, not as keys.
   case text(TypedText)
+  /// A system action for the shared Mac to carry out its own way.
+  case systemAction(SystemActionRequest)
 }

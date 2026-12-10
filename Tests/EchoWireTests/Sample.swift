@@ -70,6 +70,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
       let caret = try #require(Region(x: 16384, y: 20000, width: 64, height: 512))
       return ControlMessage.focus(Focus(window: window, caret: caret))
     },
+    Sample("control-action-off") { ControlMessage.actionOff(ActionOff(.notificationCenter)) },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
       ControlMessage.clockReply(ClockReply(id: 9, sent: 1_000_000_123, received: 2_000_000_456, replied: 2_000_000_789))
@@ -112,6 +113,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("input-text") {
       InputMessage.text(try #require(TypedText("héllo 👋")))
         .stamped(7_000_000_005)
+    },
+    Sample("input-system-action") {
+      InputMessage.systemAction(SystemActionRequest(.missionControl))
+        .stamped(7_000_000_006)
     },
     Sample("control-clipboard") { ControlMessage.clipboard(try #require(ClipboardText("hi é\n"))) },
     Sample("input-clipboard") { InputMessage.clipboard(try #require(ClipboardText("hi é\n"))) },

@@ -9,7 +9,7 @@ private func timed(_ fields: [UInt8]) -> Data {
 
 struct InputMessageTests {
   @Test(
-    "a modifier, button, click count, scroll phase or momentum this version doesn't define is refused",
+    "a modifier, button, click count, scroll phase, momentum or system action this version doesn't define is refused",
     arguments: [
       (UInt8(2), timed([0x31, 0, 1, 64])),
       (UInt8(3), timed([0, 0, 0, 0, 8])),
@@ -17,6 +17,8 @@ struct InputMessageTests {
       (UInt8(4), timed([0, 1, 0, 0, 0, 0, 0])),
       (UInt8(5), timed([0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0])),
       (UInt8(5), timed([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4])),
+      (UInt8(9), timed([0])),
+      (UInt8(9), timed([9])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
@@ -41,15 +43,19 @@ struct InputMessageTests {
     #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(5)) == .scroll(scroll))
   }
 
-  @Test("keys, moves, clicks, scrolls and typed text carry the time they were stamped with; other messages carry none")
+  @Test(
+    "keys, moves, clicks, scrolls, typed text and system actions carry the time they were stamped with; others carry none"
+  )
   func stamped() throws {
     let key = InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: [])))
     let scroll = InputMessage.scroll(Scroll(dx: 0, dy: 1, lines: true, phase: .none, momentum: .none))
     let text = InputMessage.text(try #require(TypedText("a")))
+    let action = InputMessage.systemAction(SystemActionRequest(.lookUp))
     let letGo = InputMessage.letGo(LetGo())
     #expect(key.stamped(42).sent == 42)
     #expect(scroll.stamped(42).sent == 42)
     #expect(text.stamped(42).sent == 42)
+    #expect(action.stamped(42).sent == 42)
     #expect(letGo.stamped(42) == letGo)
     #expect(letGo.sent == nil)
   }
@@ -65,6 +71,20 @@ struct InputMessageTests {
     #expect(!InputMessage.key(try #require(Key(code: 0x31, down: true, modifiers: []))).releases)
     #expect(!InputMessage.pointer(try #require(Pointer(x: 0, y: 0, buttons: .left))).releases)
     #expect(!InputMessage.text(try #require(TypedText("a"))).releases)
+    #expect(!InputMessage.systemAction(SystemActionRequest(.missionControl)).releases)
+  }
+
+  @Test("every system action reads back as itself, asked for and refused")
+  func systemActions() throws {
+    for action in SystemAction.allCases {
+      let asked = InputMessage.systemAction(SystemActionRequest(action))
+        .stamped(7)
+      let bytes = asked.encoded()
+      #expect(try InputMessage.decode(kind: bytes[4], body: bytes.dropFirst(Framing.headerSize)) == asked)
+      let refused = ControlMessage.actionOff(ActionOff(action))
+      let refusal = refused.encoded()
+      #expect(try ControlMessage.decode(kind: refusal[4], body: refusal.dropFirst(Framing.headerSize)) == refused)
+    }
   }
 
   @Test("typed text holds 1 to 4,096 bytes and no control, made or read; joiners and direction marks are kept")

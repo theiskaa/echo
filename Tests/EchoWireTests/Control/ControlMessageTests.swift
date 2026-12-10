@@ -18,6 +18,8 @@ struct ControlMessageTests {
       (UInt8(15), Data([0])),
       (UInt8(15), Data([17])),
       (UInt8(21), Data([45])),
+      (UInt8(23), Data([0])),
+      (UInt8(23), Data([9])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
@@ -174,11 +176,14 @@ struct ControlMessageTests {
     }
   }
 
-  @Test("only the viewer may cap frames, and only the shared Mac may send routes, the pointer's shape or focus")
+  @Test(
+    "only the viewer may cap frames, and only the shared Mac may send routes, the pointer's shape, focus or action off"
+  )
   func newSenders() {
     #expect(ControlMessage.frameCap(.fifteen).sender == .viewer)
     #expect(ControlMessage.routes(Routes(firstOf: [])).sender == .sharedMac)
     #expect(ControlMessage.pointerShape(.arrow).sender == .sharedMac)
     #expect(ControlMessage.focus(Focus(window: nil, caret: nil)).sender == .sharedMac)
+    #expect(ControlMessage.actionOff(ActionOff(.apps)).sender == .sharedMac)
   }
 }

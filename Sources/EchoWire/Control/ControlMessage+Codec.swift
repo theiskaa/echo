@@ -33,6 +33,7 @@ extension ControlMessage: LaneMessage {
     case FrameCap.kind: .frameCap(try Framing.decode(FrameCap.self, from: body))
     case PointerShape.kind: .pointerShape(try Framing.decode(PointerShape.self, from: body))
     case Focus.kind: .focus(try Framing.decode(Focus.self, from: body))
+    case ActionOff.kind: .actionOff(try Framing.decode(ActionOff.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -60,6 +61,7 @@ extension ControlMessage: LaneMessage {
     case .frameCap(let message): Framing.encode(message)
     case .pointerShape(let message): Framing.encode(message)
     case .focus(let message): Framing.encode(message)
+    case .actionOff(let message): Framing.encode(message)
     }
   }
 
@@ -68,7 +70,7 @@ extension ControlMessage: LaneMessage {
     switch self {
     case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap: .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
-      .routes, .pointerShape, .focus:
+      .routes, .pointerShape, .focus, .actionOff:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

@@ -324,7 +324,7 @@ enum HostSession {
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,
-        .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus:
+        .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff:
         throw .garbled
       }
     }
