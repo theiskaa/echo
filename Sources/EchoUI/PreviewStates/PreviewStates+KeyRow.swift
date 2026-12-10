@@ -51,6 +51,11 @@
       KeyRowBeat(lit: .up, count: 1)
     }
 
+    /// Fingers pointing as a trackpad: the mode key shows the trackpad.
+    static var keyRowTrackpad: KeyRowState {
+      keyRow(latches: [:], trayOpen: false, mode: .trackpad)
+    }
+
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
     static var keyRowPaused: KeyRowState {
       var row = keyRow
@@ -65,8 +70,9 @@
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
-    /// The row with every key, in the words the iPad shows in English.
-    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool) -> KeyRowState {
+    /// The row with every key, in the words the iPad shows in English, fingers pointing as `mode` says.
+    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool, mode: TouchMode = .touch) -> KeyRowState {
+      let touch = mode == .touch
       let modifiers: [(KeyRowKey, String, String)] = [
         (.control, KeyRowSymbols.control, "Control"), (.option, KeyRowSymbols.option, "Option"),
         (.command, KeyRowSymbols.command, "Command"), (.shift, KeyRowSymbols.shift, "Shift"),
@@ -89,6 +95,12 @@
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
           KeyRowCap(
+            key: .mode,
+            face: .symbol(touch ? KeyRowSymbols.mode : KeyRowSymbols.trackpadMode),
+            name: "Pointing",
+            value: touch ? "Touch" : "Trackpad"
+          ),
+          KeyRowCap(
             key: .more,
             face: .word("more"),
             name: "More Keys",
@@ -106,6 +118,15 @@
         KeyRowCap(key: .pageDown, face: .word("page down"), name: "Page Down"),
         KeyRowCap(key: .switchApps, face: .symbol(KeyRowSymbols.switchApps), name: "Switch Apps"),
         KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
+        KeyRowCap(key: .missionControl, face: .symbol(KeyRowSymbols.missionControl), name: "Mission Control"),
+        KeyRowCap(key: .appWindows, face: .symbol(KeyRowSymbols.appWindows), name: "App Windows"),
+        KeyRowCap(key: .showDesktop, face: .symbol(KeyRowSymbols.showDesktop), name: "Show Desktop"),
+        KeyRowCap(key: .apps, face: .symbol(KeyRowSymbols.apps), name: "Apps"),
+        KeyRowCap(
+          key: .notificationCenter,
+          face: .symbol(KeyRowSymbols.notificationCenter),
+          name: "Notification Center"
+        ),
       ]
       return KeyRowState(caps: first, more: functions + more, trayOpen: trayOpen)
     }

@@ -72,6 +72,16 @@ struct MobileControllerTests {
     #expect(input.lastInput == nil)
   }
 
+  @Test("Help › Gestures opens from the menu bar over the window, and closes with Done")
+  func gestures() async throws {
+    let controller = try await controller(nearby: { [] })
+    #expect(controller.state.gestures == nil)
+    controller.send(.showGestures)
+    #expect(controller.state.gestures == GestureListPresenter.state)
+    controller.send(.closeGestures)
+    #expect(controller.state.gestures == nil)
+  }
+
   @Test("a look runs when the scene becomes active and never while one is under way")
   func looksWhenActive() async throws {
     let (browse, ends) = AsyncStream<Void>.makeStream()

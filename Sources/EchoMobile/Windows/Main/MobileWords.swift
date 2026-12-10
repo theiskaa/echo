@@ -93,6 +93,29 @@ enum MobileWords {
     )
   }
 
+  static func tapControl(_ name: String) -> String {
+    String(
+      localized: "Tap Control to use \(name)",
+      comment: "iPad: the line at the picture's foot after a touch on it while watching; the name is the Mac's"
+    )
+  }
+
+  static func tapsGo(_ name: String) -> String {
+    String(
+      localized: "Your taps and typing go to \(name)",
+      comment: "iPad: the note as control begins by touch, before 'Tap Watch to stop'; the name is the Mac's"
+    )
+  }
+
+  static let tapWatch = String(
+    localized: "Tap Watch to stop",
+    comment: "iPad: the note as control begins by touch, after 'Your taps and typing go to' the Mac"
+  )
+  static let gestureTip = String(
+    localized: "Swipe three fingers to switch desktops, or up for Mission Control.",
+    comment: "iPad: the tip shown once ever, the first time control begins by touch, just after the control note"
+  )
+
   static func seesAs(_ name: String) -> String {
     let name = name.inSentence
     return String(

@@ -1,0 +1,79 @@
+#if DEBUG
+  extension PreviewStates {
+    /// Help › Gestures, in the words the iPad shows in English.
+    static let gestures = GestureListState(
+      title: "Gestures",
+      done: "Done",
+      lines: [
+        .init(symbol: "hand.tap", words: "Tap to click"),
+        .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag"),
+        .init(symbol: "hand.draw", words: "Two fingers to scroll; sideways to go back a page"),
+        .init(symbol: "contextualmenu.and.cursorarrow", words: "Two-finger tap for a right click"),
+        .init(symbol: "hand.pinch", words: "Pinch to zoom the picture"),
+        .init(symbol: "character.book.closed", words: "Three-finger tap to look up a word"),
+        .init(symbol: "rectangle.on.rectangle", words: "Three fingers sideways to switch desktops"),
+        .init(symbol: "rectangle.3.group", words: "Three fingers up for Mission Control, down for the app's windows"),
+        .init(symbol: "bell.badge", words: "Two fingers in from the right edge for Notification Center"),
+        .init(
+          symbol: "rectangle.and.hand.point.up.left",
+          words: "In Trackpad mode, one finger moves the pointer; tap, then touch and move, to drag"
+        ),
+      ],
+      notes: [
+        "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
+        """
+        Desktops and Mission Control use the Mac's ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
+        swipes may move a window instead.
+        """,
+        "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
+      ]
+    )
+
+    /// Studio's picture while controlling, with Help › Gestures over it.
+    static var mobileWithGestures: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.gestures = gestures
+      return state
+    }
+
+    /// Studio's picture as control first begins by touch: the note says the taps go there, with no key.
+    static var mobileTouchNote: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.picture?.chrome.controlNote = ControlNote(
+        lead: "Your taps and typing go to Studio",
+        keys: nil,
+        tail: "Tap Watch to stop"
+      )
+      state.picture?.showsControlNote = true
+      return state
+    }
+
+    /// The tip about the Mac trackpad's gestures in the control note's place, once ever, just after the note.
+    static var mobileGestureTip: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.picture?.chrome.controlNote = ControlNote(
+        lead: "Swipe three fingers to switch desktops, or up for Mission Control.",
+        keys: nil,
+        tail: ""
+      )
+      state.picture?.showsControlNote = true
+      return state
+    }
+
+    /// Notification Center's shortcut is off on Studio, so its gesture did nothing there: said once a visit.
+    static var mobileActionOff: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.picture?.chrome.note = """
+        The shortcut for Notification Center is off on Studio. Turn it on in Keyboard Shortcuts, in Studio's System \
+        Settings.
+        """
+      return state
+    }
+
+    /// Studio's picture while watching, after a tap on it: the line at its foot says to tap Control, with no key.
+    static var mobileTouchHint: MobileMainState {
+      let hint = ControlHintState(keys: nil, words: "Tap Control to use Studio", visit: 1, plays: 1)
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched, hint: hint))
+    }
+  }
+#endif

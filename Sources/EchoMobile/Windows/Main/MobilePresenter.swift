@@ -13,8 +13,10 @@ import Foundation
 /// the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
 /// place: the list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note
 /// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
-/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. The keys row shows at the picture's
-/// foot only while the picture does, and the picture rises clear of it as the stage says.
+/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the person last worked:
+/// to a finger they say to tap Control or Watch, with no key; and once ever, just after the note, the tip about the
+/// Mac trackpad's gestures takes its place. The keys row shows at the picture's foot only while the picture does, and
+/// the picture rises clear of it as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -44,6 +46,8 @@ enum MobilePresenter {
   ///   - keys: The keys row, while it shows.
   ///   - keysItem: Show Keys or Hide Keys, for the bar's folded menu, while there is a visit.
   ///   - lift: How far the picture's card rises at Fit, clear of the keys row.
+  ///   - last: What the person last used on the picture, which the note and the hint talk to.
+  ///   - gestures: Help › Gestures, while open.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -65,7 +69,9 @@ enum MobilePresenter {
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
-    lift: CGFloat = 0
+    lift: CGFloat = 0,
+    last: LastInput? = nil,
+    gestures: GestureListState? = nil
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let visitRow = visit?.row(in: macs)
@@ -128,13 +134,16 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      picture: visit.map { picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift) },
+      picture: visit.map {
+        picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift, last: last)
+      },
       isOnStage: isOnStage,
       front: front,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
       settings: settings,
       keys: stage == .picture ? keys : nil,
-      keysItem: visit == nil ? nil : keysItem
+      keysItem: visit == nil ? nil : keysItem,
+      gestures: gestures
     )
   }
 
@@ -156,28 +165,41 @@ enum MobilePresenter {
   }
 
   // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
-  // shows, the line at its foot, and how far it rises clear of the keys row.
-  private static func picture(_ visit: VisitShown, shape: CGSize?, lines: StageLines, lift: CGFloat)
-    -> MobilePictureState
-  {
-    MobilePictureState(
+  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of the keys row.
+  private static func picture(
+    _ visit: VisitShown,
+    shape: CGSize?,
+    lines: StageLines,
+    lift: CGFloat,
+    last: LastInput?
+  ) -> MobilePictureState {
+    var chrome = visit.chrome
+    if lines.gestureTip {
+      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: "")
+    } else if last == .touch {
+      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: MobileWords.tapWatch)
+    }
+    return MobilePictureState(
       shape: shape,
-      chrome: visit.chrome,
-      showsControlNote: lines.noteShown,
-      hint: hint(visit, lines: lines),
+      chrome: chrome,
+      showsControlNote: lines.noteShown || lines.gestureTip,
+      hint: hint(visit, lines: lines, last: last),
       lift: lift
     )
   }
 
   // The line at the picture's foot while it has the stage: the Mac's control hint, with the keys that send the Mac
-  // what went to this device in its place while that line plays.
-  private static func hint(_ visit: VisitShown, lines: StageLines) -> ControlHintState? {
+  // what went to this device in its place while that line plays, and to a finger, to tap Control.
+  private static func hint(_ visit: VisitShown, lines: StageLines, last: LastInput?) -> ControlHintState? {
     guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil
     }
     if let line = lines.switchLine {
       hint.keys = line.keys
       hint.words = line.words(on: visit.chrome.name)
+    } else if last == .touch {
+      hint.keys = nil
+      hint.words = MobileWords.tapControl(visit.chrome.name)
     }
     return hint
   }

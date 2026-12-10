@@ -110,7 +110,10 @@ final class StageController {
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
       toggle: { [weak visit] in visit?.toggleControl() },
-      watchingInput: { [weak visit] in visit?.watchingInput() }
+      watchingInput: { [weak visit, weak pane] in
+        visit?.watchingInput()
+        pane?.replayHint()
+      }
     )
     follow { [weak self] in
       self?.visit.shown

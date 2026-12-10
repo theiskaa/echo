@@ -10,7 +10,7 @@ import SwiftUI
 /// while it is up, never another app's; the row and any keyboard coming and going never resize the picture, and the
 /// card rises at Fit as the state says, the bar's own ground showing under its controls while it has. The window tells
 /// the picture's room, and how far up its foot the row reaches, as they change. Settings' shortcut card takes the next
-/// key typed through the recorder given.
+/// key typed through the recorder given. Help › Gestures shows in a sheet of its own (``GestureList``).
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -85,6 +85,12 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         keyRow
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
+        if let gestures = state.gestures {
+          GestureList(state: gestures) { send(.closeGestures) }
+            .presentationSizing(.form)
+        }
+      }
       .onChange(of: pictureRoom.size, initial: true) { _, room in
         send(.pictureRoom(room))
       }

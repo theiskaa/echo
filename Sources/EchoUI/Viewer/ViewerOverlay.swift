@@ -64,8 +64,12 @@ public struct ViewerOverlay: View {
         Spacer()
         OverlayChip {
           Text(state.controlNote.lead)
-          KeyCap(keys: state.controlNote.keys)
-          Text(state.controlNote.tail)
+          if let keys = state.controlNote.keys {
+            KeyCap(keys: keys)
+          }
+          if !state.controlNote.tail.isEmpty {
+            Text(state.controlNote.tail)
+          }
         }
         .opacity(showsControlNote ? 1 : 0)
         .accessibilityHidden(!showsControlNote)

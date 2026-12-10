@@ -11,7 +11,7 @@ import SwiftUI
 /// Settings. The choice is kept in the preferences, so it opens on the last one, and shows nothing chosen until the
 /// paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it left, as
 /// ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the Mac
-/// meanwhile, and the keys row hides (``KeyRowShows``).
+/// meanwhile, and the keys row hides (``KeyRowShows``); so does Help › Gestures.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -31,6 +31,7 @@ final class MobileController {
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
   private var settingsOpen = false
+  private var gesturesOpen = false
   // Why the last Forget failed, shown in Settings until it is closed.
   private var forgetFailed: String?
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
@@ -174,7 +175,9 @@ final class MobileController {
       lines: stage?.lines ?? StageLines(),
       keys: keyRow,
       keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
-      lift: stage?.pane.lift ?? 0
+      lift: stage?.pane.lift ?? 0,
+      last: stage?.pane.input.lastInput,
+      gestures: gesturesOpen ? GestureListPresenter.state : nil
     )
   }
 
@@ -272,6 +275,10 @@ final class MobileController {
       stage?.quitApp()
     case .toggleKeys:
       preferences.showsKeys.toggle()
+    case .showGestures:
+      gesturesOpen = true
+    case .closeGestures:
+      gesturesOpen = false
     case .keys(let event):
       if event == .openSystemSettings {
         openSettings()
@@ -491,9 +498,10 @@ final class MobileController {
     )
   }
 
-  // Whether the list of Macs or Settings is over a visit's picture, so nothing goes to the Mac meanwhile.
+  // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac
+  // meanwhile.
   private var pictureCovered: Bool {
-    listCoversPicture || settingsOpen
+    listCoversPicture || settingsOpen || gesturesOpen
   }
 
   // The visit on the stage, while there is one.

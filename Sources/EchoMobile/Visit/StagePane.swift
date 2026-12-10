@@ -170,6 +170,11 @@ final class StagePane {
     }
   }
 
+  /// The control hint plays again at the picture's foot, as a touch or a click while watching asks.
+  func replayHint() {
+    linePlays += 1
+  }
+
   /// Shows the tip about pasting without being asked over the keys row, for as long as it takes to read.
   func showPasteTip() {
     pasteTip = true

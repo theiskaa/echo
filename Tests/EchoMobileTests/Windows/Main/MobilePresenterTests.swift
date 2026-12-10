@@ -45,7 +45,8 @@ struct MobilePresenterTests {
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
-    lift: CGFloat = 0
+    lift: CGFloat = 0,
+    last: LastInput? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -67,7 +68,8 @@ struct MobilePresenterTests {
       lines: lines,
       keys: keys,
       keysItem: keysItem,
-      lift: lift
+      lift: lift,
+      last: last
     )
   }
 
@@ -474,6 +476,29 @@ struct MobilePresenterTests {
     )
     let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
     #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("after a touch the line says to tap Control and the note says the taps go there, neither with a key")
+  func touchWords() throws {
+    let visit = visit(.connected(watching), keys: "⌃ ⌘ `")
+    let lines = StageLines(noteShown: true)
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, lines: lines, last: .touch)
+    let picture = try #require(shown.picture)
+    #expect(picture.hint == ControlHintState(keys: nil, words: MobileWords.tapControl("Studio"), visit: 1))
+    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: MobileWords.tapWatch)
+    #expect(picture.chrome.controlNote == note)
+    let clicked = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, last: .keyOrClick)
+    #expect(try #require(clicked.picture).hint?.keys == "⌃ ⌘ `")
+  }
+
+  @Test("the gesture tip shows in the control note's place, with no key")
+  func gestureTip() throws {
+    let lines = StageLines(gestureTip: true)
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: lines)
+    let picture = try #require(shown.picture)
+    #expect(picture.showsControlNote)
+    #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: ""))
   }
 
   @Test("no line plays at the picture's foot while the Mac lets this device only watch")

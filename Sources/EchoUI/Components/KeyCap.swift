@@ -17,7 +17,7 @@ struct KeyCap: View {
 
 #if DEBUG
   #Preview("The control shortcut") {
-    KeyCap(keys: PreviewStates.controlling.controlNote.keys)
+    KeyCap(keys: PreviewStates.controlling.controlNote.keys ?? "")
       .padding()
   }
 #endif

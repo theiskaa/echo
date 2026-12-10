@@ -98,6 +98,8 @@
         }
       case .keys(.openSystemSettings):
         state?.keys?.tip = nil
+      case .closeGestures:
+        state?.gestures = nil
       default:
         break
       }

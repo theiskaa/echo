@@ -2,6 +2,7 @@ import SwiftUI
 
 /// "⌘ Esc takes control", shown as a visit's picture first arrives, and again each time ``ControlHintState`` asks: in
 /// from a little below, held long enough to read, then gone. Under Reduce Motion it only fades. It never takes a click.
+/// With no key, as said to a finger, it is its words alone.
 struct ControlHint: View {
   let hint: ControlHintState
   @State private var plays = false
@@ -9,7 +10,9 @@ struct ControlHint: View {
 
   var body: some View {
     HStack(spacing: Spacing.s) {
-      KeyCap(keys: hint.keys)
+      if let keys = hint.keys {
+        KeyCap(keys: keys)
+      }
       Text(hint.words)
         .font(Typography.small)
     }

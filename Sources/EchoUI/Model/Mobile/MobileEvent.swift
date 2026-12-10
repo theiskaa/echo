@@ -46,6 +46,10 @@ public enum MobileEvent: Equatable, Sendable {
   case quitApp
   /// Shows the keys row while controlling, or hides it, from the menu bar.
   case toggleKeys
+  /// Opens Help › Gestures, from the menu bar.
+  case showGestures
+  /// Closes Help › Gestures.
+  case closeGestures
   /// What the person does on the keys row.
   case keys(KeyRowEvent)
   /// The room the Mac's picture has, as the window lays it out.

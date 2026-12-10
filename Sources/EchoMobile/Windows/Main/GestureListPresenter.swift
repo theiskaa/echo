@@ -1,0 +1,24 @@
+import EchoUI
+
+/// Help › Gestures: each gesture on the Mac's picture in the order a person learns them, the Mac trackpad's own first,
+/// then how Trackpad mode points, with a symbol for each motion, and what the glass doesn't do. Pure.
+nonisolated enum GestureListPresenter {
+  /// The list.
+  static let state = GestureListState(
+    title: GestureWords.title,
+    done: GestureWords.done,
+    lines: [
+      .init(symbol: "hand.tap", words: GestureWords.tap),
+      .init(symbol: "hand.point.up.left", words: GestureWords.hold),
+      .init(symbol: "hand.draw", words: GestureWords.scroll),
+      .init(symbol: "contextualmenu.and.cursorarrow", words: GestureWords.rightClick),
+      .init(symbol: "hand.pinch", words: GestureWords.pinch),
+      .init(symbol: "character.book.closed", words: GestureWords.lookUp),
+      .init(symbol: "rectangle.on.rectangle", words: GestureWords.desktops),
+      .init(symbol: KeyRowSymbols.missionControl, words: GestureWords.missionControl),
+      .init(symbol: KeyRowSymbols.notificationCenter, words: GestureWords.notificationCenter),
+      .init(symbol: KeyRowSymbols.trackpadMode, words: GestureWords.trackpad),
+    ],
+    notes: [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom]
+  )
+}
