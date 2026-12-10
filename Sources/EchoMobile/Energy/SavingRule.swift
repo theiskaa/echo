@@ -12,6 +12,9 @@ import EchoWire
 /// With Save Energy off, Low Power Mode and Low Data Mode change nothing and the screen keeps its usual time. Heat
 /// still caps, as the system slows a hot device anyway and the cap is what keeps it from getting hotter, and from
 /// warm the picture's note says why.
+///
+/// The caps and the hot screen's minute are starting values: what each saves, and what it costs a typed letter, are
+/// not measured on a device yet. At 30 the device decodes and draws half the frames of a moving screen.
 nonisolated enum SavingRule {
   /// How long a still picture keeps a hot device's screen lit.
   static let hotQuietAfter = Duration.seconds(60)
