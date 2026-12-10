@@ -9,8 +9,7 @@ struct ShortcutTypedTests {
       keyCode: code,
       character: character,
       modifiers: modifiers,
-      systemKeeps: [],
-      fallback: ControlShortcut.macOSFallback
+      kept: ControlShortcut.macOSFallback
     )
   }
 

@@ -25,8 +25,10 @@
     /// Where the picture's point under a pinch lands as 100% begins: the point as a share of the picture, and where on
     /// the stage it was.
     var anchor: (share: CGPoint, at: CGPoint)?
-    /// Where the pointer hovers on the stage, while it does.
-    var hovering: CGPoint?
+    /// Where the pointer is on the stage, hovering or dragging, while it is.
+    var pointerAt: CGPoint?
+    /// The stage as it was last laid out.
+    private(set) var layout: StageLayout?
     /// How the picture glides while the pointer rests near an edge at 100%.
     var gliding = EdgeGlide()
     /// The button the pointer's press holds, while one does.
@@ -131,6 +133,7 @@
       scroller.frame = bounds
       let nativeScale = window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
       let layout = StageLayout(room: bounds.size, scale: pane.scale, display: pane.shape, nativeScale: nativeScale)
+      self.layout = layout
       let picture = pane.metalLayer
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
       CATransaction.begin()
@@ -154,7 +157,7 @@
       scrollsItself()
       if opensAtTopLeft, !layout.roundsPicture {
         opensAtTopLeft = false
-        scroller.contentOffset = opening(margin: margin)
+        scroller.contentOffset = opening(layout)
         anchor = nil
       }
       pane.resize(layout.pixels)
@@ -174,21 +177,13 @@
     }
 
     // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.
-    private func opening(margin: CGSize) -> CGPoint {
-      let topLeft = CGPoint(x: -margin.width, y: -margin.height)
+    private func opening(_ layout: StageLayout) -> CGPoint {
       guard let anchor else {
-        return topLeft
+        return CGPoint(x: -layout.margin.width, y: -layout.margin.height)
       }
-      let size = canvas.bounds.size
+      let size = layout.size
       let wanted = CGPoint(x: anchor.share.x * size.width - anchor.at.x, y: anchor.share.y * size.height - anchor.at.y)
-      let farthest = CGPoint(
-        x: size.width - bounds.width + margin.width,
-        y: size.height - bounds.height + margin.height
-      )
-      return CGPoint(
-        x: min(max(wanted.x, topLeft.x), max(topLeft.x, farthest.x)),
-        y: min(max(wanted.y, topLeft.y), max(topLeft.y, farthest.y))
-      )
+      return layout.offset(wanted, room: bounds.size)
     }
 
     // The input's changes the stage follows: control starting or stopping, the keys taken or not, and a let go, which

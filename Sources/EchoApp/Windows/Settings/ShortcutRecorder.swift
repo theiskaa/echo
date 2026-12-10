@@ -66,8 +66,7 @@ final class ShortcutRecorder {
       keyCode: event.keyCode,
       character: event.characters(byApplyingModifiers: []),
       modifiers: Modifiers(event.modifierFlags),
-      systemKeeps: macOSKeeps,
-      fallback: ControlShortcut.macOSFallback
+      kept: macOSKeeps.union(ControlShortcut.macOSFallback)
     )
     switch outcome {
     case .stop:

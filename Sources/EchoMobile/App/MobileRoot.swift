@@ -88,7 +88,8 @@ struct MobileRoot: View {
       kind: kind,
       search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
       preferences: preferences,
-      system: .live
+      system: .live,
+      pasteboard: .live
     )
   }
 }

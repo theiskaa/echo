@@ -9,7 +9,7 @@ struct ControlShortcutTests {
   }
 
   private func refusal(_ shortcut: ControlShortcut, macOSKeeps: Set<KeyChord> = []) -> ControlShortcut.Refusal? {
-    shortcut.refusal(systemKeeps: macOSKeeps, fallback: ControlShortcut.macOSFallback)
+    shortcut.refusal(kept: macOSKeeps.union(ControlShortcut.macOSFallback))
   }
 
   @Test("a shortcut needs ⌘, ⌃ or ⌥: a bare key, or one with Shift or Fn alone, must reach the other Mac")

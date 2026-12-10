@@ -35,6 +35,8 @@ extension Motion {
   static let hintIn = 0.5
   static let hintHold = 2.86
   static let hintOut = 0.84
+  /// How long the control hint plays, from coming in to gone.
+  public static let hintLength = Duration.seconds(hintIn + hintHold + hintOut)
 
   /// A row or a round button lighting under the pointer: quickly as it arrives, a little slower as it leaves.
   ///

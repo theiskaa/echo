@@ -78,20 +78,19 @@
     }
 
     // A refresh while gliding: the part shown moves by the glide's step, kept inside the picture, and the pointer,
-    // still where it rests, is over another point of the picture.
+    // still where it rests, is over another point of the picture. At the picture's edge there is nowhere left to go,
+    // and the refreshes stop until the pointer moves again.
     func glide(_ link: CADisplayLink) {
       let step = gliding.offset(over: link.targetTimestamp - link.timestamp)
-      let inset = scroller.contentInset
-      let size = scroller.contentSize
-      var offset = scroller.contentOffset
-      offset.x = min(max(offset.x + step.dx, -inset.left), max(-inset.left, size.width - bounds.width + inset.right))
-      offset.y = min(max(offset.y + step.dy, -inset.top), max(-inset.top, size.height - bounds.height + inset.bottom))
-      guard offset != scroller.contentOffset else {
+      let now = scroller.contentOffset
+      let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: bounds.size) ?? now
+      guard next != now else {
+        glider.stop()
         return
       }
-      scroller.contentOffset = offset
-      if let hovering {
-        pane?.input.move(to: convert(hovering, to: canvas), in: canvas.bounds.size)
+      scroller.contentOffset = next
+      if let pointerAt {
+        pane?.input.move(to: convert(pointerAt, to: canvas), in: canvas.bounds.size)
       }
     }
 
@@ -101,12 +100,9 @@
       }
       switch hover.state {
       case .began, .changed:
-        let point = hover.location(in: self)
-        hovering = point
         input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
-        followPointer(point)
+        followPointer(hover.location(in: self))
       default:
-        hovering = nil
         followPointer(nil)
       }
     }
@@ -130,6 +126,7 @@
           input.release(button, at: point, in: size)
         }
         heldButton = nil
+        followPointer(nil)
       default:
         break
       }
@@ -146,8 +143,10 @@
       }
     }
 
-    // The glide for the pointer resting at `point`, at 100% while controlling; the refreshes step it while it glides.
+    // Where the pointer is on the stage, hovering or dragging, and the glide for it there, at 100% while controlling;
+    // the refreshes step it while it glides.
     private func followPointer(_ point: CGPoint?) {
+      pointerAt = point
       let glides = pane?.input.controlling == true && pane?.scale == .actual && pane?.shape != nil
       gliding = point.flatMap { glides ? EdgeGlide(pointer: $0, shown: shownRect) : nil } ?? EdgeGlide()
       if gliding.isGliding {

@@ -26,8 +26,10 @@ final class StageKeys {
   private var held = ModifierKeys()
   private var repeating = KeyRepeat()
   private var remaps = Remaps(isOn: true)
-  // The keys whose down was the control shortcut, whose ups are swallowed too.
-  private var swallowed: Set<UInt16> = []
+  // The control shortcut, caught before anything is sent.
+  private var shortcutCatch = ShortcutCatch()
+  // The keys a menu item took and sent itself, whose own ups, if they come, are swallowed.
+  private var taken: Set<UInt16> = []
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
   private var command: Command?
@@ -77,7 +79,8 @@ final class StageKeys {
   func start(_ input: ViewerInput) {
     self.input = input
     remaps.isOn = remapsOn()
-    for key in held.downs {
+    // Through the remaps, so a ⌥ held now comes up there after a remap as one pressed later does.
+    for key in held.downs.flatMap({ remaps.key($0) }) {
       input.input(.key(key))
     }
   }
@@ -103,7 +106,8 @@ final class StageKeys {
   /// is no longer known, as their ups may never come.
   func forgetHeld() {
     held = ModifierKeys()
-    swallowed = []
+    shortcutCatch.forget()
+    taken = []
   }
 
   /// A key went down.
@@ -122,14 +126,12 @@ final class StageKeys {
       return !isControlling
     }
     let modifiers = modifiers(press, flags: flags)
-    // A new press of a key whose up was to be swallowed: that up isn't coming.
-    swallowed.remove(code)
+    // A new press of a key a menu item took: that one's up isn't coming.
+    taken.remove(code)
     if held.modifiers.contains(.command) {
       command?.otherKey = true
     }
-    let shortcut = self.shortcut()
-    if shortcut.matches(code, modifiers) {
-      swallowed.insert(code)
+    if shortcutCatch.down(code, modifiers: modifiers, shortcut: shortcut()) == .toggle {
       stopRepeating()
       toggle()
       return false
@@ -162,9 +164,7 @@ final class StageKeys {
       return !isControlling
     }
     let modifiers = modifiers(press, flags: flags)
-    // The shortcut's up, also when a menu item with its keys took the down.
-    let shortcut = self.shortcut()
-    if swallowed.remove(code) != nil || shortcut.matches(code, modifiers) {
+    if taken.remove(code) != nil || shortcutCatch.up(code, modifiers: modifiers, shortcut: shortcut()) == .swallow {
       return false
     }
     if let pasted = passedPaste, pasted.code == code {
@@ -177,6 +177,14 @@ final class StageKeys {
     }
     send(Key(code: code, down: false, modifiers: modifiers))
     return false
+  }
+
+  /// The menu's Take Control was chosen: whether it takes or gives back control. Chosen by the shortcut's own keys, it
+  /// does so once until the key comes up, however often the menu's key repeats.
+  ///
+  /// - Returns: Whether it toggles.
+  func menuToggles() -> Bool {
+    shortcutCatch.menu(held: held.modifiers, shortcut: shortcut())
   }
 
   /// A menu item that sends the Mac a key with ⌘, as Switch Apps sends ⌘Tab. Its own key, the key with ⌥, takes the
@@ -192,7 +200,7 @@ final class StageKeys {
     stopRepeating()
     let modifiers = held.modifiers
     if remaps.isOn, modifiers.contains(.option) {
-      swallowed.insert(code)
+      taken.insert(code)
       for down in [true, false] {
         let sent =
           Key(code: code, down: down, modifiers: modifiers)
@@ -233,7 +241,7 @@ final class StageKeys {
       return nil
     }
     stopRepeating()
-    swallowed.insert(KeyCode.v)
+    taken.insert(KeyCode.v)
     return (down, Key(code: KeyCode.v, down: false, modifiers: modifiers))
   }
 

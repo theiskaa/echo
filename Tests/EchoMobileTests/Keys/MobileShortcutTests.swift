@@ -44,6 +44,25 @@ struct MobileShortcutTests {
   func standardAccepted() {
     let shortcut = ControlShortcut.mobileStandard
     #expect(shortcut.mobileRefusal == nil)
-    #expect(shortcut.refusal(systemKeeps: [], fallback: ControlShortcut.macOSFallback) == nil)
+    #expect(shortcut.refusal(kept: ControlShortcut.macOSFallback) == nil)
+  }
+
+  @Test("⌥Tab, ⇧⌥Tab and ⌥Space are Echo's own keys on iOS, whatever the remap switch says")
+  func remappedKeysRefused() {
+    let own: [(code: UInt16, character: String, modifiers: Modifiers)] = [
+      (KeyCode.tab, "\t", .option), (KeyCode.tab, "\t", [.shift, .option]), (KeyCode.space, " ", .option),
+    ]
+    for (code, character, modifiers) in own {
+      let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
+      #expect(shortcut.mobileRefusal == ControlShortcut.Refusal.echoUses)
+      let typed = ShortcutTyped.of(
+        keyCode: code,
+        character: character,
+        modifiers: modifiers,
+        kept: ControlShortcut.iOSKept,
+        ownKeys: MobileMenuKeys.chords
+      )
+      #expect(typed == .refused(shortcut, .echoUses))
+    }
   }
 }

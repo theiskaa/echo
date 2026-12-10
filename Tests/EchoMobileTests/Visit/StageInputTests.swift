@@ -69,12 +69,66 @@ struct StageInputTests {
     #expect(taking.all == [true, false])
   }
 
+  @Test("a modifier let go while something covered the picture doesn't go down on the Mac as control begins")
+  func coverForgetsHeld() throws {
+    let (input, sent) = made()
+    input.draw(.studio(.watching))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    _ = input.keys.began(press(leftCommand, command))
+    input.cover(true)
+    input.cover(false)
+    input.draw(.studio(.controlling))
+    #expect(input.controlling)
+    #expect(try !sent.all.contains(commandDown()))
+  }
+
+  @Test("losing the window forgets the modifier keys held, so none goes down on the Mac as control begins")
+  func keyLossForgetsHeld() throws {
+    let (input, sent) = made()
+    input.draw(.studio(.watching))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    _ = input.keys.began(press(leftCommand, command))
+    input.keyChanged(false)
+    input.keyChanged(true)
+    input.draw(.studio(.controlling))
+    #expect(input.controlling)
+    #expect(try !sent.all.contains(commandDown()))
+  }
+
+  @Test("the scene leaving active forgets the modifier keys held, so none goes down on the Mac as control begins")
+  func activeLossForgetsHeld() throws {
+    let (input, sent) = made()
+    input.draw(.studio(.watching))
+    input.keyChanged(true)
+    input.activeChanged(true)
+    _ = input.keys.began(press(leftCommand, command))
+    input.activeChanged(false)
+    input.activeChanged(true)
+    input.draw(.studio(.controlling))
+    #expect(input.controlling)
+    #expect(try !sent.all.contains(commandDown()))
+  }
+
+  // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
+  private let leftCommand = 0xE3
+  private let command = 1 << 20
+
+  private func press(_ usage: Int, _ flags: Int) -> StagePress {
+    StagePress(usage: usage, flags: flags, characters: "", time: .zero)
+  }
+
+  private func commandDown() throws -> InputMessage {
+    .key(try #require(Key(code: ModifierKeys.leftCommand, down: true, modifiers: .command)))
+  }
+
   // Input over a visit whose messages are kept, with a clipboard that holds nothing.
   private func made() -> (StageInput, Recorder<InputMessage>) {
-    let clipboard = MobileClipboard(changeCount: { 0 }, isPrivate: { false }, read: { nil }, put: { _ in })
+    let clipboard = MobileClipboard(.empty)
     let input = StageInput(clipboard: clipboard, clock: ManualClock())
     let sent = Recorder<InputMessage>()
-    input.begin(ViewerInput(clipboard: .mobile(clipboard), send: { sent.record($0) }))
+    input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
     return (input, sent)
   }
 

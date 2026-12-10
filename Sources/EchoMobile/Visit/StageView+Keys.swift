@@ -45,6 +45,16 @@
       return super.canPerformAction(action, withSender: sender)
     }
 
+    // While controlling, the system's own actions stop here, but for the paste, so none of the views behind answers a
+    // key meant for the Mac.
+    override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
+      let controlling = pane?.input.controlling == true
+      guard !PressRules.stops(action: action.description, controlling: controlling) else {
+        return nil
+      }
+      return super.target(forAction: action, withSender: sender)
+    }
+
     /// Takes the keys, or stops taking them, as the input says: only while the window is key, so another window's
     /// field keeps them.
     ///

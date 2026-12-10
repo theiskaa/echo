@@ -22,7 +22,7 @@
         return
       }
       var made: CADisplayLink?
-      if #available(SceneDisplayLink , *) {
+      if #available(iOS 27, *) {
         made = scene?.displayLink(target: self, selector: #selector(step(_:)))
       }
       let link = made ?? CADisplayLink(target: self, selector: #selector(step(_:)))

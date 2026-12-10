@@ -12,8 +12,6 @@ let concurrency: [SwiftSetting] = [
 let nonisolated = concurrency + [.defaultIsolation(nil), .strictMemorySafety()]
 let mainActor = concurrency + [.defaultIsolation(MainActor.self), .strictMemorySafety()]
 let tests = concurrency + [.defaultIsolation(nil)]
-// The systems that have what Mobile asks for by name, so its checks name what they wait for rather than a version.
-let mobileAvailability: [SwiftSetting] = [.enableExperimentalFeature("AvailabilityMacro=SceneDisplayLink:iOS 27")]
 
 let package = Package(
   name: "Echo",
@@ -35,7 +33,7 @@ let package = Package(
       dependencies: ["EchoUI", "EchoLink", "EchoHost", "EchoViewer", "EchoFront"],
       swiftSettings: mainActor
     ),
-    .target(name: "EchoMobile", dependencies: ["EchoUI", "EchoFront"], swiftSettings: mainActor + mobileAvailability),
+    .target(name: "EchoMobile", dependencies: ["EchoUI", "EchoFront"], swiftSettings: mainActor),
     .target(
       name: "EchoTestSupport",
       dependencies: ["EchoLink"],

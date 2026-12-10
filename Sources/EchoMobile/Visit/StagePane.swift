@@ -23,6 +23,10 @@ final class StagePane {
   private(set) var chrome: ViewerChromeState?
   /// Whether the control note shows over the picture.
   private(set) var noteShown = false
+  /// The line about how the scene last left, while it plays at the picture's foot.
+  private(set) var switchLine: SwitchHint?
+  /// How many times a line at the picture's foot has been asked to play: each switch line plays it again.
+  private(set) var linePlays = 0
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
@@ -38,13 +42,15 @@ final class StagePane {
   // Whether the control note has shown in this visit, and the wait before it fades.
   @ObservationIgnored private var noteSeen = false
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
+  // The wait before the switch line is let go, once it has played.
+  @ObservationIgnored private var lineTimer: Task<Void, Never>?
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - clock: What the control note and key repeats are timed on; the real clock unless a test says otherwise.
-  init(clipboard: MobileClipboard = .live(), clock: any Clock<Duration> = ContinuousClock()) {
+  init(clipboard: MobileClipboard, clock: any Clock<Duration>) {
     self.clock = clock
     input = StageInput(clipboard: clipboard, clock: clock)
     PictureLayer.setUp(metalLayer)
@@ -52,6 +58,29 @@ final class StagePane {
 
   isolated deinit {
     noteTimer?.cancel()
+    lineTimer?.cancel()
+  }
+
+  /// What the stage says over the visit's picture now.
+  var lines: StageLines {
+    StageLines(noteShown: noteShown, switchLine: switchLine, plays: linePlays)
+  }
+
+  /// Plays the line about how the scene left at the picture's foot. Once it has played it is let go, so the line
+  /// there, should it play again in this visit, is the control shortcut's.
+  ///
+  /// - Parameter line: The line.
+  func play(_ line: SwitchHint) {
+    switchLine = line
+    linePlays += 1
+    lineTimer?.cancel()
+    // Unstructured: the line is let go once it has played; a new line or the visit ending cancels the wait.
+    lineTimer = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.hintLength)) != nil, !Task.isCancelled else {
+        return
+      }
+      self?.switchLine = nil
+    }
   }
 
   /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
@@ -70,6 +99,8 @@ final class StagePane {
     input.end()
     hideNote()
     noteSeen = false
+    lineTimer?.cancel()
+    switchLine = nil
     _ = endReshaping()
     viewport.newVisit()
   }

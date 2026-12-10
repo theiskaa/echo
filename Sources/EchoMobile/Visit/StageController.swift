@@ -19,13 +19,8 @@ final class StageController {
   let visit: Visit
   /// Where each visit's picture shows.
   let pane: StagePane
-  /// How many times a line over the picture has been asked to play: each switch line plays it again.
-  private(set) var hintPlays = 0
-
   // Whether the scene is active, as the screen stays lit only then.
   private var isActive = false
-  // The line about how the scene left, for the visit it showed over.
-  private var shownLine: (line: SwitchHint, serial: Int)?
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
   @ObservationIgnored private let clock: any Clock<Duration>
@@ -51,7 +46,7 @@ final class StageController {
   ///   - preferences: Its name, when each Mac was last opened from it, and the visit the stage left.
   ///   - system: What it asks of the system as visits come and go.
   ///   - clock: What its waits, and its visits', are timed on; the real clock unless a test says otherwise.
-  ///   - clipboard: This device's clipboard.
+  ///   - pasteboard: This device's clipboard.
   ///   - uptime: The time since the device started, the clock key presses are timed on.
   ///   - rule: When a dropped link is tried again.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
@@ -63,12 +58,13 @@ final class StageController {
     preferences: MobilePreferences,
     system: StageSystem = .inert,
     clock: any Clock<Duration> = ContinuousClock(),
-    clipboard: MobileClipboard = .live(),
+    pasteboard: Pasteboard,
     uptime: @escaping () -> Duration = { .seconds(ProcessInfo.processInfo.systemUptime) },
     rule: ReconnectRule = ReconnectRule(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     onChange: @escaping () -> Void
   ) {
+    let clipboard = MobileClipboard(pasteboard)
     let pane = StagePane(clipboard: clipboard, clock: clock)
     self.pane = pane
     self.preferences = preferences
@@ -94,7 +90,7 @@ final class StageController {
         dial: dial,
         rule: rule,
         awake: .screen(quietAfter: kind.quietAfter),
-        clipboard: { .mobile(clipboard) },
+        clipboard: { clipboard.reader() },
         arriving: { .refusing },
         surface: .stage(pane),
         present: {},
@@ -149,11 +145,28 @@ final class StageController {
     return left
   }
 
-  /// What the stage says over the visit's picture now: the control note while it shows, and the line due about how
-  /// the scene last left, for the visit it showed over.
+  /// What the stage says over the visit's picture now: the control note while it shows, and the line about how the
+  /// scene last left while it plays.
   var lines: StageLines {
-    let line = shownLine.flatMap { $0.serial == visit.shown?.serial ? $0.line : nil }
-    return StageLines(noteShown: pane.noteShown, switchLine: line, plays: hintPlays)
+    pane.lines
+  }
+
+  /// Takes control or gives it back, as the menu bar's item does: once for each press of the shortcut, however often
+  /// the menu's key repeats while it is held.
+  func toggleControl() {
+    if pane.input.keys.menuToggles() {
+      visit.toggleControl()
+    }
+  }
+
+  /// Switches the Mac's apps, as ⌘Tab does there.
+  func switchApps() {
+    pane.input.keys.sendCommand(KeyCode.tab)
+  }
+
+  /// Opens the Mac's Spotlight, as ⌘Space does there.
+  func spotlight() {
+    pane.input.keys.sendCommand(KeyCode.space)
   }
 
   /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
@@ -184,12 +197,11 @@ final class StageController {
   // the line that says how to send them to the Mac, counted, as it shows at most twice ever.
   private func tellSwitch() {
     let line = pane.input.keys.switchLine(shown: preferences.switchHints)
-    guard let line, preferences.remaps, visit.menu.controlling, let serial = visit.shown?.serial else {
+    guard let line, preferences.remaps, visit.menu.controlling else {
       return
     }
     preferences.switchHints += 1
-    shownLine = (line, serial)
-    hintPlays += 1
+    pane.play(line)
   }
 
   private var visitUnderWay: Bool {

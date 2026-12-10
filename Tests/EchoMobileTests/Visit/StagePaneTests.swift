@@ -29,11 +29,8 @@ struct StagePaneTests {
   @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
   func controlNoteOncePerVisit() async {
     let clock = ManualClock()
-    let pane = StagePane(
-      clipboard: MobileClipboard(changeCount: { 0 }, isPrivate: { false }, read: { nil }, put: { _ in }),
-      clock: clock
-    )
-    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: clock)
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.watching))
     #expect(!pane.noteShown)
     pane.draw(.studio(.controlling))
@@ -45,9 +42,24 @@ struct StagePaneTests {
     pane.draw(.studio(.controlling))
     #expect(!pane.noteShown)
     pane.end()
-    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.controlling))
     #expect(pane.noteShown)
+  }
+
+  @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
+  func switchLineLetGo() async {
+    let clock = ManualClock()
+    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: clock)
+    pane.play(.appSwitcher)
+    #expect(pane.lines == StageLines(switchLine: .appSwitcher, plays: 1))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.hintLength)
+    await eventually { pane.lines.switchLine == nil }
+    #expect(pane.lines.plays == 1)
+    pane.play(.spotlight)
+    pane.end()
+    #expect(pane.lines.switchLine == nil)
   }
 
   @Test("a display of a new shape is told at the size the stage lays out at for it, not the last one's")
@@ -71,7 +83,7 @@ struct StagePaneTests {
     let (pane, told) = paneTelling()
     pane.resize(CGSize(width: 2360, height: 1640))
     pane.end()
-    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     pane.show(display: builtIn)
     #expect(told.all.isEmpty)
@@ -112,10 +124,10 @@ struct StagePaneTests {
 
   // A pane whose visit has begun, and what it tells.
   private func paneTelling() -> (StagePane, Recorder<Viewport>) {
-    let pane = StagePane()
+    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: ManualClock())
     let told = Recorder<Viewport>()
     pane.told = { told.record($0) }
-    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     return (pane, told)
   }

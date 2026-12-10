@@ -70,8 +70,8 @@ final class MobileShortcutRecorder {
       keyCode: code,
       character: character,
       modifiers: modifiers,
-      systemKeeps: [],
-      fallback: ControlShortcut.iOSKept
+      kept: ControlShortcut.iOSKept,
+      ownKeys: MobileMenuKeys.chords
     )
     switch outcome {
     case .stop:

@@ -100,9 +100,6 @@ final class StageInput {
   /// - Parameter isKey: Whether it is.
   func keyChanged(_ isKey: Bool) {
     self.isKey = isKey
-    if !isKey {
-      keys.forgetHeld()
-    }
     route()
   }
 
@@ -111,9 +108,6 @@ final class StageInput {
   /// - Parameter isActive: Whether it is.
   func activeChanged(_ isActive: Bool) {
     self.isActive = isActive
-    if !isActive {
-      keys.forgetHeld()
-    }
     route()
   }
 
@@ -230,6 +224,10 @@ final class StageInput {
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered) && visit != nil
     // Not while covered, so a field over the picture keeps the keys; the menu's item still takes the shortcut then.
     let taking = !covered && InputRoute.caught(focus, chrome, systemShortcuts: false, covered: covered) != .nothing
+    // Once no view on the stage takes the keys, their ups go elsewhere: which modifiers are held is no longer known.
+    if !taking, takesKeys {
+      keys.forgetHeld()
+    }
     if wanted != controlling {
       controlling = wanted
       if wanted, let visit {

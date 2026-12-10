@@ -47,4 +47,16 @@ struct PressRulesTests {
     #expect(PressRules.passesOn(characters: "w", modifiers: .command, controlling: false))
     #expect(PressRules.passesOn(characters: "", modifiers: .shift, controlling: false))
   }
+
+  @Test(
+    "while controlling every one of the system's actions but the paste stops at the stage; while watching none does"
+  )
+  func systemActionsStop() {
+    for action in ["copy:", "cut:", "selectAll:", "undo:", "redo:", "find:", "toggleBoldface:"] {
+      #expect(PressRules.stops(action: action, controlling: true))
+      #expect(!PressRules.stops(action: action, controlling: false))
+    }
+    #expect(!PressRules.stops(action: "paste:", controlling: true))
+    #expect(!PressRules.stops(action: "takeControl:", controlling: true))
+  }
 }

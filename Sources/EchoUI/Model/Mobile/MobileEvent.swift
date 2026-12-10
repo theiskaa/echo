@@ -24,6 +24,8 @@ public enum MobileEvent: Equatable, Sendable {
   case pairTyped
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling.
   case remaps(Bool)
+  /// Takes control or gives it back, from the menu bar.
+  case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.
   case switchApps
   /// Opens the Mac's Spotlight, as ⌘Space there, from the menu bar.

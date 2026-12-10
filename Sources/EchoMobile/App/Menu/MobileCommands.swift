@@ -26,7 +26,7 @@ struct MobileCommands: Commands {
     CommandGroup(replacing: .textFormatting) {}
     CommandGroup(after: .sidebar) {
       Button(viewer?.controlling == true ? MenuBarWords.giveBack : MenuBarWords.takeControl) {
-        menu?.send(.main(.viewer(.toggleControl)))
+        menu?.send(.toggleControl)
       }
       .keyboardShortcut(KeyboardShortcut(menu?.state.shortcut ?? .mobileStandard))
       .disabled(menu?.state.toggles != true)
@@ -57,10 +57,10 @@ struct MobileCommands: Commands {
           .labelsHidden()
           Divider()
         }
-        sendItem(mac.switchApps, key: mac.remapped ? KeyboardShortcut(.tab, modifiers: .option) : nil, mac: mac) {
+        sendItem(mac.switchApps, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil, mac: mac) {
           menu?.send(.switchApps)
         }
-        sendItem(mac.spotlight, key: mac.remapped ? KeyboardShortcut(.space, modifiers: .option) : nil, mac: mac) {
+        sendItem(mac.spotlight, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil, mac: mac) {
           menu?.send(.spotlight)
         }
         Divider()

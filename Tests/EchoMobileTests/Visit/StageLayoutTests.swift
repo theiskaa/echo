@@ -60,4 +60,17 @@ struct StageLayoutTests {
     #expect(none.pixels == .zero)
     #expect(none.size == .zero)
   }
+
+  @Test(
+    "an offset past the picture's edge at 100% is held at it, and a picture smaller than the stage keeps its margins"
+  )
+  func offsetHeldInside() {
+    let room = CGSize(width: 1180, height: 820)
+    let large = StageLayout(room: room, scale: .actual, display: CGSize(width: 3456, height: 2234), nativeScale: 2)
+    #expect(large.offset(CGPoint(x: -50, y: -50), room: room) == .zero)
+    #expect(large.offset(CGPoint(x: 5_000, y: 5_000), room: room) == CGPoint(x: 548, y: 297))
+    #expect(large.offset(CGPoint(x: 100, y: 100), room: room) == CGPoint(x: 100, y: 100))
+    let small = StageLayout(room: room, scale: .actual, display: CGSize(width: 1920, height: 1200), nativeScale: 2)
+    #expect(small.offset(CGPoint(x: 300, y: 300), room: room) == CGPoint(x: -110, y: -110))
+  }
 }

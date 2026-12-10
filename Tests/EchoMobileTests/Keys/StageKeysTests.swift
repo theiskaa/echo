@@ -17,6 +17,7 @@ struct StageKeysTests {
   private let v = 0x19
   private let tab = 0x2B
   private let grave = 0x35
+  private let leftControl = 0xE0
   private let leftShift = 0xE1
   private let leftOption = 0xE2
   private let leftCommand = 0xE3
@@ -103,6 +104,46 @@ struct StageKeysTests {
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
   }
 
+  @Test("a key let go after the shortcut's modifiers went down comes up on the Mac and stops repeating")
+  func lookalikeUpGoes() async throws {
+    let clock = ManualClock()
+    let (keys, toggles, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(press(grave, 0, "`"))
+    _ = keys.began(press(leftControl, control))
+    _ = keys.began(press(leftCommand, control | command))
+    #expect(!keys.ended(press(grave, control | command, "`")))
+    #expect(toggles.all.isEmpty)
+    #expect(try sent.all.last == key(KeyCode.grave, down: false, [.control, .command]))
+    await eventually { clock.sleeping == 0 }
+    let before = sent.all.count
+    clock.advance(by: KeyRepeat.delay)
+    #expect(sent.all.count == before)
+  }
+
+  @Test("⌥ held as control begins comes up on the Mac after ⌥Tab as keys")
+  func heldOptionThroughRemapByKeys() throws {
+    let (keys, _, sent) = stage()
+    _ = keys.began(press(leftOption, option))
+    keys.start(input(sent))
+    _ = keys.began(press(tab, option, "\t"))
+    _ = keys.ended(press(tab, option, "\t"))
+    _ = keys.ended(press(leftOption))
+    #expect(try sent.all.last == key(ModifierKeys.leftCommand, down: false))
+    #expect(try sent.all.contains(key(ModifierKeys.leftOption, down: false)))
+  }
+
+  @Test("⌥ held as control begins comes up on the Mac after Switch Apps chosen by ⌥Tab")
+  func heldOptionThroughRemapByMenu() throws {
+    let (keys, _, sent) = stage()
+    _ = keys.began(press(leftOption, option))
+    keys.start(input(sent))
+    keys.sendCommand(KeyCode.tab)
+    _ = keys.ended(press(leftOption))
+    #expect(try sent.all.last == key(ModifierKeys.leftCommand, down: false))
+    #expect(try sent.all.contains(key(ModifierKeys.leftOption, down: false)))
+  }
+
   @Test("control stopping sends nothing more and stops the repeat")
   func stopSendsNothing() async throws {
     let clock = ManualClock()
@@ -174,8 +215,8 @@ struct StageKeysTests {
   }
 
   private func input(_ sent: Recorder<InputMessage>) -> ViewerInput {
-    let clipboard = MobileClipboard(changeCount: { 0 }, isPrivate: { false }, read: { nil }, put: { _ in })
-    return ViewerInput(clipboard: .mobile(clipboard), send: { sent.record($0) })
+    let clipboard = MobileClipboard(.empty)
+    return ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) })
   }
 
   private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "", at time: Duration = .zero) -> StagePress

@@ -58,6 +58,7 @@ final class MobileController {
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
   ///   - system: What the stage asks of the system as visits come and go.
+  ///   - pasteboard: This device's clipboard.
   ///   - clock: What the stage's waits are timed on; the real clock unless a test says otherwise.
   ///   - dial: How each visit's link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   init(
@@ -66,6 +67,7 @@ final class MobileController {
     search: MacSearch,
     preferences: MobilePreferences,
     system: StageSystem = .inert,
+    pasteboard: Pasteboard,
     clock: any Clock<Duration> = ContinuousClock(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly
   ) {
@@ -86,6 +88,7 @@ final class MobileController {
       preferences: preferences,
       system: system,
       clock: clock,
+      pasteboard: pasteboard,
       dial: dial
     ) { [store = thisIPad.store] in
       let owner = owner
@@ -215,10 +218,12 @@ final class MobileController {
       break
     case .remaps(let on):
       preferences.remaps = on
+    case .toggleControl:
+      stage?.toggleControl()
     case .switchApps:
-      stage?.pane.input.keys.sendCommand(KeyCode.tab)
+      stage?.switchApps()
     case .spotlight:
-      stage?.pane.input.keys.sendCommand(KeyCode.space)
+      stage?.spotlight()
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):

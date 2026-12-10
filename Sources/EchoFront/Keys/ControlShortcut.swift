@@ -72,21 +72,21 @@ package struct ControlShortcut: Equatable, Sendable {
   /// Why the shortcut can't take control, or nil when it can.
   ///
   /// - Parameters:
-  ///   - systemKeeps: The shortcuts the system has on now, as far as they can be read; empty when they can't, as then
-  ///     the ones it ships with stand in.
-  ///   - fallback: The shortcuts the system keeps as it ships, as ``macOSFallback`` lists macOS's.
+  ///   - kept: The shortcuts the system keeps for itself: those it has on now, as far as they can be read, with those
+  ///     it ships with.
+  ///   - ownKeys: The keys of Echo's own menus, which the shortcut can't be either.
   /// - Returns: The refusal.
-  package func refusal(systemKeeps: Set<KeyChord>, fallback: Set<KeyChord>) -> Refusal? {
+  package func refusal(kept: Set<KeyChord>, ownKeys: Set<MenuChord> = MenuKeys.chords) -> Refusal? {
     if modifiers.isDisjoint(with: [.command, .control, .option]) {
       return .needsModifier
     }
-    if systemKeeps.contains(keyChord) || fallback.contains(keyChord) {
+    if kept.contains(keyChord) {
       return .systemKeeps
     }
     guard character.count == 1, let key = character.first else {
       return nil
     }
-    return MenuKeys.chords.contains(MenuChord(key, modifiers)) ? .echoUses : nil
+    return ownKeys.contains(MenuChord(key, modifiers)) ? .echoUses : nil
   }
 
   /// Whether a key going down or up is this shortcut, whatever Caps Lock is, and Fn on a key that carries it.

@@ -38,6 +38,22 @@ nonisolated struct StageLayout: Equatable {
     )
   }
 
+  /// The scroll view's offset nearest to `wanted` that keeps the picture in the stage: at 100% no farther than its
+  /// edges, with the margins either side while it is smaller than the stage.
+  ///
+  /// - Parameters:
+  ///   - wanted: The offset asked for.
+  ///   - room: The stage's size, in points.
+  /// - Returns: The offset.
+  func offset(_ wanted: CGPoint, room: CGSize) -> CGPoint {
+    let low = CGPoint(x: -margin.width, y: -margin.height)
+    let high = CGPoint(
+      x: max(low.x, size.width - room.width + margin.width),
+      y: max(low.y, size.height - room.height + margin.height)
+    )
+    return CGPoint(x: min(max(wanted.x, low.x), high.x), y: min(max(wanted.y, low.y), high.y))
+  }
+
   private static func wholePixels(_ points: CGFloat, nativeScale: CGFloat) -> CGFloat {
     let pixels = points * nativeScale
     return pixels.rounded(.down) / nativeScale

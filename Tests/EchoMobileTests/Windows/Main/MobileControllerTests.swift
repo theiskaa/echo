@@ -35,6 +35,7 @@ struct MobileControllerTests {
       kind: .iPad,
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: preferences,
+      pasteboard: .empty,
       dial: dial
     )
   }

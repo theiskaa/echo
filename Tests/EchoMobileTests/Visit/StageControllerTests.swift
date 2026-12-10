@@ -251,6 +251,7 @@ struct StageControllerTests {
       preferences: preferences,
       system: system.system,
       clock: clock,
+      pasteboard: .empty,
       dial: dial
     ) {}
     return (stage, preferences)
