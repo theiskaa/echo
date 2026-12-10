@@ -40,7 +40,7 @@ final class PicturePane: NSView {
   private var scale = ViewerScale.fit
   // What was drawn last, so an update that changes nothing draws nothing.
   private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat)?
-  private var noteSeen = false
+  private var noteRule = ControlNoteRule()
   private var noteShown = false
   private var noteTimer: Task<Void, Never>?
 
@@ -133,7 +133,7 @@ final class PicturePane: NSView {
     scale = .fit
     picture.isScrolling = false
     drawn = nil
-    noteSeen = false
+    noteRule.newVisit()
     noteShown = false
     card.show(nil, primary: {}, cancel: {})
     self.input.begin(input)
@@ -148,6 +148,7 @@ final class PicturePane: NSView {
   func end() {
     input.end()
     chrome = nil
+    noteRule.pictureGone()
     display = nil
     noteTimer?.cancel()
     isHidden = true
@@ -250,16 +251,12 @@ final class PicturePane: NSView {
   ///
   /// - Parameter chrome: What to draw.
   func apply(_ chrome: ViewerChromeState) {
-    let wasControlling = self.chrome.map { $0.mode == .controlling && $0.hasPicture } ?? false
     self.chrome = chrome
-    let nowControlling = chrome.mode == .controlling && chrome.hasPicture
-    // Once a visit in a window, where the ring then says it; each time while the picture has the screen, where the
-    // note is the only words left.
-    if nowControlling, !wasControlling, !noteSeen || takesScreen {
+    if noteRule.drawn(chrome, hasScreen: takesScreen) {
       showControlNote()
     }
     input.route(chrome, covered: covered)
-    let note = noteShown && nowControlling
+    let note = noteShown && ControlNoteRule.shows(chrome)
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner {
       return
     }
@@ -422,8 +419,6 @@ final class PicturePane: NSView {
   private func showControlNote() {
     noteTimer?.cancel()
     noteShown = true
-    // Once a visit: after that, the ring alone says control is on.
-    noteSeen = true
     // Unstructured: the note holds a moment, then fades; a new note or the visit ending cancels it.
     noteTimer = Task { [weak self] in
       guard (try? await Task.sleep(for: Motion.noteHold)) != nil, let self, let chrome = self.chrome else {

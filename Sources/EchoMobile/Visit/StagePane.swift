@@ -39,8 +39,8 @@ final class StagePane {
   @ObservationIgnored private var viewport = StageViewport()
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
   @ObservationIgnored private var reshaping = false
-  // Whether the control note has shown in this visit, and the wait before it fades.
-  @ObservationIgnored private var noteSeen = false
+  // When the control note shows, and the wait before it fades.
+  @ObservationIgnored private var noteRule = ControlNoteRule()
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
@@ -112,7 +112,7 @@ final class StagePane {
     chrome = nil
     input.end()
     hideNote()
-    noteSeen = false
+    noteRule.newVisit()
     lineTimer?.cancel()
     switchLine = nil
     _ = endReshaping()
@@ -154,15 +154,13 @@ final class StagePane {
   ///
   /// - Parameter chrome: Its chrome.
   func draw(_ chrome: ViewerChromeState) {
-    let wasControlling = self.chrome.map(Self.controls) ?? false
-    let controls = Self.controls(chrome)
     if chrome != self.chrome {
       self.chrome = chrome
     }
     input.draw(chrome)
-    if controls, !wasControlling, !noteSeen {
+    if noteRule.drawn(chrome, hasScreen: false) {
       showNote()
-    } else if !controls {
+    } else if !ControlNoteRule.shows(chrome) {
       hideNote()
     }
   }
@@ -226,7 +224,6 @@ final class StagePane {
   }
 
   private func showNote() {
-    noteSeen = true
     noteShown = true
     noteTimer?.cancel()
     // Unstructured: the note holds a moment, then fades; control stopping or the visit ending cancels it.
@@ -246,10 +243,6 @@ final class StagePane {
     }
   }
 
-  // Whether a visit drawn so has control under way on its picture.
-  private static func controls(_ chrome: ViewerChromeState) -> Bool {
-    chrome.mode == .controlling && chrome.hasPicture
-  }
 
   // The stage is laid out at the new shape, or the visit it was for ended.
   private func endReshaping() -> Viewport? {
