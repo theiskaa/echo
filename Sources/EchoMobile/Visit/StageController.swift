@@ -34,9 +34,6 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
-  // The keys of the row that send nothing to the Mac themselves; More's keys that ask it for an action send none
-  // either.
-  private static let sendsNothing: Set<KeyRowKey> = [.more, .paste, .mode, .keyboard]
   // Waits out the scene's minute inactive; cancelled as the scene comes back or leaves.
   @ObservationIgnored private var inactive: Task<Void, Never>?
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
@@ -237,21 +234,15 @@ final class StageController {
       }
     case .activate(.paste):
       pasteFromRow()
-    case .cancel(.paste):
-      input.row(event, at: elapsed())
     case .openSystemSettings:
       pane.hidePasteTip()
     case .press(let key), .activate(let key):
       if let action = RowKeys.action(key) {
         input.systemAction(action)
-      } else if !Self.sendsNothing.contains(key) {
+      } else {
         input.row(event, at: elapsed())
       }
-    case .lift(let key), .cancel(let key):
-      if RowKeys.action(key) == nil, !Self.sendsNothing.contains(key) {
-        input.row(event, at: elapsed())
-      }
-    case .slide:
+    case .lift, .cancel, .slide:
       input.row(event, at: elapsed())
     }
   }
