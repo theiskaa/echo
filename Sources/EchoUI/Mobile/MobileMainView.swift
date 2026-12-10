@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
-/// picture comes and doesn't change as the bar shows. While a visit is in sight with the whole window, the home
-/// indicator is asked to dim and, in a window that fills its screen, the status bar hides and the system's gestures
-/// from the top edge wait for a second swipe. Settings' shortcut card takes the next key typed through the recorder
-/// given.
+/// picture comes and doesn't change as the bar shows. While a visit is in sight in a window that fills its screen, the
+/// visit has the screen: the home indicator is asked to dim, the status bar hides and the system's gestures from the
+/// top edge wait for a second swipe; in a window none of that is asked, as the system's overlays there include the
+/// window's own buttons. Settings' shortcut card takes the next key typed through the recorder given.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -123,12 +123,13 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           windowInsets = insets
         }
     }
-    // Asked of the system from outside the split view: asked from the page inside it, the status bar stays.
-    .persistentSystemOverlays(state.visitInSight(oneColumn: oneColumn) ? .hidden : .automatic)
+    // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
+    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay.
+    .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(state.visitInSight(oneColumn: oneColumn) && fillsScreen)
+      .statusBarHidden(visitHasScreen)
       // A swipe from the top edge reaches the picture first, as the Mac's menu bar is there.
-      .defersSystemGestures(on: state.visitInSight(oneColumn: oneColumn) && fillsScreen ? .top : [])
+      .defersSystemGestures(on: visitHasScreen ? .top : [])
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
@@ -214,6 +215,12 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
 
   private var showsPicture: Bool {
     state.stage == .picture
+  }
+
+  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator
+  // give way to it then, and only then.
+  private var visitHasScreen: Bool {
+    state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }
 
   // The split view's own measure: one column wide, it shows the list or the page.
