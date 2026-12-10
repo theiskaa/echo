@@ -1,9 +1,10 @@
 import SwiftUI
 
 extension View {
-  /// Presents the editor of a Mac's name and icon from this view while it is being changed here, in a popover; on a
-  /// phone, where a popover becomes a sheet, in a sheet half the screen's height. A click or a swipe away keeps what it
-  /// shows; after Save or Cancel the popover's own closing keeps nothing more, as editing has ended.
+  /// Presents the editor of a Mac's name and icon from this view while it is being changed here, in a popover; in a
+  /// narrow room, as a phone's, where a popover becomes a sheet, in a sheet half the screen's height, which the person
+  /// can pull to the whole of it. A click or a swipe away keeps what it shows; after Save or Cancel the popover's own
+  /// closing keeps nothing more, as editing has ended.
   ///
   /// - Parameters:
   ///   - editor: The editor, if a Mac is being changed.
@@ -26,7 +27,7 @@ extension View {
       if let editor {
         MacEditor(editor: editor, send: send)
           #if os(iOS)
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
           #endif
       }
     }

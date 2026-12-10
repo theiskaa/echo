@@ -10,11 +10,15 @@ enum EditorLayout {
   static let figure = ViewerLayout.messageDevice
   /// Between the name's field and the note under it.
   static let noteGap = Spacing.xs
+  /// How the note's lines stand where it runs on to more than one, as it does where text grows: centred under the
+  /// name. On the Mac it is one line.
+  static let noteAlignment = Platform.pick(mac: TextAlignment.leading, mobile: .center)
   /// An icon's tile, and the symbol in it.
   static let choice: CGFloat = Platform.pick(mac: 36, mobile: 44)
   static let choiceIcon: CGFloat = Platform.pick(mac: 17, mobile: 22)
   static let choiceGap = Spacing.xs
-  /// Every icon and the gaps between them in one row, with the popover's padding on both sides.
+  /// Every icon and the gaps between them in one row, with the popover's padding on both sides: its width on the Mac,
+  /// and the most it takes where text grows.
   static let width = choice * icons + choiceGap * (icons - 1) + padding * 2
   private static let icons = CGFloat(MacIcon.macs.count)
   /// How far a name changed in place has its field beyond its words, across and up and down: drawn out from the words,

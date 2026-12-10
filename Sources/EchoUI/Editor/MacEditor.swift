@@ -2,14 +2,37 @@ import SwiftUI
 
 /// The editor of a Mac's name and icon, in a popover: the Mac drawn large as it will show, its name with who sees it,
 /// the icons to choose from, and Reset, Cancel and Save, one under another where text grows past their room. The
-/// name's field takes the keys as it opens; Return saves, Esc cancels.
+/// name's field takes the keys as it opens; Return saves, Esc cancels. Where text grows, as on iOS, it is as wide as
+/// its icons at most and scrolls where it is taller than its room, as in a sheet with the keyboard up; one that fits
+/// stands in the room's middle.
 struct MacEditor: View {
   let editor: MacEditorState
   let send: (MacEditorEvent) -> Void
   @FocusState private var nameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // The height of the room it scrolls in, where it scrolls.
+  @State private var room: CGFloat = 0
 
   var body: some View {
+    if ControlLayout.growsWithText {
+      ScrollView {
+        form
+          .frame(maxWidth: EditorLayout.width)
+          .frame(maxWidth: .infinity, minHeight: room)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.size.height
+      } action: { height in
+        room = height
+      }
+    } else {
+      form
+        .frame(width: EditorLayout.width)
+    }
+  }
+
+  private var form: some View {
     VStack(spacing: EditorLayout.gap) {
       Image(systemName: editor.icon.symbol)
         .resizable()
@@ -29,7 +52,7 @@ struct MacEditor: View {
         .textFieldStyle(.plain)
         .font(Typography.name)
         .padding(.horizontal, Spacing.s)
-        .frame(height: ControlLayout.largeButton)
+        .controlHeight(ControlLayout.largeButton)
         .background(FieldGround())
         .multilineTextAlignment(.center)
         .focused($nameFocused)
@@ -48,6 +71,8 @@ struct MacEditor: View {
         Text(editor.note)
           .font(Typography.caption)
           .foregroundStyle(.secondary)
+          .multilineTextAlignment(EditorLayout.noteAlignment)
+          .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
       }
       HStack(spacing: EditorLayout.choiceGap) {
         ForEach(editor.choices) { choice in
@@ -62,7 +87,6 @@ struct MacEditor: View {
         .padding(.top, EditorLayout.buttonsGap)
     }
     .padding(EditorLayout.padding)
-    .frame(width: EditorLayout.width)
     .animation(Motion.strong(Motion.crossFade), value: editor.icon)
     .onAppear { nameFocused = true }
   }
