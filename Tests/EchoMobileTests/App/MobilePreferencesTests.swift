@@ -39,6 +39,15 @@ struct MobilePreferencesTests {
     #expect(again.switchHints == 2)
   }
 
+  @Test("Save Energy is on until the person turns it off, and is kept")
+  func keepsSaveEnergy() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults)
+    #expect(first.saveEnergy)
+    first.saveEnergy = false
+    #expect(!MobilePreferences(suite.defaults).saveEnergy)
+  }
+
   @Test("haptics and ⌘. as Esc are on and keys repeat at macOS's pace until the person changes them, all kept")
   func keepsKeyboard() throws {
     let suite = try TestDefaults()

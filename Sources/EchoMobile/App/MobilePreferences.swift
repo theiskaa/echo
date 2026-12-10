@@ -9,8 +9,8 @@ import Observation
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
 /// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
 /// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
-/// with no pick, whether the tip about the Mac trackpad's gestures has shown, and the names and icons chosen for the
-/// Macs.
+/// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
+/// Mode and Low Data Mode, and the names and icons chosen for the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -30,6 +30,7 @@ final class MobilePreferences {
     static let pointing = "pointing"
     static let pointingDefault = "pointingDefault"
     static let gestureTip = "gestureTip"
+    static let saveEnergy = "saveEnergy"
     static let macLooks = "macLooks"
   }
 
@@ -121,6 +122,12 @@ final class MobilePreferences {
     didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
   }
 
+  /// Whether Echo saves energy while Low Power Mode or Low Data Mode is on, as Settings' Save Energy says: on unless
+  /// the person turned it off.
+  var saveEnergy: Bool {
+    didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) }
+  }
+
   /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this iPad's own is
   /// its name (``looks``).
   var macLooks: MacLooks {
@@ -138,7 +145,9 @@ final class MobilePreferences {
   /// - Parameter defaults: Where they are kept.
   init(_ defaults: UserDefaults) {
     self.defaults = defaults
-    defaults.register(defaults: [Key.remaps: true, Key.haptics: true, Key.periodEscapes: true])
+    defaults.register(
+      defaults: [Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true]
+    )
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
@@ -175,6 +184,7 @@ final class MobilePreferences {
     pointingDefault = defaults.string(forKey: Key.pointingDefault)
       .flatMap(TouchMode.init(rawValue:))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
+    saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
     macLooks =
       defaults.data(forKey: Key.macLooks)

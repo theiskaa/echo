@@ -14,7 +14,10 @@ import SwiftUI
 /// screen stays lit as the visit says. Coming back active while controlling after ⌘Tab or ⌘Space went to this device,
 /// a line says how to send them to the Mac (``SwitchHint``), at most twice ever. How fingers point on each Mac is the
 /// person's pick, kept for that Mac, and the first time ever they control a Mac by touch, a tip says the Mac trackpad's
-/// gestures.
+/// gestures. While a visit is under way and not paused, it follows what the device says of its heat, power and network,
+/// and gives every visit what ``SavingRule`` makes of it and of the person's Save Energy: the most new pictures a
+/// second, and how long a still picture keeps the screen lit. Nothing watches the device through a pause, the
+/// background or with no visit.
 @Observable
 final class StageController {
   /// Every visit in turn.
@@ -42,14 +45,27 @@ final class StageController {
   @ObservationIgnored private var wasUnderWay = false
   // A paused visit's link closing in the background, and the time the system gave for it.
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
+  @ObservationIgnored private let kind: DeviceKind
+  @ObservationIgnored private let signals: DeviceSignals
+  // What the stage saves, as every visit's facts read it.
+  @ObservationIgnored private let saving: StageSaving
+  // What the device last said, the heat step held, which outlasts a pause, and what the rule last made of them.
+  @ObservationIgnored private var said = SavingFacts()
+  @ObservationIgnored private var heat: HeatSteps
+  @ObservationIgnored private var saved: Saving
+  // Follows the device's signals while a visit is under way and not paused.
+  @ObservationIgnored private var following: Task<Void, Never>?
+  // Waits for the heat's next step down; cancelled as the device says something new or the signals stop.
+  @ObservationIgnored private var cooling: Task<Void, Never>?
 
   /// Creates the controller; nothing is opened until the visit connects.
   ///
   /// - Parameters:
   ///   - device: This device's key and paired Macs.
-  ///   - kind: What this device is called and how long its screen stays lit for a still picture.
-  ///   - preferences: Its name, when each Mac was last opened from it, and the visit the stage left.
-  ///   - seams: The system, the clipboard, the clock, the device's uptime and how each link is reached.
+  ///   - kind: What this device is called, how long its screen stays lit for a still picture, and how it acts on its
+  ///     heat.
+  ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
+  ///   - seams: The system, the clipboard, the clock, the device's uptime, its signals and how each link is reached.
   ///   - rule: When a dropped link is tried again.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
@@ -70,6 +86,16 @@ final class StageController {
     self.clock = clock
     uptime = seams.uptime
     elapsed = clock.elapsed()
+    self.kind = kind
+    signals = seams.signals
+    heat = HeatSteps(ahead: kind.heatAhead)
+    var facts = SavingFacts()
+    facts.saveEnergy = preferences.saveEnergy
+    let nothing = SavingRule.saving(facts, heat: .cool, kind: kind)
+    saved = nothing
+    // Made before the visit, whose facts read it.
+    let saving = StageSaving(nothing.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter))
+    self.saving = saving
     let visit = Visit(
       front: VisitFront(
         identity: device.identity,
@@ -80,7 +106,8 @@ final class StageController {
             here: kind.here,
             looks: preferences.looks,
             showsStats: false,
-            shortcut: preferences.controlShortcut
+            shortcut: preferences.controlShortcut,
+            saving: saving.shown
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
@@ -133,6 +160,12 @@ final class StageController {
       pane?.showGestureTip {
         preferences.gestureTipShown = true
       }
+    }
+    // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
+    follow { [preferences] in
+      preferences.saveEnergy
+    } apply: { [weak self] _ in
+      self?.save()
     }
   }
 
@@ -326,9 +359,13 @@ final class StageController {
         pane.away(false)
       case .pause:
         pause()
+        stopSignals()
       case .resume:
         preferences.left = nil
         visit.resume()
+        if visitUnderWay {
+          followSignals()
+        }
       case .end:
         preferences.left = nil
         visit.disconnect()
@@ -384,8 +421,79 @@ final class StageController {
     let underWay = visitUnderWay
     if wasUnderWay, !underWay {
       preferences.left = nil
+      stopSignals()
+    } else if underWay, !wasUnderWay {
+      followSignals()
     }
     wasUnderWay = underWay
+  }
+
+  // The device's signals are followed from here, the reading as it is now coming at once.
+  private func followSignals() {
+    guard following == nil else {
+      return
+    }
+    let readings = signals.follow()
+    // Unstructured: follows the device while a visit is under way and not paused; cancelled as it pauses or ends,
+    // which ends the stream and so stops what watches the device.
+    following = Task { [weak self] in
+      for await reading in readings {
+        self?.read(reading)
+      }
+    }
+  }
+
+  // Nothing watches the device from here, and no step down is waited for; the heat step held stays.
+  private func stopSignals() {
+    following?.cancel()
+    following = nil
+    cooling?.cancel()
+    cooling = nil
+  }
+
+  private func read(_ reading: SavingFacts) {
+    said = reading
+    heat.read(reading.heat, at: elapsed())
+    save()
+  }
+
+  // What the rules make of the device and of Save Energy now: given to every visit as it changes, shown and logged.
+  // Then the heat's next step down is waited for, while the device is followed.
+  private func save() {
+    var facts = said
+    facts.saveEnergy = preferences.saveEnergy
+    let next = SavingRule.saving(facts, heat: heat.held, kind: kind)
+    if next != saved {
+      Log.saving.notice("Saving: \(next.logLine, privacy: .public)")
+      if next.cap != saved.cap {
+        visit.cap(next.cap)
+      }
+      if next.quietAfter != saved.quietAfter {
+        visit.sleepScreen(after: next.quietAfter)
+      }
+      saved = next
+      saving.shown = next.shown(saveEnergy: facts.saveEnergy, usualQuiet: kind.quietAfter)
+    }
+    waitToCool()
+  }
+
+  private func waitToCool() {
+    cooling?.cancel()
+    cooling = nil
+    guard following != nil, let due = heat.nextStepDown else {
+      return
+    }
+    let wait = due - elapsed()
+    // Unstructured: waits for the heat's next step down; cancelled as the device says something new or the signals
+    // stop.
+    cooling = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
+        return
+      }
+      cooling = nil
+      heat.settle(at: elapsed())
+      save()
+    }
   }
 
   // The scale kept for the visit shown, once its picture first draws; a visit that is not the one kept for lets it go.

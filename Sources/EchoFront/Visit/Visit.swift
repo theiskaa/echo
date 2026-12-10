@@ -63,11 +63,11 @@ package final class Visit {
 
   // What the front end gives every visit: this device, the person's choices, and where the picture shows.
   @ObservationIgnored private let front: VisitFront
-  // What this device asks of every session of every visit, whichever Mac it is at, so a Mac switched to or dialled
-  // again is asked the same from its first session: the most new pictures a second, and how long a still picture
-  // keeps the screen lit. Nil until a front end asks, as the Mac's never does.
-  @ObservationIgnored private var frameCap: FrameCap?
-  @ObservationIgnored private var screenQuiet: Duration?
+  /// What this device asks of every session of every visit, whichever Mac it is at, so a Mac switched to or dialled
+  /// again is asked the same from its first session: the most new pictures a second, and how long a still picture
+  /// keeps the screen lit. Nil until a front end asks, as the Mac's never does.
+  @ObservationIgnored package private(set) var frameCap: FrameCap?
+  @ObservationIgnored package private(set) var screenQuiet: Duration?
   // Every wait the visit makes is on it.
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var visit: Opened?

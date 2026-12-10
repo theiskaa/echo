@@ -11,6 +11,8 @@ package struct VisitFacts {
   package var showsStats: Bool
   /// The shortcut that takes control and gives it back.
   package var shortcut: ControlShortcut
+  /// What the device saves while it shows a Mac, where it saves; nil on a Mac, which shows nothing of it.
+  package var saving: SavingShown?
 
   /// Creates the facts.
   ///
@@ -20,11 +22,20 @@ package struct VisitFacts {
   ///   - looks: The names and icons chosen.
   ///   - showsStats: Whether a visit opens with the stats showing.
   ///   - shortcut: The control shortcut.
-  package init(name: String, here: Here, looks: MacLooks, showsStats: Bool, shortcut: ControlShortcut) {
+  ///   - saving: What the device saves, where it saves; none unless given.
+  package init(
+    name: String,
+    here: Here,
+    looks: MacLooks,
+    showsStats: Bool,
+    shortcut: ControlShortcut,
+    saving: SavingShown? = nil
+  ) {
     self.name = name
     self.here = here
     self.looks = looks
     self.showsStats = showsStats
     self.shortcut = shortcut
+    self.saving = saving
   }
 }

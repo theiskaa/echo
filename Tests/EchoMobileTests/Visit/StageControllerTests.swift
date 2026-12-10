@@ -291,20 +291,134 @@ struct StageControllerTests {
     #expect(preferences.left == nil)
   }
 
+  @Test("a hot iPad caps the visit at 15, and lifts it a step a minute as it cools")
+  func capsAndCools() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let script = SignalScript()
+    let caps = Recorder<FrameCap>()
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
+      link
+    }
+    #expect(script.follows == 0)
+    try await open(stage, at: host, caps: caps)
+    await eventually { script.isFollowed }
+    script.say { $0.heat = .hot }
+    await eventually { caps.all == [.fifteen] }
+    let sleeping = clock.sleeping
+    script.say { $0.heat = .cool }
+    await eventually { clock.sleeping > sleeping }
+    clock.advance(by: HeatSteps.stepDown - .seconds(1))
+    await settle()
+    #expect(caps.all == [.fifteen])
+    clock.advance(by: .seconds(1))
+    await eventually { caps.all == [.fifteen, .thirty] }
+    await settle()
+    clock.advance(by: HeatSteps.stepDown)
+    await eventually { caps.all == [.fifteen, .thirty, .sixty] }
+  }
+
+  @Test("Low Power Mode lets the screen sleep after the device's Low Power Mode quiet time")
+  func lowPowerQuietTime() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let script = SignalScript()
+    let kind = DeviceKind(
+      here: .iPad,
+      defaultName: "iPad",
+      quietAfter: .seconds(300),
+      lowPowerQuietAfter: .seconds(30),
+      heatAhead: 0
+    )
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals, kind: kind) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in link
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    #expect(stage.visit.screenQuiet == nil)
+    script.say { $0.lowPowerMode = true }
+    await eventually { stage.visit.screenQuiet == .seconds(30) }
+    script.say { $0.lowPowerMode = false }
+    await eventually { stage.visit.screenQuiet == .seconds(300) }
+  }
+
+  @Test("the device's signals stop as the visit pauses and start again as it resumes")
+  func signalsFollowTheVisit() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let script = SignalScript()
+    let dials = Recorder<Int>()
+    let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
+      dials.record(1)
+      return dials.all.count == 1 ? first : second
+    }
+    stage.enter(.active)
+    await settle()
+    #expect(script.follows == 0)
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    stage.enter(.background)
+    await eventually { !script.isFollowed }
+    #expect(script.follows == 1)
+    stage.enter(.active)
+    try await letIn(hostAgain)
+    await eventually { script.isFollowed }
+    #expect(script.follows == 2)
+    stage.visit.disconnect()
+    await eventually { !script.isFollowed }
+    #expect(script.follows == 2)
+  }
+
+  @Test("turning Save Energy off lifts the cap at once")
+  func saveEnergyOff() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let script = SignalScript()
+    let caps = Recorder<FrameCap>()
+    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in link
+    }
+    try await open(stage, at: host, caps: caps)
+    await eventually { script.isFollowed }
+    script.say { $0.lowPowerMode = true }
+    await eventually { caps.all == [.thirty] }
+    preferences.saveEnergy = false
+    await eventually { caps.all == [.thirty, .sixty] }
+    preferences.saveEnergy = true
+    await eventually { caps.all == [.thirty, .sixty, .thirty] }
+  }
+
   // Opens Studio on the stage, its scene active, and waits until Studio lets it in.
   private func open(
     _ stage: StageController,
     at host: Link,
+    caps: Recorder<FrameCap>? = nil,
     closed: @escaping @Sendable () -> Void = {}
   ) async throws {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
-    try await letIn(host, closed: closed)
+    try await letIn(host, caps: caps, closed: closed)
     await eventually { stage.visit.shown?.letIn == true }
   }
 
-  // Lets the viewer in on `host`, then answers its probes until the link closes.
-  private func letIn(_ host: Link, closed: @escaping @Sendable () -> Void = {}) async throws {
+  // Lets the viewer in on `host`, then answers its probes, keeping each frame cap it is told, until the link closes.
+  private func letIn(
+    _ host: Link,
+    caps: Recorder<FrameCap>? = nil,
+    closed: @escaping @Sendable () -> Void = {}
+  ) async throws {
     guard case .hello = try await host.control.receive() else {
       Issue.record("no hello came")
       return
@@ -313,9 +427,14 @@ struct StageControllerTests {
     // Unstructured: answers until the link closes, as the test ends or drops it.
     Task {
       while let message = try? await host.control.receive() {
-        if case .clockProbe(let probe) = message {
+        switch message {
+        case .clockProbe(let probe):
           let now = HostTime.now()
           try? await host.control.send(.clockReply(ClockReply(answering: probe, received: now, replied: now)))
+        case .frameCap(let cap):
+          caps?.record(cap)
+        default:
+          break
         }
       }
       closed()
@@ -344,6 +463,8 @@ struct StageControllerTests {
   private func makeStage(
     paired: [PairedMac] = [],
     system: SystemLog = SystemLog(),
+    signals: DeviceSignals = .cool,
+    kind: DeviceKind = .iPad,
     dial: @escaping ViewerSession.Dial
   ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
@@ -354,9 +475,9 @@ struct StageControllerTests {
     let preferences = MobilePreferences(suite.defaults)
     let stage = StageController(
       device: ThisIPad(identity: identity, store: store),
-      kind: .iPad,
+      kind: kind,
       preferences: preferences,
-      seams: .test(system: system.system, clock: clock, dial: dial)
+      seams: .test(system: system.system, clock: clock, dial: dial, signals: signals)
     ) {}
     return (stage, preferences)
   }

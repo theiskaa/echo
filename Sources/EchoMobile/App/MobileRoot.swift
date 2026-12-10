@@ -134,12 +134,19 @@ struct MobileRoot: View {
   private static func controller(kind: DeviceKind) -> MobileController? {
     #if os(iOS)
       let preferences = MobilePreferences(.standard)
+      var seams = MobileSeams.live
+      #if DEBUG
+        // A launch that pins a saving step holds it whatever the device says (``SavingPin``).
+        if let pin = SavingPin.current {
+          seams.signals = pin.signals
+        }
+      #endif
       return MobileController(
         device: Result { () throws(LinkError) in try ThisIPad.keychain(name: preferences.shownName) },
         kind: kind,
         search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
         preferences: preferences,
-        seams: .live
+        seams: seams
       )
     #else
       nil
