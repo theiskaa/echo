@@ -8,6 +8,5 @@ extension Palette {
   static let sectionNeutral = Color.gray
   static let sectionMacs = Color.blue
   static let sectionTouch = Color.indigo
-  static let sectionSharing = Color.green
   static let sectionPicture = Color.cyan
 }

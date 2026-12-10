@@ -171,12 +171,4 @@ enum FormLook {
     case .card, .page: .quiet
     }
   }
-
-  /// Forget, in a list of Macs: quiet on a window and a card, and on a page red words alone, as what can't be undone.
-  var forget: CapsuleButtonStyle.Kind {
-    switch self {
-    case .window, .card: .quiet
-    case .page: .destructive
-    }
-  }
 }

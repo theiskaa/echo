@@ -13,9 +13,7 @@ struct BesideOrUnderLayoutTests {
 
   @Test("a control wider than the row, under the words, has the row's width and never widens it")
   func widthUnder() {
-    #expect(BesideOrUnderLayout.widthUnder(control: 400, indent: 0, in: 300) == 300)
-    #expect(BesideOrUnderLayout.widthUnder(control: 400, indent: 16, in: 300) == 284)
-    #expect(BesideOrUnderLayout.widthUnder(control: 400, indent: -16, in: 300) == 316)
-    #expect(BesideOrUnderLayout.widthUnder(control: 120, indent: 16, in: 300) == 120)
+    #expect(BesideOrUnderLayout.widthUnder(control: 400, in: 300) == 300)
+    #expect(BesideOrUnderLayout.widthUnder(control: 120, in: 300) == 120)
   }
 }

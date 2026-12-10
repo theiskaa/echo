@@ -53,7 +53,7 @@ struct MobileSettingsView<Recorder: View>: View {
       SheetPage(title: state.title(of: .about)) {
         AboutPage(state: state.about) { _ in }
       }
-    case .section:
+    case .section(.sharing), .section(.picture):
       EmptyView()
     case .mac(let id):
       if let mac = state.macs.mac(id) {

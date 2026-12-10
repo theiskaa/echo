@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// A row's words and its control: side by side where both fit whole on one line, the words at the leading edge and the
-/// control at the trailing one, both centred on the row's height; otherwise the control under the words, what shows of
-/// it starting where they do (``HorizontalAlignment/visibleLeading``). Words with no control take the row's width. The
-/// two stay the same views either way, so a field in either keeps its focus and its text as the row changes between
-/// the two. The row is never wider than it is offered: a control wider than the row has the row's width under the
-/// words, and shrinks or is cut there.
+/// control at the trailing one, both centred on the row's height; otherwise the control under the words, starting
+/// where they do. Words with no control take the row's width. The two stay the same views either way, so a field in
+/// either keeps its focus and its text as the row changes between the two. The row is never wider than it is offered:
+/// a control wider than the row has the row's width under the words, and shrinks or is cut there.
 struct BesideOrUnderLayout: Layout {
   /// The least room between the words and the control beside them.
   let gap: CGFloat
@@ -17,16 +16,14 @@ struct BesideOrUnderLayout: Layout {
     words + gap + control <= width
   }
 
-  /// How wide a control stands under the words: as wide as it asks, or, where that is past the row's trailing edge,
-  /// the room from where it starts to that edge.
+  /// How wide a control stands under the words: as wide as it asks, or as wide as the row where it asks for more.
   ///
   /// - Parameters:
   ///   - control: The width the control asks for.
-  ///   - indent: How far in from the row's leading edge the control starts.
   ///   - width: The row's width.
   /// - Returns: The control's width.
-  static func widthUnder(control: CGFloat, indent: CGFloat, in width: CGFloat) -> CGFloat {
-    min(control, max(width - indent, .zero))
+  static func widthUnder(control: CGFloat, in width: CGFloat) -> CGFloat {
+    min(control, width)
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -60,17 +57,14 @@ struct BesideOrUnderLayout: Layout {
     let room = width.flatMap { $0.isFinite ? $0 : nil } ?? wordsWidth + gap + controlWidth
     guard Self.fitsBeside(words: wordsWidth, control: controlWidth, gap: gap, in: room) else {
       let proposal = ProposedViewSize(width: room, height: nil)
-      let wordsDimensions = words.dimensions(in: proposal)
-      let indent =
-        wordsDimensions[HorizontalAlignment.visibleLeading]
-        - control.dimensions(in: proposal)[HorizontalAlignment.visibleLeading]
-      let controlSize = control.sizeThatFits(ProposedViewSize(width: max(room - indent, .zero), height: nil))
+      let wordsHeight = words.sizeThatFits(proposal).height
+      let controlSize = control.sizeThatFits(proposal)
       return [
-        CGRect(origin: .zero, size: CGSize(width: room, height: wordsDimensions.height)),
+        CGRect(origin: .zero, size: CGSize(width: room, height: wordsHeight)),
         CGRect(
-          x: indent,
-          y: wordsDimensions.height + spacing,
-          width: Self.widthUnder(control: controlSize.width, indent: indent, in: room),
+          x: .zero,
+          y: wordsHeight + spacing,
+          width: Self.widthUnder(control: controlSize.width, in: room),
           height: controlSize.height
         ),
       ]

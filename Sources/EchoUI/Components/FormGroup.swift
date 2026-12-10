@@ -156,7 +156,7 @@ struct FormGroup<Content: View>: View {
           ForEach(macs.list.macs) { mac in
             FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
               Button(macs.forget) {}
-                .buttonStyle(.capsule(look.forget, .small))
+                .buttonStyle(.capsule(look.button, .small))
             }
           }
           ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in

@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// One of Macs' lists as a group, on the card unless told another look: each Mac with its icon, its name, a line, and
-/// Forget where it can be forgotten; what the list says when it has none; and what it means, under it.
-struct MacList: View {
+/// One of Macs' lists as a group, on the card unless told another look: a row for each Mac, as the view given draws
+/// it; what the list says when it has none; and what it means, under it. In the Mac's Settings a row is the Mac with
+/// Forget (``RememberedMacRow``); on iOS it opens the Mac's page.
+struct MacList<Row: View>: View {
   let list: MacListState
-  /// "Forget".
-  let forget: String
   /// The look its group is drawn in.
   var look = FormLook.card
-  /// Whether each Mac's line is its address, kept on one line.
-  var addresses = false
-  /// Receives the Mac Forget was clicked for, which asks before it is forgotten.
-  let ask: (RememberedMac) -> Void
+  /// A Mac's row.
+  @ViewBuilder let row: (RememberedMac) -> Row
 
   var body: some View {
     FormGroup(title: list.title, footnote: list.footnote, look: look) {
@@ -19,14 +16,22 @@ struct MacList: View {
         NoteRow(text: list.empty)
       }
       ForEach(list.macs) { mac in
-        FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
-          if mac.forgetEvent != nil {
-            Button(forget) { ask(mac) }
-              .buttonStyle(.capsule(look.forget, .small))
-          }
-        }
-        .detailInOneLine(addresses)
+        row(mac)
       }
+    }
+  }
+}
+
+extension MacList where Row == RememberedMacRow {
+  /// A list whose rows have Forget where a Mac can be forgotten.
+  ///
+  /// - Parameters:
+  ///   - list: The list.
+  ///   - forget: "Forget".
+  ///   - ask: Receives the Mac Forget was clicked for, which asks before it is forgotten.
+  init(list: MacListState, forget: String, ask: @escaping (RememberedMac) -> Void) {
+    self.init(list: list) { mac in
+      RememberedMacRow(mac: mac, forget: forget, ask: ask)
     }
   }
 }

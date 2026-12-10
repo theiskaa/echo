@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Echo's buttons: capsules, plain on a control face or filled with the accent, or quiet in a pane of glass; red words
-/// alone for what can't be undone; a circle for a symbol alone.
+/// Echo's buttons: capsules, plain on a control face or filled with the accent, or quiet in a pane of glass; a circle
+/// for a symbol alone.
 struct CapsuleButtonStyle: ButtonStyle {
   enum Kind {
     /// The control face with a hairline: an action beside another, on the window.
@@ -14,8 +14,6 @@ struct CapsuleButtonStyle: ButtonStyle {
     /// A faint wash of the accent with the accent's words in semibold: the one thing to do on glass, such as Bring,
     /// or the answer Return gives.
     case quietDefault
-    /// Red words on nothing, with a faint wash while held: what can't be undone, such as forgetting a Mac.
-    case destructive
     /// The neutral fill with faint words: a button that is off, where it is not drawn as its own kind faded
     /// (``whenOff``).
     case off
@@ -90,14 +88,11 @@ struct CapsuleButtonStyle: ButtonStyle {
   @Environment(\.colorScheme) private var colorScheme
 
   func makeBody(configuration: Configuration) -> some View {
-    // Red words alone show nothing round them until held, so what shows of them starts at the words.
-    let bareAtRest = drawn == .destructive
-    return configuration.label
+    configuration.label
       .font(size.font(strong: kind == .quietDefault))
       // One line on the Mac. Where a capsule grows with its words, they wrap before they are cut.
       .lineLimit(ControlLayout.growsWithText ? nil : 1)
       .foregroundStyle(ink)
-      .alignmentGuide(.visibleLeading) { $0[.leading] }
       .padding(.horizontal, padding)
       .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
@@ -122,7 +117,6 @@ struct CapsuleButtonStyle: ButtonStyle {
           )
       }
       .opacity(isEnabled || drawn == .off ? 1 : ControlLayout.disabled)
-      .alignmentGuide(.visibleLeading) { bareAtRest ? $0[.visibleLeading] : $0[.leading] }
       // A button that becomes usable, or stops being, says so in one soft step; a press answers at once.
       .animation(Motion.strong(Motion.crossFade), value: isEnabled)
       .contentShape(touchShape)
@@ -143,15 +137,13 @@ struct CapsuleButtonStyle: ButtonStyle {
     isEnabled ? kind : Kind.whenOff ?? kind
   }
 
-  // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held; nothing
-  // under red words until they are held.
+  // Under the label: the control face or the accent, or on glass a faint wash that deepens a step while held.
   private func fill(pressed: Bool) -> Color {
     switch drawn {
     case .plain: Palette.segment
     case .primary: Color.accentColor
     case .quiet: pressed ? Palette.fillPressed : Palette.fill
     case .quietDefault: pressed ? Palette.accentHeld : Palette.accentSoft
-    case .destructive: pressed ? Palette.fill : Color.clear
     case .off: Palette.fill
     }
   }
@@ -161,7 +153,6 @@ struct CapsuleButtonStyle: ButtonStyle {
     case .plain, .quiet: Color.primary
     case .primary: Palette.onAccent
     case .quietDefault: Palette.acting
-    case .destructive: Palette.destructive
     case .off: Color.secondary
     }
   }

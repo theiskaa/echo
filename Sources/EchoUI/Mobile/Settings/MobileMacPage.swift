@@ -35,14 +35,7 @@ struct MobileMacPage: View {
         }
       }
       FormGroup(look: .page) {
-        Button(role: .destructive) {
-          forgetting = mac
-        } label: {
-          FormRow(title: state.forgetMac) {}
-            .foregroundStyle(Palette.destructive)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))
+        ActionRow(title: state.forgetMac, isDestructive: true) { forgetting = mac }
       }
     }
     .forgetQuestion($forgetting, forget: state.forget) { send(.settings($0)) }
