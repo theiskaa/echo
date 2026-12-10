@@ -4,8 +4,9 @@
 
   /// A debug build launched to draw one of the window's sample states in place of the app, read once from the
   /// launch's arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names
-  /// the sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide, and
-  /// `-keyboard YES` brings the keyboard up over it.
+  /// the sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide,
+  /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, and `-screen white` or
+  /// `-screen black` shows the Mac's screen all white or all black.
   /// A narrower window is approximate: the sample is narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
@@ -16,6 +17,8 @@
     let compact: Bool
     /// Whether the keyboard comes up over it: "YES" for one of Echo's own, "other" for another app's.
     let keyboard: String?
+    /// The Mac's screen as one colour, "white" or "black"; nil for the sample's own picture.
+    let screen: String?
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -30,7 +33,8 @@
         name: name,
         width: width,
         compact: arguments["compact"] as? String == "YES",
-        keyboard: arguments["keyboard"] as? String
+        keyboard: arguments["keyboard"] as? String,
+        screen: arguments["screen"] as? String
       )
     }()
   }

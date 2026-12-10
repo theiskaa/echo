@@ -14,6 +14,8 @@
     private let width: CGFloat?
     // Whether it is drawn one column wide.
     private let compact: Bool
+    // The Mac's screen as one colour; nil for the sample's own picture.
+    private let screen: Color?
     @Environment(\.horizontalSizeClass) private var windowSizeClass
     // The sample as it stands now, or nil when no sample has the name.
     @State private var state: MobileMainState?
@@ -31,10 +33,12 @@
     ///   - name: The name of the sample to show.
     ///   - width: How wide to draw it, in points; nil for the window's width.
     ///   - compact: Whether to draw it one column wide.
-    public init(name: String, width: CGFloat? = nil, compact: Bool = false) {
+    ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
+    public init(name: String, width: CGFloat? = nil, compact: Bool = false, screen: Color? = nil) {
       self.name = name
       self.width = width
       self.compact = compact
+      self.screen = screen
       let sample = PreviewStates.mobileMains.first { $0.name == name }?.state
       _state = State(initialValue: sample)
       settings = sample?.settings ?? PreviewStates.mobileSettings
@@ -58,7 +62,11 @@
     @ViewBuilder private var sample: some View {
       if let state {
         MobileMainView(state: state, send: answer) {
-          PreviewStates.mobileStandIn
+          if let screen {
+            screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
+          } else {
+            PreviewStates.mobileStandIn
+          }
         }
       } else {
         Text(verbatim: "No sample is named \(name). The samples: \(Self.names.joined(separator: ", ")).")

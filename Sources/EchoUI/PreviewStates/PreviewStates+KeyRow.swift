@@ -21,6 +21,11 @@
       keyRow(latches: [.option: .once, .shift: .locked], trayOpen: true)
     }
 
+    /// ⌥ held for the next key and ⇧ locked, More's tray closed: where the row is too narrow for ⌥, More wears a dot.
+    static var keyRowOptionOnce: KeyRowState {
+      keyRow(latches: [.option: .once, .shift: .locked], trayOpen: false)
+    }
+
     /// The up arrow going from the pad, lit.
     static var keyRowLit: KeyRowState {
       var row = keyRow

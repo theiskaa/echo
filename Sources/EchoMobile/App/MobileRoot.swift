@@ -45,19 +45,24 @@ struct MobileRoot: View {
   @ViewBuilder private var content: some View {
     #if DEBUG
       if let sample = SampleLaunch.current {
-        MobileGallery(name: sample.name, width: sample.width, compact: sample.compact)
-          #if os(iOS)
-            .background(alignment: .topLeading) {
-              if sample.keyboard == "YES" {
-                KeyboardProbe()
-              }
+        MobileGallery(
+          name: sample.name,
+          width: sample.width,
+          compact: sample.compact,
+          screen: sample.screen.map { $0 == "black" ? Color.black : Color.white }
+        )
+        #if os(iOS)
+          .background(alignment: .topLeading) {
+            if sample.keyboard == "YES" {
+              KeyboardProbe()
             }
-            .task {
-              if sample.keyboard == "other" {
-                ForeignKeyboard.comesUp()
-              }
+          }
+          .task {
+            if sample.keyboard == "other" {
+              ForeignKeyboard.comesUp()
             }
-          #endif
+          }
+        #endif
       } else {
         window
       }
