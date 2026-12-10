@@ -48,6 +48,8 @@ final class RecordedFront {
   @ObservationIgnored private(set) var calls: [Call] = []
   /// Whether the picture draws the other Mac's pointer itself, as fingers on glass need, set before the front is given.
   @ObservationIgnored var drawsPointer = false
+  /// What a visit keeps awake, set before the front is given: the system's activities unless a test says.
+  @ObservationIgnored var awake = AwakeRule.activities
   /// The other Mac's pointer's shapes drawn so far, while the picture draws the pointer.
   @ObservationIgnored private(set) var shapes: [PointerShape] = []
   /// This device's name and the person's choices, as the visit reads them now.
@@ -107,6 +109,7 @@ final class RecordedFront {
       opened: { [self] in record(.opened($0)) },
       dial: dialling ?? inTurn,
       rule: ReconnectRule(),
+      awake: awake,
       clipboard: { FakeClipboard().seam },
       arriving: { .refusing },
       surface: VisitSurface(

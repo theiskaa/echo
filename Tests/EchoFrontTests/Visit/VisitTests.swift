@@ -488,13 +488,46 @@ struct VisitTests {
     let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
     let visit = Visit(front: front.front, clock: clock)
     visit.cap(.fifteen)
-    visit.sleepScreen(after: .seconds(60))
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await welcome(on: mac)
     #expect(try await capHeard(on: mac) == .fifteen)
     closeFirst()
     try await welcome(on: macAgain)
     #expect(try await capHeard(on: macAgain) == .fifteen)
+  }
+
+  @Test("a visit hands its quiet time to the session after a reconnect, which lets the screen sleep by it")
+  func quietAfterReconnect() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { closeSecond() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    front.awake = .screen(quietAfter: .seconds(300))
+    let visit = Visit(front: front.front, clock: clock)
+    visit.sleepScreen(after: .seconds(2))
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await letIn(mac)
+    await eventually { visit.shown?.letIn == true }
+    closeFirst()
+    try await letIn(macAgain)
+    // The session judges the screen once a second on its own clock, the real one: lit at the first judgement after
+    // a change came, and let go by the third, so the waits allow turns for some seconds. A frame as big as a typed
+    // letter's, which needn't decode to count.
+    let change = Frame(
+      id: 1,
+      generation: 1,
+      flags: .keyFrame,
+      qp: 30,
+      capturedAt: 1,
+      encodedAt: 2,
+      parameterSets: [],
+      units: Data(count: 2_000)
+    )
+    try await macAgain.video.send(try #require(change))
+    await eventually(turns: 1_000_000) { visit.screenAwake }
+    await eventually(turns: 3_000_000) { !visit.screenAwake }
+    visit.disconnect()
   }
 
   // The Mac lets this one in, and answers nothing after.

@@ -279,6 +279,19 @@ struct FrameScheduleTests {
     }
   }
 
+  @Test("a new stream keeps the viewer's cap, so its second picture waits for the gap")
+  func restartKeepsCap() {
+    var schedule = FrameSchedule(pixels: screen, captureInterval: interval)
+    schedule.cap(.thirty)
+    schedule.restart(pixels: screen)
+    schedule.captured(changed: 1_000, at: 0)
+    _ = schedule.next(at: 0)
+    schedule.encoded(id: 1, bytes: 2_000, qp: 18, changed: 1_000, sharpened: false, key: true, at: 0)
+    schedule.acknowledged(1, received: millisecond, at: millisecond)
+    schedule.captured(changed: 1_000, at: millisecond)
+    #expect(schedule.next(at: millisecond) == .wait(until: millisecond + interval + interval / 2))
+  }
+
   // Runs of the model below, each with delays of its own.
   private let seeds: [UInt64] = [1, 2, 3, 5, 8, 13, 21, 34]
 

@@ -566,28 +566,6 @@ struct ViewerSessionTests {
     _ = await run
   }
 
-  @Test("the activities' rule ignores a quiet time")
-  func quietTimeUnderActivities() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Recorder<ViewerState>()
-    let clock = ManualClock()
-    let session = try makeSession(clock: clock) { reports.record($0) }
-    session.sleepScreen(after: .seconds(2))
-    async let run: Link?? = try? session.run(viewer, name: "work")
-    try await host.video.send(try frame(1, bytes: 2_000, key: true))
-    try await keyFrameAsked(on: host)
-    await second(on: clock)
-    let lit = reports.all.contains { state in
-      guard case .connected(let watching) = state else {
-        return false
-      }
-      return watching.screenAwake
-    }
-    #expect(!lit)
-    close()
-    _ = await run
-  }
-
   @Test("a frame as small as a caret's blink doesn't keep the screen lit, and the frame of a typed letter does")
   func smallChange() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -607,15 +585,29 @@ struct ViewerSessionTests {
     _ = await run
   }
 
-  // The next thing the session tells the Mac on the control lane that isn't a clock probe.
+  // The next thing the session tells the Mac on the control lane that isn't a clock probe, within a hundred thousand
+  // turns of other tasks: one that never comes fails the test then rather than holding it.
   private func told(on host: Link) async throws -> ControlMessage {
-    while true {
-      let message = try await host.control.receive()
-      if case .clockProbe = message {
-        continue
+    let message = try await withThrowingTaskGroup(of: ControlMessage?.self) { group in
+      group.addTask {
+        while true {
+          let message = try await host.control.receive()
+          if case .clockProbe = message {
+            continue
+          }
+          return message
+        }
       }
-      return message
+      group.addTask {
+        for _ in 0..<100_000 {
+          await Task.yield()
+        }
+        return nil
+      }
+      defer { group.cancelAll() }
+      return try await group.next() ?? nil
     }
+    return try #require(message, "the session told the Mac nothing more")
   }
 
   // A frame of `bytes` that doesn't decode, so the session asks for a key frame once it has taken it in.

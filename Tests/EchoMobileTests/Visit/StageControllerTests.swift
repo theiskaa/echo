@@ -377,6 +377,38 @@ struct StageControllerTests {
     #expect(script.follows == 2)
   }
 
+  @Test("no step down is taken while nobody watches the device, even as Save Energy is turned off and on")
+  func noStepDownUnwatched() async throws {
+    let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { closeFirst() }
+    let script = SignalScript()
+    let (stage, preferences) = try await makeStage(paired: [studio], signals: script.signals) {
+      _,
+      _,
+      _,
+      _,
+      _ throws(LinkError) in first
+    }
+    try await open(stage, at: host)
+    await eventually { script.isFollowed }
+    script.say { $0.heat = .hot }
+    await eventually { stage.visit.frameCap == .fifteen }
+    let sleeping = clock.sleeping
+    script.say { $0.heat = .cool }
+    await eventually { clock.sleeping > sleeping }
+    stage.enter(.background)
+    await eventually { !script.isFollowed }
+    clock.advance(by: HeatSteps.stepDown + .seconds(30))
+    await settle()
+    #expect(stage.visit.frameCap == .fifteen)
+    preferences.saveEnergy = false
+    preferences.saveEnergy = true
+    await settle()
+    clock.advance(by: .seconds(1))
+    await settle()
+    #expect(stage.visit.frameCap == .fifteen)
+  }
+
   @Test("turning Save Energy off lifts the cap at once")
   func saveEnergyOff() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

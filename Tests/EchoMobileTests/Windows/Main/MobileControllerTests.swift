@@ -608,6 +608,29 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "as the mark goes, its card shuts and control comes back, and the card stays shut as the mark comes again",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func savingCardShutsWithMark() async throws {
+    let script = SignalScript()
+    script.say { $0.lowPowerMode = true }
+    let (controller, close) = try await controlling(signals: script.signals)
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    await eventually { controller.state.bar?.saving != nil }
+    controller.send(.openSaving)
+    await eventually { !input.controlling }
+    script.say { $0.lowPowerMode = false }
+    await eventually { controller.state.bar?.saving == nil }
+    await eventually { input.controlling }
+    #expect(controller.state.savingCard == nil)
+    script.say { $0.lowPowerMode = true }
+    await eventually { controller.state.bar?.saving != nil }
+    #expect(controller.state.savingCard == nil)
+    #expect(input.controlling)
+  }
+
+  @Test(
     "asked for while there is no mark, the saving card stays shut and control never stops",
     .enabled(if: Frame.pictureDecodes)
   )
