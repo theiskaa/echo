@@ -1,0 +1,38 @@
+/// One key on the keys row as it shows: what it is, its face, what VoiceOver reads for it, and, for a modifier, its
+/// latch.
+public struct KeyRowCap: Equatable, Sendable {
+  /// The key.
+  public var key: KeyRowKey
+  /// What its face shows.
+  public var face: KeyRowFace
+  /// What VoiceOver calls it: "Escape", "Command", "Up Arrow".
+  public var name: String
+  /// What VoiceOver reads after its name: a modifier's latch, "Locked", or which of More's pages shows, "Page 1 of 3".
+  public var value: String?
+  /// A modifier's latch; nil for a key that doesn't latch.
+  public var latch: Latch?
+  /// The arrow pad's four arrows, which VoiceOver offers as its actions; none for any other key.
+  public var parts: [KeyRowCap]
+
+  /// Creates a key.
+  public init(
+    key: KeyRowKey,
+    face: KeyRowFace,
+    name: String,
+    value: String? = nil,
+    latch: Latch? = nil,
+    parts: [KeyRowCap] = []
+  ) {
+    self.key = key
+    self.face = face
+    self.name = name
+    self.value = value
+    self.latch = latch
+    self.parts = parts
+  }
+
+  /// Whether VoiceOver reads it as a switch: a modifier, which latches.
+  public var isToggle: Bool {
+    latch != nil
+  }
+}

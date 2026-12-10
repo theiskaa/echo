@@ -1,0 +1,54 @@
+/// A key on the keys row, whatever it shows: the keys a touch screen lacks, as a Mac's keyboard has them at its edges.
+public enum KeyRowKey: Hashable, Sendable {
+  /// Escape.
+  case escape
+  /// Tab.
+  case tab
+  /// Control, which latches.
+  case control
+  /// Option, which latches.
+  case option
+  /// Command, which latches.
+  case command
+  /// Shift, which latches.
+  case shift
+  /// The left arrow.
+  case left
+  /// The right arrow.
+  case right
+  /// The up arrow.
+  case up
+  /// The down arrow.
+  case down
+  /// The four arrows as one key, pressed by sliding toward one, where four keys don't fit.
+  case arrows
+  /// Touch or Trackpad, for how fingers on the picture point.
+  case mode
+  /// Pastes what was copied on this device, through the system's own paste button.
+  case paste
+  /// Steps to the row's next page, and from the last back to the first.
+  case more
+  /// Shows or hides the soft keyboard.
+  case keyboard
+  /// F1 to F12, by number.
+  case function(Int)
+  /// Forward Delete.
+  case forwardDelete
+  /// Home.
+  case home
+  /// End.
+  case end
+  /// Page Up.
+  case pageUp
+  /// Page Down.
+  case pageDown
+  /// Switches the Mac's apps, as ⌘Tab there.
+  case switchApps
+  /// Opens the Mac's Spotlight, as ⌘Space there.
+  case spotlight
+
+  /// Whether it is a modifier, which latches.
+  public var isModifier: Bool {
+    [.control, .option, .command, .shift].contains(self)
+  }
+}

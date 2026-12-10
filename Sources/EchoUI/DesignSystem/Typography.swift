@@ -55,6 +55,12 @@ enum Typography {
     .monospacedDigit()
   /// The key caps in notes.
   static let keyCap = Font.system(size: 11)
+  /// A glyph or symbol on a key of the keys row, as ⌘ or an arrow. Only iOS draws the row: a text style, which grows
+  /// with the person's text, the key growing with it from its 44 pt (``KeyRowLayout/keyGrowth``).
+  static let rowKey = Font.title3
+  /// A word on a key of the keys row, as "esc" or "page down": smaller than a glyph, as a Mac's keyboard prints its
+  /// words.
+  static let rowKeyWord = Font.footnote.weight(.medium)
 
   /// Extra space between the lines of running text, so it sets as loosely as drawn: caption 11/15, body 13/18.
   /// None on iOS, where a text style carries its own leading.

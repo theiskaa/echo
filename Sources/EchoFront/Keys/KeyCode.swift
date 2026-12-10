@@ -42,6 +42,17 @@ package enum KeyCode {
   static let laterFunctionKeys: Set<UInt16> = [101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
   /// Help, Home, Page Up, Forward Delete, End and Page Down.
   static let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121]
+  /// F1 to F12, in order, as the iPad's keys row sends them.
+  package static let functionRow: [UInt16] = functionKeys + [101, 109, 103, 111]
+  /// ← and →, beside ↑ and ↓.
+  package static let left: UInt16 = 123
+  package static let right: UInt16 = 124
+  /// The keys above the arrows, as the iPad's keys row sends them.
+  package static let forwardDelete: UInt16 = 117
+  package static let home: UInt16 = 115
+  package static let end: UInt16 = 119
+  package static let pageUp: UInt16 = 116
+  package static let pageDown: UInt16 = 121
   /// The number pad's keys, which type what the number row and others type.
   package static let keypad: Set<UInt16> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
 
