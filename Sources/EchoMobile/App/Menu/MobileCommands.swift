@@ -7,8 +7,8 @@ import SwiftUI
 /// for the Mac with its displays, Switch Apps and Spotlight there, and the way out. What Echo has no use for, new
 /// items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is the
 /// system's while the person controls the Mac. While the keys go to the Mac, Echo's own items with keys are off, so
-/// their keys go there too, and the system's Quit is taken away, so ⌘Q quits the Mac's app and not Echo; Take Control,
-/// which gives control back, and the Mac's items, stay on. Each item applies only while the window in front says so.
+/// their keys go there too; Take Control, which gives control back, and the Mac's items, stay on. Each item applies
+/// only while the window in front says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 
@@ -17,10 +17,6 @@ struct MobileCommands: Commands {
       Button(MenuBarWords.settings) { menu?.send(.openSettings) }
         .keyboardShortcut(KeyboardShortcut(MenuKeys.settings))
         .disabled(menu == nil || quiet)
-    }
-    // The system's own Quit takes ⌘Q before any view sees it; while the keys go to the Mac it is gone, and back after.
-    if quiet {
-      CommandGroup(replacing: .appTermination) {}
     }
     CommandGroup(replacing: .newItem) {}
     CommandGroup(replacing: .saveItem) {}

@@ -38,18 +38,30 @@
     // While controlling, only the paste is the stage's, so nothing of the system's answers a press meant for the Mac;
     // while watching, the paste isn't, as nothing here takes it.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+      let controlling = pane?.input.keys.isControlling == true
+      #if DEBUG
+        if controlling {
+          StageTrace.write("can perform \(NSStringFromSelector(action))")
+        }
+      #endif
       let isPaste = action == #selector(UIResponderStandardEditActions.paste(_:))
-      guard !PressRules.refuses(isPaste: isPaste, controlling: pane?.input.keys.isControlling == true) else {
+      guard !PressRules.refuses(isPaste: isPaste, controlling: controlling) else {
         return false
       }
       return super.canPerformAction(action, withSender: sender)
     }
 
-    // While controlling, the system's own actions stop here, but for the paste, so none of the views behind answers a
-    // key meant for the Mac.
+    // While controlling, every action but the paste stops here, so nothing above the stage, the hosting controller, the
+    // scene or the app, performs the system's Quit, Copy or Undo for a key meant for the Mac, and the key reaches the
+    // stage. While watching, the search goes on as ever.
     override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
       let controlling = pane?.input.controlling == true
-      guard !PressRules.stops(action: action.description, controlling: controlling) else {
+      #if DEBUG
+        if controlling {
+          StageTrace.write("target for \(NSStringFromSelector(action))")
+        }
+      #endif
+      guard !PressRules.stops(action: NSStringFromSelector(action), controlling: controlling) else {
         return nil
       }
       return super.target(forAction: action, withSender: sender)
