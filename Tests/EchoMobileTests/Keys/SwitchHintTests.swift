@@ -54,4 +54,13 @@ struct SwitchHintTests {
     #expect(hint(up: nil, shown: 2) == nil)
     #expect(hint(up: resigned - .milliseconds(12), shown: 2) == nil)
   }
+
+  @MainActor
+  @Test("the line's keys are ⌥ ⇥ for the app switcher and ⌥ Space for Spotlight, and it names the Mac")
+  func keysAndWords() {
+    #expect(SwitchHint.appSwitcher.keys == "⌥ ⇥")
+    #expect(SwitchHint.spotlight.keys == "⌥ Space")
+    #expect(SwitchHint.appSwitcher.words(on: "Studio") == "switches apps on Studio")
+    #expect(SwitchHint.spotlight.words(on: "Studio") == "opens Spotlight on Studio")
+  }
 }

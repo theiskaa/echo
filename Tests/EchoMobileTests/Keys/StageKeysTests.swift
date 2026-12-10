@@ -1,0 +1,174 @@
+import EchoFront
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StageKeysTests {
+  // `UIKeyModifierFlags`' bits, as UIKit gives them.
+  private let shift = 1 << 17
+  private let control = 1 << 18
+  private let option = 1 << 19
+  private let command = 1 << 20
+  // HID usages, as `UIKey.keyCode` gives them.
+  private let a = 0x04
+  private let v = 0x19
+  private let tab = 0x2B
+  private let grave = 0x35
+  private let leftShift = 0xE1
+  private let leftOption = 0xE2
+  private let leftCommand = 0xE3
+
+  @Test("the control shortcut takes control while watching, and its up is swallowed")
+  func shortcutWhileWatching() throws {
+    let (keys, toggles, sent) = stage()
+    #expect(!keys.began(press(grave, control | command, "`")))
+    #expect(toggles.all.count == 1)
+    #expect(!keys.ended(press(grave, control | command, "`")))
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("while watching every other press goes on to the system, and nothing reaches the Mac")
+  func watchingPassesOn() throws {
+    let (keys, toggles, sent) = stage()
+    #expect(keys.began(press(a)))
+    #expect(keys.ended(press(a)))
+    #expect(keys.began(press(leftCommand, command)))
+    #expect(toggles.all.isEmpty)
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("the modifier keys held as control begins go down on the Mac first")
+  func heldGoDownFirst() throws {
+    let (keys, _, sent) = stage()
+    #expect(keys.began(press(leftShift, shift)))
+    keys.start(input(sent))
+    #expect(try sent.all == [key(ModifierKeys.leftShift, down: true, .shift)])
+    #expect(keys.heldModifiers == .shift)
+  }
+
+  @Test("while controlling a key goes to the Mac and not on to the system, and the shortcut gives control back")
+  func controllingSends() throws {
+    let (keys, toggles, sent) = stage()
+    keys.start(input(sent))
+    #expect(!keys.began(press(a)))
+    #expect(!keys.ended(press(a)))
+    #expect(try sent.all == [key(0x00, down: true), key(0x00, down: false)])
+    #expect(!keys.began(press(grave, control | command, "`")))
+    #expect(toggles.all.count == 1)
+  }
+
+  @Test("while controlling only ⌘V goes on to the system, and its paste sends the V with ⌘, its up after")
+  func pastePassesOn() throws {
+    let (keys, _, sent) = stage()
+    keys.start(input(sent))
+    #expect(!keys.began(press(leftCommand, command)))
+    #expect(keys.began(press(v, command, "v")))
+    let paste = try #require(keys.pasteKey())
+    #expect(try InputMessage.key(paste) == key(0x09, down: true, .command))
+    #expect(keys.ended(press(v, command, "v")))
+    #expect(try sent.all.last == key(0x09, down: false, .command))
+  }
+
+  @Test("a held key repeats on the keys' clock until it comes up")
+  func repeatsOnTheClock() async throws {
+    let clock = ManualClock()
+    let (keys, _, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(press(a))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: KeyRepeat.delay)
+    await eventually { sent.all.count == 2 }
+    #expect(try sent.all.last == key(0x00, down: true))
+    _ = keys.ended(press(a))
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: KeyRepeat.delay)
+    #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
+  }
+
+  @Test("control stopping sends nothing more and stops the repeat")
+  func stopSendsNothing() async throws {
+    let clock = ManualClock()
+    let (keys, _, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(press(a))
+    await eventually { clock.sleeping == 1 }
+    keys.stop()
+    await eventually { clock.sleeping == 0 }
+    #expect(keys.began(press(a)))
+    #expect(try sent.all == [key(0x00, down: true)])
+  }
+
+  @Test("Switch Apps from the menu sends a quick ⌘Tab, and through the remap while ⌥ is held, its own up swallowed")
+  func switchAppsFromTheMenu() throws {
+    let (keys, _, sent) = stage()
+    keys.start(input(sent))
+    keys.sendCommand(KeyCode.tab)
+    #expect(
+      try sent.all == [
+        key(ModifierKeys.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
+        key(KeyCode.tab, down: false, .command), key(ModifierKeys.leftCommand, down: false),
+      ]
+    )
+    let (remapped, _, through) = stage()
+    remapped.start(input(through))
+    _ = remapped.began(press(leftOption, option))
+    remapped.sendCommand(KeyCode.tab)
+    #expect(
+      try through.all == [
+        key(ModifierKeys.leftOption, down: true, .option), key(ModifierKeys.leftOption, down: false),
+        key(ModifierKeys.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
+        key(KeyCode.tab, down: false, .command),
+      ]
+    )
+    #expect(!remapped.ended(press(tab, option)))
+    #expect(through.all.count == 5)
+  }
+
+  @Test("⌘ let go just before the scene resigned tells the switch line, once a leaving")
+  func switchLineFromCommand() throws {
+    let (keys, _, _) = stage()
+    _ = keys.began(press(leftCommand, command, at: .milliseconds(1_000)))
+    _ = keys.ended(press(leftCommand, 0, at: .milliseconds(1_488)))
+    keys.resigned(at: .milliseconds(1_500))
+    #expect(keys.switchLine(shown: 0) == .appSwitcher)
+    #expect(keys.switchLine(shown: 0) == nil)
+  }
+
+  @Test("losing the window forgets the modifier keys held, so none goes down as control begins")
+  func forgetsHeld() throws {
+    let (keys, _, sent) = stage()
+    _ = keys.began(press(leftShift, shift))
+    keys.forgetHeld()
+    keys.start(input(sent))
+    #expect(sent.all.isEmpty)
+  }
+
+  // Keys watching, with the control shortcut iOS starts with, what the shortcut did, and what reached the Mac.
+  private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<Int>, Recorder<InputMessage>) {
+    let toggles = Recorder<Int>()
+    let keys = StageKeys(
+      shortcut: { .mobileStandard },
+      remaps: { true },
+      clock: clock,
+      toggle: { toggles.record(toggles.all.count) }
+    )
+    return (keys, toggles, Recorder<InputMessage>())
+  }
+
+  private func input(_ sent: Recorder<InputMessage>) -> ViewerInput {
+    let clipboard = MobileClipboard(changeCount: { 0 }, isPrivate: { false }, read: { nil }, put: { _ in })
+    return ViewerInput(clipboard: .mobile(clipboard), send: { sent.record($0) })
+  }
+
+  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "", at time: Duration = .zero) -> StagePress
+  {
+    StagePress(usage: usage, flags: flags, characters: characters, time: time)
+  }
+
+  private func key(_ code: UInt16, down: Bool, _ modifiers: Modifiers = []) throws -> InputMessage {
+    .key(try #require(Key(code: code, down: down, modifiers: modifiers)))
+  }
+}

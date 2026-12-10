@@ -441,7 +441,12 @@ struct MobilePresenterTests {
   @Test("once ⌘Tab went to this device, the line says the keys that switch the Mac's apps, and plays again")
   func hintSaysTheSwitch() throws {
     let lines = StageLines(switchLine: .appSwitcher, plays: 1)
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watching)), lines: lines)
+    let shown = state(
+      [studio],
+      chosen: .mac(choiceID: studio.choiceID),
+      visit: visit(.connected(watching)),
+      lines: lines
+    )
     let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
     #expect(try #require(shown.picture).hint == hint)
   }

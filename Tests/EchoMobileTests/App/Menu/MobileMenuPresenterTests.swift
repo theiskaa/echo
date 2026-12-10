@@ -60,6 +60,50 @@ struct MobileMenuPresenterTests {
     #expect(mac.leave == shown.chrome.trailing)
   }
 
+  @Test("while controlling, Echo's own items step aside, and Take Control, with the shortcut, gives control back")
+  func quietWhileControlling() {
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    let state = MobileMenuPresenter.state(viewer: controlling, visit: nil)
+    #expect(state.quiet)
+    #expect(state.toggles)
+    #expect(state.shortcut == .mobileStandard)
+    let watching = MobileMenuPresenter.state(viewer: viewer, visit: nil)
+    #expect(!watching.quiet)
+    #expect(!watching.toggles)
+  }
+
+  @Test("while a shortcut is recorded, nothing of Echo's takes its keys, Take Control too")
+  func quietWhileRecording() {
+    var controllable = viewer
+    controllable.canControl = true
+    let state = MobileMenuPresenter.state(viewer: controllable, visit: nil, keys: MobileKeysChoice(recording: true))
+    #expect(state.quiet)
+    #expect(!state.toggles)
+  }
+
+  @Test("the Mac's menu sends ⌘Tab and ⌘Space only while controlling, by ⌥Tab and ⌥Space while those are remapped")
+  func macMenuSends() throws {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    var controlling = viewer
+    controlling.canControl = true
+    controlling.controlling = true
+    let mac = try #require(MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching))).mac)
+    #expect(mac.switchApps == "Switch Apps on Studio")
+    #expect(mac.spotlight == "Spotlight on Studio")
+    #expect(mac.sends)
+    #expect(mac.remapped)
+    let plain = MobileKeysChoice(remaps: false)
+    let unmapped = try #require(
+      MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)), keys: plain).mac
+    )
+    #expect(!unmapped.remapped)
+    let watched = try #require(MobileMenuPresenter.state(viewer: viewer, visit: visit(.connected(watching))).mac)
+    #expect(!watched.sends)
+  }
+
   @Test("no Mac's menu shows while no visit is open, or once it ended")
   func noMacMenuOtherwise() {
     #expect(MobileMenuPresenter.state(viewer: viewer, visit: nil).mac == nil)

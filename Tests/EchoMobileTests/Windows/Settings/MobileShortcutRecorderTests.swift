@@ -1,0 +1,79 @@
+import EchoFront
+import EchoWire
+import Foundation
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct MobileShortcutRecorderTests {
+  // `UIKeyModifierFlags`' bits and HID usages, as UIKit gives them.
+  private let control = 1 << 18
+  private let option = 1 << 19
+  private let command = 1 << 20
+  private let c = 0x06
+  private let tab = 0x2B
+  private let escape = 0x29
+  private let period = 0x37
+  private let leftCommand = 0xE3
+
+  @Test("a shortcut typed while recording is kept, and recording stops")
+  func keeps() throws {
+    let (recorder, preferences) = try made()
+    recorder.toggle()
+    #expect(recorder.began(press(c, control | option, "c")))
+    #expect(!recorder.isRecording)
+    #expect(
+      preferences.controlShortcut
+        == ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    )
+  }
+
+  @Test("a shortcut iPadOS keeps is refused with why, and it waits on")
+  func refuses() throws {
+    let (recorder, preferences) = try made()
+    recorder.toggle()
+    _ = recorder.began(press(tab, command, "\t"))
+    let kept = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
+    #expect(recorder.last == .refused(kept, .systemKeeps))
+    #expect(recorder.isRecording)
+    #expect(preferences.controlShortcut == .mobileStandard)
+  }
+
+  @Test("⌘., which iPadOS gives as a bare Escape, is refused as ⌘.")
+  func commandPeriod() throws {
+    let (recorder, _) = try made()
+    recorder.toggle()
+    _ = recorder.began(press(leftCommand, command))
+    _ = recorder.began(press(period, 0, MobileKeyCharacters.escape))
+    let typed = ControlShortcut(keyCode: KeyCode.period, character: ".", modifiers: .command)
+    #expect(recorder.last == .refused(typed, .systemKeeps))
+  }
+
+  @Test("Esc alone stops recording, the shortcut as it was")
+  func escapeStops() throws {
+    let (recorder, preferences) = try made()
+    recorder.toggle()
+    _ = recorder.began(press(escape, 0, MobileKeyCharacters.escape))
+    #expect(!recorder.isRecording)
+    #expect(preferences.controlShortcut == .mobileStandard)
+  }
+
+  @Test("while it doesn't record it takes no press, and the way back gives ⌃⌘` again")
+  func idleAndReset() throws {
+    let (recorder, preferences) = try made()
+    #expect(!recorder.began(press(c, control | option, "c")))
+    preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
+    recorder.reset()
+    #expect(preferences.controlShortcut == .mobileStandard)
+  }
+
+  private func made() throws -> (MobileShortcutRecorder, MobilePreferences) {
+    let preferences = MobilePreferences(try #require(UserDefaults(suiteName: UUID().uuidString)))
+    return (MobileShortcutRecorder(preferences: preferences), preferences)
+  }
+
+  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> StagePress {
+    StagePress(usage: usage, flags: flags, characters: characters, time: .zero)
+  }
+}

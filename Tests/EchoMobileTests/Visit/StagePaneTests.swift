@@ -1,6 +1,7 @@
 import CoreGraphics
 import EchoFront
 import EchoTestSupport
+import EchoUI
 import EchoWire
 import Testing
 
@@ -24,6 +25,30 @@ struct StagePaneTests {
     pointWidth: 1920,
     pointHeight: 1200
   )
+
+  @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
+  func controlNoteOncePerVisit() async {
+    let clock = ManualClock()
+    let pane = StagePane(
+      clipboard: MobileClipboard(changeCount: { 0 }, isPrivate: { false }, read: { nil }, put: { _ in }),
+      clock: clock
+    )
+    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    pane.draw(.studio(.watching))
+    #expect(!pane.noteShown)
+    pane.draw(.studio(.controlling))
+    #expect(pane.noteShown)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.noteHold)
+    await eventually { !pane.noteShown }
+    pane.draw(.studio(.watching))
+    pane.draw(.studio(.controlling))
+    #expect(!pane.noteShown)
+    pane.end()
+    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
+    pane.draw(.studio(.controlling))
+    #expect(pane.noteShown)
+  }
 
   @Test("a display of a new shape is told at the size the stage lays out at for it, not the last one's")
   func newShapeWaitsForLayout() {
