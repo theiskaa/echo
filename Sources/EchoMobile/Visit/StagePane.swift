@@ -196,9 +196,9 @@ final class StagePane {
     }
   }
 
-  /// Hides the picture, or shows it again. Hidden as the scene stops being active, before the handler that said so
-  /// returns, so neither the app switcher, which shows an inactive app as it is, nor the snapshot the system takes in
-  /// the background ever holds the Mac's screen: they show the card's ground under the bar.
+  /// Hides the picture, or shows it again. Hidden as the scene goes to the background, before the handler that said
+  /// so returns, so the snapshot the system takes and keeps of the app never holds the Mac's screen. While the scene
+  /// is only inactive, under Control Center, a notification or the app switcher, the picture stays as it was.
   ///
   /// - Parameter hidden: Whether the picture hides.
   func hide(_ hidden: Bool) {

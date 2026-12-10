@@ -147,6 +147,21 @@ struct StageControllerTests {
     #expect(preferences.left == nil)
   }
 
+  @Test("the picture stays under Control Center or a notification, and hides only as the scene goes to the background")
+  func pictureHidesOnlyInTheBackground() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    try await open(stage, at: host)
+    stage.enter(.inactive)
+    #expect(!stage.pane.metalLayer.isHidden)
+    stage.enter(.background)
+    #expect(stage.pane.metalLayer.isHidden)
+    stage.enter(.inactive)
+    stage.enter(.active)
+    #expect(!stage.pane.metalLayer.isHidden)
+  }
+
   @Test("the visit kept as left is forgotten as it carries on, and as the person leaves it")
   func forgottenAsItGoesOn() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

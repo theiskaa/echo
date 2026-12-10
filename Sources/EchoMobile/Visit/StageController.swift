@@ -213,9 +213,7 @@ final class StageController {
       switch step {
       case .stopDrawing:
         visit.showPicture(false)
-        pane.hide(true)
       case .draw:
-        pane.hide(false)
         visit.showPicture(true)
       case .startWait:
         waitWhileInactive()
@@ -223,8 +221,10 @@ final class StageController {
         inactive?.cancel()
         inactive = nil
       case .away:
+        pane.hide(true)
         pane.away(true)
       case .back:
+        pane.hide(false)
         pane.away(false)
       case .pause:
         pause()
