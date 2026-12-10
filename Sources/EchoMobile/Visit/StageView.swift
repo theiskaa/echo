@@ -1,19 +1,42 @@
 #if os(iOS)
+  import EchoFront
   import EchoUI
   import UIKit
 
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``): it hosts the
   /// pane's layer, which outlives it, and tells the pane the size it draws the picture at as it lays out. At 100% it
-  /// scrolls from the picture's top left, where the Mac's menu bar is. It lays out again as the pane's shape or scale
-  /// changes and as it moves to another screen, whose scale may differ. To VoiceOver it is one element: the Mac's
-  /// screen, valued by where the visit stands.
+  /// scrolls from the picture's top left, where the Mac's menu bar is, or, after a pinch, from where the pinch was;
+  /// while the person controls the Mac there it doesn't scroll itself, as the scrolls are the Mac's, and the pointer
+  /// resting near an edge glides it instead. It lays out again as the pane's shape or scale changes and as it moves to
+  /// another screen, whose scale may differ. It takes the keys while a visit on it could be controlled, and hands its
+  /// presses, the pointer's clicks and scrolls to the pane's input (``StageInput``). To VoiceOver it is one element:
+  /// the Mac's screen, valued by where the visit stands, which takes touches directly.
   final class StageView: UIView {
-    private weak var pane: StagePane?
-    private let scroller = UIScrollView()
-    private let canvas = UIView()
+    /// Where the visit's picture shows; the stage is empty once it is gone.
+    private(set) weak var pane: StagePane?
+    /// The scroll view the picture scrolls in at 100%.
+    let scroller = UIScrollView()
+    /// The picture's own view, the size of the picture, whose points are the picture's.
+    let canvas = UIView()
+    /// The refreshes that step a coast after a scroll's lift.
+    let coaster = StageTicker()
+    /// The refreshes that step a glide.
+    let glider = StageTicker()
+    /// Where the picture's point under a pinch lands as 100% begins: the point as a share of the picture, and where on
+    /// the stage it was.
+    var anchor: (share: CGPoint, at: CGPoint)?
+    /// Where the pointer hovers on the stage, while it does.
+    var hovering: CGPoint?
+    /// How the picture glides while the pointer rests near an edge at 100%.
+    var gliding = EdgeGlide()
+    /// The button the pointer's press holds, while one does.
+    var heldButton: UInt8?
+    /// The stage's own gestures, which a let go cuts short.
+    var gestures: [UIGestureRecognizer] = []
     // What it last laid out for, so a change lays it out again.
     private var shown: (scale: ViewerScale, shape: CGSize?)?
-    // Whether the next layout scrolls to the picture's top left, as it does once 100% or a new display begins.
+    // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a
+    // new display begins.
     private var opensAtTopLeft = false
 
     /// Creates the stage over its pane.
@@ -33,9 +56,19 @@
       scroller.addSubview(canvas)
       addSubview(scroller)
       isAccessibilityElement = true
+      accessibilityTraits = .allowsDirectInteraction
       registerForTraitChanges([UITraitDisplayScale.self]) { (view: StageView, _) in
         view.setNeedsLayout()
       }
+      coaster.tick = { [weak self] in
+        self?.coast($0)
+      }
+      glider.tick = { [weak self] in
+        self?.glide($0)
+      }
+      addPointer()
+      addScrolls()
+      follow(pane?.input)
     }
 
     @available(*, unavailable)
@@ -43,8 +76,13 @@
       nil
     }
 
-    /// Reads the pane again: a new scale or shape lays the stage out afresh, and VoiceOver reads the visit as it
-    /// stands.
+    isolated deinit {
+      coaster.stop()
+      glider.stop()
+    }
+
+    /// Reads the pane again: a new scale or shape lays the stage out afresh, VoiceOver reads the visit as it stands,
+    /// and the stage takes the keys again if something else took them meanwhile.
     func update() {
       guard let pane else {
         return
@@ -52,14 +90,26 @@
       if shown?.scale != pane.scale || shown?.shape != pane.shape {
         shown = (pane.scale, pane.shape)
         opensAtTopLeft = pane.scale == .actual
+        if pane.scale == .fit {
+          anchor = nil
+        }
         setNeedsLayout()
       }
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
+      takeKeys(pane.input.takesKeys)
     }
 
     override func didMoveToWindow() {
       super.didMoveToWindow()
+      let center = NotificationCenter.default
+      center.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: nil)
+      center.removeObserver(self, name: UIWindow.didResignKeyNotification, object: nil)
+      if let window {
+        center.addObserver(self, selector: #selector(keyChanged), name: UIWindow.didBecomeKeyNotification, object: window)
+        center.addObserver(self, selector: #selector(keyChanged), name: UIWindow.didResignKeyNotification, object: window)
+      }
+      keyChanged()
       setNeedsLayout()
     }
 
@@ -84,7 +134,6 @@
       scroller.layer.cornerRadius = layout.roundsPicture ? .zero : MainLayout.screenRadius
       CATransaction.commit()
       scroller.contentSize = layout.size
-      scroller.isScrollEnabled = !layout.roundsPicture
       let margin = layout.margin
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
@@ -92,11 +141,59 @@
         bottom: margin.height,
         right: margin.width
       )
+      scrollsItself()
       if opensAtTopLeft, !layout.roundsPicture {
         opensAtTopLeft = false
-        scroller.contentOffset = CGPoint(x: -margin.width, y: -margin.height)
+        scroller.contentOffset = opening(margin: margin)
+        anchor = nil
       }
       pane.resize(layout.pixels)
+    }
+
+    /// Whether the scroll view scrolls by itself: at 100%, but not while the person controls the Mac, whose own
+    /// scrolls the pointer's are then.
+    func scrollsItself() {
+      let actual = pane?.scale == .actual && pane?.shape != nil
+      scroller.isScrollEnabled = actual && pane?.input.controlling != true
+    }
+
+    /// The part of the picture shown, on the stage.
+    var shownRect: CGRect {
+      convert(canvas.bounds, from: canvas)
+        .intersection(bounds)
+    }
+
+    // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.
+    private func opening(margin: CGSize) -> CGPoint {
+      let topLeft = CGPoint(x: -margin.width, y: -margin.height)
+      guard let anchor else {
+        return topLeft
+      }
+      let size = canvas.bounds.size
+      let wanted = CGPoint(x: anchor.share.x * size.width - anchor.at.x, y: anchor.share.y * size.height - anchor.at.y)
+      let farthest = CGPoint(x: size.width - bounds.width + margin.width, y: size.height - bounds.height + margin.height)
+      return CGPoint(
+        x: min(max(wanted.x, topLeft.x), max(topLeft.x, farthest.x)),
+        y: min(max(wanted.y, topLeft.y), max(topLeft.y, farthest.y))
+      )
+    }
+
+    // The input's changes the stage follows: control starting or stopping, the keys taken or not, and a let go, which
+    // cuts short what the stage has under way.
+    private func follow(_ input: StageInput?) {
+      input?.controlChanged = { [weak self] _ in
+        self?.scrollsItself()
+      }
+      input?.keysChanged = { [weak self] in
+        self?.takeKeys($0)
+      }
+      input?.stopped = { [weak self] in
+        self?.stopAll()
+      }
+    }
+
+    @objc private func keyChanged() {
+      pane?.input.keyChanged(window?.isKeyWindow == true)
     }
   }
 #endif

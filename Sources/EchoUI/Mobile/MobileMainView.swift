@@ -3,11 +3,13 @@ import SwiftUI
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
 /// picture comes and doesn't change as the bar shows. While a visit is in sight with the whole window, the home
-/// indicator is asked to dim and, in a window that fills its screen, the status bar hides.
-public struct MobileMainView<Picture: View>: View {
+/// indicator is asked to dim and, in a window that fills its screen, the status bar hides. Settings' shortcut card
+/// takes the next key typed through the recorder given.
+public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
   let picture: Picture
+  let recorder: Recorder
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
@@ -24,10 +26,17 @@ public struct MobileMainView<Picture: View>: View {
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
   ///   - picture: The Mac's picture, shown while the stage has it.
-  public init(state: MobileMainState, send: @escaping (MobileEvent) -> Void, @ViewBuilder picture: () -> Picture) {
+  ///   - recorder: The view that takes the next key typed while Settings waits for a new control shortcut.
+  public init(
+    state: MobileMainState,
+    send: @escaping (MobileEvent) -> Void,
+    @ViewBuilder picture: () -> Picture,
+    @ViewBuilder recorder: () -> Recorder
+  ) {
     self.state = state
     self.send = send
     self.picture = picture()
+    self.recorder = recorder()
   }
 
   /// The view's content.
@@ -120,8 +129,10 @@ public struct MobileMainView<Picture: View>: View {
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
-        MobileSettingsView(state: settings, send: send)
-          .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+        MobileSettingsView(state: settings, send: send) {
+          recorder
+        }
+        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
       }
     }
   }
@@ -205,6 +216,20 @@ public struct MobileMainView<Picture: View>: View {
   // The split view's own measure: one column wide, it shows the list or the page.
   private var oneColumn: Bool {
     widthClass == .compact
+  }
+}
+
+extension MobileMainView where Recorder == EmptyView {
+  /// Creates the window's content with no view to take a new control shortcut, as where none is recorded.
+  ///
+  /// - Parameters:
+  ///   - state: What it draws.
+  ///   - send: Receives what the person does.
+  ///   - picture: The Mac's picture, shown while the stage has it.
+  public init(state: MobileMainState, send: @escaping (MobileEvent) -> Void, @ViewBuilder picture: () -> Picture) {
+    self.init(state: state, send: send, picture: picture) {
+      EmptyView()
+    }
   }
 }
 

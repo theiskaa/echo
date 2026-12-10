@@ -7,22 +7,30 @@ import Observation
 import SwiftUI
 
 /// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
-/// person's choices. It only watches, so the visit's clipboard reads and writes nothing and brought files have nowhere
-/// to land. As the scene moves between phases it does as ``SceneRule`` says: a visit that leaves pauses, its link
-/// closed politely within the time the system gives, and is kept as left, so a scene made again soon after opens it
-/// again. While the scene is active the screen stays lit as the visit says.
+/// person's choices, with this device's clipboard for text; brought files have nowhere to land. The control shortcut
+/// and whether ⌥Tab and ⌥Space are remapped are the person's, read afresh each time. As the scene moves between
+/// phases it does as ``SceneRule`` says: a visit that leaves pauses, its link closed politely within the time the
+/// system gives, and is kept as left, so a scene made again soon after opens it again. While the scene is active the
+/// screen stays lit as the visit says. Coming back active while controlling after ⌘Tab or ⌘Space went to this device,
+/// a line says how to send them to the Mac (``SwitchHint``), at most twice ever.
 @Observable
 final class StageController {
   /// Every visit in turn.
   let visit: Visit
   /// Where each visit's picture shows.
   let pane: StagePane
+  /// How many times a line over the picture has been asked to play: each switch line plays it again.
+  private(set) var hintPlays = 0
 
   // Whether the scene is active, as the screen stays lit only then.
   private var isActive = false
+  // The line about how the scene left, for the visit it showed over.
+  private var shownLine: (line: SwitchHint, serial: Int)?
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
   @ObservationIgnored private let clock: any Clock<Duration>
+  // The time on the presses' clock, since the device started, which the scene's resign is told by.
+  @ObservationIgnored private let uptime: () -> Duration
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
@@ -43,6 +51,8 @@ final class StageController {
   ///   - preferences: Its name, when each Mac was last opened from it, and the visit the stage left.
   ///   - system: What it asks of the system as visits come and go.
   ///   - clock: What its waits, and its visits', are timed on; the real clock unless a test says otherwise.
+  ///   - clipboard: This device's clipboard.
+  ///   - uptime: The time since the device started, the clock key presses are timed on.
   ///   - rule: When a dropped link is tried again.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, unless a test says otherwise.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
@@ -53,15 +63,18 @@ final class StageController {
     preferences: MobilePreferences,
     system: StageSystem = .inert,
     clock: any Clock<Duration> = ContinuousClock(),
+    clipboard: MobileClipboard = .live(),
+    uptime: @escaping () -> Duration = { .seconds(ProcessInfo.processInfo.systemUptime) },
     rule: ReconnectRule = ReconnectRule(),
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
     onChange: @escaping () -> Void
   ) {
-    let pane = StagePane()
+    let pane = StagePane(clipboard: clipboard, clock: clock)
     self.pane = pane
     self.preferences = preferences
     self.system = system
     self.clock = clock
+    self.uptime = uptime
     elapsed = Self.elapsed(on: clock)
     let visit = Visit(
       front: VisitFront(
@@ -73,15 +86,15 @@ final class StageController {
             here: kind.here,
             looks: preferences.looks,
             showsStats: false,
-            keys: "",
-            keysCapped: ""
+            keys: preferences.controlShortcut.shown,
+            keysCapped: preferences.controlShortcut.capped
           )
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: dial,
         rule: rule,
         awake: .screen(quietAfter: kind.quietAfter),
-        clipboard: { .unused },
+        clipboard: { .mobile(clipboard) },
         arriving: { .refusing },
         surface: .stage(pane),
         present: {},
@@ -92,6 +105,11 @@ final class StageController {
     )
     self.visit = visit
     pane.told = { [weak visit] in visit?.resize($0) }
+    pane.pick = { [weak visit] in visit?.show(scale: $0) }
+    pane.input.toggle = { [weak visit] in visit?.toggleControl() }
+    pane.input.watched = { [weak visit] in visit?.watchingInput() }
+    pane.input.shortcut = { preferences.controlShortcut }
+    pane.input.remaps = { preferences.remaps }
     follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] _ in
@@ -131,12 +149,28 @@ final class StageController {
     return left
   }
 
-  /// The scene's phase changed: the stage does as ``SceneRule`` says.
+  /// What the stage says over the visit's picture now: the control note while it shows, and the line due about how
+  /// the scene last left, for the visit it showed over.
+  var lines: StageLines {
+    let line = shownLine.flatMap { $0.serial == visit.shown?.serial ? $0.line : nil }
+    return StageLines(noteShown: pane.noteShown, switchLine: line, plays: hintPlays)
+  }
+
+  /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
+  /// leaving active is when ⌘Tab or ⌘Space took the person to this device's own, which coming back may tell.
   ///
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
+    let wasActive = isActive
     isActive = phase == .active
+    if wasActive, !isActive {
+      pane.input.keys.resigned(at: uptime())
+    }
+    pane.input.activeChanged(isActive)
     apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))
+    if !wasActive, isActive {
+      tellSwitch()
+    }
   }
 
   /// Whether the person is resizing the window by hand: the stage tells the Mac nothing meanwhile.
@@ -144,6 +178,18 @@ final class StageController {
   /// - Parameter resizing: Whether they are.
   func resizing(_ resizing: Bool) {
     pane.resizing(resizing)
+  }
+
+  // Coming back active while controlling, with ⌥Tab and ⌥Space remapped, after ⌘Tab or ⌘Space went to this device:
+  // the line that says how to send them to the Mac, counted, as it shows at most twice ever.
+  private func tellSwitch() {
+    let line = pane.input.keys.switchLine(shown: preferences.switchHints)
+    guard let line, preferences.remaps, visit.menu.controlling, let serial = visit.shown?.serial else {
+      return
+    }
+    preferences.switchHints += 1
+    shownLine = (line, serial)
+    hintPlays += 1
   }
 
   private var visitUnderWay: Bool {

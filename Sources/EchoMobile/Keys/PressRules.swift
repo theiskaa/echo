@@ -35,4 +35,17 @@ nonisolated enum PressRules {
     }
     return modifiers.subtracting(.capsLock) == .command && characters.lowercased() == "v"
   }
+
+  /// Whether a view taking the keys refuses an action UIKit asks it about, as for a menu item or the system's own key
+  /// command. While controlling it refuses all but the paste, so nothing of the system's answers a press meant for the
+  /// Mac and the press reaches the view; while watching it refuses only the paste, as there is nothing here to paste
+  /// into, and leaves every other action to the views behind it.
+  ///
+  /// - Parameters:
+  ///   - isPaste: Whether the action is `paste:`.
+  ///   - controlling: Whether the person is controlling the Mac.
+  /// - Returns: Whether it is refused.
+  static func refuses(isPaste: Bool, controlling: Bool) -> Bool {
+    isPaste != controlling
+  }
 }

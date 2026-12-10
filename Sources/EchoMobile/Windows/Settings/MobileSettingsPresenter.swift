@@ -2,7 +2,8 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The iPad's Settings: its name as typed, and the Macs it is paired with, each with Forget.
+/// The iPad's Settings: its name as typed; the control shortcut, drawn as the Mac's Settings draws it, with the switch
+/// for ⌥Tab and ⌥Space; and the Macs it is paired with, each with Forget.
 enum MobileSettingsPresenter {
   /// Settings.
   ///
@@ -11,8 +12,17 @@ enum MobileSettingsPresenter {
   ///   - paired: The Macs this iPad is paired with.
   ///   - looks: The names and icons shown.
   ///   - forgetFailed: Why the last Forget failed, if it did.
+  ///   - keys: The control shortcut and the remaps, and the shortcut's recording.
+  ///   - here: The device, whose system a refused shortcut names.
   /// - Returns: What Settings draws.
-  static func state(name: String?, paired: [PairedMac], looks: MacLooks, forgetFailed: String?) -> MobileSettingsState {
+  static func state(
+    name: String?,
+    paired: [PairedMac],
+    looks: MacLooks,
+    forgetFailed: String?,
+    keys: MobileKeysChoice = MobileKeysChoice(),
+    here: Here = .iPad
+  ) -> MobileSettingsState {
     let macs = paired.map { mac in
       let look = looks.look(of: mac)
       let shown = look.shownName(own: mac.name)
@@ -33,6 +43,20 @@ enum MobileSettingsPresenter {
       done: MobileSettingsWords.done,
       thisIPad: MobileSettingsWords.thisIPad,
       name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
+      shortcut: ShortcutCardPresenter.card(
+        keys.shortcut,
+        standard: .mobileStandard,
+        recording: keys.recording,
+        typed: keys.typed,
+        here: here
+      ),
+      whileControlling: MobileSettingsWords.whileControlling,
+      remaps: SwitchRowState(
+        title: MobileSettingsWords.remaps,
+        detail: MobileSettingsWords.remapsDetail,
+        isOn: keys.remaps,
+        symbol: "keyboard"
+      ),
       macs: MacListState(
         title: MobileSettingsWords.macs,
         macs: macs,

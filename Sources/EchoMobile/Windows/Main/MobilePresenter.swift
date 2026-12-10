@@ -11,7 +11,9 @@ import Foundation
 /// are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for adding a
 /// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has
 /// the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
-/// place: the list of Macs is away until the person brings it back.
+/// place: the list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note
+/// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
+/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -37,6 +39,7 @@ enum MobilePresenter {
   ///   - columns: What the system's sidebar button, or the system laying the two out, last made of the list and the
   ///     page while the window has room for both.
   ///   - settings: Settings, while open.
+  ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -54,7 +57,8 @@ enum MobilePresenter {
     typed: String,
     front: MobileFront,
     columns: MobileColumnsChoice,
-    settings: MobileSettingsState?
+    settings: MobileSettingsState?,
+    lines: StageLines = StageLines()
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let visitRow = visit?.row(in: macs)
@@ -117,7 +121,7 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      picture: visit.map { picture($0.chrome, shape: $0.chrome.scale == .fit ? shape : nil) },
+      picture: visit.map { picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines) },
       isOnStage: isOnStage,
       front: front,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
@@ -131,11 +135,9 @@ enum MobilePresenter {
   }
 
   // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it:
-  // while connecting, the page's Cancel is the bar's button, and the page has none. Its controls are the Mac's, with
-  // Control shown but not offered, as iOS doesn't offer control.
+  // while connecting, the page's Cancel is the bar's button, and the page has none. Its controls are the Mac's.
   private static func shown(_ header: HeaderState, _ stage: StageState) -> (HeaderState, MobileStageState?) {
     var header = header
-    header.controls?.canControl = false
     guard case .connecting(var message) = stage, let cancel = message.secondary, cancel.event == .leave else {
       return (header, Self.stage(stage))
     }
@@ -144,12 +146,33 @@ enum MobilePresenter {
     return (header, .connecting(message))
   }
 
-  // The visit's picture: the shape it stands in, and what the Mac's window draws over its own. The note at its bottom
-  // is left out: every note a visit from iOS has is about control, which iOS doesn't offer.
-  private static func picture(_ chrome: ViewerChromeState, shape: CGSize?) -> MobilePictureState {
-    var chrome = chrome
-    chrome.note = nil
-    return MobilePictureState(shape: shape, chrome: chrome)
+  // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
+  // shows, and the line at its foot.
+  private static func picture(_ visit: VisitShown, shape: CGSize?, lines: StageLines) -> MobilePictureState {
+    MobilePictureState(
+      shape: shape,
+      chrome: visit.chrome,
+      showsControlNote: lines.noteShown,
+      hint: hint(visit, lines: lines)
+    )
+  }
+
+  // The line at the picture's foot while it has the stage and the Mac lets this device control it: the keys that send
+  // the Mac what went to this device, once they did, and otherwise the control shortcut, as the Mac's window says it.
+  private static func hint(_ visit: VisitShown, lines: StageLines) -> ControlHintState? {
+    let chrome = visit.chrome
+    guard visit.onStage, chrome.canControl || chrome.controlReturns else {
+      return nil
+    }
+    guard let line = lines.switchLine else {
+      return ControlHintState(
+        keys: chrome.controlNote.keys,
+        words: ViewerWords.takesControl,
+        visit: visit.serial,
+        plays: lines.plays
+      )
+    }
+    return ControlHintState(keys: line.keys, words: line.words(on: chrome.name), visit: visit.serial, plays: lines.plays)
   }
 
   // The visit's stage as the iPad draws it.

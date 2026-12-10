@@ -4,8 +4,9 @@ import Foundation
 import Observation
 
 /// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
-/// opened from it, the person's choice in the window, which Echo opens on again, and the visit the stage left as the
-/// scene went to the background, which a scene made again soon after dials again.
+/// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
+/// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
+/// and ⌥Space send ⌘Tab and ⌘Space, and how many times the line about switching apps on the Mac has shown.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -13,6 +14,9 @@ final class MobilePreferences {
     static let lastOpened = "lastOpened"
     static let choice = "choice"
     static let left = "left"
+    static let controlShortcut = "controlShortcut"
+    static let remaps = "remaps"
+    static let switchHints = "switchHints"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -39,11 +43,30 @@ final class MobilePreferences {
     didSet { defaults.set(left?.rawValue, forKey: Key.left) }
   }
 
+  /// The shortcut that takes control and gives it back: ⌃⌘` unless the person picked another.
+  var controlShortcut: ControlShortcut {
+    didSet {
+      let encoder = JSONEncoder()
+      defaults.set(try? encoder.encode(controlShortcut), forKey: Key.controlShortcut)
+    }
+  }
+
+  /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling: on unless the person turned it off.
+  var remaps: Bool {
+    didSet { defaults.set(remaps, forKey: Key.remaps) }
+  }
+
+  /// How many times the line about switching apps on the Mac has shown, as it shows at most twice ever.
+  var switchHints: Int {
+    didSet { defaults.set(switchHints, forKey: Key.switchHints) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
   init(_ defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    defaults.register(defaults: [Key.remaps: true])
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
@@ -51,6 +74,14 @@ final class MobilePreferences {
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
     left = defaults.string(forKey: Key.left)
       .flatMap(StageLeft.init(rawValue:))
+    // One that no longer reads, or that is refused now, is ⌃⌘`.
+    let decoder = JSONDecoder()
+    controlShortcut =
+      defaults.data(forKey: Key.controlShortcut)
+      .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
+      .flatMap { $0.mobileRefusal == nil ? $0 : nil } ?? .mobileStandard
+    remaps = defaults.bool(forKey: Key.remaps)
+    switchHints = defaults.integer(forKey: Key.switchHints)
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.

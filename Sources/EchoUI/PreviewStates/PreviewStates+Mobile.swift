@@ -292,16 +292,30 @@
         .clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
     }
 
-    /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture.
+    /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its
+    /// control shortcut is iOS's.
     static var mobileWatched: ViewerChromeState {
-      var chrome = controlling
+      var chrome = mobileControlled
       chrome.status = "Watching"
       chrome.dot = .live
       chrome.mode = .watching
-      chrome.showsStats = false
-      chrome.statsLines = []
       return chrome
     }
+
+    /// What a visit from iOS shows round Studio's picture while the person controls it.
+    static var mobileControlled: ViewerChromeState {
+      var chrome = controlling
+      chrome.showsStats = false
+      chrome.statsLines = []
+      chrome.controlNote.keys = "⌃ ⌘ `"
+      return chrome
+    }
+
+    /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
+    static let mobileHint = ControlHintState(keys: "⌃ ⌘ `", words: "takes control", visit: 1)
+
+    /// The line at the picture's foot after ⌘Tab went to the iPad.
+    static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
 
     /// Studio's picture paused by a reconnect that has lasted: dimmed, under Reconnecting and what to check.
     static let mobilePaused = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
@@ -314,10 +328,9 @@
     ]
 
     /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
-    /// controls, Control not offered, with the list of Macs away.
+    /// controls, with the list of Macs away.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
-      var controls = picture.chrome
-      controls.canControl = false
+      let controls = picture.chrome
       var state = mobileHome
       state.stage = .picture
       state.isOnStage = true
@@ -335,7 +348,21 @@
     }
 
     static var mobileWatching: MobileMainState {
-      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
+      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched, hint: mobileHint))
+    }
+
+    /// Studio's picture as control begins, under the control note.
+    static var mobileControlling: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
+    }
+
+    /// Studio's picture while controlling, after ⌘Tab went to the iPad.
+    static var mobileSwitchLine: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, hint: mobileSwitchHint))
     }
 
     /// Studio's picture at 100%, where it has its whole room and scrolls in it.
@@ -379,6 +406,18 @@
       return state
     }
 
+    static var mobileWithSettingsRecording: MobileMainState {
+      var state = mobileHome
+      var settings = mobileSettings
+      settings.shortcut.keys = ["Type a shortcut"]
+      settings.shortcut.spoken = "Type a shortcut"
+      settings.shortcut.isRecording = true
+      settings.shortcut.detail = "iPadOS keeps ⌘Tab for itself."
+      settings.shortcut.change = "Cancel"
+      state.settings = settings
+      return state
+    }
+
     static var mobileWithSettingsNoMacs: MobileMainState {
       var state = mobileHome
       state.settings = mobileSettingsNoMacs
@@ -412,6 +451,8 @@
       PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
       PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
       PreviewSample(name: "watching", state: mobileWatching),
+      PreviewSample(name: "controlling", state: mobileControlling),
+      PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
       PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
       PreviewSample(name: "watching-actual", state: mobileActualSize),
@@ -439,6 +480,7 @@
       PreviewSample(name: "cant-start", state: mobileCantStart),
       PreviewSample(name: "settings", state: mobileWithSettings),
       PreviewSample(name: "settings-empty", state: mobileWithSettingsNoMacs),
+      PreviewSample(name: "settings-recording", state: mobileWithSettingsRecording),
     ]
 
     static let mobileSettings = MobileSettingsState(
@@ -446,6 +488,22 @@
       done: "Done",
       thisIPad: "This iPad",
       name: NameFieldState(label: "Name", text: "", placeholder: "iPad"),
+      shortcut: ShortcutCardState(
+        keys: ["⌃", "⌘", "`"],
+        spoken: "⌃⌘`",
+        isRecording: false,
+        title: "Take or give back control",
+        detail: nil,
+        change: "Change Shortcut…",
+        reset: nil
+      ),
+      whileControlling: "While you control",
+      remaps: SwitchRowState(
+        title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+        detail: "iPadOS keeps ⌘Tab and ⌘Space for itself.",
+        isOn: true,
+        symbol: "keyboard"
+      ),
       macs: MacListState(
         title: "Macs",
         macs: [

@@ -46,7 +46,7 @@ struct StagePaneTests {
     let (pane, told) = paneTelling()
     pane.resize(CGSize(width: 2360, height: 1640))
     pane.end()
-    pane.begin(ViewerInput(clipboard: .unused, send: { _ in }))
+    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
     pane.newSession()
     pane.show(display: builtIn)
     #expect(told.all.isEmpty)
@@ -90,7 +90,7 @@ struct StagePaneTests {
     let pane = StagePane()
     let told = Recorder<Viewport>()
     pane.told = { told.record($0) }
-    pane.begin(ViewerInput(clipboard: .unused, send: { _ in }))
+    pane.begin(ViewerInput(clipboard: .mobile(.live()), send: { _ in }))
     pane.newSession()
     return (pane, told)
   }

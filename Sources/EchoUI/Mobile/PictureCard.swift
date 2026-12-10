@@ -5,9 +5,9 @@ import SwiftUI
 /// Mac's window draws over its picture (``ViewerOverlay``), kept inside the picture's corner. Until the display's
 /// shape is known the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its
 /// own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into, and the shadow comes
-/// from the card's ground under it. The control note never shows: a visit from iOS only watches. iOS's own, as the
-/// Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits it, the card's
-/// face and what is over it are the Mac's.
+/// from the card's ground under it. The control note shows as the state says, and the control hint plays at the
+/// picture's foot. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the
+/// rule that fits it, the card's face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -23,9 +23,16 @@ struct PictureCard<Picture: View>: View {
     picture
       .frame(width: frame.width, height: frame.height)
       .overlay {
-        if let chrome = state?.chrome {
-          ViewerOverlay(state: chrome, showsControlNote: false, corner: MainLayout.screenRadius)
+        if let state {
+          ViewerOverlay(state: state.chrome, showsControlNote: state.showsControlNote, corner: MainLayout.screenRadius)
             .clipShape(shape)
+        }
+      }
+      .overlay(alignment: .bottom) {
+        if let hint = state?.hint {
+          ControlHint(hint: hint)
+            .id([hint.visit, hint.plays])
+            .padding(.bottom, MainLayout.hintBottom)
         }
       }
       .cardFace(radius: MainLayout.screenRadius, elevation: .card)

@@ -10,7 +10,8 @@ import SwiftUI
 /// chose, whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and
 /// Settings. The choice is kept in the preferences, so it opens on the last one, and shows nothing chosen until the
 /// paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it left, as
-/// ``SceneRule`` says.
+/// ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the Mac
+/// meanwhile.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -37,6 +38,8 @@ final class MobileController {
 
   /// The stage's visits, while this iPad's key could be read.
   let stage: StageController?
+  /// Settings' recorder for the control shortcut.
+  let recorder: MobileShortcutRecorder
   @ObservationIgnored private let device: Result<ThisIPad, LinkError>
   @ObservationIgnored private let kind: DeviceKind
   @ObservationIgnored private let search: MacSearch
@@ -70,6 +73,7 @@ final class MobileController {
     self.kind = kind
     self.search = search
     self.preferences = preferences
+    recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisIPad) = device else {
       stage = nil
       return
@@ -93,9 +97,11 @@ final class MobileController {
       }
     }
     owner = self
-    // The list of Macs over a visit's picture covers it, so nothing goes to the Mac meanwhile.
     follow { [weak self] in
-      self?.listCoversPicture ?? false
+      guard let self else {
+        return false
+      }
+      return listCoversPicture || settingsOpen
     } apply: { [weak self] in
       self?.visit?.cover($0)
     }
@@ -125,8 +131,11 @@ final class MobileController {
           name: preferences.name,
           paired: paired,
           looks: preferences.looks,
-          forgetFailed: forgetFailed
-        ) : nil
+          forgetFailed: forgetFailed,
+          keys: keysChoice,
+          here: kind.here
+        ) : nil,
+      lines: stage?.lines ?? StageLines()
     )
   }
 
@@ -138,7 +147,7 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
-    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown)
+    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown, keys: keysChoice)
   }
 
   /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
@@ -193,12 +202,23 @@ final class MobileController {
     case .closeSettings:
       settingsOpen = false
       forgetFailed = nil
+      recorder.stop()
     case .name(let text):
       preferences.name = MacName.typed(text)
     case .settings(.forgetOpened(let id)):
       forget(id)
+    case .settings(.recordShortcut):
+      recorder.toggle()
+    case .settings(.resetShortcut):
+      recorder.reset()
     case .settings:
       break
+    case .remaps(let on):
+      preferences.remaps = on
+    case .switchApps:
+      stage?.pane.input.keys.sendCommand(KeyCode.tab)
+    case .spotlight:
+      stage?.pane.input.keys.sendCommand(KeyCode.space)
     case .openSystemSettings:
       openSystemSettings()
     case .typed(let text):
@@ -349,6 +369,16 @@ final class MobileController {
   private var listCoversPicture: Bool {
     let onStage = MobileColumnsChoice.onStage(visit?.shown)
     return onStage != nil && columns.columns(onStage: onStage) == .both
+  }
+
+  // The control shortcut, its recording, and the remaps, as Settings and the menu bar show them.
+  private var keysChoice: MobileKeysChoice {
+    MobileKeysChoice(
+      shortcut: preferences.controlShortcut,
+      recording: recorder.isRecording,
+      typed: recorder.last,
+      remaps: preferences.remaps
+    )
   }
 
   // The visit on the stage, while there is one.

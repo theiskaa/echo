@@ -41,7 +41,8 @@ struct MobilePresenterTests {
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
     shape: CGSize? = nil,
-    columns: MobileColumnsChoice = MobileColumnsChoice()
+    columns: MobileColumnsChoice = MobileColumnsChoice(),
+    lines: StageLines = StageLines()
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
@@ -59,7 +60,8 @@ struct MobilePresenterTests {
       typed: "",
       front: .list,
       columns: columns,
-      settings: nil
+      settings: nil,
+      lines: lines
     )
   }
 
@@ -71,7 +73,8 @@ struct MobilePresenterTests {
     onStage: Bool? = nil,
     typed: Bool = false,
     reconnectingShown: Bool = false,
-    scale: ViewerScale = .fit
+    scale: ViewerScale = .fit,
+    keys: String = ""
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -91,8 +94,8 @@ struct MobilePresenterTests {
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
-      keys: "",
-      keysCapped: ""
+      keys: keys,
+      keysCapped: keys
     )
     return VisitShown(
       address: "studio",
@@ -406,14 +409,48 @@ struct MobilePresenterTests {
     #expect(next.columns == .page)
   }
 
-  @Test("the picture's overlay holds no note about control")
-  func overlayHoldsNoControlNote() throws {
+  @Test("the picture's overlay keeps the visit's note about control, and the bar offers Control")
+  func overlayKeepsControlNote() throws {
     var watchOnly = watching
     watchOnly.control = .watchOnly
-    let visit = visit(.connected(watchOnly))
-    #expect(visit.chrome.note == ViewerWords.watchOnly("Studio"))
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit)
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
     #expect(shown.stage == .picture)
-    #expect(try #require(shown.picture).chrome.note == nil)
+    #expect(try #require(shown.picture).chrome.note == ViewerWords.watchOnly("Studio"))
+    let offered = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(offered.bar?.controls?.canControl == true)
+  }
+
+  @Test("the control note shows over the picture only while the stage says it does")
+  func controlNoteAsTheStageSays() throws {
+    let chosen = Chosen.mac(choiceID: studio.choiceID)
+    let quiet = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(try #require(quiet.picture).showsControlNote == false)
+    let noted = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: StageLines(noteShown: true))
+    #expect(try #require(noted.picture).showsControlNote)
+  }
+
+  @Test("as the picture arrives, the line at its foot names the control shortcut in use")
+  func hintNamesTheShortcut() throws {
+    let visit = visit(.connected(watching), keys: "⌃ ⌘ `")
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit)
+    let hint = ControlHintState(keys: "⌃ ⌘ `", words: ViewerWords.takesControl, visit: 1)
+    #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("once ⌘Tab went to this device, the line says the keys that switch the Mac's apps, and plays again")
+  func hintSaysTheSwitch() throws {
+    let lines = StageLines(switchLine: .appSwitcher, plays: 1)
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watching)), lines: lines)
+    let hint = ControlHintState(keys: "⌥ ⇥", words: MobileWords.switchesApps("Studio"), visit: 1, plays: 1)
+    #expect(try #require(shown.picture).hint == hint)
+  }
+
+  @Test("no line plays at the picture's foot while the Mac lets this device only watch")
+  func noHintWhileWatchOnly() throws {
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watchOnly)))
+    #expect(try #require(shown.picture).hint == nil)
   }
 }

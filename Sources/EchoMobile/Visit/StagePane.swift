@@ -9,8 +9,9 @@ import QuartzCore
 /// Where every visit's picture shows on this device, as the Mac's picture pane is there, and what the stage's view
 /// (``StageView``) reads: the layer the picture is drawn into, which outlives each visit, as a visit draws into it
 /// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
-/// visit's chrome, which says what VoiceOver reads of the picture, and its input. It tells the Mac the stage's size
-/// once per size, and nothing while held.
+/// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); and the
+/// control note, shown for a moment the first time control begins in a visit. It tells the Mac the stage's size once
+/// per size, and nothing while held.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -20,26 +21,44 @@ final class StagePane {
   private(set) var scale = ViewerScale.fit
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
+  /// Whether the control note shows over the picture.
+  private(set) var noteShown = false
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
-  /// The visit's input, while one is under way: nothing reaches it yet, as this device only watches.
-  @ObservationIgnored private(set) var input: ViewerInput?
+  /// Where the person's keys, clicks and scrolls on the stage go.
+  @ObservationIgnored let input: StageInput
   /// Tells the visit a viewport, which its session sends the Mac.
   @ObservationIgnored var told: (Viewport) -> Void = { _ in }
+  /// Asks the visit for Fit or 100%, as a pinch does.
+  @ObservationIgnored var pick: (ViewerScale) -> Void = { _ in }
+  @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var viewport = StageViewport()
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
   @ObservationIgnored private var reshaping = false
+  // Whether the control note has shown in this visit, and the wait before it fades.
+  @ObservationIgnored private var noteSeen = false
+  @ObservationIgnored private var noteTimer: Task<Void, Never>?
 
   /// Creates the pane, its layer set as the Mac's is.
-  init() {
+  ///
+  /// - Parameters:
+  ///   - clipboard: This device's clipboard, read inside the stage's paste.
+  ///   - clock: What the control note and key repeats are timed on; the real clock unless a test says otherwise.
+  init(clipboard: MobileClipboard = .live(), clock: any Clock<Duration> = ContinuousClock()) {
+    self.clock = clock
+    input = StageInput(clipboard: clipboard, clock: clock)
     PictureLayer.setUp(metalLayer)
+  }
+
+  isolated deinit {
+    noteTimer?.cancel()
   }
 
   /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
   ///
   /// - Parameter input: The visit's input.
   func begin(_ input: ViewerInput) {
-    self.input = input
+    self.input.begin(input)
     viewport.newVisit()
   }
 
@@ -48,7 +67,9 @@ final class StagePane {
     shape = nil
     scale = .fit
     chrome = nil
-    input = nil
+    input.end()
+    hideNote()
+    noteSeen = false
     _ = endReshaping()
     viewport.newVisit()
   }
@@ -83,13 +104,29 @@ final class StagePane {
     }
   }
 
-  /// The visit as its window draws it now.
+  /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in
+  /// the visit, and goes as control stops.
   ///
   /// - Parameter chrome: Its chrome.
   func draw(_ chrome: ViewerChromeState) {
+    let wasControlling = self.chrome.map(Self.controls) ?? false
+    let controls = Self.controls(chrome)
     if chrome != self.chrome {
       self.chrome = chrome
     }
+    input.draw(chrome)
+    if controls, !wasControlling, !noteSeen {
+      showNote()
+    } else if !controls {
+      hideNote()
+    }
+  }
+
+  /// Whether something is over the picture, so nothing goes to the Mac meanwhile.
+  ///
+  /// - Parameter covered: Whether it is.
+  func cover(_ covered: Bool) {
+    input.cover(covered)
   }
 
   /// The picture is asked for again, at the same size.
@@ -141,6 +178,32 @@ final class StagePane {
     } else {
       tell(viewport.release(.background))
     }
+  }
+
+  private func showNote() {
+    noteSeen = true
+    noteShown = true
+    noteTimer?.cancel()
+    // Unstructured: the note holds a moment, then fades; control stopping or the visit ending cancels it.
+    noteTimer = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Motion.noteHold)) != nil, !Task.isCancelled else {
+        return
+      }
+      self?.hideNote()
+    }
+  }
+
+  private func hideNote() {
+    noteTimer?.cancel()
+    noteTimer = nil
+    if noteShown {
+      noteShown = false
+    }
+  }
+
+  // Whether a visit drawn so has control under way on its picture.
+  private static func controls(_ chrome: ViewerChromeState) -> Bool {
+    chrome.mode == .controlling && chrome.hasPicture
   }
 
   // The stage is laid out at the new shape, or the visit it was for ended.

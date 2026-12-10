@@ -79,6 +79,20 @@ enum MobileWords {
     )
   }
 
+  static func switchesApps(_ name: String) -> String {
+    String(
+      localized: "switches apps on \(name)",
+      comment: "iPad: the line over the picture after ⌘Tab went to the iPad, after ⌥ ⇥; the name is the Mac's"
+    )
+  }
+
+  static func opensSpotlight(_ name: String) -> String {
+    String(
+      localized: "opens Spotlight on \(name)",
+      comment: "iPad: the line over the picture after ⌘Space went to the iPad, after ⌥ Space; the name is the Mac's"
+    )
+  }
+
   static func seesAs(_ name: String) -> String {
     let name = name.inSentence
     return String(

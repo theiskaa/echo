@@ -1,4 +1,5 @@
 import EchoFront
+import EchoWire
 import SwiftUI
 
 extension KeyboardShortcut {
@@ -6,19 +7,32 @@ extension KeyboardShortcut {
   ///
   /// - Parameter chord: The key and its modifiers.
   init(_ chord: MenuChord) {
-    var modifiers: EventModifiers = []
-    if chord.modifiers.contains(.command) {
-      modifiers.insert(.command)
+    self.init(KeyEquivalent(chord.key), modifiers: Self.modifiers(chord.modifiers))
+  }
+
+  /// The control shortcut as a menu item's key.
+  ///
+  /// - Parameter shortcut: The shortcut.
+  init(_ shortcut: ControlShortcut) {
+    // A shortcut kept always types a character; Esc's is the escape key's own.
+    let typed = shortcut.character.first.map { KeyEquivalent($0) } ?? .escape
+    self.init(shortcut.keyCode == KeyCode.escape ? .escape : typed, modifiers: Self.modifiers(shortcut.modifiers))
+  }
+
+  private static func modifiers(_ modifiers: Modifiers) -> EventModifiers {
+    var events: EventModifiers = []
+    if modifiers.contains(.command) {
+      events.insert(.command)
     }
-    if chord.modifiers.contains(.shift) {
-      modifiers.insert(.shift)
+    if modifiers.contains(.shift) {
+      events.insert(.shift)
     }
-    if chord.modifiers.contains(.option) {
-      modifiers.insert(.option)
+    if modifiers.contains(.option) {
+      events.insert(.option)
     }
-    if chord.modifiers.contains(.control) {
-      modifiers.insert(.control)
+    if modifiers.contains(.control) {
+      events.insert(.control)
     }
-    self.init(KeyEquivalent(chord.key), modifiers: modifiers)
+    return events
   }
 }

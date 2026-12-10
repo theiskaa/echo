@@ -2,10 +2,13 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; the stats, Fit and Actual
-/// Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu named for the
-/// Mac with its displays and the way out. What Echo has no use for, new items, saving, importing and printing, is
-/// taken away. Each item applies only while the window in front says so.
+/// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Take Control, the stats, Fit
+/// and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu named
+/// for the Mac with its displays, Switch Apps and Spotlight there, and the way out. What Echo has no use for, new
+/// items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is the
+/// system's while the person controls the Mac. While the keys go to the Mac, Echo's own items with keys are off, so
+/// their keys go there too; Take Control, which gives control back, and the Mac's items, stay on. Each item applies
+/// only while the window in front says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 
@@ -13,18 +16,26 @@ struct MobileCommands: Commands {
     CommandGroup(replacing: .appSettings) {
       Button(MenuBarWords.settings) { menu?.send(.openSettings) }
         .keyboardShortcut(KeyboardShortcut(MenuKeys.settings))
-        .disabled(menu == nil)
+        .disabled(menu == nil || quiet)
     }
     CommandGroup(replacing: .newItem) {}
     CommandGroup(replacing: .saveItem) {}
     CommandGroup(replacing: .importExport) {}
     CommandGroup(replacing: .printItem) {}
+    CommandGroup(replacing: .textEditing) {}
+    CommandGroup(replacing: .textFormatting) {}
     CommandGroup(after: .sidebar) {
+      Button(viewer?.controlling == true ? MenuBarWords.giveBack : MenuBarWords.takeControl) {
+        menu?.send(.main(.viewer(.toggleControl)))
+      }
+      .keyboardShortcut(KeyboardShortcut(menu?.state.shortcut ?? .mobileStandard))
+      .disabled(menu?.state.toggles != true)
+      Divider()
       Button(viewer?.showsStats == true ? MenuBarWords.hideStats : MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))
       }
       .keyboardShortcut(KeyboardShortcut(MenuKeys.stats))
-      .disabled(viewer?.connected != true)
+      .disabled(viewer?.connected != true || quiet)
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
       scaleItem(MenuBarWords.actualSize, .actual, key: MenuKeys.actualSize)
@@ -46,6 +57,13 @@ struct MobileCommands: Commands {
           .labelsHidden()
           Divider()
         }
+        sendItem(mac.switchApps, key: mac.remapped ? KeyboardShortcut(.tab, modifiers: .option) : nil, mac: mac) {
+          menu?.send(.switchApps)
+        }
+        sendItem(mac.spotlight, key: mac.remapped ? KeyboardShortcut(.space, modifiers: .option) : nil, mac: mac) {
+          menu?.send(.spotlight)
+        }
+        Divider()
         Button(mac.leave) { menu?.send(.main(.viewer(.leave))) }
       }
     }
@@ -55,6 +73,10 @@ struct MobileCommands: Commands {
     menu?.state.viewer
   }
 
+  private var quiet: Bool {
+    menu?.state.quiet == true
+  }
+
   // Fit or Actual Size, checked while the picture is at it.
   private func scaleItem(_ title: String, _ scale: ViewerScale, key: MenuChord) -> some View {
     Toggle(
@@ -62,6 +84,15 @@ struct MobileCommands: Commands {
       isOn: Binding(get: { viewer?.scale == scale }, set: { _ in menu?.send(.main(.viewer(.scale(scale)))) })
     )
     .keyboardShortcut(KeyboardShortcut(key))
-    .disabled(viewer?.connected != true)
+    .disabled(viewer?.connected != true || quiet)
+  }
+
+  // An item that sends the Mac a key iPadOS keeps, with its own key while that is remapped; on only while controlling.
+  private func sendItem(_ title: String, key: KeyboardShortcut?, mac: MobileMacMenu, send: @escaping () -> Void)
+    -> some View
+  {
+    Button(title, action: send)
+      .keyboardShortcut(key)
+      .disabled(!mac.sends)
   }
 }

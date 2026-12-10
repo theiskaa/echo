@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The Mac's picture as iOS draws it: the shape it stands in, and what the visit shows over it.
+/// The Mac's picture as iOS draws it: the shape it stands in, what the visit shows over it, the control note while it
+/// shows, and the line at its foot, as the control hint.
 public struct MobilePictureState: Equatable, Sendable {
   /// The shown display's size in pixels, of which only the shape counts; nil until the Mac says which display it
   /// shows, and at 100%, where the picture scrolls in it: the picture then has its whole room.
@@ -8,10 +9,17 @@ public struct MobilePictureState: Equatable, Sendable {
   /// What is drawn over the picture, as on the Mac: a paused picture's dimming and, once the pause has lasted,
   /// Reconnecting.
   public var chrome: ViewerChromeState
+  /// Whether the control note shows, as control first begins in a visit.
+  public var showsControlNote: Bool
+  /// The line at the picture's foot, played as it comes: the control shortcut as a visit's picture first arrives, or
+  /// how to switch the Mac's apps; nil while none applies.
+  public var hint: ControlHintState?
 
   /// Creates the state.
-  public init(shape: CGSize?, chrome: ViewerChromeState) {
+  public init(shape: CGSize?, chrome: ViewerChromeState, showsControlNote: Bool = false, hint: ControlHintState? = nil) {
     self.shape = shape
     self.chrome = chrome
+    self.showsControlNote = showsControlNote
+    self.hint = hint
   }
 }
