@@ -179,12 +179,14 @@ final class StageController {
     let input = pane.input
     switch event {
     case .press(.more), .activate(.more):
-      input.turnPage()
+      input.toggleTray()
+    case .press(.keyboard), .activate(.keyboard):
+      input.closeTray()
     case .press(let key), .lift(let key), .cancel(let key), .activate(let key):
       if !Self.sendsNothing.contains(key) {
         input.row(event, at: elapsed())
       }
-    case .slide, .fitted, .paste:
+    case .slide, .paste:
       input.row(event, at: elapsed())
     }
   }

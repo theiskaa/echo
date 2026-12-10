@@ -8,11 +8,25 @@ struct KeyRowPresenterTests {
     try #require(state.caps([key]).first)
   }
 
-  @Test("More reads which page shows of how many")
-  func morePage() throws {
-    let state = KeyRowPresenter.state(RowKeys.Shown(page: 1, pages: 3), isEnabled: true)
-    #expect(try cap(.more, in: state).value == "Page 2 of 3")
-    #expect(state.page == 1)
+  @Test("More reads whether its tray shows, and points up to open it and down to close it")
+  func moreTray() throws {
+    let closed = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
+    #expect(try cap(.more, in: closed).value == "Hidden")
+    #expect(try cap(.more, in: closed).face == .symbol(KeyRowSymbols.more))
+    let open = KeyRowPresenter.state(RowKeys.Shown(trayOpen: true), isEnabled: true)
+    #expect(try cap(.more, in: open).name == "More Keys")
+    #expect(try cap(.more, in: open).value == "Shown")
+    #expect(try cap(.more, in: open).face == .symbol(KeyRowSymbols.moreOpen))
+    #expect(open.trayOpen)
+  }
+
+  @Test("the arrow going and how many have gone reach the row, with haptics as asked")
+  func litAndHaptics() {
+    let state = KeyRowPresenter.state(RowKeys.Shown(lit: .up, beats: 3), isEnabled: true, haptics: true)
+    #expect(state.lit == .up)
+    #expect(state.beats == 3)
+    #expect(state.haptics)
+    #expect(!KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true).haptics)
   }
 
   @Test("each modifier reads its latch, and is drawn with it")

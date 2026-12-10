@@ -13,121 +13,117 @@ struct KeyRowFitTests {
   private let withoutModeOrKeyboard: Set<KeyRowKey> = [
     .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
   ]
-  // The keys More holds after the first page's that didn't fit.
-  private let more: [KeyRowKey] =
-    (1...12)
-    .map(KeyRowKey.function) + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
-  // The keys as they stand across with the four arrows.
-  private let acrossWithFour: [KeyRowKey] = [
-    .escape, .tab, .control, .option, .command, .shift, .left, .up, .down, .right, .mode, .paste, .more, .keyboard,
-  ]
+  private let functions = (1...12)
+    .map(KeyRowKey.function)
+  private let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
+  private let system: [KeyRowKey] = [.switchApps, .spotlight]
 
-  // The first page in a window `width` points wide, the row inside the card's inset at each side.
-  private func first(_ width: CGFloat, key: CGFloat = KeyRowLayout.key, present: Set<KeyRowKey>? = nil) -> [KeyRowKey] {
-    pages(width, key: key, present: present)[0].keys
+  // The row in a window `width` points wide, inside the card's inset at each side.
+  private func layout(
+    _ width: CGFloat,
+    key: CGFloat = KeyRowLayout.key,
+    present: Set<KeyRowKey>? = nil
+  ) -> KeyRowFit.Layout {
+    KeyRowFit.layout(
+      width: width - WindowChrome.cardInset * 2,
+      key: key,
+      present: present ?? every,
+      more: functions + moving + system
+    )
   }
 
-  private func pages(_ width: CGFloat, key: CGFloat = KeyRowLayout.key, present: Set<KeyRowKey>? = nil)
-    -> [KeyRowFit.Page]
-  {
-    KeyRowFit.pages(width: width - WindowChrome.cardInset * 2, key: key, present: present ?? every, more: more)
+  @Test("a window 320, 375, 393, 402, 430, 744 and 1,024 points wide holds 6, 8, 8, 8, 9, 16 and 22 cells")
+  func slots() {
+    let widths: [CGFloat] = [320, 375, 393, 402, 430, 744, 1024]
+    let slots = widths.map { KeyRowFit.slots(width: $0 - WindowChrome.cardInset * 2, key: KeyRowLayout.key) }
+    #expect(slots == [6, 8, 8, 8, 9, 16, 22])
   }
 
-  @Test("at 1,373, 1,024 and 744 points every key stands, with four arrows")
+  @Test("at 744 and 1,024 points every key stands with four arrows, the two groups apart")
   func wide() {
-    for width: CGFloat in [1373, 1024, 744] {
-      #expect(first(width) == acrossWithFour)
+    for width: CGFloat in [744, 1024] {
+      let row = layout(width)
+      #expect(row.leading == [[.escape, .tab], [.control, .option, .command, .shift]])
+      #expect(row.trailing == [.paste, .mode, .more, .left, .up, .down, .right, .keyboard])
+      #expect(row.apart)
     }
   }
 
-  @Test("at 430 points the row keeps Keyboard, More, Esc, ⌃, ⌘, the pad, Tab and ⌥")
+  @Test("at 430 points the row keeps every modifier and Tab, on one glass, the pad for the arrows")
   func at430() {
-    #expect(first(430) == [.escape, .tab, .control, .option, .command, .arrows, .more, .keyboard])
+    let row = layout(430)
+    #expect(row.leading == [[.escape, .tab], [.control, .option, .command, .shift]])
+    #expect(row.trailing == [.more, .arrows, .keyboard])
+    #expect(!row.apart)
   }
 
-  @Test("at 393 and at 375 points it keeps Keyboard, More, Esc, ⌃, ⌘, the pad and Tab")
+  @Test("at 402, 393 and 375 points it keeps Esc and every modifier, Tab going to the tray")
   func phones() {
-    for width: CGFloat in [393, 375] {
-      #expect(first(width) == [.escape, .tab, .control, .command, .arrows, .more, .keyboard])
+    for width: CGFloat in [402, 393, 375] {
+      let row = layout(width)
+      #expect(row.leading == [[.escape], [.control, .option, .command, .shift]])
+      #expect(row.trailing == [.more, .arrows, .keyboard])
+      #expect(row.tray.first == [[.tab, .paste, .mode]])
     }
   }
 
-  @Test("at 320 points it keeps Keyboard, More, Esc, ⌃, ⌘ and the pad")
+  @Test("at 320 points it keeps Keyboard, More, Esc, ⌃, ⌘ and the pad, ⇧ and ⌥ next in the tray")
   func at320() {
-    #expect(first(320) == [.escape, .control, .command, .arrows, .more, .keyboard])
+    let row = layout(320)
+    #expect(row.keys == [.escape, .control, .command, .more, .arrows, .keyboard])
+    #expect(row.tray.first == [[.tab, .option, .shift, .paste, .mode]])
+  }
+
+  @Test("before touch and typing, a phone's row keeps every modifier and Tab, and Paste goes to the tray")
+  func withoutModeKeys() {
+    let row = layout(393, present: withoutModeOrKeyboard)
+    #expect(row.leading == [[.escape, .tab], [.control, .option, .command, .shift]])
+    #expect(row.trailing == [.more, .arrows])
+    #expect(row.trayKeys.first == .paste)
   }
 
   @Test("with keys 64 points wide, as at the largest text size, 393 points keep Keyboard, More, Esc, ⌃ and ⌘")
   func largestText() {
-    #expect(first(393, key: 64) == [.escape, .control, .command, .more, .keyboard])
+    #expect(layout(393, key: 64).keys == [.escape, .control, .command, .more, .keyboard])
   }
 
-  @Test("More always stands")
+  @Test("More always stands, however narrow the row")
   func moreStands() {
-    for width: CGFloat in [0, 60, 120, 393, 1373] {
-      let all = pages(width)
-      #expect(all.allSatisfy { $0.keys.contains(.more) })
-    }
-    let alone = first(60, present: [.escape, .tab])
-    #expect(alone.contains(.more))
+    let row = KeyRowFit.layout(width: 10, key: KeyRowLayout.key, present: every, more: [])
+    #expect(row.keys.contains(.more))
   }
 
-  @Test("what doesn't fit falls into More's pages in its order, before the F-keys")
-  func overflow() {
-    let more = pages(393)
-      .dropFirst()
-      .flatMap(\.leading)
-    #expect(Array(more.prefix(5)) == [.option, .shift, .mode, .paste, .function(1)])
-    #expect(more == [.option, .shift, .mode, .paste] + self.more)
+  @Test("the tray holds what went, then the F-keys, then ⌦ to Page Down, then the system's keys, each group whole")
+  func trayOrder() {
+    let row = layout(393, present: withoutModeOrKeyboard)
+    #expect(row.trayKeys == [.paste] + functions + moving + system)
   }
 
-  @Test("More's pages are as wide as the row, with More and Keyboard at the same place on each")
-  func morePages() {
-    let all = pages(744)
-    let slots = KeyRowFit.slots(width: 744 - WindowChrome.cardInset * 2, key: KeyRowLayout.key)
-    #expect(all.count == 3)
-    for page in all.dropFirst() {
-      #expect(page.keys.count <= slots)
-      #expect(page.trailing == [.more, .keyboard])
-    }
-    #expect(all[0].trailing == [.mode, .paste, .more, .keyboard])
-  }
-
-  @Test("a key is never narrower than the touch minimum")
-  func touchMinimum() {
-    #expect(KeyRowFit.key(30) == KeyRowLayout.key)
-    #expect(KeyRowFit.key(90) == KeyRowLayout.keyMost)
-    #expect(first(393, key: 30) == first(393))
-  }
-
-  @Test("the order across never changes, only what stays")
-  func order() {
-    let across: [KeyRowKey] = [
-      .escape, .tab, .control, .option, .command, .shift, .arrows, .mode, .paste, .more, .keyboard,
-    ]
-    for width: CGFloat in stride(from: 320, through: 1373, by: 7) {
-      let kept = first(width)
-        .map { KeyRowFit.fourArrows.contains($0) ? .arrows : $0 }
-      let unique = kept.enumerated()
-        .filter { $0.offset == 0 || kept[$0.offset - 1] != $0.element }
-        .map(\.element)
-      #expect(unique == across.filter(unique.contains))
-    }
-  }
-
-  @Test("a row without the mode and Keyboard keys fits the keys it has")
-  func withoutTouchAndTyping() {
-    #expect(first(393, present: withoutModeOrKeyboard) == [.escape, .tab, .control, .option, .command, .arrows, .more])
+  @Test("a group shares the line before when it fits there whole, and starts its own when it doesn't")
+  func trayLines() {
+    let phone = layout(393, present: withoutModeOrKeyboard)
     #expect(
-      first(744, present: withoutModeOrKeyboard) == [
-        .escape, .tab, .control, .option, .command, .shift, .left, .up, .down, .right, .paste, .more,
+      phone.tray == [
+        [[.paste]], [Array(functions[0..<8])], [Array(functions[8..<12])], [moving, system],
       ]
     )
+    #expect(layout(744).tray == [[functions], [moving, system]])
+    #expect(layout(1024).tray == [[functions, moving, system]])
   }
 
-  @Test("the row is a key's height and its padding")
-  func height() {
-    #expect(KeyRowFit.height(key: KeyRowLayout.key) == 52)
-    #expect(KeyRowFit.height(key: 100) == 72)
+  @Test("F-keys break only between fours")
+  func functionFours() {
+    let lines = layout(320).tray
+      .map { $0.flatMap(\.self) }
+      .filter { $0.contains(.function(1)) || $0.contains(.function(5)) || $0.contains(.function(9)) }
+    #expect(lines == [Array(functions[0..<4]), Array(functions[4..<8]), Array(functions[8..<12])])
+  }
+
+  @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")
+  func keyWidths() {
+    #expect(KeyRowFit.key(30) == KeyRowLayout.key)
+    #expect(KeyRowFit.key(50) == 50)
+    #expect(KeyRowFit.key(90) == KeyRowLayout.keyMost)
+    #expect(KeyRowFit.height(key: KeyRowLayout.key) == KeyRowLayout.key + KeyRowLayout.padding * 2)
   }
 }

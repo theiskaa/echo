@@ -20,20 +20,29 @@ extension StageInput {
       toggles(keys.row { $0.activate(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
-    case .fitted(let pages):
-      keys.row { $0.fitted(pages, held: $1) }
     case .paste(let text):
       paste(text)
     }
   }
 
-  /// More: the keys row's next page shows, and from the last the first, every key of it still down coming up.
-  func turnPage() {
-    keys.row { $0.turnPage(held: $1) }
+  /// More: its tray opens above the keys row, or closes.
+  func toggleTray() {
+    keys.row { row, _ in
+      row.toggleTray()
+      return []
+    }
   }
 
-  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, and it shows its first page
-  /// when it comes back.
+  /// More's tray closes, as the person touched the picture or the Keyboard key.
+  func closeTray() {
+    keys.row { row, _ in
+      row.closeTray()
+      return []
+    }
+  }
+
+  /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, and More's tray is closed when
+  /// it comes back.
   func rowHidden() {
     keys.row { $0.hidden(held: $1) }
   }

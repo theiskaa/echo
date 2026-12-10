@@ -475,6 +475,8 @@
       PreviewSample(name: "keys", state: mobileKeys(keyRow)),
       PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
       PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
+      PreviewSample(name: "keys-more-latched", state: mobileKeys(keyRowMoreLatched)),
+      PreviewSample(name: "keys-lit", state: mobileKeys(keyRowLit)),
       PreviewSample(name: "keys-paused", state: mobileKeysPaused),
       PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
       PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),

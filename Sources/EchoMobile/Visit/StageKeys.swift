@@ -62,6 +62,7 @@ final class StageKeys {
     repeater = KeyRepeater(clock: clock)
     repeater.send = { [weak self] in
       self?.sendRemapped($0)
+      self?.row.repeated($0.code)
     }
   }
 
@@ -336,7 +337,7 @@ final class StageKeys {
           continue
         }
       }
-      send(key)
+      send(key, repeats: RowKeys.repeats(key.code))
     }
     return .handled
   }
@@ -355,13 +356,13 @@ final class StageKeys {
     }
   }
 
-  // A key goes to the Mac while controlling, through the remaps, and the newest repeats.
-  private func send(_ key: Key?) {
+  // A key goes to the Mac while controlling, through the remaps, and the newest repeats unless it goes once.
+  private func send(_ key: Key?, repeats: Bool = true) {
     guard let key, isControlling else {
       return
     }
     sendRemapped(key)
-    repeater.note(key)
+    repeater.note(key, repeats: repeats)
   }
 
   // A key goes to the Mac through the remaps, as itself or with ⌥ and ⌘ swapped around it.

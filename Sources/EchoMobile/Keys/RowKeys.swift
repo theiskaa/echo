@@ -14,18 +14,21 @@ import EchoWire
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
 /// for as long as that ⌘ does. Any other input but a modifier, the row's ⌘ key included, ends it: ⌘ comes up first,
 /// which is what picks the app there, so ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
-/// once going with it and no other latch. The row's pages turn here too, as every key of a page still down comes up as
-/// it turns. What each call returns goes to the Mac in order. Pure.
+/// once going with it and no other latch. More's tray opens and closes here too, and the arrow going is kept, with a
+/// count of the arrows sent, so the row lights each. Only the keys a Mac's own keyboard repeats repeat: the arrows, ⌦,
+/// Page Up and Page Down (``repeats(_:)``). What each call returns goes to the Mac in order. Pure.
 nonisolated struct RowKeys {
-  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, and which page shows of how
-  /// many.
+  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether More's tray is open,
+  /// and the arrow going with how many have gone.
   struct Shown: Equatable {
     /// Each modifier's latch, by its key.
     var latches: [KeyRowKey: Latch] = [:]
-    /// Which page shows: 0 for the first.
-    var page = 0
-    /// How many pages the row has at its width.
-    var pages = 1
+    /// Whether More's tray is open.
+    var trayOpen = false
+    /// The arrow down on the Mac from the pad or its own key; nil while none is.
+    var lit: KeyRowKey?
+    /// How many arrows the row has sent, each repeat counted.
+    var beats = 0
   }
 
   // The modifiers, in the order their ups go.
@@ -82,8 +85,9 @@ nonisolated struct RowKeys {
   private var pad = ArrowPad()
   // Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
   private var switching = false
-  private var page = 0
-  private var pages = 1
+  private var trayOpen = false
+  private var lit: KeyRowKey?
+  private var beats = 0
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
@@ -99,7 +103,7 @@ nonisolated struct RowKeys {
     if switching {
       latches[.command] = .locked
     }
-    return Shown(latches: latches, page: page, pages: pages)
+    return Shown(latches: latches, trayOpen: trayOpen, lit: lit, beats: beats)
   }
 
   /// Whether Switch Apps holds ⌘ while the Mac's switcher shows.
@@ -268,37 +272,28 @@ nonisolated struct RowKeys {
     return ups(from: before, held: held)
   }
 
-  /// More: the next page shows, and from the last the first. Every key still down comes up, as its view went, and a
-  /// finger's touch on a modifier ends; the latches stay, so ⌘ latched goes with an F-key.
-  ///
-  /// - Parameter held: The modifiers a hardware keyboard holds.
-  /// - Returns: The keys.
-  mutating func turnPage(held: Modifiers) -> [Key] {
-    page = (page + 1) % pages
-    return letUp(held: held)
+  /// More: its tray opens, or closes. The latches stay, so ⌘ latched goes with an F-key; a key of the tray still down
+  /// comes up as its view goes.
+  mutating func toggleTray() {
+    trayOpen.toggle()
   }
 
-  /// The row laid its keys out on `pages` pages at its width: the page shown stays if it still is one, else the first
-  /// shows, and every key still down comes up, as the keys moved.
-  ///
-  /// - Parameters:
-  ///   - pages: How many, one at least.
-  ///   - held: The modifiers a hardware keyboard holds.
-  /// - Returns: The keys.
-  mutating func fitted(_ pages: Int, held: Modifiers) -> [Key] {
-    let pages = max(pages, 1)
-    guard pages != self.pages else {
-      return []
-    }
-    self.pages = pages
-    if page >= pages {
-      page = .zero
-    }
-    return letUp(held: held)
+  /// More's tray closes, as the person touched the picture or the Keyboard key.
+  mutating func closeTray() {
+    trayOpen = false
   }
 
-  /// The row hid: every key it holds comes up, latches and Switch Apps' ⌘ too, as nothing shows them any more, and it
-  /// shows its first page when it comes back.
+  /// An arrow went again, as a held key repeats: if it is the row's arrow going, it lights again.
+  ///
+  /// - Parameter code: The key's code.
+  mutating func repeated(_ code: UInt16) {
+    if let lit, down[lit] == code {
+      beats += 1
+    }
+  }
+
+  /// The row hid: every key it holds comes up, latches and Switch Apps' ⌘ too, as nothing shows them any more, and
+  /// More's tray is closed when it comes back.
   ///
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
@@ -309,11 +304,11 @@ nonisolated struct RowKeys {
     for modifier in RowModifier.allCases {
       self[modifier].letGo()
     }
-    page = .zero
+    trayOpen = false
     return ups + self.ups(from: before, held: held)
   }
 
-  /// Everything was let go on the Mac: nothing here is down any more, and nothing is sent for it. The page stays.
+  /// Everything was let go on the Mac: nothing here is down any more, and nothing is sent for it. More's tray closes.
   mutating func letGo() {
     for modifier in RowModifier.allCases {
       self[modifier].letGo()
@@ -321,6 +316,18 @@ nonisolated struct RowKeys {
     down = [:]
     pad = ArrowPad()
     switching = false
+    trayOpen = false
+    lit = nil
+  }
+
+  /// Whether a key held on the row repeats, as a Mac's own keyboard repeats it: the arrows, ⌦, Page Up and Page Down.
+  /// Esc, Tab, the F-keys, Home and End go once, however long they are held.
+  ///
+  /// - Parameter code: The key's code.
+  /// - Returns: Whether it repeats.
+  static func repeats(_ code: UInt16) -> Bool {
+    [KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.forwardDelete, KeyCode.pageUp, KeyCode.pageDown]
+      .contains(code)
   }
 
   /// A key's code on the Mac; nil for a key that sends none itself.
@@ -390,6 +397,7 @@ nonisolated struct RowKeys {
     let keys = down.sorted { $0.value < $1.value }
       .flatMap { goUp($0.key, held: held, usesOnce: false) }
     pad = ArrowPad()
+    lit = nil
     let before = downModifiers
     for modifier in RowModifier.allCases {
       self[modifier].endTouch()
@@ -446,6 +454,10 @@ nonisolated struct RowKeys {
       return []
     }
     down[key] = code
+    if Self.arrows.contains(key) {
+      lit = key
+      beats += 1
+    }
     return [sent]
   }
 
@@ -456,8 +468,14 @@ nonisolated struct RowKeys {
     else {
       return []
     }
+    if key == lit {
+      lit = nil
+    }
     return [sent] + (usesOnce ? use(held: held) : [])
   }
+
+  // The arrows' own keys, which light as they go.
+  private static let arrows: Set<KeyRowKey> = [.left, .right, .up, .down]
 
   // A key's down and up together.
   private func tap(_ code: UInt16, _ modifiers: Modifiers) -> [Key] {

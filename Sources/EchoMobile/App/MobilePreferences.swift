@@ -6,8 +6,8 @@ import Observation
 /// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
-/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, and whether the
-/// person asked for the keys row.
+/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
+/// person asked for the keys row, and whether its keys play haptics.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -19,6 +19,7 @@ final class MobilePreferences {
     static let remaps = "remaps"
     static let switchHints = "switchHints"
     static let showsKeys = "showsKeys"
+    static let haptics = "haptics"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -69,12 +70,17 @@ final class MobilePreferences {
     didSet { defaults.set(showsKeys, forKey: Key.showsKeys) }
   }
 
+  /// Whether the keys row's keys play haptics, where the device plays them: on unless the person turned them off.
+  var haptics: Bool {
+    didSet { defaults.set(haptics, forKey: Key.haptics) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
   init(_ defaults: UserDefaults) {
     self.defaults = defaults
-    defaults.register(defaults: [Key.remaps: true])
+    defaults.register(defaults: [Key.remaps: true, Key.haptics: true])
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
     lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
@@ -91,6 +97,7 @@ final class MobilePreferences {
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
     showsKeys = defaults.bool(forKey: Key.showsKeys)
+    haptics = defaults.bool(forKey: Key.haptics)
   }
 
   /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's own.

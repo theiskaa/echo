@@ -102,16 +102,16 @@ struct RowKeysTests {
     #expect(row.lift(.pageDown, at: .seconds(1), held: []).isEmpty)
   }
 
-  @Test("turning the page lets up the keys still down and keeps the latches")
-  func paging() throws {
+  @Test("More's tray opens and closes, and a latch made on the row goes with a key from it")
+  func tray() throws {
     var row = RowKeys()
-    _ = row.fitted(3, held: [])
     _ = tap(&row, .command)
-    _ = row.press(.tab, at: .zero, held: [])
-    #expect(try row.turnPage(held: []) == [key(48, false, .command)])
-    #expect(row.shown.page == 1)
+    row.toggleTray()
+    #expect(row.shown.trayOpen)
     #expect(row.shown.latches[.command] == .once)
     #expect(try tap(&row, .function(5)) == [key(96, true, .command), key(96, false, .command), key(55, false)])
+    row.toggleTray()
+    #expect(!row.shown.trayOpen)
   }
 
   @Test("Paste sends ⌘V with the latched modifiers, and V's up with them alone")
@@ -191,21 +191,49 @@ struct RowKeysTests {
     #expect(try row.activate(.control, held: []) == [key(59, false)])
   }
 
-  @Test("More turns the pages, from the last back to the first, and a narrower row keeps its page while it has it")
-  func pages() {
+  @Test("More's tray closes when told, as the row hides, and at a let go")
+  func trayCloses() {
     var row = RowKeys()
-    _ = row.fitted(3, held: [])
-    for _ in 0..<2 {
-      _ = row.turnPage(held: [])
+    row.toggleTray()
+    row.closeTray()
+    #expect(!row.shown.trayOpen)
+    row.toggleTray()
+    _ = row.hidden(held: [])
+    #expect(!row.shown.trayOpen)
+    row.toggleTray()
+    row.letGo()
+    #expect(!row.shown.trayOpen)
+  }
+
+  @Test("an arrow going lights until its up, counted each time it goes and each time it repeats")
+  func lit() {
+    var row = RowKeys()
+    _ = row.press(.left, at: .zero, held: [])
+    #expect(row.shown.lit == .left)
+    #expect(row.shown.beats == 1)
+    row.repeated(123)
+    row.repeated(124)
+    #expect(row.shown.beats == 2)
+    _ = row.lift(.left, at: .seconds(1), held: [])
+    #expect(row.shown.lit == nil)
+    _ = row.press(.arrows, at: .seconds(2), held: [])
+    _ = row.slide(CGSize(width: 0, height: -20), held: [])
+    #expect(row.shown.lit == .up)
+    #expect(row.shown.beats == 3)
+    _ = row.lift(.arrows, at: .seconds(3), held: [])
+    #expect(row.shown.lit == nil)
+  }
+
+  @Test("only the arrows, ⌦, Page Up and Page Down repeat; Esc, Tab, the F-keys, Home and End go once")
+  func repeating() throws {
+    for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
+      let code = try #require(RowKeys.code(key))
+      #expect(RowKeys.repeats(code))
     }
-    #expect(row.shown.page == 2)
-    _ = row.turnPage(held: [])
-    #expect(row.shown.page == 0)
-    _ = row.turnPage(held: [])
-    _ = row.fitted(2, held: [])
-    #expect(row.shown.page == 1)
-    _ = row.fitted(1, held: [])
-    #expect(row.shown.page == 0)
+    for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
+      let code = try #require(RowKeys.code(key))
+      #expect(!RowKeys.repeats(code))
+    }
   }
 
   @Test("a touch on a modifier that ends with no lift lets it up and counts as no tap")

@@ -23,11 +23,13 @@ final class KeyRepeater {
     task?.cancel()
   }
 
-  /// A key went to the Mac: a key going down repeats from now, and its up stops it.
+  /// A key went to the Mac: a key going down repeats from now, unless it goes once, and its up stops it.
   ///
-  /// - Parameter key: The key, with the modifiers it went with.
-  func note(_ key: Key) {
-    repeating.note(key, at: elapsed())
+  /// - Parameters:
+  ///   - key: The key, with the modifiers it went with.
+  ///   - repeats: Whether it repeats while held.
+  func note(_ key: Key, repeats: Bool = true) {
+    repeating.note(key, at: elapsed(), repeats: repeats)
     wait()
   }
 

@@ -208,7 +208,7 @@ final class StageInput {
     send(pointer.move(to: point, in: picture))
   }
 
-  /// A button went down. While watching, Control bounces instead.
+  /// A button went down, which closes More's tray over the picture. While watching, Control bounces instead.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -222,6 +222,7 @@ final class StageInput {
       return
     }
     note(input)
+    closeTray()
     // While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and
     // ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
     if keys.isSwitching {
@@ -260,6 +261,7 @@ final class StageInput {
       return
     }
     if phase == .began {
+      closeTray()
       keys.row { $0.interrupt(held: $1) }
     }
     for message in pointer.scroll(translation, phase: phase) {

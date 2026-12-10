@@ -6,8 +6,8 @@
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column wide.
   /// The system's sidebar button shows the list or puts it away. The gear shows Settings and Done takes it away. More
-  /// on the keys row shows its next page. Everything else goes nowhere. Drawn narrower than the window, or one column
-  /// wide, it stands for a narrower window, approximately: it is narrowed inside the window it is in.
+  /// on the keys row opens or closes its tray. Everything else goes nowhere. Drawn narrower than the window, or one
+  /// column wide, it stands for a narrower window, approximately: it is narrowed inside the window it is in.
   public struct MobileGallery: View {
     let name: String
     // How wide it is drawn; nil for the window's width.
@@ -81,7 +81,7 @@
       case .closeSettings:
         state?.settings = nil
       case .keys(.press(.more)):
-        state?.keys?.page += 1
+        state?.keys?.trayOpen.toggle()
       default:
         break
       }

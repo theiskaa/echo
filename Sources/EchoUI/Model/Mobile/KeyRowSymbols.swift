@@ -18,8 +18,18 @@ public enum KeyRowSymbols {
   public static let up = "arrow.up"
   /// The down arrow.
   public static let down = "arrow.down"
-  /// More.
-  public static let more = "ellipsis"
+  /// The arrow pad's chevrons, on the pad and on its dial.
+  public static let padUp = "chevron.up"
+  /// The arrow pad's down chevron.
+  public static let padDown = "chevron.down"
+  /// The arrow pad's left chevron.
+  public static let padLeft = "chevron.left"
+  /// The arrow pad's right chevron.
+  public static let padRight = "chevron.right"
+  /// More, while its tray is closed: it opens upward.
+  public static let more = "chevron.up"
+  /// More, while its tray is open.
+  public static let moreOpen = "chevron.down"
   /// Touch or Trackpad.
   public static let mode = "hand.point.up.left"
   /// The soft keyboard.

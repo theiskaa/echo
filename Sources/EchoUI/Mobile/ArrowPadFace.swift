@@ -1,29 +1,39 @@
 import SwiftUI
 
-/// The four arrows as one key of the keys row, where four keys don't fit: a key cap with a chevron toward each side.
-/// Its quarters would be under the touch minimum, so it isn't tapped but slid on: it tells where the finger is from
-/// where it landed, and the stage presses the arrow the slide points at. Its touch is a gesture state, which resets as
-/// the finger lifts and as the system takes the touch alike, and the reset sends the lift, as does the gesture's own
-/// end; a pad whose view goes while touched sends a cancel as it goes. VoiceOver offers the four arrows as its
-/// actions.
+/// The four arrows as one key of the keys row, where four keys don't fit: a cell with a chevron toward each side. Its
+/// quarters would be under the touch minimum, so it isn't tapped but slid on: it tells where the finger is from where
+/// it landed, and the stage presses the arrow the slide points at. The arrow going lights in the accent and gives a
+/// small start each time it goes to the Mac, the first time and each repeat, a flick too; while a finger is on the pad
+/// a dial above it shows the four with the one going lit, as the finger hides the pad. Its touch is a gesture state,
+/// which resets as the finger lifts and as the system takes the touch alike, and the reset sends the lift, as does the
+/// gesture's own end; a pad whose view goes while touched sends a cancel as it goes. VoiceOver offers the four arrows
+/// as its actions.
 struct ArrowPadFace: View {
   /// The pad, with its four arrows as its parts.
   let cap: KeyRowCap
   /// Its width and height.
   let side: CGFloat
+  /// The arrow going to the Mac; nil while none is.
+  let lit: KeyRowKey?
+  /// How many arrows the row has sent, each repeat counted: each new one lights the arrow again.
+  let beats: Int
+  /// Whether a touch landing plays a haptic.
+  let haptics: Bool
   let send: (KeyRowEvent) -> Void
   // Where the finger is from where it landed, while one is on the pad.
   @GestureState private var slide: CGSize?
+  // How many times each arrow has lit up as it went, which gives it its start.
+  @State private var flashes: [KeyRowKey: Int] = [:]
 
   var body: some View {
     ZStack {
-      chevron("chevron.up")
+      chevron(.up, KeyRowSymbols.padUp)
         .frame(maxHeight: .infinity, alignment: .top)
-      chevron("chevron.down")
+      chevron(.down, KeyRowSymbols.padDown)
         .frame(maxHeight: .infinity, alignment: .bottom)
-      chevron("chevron.left")
+      chevron(.left, KeyRowSymbols.padLeft)
         .frame(maxWidth: .infinity, alignment: .leading)
-      chevron("chevron.right")
+      chevron(.right, KeyRowSymbols.padRight)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
     .padding(KeyRowLayout.padInset)
@@ -35,7 +45,18 @@ struct ArrowPadFace: View {
         send(.lift(cap.key))
       }
     }
+    .onChange(of: beats) {
+      if let lit {
+        flashes[lit, default: .zero] += 1
+      }
+    }
     .onDisappear { send(.cancel(cap.key)) }
+    .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
+      slide == nil ? [] : [KeyRowPopup(kind: .dial(lit: lit), anchor: anchor)]
+    }
+    .sensoryFeedback(.impact(weight: .light), trigger: slide == nil) { _, lifted in
+      haptics && !lifted
+    }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(cap.name)
     .accessibilityAddTraits(.isButton)
@@ -62,9 +83,10 @@ struct ArrowPadFace: View {
       .onEnded { _ in send(.lift(cap.key)) }
   }
 
-  private func chevron(_ name: String) -> some View {
+  private func chevron(_ arrow: KeyRowKey, _ name: String) -> some View {
     Image(systemName: name)
       .font(Typography.rowPad)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(arrow == lit ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+      .symbolEffect(.bounce, value: flashes[arrow] ?? .zero)
   }
 }

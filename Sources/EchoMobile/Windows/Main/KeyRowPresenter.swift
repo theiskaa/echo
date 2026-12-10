@@ -1,17 +1,18 @@
 import EchoUI
 
-/// The keys row as it shows: the keys its first page can hold and those More holds, each with its face, what VoiceOver
-/// reads for it and, for a modifier, its latch; which page shows, which More reads out; and whether its keys send. Esc
+/// The keys row as it shows: the keys it can hold and those More's tray holds, each with its face, what VoiceOver reads
+/// for it and, for a modifier, its latch; whether the tray is open, which More reads out and shows by its chevron; the
+/// arrow going, with how many have gone; whether its keys play haptics; and whether its keys send. Esc
 /// and Tab show as a Mac prints them, the modifiers and ⌦ as their glyphs, the arrows, Switch Apps and Spotlight as
 /// symbols. No key for how fingers point yet, as touch has no gestures, and none for the soft keyboard, which nothing
 /// brings up yet. Pure.
 nonisolated enum KeyRowPresenter {
-  // The keys the first page can hold.
+  // The keys the row can hold.
   private static let first: [KeyRowKey] = [
     .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .more,
   ]
-  // The keys More holds after the first page's that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page Down,
-  // Switch Apps and Spotlight.
+  // The keys More's tray holds after the row's that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page Down, Switch
+  // Apps and Spotlight.
   private static let more: [KeyRowKey] =
     functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
   private static let functionKeys = (1...12)
@@ -20,19 +21,23 @@ nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///
   /// - Parameters:
-  ///   - shown: The modifiers' latches, and which page shows of how many.
+  ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
   ///   - isEnabled: Whether its keys send.
+  ///   - haptics: Whether its keys play haptics.
   /// - Returns: What the row draws.
-  static func state(_ shown: RowKeys.Shown, isEnabled: Bool) -> KeyRowState {
+  static func state(_ shown: RowKeys.Shown, isEnabled: Bool, haptics: Bool = false) -> KeyRowState {
     KeyRowState(
       caps: first.map { cap($0, shown) },
       more: more.map { cap($0, shown) },
-      page: shown.page,
+      trayOpen: shown.trayOpen,
+      lit: shown.lit,
+      beats: shown.beats,
+      haptics: haptics,
       isEnabled: isEnabled
     )
   }
 
-  // One key as it shows: a modifier with its latch, More with its page, the pad with its four arrows.
+  // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows.
   private static func cap(_ key: KeyRowKey, _ shown: RowKeys.Shown) -> KeyRowCap {
     let (face, name) = look(key)
     var cap = KeyRowCap(key: key, face: face, name: name)
@@ -42,7 +47,8 @@ nonisolated enum KeyRowPresenter {
       cap.value = value(latch)
     }
     if key == .more {
-      cap.value = KeyRowWords.page(shown.page + 1, of: shown.pages)
+      cap.face = .symbol(shown.trayOpen ? KeyRowSymbols.moreOpen : KeyRowSymbols.more)
+      cap.value = shown.trayOpen ? KeyRowWords.trayShown : KeyRowWords.trayHidden
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]

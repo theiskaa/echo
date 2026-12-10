@@ -65,10 +65,12 @@ nonisolated enum KeyRowWords {
     String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F12, on its face and to VoiceOver")
   }
 
-  static func page(_ page: Int, of pages: Int) -> String {
-    String(
-      localized: "Page \(page) of \(pages)",
-      comment: "Keys row, VoiceOver: the value of More Keys, which of the row's pages shows"
-    )
-  }
+  static let trayShown = String(
+    localized: "Shown",
+    comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is open above the row"
+  )
+  static let trayHidden = String(
+    localized: "Hidden",
+    comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is closed"
+  )
 }

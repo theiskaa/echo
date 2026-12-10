@@ -1,13 +1,17 @@
 import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
-/// it. As many keys stand on its first page as its width holds at the person's text size (``KeyRowFit``), the rest on
-/// More's pages, each as wide as the row, with More where it is on every page; it tells how many pages that makes. Its
-/// keys are pressed as real keys (``KeyRowKeyFace``), the arrows where four don't fit as one pad slid on
-/// (``ArrowPadFace``), and Paste is the system's own button, which reads what was copied here without asking. Keys grow
-/// with the person's text up to the most a key takes, and its pages slide in, or cross-fade with Reduce Motion. While
-/// input doesn't go to the Mac its keys are dimmed and take no touch. iOS's own: the Mac's picture has a keyboard
-/// beside it, and a phone's or a folded Duo's row is this one at their width.
+/// it. As many keys stand on it as its width holds at the person's text size (``KeyRowFit``), Esc, Tab and the
+/// modifiers at its leading end and Paste, More and the arrows at its trailing end, in cells that touch; where every
+/// key fits with a cell to spare the two groups stand apart on glass of their own, the picture between them. The rest,
+/// with the F-keys and the keys More always holds, are in More's tray, which opens above the row and covers the picture
+/// until More again, or until the stage closes it; while it is closed, More wears a dot when a modifier in it is held
+/// or locked. Its keys are pressed as real keys (``KeyRowKeyFace``), each showing its glyph and name above the finger,
+/// the arrows where four don't fit as one pad slid on (``ArrowPadFace``), and Paste is the system's own button, which
+/// reads what was copied here without asking. Keys grow with the person's text up to the most a key takes; the tray
+/// grows from the row, or cross-fades with Reduce Motion, and VoiceOver reads its keys after the row's. While input
+/// doesn't go to the Mac its keys are dimmed and take no touch. iOS's own: the Mac's picture has a keyboard beside it,
+/// and a phone's or a folded Duo's row is this one at their width.
 struct KeyRow: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -16,48 +20,92 @@ struct KeyRow: View {
 
   var body: some View {
     GeometryReader { room in
-      pages(KeyRowFit.pages(width: room.size.width, key: scaled, present: state.present, more: state.more.map(\.key)))
+      row(KeyRowFit.layout(width: room.size.width, key: scaled, present: state.present, more: state.more.map(\.key)))
     }
     .frame(height: KeyRowFit.height(key: scaled))
-    .clipShape(RoundedRectangle(cornerRadius: KeyRowLayout.corner, style: .continuous))
-    .glassCard(radius: KeyRowLayout.corner)
+    .overlayPreferenceValue(KeyRowPopups.self) { popups in
+      GeometryReader { room in
+        ForEach(popups.indices, id: \.self) { index in
+          popup(popups[index], in: room)
+        }
+      }
+      .allowsHitTesting(false)
+    }
+    .sensoryFeedback(.selection, trigger: state.beats) { _, _ in
+      state.haptics
+    }
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .disabled(!state.isEnabled)
     .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
-    .animation(Motion.strong(Motion.crossFade), value: state.page)
+    .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
   }
 
-  // The page shown, of the row's pages at its width, with how many there are told as that changes.
-  private func pages(_ pages: [KeyRowFit.Page]) -> some View {
-    ZStack {
-      page(pages[state.page % pages.count])
-        .id(state.page)
-        .transition(reduceMotion ? AnyTransition(OpacityTransition()) : AnyTransition(PushTransition(edge: .trailing)))
+  // The row's two groups, on one glass or, with a cell to spare, apart on glass of their own; More's tray above it
+  // while open.
+  private func row(_ layout: KeyRowFit.Layout) -> some View {
+    let latched = state.caps(layout.trayKeys)
+      .contains { ($0.latch ?? .off) != .off }
+    let marked = !state.trayOpen && latched
+    return HStack(spacing: .zero) {
+      if layout.apart {
+        group(layout.leading, marked: marked)
+        Spacer(minLength: .zero)
+        group([layout.trailing], marked: marked)
+      } else {
+        HStack(spacing: .zero) {
+          blocks(layout.leading, marked: marked)
+          Spacer(minLength: .zero)
+          blocks([layout.trailing], marked: marked)
+        }
+        .padding(KeyRowLayout.padding)
+        .glassCard(radius: corner)
+      }
     }
-    .onChange(of: pages.count, initial: true) { _, count in
-      send(.fitted(pages: count))
+    .overlay(alignment: .top) {
+      // On nothing as tall, so it stands above the row whatever its own height, and adds none to the row's.
+      Color.clear
+        .frame(height: .zero)
+        .overlay(alignment: .bottom) {
+          if state.trayOpen {
+            KeyRowTray(lines: layout.tray, side: side) { key($0, marked: false) }
+              .padding(.bottom, KeyRowLayout.lift)
+              .transition(trayMotion)
+          }
+        }
     }
   }
 
-  private func page(_ page: KeyRowFit.Page) -> some View {
-    HStack(spacing: KeyRowLayout.gap) {
-      keys(page.leading)
-      Spacer(minLength: .zero)
-      keys(page.trailing)
-    }
-    .padding(KeyRowLayout.padding)
+  private func group(_ keys: [[KeyRowKey]], marked: Bool) -> some View {
+    blocks(keys, marked: marked)
+      .padding(KeyRowLayout.padding)
+      .glassCard(radius: corner)
   }
 
-  private func keys(_ keys: [KeyRowKey]) -> some View {
-    ForEach(state.caps(keys), id: \.key) { cap in
-      key(cap)
+  private func blocks(_ keys: [[KeyRowKey]], marked: Bool) -> some View {
+    KeyRowBlocks(blocks: keys, side: side) { key($0, marked: marked) }
+  }
+
+  @ViewBuilder private func key(_ key: KeyRowKey, marked: Bool) -> some View {
+    if let cap = state.caps([key])
+      .first
+    {
+      face(cap)
+        .overlay(alignment: .topTrailing) {
+          if key == .more, marked {
+            Circle()
+              .fill(Color.accentColor)
+              .frame(width: KeyRowLayout.moreDot, height: KeyRowLayout.moreDot)
+              .padding(KeyRowLayout.moreDotInset)
+              .accessibilityHidden(true)
+          }
+        }
     }
   }
 
-  @ViewBuilder private func key(_ cap: KeyRowCap) -> some View {
+  @ViewBuilder private func face(_ cap: KeyRowCap) -> some View {
     switch cap.face {
     case .arrows:
-      ArrowPadFace(cap: cap, side: side, send: send)
+      ArrowPadFace(cap: cap, side: side, lit: state.lit, beats: state.beats, haptics: state.haptics, send: send)
     case .paste:
       PasteButton(payloadType: String.self) { strings in
         guard let text = strings.first else {
@@ -70,15 +118,49 @@ struct KeyRow: View {
         }
       }
       .labelStyle(.iconOnly)
-      .buttonBorderShape(.roundedRectangle(radius: KeyRowLayout.keyCorner))
+      .buttonBorderShape(.capsule)
+      .pasteLikeKeys(KeyRowLayout.pasteLikeKeys)
       .frame(width: side, height: side)
     case .word, .glyph, .symbol:
-      KeyRowKeyFace(cap: cap, side: side, send: send)
+      KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
     }
+  }
+
+  // A pressed key's callout or the pad's dial, above its key: centred over it, or, near an end of the row, lined up
+  // with the key's outer side.
+  private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
+    let key = room[popup.anchor]
+    let share = key.midX / max(room.size.width, 1)
+    let (alignment, x): (Alignment, CGFloat) =
+      share < KeyRowLayout.popupCentred.lowerBound
+      ? (.bottomLeading, key.minX)
+      : share > KeyRowLayout.popupCentred.upperBound ? (.bottomTrailing, key.maxX) : (.bottom, key.midX)
+    return Color.clear
+      .frame(width: .zero, height: .zero)
+      .overlay(alignment: alignment) {
+        switch popup.kind {
+        case .callout(let cap):
+          KeyRowCallout(cap: cap)
+        case .dial(let lit):
+          ArrowDial(lit: lit, side: side * KeyRowLayout.dialScale)
+        }
+      }
+      .position(x: x, y: key.minY - KeyRowLayout.lift)
+  }
+
+  private var trayMotion: AnyTransition {
+    let fade = AnyTransition(OpacityTransition())
+    return reduceMotion
+      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.trayScale, anchor: .bottom)))
   }
 
   private var side: CGFloat {
     KeyRowFit.key(scaled)
+  }
+
+  // The glass's corner: a capsule's, at the row's height.
+  private var corner: CGFloat {
+    KeyRowFit.height(key: scaled) / 2
   }
 }
 
@@ -94,8 +176,8 @@ struct KeyRow: View {
     .background(PreviewStates.wallpaper)
   }
 
-  #Preview("A modifier once and one locked, More's page, and paused, dark") {
-    VStack(spacing: Spacing.l) {
+  #Preview("A modifier once and one locked, More's tray, and paused, dark") {
+    VStack(spacing: Spacing.xxl) {
       ForEach(PreviewStates.keyRows, id: \.name) { sample in
         KeyRow(state: sample.state) { _ in }
           .frame(width: 377)

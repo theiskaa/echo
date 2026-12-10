@@ -7,7 +7,7 @@ public struct KeyRowCap: Equatable, Sendable {
   public var face: KeyRowFace
   /// What VoiceOver calls it: "Escape", "Command", "Up Arrow".
   public var name: String
-  /// What VoiceOver reads after its name: a modifier's latch, "Locked", or which of More's pages shows, "Page 1 of 3".
+  /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More's tray shows, "Shown".
   public var value: String?
   /// A modifier's latch; nil for a key that doesn't latch.
   public var latch: Latch?

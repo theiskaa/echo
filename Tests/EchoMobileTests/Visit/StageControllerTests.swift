@@ -205,18 +205,20 @@ struct StageControllerTests {
   }
 
   @Test(
-    "More turns the keys row's page, the keys that send nothing stop there, and the row hiding shows its first page"
+    "More opens the keys row's tray, the keys that send nothing stop there, and Keyboard or the row hiding close it"
   )
-  func rowPages() async throws {
+  func rowTray() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
-    stage.keys(.fitted(pages: 3))
     stage.keys(.press(.more))
-    #expect(stage.pane.input.row.page == 1)
+    #expect(stage.pane.input.row.trayOpen)
     stage.keys(.press(.paste))
     stage.keys(.lift(.more))
-    #expect(stage.pane.input.row.page == 1)
+    #expect(stage.pane.input.row.trayOpen)
+    stage.keys(.press(.keyboard))
+    #expect(!stage.pane.input.row.trayOpen)
+    stage.keys(.activate(.more))
     stage.row(shows: false)
-    #expect(stage.pane.input.row.page == 0)
+    #expect(!stage.pane.input.row.trayOpen)
   }
 
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")

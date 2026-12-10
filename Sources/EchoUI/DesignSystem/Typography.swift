@@ -63,6 +63,8 @@ enum Typography {
   static let rowKeyWord = Font.footnote.weight(.medium)
   /// The arrow pad's four chevrons, small enough to sit by its edges in one key.
   static let rowPad = Font.caption.weight(.semibold)
+  /// The name in a pressed key's callout on the keys row.
+  static let rowCallout = Font.subheadline.weight(.medium)
 
   /// Extra space between the lines of running text, so it sets as loosely as drawn: caption 11/15, body 13/18.
   /// None on iOS, where a text style carries its own leading.

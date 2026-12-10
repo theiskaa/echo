@@ -234,17 +234,55 @@ struct StageInputRowTests {
     #expect(input.row.latches[.command] == .off)
   }
 
-  @Test("More turns the page, back to the first after the last, and a key still down comes up as it does")
-  func more() throws {
-    let (input, sent) = controlling()
-    input.row(.fitted(pages: 3), at: .zero)
-    input.row(.press(.tab), at: .zero)
-    input.turnPage()
-    #expect(input.row.page == 1)
-    #expect(try sent.all.last == key(KeyCode.tab, false))
-    input.turnPage()
-    input.turnPage()
-    #expect(input.row.page == 0)
+  @Test("More opens its tray and closes it, and a touch on the picture closes it too")
+  func tray() {
+    let (input, _) = controlling()
+    input.toggleTray()
+    #expect(input.row.trayOpen)
+    input.toggleTray()
+    #expect(!input.row.trayOpen)
+    input.toggleTray()
+    input.press(0, at: inside, in: picture, time: .zero, by: .touch)
+    #expect(!input.row.trayOpen)
+  }
+
+  @Test("a held esc goes once")
+  func heldEscGoesOnce() async throws {
+    let clock = ManualClock()
+    let (input, sent) = controlling(clock: clock)
+    input.row(.press(.escape), at: .zero)
+    #expect(clock.sleeping == 0)
+    clock.advance(by: .seconds(5))
+    input.row(.lift(.escape), at: .seconds(5))
+    #expect(try sent.all == [key(KeyCode.escape, true), key(KeyCode.escape, false)])
+  }
+
+  @Test("a held arrow repeats")
+  func heldArrowRepeats() async throws {
+    let clock = ManualClock()
+    let (input, sent) = controlling(clock: clock)
+    input.row(.press(.left), at: .zero)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: KeyRepeat.delay)
+    await eventually { sent.all.count == 2 }
+    input.row(.lift(.left), at: .seconds(1))
+    #expect(try sent.all == [key(KeyCode.left, true), key(KeyCode.left, true), key(KeyCode.left, false)])
+    #expect(input.row.beats == 2)
+  }
+
+  @Test("a flick while another key repeats stops that repeat")
+  func flickStopsRepeat() async throws {
+    let clock = ManualClock()
+    let (input, sent) = controlling(clock: clock)
+    input.row(.press(.forwardDelete), at: .zero)
+    await eventually { clock.sleeping == 1 }
+    input.row(.press(.arrows), at: .milliseconds(100))
+    input.row(.slide(CGSize(width: 20, height: 0)), at: .milliseconds(150))
+    input.row(.lift(.arrows), at: .milliseconds(200))
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: KeyRepeat.delay)
+    let right = [try key(KeyCode.right, true), try key(KeyCode.right, false)]
+    #expect(try sent.all == [key(KeyCode.forwardDelete, true)] + right)
   }
 
   @Test("nothing on the row goes while watching")

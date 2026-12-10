@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
 enum KeyRowLayout {
-  /// A key at the default text size, across and down: the touch minimum, which no key goes under.
+  /// A key's cell at the default text size, across and down: the touch minimum, which no key goes under. Cells touch,
+  /// with no gap between them, as the keys of the system's own keyboard bar do.
   static let key: CGFloat = 44
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
@@ -11,14 +12,13 @@ enum KeyRowLayout {
   static let keyGrowth = Font.TextStyle.title3
   /// The largest text size the row's words and glyphs take: past it a key has stopped growing, and they would not fit.
   static let largestText = DynamicTypeSize.accessibility1
-  /// Between two keys.
-  static let gap: CGFloat = 4
-  /// Inside the row's edge, around its keys.
-  static let padding: CGFloat = 4
-  /// A key's corner.
-  static let keyCorner: CGFloat = 12
-  /// The row's corner: a key's and the row's padding, so the two curves run side by side.
-  static let corner = keyCorner + padding
+  /// Inside the row's glass, around its cells.
+  static let padding: CGFloat = 2
+  /// The line between two groups of keys, as between Esc and Tab and the modifiers: on their shared edge, taking no
+  /// room.
+  static let hairline: CGFloat = 1
+  /// How tall the line between two groups stands, of a cell's height.
+  static let hairlineShare: CGFloat = 0.5
   /// How far in from a key's sides its word sets, two lines at most, as "page" over "down".
   static let wordInset: CGFloat = 3
   /// How far in from the arrow pad's edges its chevrons sit.
@@ -26,4 +26,30 @@ enum KeyRowLayout {
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
   /// in hue.
   static let onceRing: CGFloat = 2
+  /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
+  static let lockBar = CGSize(width: 12, height: 2)
+  /// How far up from a cell's foot the lock bar sits.
+  static let lockBarLift: CGFloat = 7
+  /// The dot on More while a modifier in its tray is held or locked.
+  static let moreDot: CGFloat = 6
+  /// How far in from More's top trailing corner the dot sits.
+  static let moreDotInset: CGFloat = 7
+  /// Between the row and More's tray above it, and between a pressed key and its callout.
+  static let lift: CGFloat = 6
+  /// Around the words of a pressed key's callout.
+  static let calloutPadding = EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+  /// A callout's corner: a capsule's at a cell's height.
+  static let calloutCorner = key / 2
+  /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
+  /// end, it lines up with the key's outer side, so it stays on the screen.
+  static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
+  /// How big More's tray is as it starts to open, and as it has closed, of its size.
+  static let trayScale: CGFloat = 0.92
+  /// The arrow pad's dial over the pad while a finger is on it, of the pad's size.
+  static let dialScale: CGFloat = 2
+  /// How far in from the dial's edge its chevrons sit.
+  static let dialInset: CGFloat = 14
+  /// Whether Paste looks like the keys beside it, its glyph alone on a bare cell, rather than the system's own tinted
+  /// button. The system refuses a paste button it judges hard to see; set this false for its own look.
+  static let pasteLikeKeys = true
 }

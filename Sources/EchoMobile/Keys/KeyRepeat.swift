@@ -17,16 +17,19 @@ nonisolated struct KeyRepeat: Equatable {
   /// When the next repeat goes, on the clock the keys came on; nil while no key repeats.
   private(set) var next: Duration?
 
-  /// A key went to the Mac. A key going down starts repeating, and no key before it repeats any more; its up stops it.
-  /// A modifier key or Caps Lock never repeats nor stops one: what repeats goes with the modifiers it leaves held, as a
-  /// Mac's repeats do.
+  /// A key went to the Mac. A key going down starts repeating, unless it is one that goes once, and no key before it
+  /// repeats any more; its up stops it. A modifier key or Caps Lock never repeats nor stops one: what repeats goes with
+  /// the modifiers it leaves held, as a Mac's repeats do.
   ///
   /// - Parameters:
   ///   - key: The key, with the modifiers it went with.
   ///   - now: When it went.
-  mutating func note(_ key: Key, at now: Duration) {
+  ///   - repeats: Whether it repeats while held.
+  mutating func note(_ key: Key, at now: Duration, repeats: Bool = true) {
     if ModifierKeys.isModifier(key.code) {
       modifiers = key.modifiers
+    } else if key.down, !repeats {
+      stop()
     } else if key.down {
       code = key.code
       modifiers = key.modifiers

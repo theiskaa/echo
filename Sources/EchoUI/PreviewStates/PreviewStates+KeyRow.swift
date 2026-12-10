@@ -1,18 +1,32 @@
 #if DEBUG
   extension PreviewStates {
-    /// The keys row as the iPad shows it while the person controls the Mac: nothing latched, its first page.
+    /// The keys row as the iPad shows it while the person controls the Mac: nothing latched, More's tray closed.
     static var keyRow: KeyRowState {
-      keyRow(latches: [:], page: 0)
+      keyRow(latches: [:], trayOpen: false)
     }
 
     /// ⌘ held for the next key and ⇧ locked.
     static var keyRowLatched: KeyRowState {
-      keyRow(latches: [.command: .once, .shift: .locked], page: 0)
+      keyRow(latches: [.command: .once, .shift: .locked], trayOpen: false)
     }
 
-    /// More's first page: the keys that didn't fit, then the F-keys.
+    /// More's tray open: the keys that didn't fit, then the F-keys, the keys that move through a document and the
+    /// system's.
     static var keyRowMore: KeyRowState {
-      keyRow(latches: [:], page: 1)
+      keyRow(latches: [:], trayOpen: true)
+    }
+
+    /// More's tray open with ⌥ held for the next key and ⇧ locked, which a phone's row puts in the tray.
+    static var keyRowMoreLatched: KeyRowState {
+      keyRow(latches: [.option: .once, .shift: .locked], trayOpen: true)
+    }
+
+    /// The up arrow going from the pad, lit.
+    static var keyRowLit: KeyRowState {
+      var row = keyRow
+      row.lit = .up
+      row.beats = 1
+      return row
     }
 
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
@@ -23,14 +37,14 @@
     }
 
     static let keyRows = [
-      PreviewSample(name: "first page", state: keyRow),
+      PreviewSample(name: "tray closed", state: keyRow),
       PreviewSample(name: "⌘ once, ⇧ locked", state: keyRowLatched),
-      PreviewSample(name: "More's page", state: keyRowMore),
+      PreviewSample(name: "More's tray", state: keyRowMore),
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
     /// The row with every key, in the words the iPad shows in English.
-    static func keyRow(latches: [KeyRowKey: Latch], page: Int) -> KeyRowState {
+    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool) -> KeyRowState {
       let modifiers: [(KeyRowKey, String, String)] = [
         (.control, KeyRowSymbols.control, "Control"), (.option, KeyRowSymbols.option, "Option"),
         (.command, KeyRowSymbols.command, "Command"), (.shift, KeyRowSymbols.shift, "Shift"),
@@ -52,7 +66,12 @@
         ] + latched + arrows + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .paste, name: ""),
-          KeyRowCap(key: .more, face: .symbol(KeyRowSymbols.more), name: "More Keys", value: "Page \(page + 1) of 3"),
+          KeyRowCap(
+            key: .more,
+            face: .symbol(trayOpen ? KeyRowSymbols.moreOpen : KeyRowSymbols.more),
+            name: "More Keys",
+            value: trayOpen ? "Shown" : "Hidden"
+          ),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
@@ -65,7 +84,7 @@
         KeyRowCap(key: .switchApps, face: .symbol(KeyRowSymbols.switchApps), name: "Switch Apps"),
         KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
       ]
-      return KeyRowState(caps: first, more: functions + more, page: page)
+      return KeyRowState(caps: first, more: functions + more, trayOpen: trayOpen)
     }
 
     private static func latchWords(_ latch: Latch) -> String {

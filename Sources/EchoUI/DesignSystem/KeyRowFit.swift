@@ -1,41 +1,53 @@
 import SwiftUI
 
-/// Which keys of the keys row stand on its first page at a width, and how the rest fall into More's pages: pages as
-/// wide as the row, never a row that scrolls, as a key that presses when the finger lands would stop a sideways scroll
-/// or press at the start of each. The order across never changes, only what stays. Pure, given the row's width, a
+/// Which keys of the keys row stand on it at a width, and how the rest fall into More's tray: never a row that scrolls
+/// or pages, as a key that presses when the finger lands would stop a sideways scroll or press at the start of each.
+/// The row holds two groups, Esc, Tab and the modifiers at its leading end, and Paste, the mode, More, the arrows and
+/// Keyboard at its trailing end; when room runs short, the keys go in a set order, the modifiers last of all but
+/// Keyboard, More and Esc. The tray holds what went, then the F-keys, the keys that move through a document, and the
+/// system's keys, a group sharing a line with the one before when it fits there whole. Pure, given the row's width, a
 /// key's width at the person's text size, the keys present and those More holds, so it holds at any width: a phone's,
 /// a folded Duo's, a window beside another.
 enum KeyRowFit {
-  /// One page of the row.
-  struct Page: Equatable {
-    /// The keys from the row's leading edge, in their order across.
-    var leading: [KeyRowKey]
-    /// The keys at its trailing end: on the first page the mode, Paste, More and Keyboard; on More's, More and
-    /// Keyboard, which stand at the same place on every page.
+  /// The row as it lays out.
+  struct Layout: Equatable {
+    /// The leading group, in blocks with a line between them: Esc and Tab, then the modifiers.
+    var leading: [[KeyRowKey]]
+    /// The trailing group, across.
     var trailing: [KeyRowKey]
+    /// Whether the two groups stand apart, each on its own glass at its end of the row, with the picture between:
+    /// when every key fits with a cell to spare.
+    var apart: Bool
+    /// More's tray, line by line, each line in blocks with a line between them.
+    var tray: [[[KeyRowKey]]]
 
-    /// Every key on the page, across.
+    /// Every key on the row, across.
     var keys: [KeyRowKey] {
-      leading + trailing
+      leading.flatMap(\.self) + trailing
+    }
+
+    /// Every key in the tray, in reading order.
+    var trayKeys: [KeyRowKey] {
+      tray.flatMap { $0.flatMap(\.self) }
     }
   }
 
   /// The four arrows, in their order across, where they stand in place of the pad.
   static let fourArrows: [KeyRowKey] = [.left, .up, .down, .right]
 
-  // The first page's order across, with the arrows as their pad.
-  private static let across: [KeyRowKey] = [
-    .escape, .tab, .control, .option, .command, .shift, .arrows, .mode, .paste, .more, .keyboard,
-  ]
-  // What stays on the first page when room runs short, first to last; the four arrows in place of the pad come after
-  // all of these.
+  // The leading group's blocks across.
+  private static let leading: [[KeyRowKey]] = [[.escape, .tab], [.control, .option, .command, .shift]]
+  // The trailing group across, with the arrows as their pad.
+  private static let trailing: [KeyRowKey] = [.paste, .mode, .more, .arrows, .keyboard]
+  // What stays on the row when room runs short, first to last; the four arrows in place of the pad come after all of
+  // these.
   private static let staying: [KeyRowKey] = [
-    .keyboard, .more, .escape, .control, .command, .arrows, .tab, .option, .shift, .mode, .paste,
+    .keyboard, .more, .escape, .control, .command, .arrows, .shift, .option, .tab, .paste, .mode,
   ]
-  // The first page's keys at its trailing end.
-  private static let trailing: Set<KeyRowKey> = [.mode, .paste, .more, .keyboard]
-  // The keys that stand at the trailing end of every page, More first.
-  private static let standing: [KeyRowKey] = [.more, .keyboard]
+  // The keys that stand whatever the width.
+  private static let standing: Set<KeyRowKey> = [.more, .keyboard]
+  // F-keys go in fours, never split across two lines.
+  private static let functionRun = 4
 
   /// A key's width at the person's text size: as scaled, but never under the touch minimum, nor over the most a key
   /// grows.
@@ -54,44 +66,96 @@ enum KeyRowFit {
     Self.key(key) + KeyRowLayout.padding * 2
   }
 
-  /// How many keys stand side by side in a row this wide: one at least.
+  /// How many cells stand side by side in a row this wide: one at least.
   ///
   /// - Parameters:
   ///   - width: The row's width, its padding included.
   ///   - key: A key's width, as scaled.
   /// - Returns: How many.
   static func slots(width: CGFloat, key: CGFloat) -> Int {
-    let room = width - KeyRowLayout.padding * 2 + KeyRowLayout.gap
-    let fits = room / (Self.key(key) + KeyRowLayout.gap)
+    let fits = (width - KeyRowLayout.padding * 2) / Self.key(key)
     return max(1, Int(fits.rounded(.down)))
   }
 
-  /// The row's pages: the first, then More's.
+  /// The row's layout and More's tray.
   ///
   /// - Parameters:
   ///   - width: The row's width, its padding included.
   ///   - key: A key's width, as scaled.
-  ///   - present: The keys the first page can hold; More stands whatever else is left out, as only it reaches the
-  ///     F-keys.
-  ///   - more: The keys More always holds, in their order, after the first page's that didn't fit.
-  /// - Returns: The pages, the first first.
-  static func pages(width: CGFloat, key: CGFloat, present: Set<KeyRowKey>, more: [KeyRowKey]) -> [Page] {
+  ///   - present: The keys the row can hold; More stands whatever else is left out, as only it reaches the F-keys.
+  ///   - more: The keys More always holds, in their order, after the row's that didn't fit.
+  /// - Returns: The layout.
+  static func layout(width: CGFloat, key: CGFloat, present: Set<KeyRowKey>, more: [KeyRowKey]) -> Layout {
     let present = present.union([.more])
     let slots = slots(width: width, key: key)
-    let standing = Self.standing.filter(present.contains)
     let candidates = staying.filter(present.contains)
-    let kept = Set(candidates.prefix(max(slots, standing.count)))
-    let fourFit = kept.count == candidates.count && kept.contains(.arrows) && slots - kept.count >= fourArrows.count - 1
-    let first = across.filter(kept.contains)
-      .flatMap { $0 == .arrows && fourFit ? fourArrows : [$0] }
-    let firstPage = Page(
-      leading: first.filter { !trailing.contains($0) },
-      trailing: first.filter(trailing.contains)
+    let kept = Set(candidates.prefix(max(slots, standing.intersection(present).count)))
+    let all = kept.count == candidates.count
+    let four = all && kept.contains(.arrows) && slots - kept.count >= fourArrows.count - 1
+    let used = kept.count + (four ? fourArrows.count - 1 : .zero)
+    let left = (leading.flatMap(\.self) + trailing)
+      .filter { present.contains($0) && !kept.contains($0) }
+    let groups = ([left] + groups(more))
+      .filter { !$0.isEmpty }
+    return Layout(
+      leading: leading.map { $0.filter(kept.contains) }
+        .filter { !$0.isEmpty },
+      trailing: trailing.filter(kept.contains)
+        .flatMap { $0 == .arrows && four ? fourArrows : [$0] },
+      apart: all && slots > used,
+      tray: lines(groups, cells: slots)
     )
-    let rest = across.filter { present.contains($0) && !kept.contains($0) } + more
-    let room = max(1, slots - standing.count)
-    let morePages = stride(from: 0, to: rest.count, by: room)
-      .map { Page(leading: Array(rest[$0..<min($0 + room, rest.count)]), trailing: standing) }
-    return [firstPage] + morePages
+  }
+
+  // More's keys in their groups: the F-keys, the keys that move through a document, the system's keys, each a run of
+  // keys of one kind.
+  private static func groups(_ keys: [KeyRowKey]) -> [[KeyRowKey]] {
+    var groups: [[KeyRowKey]] = []
+    for key in keys {
+      if let last = groups.last?.last, kind(last) == kind(key) {
+        groups[groups.count - 1].append(key)
+      } else {
+        groups.append([key])
+      }
+    }
+    return groups
+  }
+
+  // Which group a key of More's goes in.
+  private static func kind(_ key: KeyRowKey) -> Int {
+    switch key {
+    case .function: 0
+    case .forwardDelete, .home, .end, .pageUp, .pageDown: 1
+    default: 2
+    }
+  }
+
+  // The groups in lines `cells` wide: a group shares the line before when it fits there whole, else it starts a line of
+  // its own and runs on over as many as it needs, F-keys breaking only between fours.
+  private static func lines(_ groups: [[KeyRowKey]], cells: Int) -> [[[KeyRowKey]]] {
+    var lines: [[[KeyRowKey]]] = []
+    for group in groups {
+      if let last = lines.last, last.joined().count + group.count <= cells {
+        lines[lines.count - 1].append(group)
+        continue
+      }
+      var block: [KeyRowKey] = []
+      for run in runs(group, cells: cells) {
+        if block.count + run.count > cells {
+          lines.append([block])
+          block = []
+        }
+        block += run
+      }
+      lines.append([block])
+    }
+    return lines
+  }
+
+  // A group in the runs no line breaks: F-keys in fours, any other key alone; none longer than a line.
+  private static func runs(_ group: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
+    let length = group.allSatisfy { kind($0) == .zero } ? min(functionRun, cells) : 1
+    return stride(from: 0, to: group.count, by: length)
+      .map { Array(group[$0..<min($0 + length, group.count)]) }
   }
 }
