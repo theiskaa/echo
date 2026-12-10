@@ -583,7 +583,7 @@ package final class Visit {
     }
     task?.cancel()
     let clock = clock
-    let loop = VisitLoop(rule: front.rule, pause: { try await clock.sleep(for: $0) }, now: Self.elapsed(on: clock))
+    let loop = VisitLoop(rule: front.rule, pause: { try await clock.sleep(for: $0) }, now: clock.elapsed())
     // Unstructured: a visit lasts until it ends by itself or the person disconnects, which cancels it.
     task = Task { [weak self] in
       let ending = await loop.run(
@@ -884,9 +884,4 @@ package final class Visit {
     )
   }
 
-  // The time since now on `clock`, as the visit's loop reads it.
-  private static func elapsed<C: Clock<Duration>>(on clock: C) -> () -> Duration {
-    let start = clock.now
-    return { start.duration(to: clock.now) }
-  }
 }

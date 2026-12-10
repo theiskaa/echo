@@ -8,10 +8,8 @@ import Observation
 /// click, stops it.
 @Observable
 final class ShortcutRecorder {
-  /// Whether it waits for a shortcut.
-  private(set) var isRecording = false
-  /// What the last key typed while it waits did, when it waits on.
-  private(set) var last: ShortcutTyped?
+  // Whether it waits for a shortcut, and what the last key typed did.
+  private var recording = ShortcutRecording()
   @ObservationIgnored private let preferences: Preferences
   @ObservationIgnored private let macOSKeeps: () -> Set<KeyChord>
   @ObservationIgnored private var monitor: Any?
@@ -30,13 +28,23 @@ final class ShortcutRecorder {
     stop()
   }
 
+  /// Whether it waits for a shortcut.
+  var isRecording: Bool {
+    recording.isRecording
+  }
+
+  /// What the last key typed while it waits did, when it waits on.
+  var last: ShortcutTyped? {
+    recording.last
+  }
+
   /// Starts waiting for a shortcut, or stops if it waits.
   func toggle() {
     guard !isRecording else {
       stop()
       return
     }
-    isRecording = true
+    recording.start()
     let keeps = macOSKeeps()
     // Before the menus, so a shortcut one of them answers is refused rather than run.
     monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -57,8 +65,7 @@ final class ShortcutRecorder {
       NSEvent.removeMonitor(monitor)
     }
     monitor = nil
-    isRecording = false
-    last = nil
+    recording.stop()
   }
 
   private func take(_ event: NSEvent, macOSKeeps: Set<KeyChord>) {
@@ -68,14 +75,11 @@ final class ShortcutRecorder {
       modifiers: Modifiers(event.modifierFlags),
       kept: macOSKeeps.union(ControlShortcut.macOSFallback)
     )
-    switch outcome {
-    case .stop:
-      stop()
-    case .typesNothing, .refused:
-      last = outcome
-    case .kept(let shortcut):
+    if let shortcut = recording.typed(outcome) {
       stop()
       preferences.controlShortcut = shortcut
+    } else if !recording.isRecording {
+      stop()
     }
   }
 }

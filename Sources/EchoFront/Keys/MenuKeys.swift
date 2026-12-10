@@ -1,3 +1,5 @@
+import EchoWire
+
 /// The keys of Echo's menus, wherever they show: one place, so a label never says one key and the binding answers
 /// another, and the control shortcut never takes one of them.
 package enum MenuKeys {
@@ -15,6 +17,20 @@ package enum MenuKeys {
   package static let fullScreen = MenuChord("f", [.control, .command])
   package static let minimize = MenuChord("m")
   package static let close = MenuChord("w")
+
+  /// Whether a key is the paste, ⌘V: told by the character it types and its modifiers, whatever Caps Lock and Fn are,
+  /// as a menu tells its own paste.
+  ///
+  /// - Parameters:
+  ///   - characters: The key's characters, if it types any.
+  ///   - modifiers: The modifiers it goes with.
+  /// - Returns: Whether it is.
+  package static func isPaste(_ characters: String?, _ modifiers: Modifiers) -> Bool {
+    guard let characters, characters.count == 1, let key = characters.first else {
+      return false
+    }
+    return MenuChord(key, modifiers) == paste
+  }
 
   /// Every key of Echo's menus.
   package static let chords: Set<MenuChord> = [

@@ -108,7 +108,7 @@ enum MainPresenter {
         chromeShare: chromeShare
       ),
       prompt: prompt(session.switching, visit: visit, macs: macs, looks: looks),
-      hint: hint(onStage ? visit : nil, plays: session.hintPlays)
+      hint: onStage ? visit?.controlHint(plays: session.hintPlays) : nil
     )
   }
 
@@ -155,20 +155,6 @@ enum MainPresenter {
     }
     page.editor = editor
     return .mac(page)
-  }
-
-  // The control shortcut takes control, said as a visit's picture first arrives, when the Mac lets this one control
-  // it, and again each time the window asks while the picture has the screen.
-  private static func hint(_ visit: VisitShown?, plays: Int) -> ControlHintState? {
-    guard let visit, visit.chrome.canControl || visit.chrome.controlReturns else {
-      return nil
-    }
-    return ControlHintState(
-      keys: visit.chrome.controlNote.keys,
-      words: ViewerWords.takesControl,
-      visit: visit.serial,
-      plays: plays
-    )
   }
 
   // The Mac open here says in its row what the header says of it, with the blue dot, or the orange one while it waits.

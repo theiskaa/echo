@@ -154,7 +154,7 @@ public actor ViewerSession {
     self.name = name
     self.store = store
     self.clock = clock
-    elapsed = Self.elapsed(on: clock)
+    elapsed = clock.elapsed()
     self.report = report
     self.copied = copied
     self.offered = offered
@@ -818,8 +818,4 @@ public actor ViewerSession {
     report(.connected(watching))
   }
 
-  private static func elapsed<C: Clock>(on clock: C) -> @Sendable () -> Duration where C.Duration == Duration {
-    let start = clock.now
-    return { start.duration(to: clock.now) }
-  }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoWire
 
 /// How the viewer's own events become input for the shared Mac: positions as fractions of the picture, keys with
@@ -95,8 +96,7 @@ nonisolated enum InputMapping {
   ///   - flags: The modifier flags.
   /// - Returns: Whether it is the paste.
   static func isPaste(_ characters: String?, _ flags: NSEvent.ModifierFlags) -> Bool {
-    modifiers(flags)
-      .subtracting([.capsLock, .function]) == .command && characters?.lowercased() == "v"
+    MenuKeys.isPaste(characters, modifiers(flags))
   }
 
   /// The modifiers held.
