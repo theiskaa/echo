@@ -530,6 +530,7 @@
     static let mobileSettings = MobileSettingsState(
       title: "Settings",
       close: "Close",
+      closesOnEscape: true,
       path: [],
       sections: [
         [
@@ -679,6 +680,7 @@
       )
       settings.macs.list.macs[0].name = "Desk"
       settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
+      settings.closesOnEscape = false
       return settings
     }
 
@@ -690,6 +692,7 @@
       settings.keyboard.shortcut.isRecording = true
       settings.keyboard.shortcut.detail = "iPadOS keeps ⌘Tab for itself."
       settings.keyboard.shortcut.change = "Cancel"
+      settings.closesOnEscape = false
       return settings
     }
   }

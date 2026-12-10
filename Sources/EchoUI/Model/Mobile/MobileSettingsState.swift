@@ -5,6 +5,9 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var title: String
   /// "Close", which VoiceOver reads for the button that closes Settings.
   public var close: String
+  /// Whether Esc on a keyboard closes Settings: not while the control shortcut is recorded or a Mac's name and icon
+  /// are changed, where Esc stops the recording or cancels the change, and Settings stays.
+  public var closesOnEscape: Bool
   /// The pages open over the first, in the order they opened; the last shows.
   public var path: [MobileSettingsPage]
   /// The first page's rows, in their groups.
@@ -26,6 +29,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public init(
     title: String,
     close: String,
+    closesOnEscape: Bool,
     path: [MobileSettingsPage],
     sections: [[SettingsSectionRow]],
     general: MobileGeneralSettingsState,
@@ -37,6 +41,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   ) {
     self.title = title
     self.close = close
+    self.closesOnEscape = closesOnEscape
     self.path = path
     self.sections = sections
     self.general = general

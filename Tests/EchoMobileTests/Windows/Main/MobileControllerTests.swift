@@ -523,6 +523,23 @@ struct MobileControllerTests {
     #expect(!controller.recorder.isRecording)
   }
 
+  @Test("Esc is not Settings' to close while the control shortcut is recorded or a Mac's name is changed")
+  func escapeEndsWhatIsUnderWay() async throws {
+    let controller = try await twoPaired()
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.closesOnEscape == true)
+    controller.send(.settingsPath([.section(.keyboard)]))
+    controller.send(.settings(.recordShortcut))
+    #expect(controller.state.settings?.closesOnEscape == false)
+    controller.send(.settings(.recordShortcut))
+    #expect(controller.state.settings?.closesOnEscape == true)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.editMac(studio.id))
+    #expect(controller.state.settings?.closesOnEscape == false)
+    controller.send(.settings(.editor(.cancel)))
+    #expect(controller.state.settings?.closesOnEscape == true)
+  }
+
   @Test("Add a Mac in Settings closes it on the page for adding a Mac")
   func addMacFromSettings() async throws {
     let controller = try await twoPaired()

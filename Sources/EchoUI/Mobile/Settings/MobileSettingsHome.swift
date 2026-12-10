@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Settings' first page on iOS: a row for each section in its group, with the section's coloured tile, its name and
-/// where it stands, each opening the section's page; and the button that closes Settings in the bar, which Esc presses.
+/// where it stands, each opening the section's page; and the button that closes Settings in the bar.
 struct MobileSettingsHome: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -26,7 +26,6 @@ struct MobileSettingsHome: View {
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button(state.close, systemImage: "xmark", role: .close) { send(.closeSettings) }
-          .keyboardShortcut(.cancelAction)
       }
     }
   }

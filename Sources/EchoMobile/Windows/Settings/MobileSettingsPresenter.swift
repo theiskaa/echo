@@ -9,7 +9,8 @@ import Foundation
 /// (``keyboard(_:shortcut:here:)``), with the control shortcut drawn as the Mac's Settings draws it; Touch
 /// (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
-/// which goes with any page over it. Pure.
+/// which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded or a Mac's name
+/// changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The first page's sections, in their groups, in order.
   static let groups: [[SettingsSection]] = [[.general, .macs], [.keyboard, .touch], [.about]]
@@ -67,6 +68,7 @@ enum MobileSettingsPresenter {
     return MobileSettingsState(
       title: MobileSettingsWords.title,
       close: MobileSettingsWords.close,
+      closesOnEscape: !keys.recording && editing == nil,
       path: shown(path, paired: macs),
       sections: groups.map { group in
         group.map { section in

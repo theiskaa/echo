@@ -137,6 +137,20 @@ struct MobileSettingsPresenterTests {
     #expect(settings(paired: [desk], editing: edit).macs.editor == nil)
   }
 
+  @Test("Esc closes Settings, but not while the control shortcut is recorded, where it stops the recording")
+  func escapeWhileRecording() {
+    #expect(settings().closesOnEscape)
+    #expect(!settings(MobileKeysChoice(recording: true)).closesOnEscape)
+  }
+
+  @Test("Esc doesn't close Settings while a Mac's name and icon are changed, where it cancels the change")
+  func escapeWhileEditing() {
+    let id = ListedMac.choiceID(key: studio.key)
+    let edit = MacEdit(.other(id: id), place: .onPage, own: "Studio", look: MacLook())
+    #expect(!settings(paired: [studio], editing: edit).closesOnEscape)
+    #expect(settings(paired: [studio]).closesOnEscape)
+  }
+
   @Test("the pages the person opened stay open while their Macs are paired")
   func pathKept() {
     let id = ListedMac.choiceID(key: studio.key)

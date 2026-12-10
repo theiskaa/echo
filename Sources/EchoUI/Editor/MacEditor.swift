@@ -35,9 +35,15 @@ struct MacEditor: View {
         .focused($nameFocused)
         .accessibilityHint(editor.placeholder)
         // With Cancel's shortcut below, Esc says Cancel before the popover closes itself, which would keep the draft;
-        // tried in the popover, either alone lost Esc to the closing.
+        // tried in the popover, either alone lost Esc to the closing. On iOS the field, which has the keys, takes a
+        // keyboard's Esc first the same way.
         #if os(macOS)
           .onExitCommand { send(.cancel) }
+        #else
+          .onKeyPress(.escape) {
+            send(.cancel)
+            return .handled
+          }
         #endif
         Text(editor.note)
           .font(Typography.caption)

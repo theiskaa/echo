@@ -124,6 +124,7 @@
         state?.settings?.path = path
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state?.settings?.macs.editor = nil
+        state?.settings?.closesOnEscape = true
       case .keys(.press(.more)):
         state?.keys?.trayOpen.toggle()
         if let more = state?.keys?.caps.firstIndex(where: { $0.key == .more }) {

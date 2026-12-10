@@ -6,7 +6,9 @@ import SwiftUI
 /// them. The pages open are the state's, so Settings opens on its first page each time, and a sample can show any
 /// page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a sidebar and a page for each
 /// section. Its sections, their symbols and names, its rows, the shortcut's card, About and Forget's question are the
-/// Mac's; the card's recorder is the view given, which takes the next key typed while the card waits.
+/// Mac's; the card's recorder is the view given, which takes the next key typed while the card waits. Esc on a
+/// keyboard closes Settings from whichever page is in front, as it closes a sheet on iOS, while the state says it
+/// does; a page back is the bar's own button.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -19,6 +21,19 @@ struct MobileSettingsView<Recorder: View>: View {
           destination(page)
         }
     }
+    .background {
+      escape
+    }
+  }
+
+  // What Esc presses: on the sheet and not in a page's bar, so the key reaches it whichever page is in front. It draws
+  // nothing, and takes no touch: the first page's bar has the button a person sees.
+  private var escape: some View {
+    Button(state.close) { send(.closeSettings) }
+      .keyboardShortcut(state.closesOnEscape ? .cancelAction : nil)
+      .opacity(0)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 
   // A page opened over the first. The Mac's own sections never open here, and a Mac no longer paired has no page.
