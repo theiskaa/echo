@@ -68,17 +68,22 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults).pasteTips == 1)
   }
 
-  @Test("how fingers point is kept for each Mac the person picked it on, and the gesture tip once it has shown")
+  @Test("how fingers point is kept for each Mac the person picked it on")
   func keepsPointing() throws {
     let suite = try TestDefaults()
     let first = MobilePreferences(suite.defaults)
     #expect(first.pointing.isEmpty)
-    #expect(!first.gestureTipShown)
     first.pointing["studio"] = .trackpad
+    #expect(MobilePreferences(suite.defaults).pointing == ["studio": .trackpad])
+  }
+
+  @Test("the gesture tip is kept as shown once it has shown")
+  func keepsGestureTip() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults)
+    #expect(!first.gestureTipShown)
     first.gestureTipShown = true
-    let again = MobilePreferences(suite.defaults)
-    #expect(again.pointing == ["studio": .trackpad])
-    #expect(again.gestureTipShown)
+    #expect(MobilePreferences(suite.defaults).gestureTipShown)
   }
 
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")

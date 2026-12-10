@@ -33,7 +33,7 @@ struct GestureOrderTests {
     }
   }
 
-  @Test("the system's own gestures recognize beside every one of the stage's, wait for none, and are always on")
+  @Test("the system's own gestures are never held up by the stage's")
   func system() {
     for gesture in all {
       #expect(GestureOrder.together(.system, gesture))

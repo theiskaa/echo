@@ -7,10 +7,15 @@ struct TouchCursorTests {
   private let fit = CGSize(width: 1000, height: 600)
   private let slow: CGFloat = 100
 
-  @Test("it starts in the display's middle, and a slow finger moves it exactly as far as the finger moved")
+  @Test("it starts in the display's middle")
+  func startsInTheMiddle() {
+    let cursor = TouchCursor()
+    #expect(cursor.point(in: fit) == CGPoint(x: 500, y: 300))
+  }
+
+  @Test("a slow finger moves it exactly as far as the finger moved")
   func slowFinger() {
     var cursor = TouchCursor()
-    #expect(cursor.point(in: fit) == CGPoint(x: 500, y: 300))
     #expect(cursor.move(by: CGPoint(x: 40, y: -30), speed: slow, in: fit) == CGPoint(x: 540, y: 270))
   }
 

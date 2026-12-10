@@ -28,14 +28,20 @@ struct TwoFingerPanTests {
     #expect(pan.moved(by: along) == [.scroll(along, .began)])
   }
 
-  @Test("two fingers landing at the right edge swipe for Notification Center, and never pinch")
+  @Test("two fingers landing at the right edge swipe for Notification Center")
   func notificationCenter() {
     var pan = TwoFingerPan()
     #expect(pan.began(rightEdge: true) == [.swipeBegan])
-    let pinches = pan.pinched(1.5)
-    #expect(!pinches)
     #expect(pan.moved(by: CGPoint(x: -30, y: 0)) == [.swipeMoved(CGPoint(x: -30, y: 0))])
     #expect(pan.lifted(cancelled: false) == [.swipeEnded])
+  }
+
+  @Test("two fingers swiping in from the right edge never pinch, however they spread")
+  func edgeNeverPinches() {
+    var pan = TwoFingerPan()
+    _ = pan.began(rightEdge: true)
+    let pinches = pan.pinched(1.5)
+    #expect(!pinches)
   }
 
   @Test("two fingers that spread first pinch, and scroll nothing however far they then move")

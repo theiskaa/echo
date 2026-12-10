@@ -107,7 +107,7 @@ struct InputEventsTests {
     #expect(event.getIntegerValueField(.mouseEventButtonNumber) == 2)
   }
 
-  @Test("fn goes down and up as its own key around F11, and F11 goes with fn alone, every event tagged")
+  @Test("fn goes down and up as its own key around F11")
   func functionAroundF11() throws {
     let showDesktop = SystemShortcut(code: UInt16(kVK_F11), modifiers: .function)
     let events = InputEvents.shortcut(showDesktop, holding: [], source: try source())
@@ -117,7 +117,7 @@ struct InputEventsTests {
     #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
   }
 
-  @Test("a system shortcut's events end with no modifier the viewer doesn't hold, and the key with its own alone")
+  @Test("a system shortcut's events end with no modifier the viewer doesn't hold")
   func shortcutEndsAsHeld() throws {
     let lookUp = SystemShortcut(code: UInt16(kVK_ANSI_D), modifiers: [.control, .command])
     let events = InputEvents.shortcut(lookUp, holding: .shift, source: try source())

@@ -72,14 +72,18 @@ struct KeyRowPresenterTests {
     #expect(!state.isEnabled)
   }
 
-  @Test("the mode key shows how fingers point now, reads it as Pointing's value, and says what each does")
+  @Test("the mode key shows how fingers point now, in its face and as Pointing's value")
   func modeKey() throws {
     let touch = try cap(.mode, in: KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, mode: .touch))
     let trackpad = try cap(.mode, in: KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, mode: .trackpad))
     #expect(touch.name == "Pointing")
     #expect([touch.value, trackpad.value] == ["Touch", "Trackpad"])
     #expect(touch.face != trackpad.face)
-    #expect(touch.hint != nil)
+  }
+
+  @Test("the mode key says what tapping it does")
+  func modeKeyHint() throws {
+    #expect(try cap(.mode, in: KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)).hint != nil)
   }
 
   @Test("Mission Control, App Windows and Notification Center say the gesture that does the same")

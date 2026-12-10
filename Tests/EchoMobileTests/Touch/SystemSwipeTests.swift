@@ -52,14 +52,20 @@ struct SystemSwipeTests {
     #expect(swipe.moved(by: CGPoint(x: 90, y: 0)) == nil)
   }
 
-  @Test("a swipe down after Mission Control opened sends Mission Control again, and a second swipe up sends nothing")
+  @Test("a swipe down after Mission Control opened sends it again to close it, and up after the app's windows the same")
   func closesWhatItOpened() {
     var swipe = SystemSwipe()
     #expect(Self.swipe(&swipe, CGPoint(x: 0, y: -80)) == .missionControl)
-    #expect(Self.swipe(&swipe, CGPoint(x: 0, y: -80)) == nil)
     #expect(Self.swipe(&swipe, CGPoint(x: 0, y: 80)) == .missionControl)
     #expect(Self.swipe(&swipe, CGPoint(x: 0, y: 80)) == .appWindows)
     #expect(Self.swipe(&swipe, CGPoint(x: 0, y: -80)) == .appWindows)
+  }
+
+  @Test("a second swipe the same way while what it opened is open sends nothing")
+  func sameWayTwice() {
+    var swipe = SystemSwipe()
+    #expect(Self.swipe(&swipe, CGPoint(x: 0, y: -80)) == .missionControl)
+    #expect(Self.swipe(&swipe, CGPoint(x: 0, y: -80)) == nil)
   }
 
   @Test("a pointer move or a desktop between keeps Mission Control open for the swipe down")
