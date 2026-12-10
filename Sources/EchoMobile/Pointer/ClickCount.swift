@@ -1,14 +1,17 @@
 import CoreGraphics
 
 /// Which click in a row a press is, as a Mac counts them, for the shared Mac to see a double or triple click: a press
-/// soon after the last and near it, of the same button, counts one more; any other starts again at one. The count goes
-/// with the press itself, so nothing waits to see whether another follows.
+/// soon after the last and near it, of the same button, counts one more; any other starts again at one. How near is
+/// the input's own: a pointer's drift is less than a finger's. The count goes with the press itself, so nothing waits
+/// to see whether another follows.
 nonisolated struct ClickCount {
   // macOS's double-click interval with its settings untouched: `HIDClickTime`, 500,000,000 ns, in the I/O Registry.
   static let interval = Duration.milliseconds(500)
-  // How far apart, in points, two presses of a row may be: a hand's drift between clicks. Unmeasured, until a
-  // double-click on the iPad is seen to select a word and a triple-click a line.
-  static let distance: CGFloat = 4
+  /// How far apart, in points, two clicks of a trackpad or mouse may be: a hand's drift between clicks. Unmeasured,
+  /// until a double-click on the iPad is seen to select a word and a triple-click a line.
+  static let pointerReach: CGFloat = 4
+  /// How far apart, in points, two taps of a finger may be: a fingertip lands less exactly than a pointer.
+  static let fingerReach: CGFloat = 20
 
   private var button: UInt8?
   private var point = CGPoint.zero
@@ -21,10 +24,11 @@ nonisolated struct ClickCount {
   ///   - button: The button's number for the wire.
   ///   - point: Where the pointer is, in points.
   ///   - time: When it went down.
+  ///   - reach: How far from the last a press of the same row may be, in points: ``pointerReach`` or ``fingerReach``.
   /// - Returns: The count, 1 for a single click.
-  mutating func press(_ button: UInt8, at point: CGPoint, time: Duration) -> UInt8 {
+  mutating func press(_ button: UInt8, at point: CGPoint, time: Duration, reach: CGFloat) -> UInt8 {
     let soon = time - self.time <= Self.interval
-    let near = hypot(point.x - self.point.x, point.y - self.point.y) <= Self.distance
+    let near = hypot(point.x - self.point.x, point.y - self.point.y) <= reach
     count = button == self.button && soon && near && count < .max ? count + 1 : 1
     self.button = button
     self.point = point
@@ -38,5 +42,11 @@ nonisolated struct ClickCount {
   /// - Returns: The count of its press.
   func release(_ button: UInt8) -> UInt8 {
     button == self.button ? count : 1
+  }
+
+  /// The row starts over: the next press counts one, as a drag a tap armed goes down as a single click.
+  mutating func reset() {
+    button = nil
+    count = 1
   }
 }

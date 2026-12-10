@@ -20,4 +20,23 @@ struct ScrollMappingTests {
     let points = ScrollMapping.wheel(CGPoint(x: 0, y: -30), pointsPerNotch: nil)
     #expect(points == Scroll(dx: 0, dy: -3_000, lines: false, phase: .none, momentum: .none))
   }
+
+  @Test("a finger's travel goes as far on the Mac as it went over the picture, by the picture's own scale")
+  func touch() {
+    let half = ScrollMapping.touch(
+      CGPoint(x: 10, y: -20),
+      picture: CGSize(width: 756, height: 491),
+      display: CGSize(width: 1_512, height: 982),
+      phase: .changed
+    )
+    #expect(half == Scroll(dx: 2_000, dy: -4_000, lines: false, phase: .changed, momentum: .none))
+    let same = ScrollMapping.touch(
+      CGPoint(x: 0, y: 5),
+      picture: CGSize(width: 1_512, height: 982),
+      display: CGSize(width: 1_512, height: 982),
+      phase: .began
+    )
+    #expect(same == Scroll(dx: 0, dy: 500, lines: false, phase: .began, momentum: .none))
+    #expect(ScrollMapping.touch(CGPoint(x: 1, y: 1), picture: .zero, display: .zero, phase: .began) == nil)
+  }
 }
