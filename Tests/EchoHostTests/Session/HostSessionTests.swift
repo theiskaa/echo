@@ -453,6 +453,36 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("a system action refused while the viewer may not control isn't told, and one refused once it may is")
+  func actionOffOnlyWhileAllowed() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(allowed: false)
+    let clock = ManualClock()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { try await clock.sleep(for: $0) },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    _ = try await Self.next(on: viewer) { if case .notice(.accessibilityOff) = $0 { true } else { nil } }
+    hands.refuse(.notificationCenter)
+    // A round trip on the control lane, so the refusal has been weighed before control comes back.
+    #expect(try await Self.answered(probe: 7, on: viewer))
+    hands.allowed.withLock { $0 = true }
+    // The probes and the Accessibility check wait on the clock.
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .seconds(1))
+    _ = try await Self.next(on: viewer) { if case .notice(.controlBack) = $0 { true } else { nil } }
+    hands.refuse(.showDesktop)
+    let told = try await Self.next(on: viewer) { if case .actionOff(let off) = $0 { off } else { nil } }
+    #expect(told == ActionOff(.showDesktop))
+    close()
+    _ = await session
+  }
+
   @Test("a viewer that sends what only the shared Mac may ends its session, and the picture stops")
   func wrongSender() async throws {
     let (viewer, host, _) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
