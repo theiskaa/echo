@@ -1,14 +1,15 @@
 import CryptoKit
 import EchoFront
-import EchoLink
 import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 
+@testable import EchoLink
 @testable import EchoMobile
 
 @MainActor
@@ -23,13 +24,14 @@ struct MobileControllerTests {
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
     defaults: UserDefaults? = nil,
+    keeping: ListKeeping = .unsaved(),
     nearby: @escaping @Sendable () async -> [FoundMac],
     ask: @escaping MacSearch.Ask = { _, _, _ in nil },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    let store = PairedMacsStore(keeping: keeping, seal: identity.seal)
     for mac in paired {
       try await store.remember(mac)
     }
@@ -590,6 +592,52 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.editor == nil)
   }
 
+  @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
+  func closingKeepsDraft() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.editMac(studio.id))
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.closeSettings)
+    #expect(controller.state.settings == nil)
+    let kept = MobilePreferences(defaults)
+    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
+    #expect(controller.state.macs.map(\.name) == ["Work", "Desk"])
+  }
+
+  @Test("starting to change a second Mac keeps the first one's name as it shows")
+  func secondEditKeepsFirst() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.openSettings)
+    let macs = try #require(controller.state.settings?.macs.list.macs)
+    let studio = try #require(macs.first { $0.name == "Studio" })
+    let work = try #require(macs.first { $0.name == "Work" })
+    controller.send(.editMac(studio.id))
+    controller.send(.settings(.editor(.name("Desk"))))
+    controller.send(.editMac(work.id))
+    let kept = MobilePreferences(defaults)
+    #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
+    #expect(controller.state.settings?.macs.editor?.shows(.mac(work.id), at: .onPage) == true)
+  }
+
+  @Test("a Forget that fails says why under the paired Macs, and the Mac stays")
+  func failedForgetShowsWhy() async throws {
+    let (keeping, refuse) = Self.refusingKeeping()
+    let controller = try await twoPaired(keeping: keeping)
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
+    controller.send(.settingsPath([.section(.macs), .mac(studio.id)]))
+    refuse()
+    controller.send(.settings(.forgetOpened(studio.id)))
+    await eventually { controller.state.settings?.macs.list.footnote != nil }
+    #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
+    #expect(controller.state.settings?.path == [.section(.macs)])
+    #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work", "Studio"])
+  }
+
   @Test("forgetting a Mac forgets the name chosen for it")
   func forgetForgetsLook() async throws {
     let defaults = suite.defaults
@@ -608,7 +656,8 @@ struct MobileControllerTests {
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,
-    defaults: UserDefaults? = nil
+    defaults: UserDefaults? = nil,
+    keeping: ListKeeping = .unsaved()
   ) async throws -> MobileController {
     let controller = try await controller(
       paired: [
@@ -617,11 +666,25 @@ struct MobileControllerTests {
       ],
       choice: choice,
       defaults: defaults,
+      keeping: keeping,
       nearby: { [] }
     )
     controller.enter(.active)
     await eventually { controller.state.macs.count == 2 }
     return controller
+  }
+
+  // A place for the paired Macs that keeps nothing new once told to refuse, as when the Keychain does.
+  private static func refusingKeeping() -> (keeping: ListKeeping, refuse: @Sendable () -> Void) {
+    let kept = ListKeeping.unsaved()
+    let refuses = Mutex(false)
+    let keeping = ListKeeping(read: kept.read) { data throws(LinkError) in
+      guard !refuses.withLock({ $0 }) else {
+        throw .pairedMacsUnsaved
+      }
+      try kept.write(data)
+    }
+    return (keeping, { refuses.withLock { $0 = true } })
   }
 
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let

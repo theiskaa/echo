@@ -262,6 +262,20 @@ struct StagePaneTests {
     #expect(pane.input.touchMode == .trackpad)
   }
 
+  @Test("a way to point chosen in Settings during a visit applies as the visit is next drawn")
+  func pointingChangedDuringVisit() {
+    var preferred: TouchMode?
+    let pane = controllablePane()
+    pane.preferred = { preferred }
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .touch)
+    preferred = .trackpad
+    #expect(pane.input.touchMode == .touch)
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .trackpad)
+  }
+
   @Test("the gesture tip waits for the control note to fade, shows for as long, and is told as shown only then")
   func gestureTip() async {
     let clock = ManualClock()

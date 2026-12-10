@@ -30,15 +30,10 @@ final class MobileController {
   private var columns = MobileColumnsChoice()
   // Whether the paired Macs have been read since the window opened, so the rows and the choice are known.
   private var pairedRead = false
-  private var settingsOpen = false
-  // The pages open over Settings' first page, while it is open.
-  private var settingsPath: [MobileSettingsPage] = []
+  // Whether Settings is open, the pages open in it, why the last Forget failed, and a Mac's name and icon while they
+  // are changed.
+  private var settings = MobileSettingsSession()
   private var gesturesOpen = false
-  // Why the last Forget failed, shown in Settings until it is closed.
-  private var forgetFailed: String?
-  // A paired Mac's name and icon while they are changed on its page in Settings; every place the Mac shows follows the
-  // draft until it is saved or put back.
-  private var editing: MacEdit?
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
 
@@ -155,7 +150,7 @@ final class MobileController {
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
-    let looks = editing.map { $0.shown(over: preferences.looks) } ?? preferences.looks
+    let looks = settings.editing.map { $0.shown(over: preferences.looks) } ?? preferences.looks
     return MobilePresenter.state(
       macs: search.directory.listed,
       paired: paired,
@@ -172,16 +167,16 @@ final class MobileController {
       typed: typed,
       front: front,
       columns: columns,
-      settings: settingsOpen
+      settings: settings.isOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
           paired: paired,
           looks: looks,
-          editing: editing,
-          forgetFailed: forgetFailed,
+          editing: settings.editing,
+          forgetFailed: settings.forgetFailed,
           keys: keysChoice,
           pointing: preferences.pointingDefault,
-          path: settingsPath,
+          path: settings.path,
           version: version,
           here: kind.here
         ) : nil,
@@ -250,9 +245,9 @@ final class MobileController {
     case .goBack:
       front = .list
     case .columns(let made):
-      keep(made)
+      keepColumns(made)
     case .openSettings:
-      settingsOpen = true
+      settings.open()
     case .closeSettings:
       closeSettings()
     case .settingsPath(let path):
@@ -266,9 +261,9 @@ final class MobileController {
     case .editMac(let id):
       edit(id)
     case .settings(.editor(let change)):
-      keep(MacEdit.answer(change, to: &editing))
+      keepLook(settings.answer(change))
     case .settings(.forgetOpened(let id)):
-      settingsPath.removeAll { $0 == .mac(id) }
+      settings.forgetting(id)
       forget(id)
     case .settings(.recordShortcut):
       recorder.toggle()
@@ -320,36 +315,33 @@ final class MobileController {
     }
   }
 
-  // Settings closes, ending what was under way in it, a name being changed kept as it shows, and opens on its first
-  // page next time.
+  // Settings closes, ending what was under way in it, a name being changed kept as it shows.
   private func closeSettings() {
-    keep(MacEdit.answer(.save, to: &editing))
-    settingsOpen = false
-    settingsPath = []
-    forgetFailed = nil
+    keepLook(settings.close())
     recorder.stop()
   }
 
   // The pages open in Settings now. Leaving Keyboard lets go of a shortcut being recorded there, so the keys typed
   // after are the page's in front.
   private func openPages(_ path: [MobileSettingsPage]) {
-    if path.last != .section(.keyboard) {
+    settings.show(path)
+    if !settings.showsKeyboard {
       recorder.stop()
     }
-    settingsPath = path
   }
 
-  // Starts changing a paired Mac's name and icon, keeping any other change still open.
+  // Starts changing a paired Mac's name and icon on its page in Settings.
   private func edit(_ id: String) {
-    keep(MacEdit.answer(.save, to: &editing))
     guard let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id }) else {
+      keepLook(settings.answer(.save))
       return
     }
-    editing = MacEdit(.other(id: id), place: .onPage, own: mac.name, look: preferences.macLooks.look(id))
+    let draft = MacEdit(.other(id: id), place: .onPage, own: mac.name, look: preferences.macLooks.look(id))
+    keepLook(settings.edit(draft))
   }
 
   // Keeps a draft that was saved, in the looks chosen for the Macs.
-  private func keep(_ kept: MacEdit?) {
+  private func keepLook(_ kept: MacEdit?) {
     if let kept {
       preferences.macLooks = kept.shown(over: preferences.macLooks)
     }
@@ -358,7 +350,7 @@ final class MobileController {
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page, with the visit whose
   // picture has the window now. What the system only says back is not written again, so the window isn't drawn for
   // it.
-  private func keep(_ made: MobileColumns) {
+  private func keepColumns(_ made: MobileColumns) {
     let choice = MobileColumnsChoice(made: made, onStage: MobileColumnsChoice.onStage(visit?.shown))
     guard choice != columns else {
       return
@@ -382,7 +374,7 @@ final class MobileController {
     case .picture:
       chosen = .mac(choiceID: mac.choiceID)
       front = .page
-      keep(.page)
+      keepColumns(.page)
     case .open:
       open(id)
     }
@@ -448,10 +440,10 @@ final class MobileController {
     Task {
       do throws(LinkError) {
         try await device.store.stopOpening(mac.key)
-        forgetFailed = nil
+        settings.forgot(id)
         preferences.macLooks.forget(id, at: mac.address)
       } catch {
-        forgetFailed = error.description
+        settings.couldNotForget(error.description)
       }
       search.paired(await device.store.macs)
     }
@@ -560,7 +552,7 @@ final class MobileController {
   // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac
   // meanwhile.
   private var pictureCovered: Bool {
-    listCoversPicture || settingsOpen || gesturesOpen
+    listCoversPicture || settings.isOpen || gesturesOpen
   }
 
   // The visit on the stage, while there is one.
