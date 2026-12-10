@@ -1,0 +1,59 @@
+import EchoWire
+
+/// A view's key presses read as the Mac's keys: where each key is on a Mac's keyboard (``HIDKeyCodes``), the modifiers
+/// it goes with as iPadOS left them (``PressRules``) and the character it types, with the modifier keys held followed
+/// from their own presses (``ModifierKeys``). Pure.
+nonisolated struct PressReader: Equatable {
+  /// A press as the Mac has it.
+  struct Read: Equatable {
+    /// Where the key is on a Mac's keyboard.
+    let code: UInt16
+    /// The modifiers it goes with.
+    let modifiers: Modifiers
+    /// Whether it is a modifier key.
+    let isModifier: Bool
+    /// The character it types with no modifier applied, as the Mac has it; nothing for a modifier key.
+    let character: String
+  }
+
+  // The modifier keys held, as their own presses showed them.
+  private var keys = ModifierKeys()
+
+  /// The modifiers of the modifier keys held.
+  var held: Modifiers {
+    keys.modifiers
+  }
+
+  /// The modifier keys held, as they go down on the Mac.
+  var heldDowns: [Key] {
+    keys.downs
+  }
+
+  /// A key went down, or came up.
+  ///
+  /// - Parameters:
+  ///   - press: The press.
+  ///   - down: Whether it went down.
+  /// - Returns: The press as the Mac has it; nil for a key a Mac has no place for.
+  mutating func read(_ press: KeyPress, down: Bool) -> Read? {
+    guard let code = HIDKeyCodes.code(press.usage) else {
+      return nil
+    }
+    let flags = ModifierKeys.modifiers(press.flags)
+    if ModifierKeys.isModifier(code) {
+      let modifiers = keys.note(code, down: down, flags: flags)
+      return Read(code: code, modifiers: modifiers, isModifier: true, character: "")
+    }
+    return Read(
+      code: code,
+      modifiers: PressRules.modifiers(usage: press.usage, isEscape: press.isEscape, flags: flags, held: held),
+      isModifier: false,
+      character: PressRules.character(press.characters, usage: press.usage)
+    )
+  }
+
+  /// The modifier keys held are no longer known, as their ups may go elsewhere.
+  mutating func forget() {
+    keys = ModifierKeys()
+  }
+}

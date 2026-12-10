@@ -65,13 +65,18 @@ final class StageController {
     onChange: @escaping () -> Void
   ) {
     let clipboard = MobileClipboard(pasteboard)
-    let pane = StagePane(clipboard: clipboard, clock: clock)
+    let pane = StagePane(
+      clipboard: clipboard,
+      shortcut: { preferences.controlShortcut },
+      remaps: { preferences.remaps },
+      clock: clock
+    )
     self.pane = pane
     self.preferences = preferences
     self.system = system
     self.clock = clock
     self.uptime = uptime
-    elapsed = Self.elapsed(on: clock)
+    elapsed = clock.elapsed()
     let visit = Visit(
       front: VisitFront(
         identity: device.identity,
@@ -100,12 +105,12 @@ final class StageController {
       clock: clock
     )
     self.visit = visit
-    pane.told = { [weak visit] in visit?.resize($0) }
-    pane.pick = { [weak visit] in visit?.show(scale: $0) }
-    pane.input.toggle = { [weak visit] in visit?.toggleControl() }
-    pane.input.watched = { [weak visit] in visit?.watchingInput() }
-    pane.input.shortcut = { preferences.controlShortcut }
-    pane.input.remaps = { preferences.remaps }
+    pane.events = StageEvents(
+      resized: { [weak visit] in visit?.resize($0) },
+      scale: { [weak visit] in visit?.show(scale: $0) },
+      toggle: { [weak visit] in visit?.toggleControl() },
+      watchingInput: { [weak visit] in visit?.watchingInput() }
+    )
     follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] _ in
@@ -154,24 +159,22 @@ final class StageController {
   /// Takes control or gives it back, as the menu bar's item does: once for each press of the shortcut, however often
   /// the menu's key repeats while it is held.
   func toggleControl() {
-    if pane.input.keys.menuToggles() {
-      visit.toggleControl()
-    }
+    pane.input.toggleFromMenu()
   }
 
   /// Switches the Mac's apps, as ⌘Tab does there.
   func switchApps() {
-    pane.input.keys.sendCommand(KeyCode.tab)
+    pane.input.sendCommand(KeyCode.tab)
   }
 
   /// Opens the Mac's Spotlight, as ⌘Space does there.
   func spotlight() {
-    pane.input.keys.sendCommand(KeyCode.space)
+    pane.input.sendCommand(KeyCode.space)
   }
 
   /// Quits the app in front on the Mac, as ⌘Q does there.
   func quitApp() {
-    pane.input.keys.sendCommand(KeyCode.q)
+    pane.input.sendCommand(KeyCode.q)
   }
 
   /// The scene's phase changed: the stage does as ``SceneRule`` says. Input goes to the Mac only while it is active;
@@ -182,7 +185,7 @@ final class StageController {
     let wasActive = isActive
     isActive = phase == .active
     if wasActive, !isActive {
-      pane.input.keys.resigned(at: uptime())
+      pane.input.resigned(at: uptime())
     }
     pane.input.activeChanged(isActive)
     apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))
@@ -201,7 +204,7 @@ final class StageController {
   // Coming back active while controlling, with ⌥Tab and ⌥Space remapped, after ⌘Tab or ⌘Space went to this device:
   // the line that says how to send them to the Mac, counted, as it shows at most twice ever.
   private func tellSwitch() {
-    let line = pane.input.keys.switchLine(shown: preferences.switchHints)
+    let line = pane.input.switchLine(shown: preferences.switchHints)
     guard let line, preferences.remaps, visit.menu.controlling else {
       return
     }
@@ -306,9 +309,4 @@ final class StageController {
     }
   }
 
-  // The time since now on `clock`.
-  private static func elapsed<C: Clock<Duration>>(on clock: C) -> () -> Duration {
-    let start = clock.now
-    return { start.duration(to: clock.now) }
-  }
 }

@@ -1,7 +1,7 @@
 #if os(iOS)
   import UIKit
 
-  extension StagePress {
+  extension KeyPress {
     /// The press as UIKit gave it, if it is a key's.
     ///
     /// - Parameter press: The press.

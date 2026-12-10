@@ -31,21 +31,15 @@ nonisolated enum PressRules {
     usage == period && isEscape ? flags.union(held) : flags
   }
 
-  /// Whether a press goes on to the system rather than to the Mac. While only watching, every one does, so Echo's own
-  /// menu keys work. While controlling, only ⌘V does, so UIKit makes it the paste in which Echo reads what was copied
-  /// here without asking; ⌥⇧⌘V and the like go to the Mac as keys. ⌘V is told by its characters, whatever Caps Lock
-  /// is, as UIKit tells its own paste.
+  /// The character a key types, as the Mac has it: UIKit's names for keys that type nothing read as the Mac's
+  /// characters (``MobileKeyCharacters``), and the period key that iPadOS made an Escape with ⌘ types its period.
   ///
   /// - Parameters:
-  ///   - characters: The press's characters, ignoring modifiers.
-  ///   - modifiers: The modifiers it goes with.
-  ///   - controlling: Whether the person is controlling the Mac.
-  /// - Returns: Whether the system gets it.
-  static func passesOn(characters: String, modifiers: Modifiers, controlling: Bool) -> Bool {
-    guard controlling else {
-      return true
-    }
-    return modifiers.subtracting(.capsLock) == .command && characters.lowercased() == "v"
+  ///   - characters: The press's characters, ignoring modifiers, as UIKit gives them.
+  ///   - usage: The press's HID usage.
+  /// - Returns: The Mac's character for it.
+  static func character(_ characters: String, usage: Int) -> String {
+    usage == period && characters == MobileKeyCharacters.escape ? "." : MobileKeyCharacters.mac(characters)
   }
 
   /// Whether a view taking the keys refuses an action UIKit asks it about, as for a menu item or the system's own key

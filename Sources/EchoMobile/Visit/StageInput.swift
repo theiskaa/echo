@@ -6,32 +6,19 @@ import EchoWire
 /// Where the person's keys, clicks and scrolls on the stage go: to the Mac only while controlling, with the stage's
 /// window key, its scene active, a live picture, and nothing over it (``InputRoute``). While a visit could be
 /// controlled, a view on the stage takes the keys, watching too, so the control shortcut is caught and the modifier
-/// keys held are known (``StageKeys``). Everything held is let go in one place, ``letGo()``, as control stops for any
-/// reason: the keys held and repeating, a remap, the buttons held, a coast, and, through ``stopped``, whatever the
-/// views on the stage have under way.
+/// keys held are known (``StageKeys``); any view taking them hands its presses here. Everything held is let go in one
+/// place, ``letGo()``, as control stops for any reason: the keys held and repeating, a remap, the buttons held, a
+/// coast, and, through whoever follows the input (``StageFollower``), whatever they have under way.
 final class StageInput {
-  /// The keys, which any view taking them hands its presses to.
-  let keys: StageKeys
-  /// Whether input goes to the Mac now.
+  /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
   /// comes back with a paused one, and nothing is over it.
   private(set) var takesKeys = false
-  /// Called as control starts or stops.
-  var controlChanged: (Bool) -> Void = { _ in }
-  /// Called as a view on the stage starts or stops taking the keys.
-  var keysChanged: (Bool) -> Void = { _ in }
-  /// Called on a let go: what the views on the stage have under way stops, such as a gesture or a coast.
-  var stopped: () -> Void = {}
-  /// Takes control or gives it back, as the control shortcut does.
-  var toggle: () -> Void = {}
-  /// Called on a click while watching, so Control bounces.
-  var watched: () -> Void = {}
-  /// Reads the control shortcut.
-  var shortcut: () -> ControlShortcut = { .mobileStandard }
-  /// Reads whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
-  var remaps: () -> Bool = { true }
+  /// What the stage tells whoever runs its visits.
+  var events = StageEvents.none
 
+  private let keys: StageKeys
   private let clipboard: MobileClipboard
   private var pointer = StagePointer()
   private var visit: ViewerInput?
@@ -39,23 +26,95 @@ final class StageInput {
   private var covered = false
   private var isKey = false
   private var isActive = false
+  // Whoever follows the input, each by the object it is for, so one made again replaces the last.
+  private var followers: [ObjectIdentifier: StageFollower] = [:]
 
   /// Creates the stage's input, with no visit.
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
-  ///   - clock: What key repeats are timed on; the real clock unless a test says otherwise.
-  init(clipboard: MobileClipboard, clock: any Clock<Duration> = ContinuousClock()) {
+  ///   - shortcut: Reads the control shortcut.
+  ///   - remaps: Reads whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
+  ///   - clock: What key repeats are timed on.
+  init(
+    clipboard: MobileClipboard,
+    shortcut: @escaping () -> ControlShortcut,
+    remaps: @escaping () -> Bool,
+    clock: any Clock<Duration>
+  ) {
     self.clipboard = clipboard
-    // The keys are made before this input is whole, so what they call finds it once it is.
-    weak var owner: StageInput?
-    keys = StageKeys(
-      shortcut: { owner?.shortcut() ?? .mobileStandard },
-      remaps: { owner?.remaps() ?? true },
-      clock: clock,
-      toggle: { owner?.toggle() }
-    )
-    owner = self
+    keys = StageKeys(shortcut: shortcut, remaps: remaps, clock: clock)
+  }
+
+  /// The modifiers of the modifier keys held, as their own presses showed them.
+  var heldModifiers: Modifiers {
+    keys.heldModifiers
+  }
+
+  /// Follows the input for `owner`, in place of what was following it for that object before.
+  ///
+  /// - Parameters:
+  ///   - owner: What follows, as a view.
+  ///   - follower: What it does.
+  func follow(for owner: AnyObject, _ follower: StageFollower) {
+    followers[ObjectIdentifier(owner)] = follower
+  }
+
+  /// Stops following the input for `owner`.
+  ///
+  /// - Parameter owner: What followed.
+  func unfollow(for owner: AnyObject) {
+    followers[ObjectIdentifier(owner)] = nil
+  }
+
+  /// A key went down on a view taking the keys.
+  ///
+  /// - Parameter press: The press.
+  /// - Returns: Whether it goes on to the system.
+  func began(_ press: KeyPress) -> Bool {
+    let outcome = keys.began(press)
+    if outcome == .toggle {
+      events.toggle()
+    }
+    return outcome == .passOn
+  }
+
+  /// A key came up on a view taking the keys, or its press was cancelled.
+  ///
+  /// - Parameter press: The press.
+  /// - Returns: Whether it goes on to the system.
+  func ended(_ press: KeyPress) -> Bool {
+    keys.ended(press) == .passOn
+  }
+
+  /// Takes control or gives it back, as the menu's item does: once for each press of the shortcut, however often the
+  /// menu's key repeats while it is held.
+  func toggleFromMenu() {
+    if keys.menuToggles() {
+      events.toggle()
+    }
+  }
+
+  /// Sends the Mac a key with ⌘ that iPadOS keeps, as Switch Apps sends ⌘Tab.
+  ///
+  /// - Parameter code: The key.
+  func sendCommand(_ code: UInt16) {
+    keys.sendCommand(code)
+  }
+
+  /// The scene resigned active, as ⌘Tab, ⌘Space or ⌘H take the person to the iPad's own.
+  ///
+  /// - Parameter time: When, on the presses' clock.
+  func resigned(at time: Duration) {
+    keys.resigned(at: time)
+  }
+
+  /// The scene is active again: the line to show about how it left, if any. Asked once a leaving.
+  ///
+  /// - Parameter shown: How many times the line has shown before.
+  /// - Returns: The line, or nil for none.
+  func switchLine(shown: Int) -> SwitchHint? {
+    keys.switchLine(shown: shown)
   }
 
   /// Whether the coast after a lift goes on.
@@ -112,11 +171,13 @@ final class StageInput {
   }
 
   /// Everything held on the Mac goes up, and everything under way here stops: keys, repeats, remaps, buttons, a coast,
-  /// and the views' own gestures and glides.
+  /// and whatever those following the input have under way, as the views' gestures and glides.
   func letGo() {
     keys.stop()
     pointer.letGo()
-    stopped()
+    for follower in followers.values {
+      follower.letGo()
+    }
     visit?.input(.letGo(LetGo()))
   }
 
@@ -138,7 +199,7 @@ final class StageInput {
   ///   - time: When it went down.
   func press(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) {
     guard controlling else {
-      watched()
+      events.watchingInput()
       return
     }
     for message in pointer.press(button, at: point, in: picture, time: time) {
@@ -207,12 +268,12 @@ final class StageInput {
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
   /// of the ⌘V.
   func paste() {
-    guard let keys = keys.paste(), let visit else {
+    guard let pasted = keys.paste(), let visit else {
       return
     }
     clipboard.pasting()
-    visit.paste(keys.down)
-    if let up = keys.up {
+    visit.paste(pasted.down)
+    if let up = pasted.up {
       visit.input(.key(up))
     }
   }
@@ -235,11 +296,15 @@ final class StageInput {
       } else {
         letGo()
       }
-      controlChanged(wanted)
+      for follower in followers.values {
+        follower.controlChanged(wanted)
+      }
     }
     if taking != takesKeys {
       takesKeys = taking
-      keysChanged(taking)
+      for follower in followers.values {
+        follower.keysChanged(taking)
+      }
     }
   }
 

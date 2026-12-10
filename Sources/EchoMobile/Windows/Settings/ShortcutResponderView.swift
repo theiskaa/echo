@@ -43,7 +43,7 @@
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
       let passing = presses.filter { press in
-        StagePress(press)
+        KeyPress(press)
           .map { !recorder.began($0) } ?? true
       }
       if !passing.isEmpty {
@@ -53,7 +53,7 @@
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
       let passing = presses.filter { press in
-        StagePress(press)
+        KeyPress(press)
           .map { !recorder.ended($0) } ?? true
       }
       if !passing.isEmpty {
@@ -63,7 +63,7 @@
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
       let passing = presses.filter { press in
-        StagePress(press)
+        KeyPress(press)
           .map { !recorder.ended($0) } ?? true
       }
       if !passing.isEmpty {

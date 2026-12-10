@@ -37,6 +37,8 @@
     var gestures: [UIGestureRecognizer] = []
     /// The press of the primary button, held from down to up: it takes no other button's press.
     var primaryPress: UIGestureRecognizer?
+    /// The scrolls that are the Mac's while controlling: a trackpad's two fingers and a mouse wheel.
+    var scrollGestures: [UIGestureRecognizer] = []
     // What it last laid out for, so a change lays it out again.
     private var shown: (scale: ViewerScale, shape: CGSize?)?
     // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a
@@ -83,6 +85,7 @@
     isolated deinit {
       coaster.stop()
       glider.stop()
+      pane?.input.unfollow(for: self)
     }
 
     /// Reads the pane again: a new scale or shape lays the stage out afresh, VoiceOver reads the visit as it stands,
@@ -191,15 +194,12 @@
     // The input's changes the stage follows: control starting or stopping, the keys taken or not, and a let go, which
     // cuts short what the stage has under way.
     private func follow(_ input: StageInput?) {
-      input?.controlChanged = { [weak self] _ in
-        self?.scrollsItself()
-      }
-      input?.keysChanged = { [weak self] in
-        self?.takeKeys($0)
-      }
-      input?.stopped = { [weak self] in
-        self?.stopAll()
-      }
+      let follower = StageFollower(
+        controlChanged: { [weak self] _ in self?.scrollsItself() },
+        keysChanged: { [weak self] in self?.takeKeys($0) },
+        letGo: { [weak self] in self?.stopAll() }
+      )
+      input?.follow(for: self, follower)
     }
 
     @objc private func keyChanged() {

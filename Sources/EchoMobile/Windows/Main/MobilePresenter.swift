@@ -157,27 +157,17 @@ enum MobilePresenter {
     )
   }
 
-  // The line at the picture's foot while it has the stage and the Mac lets this device control it: the keys that send
-  // the Mac what went to this device, once they did, and otherwise the control shortcut, as the Mac's window says it.
+  // The line at the picture's foot while it has the stage: the Mac's control hint, with the keys that send the Mac
+  // what went to this device in its place while that line plays.
   private static func hint(_ visit: VisitShown, lines: StageLines) -> ControlHintState? {
-    let chrome = visit.chrome
-    guard visit.onStage, chrome.canControl || chrome.controlReturns else {
+    guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil
     }
-    guard let line = lines.switchLine else {
-      return ControlHintState(
-        keys: chrome.controlNote.keys,
-        words: ViewerWords.takesControl,
-        visit: visit.serial,
-        plays: lines.plays
-      )
+    if let line = lines.switchLine {
+      hint.keys = line.keys
+      hint.words = line.words(on: visit.chrome.name)
     }
-    return ControlHintState(
-      keys: line.keys,
-      words: line.words(on: chrome.name),
-      visit: visit.serial,
-      plays: lines.plays
-    )
+    return hint
   }
 
   // The visit's stage as the iPad draws it.

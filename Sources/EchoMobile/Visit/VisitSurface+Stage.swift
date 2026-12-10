@@ -17,7 +17,7 @@ extension VisitSurface {
       display: { pane.show(display: $0) },
       scale: { pane.show(scale: $0) },
       cover: { pane.cover($0) },
-      held: { pane.input.keys.heldModifiers },
+      held: { pane.input.heldModifiers },
       askForPicture: { pane.askForPicture() },
       draw: { pane.draw($0) },
       endDrag: {},

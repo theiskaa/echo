@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// The words of the iPad's Settings.
@@ -19,11 +20,22 @@ enum MobileSettingsWords {
     localized: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
     comment: "iPad Settings: the switch that sends ⌥Tab and ⌥Space to the Mac as ⌘Tab and ⌘Space"
   )
-  static let remapsDetail = String(
-    localized: "iPadOS keeps ⌘Tab and ⌘Space for itself.",
-    comment: "iPad Settings: under the switch for ⌥Tab and ⌥Space"
-  )
   static let forget = String(localized: "Forget", comment: "iPad Settings: forgets a Mac, on its row and as asked")
+
+  static func remapsDetail(here: Here) -> String {
+    switch here {
+    case .mac:
+      String(
+        localized: "macOS keeps ⌘Tab and ⌘Space for itself.",
+        comment: "Settings: under the switch for ⌥Tab and ⌥Space"
+      )
+    case .iPad:
+      String(
+        localized: "iPadOS keeps ⌘Tab and ⌘Space for itself.",
+        comment: "iPad Settings: under the switch for ⌥Tab and ⌥Space"
+      )
+    }
+  }
 
   static func forgetQuestion(_ name: String) -> String {
     String(localized: "Forget \(name)?", comment: "iPad Settings: asked before forgetting a Mac; the name is the Mac's")

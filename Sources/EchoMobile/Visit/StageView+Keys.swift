@@ -14,14 +14,14 @@
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-      let passing = pane?.input.keys.began(presses) ?? presses
+      let passing = pane?.input.began(presses) ?? presses
       if !passing.isEmpty {
         super.pressesBegan(passing, with: event)
       }
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-      let passing = pane?.input.keys.ended(presses) ?? presses
+      let passing = pane?.input.ended(presses) ?? presses
       if !passing.isEmpty {
         super.pressesEnded(passing, with: event)
       }
@@ -29,7 +29,7 @@
 
     // A press the system cancelled, as when the scene left with its key held, ends as one let go, so its up goes.
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-      let passing = pane?.input.keys.ended(presses) ?? presses
+      let passing = pane?.input.ended(presses) ?? presses
       if !passing.isEmpty {
         super.pressesCancelled(passing, with: event)
       }
@@ -38,7 +38,7 @@
     // While controlling, only the paste is the stage's, so nothing of the system's answers a press meant for the Mac;
     // while watching, the paste isn't, as nothing here takes it.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-      let controlling = pane?.input.keys.isControlling == true
+      let controlling = pane?.input.controlling == true
       #if DEBUG
         if controlling {
           StageTrace.write("can perform \(NSStringFromSelector(action))")

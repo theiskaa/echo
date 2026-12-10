@@ -16,7 +16,8 @@
         gesture.delegate = self
         addGestureRecognizer(gesture)
       }
-      gestures += [fingers, wheel]
+      scrollGestures = [fingers, wheel]
+      gestures += scrollGestures
     }
 
     /// Whether a gesture is one of the stage's scrolls.
@@ -24,7 +25,7 @@
     /// - Parameter gesture: The gesture.
     /// - Returns: Whether it is.
     func scrolls(_ gesture: UIGestureRecognizer) -> Bool {
-      gesture is UIPanGestureRecognizer && gesture.view === self
+      scrollGestures.contains { $0 === gesture }
     }
 
     /// A refresh while coasting: the coast's step goes, and the refreshes stop with it.

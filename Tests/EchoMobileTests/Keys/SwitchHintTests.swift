@@ -7,7 +7,7 @@ struct SwitchHintTests {
   private let resigned = Duration.seconds(10)
 
   private func hint(up: Duration?, otherKey: Bool = false, shown: Int = 0) -> SwitchHint? {
-    SwitchHint.after(commandDown: down, commandUp: up, resigned: resigned, otherKey: otherKey, shown: shown)
+    SwitchHint.after(CommandPress(down: down, up: up, otherKey: otherKey), resigned: resigned, shown: shown)
   }
 
   @Test("⌘ let go 12 ms before the scene resigned shows the switch line")
@@ -32,13 +32,7 @@ struct SwitchHintTests {
   @Test("⌘ let go 80 ms before the scene resigned shows nothing, nor ⌘ that went down after it")
   func tooEarly() {
     #expect(hint(up: resigned - .milliseconds(80)) == nil)
-    let late = SwitchHint.after(
-      commandDown: resigned + .milliseconds(10),
-      commandUp: nil,
-      resigned: resigned,
-      otherKey: false,
-      shown: 0
-    )
+    let late = SwitchHint.after(CommandPress(down: resigned + .milliseconds(10)), resigned: resigned, shown: 0)
     #expect(late == nil)
   }
 

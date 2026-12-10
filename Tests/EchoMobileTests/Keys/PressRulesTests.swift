@@ -27,25 +27,12 @@ struct PressRulesTests {
     #expect(PressRules.modifiers(usage: period, isEscape: false, flags: .shift, held: .shift) == .shift)
   }
 
-  @Test("only ⌘V is passed on to UIKit while controlling")
-  func onlyPaste() {
-    #expect(PressRules.passesOn(characters: "v", modifiers: .command, controlling: true))
-    #expect(PressRules.passesOn(characters: "V", modifiers: [.command, .capsLock], controlling: true))
-    #expect(!PressRules.passesOn(characters: "v", modifiers: [], controlling: true))
-    #expect(!PressRules.passesOn(characters: "v", modifiers: [.shift, .command], controlling: true))
-    #expect(!PressRules.passesOn(characters: "c", modifiers: .command, controlling: true))
-    #expect(!PressRules.passesOn(characters: "", modifiers: .command, controlling: true))
-  }
-
-  @Test("⌥⇧⌘V goes to the Mac as keys")
-  func pasteAndMatchStyle() {
-    #expect(!PressRules.passesOn(characters: "v", modifiers: [.option, .shift, .command], controlling: true))
-  }
-
-  @Test("while only watching, every press goes on to the system, so Echo's own menu keys work")
-  func watchingPassesAll() {
-    #expect(PressRules.passesOn(characters: "w", modifiers: .command, controlling: false))
-    #expect(PressRules.passesOn(characters: "", modifiers: .shift, controlling: false))
+  @Test("a key's character is the Mac's, and the period key iPadOS made an Escape types its period")
+  func characters() {
+    #expect(PressRules.character("v", usage: 0x19) == "v")
+    #expect(PressRules.character("UIKeyInputUpArrow", usage: 0x52) == "\u{F700}")
+    #expect(PressRules.character(MobileKeyCharacters.escape, usage: period) == ".")
+    #expect(PressRules.character(MobileKeyCharacters.escape, usage: escape) == "\u{1b}")
   }
 
   @Test("while controlling the system's actions but the paste stop at the stage, and none while watching")

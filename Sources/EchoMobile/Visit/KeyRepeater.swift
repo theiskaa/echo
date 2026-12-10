@@ -1,0 +1,69 @@
+import EchoLink
+import EchoWire
+
+/// A held key repeating on a clock, as a Mac's own keyboard repeats it (``KeyRepeat``): each repeat goes to `send` as
+/// it falls due, until the key comes up, a new key goes, or it stops.
+final class KeyRepeater {
+  /// Sends a repeat.
+  var send: (Key) -> Void = { _ in }
+  private let clock: any Clock<Duration>
+  private let elapsed: () -> Duration
+  private var repeating = KeyRepeat()
+  private var task: Task<Void, Never>?
+
+  /// Creates the repeater, with nothing repeating.
+  ///
+  /// - Parameter clock: What the repeats are timed on.
+  init(clock: any Clock<Duration>) {
+    self.clock = clock
+    elapsed = clock.elapsed()
+  }
+
+  isolated deinit {
+    task?.cancel()
+  }
+
+  /// A key went to the Mac: a key going down repeats from now, and its up stops it.
+  ///
+  /// - Parameter key: The key, with the modifiers it went with.
+  func note(_ key: Key) {
+    repeating.note(key, at: elapsed())
+    wait()
+  }
+
+  /// Nothing repeats any more.
+  func stop() {
+    repeating.stop()
+    task?.cancel()
+    task = nil
+  }
+
+  // Sleeps until each repeat is due and sends it, until nothing repeats.
+  private func wait() {
+    task?.cancel()
+    task = nil
+    guard repeating.next != nil else {
+      return
+    }
+    // Unstructured: sleeps until each repeat is due; cancelled as a new key goes or the repeats stop.
+    task = Task { [weak self, clock] in
+      while let wait = self?.untilNext() {
+        guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled else {
+          return
+        }
+        self?.fire()
+      }
+    }
+  }
+
+  // How long until the next repeat is due, while a key repeats.
+  private func untilNext() -> Duration? {
+    repeating.next.map { $0 - elapsed() }
+  }
+
+  private func fire() {
+    if let key = repeating.fire(at: elapsed()) {
+      send(key)
+    }
+  }
+}

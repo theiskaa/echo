@@ -29,7 +29,7 @@ struct StagePaneTests {
   @Test("the control note shows as control first begins in a visit, fades after its hold, and not again in that visit")
   func controlNoteOncePerVisit() async {
     let clock = ManualClock()
-    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: clock)
+    let pane = quietPane(clock: clock)
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.watching))
     #expect(!pane.noteShown)
@@ -50,7 +50,7 @@ struct StagePaneTests {
   @Test("the switch line plays, and is let go once it has played, or at once as the visit ends")
   func switchLineLetGo() async {
     let clock = ManualClock()
-    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: clock)
+    let pane = quietPane(clock: clock)
     pane.play(.appSwitcher)
     #expect(pane.lines == StageLines(switchLine: .appSwitcher, plays: 1))
     await eventually { clock.sleeping == 1 }
@@ -124,11 +124,18 @@ struct StagePaneTests {
 
   // A pane whose visit has begun, and what it tells.
   private func paneTelling() -> (StagePane, Recorder<Viewport>) {
-    let pane = StagePane(clipboard: MobileClipboard(.empty), clock: ManualClock())
+    let pane = quietPane(clock: ManualClock())
     let told = Recorder<Viewport>()
-    pane.told = { told.record($0) }
+    var events = StageEvents.none
+    events.resized = { told.record($0) }
+    pane.events = events
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     return (pane, told)
+  }
+
+  // A pane over a clipboard that holds nothing, with the control shortcut iOS starts with.
+  private func quietPane(clock: ManualClock) -> StagePane {
+    StagePane(clipboard: MobileClipboard(.empty), shortcut: { .mobileStandard }, remaps: { true }, clock: clock)
   }
 }

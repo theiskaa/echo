@@ -19,28 +19,20 @@ nonisolated enum SwitchHint: Equatable {
   /// ⌘ let go earlier, or held with another key that reached Echo, isn't a switch.
   ///
   /// - Parameters:
-  ///   - commandDown: When ⌘ went down.
-  ///   - commandUp: When it came up or was cancelled; nil while it is held.
+  ///   - command: ⌘'s last press.
   ///   - resigned: When the scene resigned active.
-  ///   - otherKey: Whether another key went down while ⌘ was held.
   ///   - shown: How many times the hint has shown before.
   /// - Returns: The line, or nil for none.
-  static func after(
-    commandDown: Duration,
-    commandUp: Duration?,
-    resigned: Duration,
-    otherKey: Bool,
-    shown: Int
-  ) -> SwitchHint? {
-    guard shown < most, !otherKey, commandDown <= resigned else {
+  static func after(_ command: CommandPress, resigned: Duration, shown: Int) -> SwitchHint? {
+    guard shown < most, !command.otherKey, command.down <= resigned else {
       return nil
     }
-    guard let commandUp else {
+    guard let up = command.up else {
       return .spotlight
     }
-    if commandUp < resigned - window {
+    if up < resigned - window {
       return nil
     }
-    return commandUp <= resigned + window ? .appSwitcher : .spotlight
+    return up <= resigned + window ? .appSwitcher : .spotlight
   }
 }

@@ -31,10 +31,10 @@ final class StagePane {
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.
   @ObservationIgnored let input: StageInput
-  /// Tells the visit a viewport, which its session sends the Mac.
-  @ObservationIgnored var told: (Viewport) -> Void = { _ in }
-  /// Asks the visit for Fit or 100%, as a pinch does.
-  @ObservationIgnored var pick: (ViewerScale) -> Void = { _ in }
+  /// What the stage tells whoever runs its visits, set once they attach.
+  @ObservationIgnored var events = StageEvents.none {
+    didSet { input.events = events }
+  }
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var viewport = StageViewport()
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
@@ -49,11 +49,25 @@ final class StagePane {
   ///
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
-  ///   - clock: What the control note and key repeats are timed on; the real clock unless a test says otherwise.
-  init(clipboard: MobileClipboard, clock: any Clock<Duration>) {
+  ///   - shortcut: Reads the control shortcut.
+  ///   - remaps: Reads whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
+  ///   - clock: What the control note, the switch line and key repeats are timed on.
+  init(
+    clipboard: MobileClipboard,
+    shortcut: @escaping () -> ControlShortcut,
+    remaps: @escaping () -> Bool,
+    clock: any Clock<Duration>
+  ) {
     self.clock = clock
-    input = StageInput(clipboard: clipboard, clock: clock)
+    input = StageInput(clipboard: clipboard, shortcut: shortcut, remaps: remaps, clock: clock)
     PictureLayer.setUp(metalLayer)
+  }
+
+  /// Fit or 100%, as a pinch asks: the visit is asked for it.
+  ///
+  /// - Parameter scale: The scale.
+  func pick(_ scale: ViewerScale) {
+    events.scale(scale)
   }
 
   isolated deinit {
@@ -253,6 +267,6 @@ final class StagePane {
       return
     }
     Log.stage.notice("Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)")
-    told(viewport)
+    events.resized(viewport)
   }
 }

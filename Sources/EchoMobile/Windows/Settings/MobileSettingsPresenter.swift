@@ -21,7 +21,7 @@ enum MobileSettingsPresenter {
     looks: MacLooks,
     forgetFailed: String?,
     keys: MobileKeysChoice = MobileKeysChoice(),
-    here: Here = .iPad
+    here: Here
   ) -> MobileSettingsState {
     let macs = paired.map { mac in
       let look = looks.look(of: mac)
@@ -53,7 +53,7 @@ enum MobileSettingsPresenter {
       whileControlling: MobileSettingsWords.whileControlling,
       remaps: SwitchRowState(
         title: MobileSettingsWords.remaps,
-        detail: MobileSettingsWords.remapsDetail,
+        detail: MobileSettingsWords.remapsDetail(here: here),
         isOn: keys.remaps,
         symbol: "keyboard"
       ),

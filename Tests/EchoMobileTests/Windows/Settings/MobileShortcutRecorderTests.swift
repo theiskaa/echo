@@ -73,7 +73,7 @@ struct MobileShortcutRecorderTests {
     return (MobileShortcutRecorder(preferences: preferences), preferences)
   }
 
-  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> StagePress {
-    StagePress(usage: usage, flags: flags, characters: characters, time: .zero)
+  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> KeyPress {
+    KeyPress(usage: usage, flags: flags, characters: characters, time: .zero)
   }
 }
