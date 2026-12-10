@@ -351,13 +351,13 @@ final class StageInput {
     }
   }
 
-  // What the person last used on the picture.
-  /// The hardware keyboard went: what the person uses now is the screen, so a keyboard attached again leaves the keys
-  /// row until a key is typed on it.
-  func keyboardGone() {
-    note(.touch)
+  /// A hardware keyboard was attached: it is what the person is about to type on, so the keys row gives way at once,
+  /// as after a key typed on it. A keyboard going changes nothing here: with none attached, the row shows by itself.
+  func keyboardAttached() {
+    note(.keyOrClick)
   }
 
+  // Keeps what the person last used on the picture.
   private func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input

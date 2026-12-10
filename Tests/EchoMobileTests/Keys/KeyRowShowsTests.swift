@@ -34,11 +34,9 @@ struct KeyRowShowsTests {
     #expect(shown(.studio(.watching), hardwareKeyboard: false) == .hidden)
   }
 
-  @Test("plugging one in leaves the row until a hardware key is typed")
+  @Test("with a keyboard attached and nothing touched since, the row stays away")
   func pluggedIn() {
-    // Going, the keyboard leaves the screen as what was last used (StageInput.keyboardGone), so attached again the row
-    // stays until a key on it.
-    #expect(shown(controlling, last: .touch, hardwareKeyboard: true) == .live)
+    #expect(shown(controlling, hardwareKeyboard: true) == .hidden)
     #expect(shown(controlling, last: .keyOrClick, hardwareKeyboard: true) == .hidden)
   }
 

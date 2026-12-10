@@ -127,14 +127,19 @@ final class MobileController {
     keyboards?.cancel()
   }
 
-  // A hardware keyboard was attached, or went: without one, the screen is what the person uses.
-  private func keyboard(attached: Bool) {
+  /// A hardware keyboard was attached, or the last one went. One newly attached is what the person is about to type
+  /// on, so the keys row gives way at once; with none, the row shows by itself. Only a change counts: told a keyboard
+  /// is attached while one already was, the row stays as the person last had it.
+  ///
+  /// - Parameter attached: Whether a hardware keyboard is attached now.
+  func keyboard(attached: Bool) {
     #if DEBUG
       StageTrace.write("hardware keyboard \(attached ? "attached" : "gone")")
     #endif
+    let wasAttached = hardwareKeyboard
     hardwareKeyboard = attached
-    if !attached {
-      stage?.pane.input.keyboardGone()
+    if attached, !wasAttached {
+      stage?.pane.input.keyboardAttached()
     }
   }
 

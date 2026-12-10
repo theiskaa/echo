@@ -54,6 +54,24 @@ struct MobileControllerTests {
     #expect(opened.all.count == 1)
   }
 
+  @Test("a keyboard plugged in counts as typing on it, so the keys row gives way at once")
+  func keyboardPluggedIn() async throws {
+    let controller = try await controller(nearby: { [] })
+    let input = try #require(controller.stage?.pane.input)
+    controller.keyboard(attached: false)
+    #expect(input.lastInput == nil)
+    controller.keyboard(attached: true)
+    #expect(input.lastInput == .keyOrClick)
+  }
+
+  @Test("told a keyboard is attached while one already was, the stage keeps what the person last used")
+  func keyboardAttachedAgain() async throws {
+    let controller = try await controller(nearby: { [] })
+    let input = try #require(controller.stage?.pane.input)
+    controller.keyboard(attached: true)
+    #expect(input.lastInput == nil)
+  }
+
   @Test("a look runs when the scene becomes active and never while one is under way")
   func looksWhenActive() async throws {
     let (browse, ends) = AsyncStream<Void>.makeStream()

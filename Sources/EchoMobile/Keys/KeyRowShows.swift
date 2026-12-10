@@ -35,7 +35,7 @@ nonisolated enum KeyRowShows {
     asked: Bool,
     keyboardUp: Bool,
     last: LastInput?,
-    hardwareKeyboard: Bool = true,
+    hardwareKeyboard: Bool,
     sending: Bool
   ) -> Shown {
     guard let chrome, chrome.hasPicture, chrome.message == nil, chrome.chosen == .controlling, !covered else {
