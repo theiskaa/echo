@@ -243,7 +243,6 @@ final class StagePane {
     }
   }
 
-
   // The stage is laid out at the new shape, or the visit it was for ended.
   private func endReshaping() -> Viewport? {
     guard reshaping else {
