@@ -9,6 +9,13 @@ enum ControlTouch {
       .inset(by: -ViewerLayout.controlTouchRoom)
   }
 
+  /// A mark narrower than a control is tall, such as the saving mark's: a control's capsule about its middle, so it
+  /// takes a touch as a round button does without moving what stands beside it.
+  static var mark: some Shape {
+    LeastCapsule(least: ViewerLayout.control)
+      .inset(by: -ViewerLayout.controlTouchRoom)
+  }
+
   /// A round button's, such as the stats button's.
   static var circle: some Shape {
     Circle()
