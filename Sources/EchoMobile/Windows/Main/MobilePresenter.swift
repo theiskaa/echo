@@ -46,6 +46,7 @@ enum MobilePresenter {
   ///   - keys: The keys row, while it shows.
   ///   - keysItem: Show Keys or Hide Keys, for the bar's folded menu, while there is a visit.
   ///   - lift: How far the picture's card rises at Fit, clear of the keys row.
+  ///   - footCover: How much of the picture's foot the keys row covers, which the notes stand above.
   ///   - last: What the person last used on the picture, which the note and the hint talk to.
   ///   - gestures: Help › Gestures, while open.
   /// - Returns: What the window draws.
@@ -70,6 +71,7 @@ enum MobilePresenter {
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
     lift: CGFloat = 0,
+    footCover: CGFloat = 0,
     last: LastInput? = nil,
     gestures: GestureListState? = nil
   ) -> MobileMainState {
@@ -135,7 +137,9 @@ enum MobilePresenter {
       stage: stage,
       bar: bar,
       picture: visit.map {
-        picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift, last: last)
+        var picture = picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift, last: last)
+        picture.footCover = keys == nil ? .zero : footCover
+        return picture
       },
       isOnStage: isOnStage,
       front: front,

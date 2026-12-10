@@ -18,6 +18,8 @@ public struct MobilePictureState: Equatable, Sendable {
   /// How far the picture's card rises at Fit, in whole points, so the place the person works at shows above the keys
   /// row (``KeyboardLift``).
   public var lift: CGFloat
+  /// How much of the picture's foot the keys row covers, which the notes and the line stand above.
+  public var footCover: CGFloat
 
   /// Creates the state.
   public init(
@@ -25,12 +27,14 @@ public struct MobilePictureState: Equatable, Sendable {
     chrome: ViewerChromeState,
     showsControlNote: Bool = false,
     hint: ControlHintState? = nil,
-    lift: CGFloat = 0
+    lift: CGFloat = 0,
+    footCover: CGFloat = 0
   ) {
     self.shape = shape
     self.chrome = chrome
     self.showsControlNote = showsControlNote
     self.hint = hint
     self.lift = lift
+    self.footCover = footCover
   }
 }

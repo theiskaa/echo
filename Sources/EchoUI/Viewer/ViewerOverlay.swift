@@ -2,14 +2,17 @@ import SwiftUI
 
 /// What is ever drawn on the picture, all solid: the control ring, the lit edge while files dragged over it would go
 /// there, the stats card, a paused picture's dimming and, once the pause has lasted, its chip, and at the bottom the
-/// control note and a note, above the corner card when there is one. It never takes a click; each part comes and
-/// goes with a short fade, and the ring and the control note with their own timing.
+/// control note and a note, above the corner card when there is one, and above what covers the picture's foot, as the
+/// iPad's keys row. It never takes a click; each part comes and goes with a short fade, and the ring and the control
+/// note with their own timing.
 public struct ViewerOverlay: View {
   let state: ViewerChromeState
   /// Whether the control note shows now.
   let showsControlNote: Bool
   /// The picture's corner, which the ring follows.
   let corner: CGFloat
+  /// How much of the picture's foot something over it covers, which the notes stand above.
+  let footInset: CGFloat
 
   /// Creates the overlay.
   ///
@@ -17,10 +20,12 @@ public struct ViewerOverlay: View {
   ///   - state: What the window shows.
   ///   - showsControlNote: Whether the control note shows now.
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
-  public init(state: ViewerChromeState, showsControlNote: Bool, corner: CGFloat) {
+  ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
+  public init(state: ViewerChromeState, showsControlNote: Bool, corner: CGFloat, footInset: CGFloat = 0) {
     self.state = state
     self.showsControlNote = showsControlNote
     self.corner = corner
+    self.footInset = footInset
   }
 
   // The picture's edge, its corners rounded as the picture's, so nothing cuts the ring's corners away.
@@ -84,6 +89,7 @@ public struct ViewerOverlay: View {
           .transition(.opacity)
         }
       }
+      .padding(.bottom, footInset)
       if !state.statsLines.isEmpty {
         VStack {
           HStack {

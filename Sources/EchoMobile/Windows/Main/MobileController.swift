@@ -176,6 +176,7 @@ final class MobileController {
       keys: keyRow,
       keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
       lift: stage?.pane.lift ?? 0,
+      footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
       gestures: gesturesOpen ? GestureListPresenter.state : nil
     )

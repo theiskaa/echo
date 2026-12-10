@@ -7,8 +7,9 @@ import SwiftUI
 /// own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into, and the shadow comes
 /// from the card's ground under it. The control note shows as the state says, and the control hint plays at the
 /// picture's foot. While the keys row covers the room's foot, the card rises as the state says, its top going under
-/// the bar, whose ground shows then. iOS's own, as the Mac's window places its picture with an AppKit pane
-/// inside the window's card; the rule that fits it, the card's face and what is over it are the Mac's.
+/// the bar, whose ground shows then; the notes and the line stand above what covers its foot. iOS's own, as the Mac's
+/// window places its picture with an AppKit pane inside the window's card; the rule that fits it, the card's face and
+/// what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -25,14 +26,19 @@ struct PictureCard<Picture: View>: View {
       .frame(width: frame.width, height: frame.height)
       .overlay {
         if let state {
-          ViewerOverlay(state: state.chrome, showsControlNote: state.showsControlNote, corner: MainLayout.screenRadius)
-            .clipShape(shape)
+          ViewerOverlay(
+            state: state.chrome,
+            showsControlNote: state.showsControlNote,
+            corner: MainLayout.screenRadius,
+            footInset: state.footCover
+          )
+          .clipShape(shape)
         }
       }
       .overlay(alignment: .bottom) {
         if let hint = state?.hint {
           ControlHint.played(hint)
-            .padding(.bottom, MainLayout.hintBottom)
+            .padding(.bottom, MainLayout.hintBottom + footCover)
         }
       }
       .cardFace(radius: MainLayout.screenRadius, elevation: .card)
@@ -41,6 +47,10 @@ struct PictureCard<Picture: View>: View {
 
   private var lift: CGFloat {
     state?.lift ?? .zero
+  }
+
+  private var footCover: CGFloat {
+    state?.footCover ?? .zero
   }
 
   private var shape: RoundedRectangle {

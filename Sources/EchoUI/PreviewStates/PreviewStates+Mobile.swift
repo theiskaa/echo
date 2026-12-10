@@ -370,7 +370,8 @@
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
       var chrome = mobileControlled
       chrome.status = "Controlling"
-      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
+      let cover = KeyRowFit.height(key: KeyRowLayout.key)
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift, footCover: cover))
       state.keys = row
       state.keysItem = "Hide Keys"
       return state
