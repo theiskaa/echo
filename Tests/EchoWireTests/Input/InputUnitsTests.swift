@@ -12,6 +12,13 @@ struct InputUnitsTests {
     #expect(Pointer.position(1.3) == UInt16.max)
   }
 
+  @Test("a place read back is its share of the display, from 0 at the start to 1 at the end")
+  func pointerShare() {
+    #expect(Pointer.share(0) == 0)
+    #expect(Pointer.share(UInt16.max) == 1)
+    #expect(abs(Pointer.share(Pointer.position(0.25)) - 0.25) < 1 / Pointer.scale)
+  }
+
   @Test("a scroll's distance is hundredths of a point or line, rounded, and kept in range")
   func scrollUnits() {
     #expect(Scroll.units(1.234) == 123)

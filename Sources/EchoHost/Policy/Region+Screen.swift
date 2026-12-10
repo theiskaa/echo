@@ -37,10 +37,10 @@ extension Region {
   /// - Returns: The part, from the display's top left.
   func rect(in size: CGSize) -> CGRect {
     CGRect(
-      x: Double(x) / Pointer.scale * size.width,
-      y: Double(y) / Pointer.scale * size.height,
-      width: Double(width) / Pointer.scale * size.width,
-      height: Double(height) / Pointer.scale * size.height
+      x: Pointer.share(x) * size.width,
+      y: Pointer.share(y) * size.height,
+      width: Pointer.share(width) * size.width,
+      height: Pointer.share(height) * size.height
     )
   }
 

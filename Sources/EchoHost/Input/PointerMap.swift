@@ -18,8 +18,8 @@ enum PointerMap {
     guard !display.isEmpty else {
       return nil
     }
-    let across = Double(x) / Pointer.scale * display.width
-    let down = Double(y) / Pointer.scale * display.height
+    let across = Pointer.share(x) * display.width
+    let down = Pointer.share(y) * display.height
     return CGPoint(
       x: display.minX + min(display.width - inside, across),
       y: display.minY + min(display.height - inside, down)

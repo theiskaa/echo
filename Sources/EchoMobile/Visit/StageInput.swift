@@ -446,6 +446,6 @@ final class StageInput {
 
   // A place on the wire as a share of the display.
   private static func share(_ x: UInt16, _ y: UInt16) -> CGPoint {
-    CGPoint(x: Double(x) / Pointer.scale, y: Double(y) / Pointer.scale)
+    CGPoint(x: Pointer.share(x), y: Pointer.share(y))
   }
 }
