@@ -77,24 +77,27 @@
       }
     }
 
-    /// The system's magnifier does as a hold's step says.
+    /// The system's magnifier shows over a hold that pressed where the finger is, so the end of a drag is aimed at the
+    /// Mac's pixels under it.
     ///
-    /// - Parameter step: The step; nothing for none.
-    func loupe(_ step: LoupeTrigger.Step?) {
-      guard let stage else {
-        return
-      }
-      switch step {
-      case .show(let point):
+    /// - Parameter point: Where the finger is, in the stage's points.
+    func showLoupe(at point: CGPoint) {
+      if let stage {
         loupe = UITextLoupeSession.begin(at: point, fromSelectionWidgetView: nil, in: stage)
-      case .move(let point):
-        loupe?.move(to: point, withCaretRect: CGRect(origin: point, size: .zero), trackingCaret: false)
-      case .hide:
-        loupe?.invalidate()
-        loupe = nil
-      case nil:
-        break
       }
+    }
+
+    /// The magnifier follows the holding finger, while it shows.
+    ///
+    /// - Parameter point: Where the finger is, in the stage's points.
+    func moveLoupe(to point: CGPoint) {
+      loupe?.move(to: point, withCaretRect: CGRect(origin: point, size: .zero), trackingCaret: false)
+    }
+
+    /// The magnifier goes, as the hold lifted or everything was let go.
+    func hideLoupe() {
+      loupe?.invalidate()
+      loupe = nil
     }
 
     /// A tap's ring where it landed, in the accent, growing from a little smaller as it fades, then gone; with less

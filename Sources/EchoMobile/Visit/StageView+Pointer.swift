@@ -39,7 +39,7 @@
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()
-      marks.loupe(fingers.loupe.lifted())
+      marks.hideLoupe()
       marks.endHoldRing()
       fingers = StageFingers()
       marks.showPointer(at: nil)

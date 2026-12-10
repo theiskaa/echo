@@ -88,7 +88,7 @@
         } else {
           marks.showPointer(at: nil)
           if one {
-            marks.loupe(fingers.loupe.pressed(at: here))
+            marks.showLoupe(at: here)
           }
         }
       case .changed:
@@ -96,7 +96,7 @@
           return
         }
         let (travel, speed) = fingers.track.moved(to: here, at: now)
-        marks.loupe(fingers.loupe.moved(to: here))
+        marks.moveLoupe(to: here)
         switch input.holdMoved(to: point, by: travel, speed: speed, in: size) {
         case .finger:
           followFinger(here)
@@ -266,7 +266,7 @@
       fingers.held = nil
       fingers.track.ended()
       marks.endHoldRing()
-      marks.loupe(fingers.loupe.lifted())
+      marks.hideLoupe()
       followFinger(nil)
     }
 
