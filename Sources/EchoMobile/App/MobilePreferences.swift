@@ -64,7 +64,7 @@ final class MobilePreferences {
   /// Reads the choices.
   ///
   /// - Parameter defaults: Where they are kept.
-  init(_ defaults: UserDefaults = .standard) {
+  init(_ defaults: UserDefaults) {
     self.defaults = defaults
     defaults.register(defaults: [Key.remaps: true])
     name = defaults.string(forKey: Key.name)

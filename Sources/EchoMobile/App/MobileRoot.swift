@@ -84,7 +84,7 @@ struct MobileRoot: View {
   // there is none.
   private static func controller(kind: DeviceKind) -> MobileController? {
     #if os(iOS)
-      let preferences = MobilePreferences()
+      let preferences = MobilePreferences(.standard)
       return MobileController(
         device: Result { () throws(LinkError) in try ThisIPad.keychain(name: preferences.shownName) },
         kind: kind,
