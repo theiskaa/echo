@@ -53,6 +53,8 @@ final class StageController {
   @ObservationIgnored private var said = SavingFacts()
   @ObservationIgnored private var heat: HeatSteps
   @ObservationIgnored private var saved: Saving
+  // Whether the screen was last kept lit, so only a change is logged.
+  @ObservationIgnored private var screenLit = false
   // Follows the device's signals while a visit is under way and not paused.
   @ObservationIgnored private var following: Task<Void, Never>?
   // Waits for the heat's next step down; cancelled as the device says something new or the signals stop.
@@ -145,8 +147,9 @@ final class StageController {
     // The screen stays lit only while the scene is active and the visit says so.
     follow { [weak self] in
       self.map { $0.isActive && $0.visit.screenAwake } ?? false
-    } apply: { [system = seams.system] in
-      system.keepsScreenLit($0)
+    } apply: { [weak self, system = seams.system] lit in
+      system.keepsScreenLit(lit)
+      self?.logScreen(lit)
     }
     // The first time ever control is had by touch, the tip about the Mac trackpad's gestures shows.
     // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch; it
@@ -426,6 +429,15 @@ final class StageController {
       followSignals()
     }
     wasUnderWay = underWay
+  }
+
+  // Each time the screen is kept lit or let go is logged, as a run on a device reads when Echo let the screen sleep.
+  private func logScreen(_ lit: Bool) {
+    guard lit != screenLit else {
+      return
+    }
+    screenLit = lit
+    Log.saving.notice("The screen \(lit ? "stays lit" : "may sleep", privacy: .public)")
   }
 
   // The device's signals are followed from here, the reading as it is now coming at once.
