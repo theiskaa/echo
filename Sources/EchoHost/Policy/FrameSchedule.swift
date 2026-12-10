@@ -4,8 +4,15 @@ import EchoWire
 /// a screen or an encoder. `Picture` asks it and does what it says.
 ///
 /// A new picture goes when the window lets it, at the finest quantizer that fits; while none is waiting, a still
-/// picture is sharpened. One encode is out at a time, since a second would only wait inside the encoder. A viewer
-/// that caps its frames gets new pictures and sharpening steps at least a gap apart; a key frame goes at once.
+/// picture is sharpened. One encode is out at a time, since a second would only wait inside the encoder.
+///
+/// A viewer that caps its frames gets new pictures and sharpening steps a gap apart, give or take half a capture
+/// interval; a key frame goes at once. The gap is a whole number of capture intervals (two at 30, four at 15), so
+/// held to exactly, a step's moment and the capture it waits for would land together and which came first would be
+/// chance: in a model of that, 0.9% to 8.1% of the pictures of a steady 60 went 17 or 50 ms after the last at 30
+/// instead of 33. With the slack, a capture that comes within half an interval of its gap's end goes as it arrives,
+/// and one that comes sooner waits until the capture after it is half an interval overdue, so in motion every second
+/// capture goes at 30 and every fourth at 15, and the wait only ever sends the last picture of a change.
 struct FrameSchedule {
   /// What to do now.
   enum Step: Equatable {
@@ -23,9 +30,13 @@ struct FrameSchedule {
   private var pixels: Int
   private var waiting: Int?
   private var lastNew: UInt64 = 0
-  // The least time between steps the viewer's cap asks for, and when the last step went.
+  // The time between steps the viewer's cap asks for, and when the last step went.
   private var gap: UInt64 = 0
   private var lastStep: UInt64?
+  // The time between two captures; half of it is a capped step's slack.
+  private let captureInterval: UInt64
+  // When the newest capture waiting came.
+  private var arrived: UInt64?
   private var encoding = false
   private(set) var keyNext = true
   // Kept for the next session, which hasn't said what it shows.
@@ -56,11 +67,26 @@ struct FrameSchedule {
     pacer.roundTripUsual
   }
 
+  /// The time between two new pictures the viewer's cap asks for, and how far either side of it one may fall; nil
+  /// with no cap.
+  var spacing: (gap: UInt64, slack: UInt64)? {
+    gap > 0 ? (gap, slack) : nil
+  }
+
+  // How far ahead of its gap a capped step may go, and how long past the next capture's time a waiting one is kept
+  // for it.
+  private var slack: UInt64 {
+    captureInterval / 2
+  }
+
   /// Creates the schedule for a stream.
   ///
-  /// - Parameter pixels: The picture's size in pixels.
-  init(pixels: Int) {
+  /// - Parameters:
+  ///   - pixels: The picture's size in pixels.
+  ///   - captureInterval: The time between two captures, in nanoseconds.
+  init(pixels: Int, captureInterval: UInt64) {
     self.pixels = pixels
+    self.captureInterval = captureInterval
   }
 
   /// Starts over for a new stream: its first frame decodes alone and no frame of the old one counts, but what was
@@ -68,7 +94,7 @@ struct FrameSchedule {
   ///
   /// - Parameter pixels: The new picture's size in pixels.
   mutating func restart(pixels: Int) {
-    var next = FrameSchedule(pixels: pixels)
+    var next = FrameSchedule(pixels: pixels, captureInterval: captureInterval)
     next.pacer = pacer
     next.pacer.restarted()
     next.quality = quality
@@ -86,7 +112,7 @@ struct FrameSchedule {
   }
 
   /// The viewer asks for at most this many new pictures a second: they and sharpening steps go a second over it
-  /// apart. At 60 nothing more is kept, as capture never comes faster.
+  /// apart, give or take half a capture interval. At 60 nothing more is kept, as capture never comes faster.
   ///
   /// - Parameter cap: The most new pictures a second.
   mutating func cap(_ cap: FrameCap) {
@@ -120,6 +146,7 @@ struct FrameSchedule {
   ///   - at: Host time.
   mutating func captured(changed: Int, at: UInt64) {
     waiting = min(pixels, (waiting ?? 0) + changed)
+    arrived = at
     // A key frame starts nothing: the picture it carries is the same, and sharpening it waits only from its own going
     // coarse, so a connect or a resize shows sharp as soon as the link allows.
     if !keyNext {
@@ -145,7 +172,7 @@ struct FrameSchedule {
     }
     let rate = pacer.link.bytesPerSecond
     if let changed = waiting {
-      if !keyNext, let due = capped(at: now) {
+      if !keyNext, let due = capped(at: now, arrived: arrived) {
         return .wait(until: due)
       }
       let area = keyNext ? pixels : changed
@@ -157,6 +184,7 @@ struct FrameSchedule {
       }
       encoding = true
       waiting = nil
+      arrived = nil
       lastStep = now
       defer { keyNext = false }
       return .new(qp: qp, key: keyNext)
@@ -166,7 +194,7 @@ struct FrameSchedule {
     if let qp = sharpening.next(still: still, now: now, quality: quality, bytesPerSecond: pacer.link.carried),
       let area = sharpening.coarse?.area
     {
-      if let due = capped(at: now) {
+      if let due = capped(at: now, arrived: nil) {
         return .wait(until: due)
       }
       if pacer.mayEncode(quality.predicted(changed: area, qp: qp), at: now) {
@@ -178,12 +206,16 @@ struct FrameSchedule {
     return .wait(until: wakeUp(still: still, now: now))
   }
 
-  // When the viewer's cap lets the next step go, if not now.
-  private func capped(at now: UInt64) -> UInt64? {
-    guard let lastStep, now < lastStep + gap else {
+  // When the viewer's cap lets the next step go, if not now: once the gap less the slack has passed since the last
+  // step. A new picture whose capture came sooner than that waits on, until the capture after it is the slack overdue,
+  // as that one is the picture the gap is for; when it comes, it takes this one's place and goes as it arrives.
+  private func capped(at now: UInt64, arrived: UInt64?) -> UInt64? {
+    guard gap > 0, let lastStep else {
       return nil
     }
-    return lastStep + gap
+    let earliest = lastStep + gap - slack
+    let due = arrived.map { $0 < earliest ? max(earliest, $0 + captureInterval + slack) : earliest } ?? earliest
+    return now < due ? due : nil
   }
 
   /// The encoder made the frame of the last step.

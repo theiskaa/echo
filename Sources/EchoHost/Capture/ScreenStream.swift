@@ -9,7 +9,10 @@ import ScreenCaptureKit
 final class ScreenStream: NSObject, SCStreamOutput {
   // Sixty a second: what a desktop's changes need, and more than the link carries anyway, as frames are paced to it;
   // faster, on a 120 Hz display, would only spend power.
-  private static let fastest = CMTime(value: 1, timescale: 60)
+  private static let perSecond: Int32 = 60
+  private static let fastest = CMTime(value: 1, timescale: perSecond)
+  /// The time between two captures at their fastest, in nanoseconds of host time.
+  static let interval = 1_000_000_000 / UInt64(perSecond)
   // The picture keeps only the newest capture, so one buffer is ever held here; the rest are ScreenCaptureKit's to
   // fill while that one is converted.
   private static let depth = 3

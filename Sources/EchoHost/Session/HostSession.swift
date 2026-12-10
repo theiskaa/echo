@@ -357,6 +357,7 @@ enum HostSession {
           }
         }
       case .frameCap(let cap):
+        Log.picture.notice("The viewer asks for at most \(cap.rawValue, privacy: .public) new pictures a second")
         capturing.cap(cap)
       case .beat(let said):
         beat(said)

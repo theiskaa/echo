@@ -67,8 +67,10 @@ actor Picture {
   private var converter: PixelConverter?
   private var encoder: FrameEncoder?
   private var size: StreamSize?
-  private var schedule = FrameSchedule(pixels: 0)
+  private var schedule = FrameSchedule(pixels: 0, captureInterval: ScreenStream.interval)
   private var tally = PictureTally()
+  // How evenly the new pictures of a viewer that caps its frames went, for the log.
+  private var spacing = SpacingTally()
   // The viewport the stream was last made for: the same one again is the viewer asking for the picture again.
   private var shown: Viewport?
   private var newest: Held?
@@ -652,7 +654,23 @@ actor Picture {
       encoding: encoding,
       at: frame.encodedAt
     )
+    if !request.sharpening {
+      noteSpacing(of: held.at, key: frame.isKey, at: frame.encodedAt)
+    }
     proceed()
+  }
+
+  // While the viewer caps its frames, how evenly its new pictures went is logged a second at a time, the second before
+  // this picture first; with no cap nothing is kept, and nothing is logged.
+  private func noteSpacing(of capturedAt: UInt64, key: Bool, at now: UInt64) {
+    guard let expected = schedule.spacing else {
+      spacing = SpacingTally()
+      return
+    }
+    if let line = spacing.line(at: now, gap: expected.gap, slack: expected.slack) {
+      Log.picture.notice("Spacing: \(line, privacy: .public)")
+    }
+    spacing.sent(capturedAt: capturedAt, key: key, at: now)
   }
 
   private func notify(_ notice: Notice) {

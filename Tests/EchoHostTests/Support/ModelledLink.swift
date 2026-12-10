@@ -102,7 +102,7 @@ struct ModelledLink {
   ///   - seconds: How long the scroll lasts.
   /// - Returns: The run, measured over the scroll's second half, once the link has been learned.
   func scroll(changed: Int, seconds: UInt64) -> Run {
-    var schedule = FrameSchedule(pixels: pixels)
+    var schedule = FrameSchedule(pixels: pixels, captureInterval: Self.captureEvery)
     var queue: [(at: UInt64, order: Int, event: Event)] = []
     var order = 0
     func push(_ at: UInt64, _ event: Event) {
