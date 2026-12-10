@@ -171,8 +171,8 @@
     /// Whether the scroll view scrolls by itself: at 100%, but not while the person controls the Mac, whose own
     /// scrolls the pointer's are then.
     func scrollsItself() {
-      let actual = pane?.scale == .actual && pane?.shape != nil
-      scroller.isScrollEnabled = actual && pane?.input.controlling != true
+      let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
+      scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: pane?.input.controlling == true)
     }
 
     /// The part of the picture shown, on the stage.

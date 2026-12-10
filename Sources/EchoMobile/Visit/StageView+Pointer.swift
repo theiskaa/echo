@@ -5,9 +5,6 @@
   import UIKit
 
   extension StageView: UIPointerInteractionDelegate, UIGestureRecognizerDelegate {
-    // How far a pinch goes before it switches: past this share of its start, out or in.
-    private static let pinchSwitch: CGFloat = 1.25
-
     /// The pointer's own look over the stage, and its gestures: hovering, the primary button's press held from down to
     /// up, a click of the secondary or middle button, which UIKit tells only to a tap that asks for its button, and a
     /// trackpad's pinch. Only a trackpad's or mouse's pointer, so a finger does nothing here yet.
@@ -169,10 +166,8 @@
       guard pinch.state == .changed else {
         return
       }
-      if pinch.scale >= Self.pinchSwitch {
-        switchScale(to: .actual, about: pinch.location(in: self))
-      } else if pinch.scale <= 1 / Self.pinchSwitch {
-        switchScale(to: .fit, about: pinch.location(in: self))
+      if let scale = StageRules.scale(pinched: pinch.scale) {
+        switchScale(to: scale, about: pinch.location(in: self))
       }
     }
 
@@ -180,7 +175,8 @@
     // the refreshes step it while it glides.
     private func followPointer(_ point: CGPoint?) {
       pointerAt = point
-      let glides = pane?.input.controlling == true && pane?.scale == .actual && pane?.shape != nil
+      let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
+      let glides = StageRules.glides(actual: actual, controlling: pane?.input.controlling == true)
       gliding = point.flatMap { glides ? EdgeGlide(pointer: $0, shown: shownRect) : nil } ?? EdgeGlide()
       if gliding.isGliding {
         glider.start(in: window?.windowScene)
