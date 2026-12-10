@@ -51,7 +51,7 @@ final class MobilePreferences {
     didSet { defaults.set(left?.rawValue, forKey: Key.left) }
   }
 
-  /// The shortcut that takes control and gives it back: ⌃⌘` unless the person picked another.
+  /// The shortcut that takes control and gives it back: ⌘/ unless the person picked another.
   var controlShortcut: ControlShortcut {
     didSet {
       let encoder = JSONEncoder()
@@ -111,7 +111,7 @@ final class MobilePreferences {
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
     left = defaults.string(forKey: Key.left)
       .flatMap(StageLeft.init(rawValue:))
-    // One that no longer reads, or that is refused now, is ⌃⌘`.
+    // One that no longer reads, or that is refused now, is ⌘/.
     let decoder = JSONDecoder()
     controlShortcut =
       defaults.data(forKey: Key.controlShortcut)
@@ -124,9 +124,14 @@ final class MobilePreferences {
     let standard = KeyRepeatPace.standard
     let delay = defaults.object(forKey: Key.repeatDelay) as? Int
     let interval = defaults.object(forKey: Key.repeatInterval) as? Int
+    // Each as the nearest of Settings' steps, so a stored value out of reach, as none, can't stall the repeats.
+    let delays = KeyRepeatPace.delays
+    let intervals = KeyRepeatPace.intervals
+    let storedDelay = delay.map(Duration.nanoseconds) ?? standard.delay
+    let storedInterval = interval.map(Duration.nanoseconds) ?? standard.interval
     keyRepeat = KeyRepeatPace(
-      delay: delay.map(Duration.nanoseconds) ?? standard.delay,
-      interval: interval.map(Duration.nanoseconds) ?? standard.interval
+      delay: delays[KeyRepeatPace.step(of: storedDelay, in: delays)],
+      interval: intervals[KeyRepeatPace.step(of: storedInterval, in: intervals)]
     )
     periodEscapes = defaults.bool(forKey: Key.periodEscapes)
     pasteTips = defaults.integer(forKey: Key.pasteTips)

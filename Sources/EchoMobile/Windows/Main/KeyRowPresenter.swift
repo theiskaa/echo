@@ -36,8 +36,6 @@ nonisolated enum KeyRowPresenter {
       caps: first.map { cap($0, shown) },
       more: more.map { cap($0, shown) },
       trayOpen: shown.trayOpen,
-      lit: shown.lit,
-      beats: shown.beats,
       haptics: haptics,
       tip: tip ? KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings) : nil,
       isEnabled: isEnabled

@@ -7,9 +7,8 @@ import SwiftUI
 /// Keyboard, More and Esc. The tray holds what went, then the F-keys, then the keys that edit and move through a
 /// document, Paste at their head when it went too, then the system's keys: a group shares a line with the one before
 /// when it fits there whole, and no key stands alone on a line where it fits on the next or the one before. Pure, given
-/// the row's width, a
-/// key's width at the person's text size, the keys present and those More holds, so it holds at any width: a phone's,
-/// a folded Duo's, a window beside another.
+/// the row's width, a key's width at the person's text size, the keys present and those More holds, so it holds at any
+/// width: a phone's, a folded Duo's, a window beside another.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
@@ -98,8 +97,8 @@ enum KeyRowFit {
     let left = (leading.flatMap(\.self) + trailing)
       .filter { present.contains($0) && !kept.contains($0) }
     // Paste, when it went, heads the keys that edit; the rest of the row's keys that went stand first.
-    let first = left.filter { kind($0) != editing }
-    let groups = ([first] + groups(left.filter { kind($0) == editing } + more))
+    let first = left.filter { kind($0) != .editing }
+    let groups = ([first] + groups(left.filter { kind($0) == .editing } + more))
       .filter { !$0.isEmpty }
     return Layout(
       leading: leading.map { $0.filter(kept.contains) }
@@ -114,22 +113,24 @@ enum KeyRowFit {
   // The tray's keys in their groups, in this order: the F-keys, the keys that edit and move through a document, the
   // system's keys; each keeps the order it came in.
   private static func groups(_ keys: [KeyRowKey]) -> [[KeyRowKey]] {
-    [function, editing, system].map { kind in
+    Group.allCases.map { kind in
       keys.filter { Self.kind($0) == kind }
     }
   }
 
-  // The tray's groups, by kind.
-  private static let function = 0
-  private static let editing = 1
-  private static let system = 2
+  // The tray's groups, in their order.
+  private enum Group: CaseIterable {
+    case function
+    case editing
+    case system
+  }
 
   // Which of the tray's groups a key goes in.
-  private static func kind(_ key: KeyRowKey) -> Int {
+  private static func kind(_ key: KeyRowKey) -> Group {
     switch key {
-    case .function: function
-    case .paste, .forwardDelete, .home, .end, .pageUp, .pageDown: editing
-    default: system
+    case .function: .function
+    case .paste, .forwardDelete, .home, .end, .pageUp, .pageDown: .editing
+    default: .system
     }
   }
 
@@ -182,7 +183,7 @@ enum KeyRowFit {
 
   // A group in the runs no line breaks: F-keys in fours, any other key alone; none longer than a line.
   private static func runs(_ group: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
-    let length = group.allSatisfy { kind($0) == function } ? min(functionRun, cells) : 1
+    let length = group.allSatisfy { kind($0) == .function } ? min(functionRun, cells) : 1
     return stride(from: 0, to: group.count, by: length)
       .map { Array(group[$0..<min($0 + length, group.count)]) }
   }

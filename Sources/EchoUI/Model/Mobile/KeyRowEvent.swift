@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the person does on the keys row, and what the row tells of its layout.
+/// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
   /// A finger landed on a key: it goes down, or, for More, its tray opens or closes.
   case press(KeyRowKey)
@@ -14,5 +14,5 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
-  case openSettings
+  case openSystemSettings
 }

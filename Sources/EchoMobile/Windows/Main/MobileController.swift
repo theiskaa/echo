@@ -48,6 +48,10 @@ final class MobileController {
   @ObservationIgnored private let playsHaptics: Bool
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
+  // Whether a hardware keyboard is attached, which the keys row follows while it shows automatically.
+  private var hardwareKeyboard: Bool
+  // Follows keyboards being attached and going, for as long as the window lives.
+  @ObservationIgnored private var keyboards: Task<Void, Never>?
   // Whether the scene is active, as a look that nobody asked for starts only then.
   @ObservationIgnored private var isActive = false
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
@@ -77,6 +81,7 @@ final class MobileController {
     self.preferences = preferences
     playsHaptics = seams.playsHaptics()
     openSettings = seams.openSettings
+    hardwareKeyboard = seams.hardwareKeyboard()
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisIPad) = device else {
       stage = nil
@@ -108,6 +113,28 @@ final class MobileController {
       self.map { $0.rowShown != .hidden } ?? false
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
+    }
+    let changes = seams.hardwareKeyboardChanges()
+    // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
+    keyboards = Task { [weak self] in
+      for await attached in changes {
+        self?.keyboard(attached: attached)
+      }
+    }
+  }
+
+  isolated deinit {
+    keyboards?.cancel()
+  }
+
+  // A hardware keyboard was attached, or went: without one, the screen is what the person uses.
+  private func keyboard(attached: Bool) {
+    #if DEBUG
+      StageTrace.write("hardware keyboard \(attached ? "attached" : "gone")")
+    #endif
+    hardwareKeyboard = attached
+    if !attached {
+      stage?.pane.input.keyboardGone()
     }
   }
 
@@ -141,7 +168,7 @@ final class MobileController {
         ) : nil,
       lines: stage?.lines ?? StageLines(),
       keys: keyRow,
-      keysItem: preferences.showsKeys ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys,
+      keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
       lift: stage?.pane.lift ?? 0
     )
   }
@@ -181,9 +208,7 @@ final class MobileController {
       chosen = .add
       front = .page
     case .main(.select(.mac(let id))):
-      chosen = search.directory.listed.first { $0.id == id }
-        .map { .mac(choiceID: $0.choiceID) }
-      front = .page
+      select(id)
     case .main(.lookAgain):
       lookForMacs(asked: true)
     case .main(.open(let id)):
@@ -223,13 +248,13 @@ final class MobileController {
     case .remaps(let on):
       preferences.remaps = on
     case .showKeys(let place):
-      preferences.showsKeys = MobileKeyboardSettingsPresenter.showsKeys(place)
+      preferences.showsKeys = MobileSettingsPresenter.showsKeys(place)
     case .haptics(let on):
       preferences.haptics = on
     case .repeatDelay(let step):
-      preferences.keyRepeat = MobileKeyboardSettingsPresenter.pace(preferences.keyRepeat, delay: step)
+      preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, delay: step)
     case .repeatRate(let step):
-      preferences.keyRepeat = MobileKeyboardSettingsPresenter.pace(preferences.keyRepeat, rate: step)
+      preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, rate: step)
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .toggleControl:
@@ -243,7 +268,7 @@ final class MobileController {
     case .toggleKeys:
       preferences.showsKeys.toggle()
     case .keys(let event):
-      if event == .openSettings {
+      if event == .openSystemSettings {
         openSettings()
       }
       stage?.keys(event)
@@ -252,7 +277,7 @@ final class MobileController {
     case .cover(let cover):
       stage?.covered(cover)
     case .openSystemSettings:
-      openSystemSettings()
+      openSettings()
     case .typed(let text):
       typed = text
     case .pairTyped:
@@ -271,13 +296,26 @@ final class MobileController {
     columns = choice
   }
 
-  // Echo's page in the iPad's Settings, where Local Network is turned on.
-  private func openSystemSettings() {
-    #if os(iOS)
-      if let settings = URL(string: UIApplication.openSettingsURLString) {
-        UIApplication.shared.open(settings)
-      }
-    #endif
+  // A Mac chosen in the list (``MobileSelection``): its page, the visit to it again with the list put away, or a
+  // switch to it from the visit under way, which lets go first as it gives way.
+  private func select(_ id: String) {
+    guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
+      chosen = nil
+      front = .page
+      return
+    }
+    let visiting = visit?.shown.flatMap { $0.ended ? nil : $0.choiceID }
+    switch MobileSelection.of(mac.choiceID, visiting: visiting) {
+    case .page:
+      chosen = .mac(choiceID: mac.choiceID)
+      front = .page
+    case .picture:
+      chosen = .mac(choiceID: mac.choiceID)
+      front = .page
+      keep(.page)
+    case .open:
+      open(id)
+    }
   }
 
   // Opens the Mac of that row, which stays chosen.
@@ -407,15 +445,12 @@ final class MobileController {
   // bar show them.
   private var keysChoice: MobileKeysChoice {
     MobileKeysChoice(
-      shortcut: preferences.controlShortcut,
+      keyboard: preferences.keyboard,
       recording: recorder.isRecording,
       typed: recorder.last,
-      remaps: preferences.remaps,
       showsKeys: preferences.showsKeys,
       haptics: preferences.haptics,
-      playsHaptics: playsHaptics,
-      pace: preferences.keyRepeat,
-      periodEscapes: preferences.periodEscapes
+      playsHaptics: playsHaptics
     )
   }
 
@@ -431,6 +466,7 @@ final class MobileController {
       asked: preferences.showsKeys,
       keyboardUp: false,
       last: input.lastInput,
+      hardwareKeyboard: hardwareKeyboard,
       sending: input.controlling
     )
   }

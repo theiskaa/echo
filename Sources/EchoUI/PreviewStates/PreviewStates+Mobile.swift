@@ -307,12 +307,12 @@
       var chrome = controlling
       chrome.showsStats = false
       chrome.statsLines = []
-      chrome.controlNote.keys = "⌃ ⌘ `"
+      chrome.controlNote.keys = "⌘ /"
       return chrome
     }
 
     /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
-    static let mobileHint = ControlHintState(keys: "⌃ ⌘ `", words: "takes control", visit: 1)
+    static let mobileHint = ControlHintState(keys: "⌘ /", words: "takes control", visit: 1)
 
     /// The line at the picture's foot after ⌘Tab went to the iPad.
     static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
@@ -477,7 +477,7 @@
       PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
       PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
       PreviewSample(name: "keys-more-latched", state: mobileKeys(keyRowMoreLatched)),
-      PreviewSample(name: "keys-lit", state: mobileKeys(keyRowLit)),
+      PreviewSample(name: "keys-lit", state: mobileKeys(keyRow)),
       PreviewSample(name: "keys-option-once", state: mobileKeys(keyRowOptionOnce)),
       PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
       PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
@@ -520,8 +520,8 @@
       thisIPad: "This iPad",
       name: NameFieldState(label: "Name", text: "", placeholder: "iPad"),
       shortcut: ShortcutCardState(
-        keys: ["⌃", "⌘", "`"],
-        spoken: "⌃⌘`",
+        keys: ["⌘", "/"],
+        spoken: "⌘/",
         isRecording: false,
         title: "Take or give back control",
         detail: nil,

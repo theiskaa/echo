@@ -12,6 +12,7 @@ struct MobileClipboardTests {
     var text: String? = "copied here"
     var count = 1
     var isPrivate = false
+    var refuses = false
     var reads = 0
   }
 
@@ -78,6 +79,19 @@ struct MobileClipboardTests {
     #expect(board.reads == 0)
   }
 
+  @Test("a read the person refused from the row's Paste leaves the copy for the next ⌘V")
+  func refusedReadKeepsCopy() {
+    let (clipboard, board) = made()
+    board.text = "hello"
+    board.count = 7
+    let reader = clipboard.reader()
+    board.refuses = true
+    #expect(!clipboard.pastingFromRow())
+    board.refuses = false
+    clipboard.pasting()
+    #expect(reader.copiedForPaste() != nil)
+  }
+
   @Test("the row's Paste stops when nothing was copied here, without reading")
   func rowPasteNothing() {
     let (clipboard, board) = made()
@@ -107,7 +121,7 @@ struct MobileClipboardTests {
       hasText: { board.text != nil },
       text: {
         board.reads += 1
-        return board.text
+        return board.refuses ? nil : board.text
       },
       put: { text in
         board.text = text

@@ -20,7 +20,7 @@ extension StageInput {
       toggles(keys.row { $0.activate(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
-    case .openSettings:
+    case .openSystemSettings:
       // Echo's page in the system's Settings opens through the window; nothing goes to the Mac.
       break
     }
@@ -32,6 +32,19 @@ extension StageInput {
       row.toggleTray()
       return []
     }
+  }
+
+  /// A finger landed on the row's Paste: its first lift pastes.
+  func armPaste() {
+    keys.armRowPaste()
+  }
+
+  /// The finger on the row's Paste lifted: whether it pastes, as only the first lift after it landed does, so the
+  /// lift a tap sends twice pastes once.
+  ///
+  /// - Returns: Whether it pastes.
+  func takePaste() -> Bool {
+    keys.takeRowPaste()
   }
 
   /// More's tray closes, as the person touched the picture or the Keyboard key.

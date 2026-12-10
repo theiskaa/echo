@@ -5,7 +5,8 @@ import Testing
 @testable import EchoMobile
 
 struct ShortcutCatchTests {
-  private let shortcut = ControlShortcut.mobileStandard
+  // A shortcut of two modifiers, as ⌃⌘` is, so a modifier let go first still leaves one held.
+  private let shortcut = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
   private let chord: Modifiers = [.control, .command]
 
   @Test("the shortcut's press toggles once and its up is swallowed, also once its modifiers are let go first")

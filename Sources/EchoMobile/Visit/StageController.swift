@@ -167,8 +167,8 @@ final class StageController {
   }
 
   /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More opens or
-  /// closes its tray, Paste reads what was copied here as the finger lifts and sends it, the first time showing the
-  /// tip about pasting without being asked, once ever, and the mode and the keyboard are this device's. The tip's
+  /// closes its tray, Paste reads what was copied here as the finger first lifts and sends it, the first time showing
+  /// the tip about pasting without being asked, once ever, and the mode and the keyboard are this device's. The tip's
   /// button takes it away.
   ///
   /// - Parameter event: What happened.
@@ -179,9 +179,17 @@ final class StageController {
       input.toggleTray()
     case .press(.keyboard), .activate(.keyboard):
       input.closeTray()
-    case .lift(.paste), .activate(.paste):
+    case .press(.paste):
+      input.armPaste()
+    case .lift(.paste):
+      if input.takePaste() {
+        pasteFromRow()
+      }
+    case .activate(.paste):
       pasteFromRow()
-    case .openSettings:
+    case .cancel(.paste):
+      input.row(event, at: elapsed())
+    case .openSystemSettings:
       pane.hidePasteTip()
     case .press(let key), .lift(let key), .cancel(let key), .activate(let key):
       if !Self.sendsNothing.contains(key) {

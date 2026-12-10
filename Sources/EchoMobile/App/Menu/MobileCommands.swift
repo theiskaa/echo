@@ -15,7 +15,7 @@ struct MobileCommands: Commands {
   var body: some Commands {
     CommandGroup(replacing: .appSettings) {
       Button(MenuBarWords.settings) { menu?.send(.openSettings) }
-        .keyboardShortcut(KeyboardShortcut(MenuKeys.settings))
+        .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.settings) : nil)
         .disabled(menu?.state.settingsOn != true)
     }
     CommandGroup(replacing: .newItem) {}
@@ -38,7 +38,7 @@ struct MobileCommands: Commands {
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))
       }
-      .keyboardShortcut(KeyboardShortcut(MenuKeys.stats))
+      .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(MenuKeys.stats) : nil)
       .disabled(menu?.state.statsOn != true)
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
@@ -86,7 +86,7 @@ struct MobileCommands: Commands {
       title,
       isOn: Binding(get: { viewer?.scale == scale }, set: { _ in menu?.send(.main(.viewer(.scale(scale)))) })
     )
-    .keyboardShortcut(KeyboardShortcut(key))
+    .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(key) : nil)
     .disabled(menu?.state.scaleOn != true)
   }
 

@@ -9,10 +9,6 @@ public struct KeyRowState: Equatable, Sendable {
   public var more: [KeyRowCap]
   /// Whether More's tray is open above the row.
   public var trayOpen: Bool
-  /// The arrow the row sends now, from the pad or its own key; nil while none goes.
-  public var lit: KeyRowKey?
-  /// How many arrows the row has sent, each repeat counted, so each lights and ticks as it goes.
-  public var beats: Int
   /// Whether its keys play haptics: where the device plays them and the person keeps them on.
   public var haptics: Bool
   /// The tip over it the first time its Paste is used; nil once it has gone.
@@ -25,8 +21,6 @@ public struct KeyRowState: Equatable, Sendable {
     caps: [KeyRowCap],
     more: [KeyRowCap],
     trayOpen: Bool = false,
-    lit: KeyRowKey? = nil,
-    beats: Int = 0,
     haptics: Bool = false,
     tip: KeyRowTip? = nil,
     isEnabled: Bool = true
@@ -34,8 +28,6 @@ public struct KeyRowState: Equatable, Sendable {
     self.caps = caps
     self.more = more
     self.trayOpen = trayOpen
-    self.lit = lit
-    self.beats = beats
     self.haptics = haptics
     self.tip = tip
     self.isEnabled = isEnabled
@@ -44,6 +36,16 @@ public struct KeyRowState: Equatable, Sendable {
   /// The keys the row can hold.
   public var present: Set<KeyRowKey> {
     Set(caps.map(\.key))
+  }
+
+  /// Whether More wears its dot: while its tray is closed, a modifier in it is held once, locked or held.
+  ///
+  /// - Parameter tray: The keys in the tray at the row's width.
+  /// - Returns: Whether it does.
+  public func marksMore(tray: [KeyRowKey]) -> Bool {
+    let latched = caps(tray)
+      .contains { ($0.latch ?? .off) != .off }
+    return !trayOpen && latched
   }
 
   /// The caps of `keys`, in their order, leaving out any it doesn't have.

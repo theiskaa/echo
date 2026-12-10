@@ -22,7 +22,7 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(defaults).left == nil)
   }
 
-  @Test("the control shortcut is ⌃⌘` and ⌥Tab is remapped until the person changes them, and both are kept")
+  @Test("the control shortcut is ⌘/ and ⌥Tab is remapped until the person changes them, and both are kept")
   func keepsKeys() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults
@@ -68,7 +68,7 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults).pasteTips == 1)
   }
 
-  @Test("a kept shortcut that iPadOS keeps reads as ⌃⌘`")
+  @Test("a kept shortcut that iPadOS keeps reads as ⌘/")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults

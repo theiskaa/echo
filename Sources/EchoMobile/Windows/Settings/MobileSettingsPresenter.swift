@@ -2,7 +2,7 @@ import EchoFront
 import EchoLink
 import EchoUI
 
-/// The iPad's Settings: its name as typed; the keyboard's part (``MobileKeyboardSettingsPresenter``), with the control
+/// The iPad's Settings: its name as typed; the keyboard's part (``keyboard(_:here:)``), with the control
 /// shortcut drawn as the Mac's Settings draws it; and the Macs it is paired with, each with Forget.
 enum MobileSettingsPresenter {
   /// Settings.
@@ -44,13 +44,13 @@ enum MobileSettingsPresenter {
       thisIPad: MobileSettingsWords.thisIPad,
       name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
       shortcut: ShortcutCardPresenter.card(
-        keys.shortcut,
+        keys.keyboard.shortcut,
         standard: .mobileStandard,
         recording: keys.recording,
         typed: keys.typed,
         here: here
       ),
-      keyboard: MobileKeyboardSettingsPresenter.state(keys, here: here),
+      keyboard: keyboard(keys, here: here),
       macs: MacListState(
         title: MobileSettingsWords.macs,
         macs: macs,

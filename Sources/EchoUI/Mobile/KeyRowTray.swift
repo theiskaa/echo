@@ -18,6 +18,6 @@ struct KeyRowTray<Key: View>: View {
     }
     .padding(KeyRowLayout.padding)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .glassCard(radius: KeyRowLayout.calloutCorner + KeyRowLayout.padding)
+    .glassCard(radius: KeyRowLayout.trayCorner)
   }
 }

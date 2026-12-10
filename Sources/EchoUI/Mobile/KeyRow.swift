@@ -19,6 +19,7 @@ struct KeyRow: View {
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
 
   var body: some View {
     GeometryReader { room in
@@ -35,7 +36,7 @@ struct KeyRow: View {
       // What the finger hides, which VoiceOver reads on the key itself.
       .accessibilityHidden(true)
     }
-    .sensoryFeedback(.selection, trigger: state.beats) { _, _ in
+    .sensoryFeedback(.selection, trigger: beat?.count ?? .zero) { _, _ in
       state.haptics
     }
     .dynamicTypeSize(...KeyRowLayout.largestText)
@@ -48,9 +49,7 @@ struct KeyRow: View {
   // The row's two groups, on one glass or, with a cell to spare, apart on glass of their own; More's tray above it
   // while open.
   private func row(_ layout: KeyRowFit.Layout) -> some View {
-    let latched = state.caps(layout.trayKeys)
-      .contains { ($0.latch ?? .off) != .off }
-    let marked = !state.trayOpen && latched
+    let marked = state.marksMore(tray: layout.trayKeys)
     return HStack(spacing: .zero) {
       if layout.apart {
         group(layout.leading, marked: marked)
@@ -73,7 +72,7 @@ struct KeyRow: View {
         .overlay(alignment: .bottom) {
           VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
             if let tip = state.tip {
-              KeyRowTipView(tip: tip) { send(.openSettings) }
+              KeyRowTipView(tip: tip) { send(.openSystemSettings) }
                 .transition(AnyTransition(OpacityTransition()))
             }
             if state.trayOpen {
@@ -117,7 +116,14 @@ struct KeyRow: View {
   @ViewBuilder private func face(_ cap: KeyRowCap) -> some View {
     switch cap.face {
     case .arrows:
-      ArrowPadFace(cap: cap, side: side, lit: state.lit, beats: state.beats, haptics: state.haptics, send: send)
+      ArrowPadFace(
+        cap: cap,
+        side: side,
+        lit: beat?.lit,
+        beats: beat?.count ?? .zero,
+        haptics: state.haptics,
+        send: send
+      )
     case .word, .glyph, .symbol:
       KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
     }

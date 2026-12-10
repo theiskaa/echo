@@ -191,6 +191,33 @@ struct RowKeysTests {
     #expect(try row.activate(.control, held: []) == [key(59, false)])
   }
 
+  @Test("one tap of Paste pastes once")
+  func pasteOnce() {
+    var row = RowKeys()
+    row.armPaste()
+    let first = row.takePaste()
+    let second = row.takePaste()
+    #expect(first)
+    #expect(!second)
+  }
+
+  @Test("Paste whose touch is cancelled, let go or hidden pastes nothing as it lifts")
+  func pasteDisarmed() {
+    var row = RowKeys()
+    row.armPaste()
+    _ = row.cancel(.paste, held: [])
+    let cancelled = row.takePaste()
+    row.armPaste()
+    row.letGo()
+    let letGo = row.takePaste()
+    row.armPaste()
+    _ = row.hidden(held: [])
+    let hidden = row.takePaste()
+    #expect(!cancelled)
+    #expect(!letGo)
+    #expect(!hidden)
+  }
+
   @Test("More's tray closes when told, as the row hides, and at a let go")
   func trayCloses() {
     var row = RowKeys()
@@ -209,19 +236,19 @@ struct RowKeysTests {
   func lit() {
     var row = RowKeys()
     _ = row.press(.left, at: .zero, held: [])
-    #expect(row.shown.lit == .left)
-    #expect(row.shown.beats == 1)
+    #expect(row.beat.lit == .left)
+    #expect(row.beat.count == 1)
     row.repeated(123)
     row.repeated(124)
-    #expect(row.shown.beats == 2)
+    #expect(row.beat.count == 2)
     _ = row.lift(.left, at: .seconds(1), held: [])
-    #expect(row.shown.lit == nil)
+    #expect(row.beat.lit == nil)
     _ = row.press(.arrows, at: .seconds(2), held: [])
     _ = row.slide(CGSize(width: 0, height: -20), held: [])
-    #expect(row.shown.lit == .up)
-    #expect(row.shown.beats == 3)
+    #expect(row.beat.lit == .up)
+    #expect(row.beat.count == 3)
     _ = row.lift(.arrows, at: .seconds(3), held: [])
-    #expect(row.shown.lit == nil)
+    #expect(row.beat.lit == nil)
   }
 
   @Test("only the arrows, ⌦, Page Up and Page Down repeat; Esc, Tab, the F-keys, Home and End go once")

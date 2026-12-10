@@ -1,12 +1,12 @@
 import EchoUI
 
 /// When the keys row shows. Only while the person controls the Mac, or will once a paused picture comes back, with the
-/// picture there and nothing over it; and then only while it helps: the last input on the picture was a finger or the
-/// Pencil, the soft keyboard is up, or the person asked for it with Show Keys. A key from a hardware keyboard or a
-/// click from a trackpad or mouse hides it, unless it was asked for or the soft keyboard is up: a Magic Keyboard has no
-/// Esc, so its owner asks once, and it stays until Hide Keys. While input doesn't go to the Mac, as the picture is
-/// paused, the window isn't key or the scene isn't active, it stays, dimmed, and its keys take no touch, so a tap is
-/// never lost without a sign. Pure.
+/// picture there and nothing over it; and then only while it helps: no hardware keyboard is attached, the last input on
+/// the picture was a finger or the Pencil, the soft keyboard is up, or the person asked for it with Show Keys. With a
+/// hardware keyboard attached, a key from it or a click from a trackpad or mouse hides it, unless it was asked for or
+/// the soft keyboard is up: a Magic Keyboard has no Esc, so its owner asks once, and it stays until Hide Keys. While
+/// input doesn't go to the Mac, as the picture is paused, the window isn't key or the scene isn't active, it stays,
+/// dimmed, and its keys take no touch, so a tap is never lost without a sign. Pure.
 nonisolated enum KeyRowShows {
   /// Whether the row shows, and whether its keys send.
   enum Shown: Equatable {
@@ -26,6 +26,7 @@ nonisolated enum KeyRowShows {
   ///   - asked: Whether the person asked for the row with Show Keys.
   ///   - keyboardUp: Whether the soft keyboard is up.
   ///   - last: What the person last used on the picture, if anything yet.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached.
   ///   - sending: Whether input goes to the Mac now.
   /// - Returns: Whether it shows.
   static func shown(
@@ -34,12 +35,13 @@ nonisolated enum KeyRowShows {
     asked: Bool,
     keyboardUp: Bool,
     last: LastInput?,
+    hardwareKeyboard: Bool = true,
     sending: Bool
   ) -> Shown {
     guard let chrome, chrome.hasPicture, chrome.message == nil, chrome.chosen == .controlling, !covered else {
       return .hidden
     }
-    guard asked || keyboardUp || last == .touch else {
+    guard asked || keyboardUp || last == .touch || !hardwareKeyboard else {
       return .hidden
     }
     return sending ? .live : .dimmed

@@ -9,24 +9,9 @@ struct ArrowDial: View {
   let side: CGFloat
 
   var body: some View {
-    ZStack {
-      chevron(.up, KeyRowSymbols.padUp)
-        .frame(maxHeight: .infinity, alignment: .top)
-      chevron(.down, KeyRowSymbols.padDown)
-        .frame(maxHeight: .infinity, alignment: .bottom)
-      chevron(.left, KeyRowSymbols.padLeft)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      chevron(.right, KeyRowSymbols.padRight)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-    .padding(KeyRowLayout.dialInset)
-    .frame(width: side, height: side)
-    .glassCard(radius: side / 2)
-  }
-
-  private func chevron(_ arrow: KeyRowKey, _ name: String) -> some View {
-    Image(systemName: name)
-      .font(Typography.rowKey)
-      .foregroundStyle(arrow == lit ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+    ArrowChevrons(lit: lit, font: Typography.rowKey)
+      .padding(KeyRowLayout.dialInset)
+      .frame(width: side, height: side)
+      .glassCard(radius: side / 2)
   }
 }

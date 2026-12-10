@@ -15,17 +15,18 @@ nonisolated enum MobileMenuPresenter {
   {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
-    let pictureOn = viewer?.connected == true && !quiet
+    let pictureOn = viewer?.connected == true && !keys.recording
     var state = MobileMenuState(
       viewer: viewer,
       mac: nil,
-      shortcut: keys.shortcut,
+      shortcut: keys.keyboard.shortcut,
       toggles: toggles,
-      settingsOn: !quiet,
+      settingsOn: !keys.recording,
       statsOn: pictureOn,
-      scaleOn: pictureOn
+      scaleOn: pictureOn,
+      showsKeys: !quiet
     )
-    state.keysTitle = keys.showsKeys ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
+    state.keysTitle = keysTitle(showsKeys: keys.showsKeys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state
     }
@@ -38,10 +39,18 @@ nonisolated enum MobileMenuPresenter {
       switchApps: MobileMenuWords.switchApps(chrome.name),
       spotlight: MobileMenuWords.spotlight(chrome.name),
       quitApp: MobileMenuWords.quitApp(chrome.name),
-      remapped: keys.remaps,
+      remapped: keys.keyboard.remaps,
       sends: viewer?.controlling == true,
       leave: leave
     )
     return state
+  }
+
+  /// Show Keys, or Hide Keys while the person asked for the keys row: in the menu bar and in the bar's folded menu.
+  ///
+  /// - Parameter showsKeys: Whether the person asked for the row.
+  /// - Returns: The item's title.
+  static func keysTitle(showsKeys: Bool) -> String {
+    showsKeys ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
   }
 }

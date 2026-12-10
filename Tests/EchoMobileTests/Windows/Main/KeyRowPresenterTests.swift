@@ -36,11 +36,9 @@ struct KeyRowPresenterTests {
     #expect(tip?.open == "Open Settings")
   }
 
-  @Test("the arrow going and how many have gone reach the row, with haptics as asked")
+  @Test("the row plays haptics as asked")
   func litAndHaptics() {
-    let state = KeyRowPresenter.state(RowKeys.Shown(lit: .up, beats: 3), isEnabled: true, haptics: true)
-    #expect(state.lit == .up)
-    #expect(state.beats == 3)
+    let state = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true, haptics: true)
     #expect(state.haptics)
     #expect(!KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true).haptics)
   }

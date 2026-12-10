@@ -12,13 +12,17 @@ extension MobileSeams {
   ///   - dial: How each link is reached.
   ///   - playsHaptics: Whether the device plays haptics.
   ///   - openSettings: Opens Echo's page in the system's Settings.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
+  ///   - keyboardChanges: A keyboard being attached or going, as the test says.
   /// - Returns: The seams.
   static func test(
     system: StageSystem = .inert,
     clock: any Clock<Duration>,
     dial: @escaping ViewerSession.Dial,
     playsHaptics: Bool = false,
-    openSettings: @escaping @MainActor @Sendable () -> Void = {}
+    openSettings: @escaping @MainActor @Sendable () -> Void = {},
+    hardwareKeyboard: Bool = true,
+    keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() }
   ) -> MobileSeams {
     MobileSeams(
       system: system,
@@ -27,7 +31,9 @@ extension MobileSeams {
       uptime: { .zero },
       dial: dial,
       playsHaptics: { playsHaptics },
-      openSettings: openSettings
+      openSettings: openSettings,
+      hardwareKeyboard: { hardwareKeyboard },
+      hardwareKeyboardChanges: { keyboardChanges }
     )
   }
 }

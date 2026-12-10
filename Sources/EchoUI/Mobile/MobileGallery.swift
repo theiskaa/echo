@@ -48,6 +48,8 @@
     /// The view's content.
     public var body: some View {
       sample
+        // The arrow going, which only the lit sample has.
+        .environment(name == "keys-lit" ? PreviewStates.keyRowLitBeat : nil)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
     }
@@ -94,7 +96,7 @@
         if let more = state?.keys?.caps.firstIndex(where: { $0.key == .more }) {
           state?.keys?.caps[more].isOn = state?.keys?.trayOpen == true
         }
-      case .keys(.openSettings):
+      case .keys(.openSystemSettings):
         state?.keys?.tip = nil
       default:
         break

@@ -116,6 +116,10 @@
 
     // The keyboard is coming up, moving or going down, Echo's own or another app's.
     @objc private func keyboardChanged(_ notification: Notification) {
+      // A keyboard on another screen, as an external display's, covers none of this window.
+      if let screen = notification.object as? UIScreen, screen !== window?.windowScene?.screen {
+        return
+      }
       let info = notification.userInfo
       let frame = (info?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
       let isLocal = info?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true

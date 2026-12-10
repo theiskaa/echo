@@ -5,25 +5,22 @@ import EchoUI
 /// and the switch for the keys' haptics where the device plays them; the two sliders for how held keys repeat, on the
 /// keys row and on a keyboard; and the hardware keyboard's switches, ⌥Tab and ⌥Space and ⌘. as Esc. Its words name
 /// the device's own system.
-enum MobileKeyboardSettingsPresenter {
-  // Show Keys' choices, in their order: Automatically, then Always.
-  private static let always = 1
-
-  /// The keyboard's part.
+extension MobileSettingsPresenter {
+  /// Settings' keyboard part.
   ///
   /// - Parameters:
   ///   - keys: The person's choices, and whether the device plays haptics.
   ///   - here: The device, whose system the footnotes name.
   /// - Returns: What it draws.
-  static func state(_ keys: MobileKeysChoice, here: Here) -> MobileKeyboardSettingsState {
-    let delay = KeyRepeatPace.step(of: keys.pace.delay, in: KeyRepeatPace.delays)
-    let rate = KeyRepeatPace.step(of: keys.pace.interval, in: KeyRepeatPace.intervals)
+  static func keyboard(_ keys: MobileKeysChoice, here: Here) -> MobileKeyboardSettingsState {
+    let delay = KeyRepeatPace.step(of: keys.keyboard.pace.delay, in: KeyRepeatPace.delays)
+    let rate = KeyRepeatPace.step(of: keys.keyboard.pace.interval, in: KeyRepeatPace.intervals)
     return MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,
         choices: [MobileSettingsWords.automatically, MobileSettingsWords.always],
-        chosen: keys.showsKeys ? always : .zero
+        chosen: keys.showsKeys ? alwaysShowsKeys : .zero
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: MobileSettingsWords.keysFootnote,
@@ -46,15 +43,25 @@ enum MobileKeyboardSettingsPresenter {
       ),
       repeatFootnote: MobileSettingsWords.repeatFootnote(here: here),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
-      remaps: SwitchRowState(title: MobileSettingsWords.remaps, detail: nil, isOn: keys.remaps, symbol: "keyboard"),
+      remaps: SwitchRowState(
+        title: MobileSettingsWords.remaps,
+        detail: nil,
+        isOn: keys.keyboard.remaps,
+        symbol: "keyboard"
+      ),
       periodEscapes: SwitchRowState(
         title: MobileSettingsWords.periodEscapes,
         detail: nil,
-        isOn: keys.periodEscapes,
+        isOn: keys.keyboard.periodEscapes,
         symbol: "escape"
       ),
       hardwareFootnote: MobileSettingsWords.hardwareFootnote(here: here)
     )
+  }
+
+  // Show Keys' choices, in their order: Automatically, then Always.
+  private static var alwaysShowsKeys: Int {
+    1
   }
 
   /// Whether Show Keys' choice at `place` shows the keys row always.
@@ -62,7 +69,7 @@ enum MobileKeyboardSettingsPresenter {
   /// - Parameter place: The choice's place in the menu.
   /// - Returns: Whether it is Always.
   static func showsKeys(_ place: Int) -> Bool {
-    place == always
+    place == alwaysShowsKeys
   }
 
   /// The pace with the delay at the slider's `step`.

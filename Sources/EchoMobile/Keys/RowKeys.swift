@@ -14,9 +14,11 @@ import EchoWire
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
 /// for as long as that ⌘ does. Any other input but a modifier, the row's ⌘ key included, ends it: ⌘ comes up first,
 /// which is what picks the app there, so ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
-/// once going with it and no other latch. More's tray opens and closes here too, and the arrow going is kept, with a
-/// count of the arrows sent, so the row lights each. Only the keys a Mac's own keyboard repeats repeat: the arrows, ⌦,
-/// Page Up and Page Down (``repeats(_:)``). What each call returns goes to the Mac in order. Pure.
+/// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
+/// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
+/// row's keys, only the ones that move through text repeat while held, the arrows, ⌦, Page Up and Page Down
+/// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again. What each call
+/// returns goes to the Mac in order. Pure.
 nonisolated struct RowKeys {
   /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether More's tray is open,
   /// and the arrow going with how many have gone.
@@ -25,10 +27,14 @@ nonisolated struct RowKeys {
     var latches: [KeyRowKey: Latch] = [:]
     /// Whether More's tray is open.
     var trayOpen = false
+  }
+
+  /// The arrow going and how many have gone, which change as fast as a held arrow repeats.
+  struct Beat: Equatable {
     /// The arrow down on the Mac from the pad or its own key; nil while none is.
     var lit: KeyRowKey?
     /// How many arrows the row has sent, each repeat counted.
-    var beats = 0
+    var count = 0
   }
 
   // The modifiers, in the order their ups go.
@@ -88,6 +94,8 @@ nonisolated struct RowKeys {
   private var trayOpen = false
   private var lit: KeyRowKey?
   private var beats = 0
+  // Whether a finger landed on Paste and hasn't lifted, so its first lift pastes.
+  private var pasteArmed = false
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
@@ -103,7 +111,12 @@ nonisolated struct RowKeys {
     if switching {
       latches[.command] = .locked
     }
-    return Shown(latches: latches, trayOpen: trayOpen, lit: lit, beats: beats)
+    return Shown(latches: latches, trayOpen: trayOpen)
+  }
+
+  /// The arrow going now, and how many have gone.
+  var beat: Beat {
+    Beat(lit: lit, count: beats)
   }
 
   /// Whether Switch Apps holds ⌘ while the Mac's switcher shows.
@@ -165,6 +178,9 @@ nonisolated struct RowKeys {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func cancel(_ key: KeyRowKey, held: Modifiers) -> [Key] {
+    if key == .paste {
+      pasteArmed = false
+    }
     if let modifier = RowModifier(key) {
       let before = downModifiers
       self[modifier].endTouch()
@@ -272,6 +288,19 @@ nonisolated struct RowKeys {
     return ups(from: before, held: held)
   }
 
+  /// A finger landed on Paste: its first lift pastes, once.
+  mutating func armPaste() {
+    pasteArmed = true
+  }
+
+  /// The finger on Paste lifted: whether it pastes, as only the first lift after it landed does.
+  ///
+  /// - Returns: Whether it pastes.
+  mutating func takePaste() -> Bool {
+    defer { pasteArmed = false }
+    return pasteArmed
+  }
+
   /// More: its tray opens, or closes. The latches stay, so ⌘ latched goes with an F-key; a key of the tray still down
   /// comes up as its view goes.
   mutating func toggleTray() {
@@ -305,6 +334,7 @@ nonisolated struct RowKeys {
       self[modifier].letGo()
     }
     trayOpen = false
+    pasteArmed = false
     return ups + self.ups(from: before, held: held)
   }
 
@@ -318,10 +348,12 @@ nonisolated struct RowKeys {
     switching = false
     trayOpen = false
     lit = nil
+    pasteArmed = false
   }
 
-  /// Whether a key held on the row repeats, as a Mac's own keyboard repeats it: the arrows, ⌦, Page Up and Page Down.
-  /// Esc, Tab, the F-keys, Home and End go once, however long they are held.
+  /// Whether a key held on the row repeats: the arrows, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
+  /// the F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger; a
+  /// hardware keyboard's keys all repeat, as a Mac's do.
   ///
   /// - Parameter code: The key's code.
   /// - Returns: Whether it repeats.

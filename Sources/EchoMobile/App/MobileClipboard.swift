@@ -3,11 +3,12 @@ import EchoLink
 import EchoWire
 
 /// This device's clipboard as visits' inputs read and write it. iOS asks the person each time an app reads what
-/// another copied, unless it reads inside a paste the person made: so what was copied here is read only inside the
-/// stage's own paste, as ⌘V goes to the Mac, and handed on to the ⌘V that follows. Each input reads through a reader of
-/// its own (``reader()``), as each input on a Mac reads afresh: a copy one visit sent goes again with the next visit's
-/// first ⌘V. Only text goes, never a copy its app marked private, never the same copy twice to one input, and never
-/// what that input's Mac copy put here. A copy made on the Mac is written here, which never asks.
+/// another copied, unless it reads inside a paste the person made: so what was copied here is read inside the stage's
+/// own paste, as ⌘V goes to the Mac, and in a tap of the keys row's Paste, where iOS may ask, and handed on to the ⌘V
+/// that follows. Each input reads through a reader of its own (``reader()``), as each input on a Mac reads afresh: a
+/// copy one visit sent goes again with the next visit's first ⌘V. Only text goes, never a copy its app marked private,
+/// never the same copy twice to one input from the stage's paste, and never what that input's Mac copy put here. A
+/// copy made on the Mac is written here, which never asks.
 final class MobileClipboard {
   // What one input has read: the copy last read or written, by the change count then, and what the person's paste
   // read for its ⌘V.
@@ -79,13 +80,15 @@ final class MobileClipboard {
       return false
     }
     current.taken = nil
-    current.seen = pasteboard.changeCount()
     guard !pasteboard.isPrivate() else {
+      current.seen = pasteboard.changeCount()
       return true
     }
+    // A copy not read, as the person didn't allow it, stays unread for the next ⌘V.
     guard pasteboard.hasText(), let text = pasteboard.text() else {
       return false
     }
+    current.seen = pasteboard.changeCount()
     current.taken = ClipboardText(text)
     return current.taken != nil
   }

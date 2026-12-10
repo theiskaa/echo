@@ -14,12 +14,16 @@ nonisolated struct MobileMenuState: Equatable {
   /// Whether Take Control applies: while control may be taken or given back, and no shortcut is being recorded, which
   /// may be this one.
   var toggles = false
-  /// Whether Settings applies: not while the person controls the Mac, whose keys it would take, or records a shortcut.
+  /// Whether Settings applies: not while the person records a shortcut.
   var settingsOn = false
-  /// Whether the stats item applies: while a picture shows, and Echo's own items aren't off.
+  /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
   /// Whether Fit and Actual Size apply: as the stats item.
   var scaleOn = false
+  /// Whether Echo's own items with keys, Settings, the stats item, Fit and Actual Size, show their keys: not while the
+  /// person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being recorded.
+  /// They stay a click away.
+  var showsKeys = false
   /// "Show Keys", or "Hide Keys" while the person asked for the keys row.
   var keysTitle = MobileMenuWords.showKeys
   /// Whether Show Keys or Hide Keys applies: while a visit is under way. It has no key of its own, so it stays on

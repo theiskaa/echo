@@ -50,6 +50,8 @@ enum KeyRowLayout {
   /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
   /// end, it lines up with the key's outer side, so it stays on the screen.
   static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
+  /// More's tray's corners: a callout's, round its padding.
+  static let trayCorner = calloutCorner + padding
   /// How big More's tray is as it starts to open, and as it has closed, of its size.
   static let trayScale: CGFloat = 0.92
   /// The arrow pad's dial over the pad while a finger is on it, of the pad's size.

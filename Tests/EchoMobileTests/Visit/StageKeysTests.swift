@@ -232,9 +232,28 @@ struct StageKeysTests {
     #expect(sent.all.isEmpty)
   }
 
-  // Keys watching, with the control shortcut iOS starts with and ⌥Tab remapped, and what reached the Mac.
+  @Test("⌘. with ⌘ let go first still lets Esc up")
+  func periodUpMatchesDown() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(press(0xE3, 1 << 20))
+    _ = keys.began(press(0x37, 0, MobileKeyCharacters.escape))
+    _ = keys.ended(press(0xE3))
+    _ = keys.ended(press(0x37, 0, "."))
+    let escapeUp = InputMessage.key(try #require(Key(code: KeyCode.escape, down: false, modifiers: [])))
+    #expect(sent.all.contains(escapeUp))
+  }
+
+  // A control shortcut of two modifiers, ⌃⌘`, so a modifier let go first still leaves one held.
+  private static let graveChord = ControlShortcut(
+    keyCode: KeyCode.grave,
+    character: "`",
+    modifiers: [.control, .command]
+  )
+
+  // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.
   private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<InputMessage>) {
-    (StageKeys(choice: { KeyboardChoice() }, clock: clock), Recorder<InputMessage>())
+    (StageKeys(choice: { KeyboardChoice(shortcut: Self.graveChord) }, clock: clock), Recorder<InputMessage>())
   }
 
   private func input(_ sent: Recorder<InputMessage>) -> ViewerInput {

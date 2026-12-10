@@ -19,7 +19,10 @@ final class StageInput {
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
   /// comes back with a paused one, and nothing is over it.
   @ObservationIgnored private(set) var takesKeys = false
-  /// What the keys row draws from: its latches, and which page shows of how many.
+  /// The arrow the keys row sends now and how many it has sent, which only the row reads, so the window isn't made
+  /// again with each repeat.
+  @ObservationIgnored let beat = KeyRowBeat()
+  /// What the keys row draws from: its latches, and whether More's tray is open.
   private(set) var row = RowKeys().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
@@ -53,6 +56,10 @@ final class StageInput {
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
       self?.row = $0
+    }
+    keys.rowBeat = { [weak self] in
+      self?.beat.lit = $0.lit
+      self?.beat.count = $0.count
     }
   }
 
@@ -273,6 +280,7 @@ final class StageInput {
     guard controlling else {
       return
     }
+    closeTray()
     keys.row { $0.interrupt(held: $1) }
     for message in pointer.wheel(translation, pointsPerNotch: nil) {
       send(message)
@@ -344,6 +352,12 @@ final class StageInput {
   }
 
   // What the person last used on the picture.
+  /// The hardware keyboard went: what the person uses now is the screen, so a keyboard attached again leaves the keys
+  /// row until a key is typed on it.
+  func keyboardGone() {
+    note(.touch)
+  }
+
   private func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input

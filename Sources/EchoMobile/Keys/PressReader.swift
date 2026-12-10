@@ -19,6 +19,9 @@ nonisolated struct PressReader: Equatable {
 
   // The modifier keys held, as their own presses showed them.
   private var keys = ModifierKeys()
+  // The keys whose down went to the Mac as Esc, as ⌘. does where it goes as Esc, whose ups go as Esc too, whatever
+  // the up says.
+  private var escapes: Set<Int> = []
 
   /// The modifiers of the modifier keys held.
   var held: Modifiers {
@@ -46,8 +49,17 @@ nonisolated struct PressReader: Equatable {
       let modifiers = keys.note(code, down: down, flags: flags)
       return Read(code: code, modifiers: modifiers, isModifier: true, character: "")
     }
-    if periodEscapes, PressRules.isCommandPeriod(usage: press.usage, isEscape: press.isEscape) {
-      let character = MobileKeyCharacters.mac(press.characters)
+    let goesAsEscape =
+      down
+      ? periodEscapes && PressRules.isCommandPeriod(usage: press.usage, isEscape: press.isEscape)
+      : escapes.contains(press.usage)
+    if down, goesAsEscape {
+      escapes.insert(press.usage)
+    } else if !down {
+      escapes.remove(press.usage)
+    }
+    if goesAsEscape {
+      let character = MobileKeyCharacters.mac(MobileKeyCharacters.escape)
       return Read(code: KeyCode.escape, modifiers: flags, isModifier: false, character: character)
     }
     return Read(
@@ -61,5 +73,6 @@ nonisolated struct PressReader: Equatable {
   /// The modifier keys held are no longer known, as their ups may go elsewhere.
   mutating func forget() {
     keys = ModifierKeys()
+    escapes = []
   }
 }

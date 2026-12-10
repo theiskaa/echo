@@ -84,8 +84,8 @@ struct ControlShortcutTests {
     #expect(!chosen.matches(9, [.control, .option]))
   }
 
-  @Test("⌃⌘`, the control shortcut iOS starts with, is one macOS keeps neither")
+  @Test("⌘/, the control shortcut iOS starts with, is one macOS keeps neither")
   func iOSStandardFree() {
-    #expect(refusal(shortcut(KeyCode.grave, "`", [.control, .command])) == nil)
+    #expect(refusal(shortcut(KeyCode.slash, "/", .command)) == nil)
   }
 }

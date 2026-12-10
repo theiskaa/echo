@@ -27,13 +27,19 @@ final class StageKeys {
   private let choice: () -> KeyboardChoice
   /// Receives what the keys row draws from, each time it changes.
   var rowShown: (RowKeys.Shown) -> Void = { _ in }
+  /// Receives the arrow going and how many have gone, each time it changes.
+  var rowBeat: (RowKeys.Beat) -> Void = { _ in }
   private let repeater: KeyRepeater
-  // The keys row's keys, its latches, Switch Apps and its pages.
+  // The keys row's keys, its latches, Switch Apps, More's tray and Paste.
   private var row = RowKeys() {
     didSet {
       let shown = row.shown
       if shown != oldValue.shown {
         rowShown(shown)
+      }
+      let beat = row.beat
+      if beat != oldValue.beat {
+        rowBeat(beat)
       }
     }
   }
@@ -259,6 +265,23 @@ final class StageKeys {
   /// Whether Switch Apps from the keys row holds ⌘ while the Mac's switcher shows.
   var isSwitching: Bool {
     row.isSwitching
+  }
+
+  /// Whether a held key repeats now.
+  var isRepeating: Bool {
+    repeater.isRepeating
+  }
+
+  /// A finger landed on the row's Paste: its first lift pastes.
+  func armRowPaste() {
+    row.armPaste()
+  }
+
+  /// The finger on the row's Paste lifted: whether it pastes, as only the first lift after it landed does.
+  ///
+  /// - Returns: Whether it pastes.
+  func takeRowPaste() -> Bool {
+    row.takePaste()
   }
 
   /// The keys row's Paste, which read what was copied here: Switch Apps' ⌘ goes up first, and nothing repeats.

@@ -63,14 +63,8 @@ enum MobileSettingsWords {
 
   static func repeatFootnote(here: Here) -> String {
     switch here {
-    case .mac:
-      String(
-        localized: """
-          For keys you hold on the keys row and on a keyboard. macOS doesn't share its own Key Repeat setting.
-          """,
-        comment: "Settings: under the Key Repeat sliders"
-      )
-    case .iPad:
+    // The Mac shows none of Settings' keyboard words; its own Settings says its own.
+    case .mac, .iPad:
       String(
         localized: """
           For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
@@ -82,15 +76,8 @@ enum MobileSettingsWords {
 
   static func hardwareFootnote(here: Here) -> String {
     switch here {
-    case .mac:
-      String(
-        localized: """
-          macOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in \
-          macOS.
-          """,
-        comment: "Settings: under the hardware keyboard's switches"
-      )
-    case .iPad:
+    // The Mac shows none of Settings' keyboard words; its own Settings says its own.
+    case .mac, .iPad:
       String(
         localized: """
           iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \

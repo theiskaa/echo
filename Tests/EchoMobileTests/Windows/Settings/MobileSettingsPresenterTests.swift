@@ -21,17 +21,17 @@ struct MobileSettingsPresenterTests {
     #expect(state.name.placeholder == "iPad")
   }
 
-  @Test("the control shortcut's card is the Mac's, with ⌃⌘` and no way back while it is the one iOS starts with")
+  @Test("the control shortcut's card is the Mac's, with ⌘/ and no way back while it is the one iOS starts with")
   func shortcutCard() {
     let state = settings()
-    #expect(state.shortcut.keys == ["⌃", "⌘", "`"])
-    #expect(state.shortcut.spoken == "⌃⌘`")
+    #expect(state.shortcut.keys == ["⌘", "/"])
+    #expect(state.shortcut.spoken == "⌘/")
     #expect(state.shortcut.title == ShortcutWords.takeControl)
     #expect(state.shortcut.change == ShortcutWords.changeShortcut)
     #expect(state.shortcut.reset == nil)
     let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
-    let own = settings(MobileKeysChoice(shortcut: picked))
-    #expect(own.shortcut.reset == ShortcutWords.useShortcut("⌃⌘`"))
+    let own = settings(MobileKeysChoice(keyboard: KeyboardChoice(shortcut: picked)))
+    #expect(own.shortcut.reset == ShortcutWords.useShortcut("⌘/"))
   }
 
   @Test("a shortcut refused while recording says that iPadOS keeps it")
@@ -50,7 +50,7 @@ struct MobileSettingsPresenterTests {
     #expect(on.remaps.isOn)
     #expect(on.remaps.title == MobileSettingsWords.remaps)
     #expect(on.hardwareKeyboard == "Hardware Keyboard")
-    let off = settings(MobileKeysChoice(remaps: false)).keyboard
+    let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))).keyboard
     #expect(!off.remaps.isOn)
   }
 
@@ -60,7 +60,7 @@ struct MobileSettingsPresenterTests {
     #expect(on.periodEscapes.isOn)
     #expect(on.periodEscapes.title == "Use ⌘. as Esc")
     #expect(on.hardwareFootnote.hasPrefix("iPadOS keeps ⌘Tab and ⌘Space for itself."))
-    #expect(!settings(MobileKeysChoice(periodEscapes: false)).keyboard.periodEscapes.isOn)
+    #expect(!settings(MobileKeysChoice(keyboard: KeyboardChoice(periodEscapes: false))).keyboard.periodEscapes.isOn)
   }
 
   @Test("Show Keys offers Automatically and Always, Automatically unless the person asked for the row")
@@ -69,8 +69,8 @@ struct MobileSettingsPresenterTests {
     #expect(automatic.choices == ["Automatically", "Always"])
     #expect(automatic.chosen == 0)
     #expect(settings(MobileKeysChoice(showsKeys: true)).keyboard.showKeys.chosen == 1)
-    #expect(MobileKeyboardSettingsPresenter.showsKeys(1))
-    #expect(!MobileKeyboardSettingsPresenter.showsKeys(0))
+    #expect(MobileSettingsPresenter.showsKeys(1))
+    #expect(!MobileSettingsPresenter.showsKeys(0))
   }
 
   @Test("the haptics switch shows only where the device plays haptics")
@@ -89,10 +89,10 @@ struct MobileSettingsPresenterTests {
     #expect(KeyRepeatPace.intervals[keyboard.repeatRate.step] == KeyRepeatPace.standard.interval)
     #expect(keyboard.repeatRate.value == "12 a second")
     #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
-    let longest = MobileKeyboardSettingsPresenter.pace(.standard, delay: 0)
+    let longest = MobileSettingsPresenter.pace(.standard, delay: 0)
     #expect(longest.delay == KeyRepeatPace.delays[0])
     #expect(longest.interval == KeyRepeatPace.standard.interval)
-    #expect(MobileKeyboardSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
+    #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
   }
 
   // Settings with this iPad's name as it came, the Macs given, and the keys as said.

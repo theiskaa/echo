@@ -60,15 +60,16 @@ struct MobileMenuPresenterTests {
     #expect(mac.leave == shown.chrome.trailing)
   }
 
-  @Test("while controlling, Echo's own items step aside, and Take Control, with the shortcut, gives control back")
+  @Test("while controlling, Echo's own items stay a click away but drop their keys, and Take Control gives it back")
   func quietWhileControlling() {
     var controlling = viewer
     controlling.canControl = true
     controlling.controlling = true
     let state = MobileMenuPresenter.state(viewer: controlling, visit: nil)
-    #expect(!state.settingsOn)
-    #expect(!state.statsOn)
-    #expect(!state.scaleOn)
+    #expect(state.settingsOn)
+    #expect(state.statsOn)
+    #expect(state.scaleOn)
+    #expect(!state.showsKeys)
     #expect(state.toggles)
     #expect(state.shortcut == .mobileStandard)
     #expect(controlling.controlTitle == MenuBarWords.giveBack)
@@ -76,6 +77,7 @@ struct MobileMenuPresenterTests {
     #expect(watching.settingsOn)
     #expect(watching.statsOn)
     #expect(watching.scaleOn)
+    #expect(watching.showsKeys)
     #expect(!watching.toggles)
     #expect(viewer.controlTitle == MenuBarWords.takeControl)
     #expect(viewer.statsTitle == MenuBarWords.hideStats)
@@ -104,6 +106,7 @@ struct MobileMenuPresenterTests {
     let state = MobileMenuPresenter.state(viewer: controllable, visit: nil, keys: MobileKeysChoice(recording: true))
     #expect(!state.settingsOn)
     #expect(!state.statsOn)
+    #expect(!state.showsKeys)
     #expect(!state.toggles)
   }
 
@@ -120,7 +123,7 @@ struct MobileMenuPresenterTests {
     #expect(mac.quitApp == "Quit App on Studio")
     #expect(mac.sends)
     #expect(mac.remapped)
-    let plain = MobileKeysChoice(remaps: false)
+    let plain = MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))
     let unmapped = try #require(
       MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)), keys: plain).mac
     )

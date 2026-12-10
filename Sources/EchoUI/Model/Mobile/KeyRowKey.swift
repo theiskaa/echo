@@ -26,7 +26,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case mode
   /// Pastes what was copied on this device, read as it is tapped.
   case paste
-  /// Steps to the row's next page, and from the last back to the first.
+  /// Opens More's tray of keys above the row, or closes it.
   case more
   /// Shows or hides the soft keyboard.
   case keyboard
@@ -50,5 +50,10 @@ public enum KeyRowKey: Hashable, Sendable {
   /// Whether it is a modifier, which latches.
   public var isModifier: Bool {
     [.control, .option, .command, .shift].contains(self)
+  }
+
+  /// Whether it is an arrow's own key, which ticks as each arrow goes rather than tapping as it lands.
+  public var isArrow: Bool {
+    self == .left || self == .right || self == .up || self == .down
   }
 }

@@ -46,12 +46,9 @@
       keyRow(latches: [.control: .locked, .option: .once, .command: .locked, .shift: .once], trayOpen: false)
     }
 
-    /// The up arrow going from the pad, lit.
-    static var keyRowLit: KeyRowState {
-      var row = keyRow
-      row.lit = .up
-      row.beats = 1
-      return row
+    /// The up arrow going from the pad, lit, for the row's state ``keyRow``.
+    @MainActor static var keyRowLitBeat: KeyRowBeat {
+      KeyRowBeat(lit: .up, count: 1)
     }
 
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.

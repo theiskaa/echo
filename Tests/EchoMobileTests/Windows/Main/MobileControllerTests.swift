@@ -50,7 +50,7 @@ struct MobileControllerTests {
   func tipOpensSettings() async throws {
     let opened = Recorder<Int>()
     let controller = try await controller(nearby: { [] }, openSettings: { opened.record(1) })
-    controller.send(.keys(.openSettings))
+    controller.send(.keys(.openSystemSettings))
     #expect(opened.all.count == 1)
   }
 

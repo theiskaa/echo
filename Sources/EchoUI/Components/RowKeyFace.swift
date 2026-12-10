@@ -21,7 +21,8 @@ struct RowKeyFace: ViewModifier {
           .strokeBorder(Color.accentColor, lineWidth: KeyRowLayout.onceRing)
           .opacity(latch == .once ? 1 : 0)
       }
-      .contentShape(shape)
+      // The whole cell takes the finger, its corners too; the fill alone is round.
+      .contentShape(Rectangle())
   }
 
   private var fill: AnyShapeStyle {

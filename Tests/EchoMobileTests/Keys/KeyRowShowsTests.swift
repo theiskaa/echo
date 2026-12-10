@@ -12,9 +12,34 @@ struct KeyRowShowsTests {
     asked: Bool = false,
     keyboardUp: Bool = false,
     last: LastInput? = nil,
+    hardwareKeyboard: Bool = true,
     sending: Bool = true
   ) -> KeyRowShows.Shown {
-    KeyRowShows.shown(chrome, covered: covered, asked: asked, keyboardUp: keyboardUp, last: last, sending: sending)
+    KeyRowShows.shown(
+      chrome,
+      covered: covered,
+      asked: asked,
+      keyboardUp: keyboardUp,
+      last: last,
+      hardwareKeyboard: hardwareKeyboard,
+      sending: sending
+    )
+  }
+
+  @Test("unplugging the keyboard brings the keys row back while controlling")
+  func unplugged() {
+    #expect(shown(controlling, last: .keyOrClick) == .hidden)
+    #expect(shown(controlling, last: .keyOrClick, hardwareKeyboard: false) == .live)
+    #expect(shown(controlling, hardwareKeyboard: false) == .live)
+    #expect(shown(.studio(.watching), hardwareKeyboard: false) == .hidden)
+  }
+
+  @Test("plugging one in leaves the row until a hardware key is typed")
+  func pluggedIn() {
+    // Going, the keyboard leaves the screen as what was last used (StageInput.keyboardGone), so attached again the row
+    // stays until a key on it.
+    #expect(shown(controlling, last: .touch, hardwareKeyboard: true) == .live)
+    #expect(shown(controlling, last: .keyOrClick, hardwareKeyboard: true) == .hidden)
   }
 
   @Test("touch while controlling shows the row")

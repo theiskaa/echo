@@ -32,8 +32,8 @@ extension ViewerChromeState {
       passingNote: nil,
       pairAgainFailed: nil,
       routed: false,
-      keys: "⌃⌘`",
-      keysCapped: "⌃ ⌘ `"
+      keys: "⌘/",
+      keysCapped: "⌘ /"
     )
   }
 }
