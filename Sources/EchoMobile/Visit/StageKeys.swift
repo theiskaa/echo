@@ -270,11 +270,6 @@ final class StageKeys {
     row.isSwitching
   }
 
-  /// Whether a held key repeats now.
-  var isRepeating: Bool {
-    repeater.isRepeating
-  }
-
   /// A finger landed on the row's Paste: its first lift pastes.
   func armRowPaste() {
     row.armPaste()

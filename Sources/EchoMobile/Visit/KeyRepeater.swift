@@ -35,11 +35,6 @@ final class KeyRepeater {
   }
 
   /// Nothing repeats any more.
-  /// Whether a held key repeats now.
-  var isRepeating: Bool {
-    repeating.next != nil
-  }
-
   func stop() {
     repeating.stop()
     task?.cancel()

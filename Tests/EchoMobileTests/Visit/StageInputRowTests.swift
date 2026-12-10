@@ -286,7 +286,6 @@ struct StageInputRowTests {
     let clock = ManualClock()
     let (input, sent) = controlling(clock: clock)
     input.row(.press(.escape), at: .zero)
-    #expect(!input.keys.isRepeating)
     #expect(clock.sleeping == 0)
     clock.advance(by: .seconds(5))
     input.row(.lift(.escape), at: .seconds(5))
@@ -298,7 +297,6 @@ struct StageInputRowTests {
     let clock = ManualClock()
     let (input, sent) = controlling(clock: clock)
     input.row(.press(.left), at: .zero)
-    #expect(input.keys.isRepeating)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
