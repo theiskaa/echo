@@ -54,17 +54,11 @@ extension MobileSettingsPresenter {
       repeatFootnote: MobileSettingsWords.repeatFootnote(here: here),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
       shortcut: shortcut,
-      remaps: SwitchRowState(
-        title: MobileSettingsWords.remaps,
-        detail: nil,
-        isOn: keys.keyboard.remaps,
-        symbol: "keyboard"
-      ),
+      remaps: SwitchRowState(title: MobileSettingsWords.remaps, detail: nil, isOn: keys.keyboard.remaps),
       periodEscapes: SwitchRowState(
         title: MobileSettingsWords.periodEscapes,
         detail: nil,
-        isOn: keys.keyboard.periodEscapes,
-        symbol: "escape"
+        isOn: keys.keyboard.periodEscapes
       ),
       hardwareFootnote: MobileSettingsWords.hardwareFootnote(here: here)
     )

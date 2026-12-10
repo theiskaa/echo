@@ -30,7 +30,7 @@ struct MobileKeyboardPage<Recorder: View>: View {
             recorder
           }
         }
-        FormGroup(footnote: state.hardwareFootnote, look: .sheet) {
+        FormGroup(footnote: state.hardwareFootnote, look: .sheet, tiles: false) {
           SwitchRow(row: state.remaps) { send(.remaps($0)) }
           SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
         }

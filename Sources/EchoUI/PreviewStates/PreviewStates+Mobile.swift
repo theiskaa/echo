@@ -653,10 +653,9 @@
         remaps: SwitchRowState(
           title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
           detail: nil,
-          isOn: true,
-          symbol: "keyboard"
+          isOn: true
         ),
-        periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true, symbol: "escape"),
+        periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
         hardwareFootnote: """
           iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, \
           as in iPadOS.
