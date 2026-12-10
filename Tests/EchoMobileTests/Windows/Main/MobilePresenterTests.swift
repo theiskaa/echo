@@ -487,7 +487,7 @@ struct MobilePresenterTests {
     let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, lines: lines, last: .touch)
     let picture = try #require(shown.picture)
     #expect(picture.hint == ControlHintState(keys: nil, words: MobileWords.tapControl("Studio"), visit: 1))
-    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: MobileWords.tapWatch)
+    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
     #expect(picture.chrome.controlNote == note)
     let clicked = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, last: .keyOrClick)
     #expect(try #require(clicked.picture).hint?.keys == "⌘ /")
@@ -510,7 +510,7 @@ struct MobilePresenterTests {
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: lines)
     let picture = try #require(shown.picture)
     #expect(picture.showsControlNote)
-    #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: ""))
+    #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil))
   }
 
   @Test("no line plays at the picture's foot while the Mac lets this device only watch")

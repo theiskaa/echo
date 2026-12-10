@@ -7,7 +7,7 @@
       lines: [
         .init(symbol: "hand.tap", words: "Tap to click"),
         .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag"),
-        .init(symbol: "hand.draw", words: "Two fingers to scroll; sideways to go back a page"),
+        .init(symbol: "hand.draw", words: "Two fingers to scroll"),
         .init(symbol: "contextualmenu.and.cursorarrow", words: "Two-finger tap for a right click"),
         .init(symbol: "hand.pinch", words: "Pinch to zoom the picture"),
         .init(symbol: "character.book.closed", words: "Three-finger tap to look up a word"),
@@ -40,9 +40,9 @@
     static var mobileTouchNote: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.controlNote = ControlNote(
-        lead: "Your taps and typing go to Studio",
+        lead: "Your taps and typing go to Studio. Tap Watch to stop.",
         keys: nil,
-        tail: "Tap Watch to stop"
+        tail: nil
       )
       state.picture?.showsControlNote = true
       return state
@@ -54,7 +54,7 @@
       state.picture?.chrome.controlNote = ControlNote(
         lead: "Swipe three fingers to switch desktops, or up for Mission Control.",
         keys: nil,
-        tail: ""
+        tail: nil
       )
       state.picture?.showsControlNote = true
       return state

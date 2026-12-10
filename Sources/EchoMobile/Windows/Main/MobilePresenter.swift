@@ -136,10 +136,15 @@ enum MobilePresenter {
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
-      picture: visit.map {
-        var picture = picture($0, shape: $0.chrome.scale == .fit ? shape : nil, lines: lines, lift: lift, last: last)
-        picture.footCover = keys == nil ? .zero : footCover
-        return picture
+      picture: visit.map { shown in
+        picture(
+          shown,
+          shape: shown.chrome.scale == .fit ? shape : nil,
+          lines: lines,
+          lift: lift,
+          cover: keys == nil ? .zero : footCover,
+          last: last
+        )
       },
       isOnStage: isOnStage,
       front: front,
@@ -175,20 +180,22 @@ enum MobilePresenter {
     shape: CGSize?,
     lines: StageLines,
     lift: CGFloat,
+    cover: CGFloat,
     last: LastInput?
   ) -> MobilePictureState {
     var chrome = visit.chrome
     if lines.gestureTip {
-      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: "")
+      chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
     } else if last == .touch {
-      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: MobileWords.tapWatch)
+      chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
     return MobilePictureState(
       shape: shape,
       chrome: chrome,
       showsControlNote: lines.noteShown || lines.gestureTip,
       hint: hint(visit, lines: lines, last: last),
-      lift: lift
+      lift: lift,
+      footCover: cover
     )
   }
 

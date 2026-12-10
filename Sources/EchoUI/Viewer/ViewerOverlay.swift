@@ -28,6 +28,21 @@ public struct ViewerOverlay: View {
     self.footInset = footInset
   }
 
+  // A note's chip: a capsule while its words take one line; where they run on, as on a phone's narrow picture, it
+  // rounds its corners instead, so the capsule's ends never cut them.
+  @ViewBuilder
+  private func chip<Content: View>(height: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    if ControlLayout.notesWrap {
+      ViewThatFits(in: .horizontal) {
+        OverlayChip(height: height, content: content)
+          .fixedSize(horizontal: true, vertical: false)
+        OverlayChip(height: height, corner: ControlLayout.wrappedNoteCorner, content: content)
+      }
+    } else {
+      OverlayChip(height: height, content: content)
+    }
+  }
+
   // The picture's edge, its corners rounded as the picture's, so nothing cuts the ring's corners away.
   private var ring: RoundedRectangle {
     RoundedRectangle(cornerRadius: corner)
@@ -67,13 +82,13 @@ public struct ViewerOverlay: View {
       .animation(Motion.strong(Motion.crossFade), value: state.dropping)
       VStack {
         Spacer()
-        OverlayChip {
+        chip(height: ControlLayout.chip) {
           Text(state.controlNote.lead)
           if let keys = state.controlNote.keys {
             KeyCap(keys: keys)
           }
-          if !state.controlNote.tail.isEmpty {
-            Text(state.controlNote.tail)
+          if let tail = state.controlNote.tail {
+            Text(tail)
           }
         }
         .opacity(showsControlNote ? 1 : 0)
@@ -81,7 +96,7 @@ public struct ViewerOverlay: View {
         .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
         .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
         if let note = state.note {
-          OverlayChip(height: ControlLayout.noteChip) {
+          chip(height: ControlLayout.noteChip) {
             Text(note)
               .font(Typography.small)
           }

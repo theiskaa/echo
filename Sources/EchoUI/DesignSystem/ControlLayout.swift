@@ -49,6 +49,11 @@ enum ControlLayout {
   static let segmentShadow = 0.14
   static let chip: CGFloat = Platform.pick(mac: 32, mobile: 44)
   static let noteChip: CGFloat = 28
+  /// Whether a note over the picture runs on to more lines where its picture is too narrow for one, as a phone's is: on
+  /// iOS only, so the Mac's notes stay as they are.
+  static let notesWrap = Platform.pick(mac: false, mobile: true)
+  /// The corners of a note that runs on to more lines: those of a one-line note's capsule.
+  static let wrappedNoteCorner = noteChip / 2
   static let chipPadding: CGFloat = 14
   static let keyCap: CGFloat = 18
   static let keyCapPadding: CGFloat = 6
