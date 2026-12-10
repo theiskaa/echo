@@ -1,4 +1,3 @@
-import Carbon.HIToolbox
 import EchoFront
 import EchoHost
 import EchoWire
@@ -7,28 +6,19 @@ import Testing
 @testable import EchoApp
 
 struct KeyChordTests {
-  @Test(
-    "macOS's own shortcuts read as chords: Carbon's bits, Fn dropped on a function key, a shortcut with no key none"
-  )
-  func carbon() {
-    let fill = KeyChord.carbon(code: Int(KeyCode.f), modifiers: controlKey | Int(kEventKeyModifierFnMask))
-    #expect(fill == KeyChord(keyCode: KeyCode.f, modifiers: [.function, .control]))
-    let voiceOver = KeyChord.carbon(code: Int(KeyCode.f5), modifiers: cmdKey | Int(kEventKeyModifierFnMask))
-    #expect(voiceOver == KeyChord(keyCode: KeyCode.f5, modifiers: .command))
-    let all = KeyChord.carbon(code: Int(KeyCode.q), modifiers: cmdKey | shiftKey | optionKey)
-    #expect(all == KeyChord(keyCode: KeyCode.q, modifiers: [.shift, .option, .command]))
-    #expect(KeyChord.carbon(code: Int(UInt16.max), modifiers: cmdKey) == nil)
-  }
-
-  @Test("the shortcuts macOS keeps are the listed ones that are on and name a key, each chord once")
+  @Test("the shortcuts macOS keeps are the listed ones that are on and name a key, each chord once, fn dropped on F5")
   func shortcuts() {
-    let fn = Int(kEventKeyModifierFnMask)
     let listed = [
-      SymbolicHotKey(code: Int(KeyCode.f), modifiers: controlKey | fn, enabled: true),
-      SymbolicHotKey(code: Int(KeyCode.f), modifiers: controlKey | fn, enabled: true),
-      SymbolicHotKey(code: Int(KeyCode.q), modifiers: cmdKey, enabled: false),
-      SymbolicHotKey(code: Int(UInt16.max), modifiers: cmdKey, enabled: true),
+      SymbolicHotKey(code: KeyCode.f, modifiers: [.control, .function], enabled: true),
+      SymbolicHotKey(code: KeyCode.f, modifiers: [.control, .function], enabled: true),
+      SymbolicHotKey(code: KeyCode.f5, modifiers: [.command, .function], enabled: true),
+      SymbolicHotKey(code: KeyCode.q, modifiers: .command, enabled: false),
+      SymbolicHotKey(code: nil, modifiers: .command, enabled: true),
     ]
-    #expect(KeyChord.shortcuts(listed) == [KeyChord(keyCode: KeyCode.f, modifiers: [.function, .control])])
+    let kept: Set = [
+      KeyChord(keyCode: KeyCode.f, modifiers: [.function, .control]),
+      KeyChord(keyCode: KeyCode.f5, modifiers: .command),
+    ]
+    #expect(KeyChord.shortcuts(listed) == kept)
   }
 }

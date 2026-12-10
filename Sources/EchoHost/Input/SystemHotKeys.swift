@@ -10,9 +10,7 @@ enum SystemHotKeys {
   ///   - list: Every shortcut macOS lists, on or off, fn in their modifiers as the list gives it.
   /// - Returns: Whether it may.
   static func allows(_ shortcut: SystemShortcut, in list: [SymbolicHotKey]) -> Bool {
-    let listings = list.filter { entry in
-      entry.code == Int(shortcut.code) && SymbolicHotKey.modifiers(entry.modifiers) == shortcut.modifiers
-    }
+    let listings = list.filter { $0.code == shortcut.code && $0.modifiers == shortcut.modifiers }
     return listings.count > 1 || listings.map(\.enabled) == [true]
   }
 }

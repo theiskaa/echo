@@ -18,7 +18,7 @@ extension Posting {
     let poster = InputPoster(
       clipboard: clipboard,
       opening: .live,
-      hotKeys: { await SymbolicHotKeys.read() },
+      hotKeys: .live,
       refused: { refuse.yield($0) },
       dropping: { files, point in await dropper.drop(files, at: point) }
     )

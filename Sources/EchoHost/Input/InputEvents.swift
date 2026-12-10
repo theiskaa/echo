@@ -20,13 +20,11 @@ enum InputEvents {
     return tagged(event)
   }
 
-  /// A system action's shortcut: its key down and up, back to back, with exactly its modifiers and no others, so it
-  /// leaves nothing held and changes none the viewer holds.
-  static func shortcut(_ shortcut: SystemShortcut, source: CGEventSource) -> [CGEvent] {
-    [true, false].compactMap { down in
-      Key(code: shortcut.code, down: down, modifiers: shortcut.modifiers)
-        .flatMap { key($0, repeating: false, source: source) }
-    }
+  /// A system action's shortcut as a keyboard types it (``SystemShortcut/keys(holding:)``), each key built as any key
+  /// is: with exactly its modifiers, so none of macOS's own, as fn on the arrows, goes with it and sticks.
+  static func shortcut(_ shortcut: SystemShortcut, holding held: Modifiers, source: CGEventSource) -> [CGEvent] {
+    shortcut.keys(holding: held)
+      .compactMap { key($0, repeating: false, source: source) }
   }
 
   /// Typed text as key events that carry it, a key down and up for each piece: with no modifier, so a modifier the

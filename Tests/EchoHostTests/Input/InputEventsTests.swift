@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import EchoLink
 import EchoWire
@@ -7,6 +8,8 @@ import Testing
 
 struct InputEventsTests {
   private let point = CGPoint(x: 100, y: 200)
+  // Every modifier's flag, so macOS's own other flags are left out of what is compared.
+  private let all = InputEvents.flags([.shift, .control, .option, .command, .capsLock, .function])
 
   private func source() throws -> CGEventSource {
     try #require(CGEventSource(stateID: .privateState))
@@ -104,15 +107,32 @@ struct InputEventsTests {
     #expect(event.getIntegerValueField(.mouseEventButtonNumber) == 2)
   }
 
-  @Test("a system action's shortcut goes down then up at once, each with exactly its modifiers, tagged")
-  func shortcut() throws {
-    let lookUp = SystemShortcut(code: 2, modifiers: [.control, .command])
-    let events = InputEvents.shortcut(lookUp, source: try source())
-    #expect(events.map(\.type) == [.keyDown, .keyUp])
-    #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == 2 })
-    let all = InputEvents.flags([.shift, .control, .option, .command, .capsLock, .function])
-    #expect(events.allSatisfy { $0.flags.intersection(all) == [.maskControl, .maskCommand] })
+  @Test("fn goes down and up as its own key around F11, and F11 goes with fn alone, every event tagged")
+  func functionAroundF11() throws {
+    let showDesktop = SystemShortcut(code: UInt16(kVK_F11), modifiers: .function)
+    let events = InputEvents.shortcut(showDesktop, holding: [], source: try source())
+    #expect(events.map(\.type) == [.flagsChanged, .keyDown, .keyUp, .flagsChanged])
+    #expect(events.map { $0.getIntegerValueField(.keyboardEventKeycode) } == [63, 103, 103, 63])
+    #expect(events.map { $0.flags.intersection(all) } == [.maskSecondaryFn, .maskSecondaryFn, .maskSecondaryFn, []])
     #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
+  }
+
+  @Test("a system shortcut's events end with no modifier the viewer doesn't hold, and the key with its own alone")
+  func shortcutEndsAsHeld() throws {
+    let lookUp = SystemShortcut(code: UInt16(kVK_ANSI_D), modifiers: [.control, .command])
+    let events = InputEvents.shortcut(lookUp, holding: .shift, source: try source())
+    #expect(events.map { $0.getIntegerValueField(.keyboardEventKeycode) } == [59, 55, 2, 2, 55, 59])
+    let keys = events.filter { $0.type != .flagsChanged }
+    #expect(keys.allSatisfy { $0.flags.intersection(all) == [.maskControl, .maskCommand] })
+    #expect(events.last?.flags.intersection(all) == .maskShift)
+  }
+
+  @Test("a modifier the viewer holds stays down through a system shortcut that has it")
+  func heldModifierStays() throws {
+    let missionControl = SystemShortcut(code: UInt16(kVK_UpArrow), modifiers: .control)
+    let events = InputEvents.shortcut(missionControl, holding: .control, source: try source())
+    #expect(events.map(\.type) == [.keyDown, .keyUp])
+    #expect(events.allSatisfy { $0.flags.intersection(all) == .maskControl })
   }
 
   @Test("a key goes with exactly its modifiers, marked as a repeat when held, and every event is tagged")

@@ -29,7 +29,7 @@ final class InputPosterTests {
     let poster = InputPoster(
       clipboard: Clipboard(pasteboard) { .ask },
       opening: SystemOpening { _ in false },
-      hotKeys: {
+      hotKeys: ShortcutList {
         reads.record(())
         return lists.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },
@@ -45,7 +45,7 @@ final class InputPosterTests {
 
   @Test("an action that can't be carried out is refused every time, its shortcuts read afresh, Apps reading none")
   func refused() async throws {
-    let off = SymbolicHotKey(code: kVK_ANSI_N, modifiers: Int(kEventKeyModifierFnMask), enabled: false)
+    let off = SymbolicHotKey(code: UInt16(kVK_ANSI_N), modifiers: .function, enabled: false)
     let poster = try poster([nil, [off], [off]])
     async let working: Void = poster.work()
     poster.post(Self.ask(.notificationCenter))

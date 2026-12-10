@@ -20,7 +20,7 @@ actor InputPoster {
   private let clipboard: Clipboard
   private let dropping: @Sendable ([URL], CGPoint) async -> Bool
   private let opening: SystemOpening
-  private let hotKeys: @Sendable () async -> [SymbolicHotKey]?
+  private let hotKeys: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
@@ -35,13 +35,13 @@ actor InputPoster {
   /// - Parameters:
   ///   - clipboard: Where text the viewer copied goes, before the ⌘V that pastes it.
   ///   - opening: Opens the app a system action is.
-  ///   - hotKeys: Reads macOS's own shortcuts, to judge a system action's; nil when they can't be read.
+  ///   - hotKeys: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would; whether the place there took them.
   init?(
     clipboard: Clipboard,
     opening: SystemOpening,
-    hotKeys: @escaping @Sendable () async -> [SymbolicHotKey]?,
+    hotKeys: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
     dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool
   ) {
@@ -156,7 +156,8 @@ actor InputPoster {
   }
 
   // Apps is opened; a shortcut macOS's list can judge goes only when it is on there, read afresh, and the others go
-  // unchecked. The shortcut goes down and up as one, outside what the viewer holds.
+  // unchecked. The shortcut goes as a keyboard types it, its modifiers' own keys around it, outside what the viewer
+  // holds, which the session is left with.
   private func carryOut(_ action: SystemAction) async {
     switch SystemActions.route(action) {
     case .open(let app):
@@ -166,7 +167,7 @@ actor InputPoster {
       }
     case .post(let shortcut, let judged):
       if judged {
-        guard let listed = await hotKeys(), SystemHotKeys.allows(shortcut, in: listed) else {
+        guard let listed = await hotKeys.read(), SystemHotKeys.allows(shortcut, in: listed) else {
           refused(action)
           return
         }
@@ -174,7 +175,7 @@ actor InputPoster {
       if SystemActions.followsPointer(action) {
         pointerOntoShown()
       }
-      for event in InputEvents.shortcut(shortcut, source: source) {
+      for event in InputEvents.shortcut(shortcut, holding: state.modifiers, source: source) {
         event.post(tap: .cgSessionEventTap)
       }
     }
