@@ -33,12 +33,12 @@ nonisolated struct TouchInput {
 
   /// How fingers point.
   var mode = TouchMode.touch
-  /// Trackpad mode's pointer.
-  private(set) var cursor = TouchCursor()
+  /// Trackpad mode's pointer, which a finger moves and the picture's glide puts over another point.
+  var cursor = TouchCursor()
   /// Trackpad mode's drag after a tap.
-  private(set) var drag = Drag.none
-  // The Mac trackpad's system swipes, and what the last left open.
-  private var swipe = SystemSwipe()
+  private var drag = Drag.none
+  /// The Mac trackpad's system swipes, and what the last left open.
+  var swipe = SystemSwipe()
 
   /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the pointer in Trackpad mode.
   ///
@@ -110,45 +110,5 @@ nonisolated struct TouchInput {
   mutating func pointerPanEnded() -> Bool {
     defer { drag = .none }
     return drag == .dragging
-  }
-
-  /// One finger moved Trackpad mode's pointer by its travel, farther when it is fast.
-  ///
-  /// - Parameters:
-  ///   - travel: Its travel since the last, in points on the glass.
-  ///   - speed: Its speed, in points a second.
-  ///   - picture: The picture's size on the glass.
-  /// - Returns: Where the pointer is now, in the picture's own points.
-  mutating func pointerMoved(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
-    cursor.move(by: travel, speed: speed, in: picture)
-  }
-
-  /// The picture glided under Trackpad mode's pointer, which is over another point of it now.
-  ///
-  /// - Parameters:
-  ///   - point: The point under it, in the picture's own points.
-  ///   - picture: The picture's size.
-  mutating func pointerGlided(to point: CGPoint, in picture: CGSize) {
-    cursor.put(at: point, in: picture)
-  }
-
-  /// Fingers began a system swipe.
-  ///
-  /// - Parameter fingers: Which fingers make it.
-  mutating func swipeBegan(_ fingers: SystemSwipe.Fingers) {
-    swipe.began(fingers)
-  }
-
-  /// The swiping fingers moved: the action, once the swipe's direction is decided.
-  ///
-  /// - Parameter travel: Their middle's travel since they landed, in the window's points.
-  /// - Returns: The action; nil until decided, and after.
-  mutating func swipeMoved(by travel: CGPoint) -> SystemAction? {
-    swipe.moved(by: travel)
-  }
-
-  /// The swiping fingers lifted, or their pan was cancelled.
-  mutating func swipeEnded() {
-    swipe.ended()
   }
 }

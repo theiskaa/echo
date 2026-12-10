@@ -196,7 +196,7 @@ final class MobileController {
           version: version,
           here: kind.here
         ) : nil,
-      lines: stage?.lines ?? StageLines(),
+      lines: stage?.pane.lines ?? StageLines(),
       keys: keyRow,
       keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
       lift: stage?.pane.lift ?? 0,
@@ -307,7 +307,7 @@ final class MobileController {
     case .macPointing(let id, let place):
       preferences.pointing[id] = MobileSettingsPresenter.pointing(place)
     case .toggleControl:
-      stage?.toggleControl()
+      stage?.pane.input.toggleFromMenu()
     case .switchApps:
       stage?.switchApps()
     case .spotlight:
@@ -332,7 +332,7 @@ final class MobileController {
       }
       stage?.keys(event)
     case .pictureRoom(let room):
-      stage?.pictureRoom(room)
+      stage?.pane.room(room)
     case .openSystemSettings:
       openSettings()
     case .typed(let text):

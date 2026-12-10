@@ -90,7 +90,7 @@ struct StageInputTouchTests {
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.fingerLanded(at: .milliseconds(200))
     input.pointerPanBegan(by: .zero, speed: 50, in: picture, time: .milliseconds(250))
-    input.pointerPanMoved(by: CGPoint(x: 40, y: 20), speed: 50, in: picture)
+    input.pointerMoved(by: CGPoint(x: 40, y: 20), speed: 50, in: picture)
     let (x, y) = StagePointer.position(input.cursorPoint(in: picture), in: picture)
     input.touchMode = .touch
     input.pointerPanEnded(in: picture)

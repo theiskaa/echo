@@ -198,31 +198,19 @@ final class StageController {
     return left
   }
 
-  /// What the stage says over the visit's picture now: the control note while it shows, and the line about how the
-  /// scene last left while it plays.
-  var lines: StageLines {
-    pane.lines
-  }
-
-  /// Takes control or gives it back, as the menu bar's item does: once for each press of the shortcut, however often
-  /// the menu's key repeats while it is held.
-  func toggleControl() {
-    pane.input.toggleFromMenu()
-  }
-
   /// Switches the Mac's apps, as ⌘Tab does there.
   func switchApps() {
-    pane.input.sendCommand(KeyCode.tab)
+    pane.input.keys.sendCommand(KeyCode.tab)
   }
 
   /// Opens the Mac's Spotlight, as ⌘Space does there.
   func spotlight() {
-    pane.input.sendCommand(KeyCode.space)
+    pane.input.keys.sendCommand(KeyCode.space)
   }
 
   /// Quits the app in front on the Mac, as ⌘Q does there.
   func quitApp() {
-    pane.input.sendCommand(KeyCode.q)
+    pane.input.keys.sendCommand(KeyCode.q)
   }
 
   /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More opens or
@@ -242,9 +230,9 @@ final class StageController {
     case .press(.mode), .activate(.mode):
       switchPointing()
     case .press(.paste):
-      input.armPaste()
+      input.keys.armRowPaste()
     case .lift(.paste):
-      if input.takePaste() {
+      if input.keys.takeRowPaste() {
         pasteFromRow()
       }
     case .activate(.paste):
@@ -287,13 +275,6 @@ final class StageController {
     pane.showPasteTip()
   }
 
-  /// The window measured the picture's room and what stands at its foot.
-  ///
-  /// - Parameter room: The room, in points.
-  func pictureRoom(_ room: PictureRoom) {
-    pane.room(room)
-  }
-
   /// Whether the keys row shows: as it hides, every key it holds comes up.
   ///
   /// - Parameter shows: Whether it shows.
@@ -311,7 +292,7 @@ final class StageController {
     let wasActive = isActive
     isActive = phase == .active
     if wasActive, !isActive {
-      pane.input.resigned(at: uptime())
+      pane.input.keys.resigned(at: uptime())
     }
     pane.input.activeChanged(isActive)
     apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))
@@ -320,17 +301,10 @@ final class StageController {
     }
   }
 
-  /// Whether the person is resizing the window by hand: the stage tells the Mac nothing meanwhile.
-  ///
-  /// - Parameter resizing: Whether they are.
-  func resizing(_ resizing: Bool) {
-    pane.resizing(resizing)
-  }
-
   // Coming back active while controlling, with ⌥Tab and ⌥Space remapped, after ⌘Tab or ⌘Space went to this device:
   // the line that says how to send them to the Mac, counted, as it shows at most twice ever.
   private func tellSwitch() {
-    let line = pane.input.switchLine(shown: preferences.switchHints)
+    let line = pane.input.keys.switchLine(shown: preferences.switchHints)
     guard let line, preferences.remaps, visit.menu.controlling else {
       return
     }

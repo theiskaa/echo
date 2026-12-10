@@ -125,7 +125,7 @@ struct StageInputRowTests {
       tap(input, .option, at: .seconds(1))
       tap(input, .shift, at: .seconds(2))
       let before = sent.all.count
-      input.sendCommand(code)
+      input.keys.sendCommand(code)
       #expect(
         try Array(sent.all.dropFirst(before)) == [
           key(KeyCode.leftCommand, true, .command), key(code, true, .command), key(code, false, .command),

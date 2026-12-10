@@ -112,7 +112,7 @@ struct MobileRoot: View {
         }
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))
         #if os(iOS)
-          .onInteractiveResizeChange { controller.stage?.resizing($0) }
+          .onInteractiveResizeChange { controller.stage?.pane.resizing($0) }
         #endif
       } else {
         Color.clear

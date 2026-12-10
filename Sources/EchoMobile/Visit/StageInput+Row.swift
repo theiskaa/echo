@@ -34,19 +34,6 @@ extension StageInput {
     }
   }
 
-  /// A finger landed on the row's Paste: its first lift pastes.
-  func armPaste() {
-    keys.armRowPaste()
-  }
-
-  /// The finger on the row's Paste lifted: whether it pastes, as only the first lift after it landed does, so the
-  /// lift a tap sends twice pastes once.
-  ///
-  /// - Returns: Whether it pastes.
-  func takePaste() -> Bool {
-    keys.takeRowPaste()
-  }
-
   /// More's tray closes, as the person touched the picture or the Keyboard key.
   func closeTray() {
     keys.row { row, _ in

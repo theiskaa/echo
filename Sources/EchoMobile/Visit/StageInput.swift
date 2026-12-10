@@ -88,11 +88,6 @@ final class StageInput {
     }
   }
 
-  /// The modifiers of the modifier keys held, as their own presses showed them.
-  var heldModifiers: Modifiers {
-    keys.heldModifiers
-  }
-
   /// Follows the input for `owner`, in place of what was following it for that object before.
   ///
   /// - Parameters:
@@ -136,28 +131,6 @@ final class StageInput {
     if keys.menuToggles() {
       events.toggle()
     }
-  }
-
-  /// Sends the Mac a key with ⌘ that iPadOS keeps, as Switch Apps sends ⌘Tab.
-  ///
-  /// - Parameter code: The key.
-  func sendCommand(_ code: UInt16) {
-    keys.sendCommand(code)
-  }
-
-  /// The scene resigned active, as ⌘Tab, ⌘Space or ⌘H take the person to the iPad's own.
-  ///
-  /// - Parameter time: When, on the presses' clock.
-  func resigned(at time: Duration) {
-    keys.resigned(at: time)
-  }
-
-  /// The scene is active again: the line to show about how it left, if any. Asked once a leaving.
-  ///
-  /// - Parameter shown: How many times the line has shown before.
-  /// - Returns: The line, or nil for none.
-  func switchLine(shown: Int) -> SwitchHint? {
-    keys.switchLine(shown: shown)
   }
 
   /// Whether the coast after a lift goes on.
@@ -561,18 +534,6 @@ final class StageInput {
     return pointerMoved(by: travel, speed: speed, in: picture)
   }
 
-  /// One finger moved Trackpad mode's pointer, by its travel, farther when it is fast; a button held goes with it.
-  ///
-  /// - Parameters:
-  ///   - travel: Its travel since the last, in points on the glass.
-  ///   - speed: Its speed, in points a second.
-  ///   - picture: The picture's size on the glass.
-  /// - Returns: Where the pointer is now, in the picture's own points.
-  @discardableResult
-  func pointerPanMoved(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
-    pointerMoved(by: travel, speed: speed, in: picture)
-  }
-
   /// The finger moving Trackpad mode's pointer lifted, or its pan ended: a drag lets its button up where the pointer
   /// is, however fingers point by then.
   ///
@@ -590,7 +551,7 @@ final class StageInput {
   ///   - point: The point of the picture under it now, in the picture's own points.
   ///   - picture: The picture's size.
   func pointerGlided(to point: CGPoint, in picture: CGSize) {
-    touch.pointerGlided(to: point, in: picture)
+    touch.cursor.put(at: point, in: picture)
     send(pointer.move(to: point, in: picture))
   }
 
@@ -684,21 +645,21 @@ final class StageInput {
   /// - Parameter fingers: Which fingers make it.
   func swipeBegan(_ fingers: SystemSwipe.Fingers) {
     note(.touch)
-    touch.swipeBegan(fingers)
+    touch.swipe.began(fingers)
   }
 
   /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once.
   ///
   /// - Parameter travel: Their middle's travel since they landed, in the window's points.
   func swipeMoved(by travel: CGPoint) {
-    if let action = touch.swipeMoved(by: travel) {
+    if let action = touch.swipe.moved(by: travel) {
       systemAction(action)
     }
   }
 
   /// The swiping fingers lifted, or their pan was cancelled.
   func swipeEnded() {
-    touch.swipeEnded()
+    touch.swipe.ended()
   }
 
   /// A system action, from a gesture or More's key for it: it goes for the Mac to carry out its own way, after Switch
@@ -713,10 +674,17 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
-  // Trackpad mode's pointer moved by a finger's travel, and the Mac's with it.
-  private func pointerMoved(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
+  /// One finger moved Trackpad mode's pointer, by its travel, farther when it is fast; a button held goes with it.
+  ///
+  /// - Parameters:
+  ///   - travel: Its travel since the last, in points on the glass.
+  ///   - speed: Its speed, in points a second.
+  ///   - picture: The picture's size on the glass.
+  /// - Returns: Where the pointer is now, in the picture's own points.
+  @discardableResult
+  func pointerMoved(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
     note(.touch)
-    let point = touch.pointerMoved(by: travel, speed: speed, in: picture)
+    let point = touch.cursor.move(by: travel, speed: speed, in: picture)
     send(pointer.move(to: point, in: picture))
     return point
   }

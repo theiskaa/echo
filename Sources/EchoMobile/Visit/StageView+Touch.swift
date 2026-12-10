@@ -226,7 +226,7 @@
           let time = Duration.seconds(CACurrentMediaTime())
           showCursor(at: input.pointerPanBegan(by: travel, speed: speed, in: size, time: time))
         case .pointerMoved(let travel):
-          showCursor(at: input.pointerPanMoved(by: travel, speed: speed, in: size))
+          showCursor(at: input.pointerMoved(by: travel, speed: speed, in: size))
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
