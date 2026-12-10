@@ -8,10 +8,12 @@ import SwiftUI
 /// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person chose,
 /// whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and Settings,
-/// with the pages open in it. The choice is kept in the preferences, so it opens on the last one, and shows nothing
-/// chosen until the paired Macs are read; once they are, a scene made again soon after iOS ended Echo opens the Mac it
-/// left, as ``SceneRule`` says. The list of Macs or Settings over a visit's picture covers it, so nothing goes to the
-/// Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help › Gestures.
+/// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page in Settings does;
+/// a Forget that fails from there opens Settings on Macs, which says why. The choice is kept in the preferences, so it
+/// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
+/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
+/// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help ›
+/// Gestures.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -156,6 +158,7 @@ final class MobileController {
       paired: paired,
       facts: facts,
       looks: looks,
+      editing: settings.editing,
       chosen: chosen,
       looking: search.isLooking,
       foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
@@ -241,6 +244,8 @@ final class MobileController {
       if wasShown, visit?.shown == nil {
         lookForMacs(asked: false)
       }
+    case .main(.edit(.mac(let id), .onRow)):
+      editRow(id)
     case .main:
       break
     case .goBack:
@@ -341,6 +346,16 @@ final class MobileController {
     }
     let draft = MacEdit(.other(id: id), place: .onPage, own: mac.name, look: preferences.macLooks.look(id))
     keepLook(settings.edit(draft))
+  }
+
+  // Starts changing a paired Mac's name and icon from its row in the sidebar.
+  private func editRow(_ id: String) {
+    guard let mac = search.directory.listed.first(where: { $0.id == id }), mac.pairedKey != nil else {
+      keepLook(settings.answer(.save))
+      return
+    }
+    let look = preferences.macLooks.look(of: mac)
+    keepLook(settings.edit(MacEdit(.other(id: mac.choiceID), place: .onRow, own: mac.name, look: look)))
   }
 
   // Keeps a draft that was saved, in the looks chosen for the Macs.

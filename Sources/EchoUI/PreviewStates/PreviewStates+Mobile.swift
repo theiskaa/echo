@@ -84,6 +84,15 @@
       isLooking: false,
       lookingTitle: "Looking for your Macs…",
       add: "Add a Mac…",
+      menu: MacRowMenuState(
+        rename: "Rename…",
+        forget: "Forget",
+        macs: [
+          "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
+          "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+        ]
+      ),
+      editor: nil,
       settingsTitle: "Settings",
       stage: .mac(mobilePage, naming: nil, away: nil),
       bar: nil,
@@ -436,6 +445,40 @@
       return state
     }
 
+    /// The window with isswork drawn as Desk, a Mac mini, as every place shows it while its editor has that draft.
+    static var mobileRenaming: MobileMainState {
+      var state = mobileHome
+      state.macs[0].name = "Desk"
+      state.macs[0].symbol = MacIcon.macMini.symbol
+      if case .mac(var page, let naming, let away) = state.stage {
+        page.name = "Desk"
+        page.symbol = MacIcon.macMini.symbol
+        state.stage = .mac(page, naming: naming, away: away)
+      }
+      return state
+    }
+
+    /// isswork's row with the editor of its name and icon open beside it, from the row's menu.
+    static var mobileRowEditing: MobileMainState {
+      var state = mobileRenaming
+      state.editor = editor(
+        .mac("isswork"),
+        place: .onRow,
+        name: "Desk",
+        own: "isswork",
+        icon: .macMini,
+        note: "Only this iPad uses this name."
+      )
+      return state
+    }
+
+    /// isswork's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
+    static var mobileSettingsMacEditing: MobileMainState {
+      var state = mobileRenaming
+      state.settings = mobileSettingsEditing
+      return state
+    }
+
     /// The sidebar's Macs with Work MacBook among them, as `row` says it stands.
     static func withWork(_ row: PanelMac) -> [PanelMac] {
       [sidebarMacs[0], sidebarMacs[1], row, sidebarMacs[2]]
@@ -445,6 +488,7 @@
     static let mobileMains = [
       PreviewSample(name: "list", state: mobileList),
       PreviewSample(name: "mac", state: mobileHome),
+      PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
       PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
       PreviewSample(name: "mac-looking", state: mobileLooking),
       PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
@@ -516,7 +560,7 @@
         name: "settings-mac",
         state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
       ),
-      PreviewSample(name: "settings-mac-editing", state: mobileWithSettings(mobileSettingsEditing)),
+      PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
       PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
       PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
       PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),

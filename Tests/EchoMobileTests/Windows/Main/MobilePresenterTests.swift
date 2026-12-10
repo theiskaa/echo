@@ -41,6 +41,8 @@ struct MobilePresenterTests {
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
     shape: CGSize? = nil,
+    looks: MacLooks = MacLooks(),
+    editing: MacEdit? = nil,
     columns: MobileColumnsChoice = MobileColumnsChoice(),
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
@@ -52,7 +54,8 @@ struct MobilePresenterTests {
       macs: macs,
       paired: paired,
       facts: PageFacts(here: .iPad),
-      looks: MacLooks(),
+      looks: looks,
+      editing: editing,
       chosen: chosen,
       looking: looking,
       foundNearby: foundNearby,
@@ -130,6 +133,37 @@ struct MobilePresenterTests {
   private func visiting(_ phase: ViewerPhase) -> (bar: HeaderState?, stage: MobileStageState) {
     let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(phase))
     return (shown.bar, shown.stage)
+  }
+
+  @Test("a paired Mac's row has a menu with Rename… and Forget, which asks as Settings does; a found Mac's has none")
+  func rowMenu() throws {
+    var paired = studio
+    paired.pairedKey = studioKey
+    var found = studio
+    (found.id, found.name, found.address) = ("Desk.local", "Desk", "Desk.local")
+    let known = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let menu = state([paired, found], paired: [known]).menu
+    #expect(menu.rename == "Rename…")
+    #expect(menu.forget == "Forget")
+    #expect(Array(menu.macs.keys) == ["Studio.local"])
+    let asked = try #require(menu.macs["Studio.local"])
+    #expect(asked == MobileSettingsPresenter.remembered(known, looks: MacLooks()))
+    #expect(asked.forgetQuestion == "Forget Studio?")
+    #expect(asked.forgetEvent == .forgetOpened(ListedMac.choiceID(key: studioKey)))
+  }
+
+  @Test("a Mac changed from its row has the editor at that row, and every place shows the draft")
+  func rowEditor() throws {
+    var paired = studio
+    paired.pairedKey = studioKey
+    var edit = MacEdit(.other(id: paired.choiceID), place: .onRow, own: "Studio", look: MacLook())
+    edit.change(.name("Garage"))
+    let drawn = state([paired], looks: edit.shown(over: MacLooks()), editing: edit)
+    let editor = try #require(drawn.editor)
+    #expect(editor.shows(.mac("Studio.local"), at: .onRow))
+    #expect(editor.note == "Only this iPad uses this name.")
+    #expect(drawn.macs.map(\.name) == ["Garage"])
+    #expect(state([paired]).editor == nil)
   }
 
   @Test("the add page shows when no Mac is known")

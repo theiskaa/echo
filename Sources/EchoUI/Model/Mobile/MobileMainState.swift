@@ -1,6 +1,7 @@
-/// Everything the window draws on iOS: the Macs in its sidebar, the page beside them under a visit's bar, the shape of
-/// a visit's picture and what is over it, the keys row at its foot, which of the two is in front while the window is
-/// one column wide, whether the list shows while it has room for both, and Settings over them.
+/// Everything the window draws on iOS: the Macs in its sidebar, each paired one's menu and the editor it opens, the
+/// page beside them under a visit's bar, the shape of a visit's picture and what is over it, the keys row at its foot,
+/// which of the two is in front while the window is one column wide, whether the list shows while it has room for
+/// both, and Settings over them.
 public struct MobileMainState: Equatable, Sendable {
   /// "Your Macs".
   public var macsHeading: String
@@ -14,6 +15,10 @@ public struct MobileMainState: Equatable, Sendable {
   public var lookingTitle: String
   /// "Add a Mac…", under the Macs; nil until they are known, so the list doesn't open with it alone.
   public var add: String?
+  /// The menu of each paired Mac's row.
+  public var menu: MacRowMenuState
+  /// The editor of a Mac's name and icon, while one is changed from its row.
+  public var editor: MacEditorState?
   /// "Settings", the sidebar's gear.
   public var settingsTitle: String
   /// What shows beside the Macs.
@@ -49,6 +54,8 @@ public struct MobileMainState: Equatable, Sendable {
     isLooking: Bool,
     lookingTitle: String,
     add: String?,
+    menu: MacRowMenuState,
+    editor: MacEditorState?,
     settingsTitle: String,
     stage: MobileStageState,
     bar: HeaderState?,
@@ -67,6 +74,8 @@ public struct MobileMainState: Equatable, Sendable {
     self.isLooking = isLooking
     self.lookingTitle = lookingTitle
     self.add = add
+    self.menu = menu
+    self.editor = editor
     self.settingsTitle = settingsTitle
     self.stage = stage
     self.bar = bar

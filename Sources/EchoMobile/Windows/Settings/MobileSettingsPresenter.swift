@@ -45,21 +45,7 @@ enum MobileSettingsPresenter {
     here: Here,
     locale: Locale = .current
   ) -> MobileSettingsState {
-    let macs = paired.map { mac in
-      let look = looks.look(of: mac)
-      let shown = look.shownName(own: mac.name)
-      let id = ListedMac.choiceID(key: mac.key)
-      return RememberedMac(
-        id: id,
-        name: shown,
-        detail: mac.address ?? "",
-        symbol: look.shownIcon(own: mac.name)
-          .symbol,
-        forgetQuestion: MobileSettingsWords.forgetQuestion(shown.inSentence),
-        forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence),
-        forgetEvent: .forgetOpened(id)
-      )
-    }
+    let macs = paired.map { remembered($0, looks: looks) }
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
       standard: .mobileStandard,
@@ -114,6 +100,29 @@ enum MobileSettingsPresenter {
         note: MobileSettingsWords.aboutNote,
         checksForUpdates: nil
       )
+    )
+  }
+
+  /// A paired Mac as Settings lists it and as Forget asks about it, in Settings and from its row in the sidebar: by
+  /// the name and icon shown, with its address.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac.
+  ///   - looks: The names and icons shown.
+  /// - Returns: The Mac, with Forget's question and what Forget sends.
+  static func remembered(_ mac: PairedMac, looks: MacLooks) -> RememberedMac {
+    let look = looks.look(of: mac)
+    let shown = look.shownName(own: mac.name)
+    let id = ListedMac.choiceID(key: mac.key)
+    return RememberedMac(
+      id: id,
+      name: shown,
+      detail: mac.address ?? "",
+      symbol: look.shownIcon(own: mac.name)
+        .symbol,
+      forgetQuestion: MobileSettingsWords.forgetQuestion(shown.inSentence),
+      forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence),
+      forgetEvent: .forgetOpened(id)
     )
   }
 

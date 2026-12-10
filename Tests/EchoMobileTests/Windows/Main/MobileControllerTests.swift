@@ -626,6 +626,39 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.editor == nil)
   }
 
+  @Test("Rename… in a paired Mac's row's menu opens the editor beside the row, and Save keeps the name")
+  func renameFromRow() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.main(.edit(.mac("Studio.local"), .onRow)))
+    #expect(controller.state.editor?.shows(.mac("Studio.local"), at: .onRow) == true)
+    #expect(controller.state.settings == nil)
+    controller.send(.settings(.editor(.name("Desk"))))
+    #expect(controller.state.macs.map(\.name) == ["Work", "Desk"])
+    controller.send(.settings(.editor(.save)))
+    #expect(controller.state.editor == nil)
+    let kept = MobilePreferences(defaults)
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: key("Studio"))) == MacLook(name: "Desk"))
+  }
+
+  @Test("Forget in a row's menu forgets the Mac, and one that fails opens Settings on Macs, which says why")
+  func forgetFromRow() async throws {
+    let (keeping, refuse) = Self.refusingKeeping()
+    let controller = try await twoPaired(keeping: keeping)
+    let menu = controller.state.menu
+    let work = try #require(menu.macs["Work.local"]?.forgetEvent)
+    controller.send(.settings(work))
+    await eventually { controller.state.macs.map(\.name) == ["Studio"] }
+    #expect(controller.state.settings == nil)
+    refuse()
+    let studio = try #require(menu.macs["Studio.local"]?.forgetEvent)
+    controller.send(.settings(studio))
+    await eventually { controller.state.settings != nil }
+    #expect(controller.state.settings?.path == [.section(.macs)])
+    #expect(controller.state.settings?.macs.list.footnote == LinkError.pairedMacsUnsaved.description)
+    #expect(controller.state.macs.map(\.name) == ["Studio"])
+  }
+
   @Test("closing Settings keeps the name being changed in a Mac's editor, as it shows")
   func closingKeepsDraft() async throws {
     let defaults = suite.defaults

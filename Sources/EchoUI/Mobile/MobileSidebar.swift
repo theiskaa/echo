@@ -1,9 +1,13 @@
 import SwiftUI
 
 /// The iPad's sidebar: its Macs, each as the Mac's sidebar draws it, "Add a Mac…", and the gear that opens Settings.
+/// A paired Mac's row, held, opens a menu, as a right-click does on the Mac: Rename… opens the Mac's own editor of its
+/// name and icon beside the row, and Forget asks first, as in Settings.
 struct MobileSidebar: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
+  // The Mac whose Forget was tapped in its row's menu, while its question is up.
+  @State private var forgetting: RememberedMac?
 
   var body: some View {
     ScrollView {
@@ -23,6 +27,15 @@ struct MobileSidebar: View {
               isDimmed: mac.isDimmed
             )
           }
+          .contextMenu {
+            if let paired = state.menu.macs[mac.id] {
+              Button(state.menu.rename) { send(.main(.edit(.mac(mac.id), .onRow))) }
+              Button(state.menu.forget, role: .destructive) { forgetting = paired }
+            }
+          }
+          .macEditor(state.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
+            send(.settings(.editor($0)))
+          }
         }
         if let add = state.add {
           AddMacRow(title: add, isSelected: state.selected == .add) {
@@ -32,6 +45,7 @@ struct MobileSidebar: View {
       }
       .padding(.horizontal, MainLayout.sidebarInset)
     }
+    .forgetQuestion($forgetting, forget: state.menu.forget) { send(.settings($0)) }
     .navigationTitle(state.macsHeading)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {

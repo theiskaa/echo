@@ -10,6 +10,10 @@ enum MobileWords {
     comment: "iPad: in the sidebar and on the page for adding a Mac, while a look finds none yet"
   )
   static let addMac = String(localized: "Add a Mac…", comment: "iPad: the sidebar's last row")
+  static let rename = String(
+    localized: "Rename…",
+    comment: "iPad: in the menu of a paired Mac's row in the sidebar; opens the editor of its name and icon"
+  )
   static let addMacTitle = String(localized: "Add a Mac", comment: "iPad: the page for adding a Mac")
   static let getEcho = String(
     localized: "Echo needs to be open on your Mac too. Get it at echotail.net.",
