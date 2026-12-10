@@ -27,14 +27,23 @@ nonisolated enum ScrollMapping {
   ///   - phase: Where the gesture is.
   /// - Returns: The scroll; none while the picture has no size.
   static func touch(_ translation: CGPoint, picture: CGSize, display: CGSize, phase: ScrollPhase) -> Scroll? {
+    onMac(translation, picture: picture, display: display)
+      .map { scroll($0, lines: false, phase: phase, momentum: .none) }
+  }
+
+  /// A travel or a speed over the picture as the Mac's points: scaled by how many of the Mac's points each point of the
+  /// picture shows.
+  ///
+  /// - Parameters:
+  ///   - point: The travel or speed, in the stage's points.
+  ///   - picture: The picture's size on the stage, in points.
+  ///   - display: The shown display's size in the Mac's points.
+  /// - Returns: It in the Mac's points; none while the picture has no size.
+  static func onMac(_ point: CGPoint, picture: CGSize, display: CGSize) -> CGPoint? {
     guard picture.width > 0, picture.height > 0 else {
       return nil
     }
-    let scaled = CGPoint(
-      x: translation.x * display.width / picture.width,
-      y: translation.y * display.height / picture.height
-    )
-    return scroll(scaled, lines: false, phase: phase, momentum: .none)
+    return CGPoint(x: point.x * display.width / picture.width, y: point.y * display.height / picture.height)
   }
 
   /// A mouse wheel's step, which has no gesture: in lines, as a Mac's wheel scrolls, once the points UIKit gives a

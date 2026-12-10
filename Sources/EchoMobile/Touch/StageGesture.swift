@@ -1,0 +1,48 @@
+import CoreGraphics
+
+/// Each of the stage's gestures by what it does, as ``GestureOrder`` orders them and the stage sets them up.
+nonisolated enum StageGesture: CaseIterable {
+  /// One finger's tap: a click where it lands, or at the pointer in Trackpad mode; while watching, the hint.
+  case tap
+  /// One finger's touch and hold: the button goes down, a drag follows the finger, and the lift lets it up.
+  case hold
+  /// One finger's swipe in from an edge of the picture, in Touch mode.
+  case edgeSwipe
+  /// One finger moving Trackpad mode's pointer.
+  case pointerMove
+  /// The 100% scroll view's own pan, one finger panning the picture here.
+  case pictureScroll
+  /// Two fingers' tap: the secondary click.
+  case twoFingerTap
+  /// Two fingers' touch and hold: a secondary drag.
+  case twoFingerHold
+  /// Two fingers scrolling the Mac.
+  case twoFingerScroll
+  /// A pinch of fingers or of a trackpad, switching the picture between Fit and 100%.
+  case pinch
+  /// Three fingers' tap: Look Up.
+  case threeFingerTap
+  /// Three fingers' swipe: the desktops, Mission Control and the app's windows.
+  case threeFingerSwipe
+  /// What a trackpad or mouse does, its hover, presses, clicks and scrolls: never a finger's touch.
+  case pointerDevice
+
+  /// How long a finger stays before a hold presses: a tap lifts well before. A starting value, to be set by feel on the
+  /// device.
+  static let holdTime = Duration.milliseconds(400)
+  /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. A starting value,
+  /// to be set by feel on the device.
+  static let holdSlack: CGFloat = 10
+  /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
+  static let systemFingers = 3
+
+  /// How many fingers it takes; none for a trackpad's or mouse's.
+  var fingers: Int? {
+    switch self {
+    case .tap, .hold, .edgeSwipe, .pointerMove, .pictureScroll: 1
+    case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .pinch: 2
+    case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
+    case .pointerDevice: nil
+    }
+  }
+}

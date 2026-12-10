@@ -1,15 +1,18 @@
 import CoreGraphics
 import EchoWire
 
-/// A trackpad's or mouse's pointer on the picture as the wire's messages: where it is as a fraction of the picture,
-/// from its top left as UIKit's coordinates are, with the buttons held; each press counted as a Mac counts clicks
-/// (``ClickCount``); scrolls in their gesture's phases, and the coast after a lift (``MomentumRule``), which a new
-/// scroll ends first. A move outside the picture isn't the Mac's, but a drag may leave it, and a press outside it
-/// never goes. Pure, so the stage's pointer is tested without UIKit.
+/// The Mac's one pointer as the stage moves it, from a trackpad, a mouse or fingers, as the wire's messages: where it
+/// is as a fraction of the picture, from its top left as UIKit's coordinates are, its far edges the display's, with
+/// the buttons held; each press counted as a Mac counts clicks (``ClickCount``), with the reach of the input that made
+/// it; scrolls in their gesture's phases, and the coast after a lift (``MomentumRule``), which a new scroll ends first.
+/// A move outside the picture isn't the Mac's, but a drag may leave it, and a press outside it never goes. Pure, so
+/// the stage's pointer is tested without UIKit.
 nonisolated struct StagePointer {
   private var buttons = PointerButtons()
   private var clicks = ClickCount()
   private var momentum = MomentumRule()
+  // Where the row of taps being counted began: a counted tap clicks there.
+  private var rowStart = CGPoint.zero
 
   /// Whether the coast after a lift goes on: the stage's refreshes step it.
   var isCoasting: Bool {
@@ -52,12 +55,19 @@ nonisolated struct StagePointer {
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
   ///   - time: When it went down.
+  ///   - reach: How far from the last press one may be and still count with it: a pointer's, or a finger's for a hold.
   /// - Returns: The messages, in order; none for a press outside the picture.
-  mutating func press(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> [InputMessage] {
+  mutating func press(
+    _ button: UInt8,
+    at point: CGPoint,
+    in picture: CGSize,
+    time: Duration,
+    reach: CGFloat = ClickCount.pointerReach
+  ) -> [InputMessage] {
     guard Self.contains(point, picture) else {
       return []
     }
-    let count = clicks.press(button, at: point, time: time, reach: ClickCount.pointerReach)
+    let count = clicks.press(button, at: point, time: time, reach: reach)
     let (x, y) = Self.position(point, in: picture)
     let move = Pointer(x: x, y: y, buttons: buttons)
       .map(InputMessage.pointer)
@@ -81,6 +91,48 @@ nonisolated struct StagePointer {
       .map(InputMessage.click)
   }
 
+  /// A tap of fingers on the glass, or of one in Trackpad mode at its pointer: the pointer moves to where it clicks,
+  /// then the button goes down and up, counted with the input's reach. A counted tap clicks where the first tap of its
+  /// row did, not where it landed, so a finger's double tap selects the word it began on; nothing waits to see whether
+  /// another tap follows.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - point: Where it landed, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - time: When it landed.
+  ///   - reach: How far from the last tap one may land and still count with it.
+  /// - Returns: The messages, in order; none for a tap outside the picture.
+  mutating func tap(
+    _ button: UInt8,
+    at point: CGPoint,
+    in picture: CGSize,
+    time: Duration,
+    reach: CGFloat
+  ) -> [InputMessage] {
+    guard Self.contains(point, picture) else {
+      return []
+    }
+    let count = clicks.press(button, at: point, time: time, reach: reach)
+    if count == 1 {
+      rowStart = point
+    }
+    let (x, y) = Self.position(rowStart, in: picture)
+    let move = Pointer(x: x, y: y, buttons: buttons)
+      .map(InputMessage.pointer)
+    let down = Click(button: button, down: true, count: count, x: x, y: y)
+      .map(InputMessage.click)
+    let up = Click(button: button, down: false, count: count, x: x, y: y)
+      .map(InputMessage.click)
+    return [move, down, up].compactMap(\.self)
+  }
+
+  /// The next press counts one, however soon and near: Trackpad mode's drag armed by a tap goes down as a single click,
+  /// not as the tap's second, which a Mac would drag as a double click.
+  mutating func startOver() {
+    clicks.reset()
+  }
+
   /// A trackpad's two fingers scrolled: a coast under way ends first, as fingers touching a Mac's trackpad end it.
   ///
   /// - Parameters:
@@ -89,6 +141,28 @@ nonisolated struct StagePointer {
   /// - Returns: The scrolls, in order.
   mutating func scroll(_ translation: CGPoint, phase: ScrollPhase) -> [InputMessage] {
     momentum.scroll(ScrollMapping.trackpad(translation, phase: phase))
+      .map(InputMessage.scroll)
+  }
+
+  /// Two fingers on the glass scrolled: as far on the Mac as they moved over the picture, so what is under them stays
+  /// under them, at Fit and at 100% alike; a coast under way ends first.
+  ///
+  /// - Parameters:
+  ///   - translation: The movement since the last, in the stage's points.
+  ///   - picture: The picture's size on the stage, in points.
+  ///   - display: The shown display's size in the Mac's points.
+  ///   - phase: Where the gesture is.
+  /// - Returns: The scrolls, in order; none while the picture has no size.
+  mutating func touchScroll(
+    _ translation: CGPoint,
+    picture: CGSize,
+    display: CGSize,
+    phase: ScrollPhase
+  ) -> [InputMessage] {
+    guard let scroll = ScrollMapping.touch(translation, picture: picture, display: display, phase: phase) else {
+      return []
+    }
+    return momentum.scroll(scroll)
       .map(InputMessage.scroll)
   }
 
@@ -113,6 +187,19 @@ nonisolated struct StagePointer {
     momentum.lift(velocity, at: now)
   }
 
+  /// Two fingers lifted from the glass at `velocity`: whether the coast begins, at the speed they had over the picture
+  /// as the Mac's points, which the stage's refreshes then step.
+  ///
+  /// - Parameters:
+  ///   - velocity: Their speed, in the stage's points a second.
+  ///   - picture: The picture's size on the stage, in points.
+  ///   - display: The shown display's size in the Mac's points.
+  ///   - now: When, on the refreshes' clock.
+  /// - Returns: Whether it coasts.
+  mutating func touchLift(_ velocity: CGPoint, picture: CGSize, display: CGSize, at now: Duration) -> Bool {
+    momentum.lift(ScrollMapping.onMac(velocity, picture: picture, display: display) ?? .zero, at: now)
+  }
+
   /// A refresh while coasting: the coast's step due, if one is.
   ///
   /// - Parameter now: When, on the refreshes' clock.
@@ -129,9 +216,10 @@ nonisolated struct StagePointer {
     momentum.stop()
   }
 
+  // The far edges count: a pointer pushed to them is at the display's own edge, where the Mac shows its hidden Dock.
   private static func contains(_ point: CGPoint, _ picture: CGSize) -> Bool {
-    CGRect(origin: .zero, size: picture)
-      .contains(point)
+    picture.width > 0 && picture.height > 0 && point.x >= 0 && point.y >= 0 && point.x <= picture.width
+      && point.y <= picture.height
   }
 
   // The buttons a wire button holds down: the middle and any other as the middle.

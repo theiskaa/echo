@@ -1,0 +1,58 @@
+import EchoUI
+
+/// The order of the stage's gestures: for any two, whether they recognize together, one waits for the other to fail,
+/// or only the first to recognize acts, which is the rest. Gestures of different finger counts are one only, as a
+/// finger that lands before the first recognized makes another count. A trackpad's or mouse's never share a touch
+/// with a finger's, so they run beside every one. And which are on, by control and the mode. Pure.
+nonisolated enum GestureOrder {
+  // Each gesture that waits for another to fail, and the one it waits for: a tap for the hold, so a lift before it
+  // fails the hold at once and the tap isn't delayed; three fingers' tap for their swipe, so a swipe that stalls
+  // doesn't look a word up; the scroll view's pan for the edge swipe, which fails at once outside the bands.
+  private static let waiting: [StageGesture: StageGesture] = [
+    .tap: .hold,
+    .twoFingerTap: .twoFingerHold,
+    .threeFingerTap: .threeFingerSwipe,
+    .pictureScroll: .edgeSwipe,
+  ]
+
+  /// Whether two gestures recognize together: a trackpad's or mouse's beside any, and the two-finger scroll beside the
+  /// pinch, as ``TwoFingerRule`` decides which of them acts.
+  ///
+  /// - Parameters:
+  ///   - gesture: One gesture.
+  ///   - other: The other.
+  /// - Returns: Whether they do.
+  static func together(_ gesture: StageGesture, _ other: StageGesture) -> Bool {
+    gesture == .pointerDevice || other == .pointerDevice || Set([gesture, other]) == [.twoFingerScroll, .pinch]
+  }
+
+  /// Whether a gesture waits for another to fail before it recognizes.
+  ///
+  /// - Parameters:
+  ///   - gesture: The gesture that may wait.
+  ///   - other: The one it may wait for.
+  /// - Returns: Whether it waits.
+  static func waits(_ gesture: StageGesture, for other: StageGesture) -> Bool {
+    waiting[gesture] == other
+  }
+
+  /// Whether a gesture is on. While watching only what acts here: the tap that shows the hint, the pinch, and the pan
+  /// of the picture at 100%. While controlling, every finger gesture, but one finger's swipe in from an edge is Touch
+  /// mode's and its moving the pointer Trackpad mode's, so the two are never on together, and the picture's own pan is
+  /// Touch mode's.
+  ///
+  /// - Parameters:
+  ///   - gesture: The gesture.
+  ///   - controlling: Whether the person controls the Mac.
+  ///   - mode: How a finger points.
+  /// - Returns: Whether it is on.
+  static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
+    switch gesture {
+    case .tap, .pinch, .pointerDevice: true
+    case .pictureScroll: !controlling || mode == .touch
+    case .edgeSwipe: controlling && mode == .touch
+    case .pointerMove: controlling && mode == .trackpad
+    case .hold, .twoFingerTap, .twoFingerHold, .twoFingerScroll, .threeFingerTap, .threeFingerSwipe: controlling
+    }
+  }
+}

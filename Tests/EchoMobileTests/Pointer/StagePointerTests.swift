@@ -68,6 +68,58 @@ struct StagePointerTests {
     .click(try #require(Click(button: Click.primary, down: down, count: count, x: x, y: y)))
   }
 
+  @Test("a finger's tap moves the pointer and clicks down and up at once, and a counted tap clicks where its row began")
+  func fingerTaps() throws {
+    var pointer = StagePointer()
+    let reach = ClickCount.fingerReach
+    let first = pointer.tap(Click.primary, at: middle, in: picture, time: .zero, reach: reach)
+    #expect(
+      first == [
+        try move(half, half, []), try click(down: true, count: 1, half, half),
+        try click(down: false, count: 1, half, half),
+      ]
+    )
+    let nearby = CGPoint(x: 512, y: 241)
+    let second = pointer.tap(Click.primary, at: nearby, in: picture, time: .milliseconds(300), reach: reach)
+    #expect(
+      second == [
+        try move(half, half, []), try click(down: true, count: 2, half, half),
+        try click(down: false, count: 2, half, half),
+      ]
+    )
+    let far = pointer.tap(Click.primary, at: .zero, in: picture, time: .milliseconds(600), reach: reach)
+    #expect(far.last == (try click(down: false, count: 1, 0, 0)))
+  }
+
+  @Test("a press after starting over counts one however soon after a tap, so a drag a tap armed is no double click")
+  func startOver() throws {
+    var pointer = StagePointer()
+    _ = pointer.tap(Click.primary, at: middle, in: picture, time: .zero, reach: ClickCount.pointerReach)
+    pointer.startOver()
+    let drag = pointer.press(Click.primary, at: middle, in: picture, time: .milliseconds(200))
+    #expect(drag.last == (try click(down: true, count: 1, half, half)))
+  }
+
+  @Test("a move to the picture's far edge goes, to the display's own edge, where the Mac shows its hidden Dock")
+  func farEdge() throws {
+    let pointer = StagePointer()
+    let edge = CGPoint(x: picture.width, y: picture.height)
+    #expect(pointer.move(to: edge, in: picture) == (try move(UInt16.max, UInt16.max, [])))
+  }
+
+  @Test("fingers scroll the Mac's content as far as they moved over the picture, and coast at their speed there")
+  func touchScroll() {
+    var pointer = StagePointer()
+    let display = CGSize(width: 2000, height: 1000)
+    let scrolls = pointer.touchScroll(CGPoint(x: 0, y: -10), picture: picture, display: display, phase: .began)
+    #expect(scrolls == [.scroll(Scroll(dx: 0, dy: -2_000, lines: false, phase: .began, momentum: .none))])
+    // 4 and 6 points a second over the picture are 8 and 12 on the Mac, either side of the slowest coast.
+    let slow = pointer.touchLift(CGPoint(x: 0, y: -4), picture: picture, display: display, at: .zero)
+    let flick = pointer.touchLift(CGPoint(x: 0, y: -6), picture: picture, display: display, at: .zero)
+    #expect(!slow)
+    #expect(flick)
+  }
+
   @Test("a secondary click sends one down and one up, each counted one, after the pointer moves there")
   func secondaryClick() throws {
     var pointer = StagePointer()
