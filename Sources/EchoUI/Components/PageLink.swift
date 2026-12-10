@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A ``FormRow`` that opens a page of its own, as a list's row on iOS does: its tile, its name and the line under it,
 /// where it stands, quietly, and a chevron at its end. The whole row takes the tap, and is lit while pressed, out to
-/// the group's sides. A line under the name stays on one line, as an address's does.
+/// the group's sides. A line under the name stays on one line, as an address's does, and where the row is narrow the
+/// name keeps its room and where it stands is shortened.
 struct PageLink<Page: Hashable>: View {
   /// The page it opens.
   let page: Page
@@ -27,12 +28,14 @@ struct PageLink<Page: Hashable>: View {
             Text(value)
               .font(Typography.rowValue)
               .foregroundStyle(.secondary)
+              .lineLimit(1)
           }
           Image(systemName: "chevron.right")
             .font(Typography.chevron)
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
         }
+        .layoutPriority(-1)
       }
       .detailInOneLine(true)
       .contentShape(Rectangle())

@@ -139,9 +139,11 @@ enum FormLook {
     }
   }
 
-  /// Where the lines between rows start and end: under the words, past the tile, which is `tile` wide.
-  func separator(tile: CGFloat) -> EdgeInsets {
-    EdgeInsets(top: 0, leading: rowInset.leading + tile + Self.rowGap, bottom: 0, trailing: rowInset.trailing)
+  /// Where the lines between rows start and end: under the words, past the tile, which is `tile` wide; where the rows
+  /// have no tile, where their words start.
+  func separator(tile: CGFloat?) -> EdgeInsets {
+    let past = tile.map { $0 + Self.rowGap } ?? .zero
+    return EdgeInsets(top: 0, leading: rowInset.leading + past, bottom: 0, trailing: rowInset.trailing)
   }
 
   /// A row's button: the control face on the window, a quiet wash on the card and on a page.

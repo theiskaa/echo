@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A ``FormRow`` that ends in the value it stands at and the system's stepper, which moves it a step at a time. The
-/// value is what VoiceOver reads for the stepper.
+/// value stays whole on one line, the title wrapping instead where the row is narrow; it is what VoiceOver reads for
+/// the stepper.
 struct StepperRow: View {
   let row: StepperRowState
   let set: (Int) -> Void
@@ -13,6 +14,7 @@ struct StepperRow: View {
           .font(Typography.rowValue)
           .monospacedDigit()
           .foregroundStyle(.secondary)
+          .fixedSize()
           .accessibilityHidden(true)
         Stepper(row.title, value: step, in: .zero...max(row.steps - 1, .zero))
           .labelsHidden()

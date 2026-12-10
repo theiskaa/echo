@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The editor of a Mac's name and icon, in a popover: the Mac drawn large as it will show, its name with who sees it,
-/// the icons to choose from, and Reset, Cancel and Save. The name's field takes the keys as it opens; Return saves,
-/// Esc cancels.
+/// the icons to choose from, and Reset, Cancel and Save, one under another where text grows past their room. The
+/// name's field takes the keys as it opens; Return saves, Esc cancels.
 struct MacEditor: View {
   let editor: MacEditorState
   let send: (MacEditorEvent) -> Void
@@ -52,24 +52,58 @@ struct MacEditor: View {
       }
       .accessibilityElement(children: .contain)
       .accessibilityLabel(editor.iconsLabel)
-      HStack(spacing: Spacing.s) {
-        Button(editor.reset) { send(.reset) }
-          .buttonStyle(.capsule(.quiet, EditorLayout.buttons))
-          .disabled(!editor.canReset)
-        Spacer(minLength: 0)
-        Button(editor.cancel) { send(.cancel) }
-          .buttonStyle(.capsule(.quiet, EditorLayout.buttons))
-          .keyboardShortcut(.cancelAction)
-        Button(editor.save) { send(.save) }
-          .buttonStyle(.capsule(.quietDefault, EditorLayout.buttons))
-          .keyboardShortcut(.defaultAction)
-      }
-      .padding(.top, EditorLayout.buttonsGap)
+      buttons
+        .padding(.top, EditorLayout.buttonsGap)
     }
     .padding(EditorLayout.padding)
     .frame(width: EditorLayout.width)
     .animation(Motion.strong(Motion.crossFade), value: editor.icon)
     .onAppear { nameFocused = true }
+  }
+
+  // Reset at the leading side, Cancel and Save at the trailing. Where text grows past their room, as at an
+  // accessibility size on iOS, they stand one under another, Save first, each as wide as the editor, so none breaks
+  // inside a word.
+  @ViewBuilder private var buttons: some View {
+    if ControlLayout.growsWithText {
+      ViewThatFits(in: .horizontal) {
+        buttonRow
+        VStack(spacing: Spacing.s) {
+          save(fills: true)
+          cancel(fills: true)
+          reset(fills: true)
+        }
+      }
+    } else {
+      buttonRow
+    }
+  }
+
+  private var buttonRow: some View {
+    HStack(spacing: Spacing.s) {
+      reset(fills: false)
+      Spacer(minLength: 0)
+      cancel(fills: false)
+      save(fills: false)
+    }
+  }
+
+  private func reset(fills: Bool) -> some View {
+    Button(editor.reset) { send(.reset) }
+      .buttonStyle(.capsule(.quiet, EditorLayout.buttons, fills: fills))
+      .disabled(!editor.canReset)
+  }
+
+  private func cancel(fills: Bool) -> some View {
+    Button(editor.cancel) { send(.cancel) }
+      .buttonStyle(.capsule(.quiet, EditorLayout.buttons, fills: fills))
+      .keyboardShortcut(.cancelAction)
+  }
+
+  private func save(fills: Bool) -> some View {
+    Button(editor.save) { send(.save) }
+      .buttonStyle(.capsule(.quietDefault, EditorLayout.buttons, fills: fills))
+      .keyboardShortcut(.defaultAction)
   }
 
   private var iconChange: ContentTransition {
