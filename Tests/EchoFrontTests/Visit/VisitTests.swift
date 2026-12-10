@@ -453,6 +453,73 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("a Mac opened while warm is capped from its first session")
+  func cappedFromFirstSession() async throws {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let workKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Work".utf8))))
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let work = PairedMac(name: "Work", address: "Work.local", key: workKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio, work], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await welcome(on: studioMac)
+    await eventually { visit.shown?.letIn == true }
+    visit.cap(.thirty)
+    #expect(try await capHeard(on: studioMac) == .thirty)
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await welcome(on: workMac)
+    #expect(try await capHeard(on: workMac) == .thirty)
+  }
+
+  @Test("a visit hands its cap to the session after a reconnect")
+  func cappedAfterReconnect() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.cap(.fifteen)
+    visit.sleepScreen(after: .seconds(60))
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await welcome(on: mac)
+    #expect(try await capHeard(on: mac) == .fifteen)
+    closeFirst()
+    try await welcome(on: macAgain)
+    #expect(try await capHeard(on: macAgain) == .fifteen)
+  }
+
+  // The Mac lets this one in, and answers nothing after.
+  private func welcome(on mac: Link) async throws {
+    guard case .hello = try await mac.control.receive() else {
+      Issue.record("no hello came")
+      return
+    }
+    try await mac.control.send(.welcome(Welcome(name: "Studio", paired: true)))
+  }
+
+  // The first frame cap the Mac hears, which a session says before anything else of its picture.
+  private func capHeard(on mac: Link) async throws -> FrameCap? {
+    while true {
+      switch try await mac.control.receive() {
+      case .frameCap(let cap):
+        return cap
+      case .viewport:
+        return nil
+      default:
+        break
+      }
+    }
+  }
+
   // A front end for this Mac, paired with `paired`, whose dials find `dials` in turn.
   private func recordedFront(
     paired: [PairedMac] = [],

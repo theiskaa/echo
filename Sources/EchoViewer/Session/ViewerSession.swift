@@ -48,8 +48,16 @@ public actor ViewerSession {
   private let elapsed: @Sendable () -> Duration
   private let playback = Playback()
   private let arrivals = ArrivalTally()
-  private let viewports: AsyncStream<Viewport>
-  private let resizing: AsyncStream<Viewport>.Continuation
+  // What the shared Mac is still to be told of the picture: the newest viewport not yet sent, and the newest cap asked
+  // for, each set from the app without waiting. One task tells both, woken by `asked`, so a cap leaves before the
+  // viewport given after it and the newest cap is the last the Mac hears.
+  private let telling = Mutex((viewport: Viewport?.none, cap: FrameCap?.none))
+  private let tellings: AsyncStream<Void>
+  private let asked: AsyncStream<Void>.Continuation
+  // The cap the shared Mac holds in this session: 60 until it is told another.
+  private var capTold = FrameCap.sixty
+  // How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
+  private let screenQuiet = Mutex(Duration?.none)
   // What the window shows now, set from the app without waiting: stats are summarised, and the picture drawn, only
   // while they show, and frames decoded only until the viewer leaves.
   private let showing = Mutex((stats: false, picture: true, decodes: true))
@@ -75,8 +83,8 @@ public actor ViewerSession {
   private var lastReply: Duration = .zero
   private var wakefulness = Wakefulness(pictureVisible: true)
   private var activity: (any NSObjectProtocol)?
-  // When the last frame came, on the session's clock, noted under the screen's rule alone: a still picture lets the
-  // screen sleep.
+  // When the last frame came that was more than a small change, on the session's clock, noted under the screen's rule
+  // alone: a still picture lets the screen sleep.
   private var lastFrame: Duration?
   // This session's turn at fetching, which its offers go up with.
   private var fetching: Fetches.Session?
@@ -176,7 +184,7 @@ public actor ViewerSession {
     self.fetches = fetches
     self.dial = dial
     self.awake = awake
-    (viewports, resizing) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    (tellings, asked) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (sights, sighted) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (routeLists, heardRoutes) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -334,7 +342,26 @@ public actor ViewerSession {
   ///
   /// - Parameter viewport: The display and the pixels the window now shows it in.
   public nonisolated func resize(_ viewport: Viewport) {
-    resizing.yield(viewport)
+    telling.withLock { $0.viewport = viewport }
+    asked.yield()
+  }
+
+  /// Asks the shared Mac for at most this many new pictures a second from now on, as when this device runs warm or
+  /// saves energy. The newest stands, and a capped session says so before its first viewport, so the Mac's picture
+  /// starts capped. A session never given a cap tells the Mac none.
+  ///
+  /// - Parameter cap: The most new pictures a second; 60 is no cap at all.
+  public nonisolated func cap(_ cap: FrameCap) {
+    telling.withLock { $0.cap = cap }
+    asked.yield()
+  }
+
+  /// Lets the screen sleep once the picture has been still this long, from the next time the screen is judged: only
+  /// under ``AwakeRule/screen(quietAfter:)``, in place of the rule's own time. Under the activities it changes nothing.
+  ///
+  /// - Parameter quiet: How long a still picture keeps the screen lit.
+  public nonisolated func sleepScreen(after quiet: Duration) {
+    screenQuiet.withLock { $0 = quiet }
   }
 
   /// Whether the stats show, so they are summarised only then.
@@ -386,7 +413,7 @@ public actor ViewerSession {
     let (standbysWanted, wantStandby) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let backlog = FrameBacklog()
     let outbox = outbox
-    let viewports = viewports
+    let tellings = tellings
     let sights = sights
     let playback = playback
     let arrivals = arrivals
@@ -455,9 +482,8 @@ public actor ViewerSession {
           }
         }
         add {
-          for await viewport in viewports {
-            await playback.redraw()
-            try await link.control.send(.viewport(viewport))
+          for await _ in tellings {
+            try await self.tell(link)
           }
         }
         add {
@@ -519,6 +545,23 @@ public actor ViewerSession {
       endSilence(.ended)
       Log.viewing.notice("Ended")
       throw .closed
+    }
+  }
+
+  // Tells the shared Mac what waits to be told: the cap first, when it isn't the one the Mac holds, then the viewport,
+  // if a new one waits.
+  private func tell(_ link: Link) async throws(LinkError) {
+    let (viewport, cap) = telling.withLock { telling in
+      defer { telling.viewport = nil }
+      return telling
+    }
+    if let cap, cap != capTold {
+      capTold = cap
+      try await link.control.send(.frameCap(cap))
+    }
+    if let viewport {
+      await playback.redraw()
+      try await link.control.send(.viewport(viewport))
     }
   }
 
@@ -695,7 +738,7 @@ public actor ViewerSession {
       return
     }
     let isKey = frame.flags.contains(.keyFrame)
-    if awake.watchesFrames {
+    if awake.watchesFrames, SmallChange.keepsScreenLit(bytes: record.bytes) {
       lastFrame = elapsed()
     }
     tries.arrived(frame.generation)
@@ -820,9 +863,11 @@ public actor ViewerSession {
     publish()
   }
 
-  // Whether the screen should stay lit changed since the last tick, as the rule says from the last frame's time.
+  // Whether the screen should stay lit changed since the last tick, as the rule says from the last frame's time, with
+  // the quiet time the app gave, if it gave one.
   private func screenAwakeFlipped(pictureVisible: Bool) -> Bool {
-    let now = awake.screenAwake(pictureVisible: pictureVisible, sinceFrame: lastFrame.map { elapsed() - $0 })
+    let rule = awake.quiet(after: screenQuiet.withLock { $0 })
+    let now = rule.screenAwake(pictureVisible: pictureVisible, sinceFrame: lastFrame.map { elapsed() - $0 })
     guard let was = watching?.screenAwake, was != now else {
       return false
     }

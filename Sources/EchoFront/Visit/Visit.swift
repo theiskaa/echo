@@ -63,6 +63,11 @@ package final class Visit {
 
   // What the front end gives every visit: this device, the person's choices, and where the picture shows.
   @ObservationIgnored private let front: VisitFront
+  // What this device asks of every session of every visit, whichever Mac it is at, so a Mac switched to or dialled
+  // again is asked the same from its first session: the most new pictures a second, and how long a still picture
+  // keeps the screen lit. Nil until a front end asks, as the Mac's never does.
+  @ObservationIgnored private var frameCap: FrameCap?
+  @ObservationIgnored private var screenQuiet: Duration?
   // Every wait the visit makes is on it.
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var visit: Opened?
@@ -213,6 +218,25 @@ package final class Visit {
     state.scale = scale
     front.surface.scale(scale)
     redraw()
+  }
+
+  /// Asks the Mac visited, and every Mac visited after it, for at most this many new pictures a second, as when this
+  /// device runs warm or saves energy: the session under way is told at once, and each later one before its first
+  /// viewport.
+  ///
+  /// - Parameter cap: The most new pictures a second; 60 is no cap at all.
+  package func cap(_ cap: FrameCap) {
+    frameCap = cap
+    session?.cap(cap)
+  }
+
+  /// Lets the screen sleep once a picture has been still this long, in this visit and every one after it, where the
+  /// visit says when the screen stays lit (``AwakeRule/screen(quietAfter:)``).
+  ///
+  /// - Parameter quiet: How long a still picture keeps the screen lit.
+  package func sleepScreen(after quiet: Duration) {
+    screenQuiet = quiet
+    session?.sleepScreen(after: quiet)
   }
 
   /// Whether something is over the picture: nothing goes to the other Mac meanwhile.
@@ -639,6 +663,12 @@ package final class Visit {
     self.session = session
     session.showStats(state.showsStats)
     session.showPicture(state.pictureVisible)
+    if let frameCap {
+      session.cap(frameCap)
+    }
+    if let screenQuiet {
+      session.sleepScreen(after: screenQuiet)
+    }
     state.startSession()
     guard let renderer, let gate else {
       standby?.discard()

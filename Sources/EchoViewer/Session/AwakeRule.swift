@@ -18,6 +18,20 @@ public enum AwakeRule: Equatable, Sendable {
     }
   }
 
+  /// The rule with another quiet time: the screen's rule with `quiet` in place of its own, when one is given, and the
+  /// activities unchanged, as they hold the display awake whatever the picture does.
+  ///
+  /// - Parameter quiet: How long a still picture keeps the screen lit; nil for the rule's own time.
+  /// - Returns: The rule to judge the screen by.
+  func quiet(after quiet: Duration?) -> AwakeRule {
+    switch (self, quiet) {
+    case (.screen, let quiet?):
+      .screen(quietAfter: quiet)
+    case (.screen, nil), (.activities, _):
+      self
+    }
+  }
+
   /// Whether the screen should stay lit now.
   ///
   /// - Parameters:
