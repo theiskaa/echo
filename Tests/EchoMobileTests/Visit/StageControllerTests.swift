@@ -11,6 +11,12 @@ import Testing
 
 @MainActor
 struct StageControllerTests {
+  private let suite: TestDefaults
+
+  init() throws {
+    suite = try TestDefaults()
+  }
+
   private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8))))
   private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
   private let studio = PairedMac(
@@ -244,7 +250,7 @@ struct StageControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = try MobilePreferences(#require(UserDefaults(suiteName: UUID().uuidString)))
+    let preferences = MobilePreferences(suite.defaults)
     let stage = StageController(
       device: ThisIPad(identity: identity, store: store),
       kind: .iPad,

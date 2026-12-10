@@ -13,6 +13,12 @@ import Testing
 
 @MainActor
 struct MobileControllerTests {
+  private let suite: TestDefaults
+
+  init() throws {
+    suite = try TestDefaults()
+  }
+
   private func controller(
     paired: [PairedMac] = [],
     choice: MobileChoice? = nil,
@@ -26,7 +32,7 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = try MobilePreferences(defaults ?? #require(UserDefaults(suiteName: UUID().uuidString)))
+    let preferences = MobilePreferences(defaults ?? suite.defaults)
     if let choice {
       preferences.choice = choice
     }
@@ -372,7 +378,7 @@ struct MobileControllerTests {
 
   @Test("the row chosen and the column in front are where a controller made again over the same preferences opens")
   func choiceOutlivesController() async throws {
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let defaults = suite.defaults
     let first = try await twoPaired(defaults: defaults)
     first.send(.main(.select(.mac("Studio.local"))))
     let next = try await twoPaired(defaults: defaults)
@@ -382,7 +388,7 @@ struct MobileControllerTests {
 
   @Test("the choice kept follows the row chosen and the column in front")
   func choiceToKeepFollows() async throws {
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let defaults = suite.defaults
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
     let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))

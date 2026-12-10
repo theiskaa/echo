@@ -1,4 +1,5 @@
 import EchoFront
+import EchoTestSupport
 import Foundation
 import Testing
 
@@ -8,7 +9,8 @@ import Testing
 struct MobilePreferencesTests {
   @Test("the preferences keep the visit left across launches, and forget it once it is let go")
   func keepsLeft() throws {
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     let visit = StageLeft(
       choiceID: "studio.local",
       scale: .actual,
@@ -22,7 +24,8 @@ struct MobilePreferencesTests {
 
   @Test("the control shortcut is ⌃⌘` and ⌥Tab is remapped until the person changes them, and both are kept")
   func keepsKeys() throws {
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     let first = MobilePreferences(defaults)
     #expect(first.controlShortcut == .mobileStandard)
     #expect(first.remaps)
@@ -38,7 +41,8 @@ struct MobilePreferencesTests {
 
   @Test("a kept shortcut that iPadOS keeps reads as ⌃⌘`")
   func refusedReadsAsStandard() throws {
-    let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     MobilePreferences(defaults).controlShortcut = ControlShortcut(
       keyCode: KeyCode.tab,
       character: "\t",
