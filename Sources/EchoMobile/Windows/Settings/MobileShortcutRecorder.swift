@@ -4,9 +4,10 @@ import Observation
 
 /// Settings' recorder for the control shortcut on iOS: once asked, the next shortcut typed while Settings shows is
 /// taken, if it can take control, and kept; one that can't is refused with why, and the recorder waits for another
-/// (``ShortcutRecording``). Esc alone, or Cancel, stops it. iOS gives a press to the view that is first responder
-/// rather than to the window before every view, so a view (``ShortcutResponder``) takes the keys while it records and
-/// hands each press here, read as the stage reads them (``PressReader``).
+/// (``ShortcutRecording``). Esc alone, or Cancel, stops it; so does ⌘. while the person has it go as Esc, as on a
+/// keyboard with no Esc key, and with that off ⌘. is refused as the shortcut iPadOS keeps. iOS gives a press to the
+/// view that is first responder rather than to the window before every view, so a view (``ShortcutResponder``) takes
+/// the keys while it records and hands each press here, read as the stage reads them (``PressReader``).
 @Observable
 final class MobileShortcutRecorder {
   // Whether it waits for a shortcut, and what the last key typed did.
@@ -57,7 +58,7 @@ final class MobileShortcutRecorder {
   /// - Parameter press: The press.
   /// - Returns: Whether the recorder took it; while it doesn't record, it takes none.
   func began(_ press: KeyPress) -> Bool {
-    guard isRecording, let read = reader.read(press, down: true) else {
+    guard isRecording, let read = reader.read(press, down: true, periodEscapes: preferences.periodEscapes) else {
       return false
     }
     guard !read.isModifier else {
