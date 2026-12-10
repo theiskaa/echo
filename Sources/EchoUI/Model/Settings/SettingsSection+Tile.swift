@@ -12,4 +12,13 @@ extension SettingsSection {
     case .about: Palette.sectionAbout
     }
   }
+
+  /// The symbol on that icon: the section's own, or a plainer one where its own, filled, reads pale on its colour,
+  /// as About's disc does.
+  var tileSymbol: String {
+    switch self {
+    case .general, .sharing, .macs, .picture, .keyboard, .touch: symbol
+    case .about: "info"
+    }
+  }
 }

@@ -13,7 +13,7 @@ struct MobileSettingsHome: View {
           ForEach(group) { row in
             PageLink(
               page: MobileSettingsPage.section(row.section),
-              symbol: row.section.symbol,
+              symbol: row.section.tileSymbol,
               tint: row.section.tile,
               title: row.title,
               value: row.value,

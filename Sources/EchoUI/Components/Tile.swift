@@ -59,7 +59,7 @@ struct Tile: View {
         HStack(spacing: Spacing.m) {
           ForEach(sections) { section in
             Tile(
-              symbol: section.symbol,
+              symbol: section.tileSymbol,
               side: MobileLayout.icon,
               iconSize: MobileLayout.iconSymbol,
               shape: .icon,
