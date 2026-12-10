@@ -482,7 +482,7 @@ struct MobilePresenterTests {
 
   @Test("after a touch the line says to tap Control and the note says the taps go there, neither with a key")
   func touchWords() throws {
-    let visit = visit(.connected(watching), keys: "⌃ ⌘ `")
+    let visit = visit(.connected(watching), keys: "⌘ /")
     let lines = StageLines(noteShown: true)
     let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, lines: lines, last: .touch)
     let picture = try #require(shown.picture)
@@ -490,7 +490,7 @@ struct MobilePresenterTests {
     let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: MobileWords.tapWatch)
     #expect(picture.chrome.controlNote == note)
     let clicked = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, last: .keyOrClick)
-    #expect(try #require(clicked.picture).hint?.keys == "⌃ ⌘ `")
+    #expect(try #require(clicked.picture).hint?.keys == "⌘ /")
   }
 
   @Test("the notes and the line over the picture stand above the keys row while it shows, and at its foot without it")

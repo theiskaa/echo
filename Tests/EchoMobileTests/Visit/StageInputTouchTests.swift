@@ -14,7 +14,9 @@ struct StageInputTouchTests {
   // The middle of the picture on the wire, where Trackpad mode's pointer starts.
   private let half: UInt16 = 32_768
 
-  @Test("a tap in Touch mode moves the pointer there and clicks at once, a counted tap where its row began")
+  @Test(
+    "a tap in Touch mode clicks where it lands at once, a counted tap where its row began, and leaves touch last used"
+  )
   func touchTap() throws {
     let (input, sent) = controlling()
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
@@ -26,6 +28,7 @@ struct StageInputTouchTests {
         try move(x, y), try click(down: true, count: 2, x, y), try click(down: false, count: 2, x, y),
       ]
     )
+    #expect(input.lastInput == .touch)
   }
 
   @Test("a tap in Trackpad mode clicks at the drawn pointer, and a finger landing soon after drags as a single click")
