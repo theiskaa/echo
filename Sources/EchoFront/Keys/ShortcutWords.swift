@@ -33,7 +33,10 @@ package enum ShortcutWords {
   )
 
   package static func useShortcut(_ keys: String) -> String {
-    String(localized: "Use \(keys)", comment: "Settings: gives back the control shortcut the device starts with, as ⌘Esc")
+    String(
+      localized: "Use \(keys)",
+      comment: "Settings: gives back the control shortcut the device starts with, as ⌘Esc"
+    )
   }
 
   package static func refused(_ refusal: ControlShortcut.Refusal, keys: String, here: Here) -> String {
