@@ -179,10 +179,10 @@ final class StageKeys {
     }
     let command = modifiers.union(.command)
     let chord = [
-      Key(code: ModifierKeys.leftCommand, down: true, modifiers: command),
+      Key(code: KeyCode.leftCommand, down: true, modifiers: command),
       Key(code: code, down: true, modifiers: command),
       Key(code: code, down: false, modifiers: command),
-      Key(code: ModifierKeys.leftCommand, down: false, modifiers: modifiers),
+      Key(code: KeyCode.leftCommand, down: false, modifiers: modifiers),
     ]
     for key in chord.compactMap(\.self) {
       input.input(.key(key))
@@ -251,7 +251,7 @@ final class StageKeys {
 
   // ⌘ going down starts its press, unless the other ⌘ already did; the last ⌘ coming up ends it.
   private func noteCommand(_ code: UInt16, down: Bool, at time: Duration) {
-    guard code == ModifierKeys.leftCommand || code == ModifierKeys.rightCommand else {
+    guard code == KeyCode.leftCommand || code == KeyCode.rightCommand else {
       return
     }
     if down {

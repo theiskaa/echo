@@ -44,7 +44,7 @@ struct StageKeysTests {
     let (keys, sent) = stage()
     #expect(keys.began(press(leftShift, shift)) == .passOn)
     keys.start(input(sent))
-    #expect(try sent.all == [key(ModifierKeys.leftShift, down: true, .shift)])
+    #expect(try sent.all == [key(KeyCode.leftShift, down: true, .shift)])
     #expect(keys.heldModifiers == .shift)
   }
 
@@ -139,8 +139,8 @@ struct StageKeysTests {
     _ = keys.began(press(tab, option, "\t"))
     _ = keys.ended(press(tab, option, "\t"))
     _ = keys.ended(press(leftOption))
-    #expect(try sent.all.last == key(ModifierKeys.leftCommand, down: false))
-    #expect(try sent.all.contains(key(ModifierKeys.leftOption, down: false)))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+    #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
   }
 
   @Test("⌥ held as control begins comes up on the Mac after Switch Apps chosen by ⌥Tab")
@@ -150,8 +150,8 @@ struct StageKeysTests {
     keys.start(input(sent))
     keys.sendCommand(KeyCode.tab)
     _ = keys.ended(press(leftOption))
-    #expect(try sent.all.last == key(ModifierKeys.leftCommand, down: false))
-    #expect(try sent.all.contains(key(ModifierKeys.leftOption, down: false)))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+    #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
   }
 
   @Test("control stopping sends nothing more and stops the repeat")
@@ -174,8 +174,8 @@ struct StageKeysTests {
     keys.sendCommand(KeyCode.tab)
     #expect(
       try sent.all == [
-        key(ModifierKeys.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
-        key(KeyCode.tab, down: false, .command), key(ModifierKeys.leftCommand, down: false),
+        key(KeyCode.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
+        key(KeyCode.tab, down: false, .command), key(KeyCode.leftCommand, down: false),
       ]
     )
   }
@@ -188,8 +188,8 @@ struct StageKeysTests {
     keys.sendCommand(KeyCode.tab)
     #expect(
       try sent.all == [
-        key(ModifierKeys.leftOption, down: true, .option), key(ModifierKeys.leftOption, down: false),
-        key(ModifierKeys.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
+        key(KeyCode.leftOption, down: true, .option), key(KeyCode.leftOption, down: false),
+        key(KeyCode.leftCommand, down: true, .command), key(KeyCode.tab, down: true, .command),
         key(KeyCode.tab, down: false, .command),
       ]
     )
@@ -205,10 +205,10 @@ struct StageKeysTests {
     keys.sendCommand(KeyCode.q)
     #expect(
       try sent.all == [
-        key(ModifierKeys.leftOption, down: true, .option),
-        key(ModifierKeys.leftCommand, down: true, [.option, .command]),
+        key(KeyCode.leftOption, down: true, .option),
+        key(KeyCode.leftCommand, down: true, [.option, .command]),
         key(KeyCode.q, down: true, [.option, .command]),
-        key(KeyCode.q, down: false, [.option, .command]), key(ModifierKeys.leftCommand, down: false, .option),
+        key(KeyCode.q, down: false, [.option, .command]), key(KeyCode.leftCommand, down: false, .option),
       ]
     )
   }

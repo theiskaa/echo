@@ -120,7 +120,7 @@ struct StageInputTests {
   }
 
   private func commandDown() throws -> InputMessage {
-    .key(try #require(Key(code: ModifierKeys.leftCommand, down: true, modifiers: .command)))
+    .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)))
   }
 
   // Input over a visit whose messages are kept, with a clipboard that holds nothing.

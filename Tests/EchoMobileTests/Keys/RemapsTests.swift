@@ -10,10 +10,10 @@ struct RemapsTests {
   private let q = KeyCode.q
   private let a: UInt16 = 0
   private let right: UInt16 = 124
-  private let leftOption = ModifierKeys.leftOption
-  private let rightOption = ModifierKeys.rightOption
-  private let leftCommand = ModifierKeys.leftCommand
-  private let leftShift = ModifierKeys.leftShift
+  private let leftOption = KeyCode.leftOption
+  private let rightOption = KeyCode.rightOption
+  private let leftCommand = KeyCode.leftCommand
+  private let leftShift = KeyCode.leftShift
 
   private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
     try #require(Key(code: code, down: down, modifiers: modifiers))

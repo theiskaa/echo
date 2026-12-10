@@ -1,3 +1,4 @@
+import EchoFront
 import EchoWire
 import Testing
 
@@ -52,8 +53,8 @@ struct KeyRepeatTests {
   @Test("modifiers and Caps Lock never repeat")
   func neverRepeat() throws {
     var repeats = KeyRepeat()
-    repeats.note(try key(ModifierKeys.leftShift, .shift), at: .zero)
-    repeats.note(try key(ModifierKeys.capsLock, .capsLock), at: .zero)
+    repeats.note(try key(KeyCode.leftShift, .shift), at: .zero)
+    repeats.note(try key(KeyCode.capsLock, .capsLock), at: .zero)
     #expect(repeats.next == nil)
     #expect(repeats.fire(at: .seconds(1)) == nil)
   }
@@ -62,9 +63,9 @@ struct KeyRepeatTests {
   func modifierJoins() throws {
     var repeats = KeyRepeat()
     repeats.note(try key(a), at: .zero)
-    repeats.note(try key(ModifierKeys.leftShift, .shift), at: .milliseconds(200))
+    repeats.note(try key(KeyCode.leftShift, .shift), at: .milliseconds(200))
     #expect(repeats.fire(at: .milliseconds(500)) == (try key(a, .shift)))
-    repeats.note(try key(ModifierKeys.leftShift, down: false), at: .milliseconds(550))
+    repeats.note(try key(KeyCode.leftShift, down: false), at: .milliseconds(550))
     #expect(repeats.fire(at: .milliseconds(600)) == (try key(a)))
   }
 

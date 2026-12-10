@@ -9,6 +9,16 @@ package enum KeyCode {
   package static let up: UInt16 = 126
   package static let down: UInt16 = 125
   package static let space: UInt16 = 49
+  /// The modifier keys, each by its side, as macOS numbers them.
+  package static let leftShift: UInt16 = 56
+  package static let rightShift: UInt16 = 60
+  package static let leftControl: UInt16 = 59
+  package static let rightControl: UInt16 = 62
+  package static let leftOption: UInt16 = 58
+  package static let rightOption: UInt16 = 61
+  package static let leftCommand: UInt16 = 55
+  package static let rightCommand: UInt16 = 54
+  package static let capsLock: UInt16 = 57
   /// The key left of 1, ` on an ANSI keyboard.
   package static let grave: UInt16 = 50
   /// ., which iPadOS turns into Escape with ⌘.

@@ -1,3 +1,4 @@
+import EchoFront
 import EchoWire
 import Testing
 
@@ -34,18 +35,18 @@ struct ModifierKeysTests {
   @Test("a modifier key's up goes without its modifier, though UIKit still says it is held, unless the other side is")
   func upLetsGo() {
     var keys = ModifierKeys()
-    #expect(keys.note(ModifierKeys.leftCommand, down: true, flags: .command) == .command)
-    #expect(keys.note(ModifierKeys.rightCommand, down: true, flags: .command) == .command)
-    #expect(keys.note(ModifierKeys.leftCommand, down: false, flags: .command) == .command)
-    #expect(keys.note(ModifierKeys.rightCommand, down: false, flags: .command) == [])
-    #expect(keys.note(ModifierKeys.leftShift, down: true, flags: [.shift, .capsLock]) == [.shift, .capsLock])
-    #expect(keys.note(ModifierKeys.leftShift, down: false, flags: [.shift, .capsLock]) == .capsLock)
+    #expect(keys.note(KeyCode.leftCommand, down: true, flags: .command) == .command)
+    #expect(keys.note(KeyCode.rightCommand, down: true, flags: .command) == .command)
+    #expect(keys.note(KeyCode.leftCommand, down: false, flags: .command) == .command)
+    #expect(keys.note(KeyCode.rightCommand, down: false, flags: .command) == [])
+    #expect(keys.note(KeyCode.leftShift, down: true, flags: [.shift, .capsLock]) == [.shift, .capsLock])
+    #expect(keys.note(KeyCode.leftShift, down: false, flags: [.shift, .capsLock]) == .capsLock)
   }
 
   @Test("any other key goes with the modifiers UIKit gives it")
   func otherKeysKeepFlags() {
     var keys = ModifierKeys()
-    _ = keys.note(ModifierKeys.leftShift, down: true, flags: .shift)
+    _ = keys.note(KeyCode.leftShift, down: true, flags: .shift)
     #expect(keys.note(0, down: true, flags: [.shift, .command]) == [.shift, .command])
     #expect(keys.note(0, down: false, flags: []) == [])
     #expect(keys.modifiers == .shift)
@@ -54,11 +55,11 @@ struct ModifierKeysTests {
   @Test("the modifier keys held go down by their own sides as control begins, and Caps Lock never does")
   func downsBySide() {
     var keys = ModifierKeys()
-    _ = keys.note(ModifierKeys.rightOption, down: true, flags: .option)
-    _ = keys.note(ModifierKeys.leftShift, down: true, flags: [.option, .shift])
-    _ = keys.note(ModifierKeys.capsLock, down: true, flags: [.option, .shift, .capsLock])
+    _ = keys.note(KeyCode.rightOption, down: true, flags: .option)
+    _ = keys.note(KeyCode.leftShift, down: true, flags: [.option, .shift])
+    _ = keys.note(KeyCode.capsLock, down: true, flags: [.option, .shift, .capsLock])
     let downs = keys.downs
-    #expect(downs.map(\.code) == [ModifierKeys.leftShift, ModifierKeys.rightOption])
+    #expect(downs.map(\.code) == [KeyCode.leftShift, KeyCode.rightOption])
     #expect(downs.allSatisfy { $0.down && $0.modifiers == [.option, .shift] })
   }
 }

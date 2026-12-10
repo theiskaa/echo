@@ -8,28 +8,19 @@ nonisolated enum InputMapping {
   /// The Fn key's code: the only key that carries Fn. AppKit also sets Fn on arrows and function keys, and posted
   /// there it sticks.
   static let functionKey: UInt16 = 63
-  // The modifier keys' codes, as macOS numbers them.
-  private static let leftShift: UInt16 = 56
-  private static let rightShift: UInt16 = 60
-  private static let leftControl: UInt16 = 59
-  private static let rightControl: UInt16 = 62
-  private static let leftOption: UInt16 = 58
-  private static let rightOption: UInt16 = 61
-  private static let leftCommand: UInt16 = 55
-  private static let rightCommand: UInt16 = 54
-  private static let capsLock: UInt16 = 57
   // Each modifier key by code, with the device-dependent bit that tells its own side held: with both Shifts down,
   // letting go of one is an up, though Shift stays held.
   private static let sides: [UInt16: (modifier: Modifiers, bit: UInt)] = [
-    leftShift: (.shift, 0x02), rightShift: (.shift, 0x04), leftControl: (.control, 0x01),
-    rightControl: (.control, 0x2000), leftOption: (.option, 0x20), rightOption: (.option, 0x40),
-    leftCommand: (.command, 0x08), rightCommand: (.command, 0x10),
+    KeyCode.leftShift: (.shift, 0x02), KeyCode.rightShift: (.shift, 0x04), KeyCode.leftControl: (.control, 0x01),
+    KeyCode.rightControl: (.control, 0x2000), KeyCode.leftOption: (.option, 0x20), KeyCode.rightOption: (.option, 0x40),
+    KeyCode.leftCommand: (.command, 0x08), KeyCode.rightCommand: (.command, 0x10),
   ]
   // The left key of each pair, for a modifier held with neither side's bit.
   private static let lefts: [Modifiers: UInt16] = [
-    .shift: leftShift, .control: leftControl, .option: leftOption, .command: leftCommand,
+    .shift: KeyCode.leftShift, .control: KeyCode.leftControl, .option: KeyCode.leftOption,
+    .command: KeyCode.leftCommand,
   ]
-  private static let toggles: [UInt16: Modifiers] = [capsLock: .capsLock, functionKey: .function]
+  private static let toggles: [UInt16: Modifiers] = [KeyCode.capsLock: .capsLock, functionKey: .function]
   // `pressedMouseButtons`' bits for the primary and secondary buttons; any other bit is another button.
   private static let primaryAndSecondary = 0b11
   // macOS numbers up to 32 buttons.

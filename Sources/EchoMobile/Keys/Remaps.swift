@@ -7,7 +7,7 @@ import EchoWire
 /// than Tab or Space pressed with ⌥ before a remap goes as it is.
 nonisolated struct Remaps: Equatable {
   private static let starters: Set<UInt16> = [KeyCode.tab, KeyCode.space]
-  private static let optionKeys: Set<UInt16> = [ModifierKeys.leftOption, ModifierKeys.rightOption]
+  private static let optionKeys: Set<UInt16> = [KeyCode.leftOption, KeyCode.rightOption]
 
   /// Whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space. On by default; off, a person can type ⌥Space's non-breaking space
   /// on the Mac. Turned off during a remap, that remap still ends as ⌥ comes up.
@@ -44,9 +44,9 @@ nonisolated struct Remaps: Equatable {
         return []
       }
       remapping = false
-      return Self.keys(ModifierKeys.leftCommand, down: false, key.modifiers.subtracting(.option))
+      return Self.keys(KeyCode.leftCommand, down: false, key.modifiers.subtracting(.option))
     }
-    if key.code == ModifierKeys.leftCommand {
+    if key.code == KeyCode.leftCommand {
       return []
     }
     let modifiers = key.modifiers.subtracting(.option)
@@ -84,7 +84,7 @@ nonisolated struct Remaps: Equatable {
       left.remove(side)
       keys += Self.keys(side, down: false, left.isEmpty ? modifiers : modifiers.union(.option))
     }
-    keys += Self.keys(ModifierKeys.leftCommand, down: true, modifiers.union(.command))
+    keys += Self.keys(KeyCode.leftCommand, down: true, modifiers.union(.command))
     keys += Self.keys(key.code, down: true, modifiers.union(.command))
     return keys
   }
