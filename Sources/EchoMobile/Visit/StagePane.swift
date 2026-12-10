@@ -41,8 +41,14 @@ final class StagePane {
   private(set) var cover: CGFloat?
   /// The shown display's size in the Mac's points, which a finger's scroll is scaled to; nil until the Mac says.
   private(set) var points: CGSize?
-  /// The Mac's pointer's shape, which Trackpad mode draws.
-  private(set) var pointerShape = PointerShape.arrow
+  /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
+  /// observes, so a shape changing never draws the stage again.
+  @ObservationIgnored private(set) var pointerShape = PointerShape.arrow
+  /// Receives the Mac's pointer's shape as it changes, while a stage shows the pane.
+  @ObservationIgnored var shapes: (PointerShape) -> Void = { _ in }
+  /// Reads the person's pick of how fingers point on the visit's Mac, if they made one, set once its visits' runner
+  /// attaches.
+  @ObservationIgnored var picked: () -> TouchMode? = { nil }
   /// Whether the tip about the Mac trackpad's gestures shows, in the control note's place.
   private(set) var gestureTip = false
   /// The layer the picture is drawn into.
@@ -67,8 +73,6 @@ final class StagePane {
   @ObservationIgnored private var room: CGSize?
   // Where the person last worked on the picture, as a share of its height: where they last clicked.
   @ObservationIgnored private var place: CGFloat?
-  // The person's pick of how fingers point on the visit's Mac, if they made one.
-  @ObservationIgnored private let picked: () -> TouchMode?
   // How fingers point on a Mac the person never picked a way for, worked out once a visit.
   @ObservationIgnored private var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, and the wait before it goes itself.
@@ -80,16 +84,13 @@ final class StagePane {
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
-  ///   - picked: Reads the person's pick of how fingers point on the visit's Mac, if they made one.
   ///   - clock: What the control note, the switch line and key repeats are timed on.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
-    picked: @escaping () -> TouchMode? = { nil },
     clock: any Clock<Duration>
   ) {
     self.clock = clock
-    self.picked = picked
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
     PictureLayer.setUp(metalLayer)
   }
@@ -129,9 +130,11 @@ final class StagePane {
   ///
   /// - Parameter shape: Its shape.
   func showPointer(_ shape: PointerShape) {
-    if shape != pointerShape {
-      pointerShape = shape
+    guard shape != pointerShape else {
+      return
     }
+    pointerShape = shape
+    shapes(shape)
   }
 
   /// The tip about the Mac trackpad's gestures shows, in the control note's place and for as long: after the control
@@ -144,10 +147,10 @@ final class StagePane {
     }
   }
 
-  /// The person picked how fingers point on the visit's Mac.
+  /// Fingers point as the person, or the room, picked on the visit's Mac.
   ///
   /// - Parameter mode: Touch or Trackpad.
-  func point(_ mode: TouchMode) {
+  func pick(_ mode: TouchMode) {
     if input.touchMode != mode {
       input.touchMode = mode
     }
@@ -427,7 +430,7 @@ final class StagePane {
     guard input.controlling, let room, room.width > 0, room.height > 0 else {
       return
     }
-    point(pointing.mode(window: room, picked: picked()))
+    pick(pointing.mode(room: room, picked: picked()))
   }
 
   // How far the card rises now: at Fit, as the place, the cover and the picture's frame in its room stand.

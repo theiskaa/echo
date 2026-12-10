@@ -26,12 +26,8 @@
     /// - Returns: The pane.
     static func pane(pointing: TouchMode) -> StagePane {
       let clipboard = MobileClipboard(.live)
-      let pane = StagePane(
-        clipboard: clipboard,
-        choice: { KeyboardChoice() },
-        picked: { pointing },
-        clock: ContinuousClock()
-      )
+      let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
+      pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
       pane.events = StageEvents(
         resized: { _ in },
@@ -50,7 +46,7 @@
       pane.input.activeChanged(true)
       pane.draw(chrome)
       // The gallery measures no room for the pane, so the way fingers point is set here rather than worked out.
-      pane.point(pointing)
+      pane.pick(pointing)
       return pane
     }
 

@@ -3,7 +3,8 @@ import EchoUI
 /// The order of the stage's gestures: for any two, whether they recognize together, one waits for the other to fail,
 /// or only the first to recognize acts, which is the rest. Gestures of different finger counts are one only, as a
 /// finger that lands before the first recognized makes another count. A trackpad's or mouse's never share a touch
-/// with a finger's, so they run beside every one. And which are on, by control and the mode. Pure.
+/// with a finger's, so they run beside every one, and the system's own are never held up by the stage's. And which are
+/// on, by control and the mode. Pure.
 nonisolated enum GestureOrder {
   // Each gesture that waits for another to fail, and the one it waits for: a tap for the hold, so a lift before it
   // fails the hold at once and the tap isn't delayed; three fingers' tap for their swipe, so a swipe that stalls
@@ -15,15 +16,16 @@ nonisolated enum GestureOrder {
     .pictureScroll: .edgeSwipe,
   ]
 
-  /// Whether two gestures recognize together: a trackpad's or mouse's beside any, and the two-finger scroll beside the
-  /// pinch, as ``TwoFingerRule`` decides which of them acts.
+  /// Whether two gestures recognize together: a trackpad's or mouse's beside any, the system's beside any, and the
+  /// two-finger scroll beside the pinch, as ``TwoFingerRule`` decides which of them acts.
   ///
   /// - Parameters:
   ///   - gesture: One gesture.
   ///   - other: The other.
   /// - Returns: Whether they do.
   static func together(_ gesture: StageGesture, _ other: StageGesture) -> Bool {
-    gesture == .pointerDevice || other == .pointerDevice || Set([gesture, other]) == [.twoFingerScroll, .pinch]
+    let pair: Set = [gesture, other]
+    return !pair.isDisjoint(with: [.pointerDevice, .system]) || pair == [.twoFingerScroll, .pinch]
   }
 
   /// Whether a gesture waits for another to fail before it recognizes.
@@ -48,7 +50,7 @@ nonisolated enum GestureOrder {
   /// - Returns: Whether it is on.
   static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
     switch gesture {
-    case .tap, .pinch, .pointerDevice: true
+    case .tap, .pinch, .pointerDevice, .system: true
     case .pictureScroll: !controlling || mode == .touch
     case .edgeSwipe: controlling && mode == .touch
     case .pointerMove: controlling && mode == .trackpad

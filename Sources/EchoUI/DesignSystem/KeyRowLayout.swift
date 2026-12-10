@@ -1,7 +1,10 @@
 import SwiftUI
 
 /// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
-enum KeyRowLayout {
+public enum KeyRowLayout {
+  /// How long a touch stays before it is a hold, on the keys row's keys and on the picture alike, and how soon after a
+  /// tap on a modifier the next one locks it: 0.4 s, near iOS's own double tap on Shift; the device run judges it.
+  public static let hold = Duration.milliseconds(400)
   /// A key's cell at the default text size, across and down: the touch minimum, which no key goes under. Cells touch,
   /// with no gap between them, as the keys of the system's own keyboard bar do.
   static let key: CGFloat = 44

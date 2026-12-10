@@ -64,14 +64,7 @@ final class StageController {
   ) {
     let clock = seams.clock
     let clipboard = MobileClipboard(seams.pasteboard)
-    // The visit is made after the pane, which reads the pick for its Mac once there is one.
-    weak var opened: Visit?
-    let pane = StagePane(
-      clipboard: clipboard,
-      choice: { preferences.keyboard },
-      picked: { opened?.shown.flatMap { preferences.pointing[$0.choiceID] } },
-      clock: clock
-    )
+    let pane = StagePane(clipboard: clipboard, choice: { preferences.keyboard }, clock: clock)
     self.pane = pane
     self.preferences = preferences
     system = seams.system
@@ -105,7 +98,9 @@ final class StageController {
       clock: clock
     )
     self.visit = visit
-    opened = visit
+    pane.picked = { [weak visit] in
+      visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
+    }
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
@@ -235,7 +230,7 @@ final class StageController {
   // Touch, or Trackpad, the other of the two from now: kept for the visit's Mac.
   private func switchPointing() {
     let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch
-    pane.point(mode)
+    pane.pick(mode)
     if let shown = visit.shown {
       preferences.pointing[shown.choiceID] = mode
     }

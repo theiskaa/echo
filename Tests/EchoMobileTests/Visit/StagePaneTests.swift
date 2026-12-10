@@ -212,12 +212,8 @@ struct StagePaneTests {
 
   // A pane whose visit has begun, in a window that is key in an active scene, with the person's pick for the Mac.
   private func controllablePane(picked: TouchMode? = nil, clock: ManualClock = ManualClock()) -> StagePane {
-    let pane = StagePane(
-      clipboard: MobileClipboard(.empty),
-      choice: { KeyboardChoice() },
-      picked: { picked },
-      clock: clock
-    )
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+    pane.picked = { picked }
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
     pane.input.keyChanged(true)
     pane.input.activeChanged(true)

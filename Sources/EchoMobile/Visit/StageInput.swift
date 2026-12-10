@@ -447,6 +447,17 @@ final class StageInput {
     touch.cursor.point(in: picture)
   }
 
+  /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the drawn pointer in Trackpad
+  /// mode.
+  ///
+  /// - Parameters:
+  ///   - point: Where the fingers landed, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: The place.
+  func place(_ point: CGPoint, in picture: CGSize) -> TouchInput.Place {
+    touch.place(point, in: picture)
+  }
+
   /// A finger landed on the picture, once for each touch: a coast under way ends, as a finger on a Mac's trackpad ends
   /// one, and in Trackpad mode a finger landing soon after a tap is to drag.
   ///

@@ -10,22 +10,8 @@
       fingers.allowedScrollTypesMask = .continuous
       let wheel = UIPanGestureRecognizer(target: self, action: #selector(wheeled(_:)))
       wheel.allowedScrollTypesMask = .discrete
-      for gesture in [fingers, wheel] {
-        // Scrolls only, never a touch's drag.
-        gesture.allowedTouchTypes = []
-        gesture.delegate = self
-        addGestureRecognizer(gesture)
-      }
-      scrollGestures = [fingers, wheel]
-      gestures += scrollGestures
-    }
-
-    /// Whether a gesture is one of the stage's scrolls.
-    ///
-    /// - Parameter gesture: The gesture.
-    /// - Returns: Whether it is.
-    func scrolls(_ gesture: UIGestureRecognizer) -> Bool {
-      scrollGestures.contains { $0 === gesture }
+      gestures.scroll(fingers, on: self)
+      gestures.scroll(wheel, on: self)
     }
 
     /// A refresh while coasting: the coast's step goes, and the refreshes stop with it.

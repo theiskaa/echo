@@ -11,7 +11,7 @@
     }
 
     func updateUIView(_ view: StageView, context: Context) {
-      view.reduceMotion = context.environment.accessibilityReduceMotion
+      view.marks.reduceMotion = context.environment.accessibilityReduceMotion
       // What the pane says, read here, is followed: as it changes, SwiftUI updates the view with the window's layout.
       view.update()
     }

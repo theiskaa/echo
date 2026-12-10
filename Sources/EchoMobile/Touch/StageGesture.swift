@@ -26,10 +26,9 @@ nonisolated enum StageGesture: CaseIterable {
   case threeFingerSwipe
   /// What a trackpad or mouse does, its hover, presses, clicks and scrolls: never a finger's touch.
   case pointerDevice
+  /// One the stage didn't make, as the system's own or a view's inside it.
+  case system
 
-  /// How long a finger stays before a hold presses: a tap lifts well before. A starting value, to be set by feel on the
-  /// device.
-  static let holdTime = Duration.milliseconds(400)
   /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. A starting value,
   /// to be set by feel on the device.
   static let holdSlack: CGFloat = 10
@@ -42,7 +41,7 @@ nonisolated enum StageGesture: CaseIterable {
     case .tap, .hold, .edgeSwipe, .pointerMove, .pictureScroll: 1
     case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .pinch: 2
     case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
-    case .pointerDevice: nil
+    case .pointerDevice, .system: nil
     }
   }
 }

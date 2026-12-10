@@ -40,36 +40,23 @@
     var heldButton: UInt8?
     /// How much of the stage's foot the keys row covers, while it shows.
     private(set) var cover: CGFloat = 0
-    /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
-    private(set) var coverTop: CGFloat = 0
-    /// Each of the stage's gestures by what it does, which ``GestureOrder`` orders: the scroll view's pan and the
-    /// fingers' gestures; any other, as a trackpad's or mouse's, runs beside them.
-    var kinds: [ObjectIdentifier: StageGesture] = [:]
-    /// The fingers' gestures, on only as control and the mode say.
-    var fingerGestures: [UIGestureRecognizer] = []
+    // How much of the stage's top the bar covers, as the picture rises under it at Fit.
+    private var coverTop: CGFloat = 0
+    /// The stage's gestures and their order.
+    let gestures = StageGestures()
+    /// What the stage draws over the picture for fingers.
+    private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
-    /// The pointer Trackpad mode draws over the picture, in the Mac's pointer's shape.
-    let cursorLayer = CALayer()
-    /// The shape the drawn pointer is in.
-    var cursorShape: PointerShape?
-    /// The system's magnifier over a hold, while it shows.
-    var loupe: UITextLoupeSession?
-    /// Whether the person asked for less motion, so a tap's ring only fades.
-    var reduceMotion = false
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
-    /// The stage's own gestures, which a let go cuts short.
-    var gestures: [UIGestureRecognizer] = []
-    /// The press of the primary button, held from down to up: it takes no other button's press.
-    var primaryPress: UIGestureRecognizer?
-    /// The scrolls that are the Mac's while controlling: a trackpad's two fingers and a mouse wheel.
-    var scrollGestures: [UIGestureRecognizer] = []
     // What it last laid out for, so a change lays it out again.
     private var shown: (scale: ViewerScale, shape: CGSize?)?
     // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a
     // new display begins.
     private var opensAtTopLeft = false
+    // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
+    private var applied: (mode: TouchMode, controlling: Bool)?
 
     /// Creates the stage over its pane.
     ///
@@ -105,7 +92,13 @@
       addPointer()
       addScrolls()
       addFingers()
-      addCursor()
+      gestures.controlling = { [weak self] in
+        self?.pane?.input.controlling == true
+      }
+      marks.look(pane?.pointerShape ?? .arrow)
+      pane?.shapes = { [weak self] in
+        self?.marks.look($0)
+      }
       follow(pane?.input)
     }
 
@@ -141,8 +134,7 @@
         coverChanged = true
         setNeedsLayout()
       }
-      lookCursor(pane.pointerShape)
-      point(pane.input.touchMode)
+      apply(pane.input.touchMode)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
       takeKeys(pane.input.takesKeys)
@@ -226,12 +218,10 @@
       scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: controlling, mode: mode)
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
-      pan.allowedTouchTypes = controlling ? Self.fingers : Self.anyTouch
+      pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
       pan.maximumNumberOfTouches = controlling ? 1 : .max
     }
 
-    /// A finger's touches alone.
-    static let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
     // Every kind of touch, as a scroll view's pan takes them unless told.
     private static let anyTouch = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
       .map { NSNumber(value: $0.rawValue) }
@@ -263,13 +253,27 @@
     private func follow(_ input: StageInput?) {
       let follower = StageFollower(
         controlChanged: { [weak self] _ in
-          self?.scrollsItself()
-          self?.point(self?.pane?.input.touchMode ?? .touch)
+          self?.apply(self?.pane?.input.touchMode ?? .touch)
         },
         keysChanged: { [weak self] in self?.takeKeys($0) },
         letGo: { [weak self] in self?.stopAll() }
       )
       input?.follow(for: self, follower)
+    }
+
+    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;
+    // the drawn pointer goes in Touch mode and while watching.
+    private func apply(_ mode: TouchMode) {
+      let controlling = pane?.input.controlling == true
+      guard applied?.mode != mode || applied?.controlling != controlling else {
+        return
+      }
+      applied = (mode, controlling)
+      gestures.apply(mode, controlling: controlling)
+      if mode == .touch || !controlling {
+        marks.showPointer(at: nil)
+      }
+      scrollsItself()
     }
 
     @objc private func keyChanged() {

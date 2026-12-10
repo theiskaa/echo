@@ -4,13 +4,12 @@
   import EchoWire
   import UIKit
 
-  extension StageView: UIPointerInteractionDelegate, UIGestureRecognizerDelegate {
+  extension StageView: UIPointerInteractionDelegate {
     /// The pointer's own look over the stage, and its gestures: hovering, the primary button's press held from down to
     /// up, a click of the secondary or middle button, which UIKit tells only to a tap that asks for its button, and a
     /// trackpad's pinch. Only a trackpad's or mouse's pointer: fingers have gestures of their own.
     func addPointer() {
       addInteraction(UIPointerInteraction(delegate: self))
-      let pointer = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
       let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
       let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
       press.minimumPressDuration = .zero
@@ -19,13 +18,11 @@
       let middle = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
       middle.buttonMaskRequired = .button(Int(Click.middle) + 1)
       let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
-      for gesture in [hover, press, secondary, middle, pinch] {
-        gesture.allowedTouchTypes = pointer
-        gesture.delegate = self
-        addGestureRecognizer(gesture)
-      }
-      primaryPress = press
-      gestures += [press, pinch]
+      gestures.pointer(hover, on: self, cutShort: false)
+      gestures.primary(press, on: self)
+      gestures.pointer(secondary, on: self, cutShort: false)
+      gestures.pointer(middle, on: self, cutShort: false)
+      gestures.pointer(pinch, on: self, cutShort: true)
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion)
@@ -34,89 +31,18 @@
       .system()
     }
 
-    // The stage's gestures run beside each other and beside the scroll view's as their order says: a trackpad's or
-    // mouse's beside any, and fingers' as each pair's order is.
-    func gestureRecognizer(
-      _ gestureRecognizer: UIGestureRecognizer,
-      shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-      GestureOrder.together(kind(of: gestureRecognizer), kind(of: other))
-    }
-
-    func gestureRecognizer(
-      _ gestureRecognizer: UIGestureRecognizer,
-      shouldRequireFailureOf other: UIGestureRecognizer
-    ) -> Bool {
-      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other))
-    }
-
-    // The scroll view's pan is its own delegate's, so the edge swipe says the pan waits for it.
-    func gestureRecognizer(
-      _ gestureRecognizer: UIGestureRecognizer,
-      shouldBeRequiredToFailBy other: UIGestureRecognizer
-    ) -> Bool {
-      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer))
-    }
-
-    // A finger landing, once for each touch, ends a coast and may arm Trackpad mode's drag; on two fingers' scroll it
-    // is a third, which ends the scroll there.
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-      guard touch.type == .direct, let input = pane?.input else {
-        return true
-      }
-      let landed = Duration.seconds(touch.timestamp)
-      if fingers.landed != landed {
-        fingers.landed = landed
-        input.fingerLanded(at: landed)
-      }
-      if kind(of: gestureRecognizer) == .twoFingerScroll, fingers.pan.state == .scrolling {
-        thirdFinger()
-        return false
-      }
-      return true
-    }
-
-    // The primary button's press takes only the primary button's, so a secondary or middle click is the tap's alone.
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-      guard gestureRecognizer === primaryPress else {
-        return true
-      }
-      return event.buttonMask.isEmpty || event.buttonMask == .primary
-    }
-
-    // The scrolls are the Mac's only while controlling; otherwise the scroll view's own. Two fingers pinch only as two,
-    // and a swipe in from an edge only from its band, inward.
-    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-      if scrolls(gestureRecognizer) {
-        return pane?.input.controlling == true
-      }
-      switch kind(of: gestureRecognizer) {
-      case .pinch:
-        return gestureRecognizer.numberOfTouches == StageGesture.pinch.fingers
-      case .edgeSwipe:
-        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
-          return false
-        }
-        return edgePoint(pan) != nil
-      default:
-        return super.gestureRecognizerShouldBegin(gestureRecognizer)
-      }
-    }
-
     /// Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
     /// coast or glide ends, the loupe goes and the drawn pointer hides.
     func stopAll() {
-      for gesture in gestures where gesture.isEnabled {
-        gesture.isEnabled = false
-        gesture.isEnabled = true
-      }
+      gestures.cutShort()
       heldButton = nil
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()
-      showLoupe(fingers.loupe.lifted())
+      marks.loupe(fingers.loupe.lifted())
+      marks.endHoldRing()
       fingers = StageFingers()
-      showCursor(false)
+      marks.showPointer(at: nil)
     }
 
     /// Switches between Fit and 100% about a point: at 100% the picture's point under it stays there. A trackpad's
@@ -155,7 +81,7 @@
       let point = convert(pointerAt, to: canvas)
       if fingers.cursorGlides {
         pane?.input.pointerGlided(to: point, in: canvas.bounds.size)
-        drawCursor()
+        marks.showPointer(at: point)
       } else {
         pane?.input.move(to: point, in: canvas.bounds.size)
       }
@@ -166,7 +92,7 @@
         return
       }
       // One pointer at a time: the drawn one hides while the system's shows.
-      showCursor(false)
+      marks.showPointer(at: nil)
       switch hover.state {
       case .began, .changed:
         input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
@@ -236,11 +162,18 @@
       pane?.place(point, in: size)
     }
 
-    /// Where the pointer is on the stage, hovering, dragging or drawn, and the glide for it there, at 100% while
-    /// controlling; the refreshes step it while it glides.
+    /// A finger dragging, or the drawn pointer it moves, near an edge of the part shown at 100% glides the picture, as
+    /// the pointer's does; nil once it lifts.
     ///
-    /// - Parameter point: Where it is, on the stage; nil once it is gone.
-    func followPointer(_ point: CGPoint?) {
+    /// - Parameter point: Where it is, on the stage; nil once it lifts.
+    func followFinger(_ point: CGPoint?) {
+      fingers.cursorGlides = point != nil && marks.showsPointer
+      followPointer(point)
+    }
+
+    // Where the pointer is on the stage, hovering, dragging or drawn, and the glide for it there, at 100% while
+    // controlling; the refreshes step it while it glides.
+    private func followPointer(_ point: CGPoint?) {
       pointerAt = point
       let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
       let glides = StageRules.glides(actual: actual, controlling: pane?.input.controlling == true)
