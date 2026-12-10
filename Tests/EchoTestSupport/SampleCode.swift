@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoWire
 import Foundation
@@ -7,8 +6,8 @@ import Foundation
 public enum SampleCode {
   /// The code.
   public static let code = PairingCode(
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host key".utf8)))),
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer key".utf8)))),
+    host: KeyHash.sample("host key"),
+    viewer: KeyHash.sample("viewer key"),
     hostValue: PairingBytes(InlineArray { UInt8($0) }),
     viewerValue: PairingBytes(InlineArray { UInt8(32 + $0) })
   )

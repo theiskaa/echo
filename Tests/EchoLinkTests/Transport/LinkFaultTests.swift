@@ -1,5 +1,4 @@
 #if DEBUG
-  import CryptoKit
   import EchoTestSupport
   import EchoWire
   import Foundation
@@ -9,8 +8,8 @@
 
   struct LinkFaultTests {
     private let keys = (
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
 
     @Test("a held link carries nothing either way until it is let go, and a link made during the hold isn't held")

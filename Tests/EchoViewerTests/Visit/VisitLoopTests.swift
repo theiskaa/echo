@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import Foundation
@@ -190,9 +189,9 @@ struct VisitLoopTests {
 
   @Test("a session that hands over is followed at once by one on the standby it found, the picture paused meanwhile")
   func handsOver() async {
-    let host = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+    let host = KeyHash.sample("host")
     let (standby, _, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
+      viewer: KeyHash.sample("viewer"),
       host: host
     )
     var given: [KeyHash?] = []
@@ -217,8 +216,8 @@ struct VisitLoopTests {
 
   @Test("a session that hands over at once counts as a drop, so standbys that keep going silent end in two minutes")
   func handsOverForEver() async {
-    let host = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
-    let viewer = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
+    let host = KeyHash.sample("host")
+    let viewer = KeyHash.sample("viewer")
     let (standby, _, close) = Link.memoryPair(viewer: viewer, host: host)
     var time = Duration.zero
     var attempts = 0
@@ -240,8 +239,8 @@ struct VisitLoopTests {
 
   @Test("a session that lasted and then handed over starts the two minutes afresh for a drop that follows")
   func handOverAfterLasting() async {
-    let host = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
-    let viewer = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
+    let host = KeyHash.sample("host")
+    let viewer = KeyHash.sample("viewer")
     let (standby, _, close) = Link.memoryPair(viewer: viewer, host: host)
     var time = Duration.zero
     var attempts = 0

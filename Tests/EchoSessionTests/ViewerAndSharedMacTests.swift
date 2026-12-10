@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -18,8 +17,8 @@ struct ViewerAndSharedMacTests {
   )
   func acknowledged() async throws {
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
@@ -191,8 +190,8 @@ struct ViewerAndSharedMacTests {
   @Test("a dropped folder of text arrives whole while frames go on arriving")
   func droppedFolder() async throws {
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
@@ -311,8 +310,8 @@ struct ViewerAndSharedMacTests {
   @Test("files copied on the shared Mac are on the viewer's clipboard after it lets go, while frames go on arriving")
   func copiedThere() async throws {
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
@@ -517,8 +516,8 @@ struct ViewerAndSharedMacTests {
   @Test("a file dropped across a dropped link lands once, whole, and only the rest crosses the second link")
   func droppedAcrossDrop() async throws {
     let keys = (
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
     let big = Data.noise(2_000_000)
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])
@@ -586,8 +585,8 @@ struct ViewerAndSharedMacTests {
   )
   func droppedAcrossHandover() async throws {
     let keys = (
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+      viewer: KeyHash.sample("viewer"),
+      host: KeyHash.sample("host")
     )
     let big = Data.noise(4_000_000)
     let source = FileTree(["/d": .folder, "/d/big": .file(big, runs: false)])

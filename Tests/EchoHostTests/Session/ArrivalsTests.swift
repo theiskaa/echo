@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -10,8 +9,8 @@ import Testing
 
 struct ArrivalsTests {
   private let keys = (
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+    viewer: KeyHash.sample("viewer"),
+    host: KeyHash.sample("host")
   )
   private static let pace = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
   // The receiver here always ends its direction, so the wait for it never has to run out.

@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -10,8 +9,8 @@ import Testing
 // Fetches of what the other Mac offered, against a shared Mac played by hand on the other end of a link in memory.
 struct FetchesTests {
   private let keys = (
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+    viewer: KeyHash.sample("viewer"),
+    host: KeyHash.sample("host")
   )
   private static let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2])
   private static let tree = FileTree([

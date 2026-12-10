@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -8,8 +7,8 @@ import Testing
 @testable import EchoHost
 
 struct HeldTransfersTests {
-  private static let viewer = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private static let other = KeyHash(bytes: Data(SHA256.hash(data: Data("other".utf8))))
+  private static let viewer = KeyHash.sample("viewer")
+  private static let other = KeyHash.sample("other")
 
   private static func offer(_ name: String = "a") throws -> FileOffer {
     try #require(FileOffer(purpose: .dropped, items: 1, bytes: 9, name: name))

@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -11,8 +10,8 @@ import Testing
 
 struct ViewerSessionTests {
   private let seal = TestSeal.make()
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  private let viewerKey = KeyHash.sample("viewer")
+  private let hostKey = KeyHash.sample("host")
 
   @Test("a connected viewer reports the display it is told about, notices, and the round trip while stats show")
   func connected() async throws {
@@ -292,7 +291,7 @@ struct ViewerSessionTests {
   @Test("a link silent for three quarters of a second hands over to a standby that connects while it is still silent")
   func handsOver() async throws {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let standbyKey = KeyHash(bytes: Data(SHA256.hash(data: Data("standby".utf8))))
+    let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
     let clock = ManualClock()
     let session = try makeSession(clock: clock) { _ in }
@@ -380,7 +379,7 @@ struct ViewerSessionTests {
       host: hostKey,
       quiet: { quieted.withLock { $0 += 1 } }
     )
-    let standbyKey = KeyHash(bytes: Data(SHA256.hash(data: Data("standby".utf8))))
+    let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
     let dials = Mutex(0)
     let clock = ManualClock()

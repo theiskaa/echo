@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoTestSupport
 import Foundation
 import Synchronization
@@ -7,8 +6,8 @@ import Testing
 @testable import EchoLink
 
 struct EndingTests {
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  private let viewerKey = KeyHash.sample("viewer")
+  private let hostKey = KeyHash.sample("host")
 
   @Test("a link whose session the other Mac ended is kept as it goes, its pings stopped; one ended here goes as usual")
   func keptWhenEndedThere() {

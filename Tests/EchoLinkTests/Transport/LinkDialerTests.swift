@@ -1,4 +1,4 @@
-import CryptoKit
+import EchoTestSupport
 import Foundation
 import Network
 import Testing
@@ -6,8 +6,8 @@ import Testing
 @testable import EchoLink
 
 struct LinkDialerTests {
-  private let paired = KeyHash(bytes: Data(SHA256.hash(data: Data("paired".utf8))))
-  private let other = KeyHash(bytes: Data(SHA256.hash(data: Data("other".utf8))))
+  private let paired = KeyHash.sample("paired")
+  private let other = KeyHash.sample("other")
 
   @Test("a dial that expects a key takes only that key; one that expects none, a probe or a first pairing, takes any")
   func pin() {

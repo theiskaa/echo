@@ -1,6 +1,6 @@
-import CryptoKit
 import EchoFront
 import EchoLink
+import EchoTestSupport
 import EchoUI
 import Foundation
 import Testing
@@ -12,13 +12,13 @@ struct MobileSettingsPresenterTests {
   private let studio = PairedMac(
     name: "Studio",
     address: "studio.local",
-    key: Self.key("Studio"),
+    key: KeyHash.sample("Studio"),
     mayConnectHere: false
   )
   private let desk = PairedMac(
     name: "Desk",
     address: "desk.example.ts.net",
-    key: Self.key("Desk"),
+    key: KeyHash.sample("Desk"),
     mayConnectHere: false
   )
 
@@ -336,10 +336,5 @@ struct MobileSettingsPresenterTests {
     state.sections
       .joined()
       .first { $0.section == section }
-  }
-
-  // A key that stands for the Mac named.
-  private static func key(_ name: String) -> KeyHash {
-    KeyHash(bytes: Data(SHA256.hash(data: Data(name.utf8))))
   }
 }

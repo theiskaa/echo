@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -10,8 +9,8 @@ import Testing
 @testable import EchoHost
 
 struct HostServiceTests {
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+  private let viewerKey = KeyHash.sample("viewer")
+  private let hostKey = KeyHash.sample("host")
 
   @Test("an unknown Mac asking brings up the code; allowed and remembered, it is saved with the choice to control")
   func allowedAndRemembered() async throws {
@@ -303,7 +302,7 @@ struct HostServiceTests {
   @Test("another viewer's session ends the older one, which is told it ended rather than left to reconnect")
   func newerSession() async throws {
     let (service, store, _, states) = try make()
-    let otherKey = KeyHash(bytes: Data(SHA256.hash(data: Data("other".utf8))))
+    let otherKey = KeyHash.sample("other")
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
     let older = Link.memoryPair(viewer: viewerKey, host: hostKey)

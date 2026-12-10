@@ -1,12 +1,12 @@
-import CryptoKit
 import EchoLink
+import EchoTestSupport
 import EchoWire
 import Foundation
 import Testing
 
 struct PairingCodeTests {
-  private let host = KeyHash(bytes: Data(SHA256.hash(data: Data("host key".utf8))))
-  private let viewer = KeyHash(bytes: Data(SHA256.hash(data: Data("viewer key".utf8))))
+  private let host = KeyHash.sample("host key")
+  private let viewer = KeyHash.sample("viewer key")
   private let hostValue = PairingBytes(InlineArray { UInt8($0) })
   private let viewerValue = PairingBytes(InlineArray { UInt8(32 + $0) })
 

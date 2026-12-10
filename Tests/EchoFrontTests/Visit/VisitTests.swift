@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoUI
@@ -15,8 +14,8 @@ struct VisitTests {
 
   // The visits' waits, which pass only as a test moves it.
   private let clock = ManualClock()
-  private let homeKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Home".utf8))))
-  private let studioKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+  private let homeKey = KeyHash.sample("Home")
+  private let studioKey = KeyHash.sample("Studio")
   private let builtIn = DisplayInfo(
     id: 1,
     name: "Built-in Display",
@@ -456,7 +455,7 @@ struct VisitTests {
   @Test("a Mac opened while warm is capped from its first session")
   func cappedFromFirstSession() async throws {
     let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
-    let workKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Work".utf8))))
+    let workKey = KeyHash.sample("Work")
     let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
     defer {
       closeFirst()

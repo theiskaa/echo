@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoFront
 import EchoLink
 import EchoTestSupport
@@ -18,12 +17,12 @@ struct StageControllerTests {
     suite = try TestDefaults()
   }
 
-  private let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8))))
-  private let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+  private let viewerKey = KeyHash.sample("iPad")
+  private let hostKey = KeyHash.sample("Studio")
   private let studio = PairedMac(
     name: "Studio",
     address: "Studio.local",
-    key: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8)))),
+    key: KeyHash.sample("Studio"),
     mayConnectHere: false
   )
   private let clock = ManualClock()

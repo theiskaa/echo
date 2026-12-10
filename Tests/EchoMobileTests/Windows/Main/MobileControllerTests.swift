@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -127,8 +126,8 @@ struct MobileControllerTests {
   @Test("no look runs as the scene becomes active while a visit is under way")
   func noLookDuringVisit() async throws {
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+      viewer: KeyHash.sample("iPad"),
+      host: KeyHash.sample("Studio")
     )
     defer { close() }
     let looks = Recorder<Int>()
@@ -155,8 +154,8 @@ struct MobileControllerTests {
   @Test("a look runs as the person leaves a visit")
   func looksAsVisitLeaves() async throws {
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
-      host: KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+      viewer: KeyHash.sample("iPad"),
+      host: KeyHash.sample("Studio")
     )
     defer { close() }
     let looks = Recorder<Int>()
@@ -227,8 +226,8 @@ struct MobileControllerTests {
 
   @Test("a visit closes its link as the scene goes to the background, and carries on as it comes back soon")
   func backgroundPausesVisit() async throws {
-    let viewerKey = KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8))))
-    let hostKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    let viewerKey = KeyHash.sample("iPad")
+    let hostKey = KeyHash.sample("Studio")
     let (first, host, closeFirst) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (second, hostAgain, closeSecond) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer {
@@ -263,9 +262,9 @@ struct MobileControllerTests {
 
   @Test("a Mac typed by an address no look saw it at has its row chosen once it lets this iPad in")
   func typedAddressChoosesItsMac() async throws {
-    let studioKey = KeyHash(bytes: Data(SHA256.hash(data: Data("Studio".utf8))))
+    let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("iPad".utf8)))),
+      viewer: KeyHash.sample("iPad"),
       host: studioKey
     )
     defer { close() }
@@ -369,7 +368,7 @@ struct MobileControllerTests {
   @Test("until the paired Macs are read, nothing is chosen and no page shows")
   func nothingBeforeMacsRead() async throws {
     let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
       nearby: { [] }
     )
     #expect(controller.state.selected == nil)
@@ -380,7 +379,7 @@ struct MobileControllerTests {
 
   @Test("a kept choice comes back, with its page in front, once its Mac is listed")
   func keptChoiceComesBack() async throws {
-    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))
+    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Studio")))
     let controller = try await twoPaired(choice: MobileChoice(chosen: studio, front: .page))
     #expect(controller.state.selected == .mac("Studio.local"))
     #expect(controller.state.front == .page)
@@ -388,7 +387,7 @@ struct MobileControllerTests {
 
   @Test("a kept choice of a Mac no longer listed falls to the first Mac")
   func keptChoiceGoneFallsToFirst() async throws {
-    let gone = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Gone")))
+    let gone = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Gone")))
     let controller = try await twoPaired(choice: MobileChoice(chosen: gone, front: .page))
     #expect(controller.state.selected == .mac("Work.local"))
   }
@@ -396,10 +395,10 @@ struct MobileControllerTests {
   @Test("a kept choice of a Mac that isn't paired is let go for the first Mac, which stays chosen once a look lists it")
   func keptUnpairedLetGo() async throws {
     let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
       choice: MobileChoice(chosen: .mac(choiceID: "Den.local"), front: .page),
       nearby: { [FoundMac(name: "den", address: "Den.local", online: true)] },
-      ask: { [denKey = key("Den")] address, _, _ in address == "Den.local" ? denKey : nil }
+      ask: { [denKey = KeyHash.sample("Den")] address, _, _ in address == "Den.local" ? denKey : nil }
     )
     controller.enter(.active)
     await eventually { controller.state.macs.count == 2 && !controller.state.isLooking }
@@ -431,7 +430,7 @@ struct MobileControllerTests {
     let defaults = suite.defaults
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
-    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: key("Studio")))
+    let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Studio")))
     #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .page))
     controller.send(.goBack)
     #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .list))
@@ -474,8 +473,8 @@ struct MobileControllerTests {
 
   @Test("a visit goes on while the list is in front")
   func visitGoesOnBehindList() async throws {
-    let studioKey = key("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     defer { close() }
     let controller = try await controller(
       paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
@@ -722,7 +721,7 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.editor == nil)
     let kept = MobilePreferences(defaults)
-    #expect(kept.macLooks.look(ListedMac.choiceID(key: key("Studio"))) == MacLook(name: "Desk"))
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
   }
 
   @Test("Forget in a row's menu forgets the Mac, and one that fails opens Settings on Macs, which says why")
@@ -807,8 +806,8 @@ struct MobileControllerTests {
   @Test("forgetting a Mac forgets the way fingers point on it, and leaves another Mac's")
   func forgetForgetsPointing() async throws {
     let defaults = suite.defaults
-    let studio = ListedMac.choiceID(key: key("Studio"))
-    let work = ListedMac.choiceID(key: key("Work"))
+    let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
+    let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
     let picked = MobilePreferences(defaults)
     picked.pointing = [studio: .trackpad, "Studio.local": .trackpad, work: .touch]
     let controller = try await twoPaired(defaults: defaults)
@@ -822,10 +821,10 @@ struct MobileControllerTests {
   func forgetEndsItsVisit() async throws {
     let (controller, _, close) = try await pairFound()
     defer { close() }
-    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: key("Work")))))
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
     await eventually { controller.state.macs.map(\.name) == ["Studio"] }
     #expect(controller.stage?.visit.shown != nil)
-    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: key("Studio")))))
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }
     #expect(controller.state.bar == nil)
   }
@@ -833,8 +832,8 @@ struct MobileControllerTests {
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
   // row. The device says what `signals` do.
   private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {
-    let studioKey = key("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     let controller = try await controller(
       paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
       nearby: { [] },
@@ -862,8 +861,8 @@ struct MobileControllerTests {
   ) async throws -> MobileController {
     let controller = try await controller(
       paired: [
-        PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
+        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false),
       ],
       choice: choice,
       defaults: defaults,
@@ -891,10 +890,10 @@ struct MobileControllerTests {
   // Work is paired and listed first. Studio, found sharing under its host's name, is paired from its row and has let
   // this iPad in; its row reads the name it gives itself once the paired list was read again.
   private func pairFound() async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
-    let studioKey = key("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: studioKey)
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     let controller = try await controller(
-      paired: [PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false)],
+      paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
       nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
       ask: { address, _, _ in address == "Studio.local" ? studioKey : nil },
       dial: { _, _, _, _, _ in viewer }
@@ -916,12 +915,12 @@ struct MobileControllerTests {
   private func pairAgain(
     found: [FoundMac] = [FoundMac(name: "studio", address: "Studio.local", online: true)]
   ) async throws -> (MobileController, EchoLink.Link, @Sendable () -> Void) {
-    let newKey = key("Studio again")
-    let (viewer, host, close) = Link.memoryPair(viewer: key("iPad"), host: newKey)
+    let newKey = KeyHash.sample("Studio again")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: newKey)
     let controller = try await controller(
       paired: [
-        PairedMac(name: "Work", address: "Work.local", key: key("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: key("Studio"), mayConnectHere: false),
+        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false),
       ],
       nearby: { found },
       ask: { address, _, _ in address == "Studio.local" ? newKey : nil },
@@ -941,9 +940,5 @@ struct MobileControllerTests {
     try await host.pairByHand()
     await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     return (controller, host, close)
-  }
-
-  private func key(_ name: String) -> KeyHash {
-    KeyHash(bytes: Data(SHA256.hash(data: Data(name.utf8))))
   }
 }

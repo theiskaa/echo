@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -9,8 +8,8 @@ import Testing
 
 struct TransfersTests {
   private let keys = (
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+    viewer: KeyHash.sample("viewer"),
+    host: KeyHash.sample("host")
   )
 
   private static func tree() -> FileTree {

@@ -1,4 +1,3 @@
-import CryptoKit
 import EchoLink
 import EchoTestSupport
 import EchoWire
@@ -10,8 +9,8 @@ import Testing
 
 struct HostSessionTests {
   private let keys = (
-    viewer: KeyHash(bytes: Data(SHA256.hash(data: Data("viewer".utf8)))),
-    host: KeyHash(bytes: Data(SHA256.hash(data: Data("host".utf8))))
+    viewer: KeyHash.sample("viewer"),
+    host: KeyHash.sample("host")
   )
 
   // A key as a viewer sends it now: stamped, so it arrives fresh whatever the clock reads.
