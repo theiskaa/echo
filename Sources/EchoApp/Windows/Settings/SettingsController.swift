@@ -126,8 +126,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   // Keeps the name being changed as it shows, if one is.
   private func keepLook() {
-    if let keeping = MacEdit.answer(.save, to: &session.editing) {
-      handler.echo.send(keeping)
+    if let kept = MacEdit.answer(.save, to: &session.editing) {
+      handler.echo.send(kept.keeping)
     }
   }
 
@@ -145,8 +145,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
       session.editing = MacEdit(.thisMac, place: .onRow, own: echo.ownName, look: echo.looks.thisMac)
       redraw()
     case .editor(let change):
-      if let keeping = MacEdit.answer(change, to: &session.editing) {
-        handler.echo.send(keeping)
+      if let kept = MacEdit.answer(change, to: &session.editing) {
+        handler.echo.send(kept.keeping)
       }
       redraw()
     default:

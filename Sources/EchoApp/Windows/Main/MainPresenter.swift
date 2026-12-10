@@ -141,10 +141,10 @@ enum MainPresenter {
   private static func editorState(_ edit: MacEdit, in macs: [ListedMac]) -> MacEditorState? {
     switch edit.mac {
     case .thisMac:
-      return MacEditorPresenter.state(edit, target: .thisMac)
+      return MacEditorPresenter.state(edit, target: .thisMac, here: .mac)
     case .other(let id):
       return macs.first { $0.choiceID == id }
-        .map { MacEditorPresenter.state(edit, target: .mac($0.id)) }
+        .map { MacEditorPresenter.state(edit, target: .mac($0.id), here: .mac) }
     }
   }
 

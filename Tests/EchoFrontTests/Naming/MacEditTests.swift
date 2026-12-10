@@ -1,8 +1,7 @@
-import EchoFront
 import EchoUI
 import Testing
 
-@testable import EchoApp
+@testable import EchoFront
 
 @MainActor
 struct MacEditTests {
@@ -19,12 +18,23 @@ struct MacEditTests {
     #expect(edit.look == MacLook())
   }
 
-  @Test("everything shows the draft over the looks kept, and saving keeps it by the Mac's key")
-  func shownAndKept() {
+  @Test("everything shows the draft over the looks kept, by the Mac's key")
+  func shown() {
     var edit = MacEdit(other, place: .onPage, own: "isswork", look: MacLook())
     edit.change(.name("Desk"))
     let shown = edit.shown(over: MacLooks())
     #expect(shown.look("key AAAA").name == "Desk")
-    #expect(edit.keeping == .keepLook(MacLook(name: "Desk"), id: "key AAAA"))
+  }
+
+  @Test("Save ends the draft and gives it back to be kept, and Cancel ends it with nothing to keep")
+  func saveAndCancel() {
+    var editing: MacEdit? = MacEdit(other, place: .onPage, own: "isswork", look: MacLook())
+    #expect(MacEdit.answer(.name("Desk"), to: &editing) == nil)
+    let kept = MacEdit.answer(.save, to: &editing)
+    #expect(kept?.look == MacLook(name: "Desk"))
+    #expect(editing == nil)
+    editing = MacEdit(other, place: .onPage, own: "isswork", look: MacLook())
+    #expect(MacEdit.answer(.cancel, to: &editing) == nil)
+    #expect(editing == nil)
   }
 }

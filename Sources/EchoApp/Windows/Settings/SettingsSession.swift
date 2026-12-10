@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoUI
 
 /// What Settings keeps of its own: the section shown, the sidebar, where the window buttons end, and this Mac's name

@@ -25,7 +25,7 @@ extension SettingsPresenter {
         .symbol,
       nameDetail: SettingsWords.nameDetail,
       edit: NamingWords.edit,
-      editor: editing.map { MacEditorPresenter.state($0, target: .thisMac) },
+      editor: editing.map { MacEditorPresenter.state($0, target: .thisMac, here: .mac) },
       sharingTitle: SettingsWords.sharing,
       share: SwitchRowState(
         title: SettingsWords.share,

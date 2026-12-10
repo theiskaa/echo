@@ -226,10 +226,10 @@ final class MainController {
 
   private func changeLook(_ event: MacEditorEvent) {
     var editing = session.editing
-    let keeping = MacEdit.answer(event, to: &editing)
+    let kept = MacEdit.answer(event, to: &editing)
     session.editing = editing
-    if let keeping {
-      echo.send(keeping)
+    if let kept {
+      echo.send(kept.keeping)
     }
   }
 

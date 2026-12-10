@@ -1,24 +1,26 @@
-import EchoFront
 import EchoUI
 
 /// A Mac's name and icon while the person changes them: which Mac, where, and the draft, which every place the Mac
-/// shows follows until it is saved or put back.
-struct MacEdit: Equatable {
+/// shows follows until it is saved or put back. Pure.
+package struct MacEdit: Equatable {
   /// What the Mac's looks are kept by: this Mac, or another by its ``ListedMac/choiceID``.
-  enum Mac: Equatable {
+  package enum Mac: Equatable {
+    /// The device the person is at.
     case thisMac
+    /// Another Mac, by its ``ListedMac/choiceID``.
     case other(id: String)
   }
 
-  let mac: Mac
+  /// The Mac being changed.
+  package let mac: Mac
   /// Where it is being changed.
-  let place: EditPlace
+  package let place: EditPlace
   /// The Mac's own name, which an empty field gives back.
-  let own: String
+  package let own: String
   /// The field's text.
-  private(set) var name: String
+  package private(set) var name: String
   /// The icon picked, if any.
-  private(set) var icon: MacIcon?
+  package private(set) var icon: MacIcon?
 
   /// Starts changing a Mac's look.
   ///
@@ -27,7 +29,7 @@ struct MacEdit: Equatable {
   ///   - place: Where it is being changed.
   ///   - own: Its own name.
   ///   - look: What is chosen for it now.
-  init(_ mac: Mac, place: EditPlace, own: String, look: MacLook) {
+  package init(_ mac: Mac, place: EditPlace, own: String, look: MacLook) {
     self.mac = mac
     self.place = place
     self.own = own
@@ -36,14 +38,14 @@ struct MacEdit: Equatable {
   }
 
   /// The look the draft keeps.
-  var look: MacLook {
+  package var look: MacLook {
     MacLook(name: MacName.chosen(name, own: own), icon: icon)
   }
 
   /// Takes in what the person typed or picked. Saving and putting back are the owner's.
   ///
   /// - Parameter event: What they did.
-  mutating func change(_ event: MacEditorEvent) {
+  package mutating func change(_ event: MacEditorEvent) {
     switch event {
     case .name(let text):
       name = MacName.typed(text)
@@ -56,21 +58,21 @@ struct MacEdit: Equatable {
     }
   }
 
-  /// What the person did to the draft: Save ends it and gives what keeps it, Cancel ends it, and the rest change it.
-  /// Once it has ended nothing counts, as the popover closing and the field losing the keys follow Save and Cancel.
+  /// What the person did to the draft: Save ends it and gives it back to be kept, Cancel ends it, and the rest change
+  /// it. Once it has ended nothing counts, as the editor closing and the field losing the keys follow Save and Cancel.
   ///
   /// - Parameters:
   ///   - event: What they did.
   ///   - editing: The draft, if one is open.
-  /// - Returns: What keeps the look, on Save.
-  static func answer(_ event: MacEditorEvent, to editing: inout MacEdit?) -> EchoAction? {
+  /// - Returns: The draft to keep, on Save.
+  package static func answer(_ event: MacEditorEvent, to editing: inout MacEdit?) -> MacEdit? {
     guard let open = editing else {
       return nil
     }
     switch event {
     case .save:
       editing = nil
-      return open.keeping
+      return open
     case .cancel:
       editing = nil
     case .name, .icon, .reset:
@@ -83,7 +85,7 @@ struct MacEdit: Equatable {
   ///
   /// - Parameter looks: The looks kept.
   /// - Returns: The looks shown.
-  func shown(over looks: MacLooks) -> MacLooks {
+  package func shown(over looks: MacLooks) -> MacLooks {
     var shown = looks
     switch mac {
     case .thisMac:
@@ -92,13 +94,5 @@ struct MacEdit: Equatable {
       shown.keep(look, for: id)
     }
     return shown
-  }
-
-  /// What keeps the draft.
-  var keeping: EchoAction {
-    switch mac {
-    case .thisMac: .keepThisMacLook(look)
-    case .other(let id): .keepLook(look, id: id)
-    }
   }
 }
