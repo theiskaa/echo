@@ -39,11 +39,6 @@
     // while watching, the paste isn't, as nothing here takes it.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
       let controlling = pane?.input.controlling == true
-      #if DEBUG
-        if controlling {
-          StageTrace.write("can perform \(NSStringFromSelector(action))")
-        }
-      #endif
       let isPaste = action == #selector(UIResponderStandardEditActions.paste(_:))
       guard !PressRules.refuses(isPaste: isPaste, controlling: controlling) else {
         return false
@@ -56,11 +51,6 @@
     // stage. While watching, the search goes on as ever.
     override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
       let controlling = pane?.input.controlling == true
-      #if DEBUG
-        if controlling {
-          StageTrace.write("target for \(NSStringFromSelector(action))")
-        }
-      #endif
       guard !PressRules.stops(action: NSStringFromSelector(action), controlling: controlling) else {
         return nil
       }

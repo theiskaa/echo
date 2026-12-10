@@ -152,9 +152,6 @@ final class MobileController {
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
-    #if DEBUG
-      StageTrace.write("hardware keyboard \(attached ? "attached" : "gone")")
-    #endif
     let wasAttached = hardwareKeyboard
     hardwareKeyboard = attached
     if attached, !wasAttached {
@@ -347,11 +344,6 @@ final class MobileController {
 
   // Settings closes, ending what was under way in it, a name being changed kept as it shows.
   private func closeSettings() {
-    #if DEBUG
-      let pages = "\(settings.path.count) pages deep"
-      let draft = settings.editing == nil ? "no draft" : "a draft open"
-      StageTrace.write("settings: closes, \(pages), recording \(recorder.isRecording), \(draft)")
-    #endif
     keepLook(settings.close())
     recorder.stop()
   }
