@@ -247,6 +247,11 @@ final class StageInput {
     guard controlling, let message else {
       return
     }
+    #if DEBUG
+      if case .click(let click) = message {
+        StageTrace.write("sent button \(click.button) \(click.down ? "down" : "up") count \(click.count)")
+      }
+    #endif
     visit?.input(message)
   }
 }

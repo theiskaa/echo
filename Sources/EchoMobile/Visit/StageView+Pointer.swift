@@ -127,6 +127,9 @@
       }
       let point = press.location(in: canvas)
       let size = canvas.bounds.size
+      #if DEBUG
+        StageTrace.write("press \(press.state.rawValue) mask \(press.buttonMask.rawValue) at \(CACurrentMediaTime())")
+      #endif
       switch press.state {
       case .began:
         let button = PointerButton.wire(press.buttonMask.rawValue)
@@ -149,6 +152,9 @@
     // A click of the secondary or middle button, told once it is let go: its down and up go together, counted as a
     // Mac counts clicks.
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
+      #if DEBUG
+        StageTrace.write("tap \(tap.state.rawValue) mask \(tap.buttonMaskRequired.rawValue) at \(CACurrentMediaTime())")
+      #endif
       guard tap.state == .ended, let input = pane?.input else {
         return
       }
