@@ -3,10 +3,10 @@ import SwiftUI
 /// One key of the keys row, on the design system's key cap face at the row's size: pressed as a real key is, down as
 /// the finger lands and up as it lifts, so a held arrow repeats. Its press is a gesture state, which resets when the
 /// system takes the touch as when it lifts, and the reset sends the up; a key that goes while pressed, as the row turns
-/// a page or narrows, sends its up as it goes. A modifier draws its latch: once in the accent's tint, locked in the
-/// accent itself, held as pressed. VoiceOver, Full Keyboard Access and Switch Control press it as a button, down and
-/// up together, and the Large Content Viewer shows its face big. A button can't be one: it tells only a tap, not the
-/// finger landing.
+/// a page or narrows, sends its up as it goes. A modifier draws its latch: once in the accent's tint with its glyph in
+/// the accent, locked in the accent itself with its glyph in white, held as pressed. VoiceOver, Full Keyboard Access
+/// and Switch Control press it as a button, down and up together, and the Large Content Viewer shows its face big. A
+/// button can't be one: it tells only a tap, not the finger landing.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -18,7 +18,7 @@ struct KeyRowKeyFace: View {
   var body: some View {
     KeyRowGlyph(face: cap.face)
       .frame(width: side, height: side)
-      .foregroundStyle(cap.latch == .locked ? Palette.onAccent : Color.primary)
+      .foregroundStyle(ink)
       .background(fill, in: shape)
       .contentShape(shape)
       .gesture(press)
@@ -51,10 +51,18 @@ struct KeyRowKeyFace: View {
       .onEnded { _ in send(.lift(cap.key)) }
   }
 
+  private var ink: Color {
+    switch cap.latch {
+    case .locked: Palette.onAccent
+    case .once: Color.accentColor
+    default: Color.primary
+    }
+  }
+
   private var fill: AnyShapeStyle {
     switch (cap.latch, pressed) {
     case (.locked, _): AnyShapeStyle(Color.accentColor)
-    case (.once, false): AnyShapeStyle(Palette.accentSoft)
+    case (.once, false): AnyShapeStyle(Palette.accentHeld)
     case (.held, _), (_, true): AnyShapeStyle(.tertiary)
     default: AnyShapeStyle(.quaternary)
     }
