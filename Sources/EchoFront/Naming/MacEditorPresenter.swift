@@ -1,3 +1,4 @@
+import EchoLink
 import EchoUI
 
 /// The editor's state, from the draft, wherever a Mac's name and icon are changed. Pure.
@@ -27,5 +28,22 @@ package enum MacEditorPresenter {
       cancel: MacEditorWords.cancel,
       save: MacEditorWords.save
     )
+  }
+
+  /// The editor for the Mac being changed, at its row as the window lists it now.
+  ///
+  /// - Parameters:
+  ///   - edit: The draft.
+  ///   - macs: The Macs the window lists.
+  ///   - here: The device the person is at.
+  /// - Returns: What the editor draws; nil once another Mac being changed is no longer listed.
+  package static func state(_ edit: MacEdit, in macs: [ListedMac], here: Here) -> MacEditorState? {
+    switch edit.mac {
+    case .thisMac:
+      state(edit, target: .thisMac, here: here)
+    case .other(let id):
+      macs.first { $0.choiceID == id }
+        .map { state(edit, target: .mac($0.id), here: here) }
+    }
   }
 }

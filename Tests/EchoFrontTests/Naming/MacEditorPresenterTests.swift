@@ -1,4 +1,6 @@
+import EchoLink
 import EchoUI
+import Foundation
 import Testing
 
 @testable import EchoFront
@@ -23,6 +25,29 @@ struct MacEditorPresenterTests {
     let state = MacEditorPresenter.state(edit, target: .mac("a"), here: .mac)
     #expect(state.note == "Only this Mac uses this name.")
     #expect(state.canReset)
+  }
+
+  @Test("another Mac's editor stands at its row as the window lists it now, and is gone once the Mac isn't listed")
+  func atItsRow() {
+    let mac = ListedMac(
+      id: "studio.local",
+      name: "Studio",
+      address: "studio.local",
+      online: true,
+      sharing: true,
+      otherKey: false,
+      pairedKey: KeyHash(bytes: Data("Studio".utf8))
+    )
+    let edit = MacEdit(.other(id: mac.choiceID), place: .onRow, own: "Studio", look: MacLook())
+    let state = MacEditorPresenter.state(edit, in: [mac], here: .iPad)
+    #expect(state?.shows(.mac("studio.local"), at: .onRow) == true)
+    #expect(MacEditorPresenter.state(edit, in: [], here: .iPad) == nil)
+  }
+
+  @Test("this Mac's editor stands at this Mac whatever is listed")
+  func thisMacsEditor() {
+    let edit = MacEdit(.thisMac, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
+    #expect(MacEditorPresenter.state(edit, in: [], here: .mac)?.target == .thisMac)
   }
 
   @Test("on an iPad a Mac's name is only this iPad's")

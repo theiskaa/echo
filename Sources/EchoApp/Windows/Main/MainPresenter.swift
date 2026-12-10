@@ -39,7 +39,7 @@ enum MainPresenter {
     session: MainSession
   ) -> MainState {
     let onStage = visit?.onStage == true
-    let editor = session.editing.flatMap { editorState($0, in: macs) }
+    let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: macs, here: .mac) }
     let visitRow = visit?.row(in: macs)
     // A visit whose picture has the card keeps its Mac chosen until it is left.
     let selected = onStage ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs)
@@ -135,17 +135,6 @@ enum MainPresenter {
       stay: MainWords.stay,
       confirm: MainWords.switchMacs
     )
-  }
-
-  // The editor for the Mac being changed, at its row as the window lists it now; none once it is no longer listed.
-  private static func editorState(_ edit: MacEdit, in macs: [ListedMac]) -> MacEditorState? {
-    switch edit.mac {
-    case .thisMac:
-      return MacEditorPresenter.state(edit, target: .thisMac, here: .mac)
-    case .other(let id):
-      return macs.first { $0.choiceID == id }
-        .map { MacEditorPresenter.state(edit, target: .mac($0.id), here: .mac) }
-    }
   }
 
   // A Mac's page carries the editor while it is changed from there.
