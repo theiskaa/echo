@@ -15,8 +15,8 @@ import Foundation
 /// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
 /// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the person last worked:
 /// to a finger they say to tap Control or Watch, with no key; and once ever, just after the note, the tip about the
-/// Mac trackpad's gestures takes its place. The keys row shows at the picture's foot only while the picture does, and
-/// the picture rises clear of it as the stage says.
+/// Mac trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only while the
+/// picture does, and the picture rises clear of a keyboard as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -45,8 +45,8 @@ enum MobilePresenter {
   ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
   ///   - keys: The keys row, while it shows.
   ///   - keysItem: Show Keys or Hide Keys, for the bar's folded menu, while there is a visit.
-  ///   - lift: How far the picture's card rises at Fit, clear of the keys row.
-  ///   - footCover: How much of the picture's foot the keys row covers, which the notes stand above.
+  ///   - lift: How far the picture's card rises at Fit, clear of a keyboard.
+  ///   - footCover: How much of the picture's foot the keys row or a keyboard covers, which the notes stand above.
   ///   - last: What the person last used on the picture, which the note and the hint talk to.
   ///   - gestures: Help › Gestures, while open.
   /// - Returns: What the window draws.
@@ -142,7 +142,7 @@ enum MobilePresenter {
           shape: shown.chrome.scale == .fit ? shape : nil,
           lines: lines,
           lift: lift,
-          cover: keys == nil ? .zero : footCover,
+          cover: footCover,
           last: last
         )
       },
@@ -174,7 +174,7 @@ enum MobilePresenter {
   }
 
   // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
-  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of the keys row.
+  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of a keyboard.
   private static func picture(
     _ visit: VisitShown,
     shape: CGSize?,

@@ -287,8 +287,6 @@ final class MobileController {
       stage?.keys(event)
     case .pictureRoom(let room):
       stage?.pictureRoom(room)
-    case .cover(let cover):
-      stage?.covered(cover)
     case .openSystemSettings:
       openSettings()
     case .typed(let text):

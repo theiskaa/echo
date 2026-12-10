@@ -46,7 +46,6 @@ struct MobilePresenterTests {
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
     lift: CGFloat = 0,
-    footCover: CGFloat = 0,
     last: LastInput? = nil
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -70,7 +69,6 @@ struct MobilePresenterTests {
       keys: keys,
       keysItem: keysItem,
       lift: lift,
-      footCover: footCover,
       last: last
     )
   }
@@ -491,16 +489,6 @@ struct MobilePresenterTests {
     #expect(picture.chrome.controlNote == note)
     let clicked = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, last: .keyOrClick)
     #expect(try #require(clicked.picture).hint?.keys == "⌘ /")
-  }
-
-  @Test("the notes and the line over the picture stand above the keys row while it shows, and at its foot without it")
-  func notesAboveTheRow() throws {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
-    let row = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
-    let withRow = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, footCover: 52)
-    #expect(try #require(withRow.picture).footCover == 52)
-    let without = state([studio], chosen: chosen, visit: visit(.connected(watching)), footCover: 52)
-    #expect(try #require(without.picture).footCover == .zero)
   }
 
   @Test("the gesture tip shows in the control note's place, with no key")

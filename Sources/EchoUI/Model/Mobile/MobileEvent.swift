@@ -52,8 +52,7 @@ public enum MobileEvent: Equatable, Sendable {
   case closeGestures
   /// What the person does on the keys row.
   case keys(KeyRowEvent)
-  /// The room the Mac's picture has, as the window lays it out.
-  case pictureRoom(CGSize)
-  /// How far up from the foot of the picture's room what covers it reaches, as the keys row: nil while nothing does.
-  case cover(CGFloat?)
+  /// The room the Mac's picture has and what stands at its foot, the keys row and Echo's own keyboard, as the window
+  /// lays them out.
+  case pictureRoom(PictureRoom)
 }

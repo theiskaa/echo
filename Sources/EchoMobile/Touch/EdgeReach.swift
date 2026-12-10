@@ -1,11 +1,12 @@
 import CoreGraphics
 
 /// The picture's edges as a finger reaches them, on the part of the picture nothing covers: the keys row, the strip and
-/// the keyboard below it, the bar above. A band runs just inside each of that part's edges, so the bottom one sits on
-/// the row's top while the row covers the Mac's Dock. A one-finger swipe that lands in a band and moves in from it
-/// sends the Mac's pointer to that edge of its display, at the finger's place along it, so the Mac shows its hidden
-/// Dock or menu bar; that point is also the place the picture lifts clear of what covers it. Two fingers landing near
-/// the right edge are the Mac's Notification Center swipe. Pure.
+/// the keyboard below it, the bar above. A band runs just inside each of that part's edges: at Fit, where the picture
+/// stands above the keys row, the bottom one runs along the picture's own bottom edge, and at 100%, or under a
+/// keyboard, it sits on the top of what covers the picture's foot. A one-finger swipe that lands in a band and moves in
+/// from it sends the Mac's pointer to that edge of its display, at the finger's place along it, so the Mac shows its
+/// hidden Dock or menu bar; that point is also the place the picture lifts clear of a keyboard. Two fingers landing
+/// near the right edge are the Mac's Notification Center swipe. Pure.
 nonisolated struct EdgeReach {
   /// How far in from an edge a swipe may land and still reach it, in points: a fingertip's edge on glass that has none
   /// to feel in a window. A starting value, to be set by feel on the device.

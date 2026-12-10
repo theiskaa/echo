@@ -11,12 +11,14 @@ import QuartzCore
 /// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
 /// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); the
 /// control note, shown for a moment the first time control begins in a visit, and once ever, after it, the tip about
-/// the Mac trackpad's gestures; while something covers the foot of the picture's room, as the keys row, how far the
+/// the Mac trackpad's gestures; the picture's room and what stands at its foot (``PictureRoom``), the keys row, which
+/// the room ends above at Fit, and Echo's own keyboard, which the room can't make way for: while one is up, how far the
 /// picture's card rises at Fit to keep the place the person works at clear of it (``KeyboardLift``), the place being
 /// where they last clicked or reached an edge, and how much of the stage is covered; the Mac's pointer's shape, which
 /// Trackpad mode draws; and how fingers point, worked out from the room as control first starts in a visit to a Mac
 /// the person never picked a way for (``TouchModeDefault``). It tells the Mac the stage's size once per size, and
-/// nothing while held.
+/// nothing while held: as the keys row comes or goes the picture fits its room afresh, and the size the stage ends at
+/// is told once the room has stayed as it is for ``Motion/roomSettle``.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -34,11 +36,14 @@ final class StagePane {
   private(set) var linePlays = 0
   /// Whether the tip about pasting without being asked shows over the keys row.
   private(set) var pasteTip = false
-  /// How far the picture's card rises at Fit, in points; none at 100%, where the picture already fills its room.
+  /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
+  /// picture's room ends above, and none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
-  /// How far up from the foot of the picture's room what covers it reaches, while something does: at 100% the stage
-  /// lets the picture scroll clear of it.
-  private(set) var cover: CGFloat?
+  /// How much of the stage what stands over the picture's room covers: the bar at its top, the keys row and the
+  /// keyboard at its foot. At 100% the stage fills the whole room, under the bar, and the row and the keyboard cover
+  /// its foot; at Fit the stage is the picture, standing above the row as it fits and risen by the lift, so only a
+  /// keyboard that reaches it covers its foot, and the bar its top once it has risen under it.
+  private(set) var covered: (top: CGFloat, bottom: CGFloat) = (0, 0)
   /// The shown display's size in the Mac's points, which a finger's scroll is scaled to; nil until the Mac says.
   private(set) var points: CGSize?
   /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
@@ -69,8 +74,10 @@ final class StagePane {
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
   @ObservationIgnored private var tipTimer: Task<Void, Never>?
-  // The picture's room, as the window last measured it.
-  @ObservationIgnored private var room: CGSize?
+  // The picture's room and what stands at its foot, as the window last measured them.
+  @ObservationIgnored private var room: PictureRoom?
+  // The wait for the picture's room to stay as it is, once the keys row came or went.
+  @ObservationIgnored private var settleTimer: Task<Void, Never>?
   // Where the person last worked on the picture, as a share of its height: where they last clicked.
   @ObservationIgnored private var place: CGFloat?
   // How fingers point on a Mac the person never picked a way for, worked out once a visit.
@@ -108,24 +115,12 @@ final class StagePane {
     noteTimer?.cancel()
     lineTimer?.cancel()
     gestureTipTimer?.cancel()
+    settleTimer?.cancel()
   }
 
   /// What the stage says over the visit's picture now.
   var lines: StageLines {
     StageLines(noteShown: noteShown, gestureTip: gestureTip, switchLine: switchLine, plays: linePlays)
-  }
-
-  /// How much of the stage what covers the picture's room covers: the bar at its top, the keys row or the keyboard at
-  /// its foot. At 100% the stage fills the room, under the bar, and only the foot is covered; at Fit the stage is the
-  /// picture, standing in its room as it fits and risen by the lift, so only what reaches it covers it.
-  var covered: (top: CGFloat, bottom: CGFloat) {
-    guard scale == .fit, let room else {
-      return (.zero, cover ?? .zero)
-    }
-    let frame = PictureFit.frame(display: shape ?? .zero, in: room)
-    let top = max(.zero, lift - frame.minY)
-    let bottom = max(.zero, (cover ?? .zero) - (room.height - frame.maxY) - lift)
-    return (top, bottom)
   }
 
   /// The Mac's pointer is in this shape now.
@@ -213,13 +208,14 @@ final class StagePane {
     switchLine = nil
     hidePasteTip()
     _ = endReshaping()
+    _ = endSettling()
     viewport.newVisit()
     place = nil
     points = nil
     pointing = TouchModeDefault()
     tipWaits = false
     hideGestureTip()
-    relift()
+    restand()
   }
 
   /// A new session began, which knows no size yet.
@@ -243,7 +239,7 @@ final class StagePane {
         reshaping = true
         viewport.hold(.fitting)
       }
-      relift()
+      restand()
     }
     tell(viewport.shows(display.id))
   }
@@ -254,32 +250,31 @@ final class StagePane {
   func show(scale: ViewerScale) {
     if scale != self.scale {
       self.scale = scale
-      relift()
+      restand()
     }
   }
 
-  /// The window measured the picture's room.
+  /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture
+  /// fits its room afresh, gliding there: nothing is told meanwhile, and the size the stage ends at is told once the
+  /// room has stayed as it is for ``Motion/roomSettle``, so a row that comes and goes again at once tells nothing.
   ///
-  /// - Parameter room: Its size, in points.
-  func room(_ room: CGSize) {
+  /// - Parameter room: The room, in points.
+  func room(_ room: PictureRoom) {
+    guard room != self.room else {
+      return
+    }
+    let rowMoved = self.room.map { $0.row != room.row } ?? false
     self.room = room
-    relift()
+    if rowMoved {
+      settle()
+    }
+    restand()
     settlePointing()
   }
 
-  /// The window measured how far up from the foot of the picture's room what covers it reaches.
-  ///
-  /// - Parameter cover: How far, in points; nil while nothing covers it.
-  func covered(_ cover: CGFloat?) {
-    if cover != self.cover {
-      self.cover = cover
-    }
-    relift()
-  }
-
-  /// The person clicked `point` of the picture: the place they work at, which the picture keeps clear of what covers
-  /// its room's foot. Only a click, never the pointer passing, so the picture doesn't creep under a pointer resting
-  /// near the row.
+  /// The person clicked `point` of the picture: the place they work at, which the picture keeps clear of a keyboard
+  /// over its room's foot. Only a click, never the pointer passing, so the picture doesn't creep under a pointer
+  /// resting near the keyboard.
   ///
   /// - Parameters:
   ///   - point: Where, in the picture's own points from its top left.
@@ -289,7 +284,7 @@ final class StagePane {
       return
     }
     place = point.y / picture.height
-    relift()
+    restand()
   }
 
   /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in
@@ -426,24 +421,50 @@ final class StagePane {
   // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else what the
   // room said as control first started in the visit.
   private func settlePointing() {
-    guard input.controlling, let room, room.width > 0, room.height > 0 else {
+    guard input.controlling, let room = room?.whole, room.width > 0, room.height > 0 else {
       return
     }
     pick(pointing.mode(room: room, picked: picked()))
   }
 
-  // How far the card rises now: at Fit, as the place, the cover and the picture's frame in its room stand.
-  private func relift() {
-    var next: CGFloat = 0
+  // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear
+  // of a keyboard, and how much of the stage is covered then. Each is said only as it changes.
+  private func restand() {
+    var lift: CGFloat = 0
+    var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
     if scale == .fit, let room {
-      let frame = PictureFit.frame(display: shape ?? .zero, in: room)
+      let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting)
       let place = place.map { frame.minY + $0 * frame.height }
-      let cover = cover.map { room.height - $0 }
-      next = KeyboardLift.lift(lift, place: place, cover: cover, bottom: frame.maxY)
+      lift = KeyboardLift.lift(self.lift, place: place, cover: room.cover, bottom: frame.maxY)
+      covered.top = max(.zero, lift - frame.minY)
+      covered.bottom = room.cover.map { max(.zero, frame.maxY - lift - $0) } ?? .zero
     }
-    if next != lift {
-      lift = next
+    if lift != self.lift {
+      self.lift = lift
     }
+    if covered != self.covered {
+      self.covered = covered
+    }
+  }
+
+  // The keys row came or went: the viewport is held, and let go once the room has stayed as it is. A wait under way
+  // starts over, so only the room the row ends in is told.
+  private func settle() {
+    viewport.hold(.settling)
+    settleTimer?.cancel()
+    settleTimer = after(Motion.roomSettle) { pane in
+      pane.tell(pane.endSettling())
+    }
+  }
+
+  // The room has stayed as it is, or the visit it was for ended.
+  private func endSettling() -> Viewport? {
+    guard let settleTimer else {
+      return nil
+    }
+    settleTimer.cancel()
+    self.settleTimer = nil
+    return viewport.release(.settling)
   }
 
   // The stage is laid out at the new shape, or the visit it was for ended.

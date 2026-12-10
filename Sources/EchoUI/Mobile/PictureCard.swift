@@ -6,10 +6,11 @@ import SwiftUI
 /// shape is known the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its
 /// own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into, and the shadow comes
 /// from the card's ground under it. The control note shows as the state says, and the control hint plays at the
-/// picture's foot. While the keys row covers the room's foot, the card rises as the state says, its top going under
-/// the bar, whose ground shows then; the notes and the line stand above what covers its foot. iOS's own, as the Mac's
-/// window places its picture with an AppKit pane inside the window's card; the rule that fits it, the card's face and
-/// what is over it are the Mac's.
+/// picture's foot. Its room ends above the keys row while that shows (``PictureRoom``), so the row covers none of it.
+/// While a keyboard covers the room's foot, the card rises as the state says, its top going under the bar, whose
+/// ground shows then; the notes and the line stand above what covers its foot. iOS's own, as the Mac's window places
+/// its picture with an AppKit pane inside the window's card; the rule that fits it, the card's face and what is over
+/// it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?

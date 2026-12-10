@@ -6,11 +6,13 @@ import SwiftUI
 /// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
 /// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
 /// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
-/// (``KeyRow``) stands across the foot of the picture's room, over the picture, and rides on top of Echo's own keyboard
-/// while it is up, never another app's; the row and any keyboard coming and going never resize the picture, and the
-/// card rises at Fit as the state says, the bar's own ground showing under its controls while it has. The window tells
-/// the picture's room, and how far up its foot the row reaches, as they change. Settings' shortcut card takes the next
-/// key typed through the recorder given. Help › Gestures shows in a sheet of its own (``GestureList``).
+/// (``KeyRow``) stands across the foot of the picture's room, and the picture's room ends above it (``PictureRoom``):
+/// at Fit the picture fits and centres above the row, never under it, and glides to its new fit as the row comes or
+/// goes, in the row's own move; at 100% it scrolls clear of the row. The row rides on top of Echo's own keyboard while
+/// it is up, never another app's. A keyboard takes none of the picture's room: the card rises at Fit as the state
+/// says, the bar's own ground showing under its controls while it has. The window tells the picture's room, and what
+/// stands at its foot, as they change. Settings' shortcut card takes the next key typed through the recorder given.
+/// Help › Gestures shows in a sheet of its own (``GestureList``).
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
@@ -26,10 +28,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
   @State private var windowInsets = EdgeInsets()
-  // The picture's room in the window, which the card's lift reckons with.
-  @State private var pictureRoom = CGRect.zero
-  // The keys row's top in the window, while it shows.
-  @State private var rowTop: CGFloat?
+  // The picture's whole room, as it lays out.
+  @State private var wholeRoom = CGSize.zero
+  // The keys row's height, as it last laid out.
+  @State private var rowHeight: CGFloat?
 
   /// Creates the window's content.
   ///
@@ -66,23 +68,27 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       MobileSidebar(state: state, send: send)
     } detail: {
       ZStack {
-        // The picture's room reaches the window's sides and bottom whatever stands over them there, so nothing that
-        // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home
-        // indicator, which the window's own safe area holds.
-        PictureCard(state: state.picture) {
-          picture
+        // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar
+        // that shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the
+        // home indicator, which the window's own safe area holds. The keys row is in the room, after the picture to
+        // VoiceOver.
+        PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
+          PictureCard(state: state.picture) {
+            picture
+          }
+          .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
+          .opacity(showsPicture ? 1 : 0)
+          .accessibilityHidden(!showsPicture)
+          keyRow
         }
-        .onGeometryChange(for: CGRect.self) { proxy in
-          proxy.frame(in: .global)
-        } action: { frame in
-          pictureRoom = frame
+        .onGeometryChange(for: CGSize.self) { proxy in
+          proxy.size
+        } action: { size in
+          wholeRoom = size
         }
         .padding(cardInsets)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
-        .opacity(showsPicture ? 1 : 0)
-        .accessibilityHidden(!showsPicture)
         stage
-        keyRow
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
@@ -91,11 +97,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
             .presentationSizing(.form)
         }
       }
-      .onChange(of: pictureRoom.size, initial: true) { _, room in
+      .onChange(of: room, initial: true) { _, room in
         send(.pictureRoom(room))
-      }
-      .onChange(of: cover, initial: true) { _, cover in
-        send(.cover(cover))
       }
       .background(Palette.page)
       .onGeometryChange(for: CGFloat.self) { proxy in
@@ -221,20 +224,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // The keys row across the foot of the picture's room, as wide as the card, after the picture to VoiceOver, on top of
-  // Echo's own keyboard while it is up.
+  // The keys row, as wide as the picture's room, whose layout stands it across the room's foot. Its height is its own,
+  // measured as it lays out.
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
       KeyRow(state: keys) { send(.keys($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
-          proxy.frame(in: .global).minY
-        } action: { top in
-          rowTop = top
+          proxy.size.height
+        } action: { height in
+          rowHeight = height
         }
-        .onDisappear { rowTop = nil }
-        .padding(rowInsets)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .ignoresSafeArea(edges: [.horizontal, .bottom])
+        .transition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
     }
   }
 
@@ -271,17 +271,23 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     )
   }
 
-  // The keys row's room from the window's sides and bottom: the card's, or above a keyboard that is up.
-  private var rowInsets: EdgeInsets {
-    var insets = cardInsets
-    insets.top = .zero
-    insets.bottom = max(insets.bottom, keyboardRoom)
-    return insets
+  // How far up from the foot of the picture's room Echo's own keyboard reaches, while it is up.
+  private var keyboardReach: CGFloat {
+    max(.zero, keyboardRoom - cardInsets.bottom)
   }
 
-  // How far up from the foot of the picture's room the keys row reaches, while it shows.
-  private var cover: CGFloat? {
-    rowTop.map { pictureRoom.maxY - $0 }
+  // The picture's room and what stands at its foot, as they lay out: what the window tells of them.
+  private var room: PictureRoom {
+    PictureRoom(whole: wholeRoom, row: showsRow ? rowHeight : nil, keyboard: keyboardReach)
+  }
+
+  // Whether the picture fits its room, which then ends above the keys row; at 100% it scrolls in the whole room.
+  private var fitsRoom: Bool {
+    state.picture?.chrome.scale != .actual
+  }
+
+  private var showsRow: Bool {
+    state.keys != nil
   }
 
   // Whether the picture's card has risen, its top under the bar.

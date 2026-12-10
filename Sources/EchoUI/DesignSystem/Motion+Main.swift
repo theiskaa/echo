@@ -6,10 +6,16 @@ extension Motion {
   /// The curve a page or the header's controls come in on, landing gently.
   static let arrive = (0.22, 0.9, 0.3, 1.0)
   /// The sidebar hiding or showing, the card's edge and the header's inset with it, and the sidebar sliding over the
-  /// card: no bounce, and pressed again mid-way it turns back from where it is.
+  /// card: no bounce, and pressed again mid-way it turns back from where it is. On iOS the keys row comes and goes on
+  /// it, the picture's card gliding to its new fit with the row.
   static let slide = Animation.spring(duration: slideDuration, bounce: 0)
   /// How long the sidebar slides, which the window growing to a picture's shape takes too, so the two read as one.
   public static let slideDuration = 0.35
+  /// How long the picture's room on iOS stays as it is, once the keys row came or went, before the Mac is told the
+  /// picture's new size: twice the row's glide (``slideDuration``). By then the picture rests in its new fit, a spring
+  /// of 0.35 s having less than a hundredth of a point left of the 56 pt the row moves it; and a row that a key hides
+  /// and the next touch brings back within it tells the Mac nothing, as every size told starts its picture afresh.
+  public static let roomSettle = Duration.seconds(slideDuration * 2)
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: 0.2)
   /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.

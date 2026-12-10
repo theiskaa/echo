@@ -10,9 +10,10 @@
   /// while the person controls the Mac there it doesn't scroll itself, as the scrolls are the Mac's, and the pointer
   /// resting near an edge glides it instead. It lays out again as the pane's shape or scale changes and as it moves to
   /// another screen, whose scale may differ. While the keys row covers its foot at 100%, the picture scrolls clear of
-  /// it and the pointer under it glides the picture. It takes the keys while a visit on it could be controlled, and
-  /// hands its presses, the pointer's clicks and scrolls to the pane's input (``StageInput``), telling the pane where
-  /// it clicked, the place the picture keeps clear of the row at Fit. Fingers on it point as the input's mode says,
+  /// it and the pointer under it glides the picture; at Fit the row covers none of it, as the picture's room ends
+  /// above the row. It takes the keys while a visit on it could be controlled, and hands its presses, the pointer's
+  /// clicks and scrolls to the pane's input (``StageInput``), telling the pane where it clicked, the place the picture
+  /// keeps clear of a keyboard at Fit. Fingers on it point as the input's mode says,
   /// tapping where they land or moving the pointer it draws over the picture in the Mac's own shape, and make the Mac
   /// trackpad's gestures, each gesture in its order (``GestureOrder``). To VoiceOver it is one element: the Mac's
   /// screen, valued by where the visit stands, which takes touches directly.
@@ -38,7 +39,7 @@
     var gliding = EdgeGlide()
     /// The button the pointer's press holds, while one does.
     var heldButton: UInt8?
-    /// How much of the stage's foot the keys row covers, while it shows.
+    /// How much of the stage's foot the keys row or a keyboard covers.
     private(set) var cover: CGFloat = 0
     // How much of the stage's top the bar covers, as the picture rises under it at Fit.
     private var coverTop: CGFloat = 0
@@ -186,7 +187,8 @@
       CATransaction.commit()
       scroller.contentSize = layout.size
       let margin = layout.margin
-      // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the card rises instead.
+      // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the row covers none of the picture,
+      // and the card rises clear of a keyboard instead.
       let covered = layout.roundsPicture ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
@@ -232,7 +234,7 @@
         .intersection(uncovered)
     }
 
-    /// The stage less what the keys row covers at its foot and the bar at its top.
+    /// The stage less what the keys row or a keyboard covers at its foot and the bar at its top.
     var uncovered: CGRect {
       let height = max(.zero, bounds.height - cover - coverTop)
       return CGRect(x: bounds.minX, y: bounds.minY + coverTop, width: bounds.width, height: height)

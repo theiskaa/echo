@@ -250,18 +250,11 @@ final class StageController {
     pane.showPasteTip()
   }
 
-  /// The window measured the picture's room.
+  /// The window measured the picture's room and what stands at its foot.
   ///
-  /// - Parameter room: Its size, in points.
-  func pictureRoom(_ room: CGSize) {
+  /// - Parameter room: The room, in points.
+  func pictureRoom(_ room: PictureRoom) {
     pane.room(room)
-  }
-
-  /// The window measured how far up from the foot of the picture's room what covers it reaches.
-  ///
-  /// - Parameter cover: How far, in points; nil while nothing covers it.
-  func covered(_ cover: CGFloat?) {
-    pane.covered(cover)
   }
 
   /// Whether the keys row shows: as it hides, every key it holds comes up.

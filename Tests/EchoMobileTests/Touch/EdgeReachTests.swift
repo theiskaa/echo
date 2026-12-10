@@ -4,9 +4,9 @@ import Testing
 @testable import EchoMobile
 
 struct EdgeReachTests {
-  // An iPad Air's window in landscape, the picture at Fit under the bar, and the keys row's top at 860.
+  // An iPad Air's window in landscape, the picture at Fit under the bar and above the keys row, whose top is at 916.
   private let picture = CGRect(x: 8, y: 60, width: 1357, height: 848)
-  private let aboveRow = CGRect(x: 0, y: 0, width: 1373, height: 860)
+  private let aboveRow = CGRect(x: 0, y: 0, width: 1373, height: 916)
   private let down = CGPoint(x: 0, y: 5)
   private let up = CGPoint(x: 0, y: -5)
 
@@ -31,13 +31,12 @@ struct EdgeReachTests {
     #expect(edges.reach(from: CGPoint(x: 12, y: 64), moving: CGPoint(x: 3, y: 0)) == .zero)
   }
 
-  @Test(
-    "with the row up the bottom band sits on the row's top edge, and a swipe up from it makes the Mac's bottom the place"
-  )
-  func rowUp() {
+  @Test("above the keys row the bottom band runs along the picture's own bottom edge, where a swipe up reaches it")
+  func bottomEdgeAtFit() {
     let edges = EdgeReach(picture: picture, shown: aboveRow)
-    #expect(edges.reach(from: CGPoint(x: 700, y: 850), moving: up) == CGPoint(x: 692, y: 848))
-    #expect(edges.reach(from: CGPoint(x: 700, y: 900), moving: up) == nil)
+    #expect(edges.reach(from: CGPoint(x: 700, y: 900), moving: up) == CGPoint(x: 692, y: 848))
+    #expect(edges.reach(from: CGPoint(x: 700, y: 880), moving: up) == nil)
+    #expect(edges.reach(from: CGPoint(x: 700, y: 912), moving: up) == nil)
   }
 
   @Test("with the keyboard up the bottom band sits above it")
@@ -59,6 +58,6 @@ struct EdgeReachTests {
     let edges = EdgeReach(picture: picture, shown: aboveRow)
     #expect(edges.isNotificationCenter(CGPoint(x: 1330, y: 400)))
     #expect(!edges.isNotificationCenter(CGPoint(x: 1300, y: 400)))
-    #expect(!edges.isNotificationCenter(CGPoint(x: 1330, y: 880)))
+    #expect(!edges.isNotificationCenter(CGPoint(x: 1330, y: 912)))
   }
 }

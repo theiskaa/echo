@@ -365,13 +365,12 @@
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, hint: mobileSwitchHint))
     }
 
-    /// Studio's picture while controlling, with the keys row at its foot, as Show Keys asked, the card risen `lift`
-    /// points clear of it.
+    /// Studio's picture while controlling, above the keys row at the foot of its room, as Show Keys asked, the card
+    /// risen `lift` points, as it rises clear of a keyboard.
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
       var chrome = mobileControlled
       chrome.status = "Controlling"
-      let cover = KeyRowFit.height(key: KeyRowLayout.key)
-      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift, footCover: cover))
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
       state.keys = row
       state.keysItem = "Hide Keys"
       return state

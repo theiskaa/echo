@@ -123,8 +123,8 @@ struct StagePaneTests {
   }
 
   // A pane whose visit has begun, and what it tells.
-  private func paneTelling() -> (StagePane, Recorder<Viewport>) {
-    let pane = quietPane(clock: ManualClock())
+  private func paneTelling(clock: ManualClock = ManualClock()) -> (StagePane, Recorder<Viewport>) {
+    let pane = quietPane(clock: clock)
     let told = Recorder<Viewport>()
     var events = StageEvents.none
     events.resized = { told.record($0) }
@@ -134,31 +134,111 @@ struct StagePaneTests {
     return (pane, told)
   }
 
-  // A pane over a clipboard that holds nothing, with the control shortcut iOS starts with.
-  @Test("the card rises so the place clicked shows above what covers the room's foot, and settles as the cover goes")
-  func lift() {
+  @Test("with the keys row alone nothing lifts, wherever the person clicked")
+  func noLiftWithTheRowAlone() {
     let pane = quietPane(clock: ManualClock())
-    let room = CGSize(width: 1000, height: 625)
+    let room = PictureRoom(whole: CGSize(width: 1000, height: 625), row: 48)
     pane.show(display: studio)
     pane.room(room)
-    pane.covered(52)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room.fitting)
+    pane.place(CGPoint(x: 10, y: frame.height), in: frame.size)
     #expect(pane.lift == .zero)
-    pane.place(CGPoint(x: 10, y: 600), in: room)
+  }
+
+  @Test("the card rises so the place clicked shows above a keyboard, and settles as the keyboard goes")
+  func lift() {
+    let pane = quietPane(clock: ManualClock())
+    let whole = CGSize(width: 1000, height: 625)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole, keyboard: 52))
+    #expect(pane.lift == .zero)
+    pane.place(CGPoint(x: 10, y: 600), in: whole)
     #expect(pane.lift == 600 - (625 - 52) + KeyboardLift.margin)
-    pane.covered(nil)
+    pane.room(PictureRoom(whole: whole))
     #expect(pane.lift == .zero)
-    pane.covered(52)
+    pane.room(PictureRoom(whole: whole, keyboard: 52))
     pane.show(scale: .actual)
     #expect(pane.lift == .zero)
+  }
+
+  @Test("with a keyboard under the keys row the card keeps its fit above the row and rises clear of the row's top")
+  func liftWithTheRowOnAKeyboard() {
+    let pane = quietPane(clock: ManualClock())
+    let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 300)
+    pane.show(display: studio)
+    pane.room(room)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room.fitting)
+    pane.place(CGPoint(x: 10, y: frame.height), in: frame.size)
+    #expect(pane.lift == frame.maxY - (700 - 300 - 48))
+  }
+
+  @Test("as the keys row comes, the size the stage ends at is told once, after the room has stayed as it is")
+  func rowSettles() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let whole = CGSize(width: 1164, height: 736)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 2328, height: 1456))
+    pane.room(PictureRoom(whole: whole, row: 48))
+    pane.resize(CGSize(width: 2250, height: 1407))
+    pane.resize(CGSize(width: 2176, height: 1360))
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 2328, height: 1456)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 2176, height: 1360))
+  }
+
+  @Test("a keys row that comes where the picture only centres again, its size as it was, tells nothing")
+  func rowWithRoomToSpare() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let whole = CGSize(width: 804, height: 1096)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 1608, height: 1005))
+    pane.room(PictureRoom(whole: whole, row: 48))
+    pane.resize(CGSize(width: 1608, height: 1005))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.roomSettle)
+    await eventually { clock.sleeping == 0 }
+    await settle()
+    #expect(told.all == [Viewport(display: 2, width: 1608, height: 1005)])
+  }
+
+  @Test("a keys row that comes and goes again within the settle time tells nothing")
+  func rowFlaps() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let whole = CGSize(width: 1164, height: 736)
+    let half = Motion.roomSettle / 2
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 2328, height: 1456))
+    pane.room(PictureRoom(whole: whole, row: 48))
+    pane.resize(CGSize(width: 2176, height: 1360))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: half)
+    pane.room(PictureRoom(whole: whole))
+    pane.resize(CGSize(width: 2328, height: 1456))
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: half)
+    await settle()
+    #expect(clock.sleeping == 1)
+    clock.advance(by: half)
+    await eventually { clock.sleeping == 0 }
+    await settle()
+    #expect(told.all == [Viewport(display: 2, width: 2328, height: 1456)])
   }
 
   @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")
   func pointingByRoom() {
     let pane = controllablePane()
-    pane.room(CGSize(width: 1000, height: 700))
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .touch)
-    pane.room(CGSize(width: 400, height: 700))
+    pane.room(PictureRoom(whole: CGSize(width: 400, height: 700)))
     #expect(pane.input.touchMode == .touch)
     pane.end()
     pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
@@ -169,7 +249,7 @@ struct StagePaneTests {
   @Test("the person's pick for the Mac wins over the room")
   func pointingPicked() {
     let pane = controllablePane(picked: .trackpad)
-    pane.room(CGSize(width: 1000, height: 700))
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .trackpad)
   }
@@ -179,7 +259,7 @@ struct StagePaneTests {
     let clock = ManualClock()
     let pane = controllablePane(clock: clock)
     let shown = Recorder<Void>()
-    pane.room(CGSize(width: 1000, height: 700))
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     pane.showGestureTip { shown.record(()) }
     #expect(pane.noteShown)
@@ -200,7 +280,7 @@ struct StagePaneTests {
     let clock = ManualClock()
     let pane = controllablePane(clock: clock)
     let shown = Recorder<Void>()
-    pane.room(CGSize(width: 1000, height: 700))
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     pane.showGestureTip { shown.record(()) }
     pane.draw(.studio(.watching))
@@ -210,28 +290,37 @@ struct StagePaneTests {
     #expect(shown.all.isEmpty)
   }
 
-  @Test("at Fit only what reaches the picture covers the stage; at 100% the row covers its foot")
+  @Test("at Fit the keys row covers none of the stage, whose foot is the picture's own; at 100% it covers its foot")
+  func rowCoversNothingAtFit() {
+    let pane = quietPane(clock: ManualClock())
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: CGSize(width: 1000, height: 600), row: 48))
+    #expect(pane.covered.top == .zero)
+    #expect(pane.covered.bottom == .zero)
+    pane.show(scale: .actual)
+    #expect(pane.covered.bottom == 48)
+  }
+
+  @Test("at Fit only a keyboard that reaches the picture covers the stage's foot")
   func coveredStage() {
     let pane = quietPane(clock: ManualClock())
-    let room = CGSize(width: 1000, height: 700)
+    let room = PictureRoom(whole: CGSize(width: 1000, height: 700), row: 48, keyboard: 100)
     pane.show(display: studio)
     pane.room(room)
-    pane.covered(52)
-    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room.fitting)
     #expect(pane.covered.top == .zero)
-    #expect(pane.covered.bottom == 52 - (room.height - frame.maxY))
+    #expect(pane.covered.bottom == frame.maxY - (700 - 100 - 48))
     pane.show(scale: .actual)
-    #expect(pane.covered.bottom == 52)
+    #expect(pane.covered.bottom == 148)
   }
 
   @Test("at Fit a card risen past the room's top margin goes under the bar by as much as it rose past it")
   func coveredTop() throws {
     let pane = quietPane(clock: ManualClock())
-    let room = CGSize(width: 1000, height: 700)
+    let room = PictureRoom(whole: CGSize(width: 1000, height: 700), keyboard: 300)
     pane.show(display: studio)
     pane.room(room)
-    pane.covered(300)
-    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room)
+    let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room.fitting)
     pane.place(CGPoint(x: 500, y: frame.height - 10), in: frame.size)
     try #require(pane.lift > frame.minY)
     #expect(pane.covered.top == pane.lift - frame.minY)
