@@ -91,7 +91,7 @@ struct LayoutTableTests {
 
   @Test("a key without shift is preferred")
   func unshifted() {
-    let layout = LayoutMaps(plain: [7: "x"], shift: [1: "x"], command: [:], commandShift: [:])
+    let layout = LayoutMaps(plain: [7: "x"], shift: [1: "x"])
     let found = LayoutTable(layout: layout)
       .key(for: "x", held: .control)
     #expect(found?.code == 7)

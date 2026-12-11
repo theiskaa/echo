@@ -1,12 +1,12 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// The one reader of this Mac's keyboard layouts, for ``LayoutTable``: the layout in use (which an input method such as
+/// Watches this Mac's keyboard layouts for ``LayoutTable``: the layout in use (which an input method such as
 /// Japanese types through) and the ASCII-capable one beside it, each key read with `UCKeyTranslate` in four modifier
 /// states. Text Input Sources is main-thread only, so it reads on the main actor, once as it starts and again each
 /// time the input source changes, never in between. Nothing here selects or changes an input source.
 @MainActor
-final class LayoutKeys: NSObject {
+final class LayoutWatch: NSObject {
   // The key codes a layout is read over.
   private static let codes = UInt16(0)..<128
   // ⇧ and ⌘ as `UCKeyTranslate` takes modifiers: Carbon's bits shifted right by 8.

@@ -4,20 +4,10 @@ import EchoWire
 /// modifier: the layout in use first; then, with ⌘ or ⌃ held, the ASCII-capable layout's ⌘ keys, as macOS itself reads
 /// shortcuts on a layout with no Latin letters.
 struct LayoutTable: Equatable, Sendable {
-  /// The layout in use.
-  let layout: LayoutMaps
+  /// The layout in use; with none, nothing is typed as a key.
+  var layout = LayoutMaps()
   /// The ASCII-capable layout macOS uses beside it.
-  let ascii: LayoutMaps
-
-  /// Creates a table; with no layouts given, nothing is typed as a key.
-  ///
-  /// - Parameters:
-  ///   - layout: The layout in use.
-  ///   - ascii: The ASCII-capable layout macOS uses beside it.
-  init(layout: LayoutMaps = LayoutMaps(), ascii: LayoutMaps = LayoutMaps()) {
-    self.layout = layout
-    self.ascii = ascii
-  }
+  var ascii = LayoutMaps()
 
   /// The key that types `character` with the modifiers held, with ⇧ added when only ⇧ reaches it.
   ///

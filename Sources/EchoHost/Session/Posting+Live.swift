@@ -24,7 +24,7 @@ extension Posting {
     )
     // Unstructured: the poster's queue runs for the session; `finish` ends it after letting go of everything.
     let working = Task { await poster?.work() }
-    let layouts = LayoutKeys { poster?.layout($0) }
+    let layouts = LayoutWatch { poster?.layout($0) }
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let watch = LockWatch { locked in
       poster?.lock(locked)

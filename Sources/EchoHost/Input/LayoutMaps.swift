@@ -4,11 +4,11 @@ import Carbon.HIToolbox
 /// ⇧, with ⌘ and with ⌘⇧, since some layouts change their letters while ⌘ is held. Only the keys a person types text
 /// with count, and only characters that aren't controls.
 struct LayoutMaps: Equatable, Sendable {
-  // The keys a person types text with: the main block's, the ISO key among them, and JIS's ¥ and _. Never the keypad's,
-  // whose digits and signs the main keys type too, nor the media keys some layouts give a sign.
   // C0 and C1 controls, and delete between them.
   private static let controls = Set(UInt32(0)..<0x20)
     .union(0x7F...0x9F)
+  // The keys a person types text with: the main block's, the ISO key among them, and JIS's ¥ and _. Never the keypad's,
+  // whose digits and signs the main keys type too, nor the media keys some layouts give a sign.
   private static let typing = Set(UInt16(0)...UInt16(kVK_ANSI_Grave))
     .union([UInt16(kVK_JIS_Yen), UInt16(kVK_JIS_Underscore)])
 
@@ -17,13 +17,8 @@ struct LayoutMaps: Equatable, Sendable {
   private let command: [Character: UInt16]
   private let commandShift: [Character: UInt16]
 
-  /// A layout with no keys, where nothing is typed as a key.
-  init() {
-    self.init(plain: [:], shift: [:], command: [:], commandShift: [:])
-  }
-
   /// Reads a layout from what each of its keys types, by key code, in each modifier state; where two keys type the
-  /// same character, the lower code wins.
+  /// same character, the lower code wins. With none given, nothing is typed as a key.
   ///
   /// - Parameters:
   ///   - plain: What each key types with no modifier.
@@ -31,10 +26,10 @@ struct LayoutMaps: Equatable, Sendable {
   ///   - command: With ⌘.
   ///   - commandShift: With ⌘⇧.
   init(
-    plain: [UInt16: String],
-    shift: [UInt16: String],
-    command: [UInt16: String],
-    commandShift: [UInt16: String]
+    plain: [UInt16: String] = [:],
+    shift: [UInt16: String] = [:],
+    command: [UInt16: String] = [:],
+    commandShift: [UInt16: String] = [:]
   ) {
     self.plain = Self.reversed(plain)
     self.shift = Self.reversed(shift)
