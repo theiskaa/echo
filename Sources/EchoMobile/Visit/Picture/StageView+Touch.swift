@@ -297,12 +297,18 @@
     // Another finger joined one that pans the picture at 100% while the person controls the Mac: the picture's own
     // pan ends, as two fingers are the Mac's scroll.
     private func endPictureScroll() {
-      let pan = scroller.panGestureRecognizer
-      guard pane?.input.controlling == true, pan.isEnabled else {
-        return
+      if pane?.input.controlling == true {
+        cancelPicturePan()
       }
-      pan.isEnabled = false
-      pan.isEnabled = true
+    }
+
+    /// The picture's own pan ends where it is, and stays on for the next finger.
+    func cancelPicturePan() {
+      let pan = scroller.panGestureRecognizer
+      if pan.isEnabled {
+        pan.isEnabled = false
+        pan.isEnabled = true
+      }
     }
 
     // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,

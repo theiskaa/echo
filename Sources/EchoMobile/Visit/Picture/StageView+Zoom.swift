@@ -314,12 +314,8 @@
       }
       // The view kept on the caret stops: a trackpad's pinch or a scroll with ⌘ lands no finger that would stop it.
       stopFollowing()
-      // The picture's own pan ends: the pinch moves the picture now.
-      let pan = scroller.panGestureRecognizer
-      if pan.isEnabled {
-        pan.isEnabled = false
-        pan.isEnabled = true
-      }
+      // The pinch moves the picture now.
+      cancelPicturePan()
       zooming = .following(pinch)
       tick = ZoomTick()
       zoomMark = Log.signposter.beginInterval("Zoom")
