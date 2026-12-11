@@ -6,11 +6,11 @@ struct GestureOrderTests {
   private let all = StageGesture.allCases
 
   @Test(
-    "a one-finger tap waits for the hold, two fingers' for theirs, three fingers' for the swipe, the scroll view for the edge"
+    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view for the edge"
   )
   func waits() {
     let waiting = all.flatMap { gesture in
-      all.filter { GestureOrder.waits(gesture, for: $0) }
+      all.filter { GestureOrder.waits(gesture, for: $0, controlling: true) }
         .map { [gesture, $0] }
     }
     let expected: Set<[StageGesture]> = [
@@ -47,19 +47,23 @@ struct GestureOrderTests {
   func system() {
     for gesture in all {
       #expect(GestureOrder.together(.system, gesture))
-      #expect(!GestureOrder.waits(.system, for: gesture))
-      #expect(!GestureOrder.waits(gesture, for: .system))
+      for controlling in [true, false] {
+        #expect(!GestureOrder.waits(.system, for: gesture, controlling: controlling))
+        #expect(!GestureOrder.waits(gesture, for: .system, controlling: controlling))
+      }
     }
     #expect(GestureOrder.isOn(.system, controlling: false, mode: .touch))
   }
 
   @Test("no gesture waits for one it recognizes with, for one that waits for it, or for one of another finger count")
   func consistent() {
-    for gesture in all {
-      for other in all where GestureOrder.waits(gesture, for: other) {
-        #expect(!GestureOrder.together(gesture, other))
-        #expect(!GestureOrder.waits(other, for: gesture))
-        #expect(gesture.fingers == other.fingers)
+    for controlling in [true, false] {
+      for gesture in all {
+        for other in all where GestureOrder.waits(gesture, for: other, controlling: controlling) {
+          #expect(!GestureOrder.together(gesture, other))
+          #expect(!GestureOrder.waits(other, for: gesture, controlling: controlling))
+          #expect(gesture.fingers == other.fingers)
+        }
       }
     }
   }

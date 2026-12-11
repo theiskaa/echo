@@ -41,7 +41,7 @@ nonisolated enum GestureOrder {
   ///   - other: The one it may wait for.
   ///   - controlling: Whether the person controls the Mac.
   /// - Returns: Whether it waits.
-  static func waits(_ gesture: StageGesture, for other: StageGesture, controlling: Bool = true) -> Bool {
+  static func waits(_ gesture: StageGesture, for other: StageGesture, controlling: Bool) -> Bool {
     waiting[gesture] == other || gesture == .tap && other == .doubleTap && !controlling
   }
 
