@@ -519,6 +519,24 @@ struct ViewerSessionTests {
     _ = await run
   }
 
+  @Test("focus wanted is told before the first viewport, and the Mac's focus reaches the slot as it comes")
+  func focusWanted() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let focuses = Recorder<Focus>()
+    let session = try makeSession(focus: { focuses.record($0) }, report: { _ in })
+    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    session.resize(viewport)
+    session.wantFocus(true)
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    #expect(try await told(on: host) == .focusWanted(FocusWanted(true)))
+    #expect(try await told(on: host) == .viewport(viewport))
+    let focus = Focus(window: nil, caret: nil, field: .text, turn: 1)
+    try await host.control.send(.focus(focus))
+    await eventually { focuses.all == [focus] }
+    close()
+    _ = await run
+  }
+
   @Test("a cap changed during a session reaches the Mac at once, the same one again not at all, and 60 as any other")
   func capChanged() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
@@ -645,6 +663,7 @@ struct ViewerSessionTests {
     store: PairedMacsStore? = nil,
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     awake: AwakeRule = .activities,
     report: @escaping @Sendable (ViewerState) -> Void
@@ -657,6 +676,7 @@ struct ViewerSessionTests {
       clock: clock,
       copied: { _ in },
       pointerShape: pointerShape,
+      focus: focus,
       refused: refused,
       awake: awake,
       report: report,

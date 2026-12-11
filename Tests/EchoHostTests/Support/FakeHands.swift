@@ -35,6 +35,8 @@ final class FakeHands: Sendable {
   let shape = Mutex((now: PointerShape.arrow, reads: 0))
   /// Each display the focus was followed on, nil where it stopped.
   let following = Mutex<[UInt32?]>([])
+  /// Each look at the focus followed.
+  let focusLooks = Mutex<[FocusLook]>([])
   private let readsShape: Bool
   private let report: AsyncStream<Bool>.Continuation
   private let locks: AsyncStream<Bool>
@@ -106,7 +108,8 @@ final class FakeHands: Sendable {
       ),
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
-      follow: { display in self.following.withLock { $0.append(display) } },
+      follow: { display, _ in self.following.withLock { $0.append(display) } },
+      look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
       finish: {

@@ -35,6 +35,7 @@ extension ControlMessage: LaneMessage {
     case PointerShape.kind: .pointerShape(try Framing.decode(PointerShape.self, from: body))
     case Focus.kind: .focus(try Framing.decode(Focus.self, from: body))
     case ActionOff.kind: .actionOff(try Framing.decode(ActionOff.self, from: body))
+    case FocusWanted.kind: .focusWanted(try Framing.decode(FocusWanted.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -64,13 +65,14 @@ extension ControlMessage: LaneMessage {
     case .pointerShape(let message): Framing.encode(message)
     case .focus(let message): Framing.encode(message)
     case .actionOff(let message): Framing.encode(message)
+    case .focusWanted(let message): Framing.encode(message)
     }
   }
 
   /// Which Mac may send it.
   public var sender: Sender {
     switch self {
-    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat: .viewer
+    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat, .focusWanted: .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
       .routes, .pointerShape, .focus, .actionOff:
       .sharedMac

@@ -30,9 +30,12 @@ struct Posting: Sendable {
   var locks: AsyncStream<Bool>
   /// The pointer's shape now, in whichever app shows it; none is read unless given.
   var pointerShape: (@Sendable () async -> PointerShape)? = nil
-  /// Follows the focus in the app in front on this display, or stops; told in `focuses`.
-  var follow: @Sendable (_ display: UInt32?) async -> Void = { _ in }
-  /// The focused window and caret while followed, the newest only, so one that waits is replaced.
+  /// Follows the focus in the app in front on this display, or stops; told in `focuses`, every change with
+  /// `everything`, else only whether what has focus takes typing and its turn.
+  var follow: @Sendable (_ display: UInt32?, _ everything: Bool) async -> Void = { _, _ in }
+  /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
+  var look: @Sendable (FocusLook) async -> Void = { _ in }
+  /// The focus while followed, the newest only, so one that waits is replaced.
   var focuses = AsyncStream<Focus> { $0.finish() }
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.

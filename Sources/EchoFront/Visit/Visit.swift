@@ -26,6 +26,7 @@ package final class Visit {
     case offered(FilesOffered, Fetches.Session)
     case dragged(DragOffered, Fetches.Session)
     case pointerShape(PointerShape)
+    case focus(Focus)
     case refused(SystemAction)
   }
 
@@ -68,6 +69,9 @@ package final class Visit {
   /// keeps the screen lit. Nil until a front end asks, as the Mac's never does.
   @ObservationIgnored package private(set) var frameCap: FrameCap?
   @ObservationIgnored package private(set) var screenQuiet: Duration?
+  /// Whether this device wants to hear the other Mac's focus, given to each session of the visit as it is to the
+  /// session under way.
+  @ObservationIgnored package private(set) var focusWanted = false
   // Every wait the visit makes is on it.
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private var visit: Opened?
@@ -242,6 +246,15 @@ package final class Visit {
   package func cap(_ cap: FrameCap) {
     frameCap = cap
     session?.cap(cap)
+  }
+
+  /// Asks the Mac visited for where its focus is, or stops asking: the session under way is told at once, and each
+  /// later one of the visit before its first viewport.
+  ///
+  /// - Parameter wanted: Whether focus is wanted.
+  package func wantFocus(_ wanted: Bool) {
+    focusWanted = wanted
+    session?.wantFocus(wanted)
   }
 
   /// Lets the screen sleep once a picture has been still this long, in this visit and every one after it, where the
@@ -661,6 +674,7 @@ package final class Visit {
     let (updates, report) = AsyncStream<Update>.makeStream()
     // Only a front end that draws the other Mac's pointer itself hears its shape.
     let shapes: @Sendable (PointerShape) -> Void = { report.yield(.pointerShape($0)) }
+    let focuses: @Sendable (Focus) -> Void = { report.yield(.focus($0)) }
     let session = ViewerSession(
       identity: front.identity,
       name: macs(front.facts()).thisDevice,
@@ -669,6 +683,7 @@ package final class Visit {
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },
       pointerShape: front.surface.pointerShape.map { _ in shapes },
+      focus: front.surface.focus.map { _ in focuses },
       refused: { report.yield(.refused($0)) },
       transfers: files?.transfers,
       fetches: files?.fetches,
@@ -683,6 +698,9 @@ package final class Visit {
     session.showPicture(state.pictureVisible)
     if let frameCap {
       session.cap(frameCap)
+    }
+    if focusWanted {
+      session.wantFocus(true)
     }
     if let screenQuiet {
       session.sleepScreen(after: screenQuiet)
@@ -727,6 +745,11 @@ package final class Visit {
           continue
         }
         front.surface.pointerShape?(shape)
+      case .focus(let focus):
+        guard self.visit?.serial == visit.serial else {
+          continue
+        }
+        front.surface.focus?(focus)
       case .refused(let action):
         guard self.visit?.serial == visit.serial else {
           continue

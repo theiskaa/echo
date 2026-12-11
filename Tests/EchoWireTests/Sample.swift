@@ -69,8 +69,9 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-focus") {
       let window = try #require(Region(x: 4096, y: 8192, width: 32768, height: 32768))
       let caret = try #require(Region(x: 16384, y: 20000, width: 64, height: 512))
-      return ControlMessage.focus(Focus(window: window, caret: caret))
+      return ControlMessage.focus(Focus(window: window, caret: caret, field: .text, turn: 7))
     },
+    Sample("control-focus-wanted") { ControlMessage.focusWanted(FocusWanted(true)) },
     Sample("control-action-off") { ControlMessage.actionOff(ActionOff(.notificationCenter)) },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {

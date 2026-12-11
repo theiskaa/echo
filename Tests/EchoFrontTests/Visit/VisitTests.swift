@@ -529,6 +529,22 @@ struct VisitTests {
     #expect(try await capHeard(on: macAgain) == .fifteen)
   }
 
+  @Test("a visit that wants focus says so to the session after a reconnect, before its first viewport")
+  func focusAfterReconnect() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { closeSecond() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    visit.wantFocus(true)
+    #expect(try await focusWantedHeard(on: mac) == true)
+    closeFirst()
+    try await macAgain.welcome()
+    #expect(try await focusWantedHeard(on: macAgain) == true)
+  }
+
   @Test("a visit hands its quiet time to the session after a reconnect, which lets the screen sleep by it")
   func quietAfterReconnect() async throws {
     let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
@@ -563,6 +579,19 @@ struct VisitTests {
   }
 
   // The first frame cap the Mac hears, which a session says before anything else of its picture.
+  private func focusWantedHeard(on mac: Link) async throws -> Bool? {
+    while true {
+      switch try await mac.control.receive() {
+      case .focusWanted(let said):
+        return said.wanted
+      case .viewport:
+        return nil
+      default:
+        break
+      }
+    }
+  }
+
   private func capHeard(on mac: Link) async throws -> FrameCap? {
     while true {
       switch try await mac.control.receive() {

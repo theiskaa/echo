@@ -6,9 +6,10 @@ struct FocusSource {
   /// Calls `changed` with the app in front, if any, at once and whenever another app comes to the front, until the
   /// function returned is called.
   var fronts: (_ changed: @escaping @MainActor (pid_t?) -> Void) -> () -> Void
-  /// Calls `changed` whenever the app's focus, selection or focused window changes, until the function returned is
-  /// called; nil when the app refuses to be observed.
-  var observe: (_ app: pid_t, _ changed: @escaping @MainActor () -> Void) -> (() -> Void)?
-  /// The app's focused window and caret, in global points from the top left of the main display; nil when unknown.
-  var rects: (_ app: pid_t) -> (window: CGRect?, caret: CGRect?)
+  /// Calls `changed` whenever the app's focus or focused window changes, and with `everything` its selection and its
+  /// window moving or resizing too, until the function returned is called; nil when the app refuses to be observed.
+  var observe: (_ app: pid_t, _ everything: Bool, _ changed: @escaping @MainActor () -> Void) -> (() -> Void)?
+  /// The focus as it stands: in whichever app holds the keyboard's focus, a panel that never comes to the front among
+  /// them, else in `app`, the app in front.
+  var read: (_ app: pid_t?) -> FocusRead
 }

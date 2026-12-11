@@ -38,6 +38,7 @@ public actor ViewerSession {
   private let offered: @Sendable (FilesOffered, Fetches.Session) -> Void
   private let dragged: @Sendable (DragOffered, Fetches.Session) -> Void
   private let pointerShape: (@Sendable (PointerShape) -> Void)?
+  private let focus: (@Sendable (Focus) -> Void)?
   private let refused: @Sendable (SystemAction) -> Void
   private let transfers: Transfers?
   private let fetches: Fetches?
@@ -48,14 +49,16 @@ public actor ViewerSession {
   private let elapsed: @Sendable () -> Duration
   private let playback = Playback()
   private let arrivals = ArrivalTally()
-  // What the shared Mac is still to be told of the picture: the newest viewport not yet sent, and the newest cap asked
-  // for, each set from the app without waiting. One task tells both, woken by `asked`, so a cap leaves before the
-  // viewport given after it and the newest cap is the last the Mac hears.
-  private let telling = Mutex((viewport: Viewport?.none, cap: FrameCap?.none))
+  // What the shared Mac is still to be told: the newest viewport not yet sent, the newest cap asked for, and whether
+  // focus is wanted, each set from the app without waiting. One task tells them, woken by `asked`, so a cap or focus
+  // wanted leaves before the viewport given after it and the newest is the last the Mac hears.
+  private let telling = Mutex((viewport: Viewport?.none, cap: FrameCap?.none, focus: Bool?.none))
   private let tellings: AsyncStream<Void>
   private let asked: AsyncStream<Void>.Continuation
   // The cap the shared Mac holds in this session: 60 until it is told another.
   private var capTold = FrameCap.sixty
+  // Whether the shared Mac was told focus is wanted in this session: none is until it is.
+  private var focusTold = false
   // How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
   private let screenQuiet = Mutex(Duration?.none)
   // What the window shows now, set from the app without waiting: stats are summarised, and the picture drawn, only
@@ -116,6 +119,8 @@ public actor ViewerSession {
   ///     the press that began it, and the session's turn at fetching, on no particular thread.
   ///   - pointerShape: Called with the shared Mac's pointer's shape, on no particular thread, for a viewer that draws
   ///     the pointer itself; none is told unless given, as a Mac's own pointer shows over its picture.
+  ///   - focus: Called with where the shared Mac's focus is, on no particular thread, for a viewer that asks for it
+  ///     with ``wantFocus(_:)``; none is told unless given.
   ///   - refused: Called with each system action the shared Mac couldn't carry out, on no particular thread.
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
@@ -130,6 +135,7 @@ public actor ViewerSession {
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
@@ -146,6 +152,7 @@ public actor ViewerSession {
       offered: offered,
       dragged: dragged,
       pointerShape: pointerShape,
+      focus: focus,
       refused: refused,
       transfers: transfers,
       fetches: fetches,
@@ -164,6 +171,7 @@ public actor ViewerSession {
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
+    focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
@@ -181,6 +189,7 @@ public actor ViewerSession {
     self.offered = offered
     self.dragged = dragged
     self.pointerShape = pointerShape
+    self.focus = focus
     self.refused = refused
     self.transfers = transfers
     self.fetches = fetches
@@ -356,6 +365,16 @@ public actor ViewerSession {
   /// - Parameter cap: The most new pictures a second; 60 is no cap at all.
   public nonisolated func cap(_ cap: FrameCap) {
     telling.withLock { $0.cap = cap }
+    asked.yield()
+  }
+
+  /// Asks the shared Mac for where its focus is, or stops asking, as while the person controls it from a device whose
+  /// on-screen keyboard follows the Mac's text fields. The newest stands, and a session that wants it says so before
+  /// its first viewport. A session never asked tells the Mac nothing.
+  ///
+  /// - Parameter wanted: Whether focus is wanted.
+  public nonisolated func wantFocus(_ wanted: Bool) {
+    telling.withLock { $0.focus = wanted }
     asked.yield()
   }
 
@@ -558,16 +577,20 @@ public actor ViewerSession {
     }
   }
 
-  // Tells the shared Mac what waits to be told: the cap first, when it isn't the one the Mac holds, then the viewport,
-  // if a new one waits.
+  // Tells the shared Mac what waits to be told: the cap and whether focus is wanted first, each when it isn't what the
+  // Mac holds, then the viewport, if a new one waits.
   private func tell(_ link: Link) async throws(LinkError) {
-    let (viewport, cap) = telling.withLock { telling in
+    let (viewport, cap, focus) = telling.withLock { telling in
       defer { telling.viewport = nil }
       return telling
     }
     if let cap, cap != capTold {
       capTold = cap
       try await link.control.send(.frameCap(cap))
+    }
+    if let focus, focus != focusTold {
+      focusTold = focus
+      try await link.control.send(.focusWanted(FocusWanted(focus)))
     }
     if let viewport {
       await playback.redraw()
@@ -695,13 +718,12 @@ public actor ViewerSession {
       case .actionOff(let off):
         refused(off.action)
         continue
-      // The focus serves a viewer showing a part of the display, as a phone zoomed in following the caret; none here
-      // shows a part.
-      case .focus:
+      case .focus(let focus):
+        self.focus?(focus)
         continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
       case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap,
-        .beat:
+        .beat, .focusWanted:
         break
       }
       publish()

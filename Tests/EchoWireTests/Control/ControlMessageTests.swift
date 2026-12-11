@@ -20,6 +20,7 @@ struct ControlMessageTests {
       (UInt8(21), Data([45])),
       (UInt8(23), Data([0])),
       (UInt8(23), Data([9])),
+      (UInt8(24), Data([2])),
     ]
   )
   func undefinedValue(kind: UInt8, body: Data) {
@@ -196,11 +197,23 @@ struct ControlMessageTests {
     #expect(ControlMessage.beat(beat).sender == .viewer)
   }
 
+  @Test("a focus with a field past secret, or that ends after its two regions, is refused")
+  func focusField() {
+    let regions = [UInt8](repeating: 0, count: 16)
+    #expect(throws: WireError.unknownValue) {
+      try ControlMessage.decode(kind: 22, body: Data(regions + [4, 0]))
+    }
+    #expect(throws: WireError.truncated) {
+      try ControlMessage.decode(kind: 22, body: Data(regions))
+    }
+  }
+
   @Test(
-    "only the viewer may cap frames, and only the shared Mac may send routes, the pointer's shape, focus or action off"
+    "only the viewer caps frames or wants focus; only the shared Mac sends routes, a pointer shape, focus, action off"
   )
   func newSenders() {
     #expect(ControlMessage.frameCap(.fifteen).sender == .viewer)
+    #expect(ControlMessage.focusWanted(FocusWanted(true)).sender == .viewer)
     #expect(ControlMessage.routes(Routes(firstOf: [])).sender == .sharedMac)
     #expect(ControlMessage.pointerShape(.arrow).sender == .sharedMac)
     #expect(ControlMessage.focus(Focus(window: nil, caret: nil)).sender == .sharedMac)

@@ -299,7 +299,7 @@ struct HostSessionTests {
     _ = await session
   }
 
-  @Test("focus is sent only while the viewport carries a region, at most ten a second, the newest waiting")
+  @Test("focus is sent only while the viewer wants it or the viewport carries a region, at most ten a second")
   func focus() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
@@ -347,6 +347,31 @@ struct HostSessionTests {
     hands.allowed.withLock { $0 = false }
     clock.advance(by: .seconds(1))
     await eventually { hands.following.withLock { $0 } == [1, nil, 1, nil] }
+    close()
+    _ = await session
+  }
+
+  @Test("focus wanted is followed with no region, and only then does a click posted bring one look a moment later")
+  func focusWanted() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = Self.run(host, hands: hands, on: clock)
+    let up = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 0, y: 0)))
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    _ = try await Self.next(on: viewer) { if case .streamStarted = $0 { true } else { nil } }
+    try await viewer.input.send(up.stamped(HostTime.now()))
+    await eventually { hands.posted.withLock { $0.count } == 1 }
+    try await viewer.control.send(.focusWanted(FocusWanted(true)))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    // The probes and the Accessibility check wait on the clock; the look after the click joins them.
+    await eventually { clock.sleeping == 2 }
+    try await viewer.input.send(up.stamped(HostTime.now()))
+    await eventually { clock.sleeping == 3 }
+    clock.advance(by: .milliseconds(100))
+    await eventually { hands.focusLooks.withLock { $0 } == [.click] }
+    try await viewer.control.send(.focusWanted(FocusWanted(false)))
+    await eventually { hands.following.withLock { $0 } == [1, nil] }
     close()
     _ = await session
   }

@@ -33,6 +33,9 @@ package struct VisitSurface: Sendable {
   /// The other Mac's pointer's shape, for a front end that draws the pointer itself, as fingers on glass leave no
   /// pointer of the device's own; nil where the device's pointer shows the other Mac's own.
   package var pointerShape: (@MainActor @Sendable (PointerShape) -> Void)?
+  /// Where the other Mac's focus is, for a front end whose on-screen keyboard follows the other Mac's text fields; nil
+  /// where the device's own keyboard types, as on a Mac.
+  package var focus: (@MainActor @Sendable (Focus) -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -50,6 +53,7 @@ package struct VisitSurface: Sendable {
   ///   - endDrag: Ends a drag out.
   ///   - dragOut: Begins a drag out.
   ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
+  ///   - focus: Hears the other Mac's focus; nil, as on a Mac, for none.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
@@ -63,7 +67,8 @@ package struct VisitSurface: Sendable {
     draw: @escaping @MainActor @Sendable (ViewerChromeState) -> Void,
     endDrag: @escaping @MainActor @Sendable () -> Void,
     dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void,
-    pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil
+    pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
+    focus: (@MainActor @Sendable (Focus) -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin
@@ -78,5 +83,6 @@ package struct VisitSurface: Sendable {
     self.endDrag = endDrag
     self.dragOut = dragOut
     self.pointerShape = pointerShape
+    self.focus = focus
   }
 }

@@ -1,19 +1,20 @@
 import AppKit
 import ApplicationServices
+import EchoWire
 
 extension FocusSource {
-  // What an app is observed for: focus or the selection, where the caret is, moving, and its focused window changing,
-  // moving or resizing.
-  private static let notifications = [
-    kAXFocusedUIElementChangedNotification, kAXSelectedTextChangedNotification, kAXFocusedWindowChangedNotification,
-    kAXWindowMovedNotification, kAXWindowResizedNotification,
-  ]
+  // What an app is observed for: focus, and its focused window changing; with everything, the selection, where the
+  // caret is, moving, and the window moving or resizing too, which typing does on every key.
+  private static let focusChanges = [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification]
+  private static let everyChange =
+    focusChanges + [kAXSelectedTextChangedNotification, kAXWindowMovedNotification, kAXWindowResizedNotification]
   // How long an app may take to answer, in seconds, so one that hangs never holds the main thread for long. Not
   // measured: a guess.
   private static let answerWithin: Float = 0.25
 
-  /// The app in front through `NSWorkspace`, its focus through Accessibility. Nothing here switches on an app's own
-  /// accessibility tree (`AXManualAccessibility`), which costs that app dearly.
+  /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
+  /// whether its value can be set and its selection, never its value, title or label. Nothing here switches on an app's
+  /// own accessibility tree (`AXManualAccessibility`), which costs that app dearly.
   static var live: FocusSource {
     FocusSource(
       fronts: { changed in
@@ -29,7 +30,7 @@ extension FocusSource {
         return { center.removeObserver(token) }
       },
       observe: observe,
-      rects: rects
+      read: read
     )
   }
 
@@ -42,7 +43,11 @@ extension FocusSource {
     }
   }
 
-  private static func observe(_ app: pid_t, _ changed: @escaping @MainActor () -> Void) -> (() -> Void)? {
+  private static func observe(
+    _ app: pid_t,
+    _ everything: Bool,
+    _ changed: @escaping @MainActor () -> Void
+  ) -> (() -> Void)? {
     var made: AXObserver?
     // Unsafe: the observer is written through a pointer to a local that outlives the call; the callback is called on
     // the main run loop, with the `Changed` its stop keeps alive.
@@ -66,7 +71,8 @@ extension FocusSource {
     // Unsafe: the pointer is to `called`, which the stop below keeps alive for as long as the observer may call.
     let context = unsafe Unmanaged.passUnretained(called)
       .toOpaque()
-    let added = notifications.filter { name in
+    let names = everything ? everyChange : focusChanges
+    let added = names.filter { name in
       unsafe AXObserverAddNotification(observer, element, name as CFString, context) == .success
     }
     guard !added.isEmpty else {
@@ -83,11 +89,68 @@ extension FocusSource {
     }
   }
 
-  private static func rects(_ app: pid_t) -> (window: CGRect?, caret: CGRect?) {
-    let element = answering(AXUIElementCreateApplication(app))
-    let window = child(of: element, kAXFocusedWindowAttribute)
-    let focused = child(of: element, kAXFocusedUIElementAttribute)
-    return (window.flatMap(frame), focused.flatMap(caret))
+  // The focused element is asked of the system-wide element first, which names it in whichever app holds the
+  // keyboard's focus, Spotlight's panel among them; where that fails, of the app in front. The time to answer set on
+  // the system-wide element is every element's in Echo, the same as each one's here.
+  private static func read(_ front: pid_t?) -> FocusRead {
+    var (found, element) = focused(in: answering(AXUIElementCreateSystemWide()))
+    var app = element.flatMap(owner)
+    if app == nil, let front {
+      (found, element) = focused(in: answering(AXUIElementCreateApplication(front)))
+      app = front
+    }
+    guard let app else {
+      return FocusRead()
+    }
+    let focusedWindow = child(of: answering(AXUIElementCreateApplication(app)), kAXFocusedWindowAttribute)
+    let window = focusedWindow.flatMap(frame)
+    guard let element else {
+      return FocusRead(app: app, window: window, field: found == .noValue ? .notText : .unknown)
+    }
+    let range = attribute(of: element, kAXSelectedTextRangeAttribute)
+    return FocusRead(
+      app: app,
+      element: element,
+      window: window,
+      caret: range.flatMap { caret(of: element, $0) },
+      // Echo's own windows take nothing it posts.
+      field: app == getpid() ? .unknown : field(of: element, selects: range != nil)
+    )
+  }
+
+  private static func focused(in element: AXUIElement) -> (AXError, AXUIElement?) {
+    var value: CFTypeRef?
+    // Unsafe: the value is written through a pointer to a local that outlives the call.
+    let read = unsafe AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &value)
+    guard read == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+      return (read, nil)
+    }
+    // Unsafe: its type was just checked.
+    return (read, answering(unsafe unsafeDowncast(value, to: AXUIElement.self)))
+  }
+
+  private static func owner(of element: AXUIElement) -> pid_t? {
+    var app: pid_t = 0
+    // Unsafe: the app is written through a pointer to a local that outlives the call.
+    return unsafe AXUIElementGetPid(element, &app) == .success ? app : nil
+  }
+
+  // Whether the element takes typing, from its role, subrole, whether its value can be set and whether it selects;
+  // WebKit's editable ancestor only when nothing else said it does.
+  private static func field(of element: AXUIElement, selects: Bool) -> Focus.Field {
+    var settable = DarwinBoolean(false)
+    // Unsafe: the answer is written through a pointer to a local that outlives the call.
+    let asked = unsafe AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
+    var facts = FocusField(
+      role: attribute(of: element, kAXRoleAttribute) as? String ?? "",
+      subrole: attribute(of: element, kAXSubroleAttribute) as? String ?? "",
+      settable: asked == .success && settable.boolValue,
+      selects: selects
+    )
+    if facts.field == .notText {
+      facts.editableAncestor = attribute(of: element, "AXEditableAncestor") != nil
+    }
+    return facts.field
   }
 
   private static func frame(of window: AXUIElement) -> CGRect? {
@@ -102,10 +165,7 @@ extension FocusSource {
   }
 
   // Where the selection is: for none selected, the caret.
-  private static func caret(of element: AXUIElement) -> CGRect? {
-    guard let range = attribute(of: element, kAXSelectedTextRangeAttribute) else {
-      return nil
-    }
+  private static func caret(of element: AXUIElement, _ range: CFTypeRef) -> CGRect? {
     var bounds: CFTypeRef?
     // Unsafe: the bounds are written through a pointer to a local that outlives the call.
     let read = unsafe AXUIElementCopyParameterizedAttributeValue(

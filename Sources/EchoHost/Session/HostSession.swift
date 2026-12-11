@@ -18,11 +18,18 @@ enum HostSession {
     case draggedOut
   }
 
-  // What decides whether the focus there is followed: the display whose region the picture now shows, if any, or the
-  // gate opening or shutting.
+  // What decides whether the focus there is followed: the display the picture now shows and whether it shows a region
+  // of it, whether the viewer wants focus, or the gate opening or shutting.
   private enum Follow {
-    case shown(UInt32?)
+    case shown(UInt32, region: Bool)
+    case wanted(Bool)
     case gate
+  }
+
+  // What is followed: the display, and whether every change there is told, for a picture showing a region of it.
+  private struct Followed: Equatable {
+    let display: UInt32
+    let everything: Bool
   }
 
   private static let recheck = Duration.seconds(1)
@@ -31,6 +38,8 @@ enum HostSession {
   private static let pointerBeat = Duration.milliseconds(50)
   // The least time between two focuses sent, at most ten a second.
   private static let focusGap = Duration.milliseconds(100)
+  // How long after the viewer's input the focus is looked at, for the app to have moved it. Not measured: a guess.
+  private static let lookAfter = Duration.milliseconds(100)
   // How many times, and how far apart, a drag the press carried out is looked for: the app there begins its drag a few
   // points into the moves before the pointer left, which may still be on their way to it. Not measured: a guess that
   // waits at most 200 ms.
@@ -108,6 +117,10 @@ enum HostSession {
     // What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe up.
     let (healthAsks, askHealth) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let (follows, follow) = AsyncStream<Follow>.makeStream()
+    // Whether the focus is followed now, read for every input posted, which brings a look only then; the newest look
+    // waits.
+    let following = Mutex(false)
+    let (looks, look) = AsyncStream<FocusLook>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let arrivals = Arrivals(
       viewer: link.peer,
       keeper: drops ?? HeldTransfers(pause: pause, discard: { $0.discard() }),
@@ -132,25 +145,47 @@ enum HostSession {
       try await withThrowingTaskGroup(of: Void.self) { group in
         group.addTask { try await describe(capturing, on: link, pause: pause, told: told) }
         group.addTask {
-          try await control(link, capturing, pacing, show: { show.yield($0) }) { said in
+          try await control(
+            link,
+            capturing,
+            pacing,
+            show: { show.yield($0) },
+            wantFocus: { follow.yield(.wanted($0)) }
+          ) { said in
             beat.withLock { $0 = said }
           }
         }
         group.addTask {
           try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) {
-            follow.yield(.shown($0))
+            follow.yield(.shown($0, region: $1))
           }
         }
         if mayControl {
           if let read = posting.pointerShape {
             group.addTask { try await pointer(read, on: link, gate: allowed, pause: pause) }
           }
-          group.addTask { await followFocus(follows, posting, gate: allowed) }
+          group.addTask {
+            await followFocus(follows, posting, gate: allowed) { now in following.withLock { $0 = now } }
+          }
+          group.addTask {
+            await lookAtFocus(looks, posting, pause: pause) { following.withLock { $0 } }
+          }
           group.addTask { try await focus(posting.focuses, on: link, gate: allowed, pause: pause) }
           group.addTask { try await refusals(posting.refusals, on: link, gate: allowed) }
         }
         group.addTask {
-          try await input(link, capturing, posting, allowed: allowed, onLetGo: { copy.yield() }) { press.yield($0) }
+          try await input(
+            link,
+            capturing,
+            posting,
+            allowed: allowed,
+            onLetGo: { copy.yield() },
+            onLook: { sent in
+              if following.withLock({ $0 }), let found = FocusLook.after(sent) {
+                look.yield(found)
+              }
+            }
+          ) { press.yield($0) }
         }
         group.addTask { try await drags(presses, posting.drags, offers, gate: allowed, pause: dragWait, on: link) }
         group.addTask {
@@ -220,6 +255,7 @@ enum HostSession {
     show.finish()
     copy.finish()
     follow.finish()
+    look.finish()
     await posting.finish()
     // Unless the end from here dealt with it, the viewer may be back on a new link at once.
     if !pictureSettled.withLock({ $0 }) {
@@ -331,6 +367,7 @@ enum HostSession {
     _ capturing: Capturing,
     _ pacing: SidePacing,
     show: @escaping @Sendable (Viewport) -> Void,
+    wantFocus: @Sendable (Bool) -> Void,
     beat: @Sendable (Beat) -> Void
   ) async throws(LinkError) {
     while true {
@@ -361,6 +398,8 @@ enum HostSession {
         capturing.cap(cap)
       case .beat(let said):
         beat(said)
+      case .focusWanted(let said):
+        wantFocus(said.wanted)
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,
@@ -371,8 +410,8 @@ enum HostSession {
   }
 
   // The newest viewport wins: a resize that comes while the picture is starting replaces any that waits. Once the
-  // session is ended from here, none starts the picture again. Each picture started is told before its region's
-  // focus is followed, so no focus comes ahead of the picture it belongs to.
+  // session is ended from here, none starts the picture again. Each picture started is told before its focus is
+  // followed, so no focus comes ahead of the picture it belongs to.
   private static func start(
     _ viewports: AsyncStream<Viewport>,
     _ capturing: Capturing,
@@ -380,14 +419,14 @@ enum HostSession {
     on link: Link,
     gate: InputGate,
     told: @Sendable (Notice) async -> Void,
-    shown: @Sendable (_ display: UInt32?) -> Void
+    shown: @Sendable (_ display: UInt32, _ region: Bool) -> Void
   ) async throws(LinkError) {
     for await viewport in viewports where !gate.isWithdrawn {
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(viewport) }) {
       case .success(let started):
         posting.show(started.display)
         try await link.control.send(.streamStarted(started))
-        shown(started.region == nil ? nil : started.display)
+        shown(started.display, started.region != nil)
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
         try await say(notice(for: error), on: link, told: told)
@@ -399,13 +438,14 @@ enum HostSession {
   // while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
   // the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
   // task so a long copy never holds input back; and what the primary button does goes to the drag it may begin, the
-  // same way.
+  // same way. What is posted goes on to the look at the focus it may bring.
   private static func input(
     _ link: Link,
     _ capturing: Capturing,
     _ posting: Posting,
     allowed: InputGate,
     onLetGo: @Sendable () -> Void,
+    onLook: @Sendable (InputMessage) -> Void,
     onPress: @Sendable (Press) -> Void
   ) async throws(LinkError) {
     var freshness = InputFreshness()
@@ -430,6 +470,7 @@ enum HostSession {
         continue
       }
       posting.post(message)
+      onLook(message)
       switch message {
       case .letGo:
         onLetGo()
@@ -681,21 +722,58 @@ enum HostSession {
     }
   }
 
-  // The focus there is followed, so a phone zoomed in to read sharp can follow the caret, while the picture shows a
-  // region to a viewer that controls, with the screen unlocked, and stops being followed the moment any of these ends;
-  // following goes to the main actor only when what is followed changes, so a viewer showing a whole display never
-  // waits on it.
-  private static func followFocus(_ follows: AsyncStream<Follow>, _ posting: Posting, gate: InputGate) async {
-    var shown: UInt32?
-    var followed: UInt32?
+  // The focus there is followed while the picture shows to a viewer that controls, with the screen unlocked, and the
+  // viewer wants focus or the picture shows a region, and stops being followed the moment any of these ends. Following
+  // goes to the main actor only when what is followed changes, so a viewer that never wants focus and shows a whole
+  // display never waits on it.
+  private static func followFocus(
+    _ follows: AsyncStream<Follow>,
+    _ posting: Posting,
+    gate: InputGate,
+    following: @Sendable (Bool) -> Void
+  ) async {
+    var shown: Followed?
+    var wanted = false
+    var followed: Followed?
     for await change in follows {
-      if case .shown(let display) = change {
-        shown = display
+      switch change {
+      case .shown(let display, let region):
+        shown = Followed(display: display, everything: region)
+      case .wanted(let said):
+        wanted = said
+      case .gate:
+        break
       }
-      let wanted = gate.isAllowed && !gate.isLocked ? shown : nil
-      if wanted != followed {
-        followed = wanted
-        await posting.follow(wanted)
+      let now = shown.flatMap { shown in
+        gate.isAllowed && !gate.isLocked && (wanted || shown.everything) ? shown : nil
+      }
+      guard now != followed else {
+        continue
+      }
+      if followed == nil {
+        Log.sharing.notice("Following the focus")
+      } else if now == nil {
+        Log.sharing.notice("Stopped following the focus")
+      }
+      followed = now
+      following(now != nil)
+      await posting.follow(now?.display, now?.everything ?? false)
+    }
+  }
+
+  // Each look at the focus waits for the app to have moved it, then is taken only while the focus is still followed.
+  private static func lookAtFocus(
+    _ looks: AsyncStream<FocusLook>,
+    _ posting: Posting,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    following: @Sendable () -> Bool
+  ) async {
+    for await look in looks {
+      guard (try? await pause(lookAfter)) != nil else {
+        return
+      }
+      if following() {
+        await posting.look(look)
       }
     }
   }
