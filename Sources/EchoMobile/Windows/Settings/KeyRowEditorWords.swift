@@ -23,7 +23,10 @@ nonisolated enum KeyRowEditorWords {
   static let right = String(localized: "Right", comment: "Customize Keys: the right card's keys, which stay")
   static let more = String(localized: "More", comment: "Customize Keys: the keys in More's tray")
   static let leftFootnote = String(
-    localized: "Stays at the left end. Up to two keys.",
+    localized: """
+      Up to two keys, at the left end. On a narrow screen only the second stays there, and the first scrolls with \
+      the middle.
+      """,
     comment: "Customize Keys: under the left card's keys"
   )
   static let middleFootnote = String(

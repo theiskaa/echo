@@ -38,7 +38,10 @@
           KeyRowEditorState.Part(
             part: .left,
             title: "Left",
-            footnote: "Stays at the left end. Up to two keys.",
+            footnote: """
+              Up to two keys, at the left end. On a narrow screen only the second stays there, and the first scrolls \
+              with the middle.
+              """,
             rows: row.left.map { place($0, .left) }
           ),
           KeyRowEditorState.Part(
