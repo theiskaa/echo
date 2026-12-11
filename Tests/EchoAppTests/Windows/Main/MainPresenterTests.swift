@@ -83,7 +83,7 @@ struct MainPresenterTests {
 
   private func chrome(_ phase: ViewerPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: .plain("isswork", thisMac: "MacBook Pro"),
+      macs: VisitMacs(own: "isswork", id: "", thisMac: "MacBook Pro", looks: MacLooks(), here: .mac),
       phase: phase,
       mode: mode,
       scale: .fit,

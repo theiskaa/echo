@@ -45,7 +45,7 @@ struct ViewerPresenterTests {
     keysCapped: String = "⌘ Esc",
     here: Here = .mac
   ) -> ViewerChromeState {
-    var macs = VisitMacs.plain("work", thisMac: "home iMac")
+    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: .mac)
     macs.here = here
     return ViewerPresenter.chrome(
       macs: macs,
@@ -116,7 +116,7 @@ struct ViewerPresenterTests {
 
   @Test("pairing names the other Mac as it names itself, while the header keeps the name chosen here")
   func pairingNamesTheMacsOwn() {
-    var macs = VisitMacs.plain("work", thisMac: "home iMac")
+    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: .mac)
     macs.name = "Desk"
     let state = ViewerPresenter.chrome(
       macs: macs,
@@ -533,7 +533,7 @@ struct ViewerPresenterTests {
     watching: Watching? = nil,
     note: String? = nil
   ) -> ViewerChromeState {
-    var macs = VisitMacs.plain("Studio", thisMac: "iPad")
+    var macs = VisitMacs(own: "Studio", id: "", thisMac: "iPad", looks: MacLooks(), here: .mac)
     macs.here = .iPad
     return ViewerPresenter.chrome(
       macs: macs,
