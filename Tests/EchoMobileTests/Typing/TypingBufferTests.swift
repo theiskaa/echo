@@ -65,6 +65,38 @@ struct TypingBufferTests {
     #expect(buffer.marked == nil)
   }
 
+  @Test("Delete with the caret at the start of what waits deletes nothing, here or on the Mac")
+  func deleteAtWaitingStart() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("hi")
+    buffer.holds = false
+    buffer.select(0..<0)
+    #expect(buffer.deleteBackward().isEmpty)
+    #expect(buffer.waiting == "hi")
+  }
+
+  @Test("a fix reaching what was sent while dictation holds deletes there, and its words wait for Send")
+  func replaceTailWhileHolding() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("hello ")
+    buffer.holds = true
+    _ = buffer.insert("world")
+    #expect(buffer.replace(4..<11, with: "o World") == [.deletes(2)])
+    #expect(buffer.tail == "hell")
+    #expect(buffer.waiting == "o World")
+  }
+
+  @Test("a fix reaching what was sent while a composition stands keeps the composition where it is")
+  func replaceTailWhileComposing() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("abc")
+    buffer.mark("ka", selected: 2..<2)
+    #expect(buffer.replace(1..<3, with: "X") == [.deletes(2)])
+    #expect(buffer.text(in: buffer.marked ?? 0..<0) == "ka")
+    #expect(buffer.waiting == "X")
+  }
+
   @Test("a replacement that reaches the tail sends one Delete per character it takes, then the new text")
   func replaceTail() {
     var buffer = TypingBuffer()

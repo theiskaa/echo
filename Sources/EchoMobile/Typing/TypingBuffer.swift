@@ -90,6 +90,10 @@ nonisolated struct TypingBuffer: Equatable {
       remove(characterBefore(selection.lowerBound))
       return []
     }
+    // The caret at the start of what waits: nothing before it here, and what was sent stays as it is.
+    guard held.isEmpty else {
+      return []
+    }
     if let last = tail.popLast() {
       shift(by: -last.utf16.count)
       settle()
@@ -99,7 +103,8 @@ nonisolated struct TypingBuffer: Equatable {
 
   /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, one
   /// Delete goes for each character from the range's start to the tail's end, then the new text and the rest of the
-  /// tail after the range, as the Mac's caret is at the tail's end.
+  /// tail after the range, as the Mac's caret is at the tail's end. While text waits here or it holds, the Deletes go
+  /// and the new text waits, ahead of what waits already.
   ///
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
@@ -118,20 +123,22 @@ nonisolated struct TypingBuffer: Equatable {
       put(string, replacing: range)
       return []
     }
-    let start = characterStart(at: range.lowerBound, in: tail)
-    let end = min(range.upperBound, tailLength)
-    let units = Array(tail.utf16)
-    let taken = String(decoding: units[start...], as: UTF16.self)
-    let after = String(decoding: units[end...], as: UTF16.self)
+    let keeps = keepsHere
     if range.upperBound > tailLength {
-      var heldUnits = Array(held.utf16)
-      heldUnits.removeSubrange(0..<(range.upperBound - tailLength))
-      held = String(decoding: heldUnits, as: UTF16.self)
-      marked = nil
+      remove(tailLength..<range.upperBound)
     }
+    let start = characterStart(at: range.lowerBound, in: tail)
+    let units = Array(tail.utf16)
+    let deletes = String(decoding: units[start...], as: UTF16.self).count
+    let fixed = string + String(decoding: units[min(range.upperBound, units.count)...], as: UTF16.self)
     tail = String(decoding: units[..<start], as: UTF16.self)
+    shift(by: start - units.count)
+    guard !keeps else {
+      put(fixed, at: tailLength)
+      return [.deletes(deletes)]
+    }
     selection = length..<length
-    return [.deletes(taken.count)] + send(string + after)
+    return [.deletes(deletes)] + send(fixed)
   }
 
   /// An input method's composition: it replaces the marked text, or goes in at the caret, and stays here, marked, with
