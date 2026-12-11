@@ -58,7 +58,6 @@ struct StagePaneZoomTests {
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
     pane.zoomBegan()
-    pane.zoomLeftFit(at: 0.6)
     let shown = CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.6)
     pane.resize(CGSize(width: 2722, height: 1768), window: window, shown: shown)
     #expect(told.all.last?.region == nil)
@@ -120,6 +119,20 @@ struct StagePaneZoomTests {
     pane.zoomAsked = { _ in false }
     pane.show(scale: .actual)
     #expect(pane.zoom == .zoomed(1))
+  }
+
+  @Test("the person's 100% zooms there from any zoom, while the visit's own 100% keeps a zoom past Fit")
+  func actualFromAnyZoom() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
+    pane.show(scale: .actual)
+    #expect(pane.zoom == .zoomed(1.5))
+    pane.ask(.actual)
+    #expect(pane.zoom == .zoomed(1))
+    pane.ask(.fit)
+    #expect(pane.zoom == .fit)
   }
 
   @Test("a display switch, or a resume, still tells the Mac its new display at the size last asked")

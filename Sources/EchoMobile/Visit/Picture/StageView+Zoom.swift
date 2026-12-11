@@ -206,7 +206,9 @@
     func zoomActions(fit: String, actual: String) -> [UIAccessibilityCustomAction] {
       [
         UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.pane?.step(in: true) ?? false },
-        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in self?.pane?.step(in: false) ?? false },
+        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in
+          self?.pane?.step(in: false) ?? false
+        },
         UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoomAsked(to: .fit) ?? false },
         UIAccessibilityCustomAction(name: actual) { [weak self] _ in self?.zoomAsked(to: .zoomed(1)) ?? false },
       ]

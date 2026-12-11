@@ -55,10 +55,12 @@
     // The card's colours in the appearance shown.
     private func colour(_ traits: UITraitCollection) {
       ground.backgroundColor = UIColor(StageCardLook.ground)
-      ground.layer.shadowColor = UIColor(StageCardLook.shadow)
+      ground.layer.shadowColor =
+        UIColor(StageCardLook.shadow)
         .resolvedColor(with: traits)
         .cgColor
-      edge.layer.borderColor = UIColor(StageCardLook.edge)
+      edge.layer.borderColor =
+        UIColor(StageCardLook.edge)
         .resolvedColor(with: traits)
         .cgColor
     }
