@@ -109,6 +109,19 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .once)
   }
 
+  @Test("a q waiting in the strip stays there when Send would lock the Mac with it")
+  func refusedSendWaits() {
+    let (input, sent) = controlling()
+    input.dictating(true)
+    input.type("q")
+    tap(input, .control)
+    tap(input, .command)
+    let before = sent.all.count
+    input.sendTyped(returning: false)
+    #expect(sent.all.count == before)
+    #expect(input.typed.waiting == "q")
+  }
+
   @Test("Delete goes as one Delete, and a fix reaching what was sent deletes it there and types it again")
   func deletesAndFixes() throws {
     let (input, sent) = controlling()

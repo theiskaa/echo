@@ -65,11 +65,17 @@ extension StageInput {
     buffer.holds = held.holds
   }
 
-  /// The strip's Send: what waits goes, then Return with `returning`, unless the picture is paused, when it waits.
+  /// The strip's Send: what waits goes, then Return with `returning`, unless the picture is paused, or it would lock
+  /// the Mac or log out of it, when it waits.
   ///
   /// - Parameter returning: Whether Return follows it.
   func sendTyped(returning: Bool) {
     guard controlling, typed.sends else {
+      return
+    }
+    let down = keys.modifiersDown
+    if let cut = RowShortcutRules.cutsOff(typing: typed.waiting, with: down) {
+      events.cutOff(cut, down)
       return
     }
     let text = buffer.take()
