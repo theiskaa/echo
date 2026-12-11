@@ -35,11 +35,19 @@ actor Picture {
   // Tries at leaving out a window showing another Mac before the picture stops: one retry covers a stream busy with a
   // change already under way; more would only keep another Mac's screen on longer.
   private static let filterTries = 2
+  // How often, and how many times, a window that must reach no viewer is looked for again when the capture doesn't
+  // list it yet, as a sheet just coming up may not be: two seconds in all, inside the three the wait for it lasts.
+  // Not measured.
+  private static let lookEvery: UInt64 = 250_000_000
+  private static let looks = 8
 
   // The ends the session using the picture reads its frames and the problems it is told about from: new ones for each
   // session it is handed over to warm.
   private let outputs = Mutex<
-    (frames: AsyncStream<EncodedFrame>.Continuation, notices: AsyncStream<Notice>.Continuation)?
+    (
+      frames: AsyncStream<EncodedFrame>.Continuation, notices: AsyncStream<Notice>.Continuation,
+      restarts: AsyncStream<Void>.Continuation
+    )?
   >(nil)
   private let events: AsyncStream<Event>
   private let send: AsyncStream<Event>.Continuation
@@ -58,6 +66,9 @@ actor Picture {
   private var leftOut: Set<CGWindowID> = []
   // Starts under way: a stream that is being made counts as running, with nothing left out yet.
   private var starts = 0
+  // Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
+  // it may run again once no such window is left.
+  private var stoppedForWindow = false
   // Once finished, for good: a viewport that comes in after Stop never starts the picture again.
   private var finished = false
   // While `start` waits for its stream: a filter change then is applied by `start`, once the stream runs.
@@ -99,17 +110,22 @@ actor Picture {
 
   /// Ends for the session that uses the picture from now: its first, or the one a kept picture goes to.
   ///
-  /// - Returns: Encoded frames, in order, and problems the viewer is told about.
-  nonisolated func attach() -> (frames: AsyncStream<EncodedFrame>, notices: AsyncStream<Notice>) {
+  /// - Returns: Encoded frames, in order, problems the viewer is told about, and an element whenever the picture,
+  ///   stopped by itself, may run again.
+  nonisolated func attach() -> (
+    frames: AsyncStream<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
+  ) {
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
     let (notices, notify) = AsyncStream<Notice>.makeStream()
+    let (restarts, restart) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let last = outputs.withLock { outputs in
-      defer { outputs = (output, notify) }
+      defer { outputs = (output, notify, restart) }
       return outputs
     }
     last?.frames.finish()
     last?.notices.finish()
-    return (frames, notices)
+    last?.restarts.finish()
+    return (frames, notices, restarts)
   }
 
   /// Keeps the running picture for the same viewer's next session: the last session's ends finish and nothing more is
@@ -120,6 +136,7 @@ actor Picture {
     let last = outputs.withLock { $0.take() }
     last?.frames.finish()
     last?.notices.finish()
+    last?.restarts.finish()
   }
 
   /// The viewer received a frame, at host time `at`.
@@ -202,8 +219,11 @@ actor Picture {
     let hiding = hidden.numbers
     let screen = try await Screen.current(hiding: hiding)
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
-    guard !finished, hidden.allows(Self.numbers(of: screen.hidden)), let display = screen.display(viewport.display)
-    else {
+    guard hidden.allows(Self.numbers(of: screen.hidden)) else {
+      stoppedForWindow = true
+      throw .captureFailed
+    }
+    guard !finished, let display = screen.display(viewport.display) else {
       throw .captureFailed
     }
     let size = StreamSize(
@@ -261,6 +281,7 @@ actor Picture {
     let started = started(on: display, size: size, region: viewport.region)
     self.encoder = encoder
     shown = viewport
+    stoppedForWindow = false
     proceed()
     return started
   }
@@ -321,7 +342,8 @@ actor Picture {
   private func settled(_ stream: ScreenStream, hiding: Set<CGWindowID>) async -> Bool {
     if dirty || hidden.numbers != hiding || !hidden.allows(leftOut) {
       await hiddenChanged()
-      return self.stream === stream
+      // Still the stream, and leaving out every window that must reach no viewer: else no frame of it may go.
+      return self.stream === stream && hidden.allows(leftOut)
     }
     return true
   }
@@ -350,6 +372,7 @@ actor Picture {
     let last = outputs.withLock { $0.take() }
     last?.frames.finish()
     last?.notices.finish()
+    last?.restarts.finish()
   }
 
   /// The next frame of this stream decodes alone. Handed over without waiting, as acknowledgements are, so the
@@ -384,6 +407,13 @@ actor Picture {
   // before it stops, so an older set never lands last. A start under way checks the set itself once its stream runs,
   // and an update for a stream that was replaced meanwhile goes no further.
   private func hiddenChanged() async {
+    // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
+    // the picture again, so a viewer watching gets it back without asking.
+    if stoppedForWindow, stream == nil, starts == 0, hidden.allows([]) {
+      stoppedForWindow = false
+      let restart = outputs.withLock { $0?.restarts }
+      restart?.yield()
+    }
     dirty = true
     guard !updating, !starting else {
       return
@@ -401,11 +431,15 @@ actor Picture {
     }
   }
 
-  // Tried twice; a picture that can't leave out another Mac's screen, or a window that must reach no viewer and
-  // wasn't found, stops rather than show it. False when it stopped, or the stream changed meanwhile.
+  // A filter the stream didn't take is tried twice, as one retry covers a stream busy with a change already under way.
+  // A window that must reach no viewer and isn't listed is looked for again, a little apart, as a sheet just coming up
+  // may not be listed at once. A picture that can't leave out what it must stops rather than show it. False when it
+  // stopped, or the stream changed meanwhile.
   private func applyHidden() async -> Bool {
     let number = streamNumber
-    for _ in 0..<Self.filterTries {
+    var failures = 0
+    var looked = 0
+    while failures < Self.filterTries, looked <= Self.looks {
       guard let stream, let display, number == streamNumber, !starting else {
         return false
       }
@@ -413,19 +447,39 @@ actor Picture {
       guard number == streamNumber, self.stream === stream else {
         return false
       }
-      if let screen, hidden.allows(Self.numbers(of: screen.hidden)), await stream.hide(screen.hidden, on: display) {
+      guard let screen else {
+        failures += 1
+        continue
+      }
+      let found = Self.numbers(of: screen.hidden)
+      let allowed = hidden.allows(found)
+      // A listing that misses a window which must reach no viewer never takes the place of a filter that leaves it
+      // out. Where the stream doesn't leave it out yet, nothing in it is to be kept from a viewer yet either, and
+      // the rest is left out meanwhile.
+      if allowed || !hidden.allows(leftOut) {
+        guard await stream.hide(screen.hidden, on: display) else {
+          failures += 1
+          continue
+        }
         // Said only for the stream still running: one replaced meanwhile says nothing for its successor.
         if number == streamNumber, self.stream === stream {
-          leftOut = Self.numbers(of: screen.hidden)
+          leftOut = found
           tellLeftOut()
         }
+      }
+      if allowed {
         return true
+      }
+      looked += 1
+      guard (try? await Task.sleep(nanoseconds: Self.lookEvery)) != nil else {
+        return false
       }
     }
     guard number == streamNumber else {
       return false
     }
     Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
+    stoppedForWindow = looked > Self.looks
     halt()
     notify(.pictureFailed)
     await stopStream()

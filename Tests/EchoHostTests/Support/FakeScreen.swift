@@ -30,6 +30,8 @@ final class FakeScreen: Sendable {
   private let ids = Mutex<UInt32>(0)
   private let changes: AsyncStream<Void>
   private let change: AsyncStream<Void>.Continuation
+  private let restarts: AsyncStream<Void>
+  private let restart: AsyncStream<Void>.Continuation
 
   /// A screen, whose picture can be kept for the next session when `keeps`.
   init(keeps: Bool = false) {
@@ -37,6 +39,12 @@ final class FakeScreen: Sendable {
     (frames, output) = AsyncStream.makeStream()
     (notices, notify) = AsyncStream.makeStream()
     (changes, change) = AsyncStream.makeStream()
+    (restarts, restart) = AsyncStream.makeStream()
+  }
+
+  /// The picture, stopped by itself, may run again.
+  func mayRestart() {
+    restart.yield()
   }
 
   /// The displays changed, as a display is plugged in.
@@ -79,10 +87,12 @@ final class FakeScreen: Sendable {
         self.output.finish()
         self.notify.finish()
         self.change.finish()
+        self.restart.finish()
       },
       frames: frames,
       notices: notices,
       displayChanges: changes,
+      restarts: restarts,
       keep: keeps ? keep : nil
     )
   }

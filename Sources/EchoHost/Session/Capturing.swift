@@ -29,6 +29,9 @@ struct Capturing: Sendable {
   var notices: AsyncStream<Notice>
   /// One element whenever the displays change, so the viewer is told again.
   var displayChanges: AsyncStream<Void>
+  /// One element whenever a picture that stopped itself may run again, as once a window it couldn't leave out has
+  /// closed: the session starts it for what the viewer last showed, so the picture comes back by itself.
+  var restarts = AsyncStream<Void> { $0.finish() }
   /// Keeps the running picture for the same viewer's next session, these streams ending and nothing encoded until that
   /// session says what it shows; nil where it can't be kept, so each session starts its own.
   var keep: (@Sendable () async -> Kept)? = nil

@@ -219,6 +219,25 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("a picture that stopped itself and may run again starts for what the viewer last showed, by itself")
+  func restartsByItself() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = Self.run(host, screen: screen)
+    // Nothing shown yet: there is nothing to start again.
+    screen.mayRestart()
+    let viewport = Viewport(display: 1, width: 1600, height: 1000)
+    try await viewer.control.send(.viewport(viewport))
+    let first = try await Self.next(on: viewer) { if case .streamStarted(let started) = $0 { started } else { nil } }
+    #expect(screen.starts.withLock { $0 } == 1)
+    screen.mayRestart()
+    let again = try await Self.next(on: viewer) { if case .streamStarted(let started) = $0 { started } else { nil } }
+    #expect(screen.starts.withLock { $0 } == 2)
+    #expect(again == first)
+    close()
+    _ = await session
+  }
+
   @Test("a key frame the viewer asks for reaches the picture, for the stream it names")
   func keyFrameAsked() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

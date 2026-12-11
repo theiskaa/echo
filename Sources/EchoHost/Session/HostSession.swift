@@ -105,6 +105,8 @@ enum HostSession {
     // Whether input is posted now: set once a second by `followAccessibility`, read for every event.
     let allowed = InputGate(mayControl && posting.mayControl(), waiting: after != nil)
     let (viewports, show) = AsyncStream<Viewport>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    // What the viewer last showed, which a picture that stopped itself starts for again once it may.
+    let shown = Mutex<Viewport?>(nil)
     let (copies, copy) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let (presses, press) = AsyncStream<Press>.makeStream()
     let (arriving, arrive) = AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.makeStream()
@@ -149,10 +151,20 @@ enum HostSession {
             link,
             capturing,
             pacing,
-            show: { show.yield($0) },
+            show: { viewport in
+              shown.withLock { $0 = viewport }
+              show.yield(viewport)
+            },
             wantFocus: { follow.yield(.wanted($0)) }
           ) { said in
             beat.withLock { $0 = said }
+          }
+        }
+        group.addTask {
+          for await _ in capturing.restarts {
+            if let viewport = shown.withLock({ $0 }) {
+              show.yield(viewport)
+            }
           }
         }
         group.addTask {
