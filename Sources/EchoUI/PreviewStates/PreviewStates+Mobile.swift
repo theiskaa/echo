@@ -438,15 +438,13 @@
     ) -> WindowItemsState {
       // While controlling, the way to point switches to the other of the device's own: an iPad points by touch.
       let iPad = SampleDevice.current.menuBar
-      let pointing = sends ? (iPad ? "Use Trackpad" : "Use Touch") : nil
-      let pointingSymbol = iPad ? KeyRowSymbols.trackpadMode : KeyRowSymbols.mode
+      let other =
+        iPad
+        ? PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
+        : PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.mode)
+      let pointing = sends ? other : nil
       guard !iPad else {
-        return WindowItemsState(
-          keys: keys,
-          customize: customizeKeys,
-          pointing: pointing,
-          pointingSymbol: pointingSymbol
-        )
+        return WindowItemsState(keys: keys, customize: customizeKeys, pointing: pointing)
       }
       let studio = MacItemsState(
         name: "Studio",
@@ -462,7 +460,6 @@
         keyboard: keyboard,
         keyboardUp: keyboardUp,
         pointing: pointing,
-        pointingSymbol: pointingSymbol,
         mac: studio,
         ownMenu: true
       )

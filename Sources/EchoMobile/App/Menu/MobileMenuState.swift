@@ -35,9 +35,7 @@ nonisolated struct MobileMenuState: Equatable {
   /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up, while a visit is under way and nothing else on
   /// the stage brings the keyboard up or puts it away; nil otherwise.
   var keyboardTitle: String?
-  /// "Use Trackpad" while fingers point by touch, or "Use Touch" while they move a pointer, for the visit's Mac, while
-  /// the person controls it; nil otherwise.
-  var pointingTitle: String?
-  /// The symbol of the way to point it switches to.
-  var pointingSymbol = KeyRowSymbols.trackpadMode
+  /// Use Trackpad while fingers point by touch, or Use Touch while they move a pointer, for the visit's Mac, while the
+  /// person controls it; nil otherwise.
+  var pointing: PointingItemState?
 }

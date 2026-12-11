@@ -726,7 +726,7 @@ final class MobileController {
       keys: menu.keysTitle,
       keyboard: keyboardItem,
       keyboardUp: stage?.pane.input.typing == true,
-      pointing: menu.pointingTitle.map { ($0, menu.pointingSymbol) },
+      pointing: menu.pointing,
       mac: menu.mac,
       menuBar: kind.menuBar
     )

@@ -15,7 +15,7 @@ struct ViewMenuItems: View {
       }
     }
     if let pointing = state.pointing {
-      Button(pointing, systemImage: state.pointingSymbol) { send(.switchPointing) }
+      Button(pointing.title, systemImage: pointing.symbol) { send(.switchPointing) }
     }
     if let mac = state.mac {
       Menu {

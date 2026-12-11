@@ -33,7 +33,7 @@ struct PreviewStatesMobileTests {
     #expect(iPhone.mac != nil)
     #expect(iPad.keyboard == nil)
     #expect(iPad.mac == nil)
-    #expect(iPad.pointing == "Use Trackpad")
+    #expect(iPad.pointing?.title == "Use Trackpad")
   }
 
   // Every word a value holds, however deep.
