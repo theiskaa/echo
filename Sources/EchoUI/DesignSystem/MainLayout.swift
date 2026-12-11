@@ -49,6 +49,9 @@ public enum MainLayout {
   /// The picture's corner on the stage; square in full screen. On iOS the picture is a card of its own, with a
   /// card's rounder corner.
   public static let screenRadius: CGFloat = Platform.pick(mac: 6, mobile: 10)
+  /// The text input the on-screen keyboard types into, on the picture: a caret's size, at about a line of text on the
+  /// Mac.
+  public static let typingCaret = CGSize(width: 2, height: 20)
   /// A page's widest line, and how far above the middle it stands.
   static let pageWidth: CGFloat = 420
   static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)

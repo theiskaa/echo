@@ -9,9 +9,6 @@
   /// place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's presses go to
   /// the Mac as keys, as on the stage, never as text, and Scribble never writes into it.
   final class StageTyping: StageResponder, UIScribbleInteractionDelegate {
-    /// Its size: a caret's, at about a line of text on the Mac.
-    static let caret = CGSize(width: 2, height: 20)
-
     weak var inputDelegate: (any UITextInputDelegate)?
     var markedTextStyle: [NSAttributedString.Key: Any]?
     private(set) lazy var tokenizer: any UITextInputTokenizer = UITextInputStringTokenizer(textInput: self)
@@ -25,9 +22,6 @@
     var inlinePredictionType = UITextInlinePredictionType.no
     var mathExpressionCompletionType = UITextMathExpressionCompletionType.no
     var writingToolsBehavior = UIWritingToolsBehavior.none
-    var keyboardType = UIKeyboardType.default
-    var keyboardAppearance = UIKeyboardAppearance.default
-    var returnKeyType = UIReturnKeyType.default
     /// Genmoji and stickers are pictures, which text can't carry.
     var supportsAdaptiveImageGlyph = false
 

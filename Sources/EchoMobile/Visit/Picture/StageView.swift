@@ -132,14 +132,14 @@
     /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the
     /// keyboard's own marks, as an input method's candidates, show by the Mac's field; at the picture's foot without
     /// one.
-    func placeTyper() {
+    private func placeTyper() {
       guard let holder = typer.superview else {
         return
       }
       let share = pane?.place ?? Self.noPlace
       let size = canvas.bounds.size
       let point = canvas.convert(CGPoint(x: share.x * size.width, y: share.y * size.height), to: holder)
-      let caret = StageTyping.caret
+      let caret = MainLayout.typingCaret
       typer.frame = CGRect(origin: CGPoint(x: point.x, y: point.y - caret.height / 2), size: caret)
     }
 

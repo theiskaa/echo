@@ -25,7 +25,6 @@
     override func layoutSubviews() {
       super.layoutSubviews()
       stage.frame = bounds
-      stage.placeTyper()
     }
   }
 #endif
