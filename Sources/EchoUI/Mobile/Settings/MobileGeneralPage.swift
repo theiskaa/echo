@@ -26,14 +26,11 @@ struct MobileGeneralPage: View {
 
 #if DEBUG
   #Preview("This iPad's name, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        NavigationStack {
-          MobileGeneralPage(state: PreviewStates.mobileSettings.general, title: "General") { _ in }
-        }
-        .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-        .environment(\.colorScheme, scheme)
+    LightAndDark {
+      NavigationStack {
+        MobileGeneralPage(state: PreviewStates.mobileSettings.general, title: "General") { _ in }
       }
+      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
     }
   }
 #endif

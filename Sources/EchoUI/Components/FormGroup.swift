@@ -147,45 +147,42 @@ struct FormGroup<Content: View>: View {
     let add = PreviewStates.addMacNoneNearby
     let macs = PreviewStates.mobileSettings.macs
     let look = FormLook.page
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(
-          title: macs.list.title,
-          footnote: add.nearby,
-          look: look,
-          action: add.lookAgain.map { FormAction(title: $0) {} }
-        ) {
-          ForEach(macs.list.macs) { mac in
-            FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
-              Button(macs.forget) {}
-                .buttonStyle(.capsule(look.button, .small))
-            }
+    LightAndDark(alignment: .top) {
+      FormGroup(
+        title: macs.list.title,
+        footnote: add.nearby,
+        look: look,
+        action: add.lookAgain.map { FormAction(title: $0) {} }
+      ) {
+        ForEach(macs.list.macs) { mac in
+          FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
+            Button(macs.forget) {}
+              .buttonStyle(.capsule(look.button, .small))
           }
-          ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in
-            FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
-              Button(add.pair) {}
-                .buttonStyle(.capsule(.primary, .small))
-            }
-          }
-          FormRow(symbol: "globe") {
-            TextField(add.typedHint, text: $typed, prompt: Text(add.typedPlaceholder))
-              .rowField()
-          } trailing: {
+        }
+        ForEach(PreviewStates.sidebarMacs.prefix(1)) { mac in
+          FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
             Button(add.pair) {}
               .buttonStyle(.capsule(.primary, .small))
-              .disabled(typed.isEmpty)
           }
-          if let sentence = add.localNetwork {
-            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
-          }
-          LookingRow(title: add.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Spacing.xl)
-        .frame(width: 600)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+        FormRow(symbol: "globe") {
+          TextField(add.typedHint, text: $typed, prompt: Text(add.typedPlaceholder))
+            .rowField()
+        } trailing: {
+          Button(add.pair) {}
+            .buttonStyle(.capsule(.primary, .small))
+            .disabled(typed.isEmpty)
+        }
+        if let sentence = add.localNetwork {
+          NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
+        }
+        LookingRow(title: add.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
+      .padding(Spacing.xl)
+      .frame(width: 600)
+      .background(Palette.page)
     }
   }
 #endif

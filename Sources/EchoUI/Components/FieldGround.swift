@@ -12,16 +12,13 @@ struct FieldGround: View {
 
 #if DEBUG
   #Preview("Light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        Text(PreviewStates.editorNamed.name)
-          .font(Typography.name)
-          .padding(EditorLayout.renameInset)
-          .background(FieldGround())
-          .padding(Spacing.l)
-          .background(Palette.groundRecessed)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark {
+      Text(PreviewStates.editorNamed.name)
+        .font(Typography.name)
+        .padding(EditorLayout.renameInset)
+        .background(FieldGround())
+        .padding(Spacing.l)
+        .background(Palette.groundRecessed)
     }
   }
 #endif

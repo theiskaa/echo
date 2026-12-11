@@ -235,25 +235,22 @@ public struct CornerCard: View {
   }
 
   #Preview("Updating: every step, light and dark") {
-    HStack(spacing: Spacing.l) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(alignment: .trailing, spacing: Spacing.m) {
-          ForEach(
-            [
-              PreviewStates.updateChecking, PreviewStates.updateCurrent, PreviewStates.updateAvailable,
-              PreviewStates.updateDownloading, PreviewStates.updateVerifying, PreviewStates.updatePreparing,
-              PreviewStates.updateWaiting, PreviewStates.updateReopening, PreviewStates.updateFailed,
-            ],
-            id: \.line
-          ) { state in
-            CornerCard(state: state, primary: {}, cancel: {})
-              .frame(maxWidth: CornerCardLayout.width, alignment: .trailing)
-          }
+    LightAndDark(spacing: Spacing.l) {
+      VStack(alignment: .trailing, spacing: Spacing.m) {
+        ForEach(
+          [
+            PreviewStates.updateChecking, PreviewStates.updateCurrent, PreviewStates.updateAvailable,
+            PreviewStates.updateDownloading, PreviewStates.updateVerifying, PreviewStates.updatePreparing,
+            PreviewStates.updateWaiting, PreviewStates.updateReopening, PreviewStates.updateFailed,
+          ],
+          id: \.line
+        ) { state in
+          CornerCard(state: state, primary: {}, cancel: {})
+            .frame(maxWidth: CornerCardLayout.width, alignment: .trailing)
         }
-        .padding()
-        .background(.teal)
-        .environment(\.colorScheme, scheme)
       }
+      .padding()
+      .background(.teal)
     }
   }
 #endif

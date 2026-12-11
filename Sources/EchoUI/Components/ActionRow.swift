@@ -23,21 +23,18 @@ struct ActionRow: View {
 #if DEBUG
   #Preview("Adding, and what can't be undone, light and dark") {
     let macs = PreviewStates.mobileSettings.macs
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: Spacing.l) {
-          FormGroup(look: .sheet) {
-            ActionRow(symbol: "plus", title: macs.add) {}
-          }
-          FormGroup(look: .sheet) {
-            ActionRow(title: macs.forgetMac, isDestructive: true) {}
-          }
+    LightAndDark(alignment: .top) {
+      VStack(spacing: Spacing.l) {
+        FormGroup(look: .sheet) {
+          ActionRow(symbol: "plus", title: macs.add) {}
         }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+        FormGroup(look: .sheet) {
+          ActionRow(title: macs.forgetMac, isDestructive: true) {}
+        }
       }
+      .padding(SettingsLayout.columnInset)
+      .frame(width: SettingsLayout.column)
+      .background(Palette.page)
     }
   }
 #endif

@@ -17,16 +17,13 @@ struct CountBadge: View {
 
 #if DEBUG
   #Preview("One and twelve, light and dark") {
-    HStack(spacing: Spacing.l) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        HStack(spacing: Spacing.s) {
-          CountBadge(count: "1")
-          CountBadge(count: "12")
-        }
-        .padding(Spacing.l)
-        .background(Palette.card)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(spacing: Spacing.l) {
+      HStack(spacing: Spacing.s) {
+        CountBadge(count: "1")
+        CountBadge(count: "12")
       }
+      .padding(Spacing.l)
+      .background(Palette.card)
     }
   }
 #endif

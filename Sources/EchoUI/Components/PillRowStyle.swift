@@ -16,25 +16,22 @@ struct PillRowStyle<Outline: InsettableShape>: ButtonStyle {
 
 #if DEBUG
   #Preview("At rest, selected, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: MainLayout.rowGap) {
-          ForEach([false, true], id: \.self) { selected in
-            Button {
-            } label: {
-              Text(verbatim: selected ? "Selected" : "Under the pointer or pressed")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, MainLayout.rowInset)
-                .frame(height: MainLayout.rowHeight)
-            }
-            .buttonStyle(PillRowStyle(isSelected: selected, outline: Capsule()))
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        ForEach([false, true], id: \.self) { selected in
+          Button {
+          } label: {
+            Text(verbatim: selected ? "Selected" : "Under the pointer or pressed")
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, MainLayout.rowInset)
+              .frame(height: MainLayout.rowHeight)
           }
+          .buttonStyle(PillRowStyle(isSelected: selected, outline: Capsule()))
         }
-        .padding(MainLayout.sidebarInset)
-        .frame(width: MainLayout.sidebarWidth)
-        .background(Palette.groundRecessed)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(MainLayout.sidebarInset)
+      .frame(width: MainLayout.sidebarWidth)
+      .background(Palette.groundRecessed)
     }
   }
 #endif

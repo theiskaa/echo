@@ -47,28 +47,25 @@ struct PageLink<Page: Hashable>: View {
 
 #if DEBUG
   #Preview("A section's rows, light and dark") {
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        NavigationStack {
-          FormGroup(look: .sheet, icons: true) {
-            ForEach(Array(PreviewStates.mobileSettings.sections.joined())) { row in
-              PageLink(
-                page: row.section,
-                symbol: row.section.tileSymbol,
-                tint: row.section.tile,
-                title: row.title,
-                value: row.value,
-                badge: row.badge
-              )
-            }
+    LightAndDark(alignment: .top) {
+      NavigationStack {
+        FormGroup(look: .sheet, icons: true) {
+          ForEach(Array(PreviewStates.mobileSettings.sections.joined())) { row in
+            PageLink(
+              page: row.section,
+              symbol: row.section.tileSymbol,
+              tint: row.section.tile,
+              title: row.title,
+              value: row.value,
+              badge: row.badge
+            )
           }
-          .padding(SettingsLayout.columnInset)
-          .frame(maxHeight: .infinity, alignment: .top)
-          .background(Palette.page)
         }
-        .frame(width: SettingsLayout.column)
-        .environment(\.colorScheme, scheme)
+        .padding(SettingsLayout.columnInset)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Palette.page)
       }
+      .frame(width: SettingsLayout.column)
     }
   }
 #endif

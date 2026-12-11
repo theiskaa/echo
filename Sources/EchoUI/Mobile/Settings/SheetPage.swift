@@ -24,18 +24,15 @@ struct SheetPage<Content: View>: View {
 #if DEBUG
   #Preview("A titled group with its note, light and dark") {
     let general = PreviewStates.mobileSettings.general
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        NavigationStack {
-          SheetPage(title: PreviewStates.mobileSettings.title) {
-            FormGroup(title: general.thisDevice, footnote: general.footnote, look: .sheet) {
-              FormRow(title: general.name.label) {}
-            }
+    LightAndDark {
+      NavigationStack {
+        SheetPage(title: PreviewStates.mobileSettings.title) {
+          FormGroup(title: general.thisDevice, footnote: general.footnote, look: .sheet) {
+            FormRow(title: general.name.label) {}
           }
         }
-        .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-        .environment(\.colorScheme, scheme)
       }
+      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
     }
   }
 #endif

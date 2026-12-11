@@ -46,16 +46,13 @@ struct MenuRow: View {
 
 #if DEBUG
   #Preview("Show Keys, light and dark") {
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .sheet) {
-          MenuRow(row: PreviewStates.mobileSettings.keyboard.showKeys) { _ in }
-        }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(alignment: .top) {
+      FormGroup(look: .sheet) {
+        MenuRow(row: PreviewStates.mobileSettings.keyboard.showKeys) { _ in }
       }
+      .padding(SettingsLayout.columnInset)
+      .frame(width: SettingsLayout.column)
+      .background(Palette.page)
     }
   }
 #endif

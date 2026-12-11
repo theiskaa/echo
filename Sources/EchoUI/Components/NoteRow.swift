@@ -28,23 +28,20 @@ struct NoteRow: View {
 #if DEBUG
   #Preview("Alone on the card, and over a button on a page, light and dark") {
     let add = PreviewStates.addMacNoneNearby
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: Spacing.l) {
-          FormGroup(look: .card) {
-            NoteRow(text: PreviewStates.settingsNoMacs.allowed.empty)
-          }
-          if let sentence = add.localNetwork {
-            FormGroup(look: .page) {
-              NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
-            }
+    LightAndDark(alignment: .top) {
+      VStack(spacing: Spacing.l) {
+        FormGroup(look: .card) {
+          NoteRow(text: PreviewStates.settingsNoMacs.allowed.empty)
+        }
+        if let sentence = add.localNetwork {
+          FormGroup(look: .page) {
+            NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
           }
         }
-        .padding(Spacing.xl)
-        .frame(width: SettingsLayout.setupWidth)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(Spacing.xl)
+      .frame(width: SettingsLayout.setupWidth)
+      .background(Palette.page)
     }
   }
 #endif

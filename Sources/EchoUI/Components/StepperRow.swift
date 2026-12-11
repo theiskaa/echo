@@ -40,17 +40,14 @@ struct StepperRow: View {
 #if DEBUG
   #Preview("Key repeat, light and dark") {
     let keyboard = PreviewStates.mobileSettings.keyboard
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .sheet) {
-          StepperRow(row: keyboard.repeatDelay) { _ in }
-          StepperRow(row: keyboard.repeatRate) { _ in }
-        }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(alignment: .top) {
+      FormGroup(look: .sheet) {
+        StepperRow(row: keyboard.repeatDelay) { _ in }
+        StepperRow(row: keyboard.repeatRate) { _ in }
       }
+      .padding(SettingsLayout.columnInset)
+      .frame(width: SettingsLayout.column)
+      .background(Palette.page)
     }
   }
 #endif

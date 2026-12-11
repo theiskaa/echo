@@ -34,16 +34,13 @@ struct PicturePage: View {
   }
 
   #Preview("Save Energy on a sheet's page, light and dark") {
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack {
-          PicturePage(state: PreviewStates.mobileSettings.picture, look: .sheet) { _ in }
-        }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(alignment: .top) {
+      VStack {
+        PicturePage(state: PreviewStates.mobileSettings.picture, look: .sheet) { _ in }
       }
+      .padding(SettingsLayout.columnInset)
+      .frame(width: SettingsLayout.column)
+      .background(Palette.page)
     }
   }
 #endif

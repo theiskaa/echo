@@ -24,18 +24,15 @@ struct StateLine: View {
 
 #if DEBUG
   #Preview("With a dot and without, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          StateLine(detail: PreviewStates.sidebarMacs[0].detail, dot: Palette.live)
-          StateLine(detail: PreviewStates.sidebarMacs[2].detail, dot: nil)
-        }
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .padding(Spacing.l)
-        .background(Palette.card)
-        .environment(\.colorScheme, scheme)
+    LightAndDark {
+      VStack(alignment: .leading, spacing: Spacing.s) {
+        StateLine(detail: PreviewStates.sidebarMacs[0].detail, dot: Palette.live)
+        StateLine(detail: PreviewStates.sidebarMacs[2].detail, dot: nil)
       }
+      .font(Typography.caption)
+      .foregroundStyle(.secondary)
+      .padding(Spacing.l)
+      .background(Palette.card)
     }
   }
 #endif

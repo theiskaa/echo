@@ -36,13 +36,10 @@ public struct CornerCardCorner: View {
 
 #if DEBUG
   #Preview("In its corner, light and dark") {
-    HStack(spacing: Spacing.l) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        CornerCardCorner(state: PreviewStates.updateAvailable, primary: {}, cancel: {})
-          .frame(width: CornerCardLayout.width, height: CornerCardLayout.width / 2)
-          .background(.teal)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark(spacing: Spacing.l) {
+      CornerCardCorner(state: PreviewStates.updateAvailable, primary: {}, cancel: {})
+        .frame(width: CornerCardLayout.width, height: CornerCardLayout.width / 2)
+        .background(.teal)
     }
   }
 #endif

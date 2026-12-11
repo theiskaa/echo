@@ -29,17 +29,14 @@ struct IconChoice: View {
 
 #if DEBUG
   #Preview("Chosen and not, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        HStack(spacing: EditorLayout.choiceGap) {
-          ForEach(PreviewStates.editorNamed.choices) { choice in
-            IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {}
-          }
+    LightAndDark {
+      HStack(spacing: EditorLayout.choiceGap) {
+        ForEach(PreviewStates.editorNamed.choices) { choice in
+          IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {}
         }
-        .padding(Spacing.l)
-        .background(Palette.groundRecessed)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(Spacing.l)
+      .background(Palette.groundRecessed)
     }
   }
 #endif

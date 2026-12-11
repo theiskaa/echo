@@ -44,16 +44,13 @@ struct MobileMacPage: View {
 
 #if DEBUG
   #Preview("isswork, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        NavigationStack {
-          if let mac = PreviewStates.mobileSettings.macs.list.macs.first {
-            MobileMacPage(mac: mac, state: PreviewStates.mobileSettings.macs) { _ in }
-          }
+    LightAndDark {
+      NavigationStack {
+        if let mac = PreviewStates.mobileSettings.macs.list.macs.first {
+          MobileMacPage(mac: mac, state: PreviewStates.mobileSettings.macs) { _ in }
         }
-        .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
-        .environment(\.colorScheme, scheme)
       }
+      .frame(width: SettingsLayout.column, height: SettingsLayout.size.height)
     }
   }
 #endif

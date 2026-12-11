@@ -44,15 +44,12 @@ struct SettingsSidebar: View {
 
 #if DEBUG
   #Preview("Shared and not, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        ForEach([PreviewStates.settingsSidebar, PreviewStates.settingsSidebarNotShared], id: \.thisMac.isSharing) {
-          sidebar in
-          SettingsSidebar(state: sidebar) { _ in }
-            .frame(height: SettingsLayout.size.height)
-            .background(Palette.groundRecessed)
-            .environment(\.colorScheme, scheme)
-        }
+    LightAndDark {
+      ForEach([PreviewStates.settingsSidebar, PreviewStates.settingsSidebarNotShared], id: \.thisMac.isSharing) {
+        sidebar in
+        SettingsSidebar(state: sidebar) { _ in }
+          .frame(height: SettingsLayout.size.height)
+          .background(Palette.groundRecessed)
       }
     }
   }

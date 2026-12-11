@@ -143,17 +143,14 @@ struct MacEditor: View {
 
 #if DEBUG
   #Preview("Named, and its own name, light and dark") {
-    HStack(spacing: Spacing.l) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: Spacing.l) {
-          MacEditor(editor: PreviewStates.editorNamed) { _ in }
-          MacEditor(editor: PreviewStates.editorOwnName) { _ in }
-        }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))
-        .padding(Spacing.l)
-        .background(Palette.card)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(spacing: Spacing.l) {
+      VStack(spacing: Spacing.l) {
+        MacEditor(editor: PreviewStates.editorNamed) { _ in }
+        MacEditor(editor: PreviewStates.editorOwnName) { _ in }
       }
+      .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))
+      .padding(Spacing.l)
+      .background(Palette.card)
     }
   }
 #endif

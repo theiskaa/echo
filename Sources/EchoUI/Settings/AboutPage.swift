@@ -35,14 +35,11 @@ struct AboutPage: View {
 
 #if DEBUG
   #Preview("About, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        AboutPage(state: PreviewStates.settingsAbout) { _ in }
-          .padding(SettingsLayout.columnInset)
-          .frame(width: SettingsLayout.column)
-          .background(Palette.card)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark {
+      AboutPage(state: PreviewStates.settingsAbout) { _ in }
+        .padding(SettingsLayout.columnInset)
+        .frame(width: SettingsLayout.column)
+        .background(Palette.card)
     }
   }
 #endif

@@ -61,13 +61,10 @@ struct SavingCard: View {
 #if DEBUG
   #Preview("Each reason, light and dark") {
     ScrollView(.horizontal) {
-      HStack(alignment: .top, spacing: 0) {
-        ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-          ForEach(PreviewStates.savingCards, id: \.name) { sample in
-            SavingCard(state: sample.state, set: { _ in }, close: {})
-              .background(Palette.page)
-              .environment(\.colorScheme, scheme)
-          }
+      LightAndDark(alignment: .top) {
+        ForEach(PreviewStates.savingCards, id: \.name) { sample in
+          SavingCard(state: sample.state, set: { _ in }, close: {})
+            .background(Palette.page)
         }
       }
     }

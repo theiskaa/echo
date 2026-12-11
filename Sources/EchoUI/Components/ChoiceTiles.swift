@@ -61,17 +61,14 @@ struct ChoiceTiles: View {
 
 #if DEBUG
   #Preview("Pointing, light and dark") {
-    HStack(alignment: .top, spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        FormGroup(look: .sheet) {
-          ChoiceTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
-            .padding(Spacing.l)
-        }
-        .padding(SettingsLayout.columnInset)
-        .frame(width: SettingsLayout.column)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
+    LightAndDark(alignment: .top) {
+      FormGroup(look: .sheet) {
+        ChoiceTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
+          .padding(Spacing.l)
       }
+      .padding(SettingsLayout.columnInset)
+      .frame(width: SettingsLayout.column)
+      .background(Palette.page)
     }
   }
 #endif

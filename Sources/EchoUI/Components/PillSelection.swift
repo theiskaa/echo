@@ -25,14 +25,11 @@ extension PillSelection where Outline == Capsule {
 
 #if DEBUG
   #Preview("Light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        PillSelection()
-          .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
-          .padding(Spacing.l)
-          .background(Palette.groundRecessed)
-          .environment(\.colorScheme, scheme)
-      }
+    LightAndDark {
+      PillSelection()
+        .frame(width: PreviewStates.rowWidth, height: MainLayout.rowHeight)
+        .padding(Spacing.l)
+        .background(Palette.groundRecessed)
     }
   }
 #endif

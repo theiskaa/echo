@@ -31,23 +31,20 @@ struct SidebarRow<Content: View>: View {
 
 #if DEBUG
   #Preview("Selected and not, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        VStack(spacing: MainLayout.rowGap) {
-          SidebarRow(isSelected: true) {
-          } content: {
-            Text(String("Studio"))
-          }
-          SidebarRow(isSelected: false) {
-          } content: {
-            Text(String("isswork"))
-          }
+    LightAndDark {
+      VStack(spacing: MainLayout.rowGap) {
+        SidebarRow(isSelected: true) {
+        } content: {
+          Text(String("Studio"))
         }
-        .padding(MainLayout.sidebarInset)
-        .frame(width: MainLayout.sidebarWidth)
-        .background(Palette.groundRecessed)
-        .environment(\.colorScheme, scheme)
+        SidebarRow(isSelected: false) {
+        } content: {
+          Text(String("isswork"))
+        }
       }
+      .padding(MainLayout.sidebarInset)
+      .frame(width: MainLayout.sidebarWidth)
+      .background(Palette.groundRecessed)
     }
   }
 #endif

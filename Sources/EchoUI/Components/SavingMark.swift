@@ -25,17 +25,14 @@ struct SavingMark: View {
 
 #if DEBUG
   #Preview("A leaf, and a thermometer at both heats, light and dark") {
-    HStack(spacing: 0) {
-      ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
-        HStack(spacing: Spacing.l) {
-          ForEach(PreviewStates.savingMarks, id: \.name) { sample in
-            SavingMark(state: sample.state) {}
-          }
+    LightAndDark {
+      HStack(spacing: Spacing.l) {
+        ForEach(PreviewStates.savingMarks, id: \.name) { sample in
+          SavingMark(state: sample.state) {}
         }
-        .padding(Spacing.l)
-        .background(Palette.page)
-        .environment(\.colorScheme, scheme)
       }
+      .padding(Spacing.l)
+      .background(Palette.page)
     }
   }
 #endif
