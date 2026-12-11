@@ -153,7 +153,7 @@ struct KeyRow<Strip: View>: View {
   @ViewBuilder private func face(_ cap: KeyRowCap) -> some View {
     switch cap.face {
     case .arrows:
-      ArrowPadFace(
+      ArrowJoystickFace(
         cap: cap,
         side: side,
         lit: beat?.lit,

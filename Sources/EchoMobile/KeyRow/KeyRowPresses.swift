@@ -9,7 +9,7 @@ import EchoWire
 /// latches (``ModifierLatch``) and is down on the Mac while latched or held; its up never carries itself, but the
 /// modifiers left after it, as the shared Mac gives the next click the modifiers of the last key. A modifier held once
 /// is let go at the next key's up, a click's up or a scroll's end. The arrows' joystick is pressed by sliding
-/// (``ArrowPad``).
+/// (``ArrowSlide``).
 ///
 /// Switch Apps holds ⌘ down while Tab steps the Mac's switcher, ⇧ held stepping back, but only when nothing else holds
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
@@ -59,7 +59,7 @@ nonisolated struct KeyRowPresses {
   // The keys in a scrolling middle whose presses wait, each with when its finger landed and whether another input has
   // put it down.
   private var waiting: [KeyRowKey: (time: Duration, isDown: Bool)] = [:]
-  private var pad = ArrowPad()
+  private var joystick = ArrowSlide()
   /// Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
   private(set) var isSwitching = false
   private var trayOpen = false
@@ -139,7 +139,7 @@ nonisolated struct KeyRowPresses {
       return ups(from: before, held: held)
     }
     if key == .arrows {
-      return pad.lift()
+      return joystick.lift()
         .map { goUp($0, held: held, usesOnce: true) } ?? []
     }
     return goUp(key, held: held, usesOnce: true)
@@ -163,7 +163,7 @@ nonisolated struct KeyRowPresses {
       return ups(from: before, held: held)
     }
     if key == .arrows {
-      return pad.lift()
+      return joystick.lift()
         .map { goUp($0, held: held, usesOnce: false) } ?? []
     }
     return goUp(key, held: held, usesOnce: false)
@@ -177,7 +177,7 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func slide(_ translation: CGSize, held: Modifiers) -> [Key] {
-    let (up, down) = pad.slide(translation)
+    let (up, down) = joystick.slide(translation)
     let ups = up.map { goUp($0, held: held, usesOnce: true) } ?? []
     let downs = down.map { interrupt(held: held) + goDown($0, held: held) } ?? []
     return ups + downs
@@ -350,7 +350,7 @@ nonisolated struct KeyRowPresses {
     down = [:]
     pressedWith = [:]
     waiting = [:]
-    pad = ArrowPad()
+    joystick = ArrowSlide()
     isSwitching = false
     trayOpen = false
     lit = nil
@@ -458,7 +458,7 @@ nonisolated struct KeyRowPresses {
   private mutating func letUp(held: Modifiers) -> [Key] {
     let keys = down.sorted { $0.value < $1.value }
       .flatMap { goUp($0.key, held: held, usesOnce: false) }
-    pad = ArrowPad()
+    joystick = ArrowSlide()
     lit = nil
     let before = modifiers
     for key in latches.keys {

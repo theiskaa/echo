@@ -4,7 +4,7 @@ import SwiftUI
 /// minimum, so it isn't tapped but slid on: it tells where the finger is from where it landed, and the stage presses
 /// the arrow the slide points at. While a finger is on it a dial above it shows the joystick larger, as the finger
 /// hides the key. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
-struct ArrowPadFace: View {
+struct ArrowJoystickFace: View {
   /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
   /// Its width and height.

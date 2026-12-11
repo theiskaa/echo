@@ -62,11 +62,11 @@ struct KeyRowPresenterTests {
   }
 
   @Test("the arrows' joystick offers the four arrows, each by its name")
-  func padArrows() throws {
+  func joystickArrows() throws {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
-    let pad = try cap(.arrows, in: state)
-    #expect(pad.parts.map(\.key) == [.up, .down, .left, .right])
-    #expect(pad.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
+    let joystick = try cap(.arrows, in: state)
+    #expect(joystick.parts.map(\.key) == [.up, .down, .left, .right])
+    #expect(joystick.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
   }
 
   @Test("More holds the F-keys, then the keys above the arrows, Switch Apps, Spotlight, the Mac's keys and Customize")

@@ -175,7 +175,7 @@ struct KeyRowPressesTests {
   }
 
   @Test("the arrows' joystick presses the arrow it slides toward, and lets it up at the lift")
-  func pad() throws {
+  func joystick() throws {
     var row = KeyRowPresses()
     #expect(row.press(.arrows, at: .zero, held: []).isEmpty)
     #expect(try row.slide(CGSize(width: 0, height: -12), held: []) == [key(126, true)])

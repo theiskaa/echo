@@ -1,13 +1,13 @@
 import CoreGraphics
 import EchoUI
 
-/// The four arrows as one key of the keys row, a joystick. Its quarters would be under the touch minimum, so it is
-/// pressed by sliding, not by tapping a quarter: a touch that slides ``reach`` from where it landed
-/// presses the arrow in the slide's main direction. A flick presses it once; a slide that stays holds it, repeating
-/// as a held key does, until the finger lifts or comes back within ``release`` of where it landed; it turns to another
-/// arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never flickers
-/// between two. A touch that doesn't slide presses nothing. Pure.
-nonisolated struct ArrowPad {
+/// The arrow a slide on the keys row's joystick presses, the four arrows as one key. Its quarters would be under the
+/// touch minimum, so it is pressed by sliding, not by tapping a quarter: a touch that slides ``reach`` from where it
+/// landed presses the arrow in the slide's main direction. A flick presses it once; a slide that stays holds it,
+/// repeating as a held key does, until the finger lifts or comes back within ``release`` of where it landed; it turns
+/// to another arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never
+/// flickers between two. A touch that doesn't slide presses nothing. Pure.
+nonisolated struct ArrowSlide {
   /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands. Unmeasured.
   private static let reach: CGFloat = 8
   /// How near where it landed a finger comes back before the arrow held is let go: half the reach, so a finger
