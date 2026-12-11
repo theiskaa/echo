@@ -58,35 +58,34 @@ struct KeyRowMiddle: View {
     .onAppear(perform: appear)
   }
 
-  // Where the middle's keys tell their touches, which this decides together, as one finger presses at a time.
+  // Where the middle's keys tell their touches, each key's its own.
   private var waiting: KeyRowWaiting {
     KeyRowWaiting(
       land: { key in
-        let index = layout.middle.firstIndex(of: key) ?? .zero
-        for event in touch.land(key, moving: phase != .idle, cut: !cut.isWhole(index)) {
-          send(event)
-        }
+        touch.land(key, moving: phase != .idle, cut: isCut(key))
+          .forEach(send)
       },
-      stay: {
-        for event in touch.stayed() {
-          send(event)
-        }
+      stay: { key in
+        touch.stayed(key)
+          .forEach(send)
       },
-      lift: {
-        let (events, reveal) = touch.lift()
-        for event in events {
-          send(event)
-        }
+      lift: { key in
+        let (events, reveal) = touch.lift(key, moving: phase != .idle, cut: isCut(key))
+        events.forEach(send)
         if let reveal {
           bringIntoView(reveal)
         }
       },
-      end: {
-        for event in touch.end() {
-          send(event)
-        }
+      end: { key in
+        touch.end(key)
+          .forEach(send)
       }
     )
+  }
+
+  // Whether a key shows only in part, cut at an edge.
+  private func isCut(_ key: KeyRowKey) -> Bool {
+    !cut.isWhole(layout.middle.firstIndex(of: key) ?? .zero)
   }
 
   // What shows over the keys at the edges: the pins, and under Increase Contrast the chevrons in the cut's room.

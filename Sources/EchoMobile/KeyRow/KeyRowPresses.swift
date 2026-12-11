@@ -55,8 +55,9 @@ nonisolated struct KeyRowPresses {
   private var down: [KeyRowKey: UInt16] = [:]
   // The modifiers each of the person's shortcuts down pressed with its key, which come up after it.
   private var pressedWith: [KeyRowKey: Modifiers] = [:]
-  // The key in a scrolling middle whose press waits, when its finger landed, and whether another input has put it down.
-  private var waiting: (key: KeyRowKey, time: Duration, isDown: Bool)?
+  // The keys in a scrolling middle whose presses wait, each with when its finger landed and whether another input has
+  // put it down.
+  private var waiting: [KeyRowKey: (time: Duration, isDown: Bool)] = [:]
   private var pad = ArrowPad()
   /// Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
   private(set) var isSwitching = false
@@ -99,8 +100,7 @@ nonisolated struct KeyRowPresses {
   /// - Returns: The keys.
   mutating func press(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
     var time = time
-    if let waiting, waiting.key == key {
-      self.waiting = nil
+    if let waiting = waiting.removeValue(forKey: key) {
       if waiting.isDown {
         return []
       }
@@ -152,9 +152,7 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func cancel(_ key: KeyRowKey, held: Modifiers) -> [Key] {
-    if waiting?.key == key {
-      waiting = nil
-    }
+    waiting[key] = nil
     if key == .paste {
       pasteArmed = false
     }
@@ -226,13 +224,12 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func interrupt(held: Modifiers) -> [Key] {
-    var keys: [Key] = []
-    if let waiting, waiting.key.isModifier, !waiting.isDown {
-      let before = modifiers
-      latches[waiting.key]?.press(at: waiting.time)
-      self.waiting?.isDown = true
-      keys = downs(from: before, held: held)
+    let before = modifiers
+    for (key, touch) in waiting where key.isModifier && !touch.isDown {
+      latches[key]?.press(at: touch.time)
+      waiting[key]?.isDown = true
     }
+    let keys = downs(from: before, held: held)
     holdTouches()
     return keys + endSwitch(held: held)
   }
@@ -244,7 +241,7 @@ nonisolated struct KeyRowPresses {
   ///   - key: The key.
   ///   - time: When.
   mutating func landed(_ key: KeyRowKey, at time: Duration) {
-    waiting = (key, time, false)
+    waiting[key] = (time, false)
   }
 
   /// A modifier went down on a hardware keyboard: a touch held on one of the row's is a hold. Switch Apps goes on, so a
@@ -329,7 +326,7 @@ nonisolated struct KeyRowPresses {
     }
     trayOpen = false
     pasteArmed = false
-    waiting = nil
+    waiting = [:]
     return ups + self.ups(from: before, held: held)
   }
 
@@ -340,7 +337,7 @@ nonisolated struct KeyRowPresses {
     }
     down = [:]
     pressedWith = [:]
-    waiting = nil
+    waiting = [:]
     pad = ArrowPad()
     isSwitching = false
     trayOpen = false

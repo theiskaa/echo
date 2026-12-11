@@ -51,7 +51,9 @@ struct KeyRowKeyFace: View {
   // The key with its fill, pressed as the finger lands, or, in a middle that scrolls, as a button telling its touch.
   @ViewBuilder private var pressable: some View {
     if let waiting {
-      Button(action: waiting.lift) {
+      Button {
+        waiting.lift(cap.key)
+      } label: {
         filled
       }
       .buttonStyle(KeyRowWaitStyle(pressed: $waitPressed))
@@ -59,14 +61,14 @@ struct KeyRowKeyFace: View {
         if pressed {
           waiting.land(cap.key)
         } else {
-          waiting.end()
+          waiting.end(cap.key)
         }
       }
       .task(id: waitPressed) {
         guard waitPressed, (try? await Task.sleep(for: KeyRowLayout.hold)) != nil else {
           return
         }
-        waiting.stay()
+        waiting.stay(cap.key)
       }
     } else {
       filled

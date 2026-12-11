@@ -38,6 +38,33 @@ struct KeyRowWaitingTests {
     #expect(row.shown.latches[.shift] == .off)
   }
 
+  @Test("two modifiers waiting under two fingers both go down ahead of another input, and each comes up at its lift")
+  func twoWaiting() throws {
+    var row = KeyRowPresses()
+    row.landed(.shift, at: .zero)
+    row.landed(.option, at: .milliseconds(50))
+    #expect(
+      try row.interrupt(held: []) == [
+        key(KeyCode.leftOption, true, [.option, .shift]), key(KeyCode.leftShift, true, [.option, .shift]),
+      ]
+    )
+    #expect(row.press(.shift, at: .milliseconds(400), held: []).isEmpty)
+    #expect(try row.lift(.shift, at: .seconds(1), held: []) == [key(KeyCode.leftShift, false, .option)])
+    #expect(row.press(.option, at: .milliseconds(400), held: []).isEmpty)
+    #expect(try row.lift(.option, at: .seconds(1), held: []) == [key(KeyCode.leftOption, false)])
+  }
+
+  @Test("a modifier a waiting touch put down comes up when its touch is cancelled or the row hides")
+  func waitingDownLetUp() throws {
+    var row = KeyRowPresses()
+    row.landed(.shift, at: .zero)
+    _ = row.interrupt(held: [])
+    #expect(try row.cancel(.shift, held: []) == [key(KeyCode.leftShift, false)])
+    row.landed(.shift, at: .seconds(1))
+    _ = row.interrupt(held: [])
+    #expect(try row.hidden(held: []) == [key(KeyCode.leftShift, false)])
+  }
+
   @Test("a waiting key the scroll takes sends nothing")
   func cancelledWhileWaiting() {
     var row = KeyRowPresses()
