@@ -256,6 +256,12 @@
       layoutIfNeeded()
     }
 
+    /// A touch over the room's foot, where the keys row, the strip of typed text or Echo's keyboard stand, is theirs
+    /// alone: the stage takes none there, so the row's middle scrolls under a finger in either way of pointing.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+      super.point(inside: point, with: event) && point.y < bounds.maxY - cover
+    }
+
     /// Whether a point of the stage is on the picture, rather than in the room around it.
     ///
     /// - Parameter point: The point, on the stage.

@@ -22,6 +22,12 @@
       nil
     }
 
+    /// It takes a touch only where the stage does, so one over the keys row or the keyboard at the room's foot reaches
+    /// them.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+      stage.point(inside: convert(point, to: stage), with: event)
+    }
+
     override func layoutSubviews() {
       super.layoutSubviews()
       stage.frame = bounds
