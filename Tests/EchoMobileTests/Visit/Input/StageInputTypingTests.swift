@@ -98,7 +98,7 @@ struct StageInputTypingTests {
   @Test("q typed with ⌃⌘ on isn't sent, says it would lock the Mac, and the modifiers stay on")
   func refusesLock() throws {
     let (input, sent) = controlling()
-    let cut = Recorder<RowShortcutRules.CutOff>()
+    let cut = Recorder<TextSending.CutOff>()
     input.events.cutOff = { what, _ in cut.record(what) }
     tap(input, .control)
     tap(input, .command)
@@ -137,7 +137,7 @@ struct StageInputTypingTests {
   @Test("q typed while ⌥⇧Tab holds ⇧⌘ on the Mac in ⌥⇧'s place isn't sent, as it would log out of the Mac")
   func refusesThroughSwitcherRemap() {
     let (input, sent) = controlling()
-    let cut = Recorder<RowShortcutRules.CutOff>()
+    let cut = Recorder<TextSending.CutOff>()
     input.events.cutOff = { what, _ in cut.record(what) }
     let shift = 1 << 17
     let option = 1 << 19

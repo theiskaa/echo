@@ -169,7 +169,7 @@ extension StageInput {
     if !down.isDisjoint(with: .chord) {
       forgetTail()
     }
-    if let cut = RowShortcutRules.cutsOff(typing: text.text, with: down) {
+    if let cut = TextSending.cutsOff(typing: text.text, with: down) {
       events.cutOff(cut, down)
       return
     }

@@ -13,7 +13,7 @@ struct StageEvents {
   /// A click on the picture while only watching, so Control bounces.
   var watchingInput: () -> Void
   /// A character typed that wasn't sent, as with the modifiers down it would lock the Mac or log out of it.
-  var cutOff: (RowShortcutRules.CutOff, Modifiers) -> Void = { _, _ in }
+  var cutOff: (TextSending.CutOff, Modifiers) -> Void = { _, _ in }
 
   /// Nothing to tell, before a visit's runner is attached.
   static let none = StageEvents(resized: { _ in }, scale: { _ in }, toggle: {}, watchingInput: {})

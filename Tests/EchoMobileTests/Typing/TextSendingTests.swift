@@ -41,4 +41,22 @@ struct TextSendingTests {
   func emoji() throws {
     #expect(try TextSending.parts("👍🏽") == [text("👍🏽")])
   }
+
+  @Test("q typed with ⌃⌘ held would lock the Mac, and with ⇧⌘ or ⌥⇧⌘ log out of it")
+  func typedCutsOff() {
+    #expect(TextSending.cutsOff(typing: "q", with: [.control, .command]) == .locks)
+    #expect(TextSending.cutsOff(typing: "q", with: [.shift, .command]) == .logsOut)
+    #expect(TextSending.cutsOff(typing: "q", with: [.option, .shift, .command, .capsLock]) == .logsOut)
+    #expect(TextSending.cutsOff(typing: "q", with: .command) == nil)
+    #expect(TextSending.cutsOff(typing: "q", with: [.control, .option, .command]) == nil)
+  }
+
+  @Test("a capital Q gains ⇧, and a character outside ASCII may be the Q key, but other letters and longer text never")
+  func typedCutsOffWhich() {
+    #expect(TextSending.cutsOff(typing: "Q", with: .command) == .logsOut)
+    #expect(TextSending.cutsOff(typing: "й", with: [.control, .command]) == .locks)
+    #expect(TextSending.cutsOff(typing: "Й", with: .command) == .logsOut)
+    #expect(TextSending.cutsOff(typing: "w", with: [.control, .command]) == nil)
+    #expect(TextSending.cutsOff(typing: "qq", with: [.control, .command]) == nil)
+  }
 }
