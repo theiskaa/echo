@@ -144,7 +144,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
             // With no menu bar to hold the window's items, they stand in a View menu of their own after the controls.
             if let items = state.windowItems, items.ownMenu {
               ToolbarItem(placement: .primaryAction) {
-                ViewMenu(title: controls.controlsMenu, items: items, send: send)
+                ViewMenu(title: controls.controlsMenu) {
+                  ViewMenuItems(state: items, send: send)
+                }
               }
             }
           }

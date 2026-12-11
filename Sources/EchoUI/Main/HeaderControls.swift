@@ -82,7 +82,7 @@ struct HeaderControls<More: View>: View {
   }
 
   private var menu: some View {
-    Menu {
+    ViewMenu(title: state.controlsMenu) {
       if let shown = state.shownDisplayName {
         displays(shown)
       }
@@ -109,10 +109,7 @@ struct HeaderControls<More: View>: View {
         Label(state.stats, systemImage: Self.statsSymbol)
       }
       more
-    } label: {
-      Label(state.controlsMenu, systemImage: ViewMenu.symbol)
     }
-    .accessibilityLabel(state.controlsMenu)
   }
 
   // The displays to choose from, a checkmark on the one shown, as in any menu of choices.
