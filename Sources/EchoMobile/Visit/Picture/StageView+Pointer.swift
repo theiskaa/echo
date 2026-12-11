@@ -31,20 +31,6 @@
       .system()
     }
 
-    /// Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
-    /// coast or glide ends, the loupe goes and the drawn pointer hides.
-    func stopAll() {
-      gestures.cutShort()
-      heldButton = nil
-      coaster.stop()
-      glider.stop()
-      gliding = EdgeGlide()
-      marks.hideLoupe()
-      marks.endHoldRing()
-      fingers = StageFingers()
-      marks.showPointer(at: nil)
-    }
-
     /// Switches between Fit and 100% about a point: at 100% the picture's point under it stays there. A trackpad's
     /// pinch switches about the pointer.
     ///

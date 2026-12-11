@@ -263,6 +263,20 @@
       input?.follow(for: self, follower)
     }
 
+    // Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
+    // coast or glide ends, the loupe goes and the drawn pointer hides.
+    private func stopAll() {
+      gestures.cutShort()
+      heldButton = nil
+      coaster.stop()
+      glider.stop()
+      gliding = EdgeGlide()
+      marks.hideLoupe()
+      marks.endHoldRing()
+      fingers = StageFingers()
+      marks.showPointer(at: nil)
+    }
+
     // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;
     // the drawn pointer goes in Touch mode and while watching.
     private func apply(_ mode: TouchMode) {
