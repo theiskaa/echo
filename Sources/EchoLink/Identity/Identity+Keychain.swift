@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 extension Identity {
-  private static let tag = Data("dev.theiskaa.echo.identity".utf8)
+  static let tag = Data("dev.theiskaa.echo.identity".utf8)
 
   /// This Mac's identity, from the key kept in the Keychain, made there the first time: in the data protection
   /// keychain when Echo is signed with its access group, else in the login keychain.
@@ -46,15 +46,6 @@ extension Identity {
       return (identity, false)
     #endif
   }
-
-  #if os(macOS)
-    // Whether a list of paired Macs was saved in `place`; a serial that can't be read counts, so the person hears why
-    // Macs paired before no longer connect.
-    private static func savedList(in place: KeychainPlace) -> Bool {
-      let counter = SealCounter.keychain(in: place)
-      return counter.read() != 0
-    }
-  #endif
 
   private static func storedKey(in place: KeychainPlace) throws(LinkError) -> SecKey? {
     var query: [CFString: Any] = [
@@ -119,24 +110,4 @@ extension Identity {
     }
     return key
   }
-
-  #if os(macOS)
-    // The login keychain's key, list and serial, once the data protection keychain holds new ones: left there, another
-    // program could still use the old key's name.
-    private static func forgetLogin() {
-      // Named as the login keychain's, so it can never reach the new key of the same tag in the data protection one.
-      let key: [CFString: Any] = [
-        kSecClass: kSecClassKey,
-        kSecAttrApplicationTag: tag,
-        kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-        kSecUseDataProtectionKeychain: false,
-      ]
-      let status = SecItemDelete(key as CFDictionary)
-      if status != errSecSuccess, status != errSecItemNotFound {
-        Log.trust.error("The login keychain's old key wasn't deleted: \(status, privacy: .public)")
-      }
-      SealCounter.forget(in: .login)
-      ListKeeping.forget(in: .login)
-    }
-  #endif
 }
