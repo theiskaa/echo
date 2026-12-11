@@ -1,8 +1,14 @@
 import EchoUI
 import Foundation
 
-/// The words of the editor of a Mac's name and icon, and the button that opens it in Settings.
+/// The words of the editor of a Mac's name and icon, and of the pencil and the button that open it.
 package enum MacEditorWords {
+  /// The pencil beside a Mac's name on its page, and on the Mac the item of its row's right-click menu that opens the
+  /// editor.
+  package static let editLook = String(
+    localized: "Edit Name and Icon…",
+    comment: "A Mac's row, right-click, and the pencil on its page: open the name and icon editor"
+  )
   /// The button that opens the editor: on this Mac's panel in the Mac's Settings, and on a Mac's page in Settings on
   /// iOS.
   package static let edit = String(

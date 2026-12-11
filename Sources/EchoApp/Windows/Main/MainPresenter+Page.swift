@@ -51,7 +51,7 @@ extension MainPresenter {
       facts: facts,
       opening: opening,
       visiting: visiting,
-      edit: NamingWords.editLook
+      edit: MacEditorWords.editLook
     )
     return (header, .mac(page))
   }

@@ -86,7 +86,7 @@ enum MainPresenter {
         settings: MainWords.settings,
         editor: editor,
         rename: NamingWords.rename,
-        editLook: NamingWords.editLook,
+        editLook: MacEditorWords.editLook,
         toggle: SidebarToggleState(
           show: MainWords.showSidebar,
           hide: MainWords.hideSidebar,
