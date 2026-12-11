@@ -125,6 +125,17 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
+    // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
+    var said: String?
+    follow { [weak self] in
+      self?.strip?.note
+    } apply: { note in
+      if let note, note != said {
+        AccessibilityNotification.Announcement(note)
+          .post()
+      }
+      said = note
+    }
     // Once the device saves nothing, the mark goes and its card with it, which then stays shut until asked for again.
     follow { [weak self] in
       self?.visit?.shown?.chrome.saving == nil

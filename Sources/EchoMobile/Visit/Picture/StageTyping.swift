@@ -40,7 +40,6 @@
     override init(pane: StagePane?) {
       super.init(pane: pane)
       isUserInteractionEnabled = false
-      isAccessibilityElement = true
       addInteraction(UIScribbleInteraction(delegate: self))
       NotificationCenter.default.addObserver(
         self,
@@ -55,10 +54,19 @@
       pane?.input.takesKeys == true && pane?.input.typing == true
     }
 
+    /// The keyboard came: VoiceOver reaches the input only while it takes the keys, so it never stands over the
+    /// picture otherwise.
+    override func becomeFirstResponder() -> Bool {
+      let became = super.becomeFirstResponder()
+      isAccessibilityElement = isFirstResponder
+      return became
+    }
+
     /// The keyboard went by its own key, or the stage took the keys back: once it has, the person is no longer typing,
     /// and nothing more is dictated.
     override func resignFirstResponder() -> Bool {
       let resigned = super.resignFirstResponder()
+      isAccessibilityElement = isFirstResponder
       if resigned {
         pane?.input.dictating(false)
         pane?.input.keyboardHidden()
