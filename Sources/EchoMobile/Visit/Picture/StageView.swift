@@ -32,6 +32,10 @@
     /// What moves the view as the stage moves it itself, a zoom, a push or a glide, for the zoom hint; nil while
     /// nothing does.
     var mover: ZoomHint.Mover?
+    /// The refreshes that step the view kept on the caret.
+    let followTicks = StageTicker(rates: StageTicker.top)
+    /// The view's move to keep the caret in sight, while one is under way, and the refresh it last stepped on.
+    var following: (spring: FollowSpring, last: CFTimeInterval?)?
     /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
     private(set) lazy var stills = StageStills(in: canvas.layer)
     /// The refreshes that step a coast after a scroll's lift.
@@ -136,6 +140,9 @@
       zoomFrames.tick = { [weak self] in
         self?.stepSettle($0)
       }
+      followTicks.tick = { [weak self] in
+        self?.stepFollow($0)
+      }
       addPointer()
       addScrolls()
       addFingers()
@@ -179,6 +186,12 @@
       pane?.zoomAsked = { [weak self] zoom in
         self?.zoomAsked(to: zoom) ?? false
       }
+      pane?.zoomToType = { [weak self] zoom, middle in
+        self?.zoomToType(zoom, middle: middle) ?? false
+      }
+      pane?.followCaret = { [weak self] in
+        self?.follow(caret: $0)
+      }
       follow(pane?.input)
     }
 
@@ -186,6 +199,7 @@
       coaster.stop()
       glider.stop()
       zoomFrames.stop()
+      followTicks.stop()
       hintTimer?.cancel()
       Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)

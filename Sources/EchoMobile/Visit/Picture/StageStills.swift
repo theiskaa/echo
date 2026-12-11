@@ -17,6 +17,8 @@
     private let whole = CALayer()
     // The part of the display the picture before showed; nil for all of it.
     private var beforeRegion: Region?
+    // The part the pictures drawn now show, as last placed; nil for all of it.
+    private var region: Region?
     // Counts each still stood, so a fade's end that a newer still overtook leaves that one.
     private var stood = 0
     // The key the layer's fade in is under.
@@ -89,6 +91,7 @@
     ///   - frame: Where a part of the display stands in the picture's view; nil for all of it.
     ///   - region: The part the pictures drawn now show; nil for all of it.
     func place(_ frame: (Region?) -> CGRect, region: Region?) {
+      self.region = region
       at {
         before.frame = frame(beforeRegion)
         whole.frame = frame(nil)
@@ -116,6 +119,7 @@
       at {
         if beforeRegion == nil, let contents = before.contents {
           whole.contents = contents
+          whole.isHidden = region == nil
         }
         before.contents = nil
         before.isHidden = true

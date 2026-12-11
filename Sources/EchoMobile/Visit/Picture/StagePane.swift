@@ -55,6 +55,23 @@ final class StagePane {
   @ObservationIgnored var rested: () -> Void = {}
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored private var restTimer: Task<Void, Never>?
+  /// The zoom to type, and what it comes back to.
+  @ObservationIgnored var typingZoom = TypingZoom()
+  /// Keeps the zoom to type for the device as the person pinches another while typing.
+  @ObservationIgnored var keepTypingZoom: (CGFloat) -> Void = { _ in }
+  /// When the view follows the caret.
+  @ObservationIgnored var caretFollow = CaretFollow()
+  /// The caret, as shares of the display, as the Mac last told it; nil where the app won't say.
+  @ObservationIgnored var caret: CGRect?
+  /// Zooms on the settle spring to a zoom about a middle, as shares of the display, as the keyboard comes or goes,
+  /// where a stage shows the picture; false without one.
+  @ObservationIgnored var zoomToType: (StageZoom, CGPoint) -> Bool = { _, _ in false }
+  /// Moves the view the least that keeps the caret, as shares of the display, in sight, where a stage shows it.
+  @ObservationIgnored var followCaret: (CGRect) -> Void = { _ in }
+  /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
+  @ObservationIgnored var keyboardUp = false
+  /// Whether the keyboard goes now because focus left a field, rather than by the person.
+  @ObservationIgnored var focusHides = false
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored private var swapTimer: Task<Void, Never>?
   // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
@@ -152,7 +169,7 @@ final class StagePane {
   // again.
   @ObservationIgnored private var zoomDisplay: UInt32?
   // The middle of the display, where a zoom no place asks about goes.
-  private static let centre = CGPoint(x: 0.5, y: 0.5)
+  static let centre = CGPoint(x: 0.5, y: 0.5)
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
@@ -171,6 +188,7 @@ final class StagePane {
     elapsed = Self.stopwatch(clock)
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)
     PictureLayer.setUp(metalLayer)
+    followTyping()
   }
 
   isolated deinit {
@@ -468,13 +486,15 @@ final class StagePane {
 
   /// The Mac's focus as it is now, while the stage wants it: the on-screen keyboard comes or goes once it settles, as
   /// ``FieldKeyboard`` says, by changing only the input's typing, and is for a password at once whenever the field the
-  /// app names is one. Coming, it keeps the caret clear, as the place the person works.
+  /// app names is one. Coming, it keeps the caret clear, as the place the person works. A zoomed view follows the
+  /// caret while the person types.
   ///
   /// - Parameter focus: The focus.
   func heard(_ focus: Focus) {
     guard input.focusWanted else {
       return
     }
+    caretHeard(focus.caret)
     if focus.field != .unknown {
       input.secret = focus.field == .secret
     }
@@ -726,6 +746,7 @@ final class StagePane {
       }
       input.typing = true
     case .hide:
+      focusHides = true
       input.typing = false
     case nil:
       break
@@ -872,7 +893,7 @@ final class StagePane {
   }
 
   // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
-  private func take(_ zoom: StageZoom, middle: CGPoint?) {
+  func take(_ zoom: StageZoom, middle: CGPoint?) {
     self.middle = middle
     guard zoom != self.zoom else {
       return

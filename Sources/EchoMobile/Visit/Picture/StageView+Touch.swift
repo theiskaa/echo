@@ -309,6 +309,7 @@
     // and a hold's light tap is readied.
     private func fingerLanded(_ touch: UITouch) {
       catchZoom()
+      stopFollowing()
       pressFeel.prepare()
       pane?.input.fingerLanded(at: .seconds(touch.timestamp))
     }

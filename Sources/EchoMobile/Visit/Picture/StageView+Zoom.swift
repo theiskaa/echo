@@ -170,6 +170,25 @@
       settle(zooming, to: target, speed: .zero, fades: marks.reduceMotion)
     }
 
+    /// The picture zooms to `target` with `middle`, as shares of the display, in the middle of what shows, on the
+    /// settle spring, as no finger drives it; with Reduce Motion it cross-fades there instead.
+    ///
+    /// - Parameters:
+    ///   - target: The zoom.
+    ///   - middle: The middle of what shows there.
+    /// - Returns: Whether it zooms.
+    func zoom(to target: StageZoom, middle: CGPoint) -> Bool {
+      guard zooming == nil else {
+        return false
+      }
+      beginZoom(1, about: CGPoint(x: uncovered.midX, y: uncovered.midY))
+      guard let zooming else {
+        return false
+      }
+      settle(zooming, to: target, speed: .zero, fades: marks.reduceMotion, middle: middle)
+      return true
+    }
+
     /// ⌘+ while watching zooms in a step, beside the menu's ⌘=; while controlling it is the Mac's.
     override var keyCommands: [UIKeyCommand]? {
       guard pane?.input.controlling == false else {
@@ -330,12 +349,19 @@
       settle(zooming, to: landing, speed: speed, fades: false)
     }
 
-    // A zoom let go, or asked for, comes to rest at `landing`, in the room that zoom will have: the Mac is asked at
+    // A zoom let go, or asked for, comes to rest at `landing`, about its anchor, or with `middle`, as shares of the
+    // display, in the middle of what shows, in the room that zoom will have: the Mac is asked at
     // once for what will show there, and the window takes the zoom on the settle's own spring, so the card and what it
     // draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
     // fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
     // cross-fades, then is laid out again in true points.
-    private func settle(_ zooming: StagePinch, to landing: StageZoom, speed: CGFloat, fades: Bool) {
+    private func settle(
+      _ zooming: StagePinch,
+      to landing: StageZoom,
+      speed: CGFloat,
+      fades: Bool,
+      middle: CGPoint? = nil
+    ) {
       guard let pane, let fit = pane.fit else {
         stopZoom()
         return
@@ -364,12 +390,17 @@
         takeRoom(for: target)
       }
       let scale = zooming.scale(for: target)
-      let anchored = offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
+      let anchored =
+        middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: rest.size) }
+        ?? offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
       let resting = rest.offset(anchored, room: stands.shown)
       let part = ShownPart(offset: resting, room: stands.shown, picture: rest.size)
       pane.shows(landing == .fit ? nil : part.rect, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
       withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
         pane.zoomed(to: landing, middle: part.middle)
+      }
+      if mover == .hand {
+        pane.movedByHand(to: target)
       }
       let frame = scroller.frame
       let motion = ZoomSettle(

@@ -19,6 +19,9 @@ extension Motion {
   /// How long the picture's zoom takes to come to rest on iOS, once let go or asked for, on a spring with no bounce, in
   /// seconds: a pinch's settle onto a stop, back from past an end or on to where its flick lands.
   public static let zoomSettle = 0.4
+  /// How long a move of the picture's view on iOS that no finger drives takes, as the caret kept in sight, on a spring
+  /// with no bounce, in seconds; a new target while it moves redirects it from its own speed.
+  public static let follow = 0.3
   /// How long the zoom hint on iOS holds after the view last moved by hand, before it fades.
   public static let zoomHintHold = Duration.seconds(1)
   /// How long the zoom hint takes to fade out, as the control note does.

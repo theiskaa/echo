@@ -11,7 +11,8 @@ import Observation
 /// about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with no pick,
 /// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
 /// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
-/// shortcuts, whether its middle has shown that it scrolls, and the zoom each Mac's displays were last left at.
+/// shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, and the
+/// zoom the picture zooms to as the keyboard comes over text too small to type into.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -36,7 +37,11 @@ final class MobilePreferences {
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
+    static let typingZoom = "typingZoom"
   }
+
+  // The zoom to type at first: 100%.
+  private static let firstTypingZoom: Double = 1
 
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let kind: DeviceKind
@@ -168,6 +173,12 @@ final class MobilePreferences {
     }
   }
 
+  /// The zoom the picture zooms to as Echo's keyboard comes over text too small to type into, in screen points for
+  /// each of the Mac's points: 100% until the person pinches to another while typing.
+  var typingZoom: Double {
+    didSet { defaults.set(typingZoom, forKey: Key.typingZoom) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameters:
@@ -177,7 +188,10 @@ final class MobilePreferences {
     self.defaults = defaults
     self.kind = kind
     defaults.register(
-      defaults: [Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true]
+      defaults: [
+        Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true,
+        Key.typingZoom: Self.firstTypingZoom,
+      ]
     )
     name = defaults.string(forKey: Key.name)
     let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
@@ -219,6 +233,7 @@ final class MobilePreferences {
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
+    typingZoom = defaults.double(forKey: Key.typingZoom)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms =
       defaults.data(forKey: Key.zooms)

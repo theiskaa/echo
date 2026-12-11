@@ -82,8 +82,17 @@
       move == .zero ? .zero : move < .zero ? -1 : 1
     }
 
-    // A pan rests at `offset`, or is let go to rest there: the Mac is asked for what shows there.
-    private func rests(at offset: CGPoint) {
+    /// A finger begins to pan the picture: the view is the person's, and the caret isn't followed until they type.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+      stopFollowing()
+      pane?.movedByHand(to: nil)
+    }
+
+    /// A pan rests at `offset`, or is let go to rest there, or the view is sent there: the Mac is asked for what shows
+    /// there.
+    ///
+    /// - Parameter offset: Where the scroll view rests.
+    func rests(at offset: CGPoint) {
       guard zooming == nil, let pane, let layout else {
         return
       }

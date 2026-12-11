@@ -788,10 +788,20 @@ final class StageInput {
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
+      tellKeyTyped()
+    case .text:
+      tellKeyTyped()
     case .letGo:
       macModifiers = []
     default:
       break
+    }
+  }
+
+  // A key or text went to the Mac: whoever follows the input is told.
+  private func tellKeyTyped() {
+    for follower in followers.values {
+      follower.typed()
     }
   }
 }
