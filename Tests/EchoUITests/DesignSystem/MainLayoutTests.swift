@@ -78,4 +78,14 @@ struct MainLayoutTests {
     #expect(fit.isAbove(690, wasAbove: true))
     #expect(!fit.isAbove(687, wasAbove: true))
   }
+
+  @Test(
+    "the keys row stands a gap over a full on-screen keyboard, and none over a hardware keyboard's bar or with no row"
+  )
+  func rowGap() {
+    #expect(MainLayout.rowGap(over: 336, row: true) == MainLayout.keyboardGap)
+    #expect(MainLayout.rowGap(over: 55, row: true) == .zero)
+    #expect(MainLayout.rowGap(over: 336, row: false) == .zero)
+    #expect(MainLayout.rowGap(over: .zero, row: true) == .zero)
+  }
 }

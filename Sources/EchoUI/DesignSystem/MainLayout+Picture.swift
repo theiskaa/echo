@@ -3,7 +3,22 @@ import SwiftUI
 extension MainLayout {
   /// The room left between the top of Echo's own keyboard and the keys row standing over it, as a system bar keeps
   /// clear of the keyboard rather than sitting on it.
-  public static let keyboardGap = Spacing.s
+  static let keyboardGap = Spacing.s
+  /// The tallest Echo's keyboard reaches up the window's foot while it is only the bar of shortcuts a hardware keyboard
+  /// leaves, in points: above that bar with a row of Echo's own over it, below the shortest letters keyboard, a phone's
+  /// held sideways.
+  public static let keyboardBar: CGFloat = 120
+
+  /// How far over Echo's keyboard the keys row stands: a gap over a full on-screen keyboard, and none over the bar a
+  /// hardware keyboard leaves, nor where no row stands, so no strip opens between the picture and the keyboard then.
+  ///
+  /// - Parameters:
+  ///   - keyboard: How far up the window's foot Echo's keyboard reaches, in points.
+  ///   - row: Whether the keys row shows.
+  /// - Returns: The gap, in points.
+  static func rowGap(over keyboard: CGFloat, row: Bool) -> CGFloat {
+    row && keyboard > keyboardBar ? keyboardGap : .zero
+  }
 
   /// The window's room round the picture in a window: the title band the header stands in, the card's insets and the
   /// stage's.

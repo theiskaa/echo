@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoUI
 
 /// Whether a keyboard Echo brought up says a hardware keyboard is attached. With one attached, iPadOS brings up only
 /// its bar of shortcuts and dictation, no taller than ``barMost``; with none, the letters keyboard, docked, floating
@@ -6,9 +7,8 @@ import CoreGraphics
 /// keyboard it brings up. Another app's keyboard, one that ends off the screen, or none says nothing. Pure, so it is
 /// tested without a keyboard.
 nonisolated enum KeyboardShown {
-  /// The tallest keyboard that is only the bar a hardware keyboard leaves, in points: above a bar with a row of
-  /// Echo's own over it, below the shortest letters keyboard, a phone's held sideways.
-  static let barMost: CGFloat = 120
+  /// The tallest keyboard that is only the bar a hardware keyboard leaves (``MainLayout/keyboardBar``).
+  static let barMost = MainLayout.keyboardBar
 
   /// Whether the keyboard says a hardware keyboard is attached.
   ///

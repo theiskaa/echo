@@ -339,9 +339,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     )
   }
 
-  // How far up from the foot of the picture's room Echo's own keyboard reaches, while it is up.
+  // How far up from the foot of the picture's room Echo's own keyboard reaches, while it is up, with the gap the keys
+  // row keeps over a full one.
   private var keyboardReach: CGFloat {
-    max(.zero, keyboardRoom - cardInsets.bottom)
+    max(.zero, keyboardRoom - cardInsets.bottom) + MainLayout.rowGap(over: keyboardRoom, row: showsRow)
   }
 
   // The picture's room and what stands at its foot, as they lay out: what the window tells of them.
