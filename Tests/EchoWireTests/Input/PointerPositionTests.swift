@@ -2,7 +2,7 @@ import Testing
 
 @testable import EchoWire
 
-struct InputUnitsTests {
+struct PointerPositionTests {
   @Test("a place is its share of the display's 65,535, rounded, and kept inside the display")
   func pointerPosition() {
     #expect(Pointer.position(0) == 0)
@@ -17,12 +17,5 @@ struct InputUnitsTests {
     #expect(Pointer.share(0) == 0)
     #expect(Pointer.share(UInt16.max) == 1)
     #expect(abs(Pointer.share(Pointer.position(0.25)) - 0.25) < 1 / Pointer.scale)
-  }
-
-  @Test("a scroll's distance is hundredths of a point or line, rounded, and kept in range")
-  func scrollUnits() {
-    #expect(Scroll.units(1.234) == 123)
-    #expect(Scroll.units(-0.006) == -1)
-    #expect(Scroll.units(1e12) == Int32.max)
   }
 }

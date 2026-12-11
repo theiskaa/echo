@@ -5,7 +5,7 @@ import Testing
 
 @testable import EchoApp
 
-struct KeyChordTests {
+struct KeyChordHotKeysTests {
   @Test("the shortcuts macOS keeps are the listed ones that are on and name a key, each chord once, fn dropped on F5")
   func shortcuts() {
     let listed = [

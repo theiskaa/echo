@@ -2,7 +2,7 @@ import Testing
 
 @testable import EchoUI
 
-struct MobileSamplesTests {
+struct PreviewStatesMobileTests {
   @Test("every sample has a name of its own")
   func names() {
     let names = PreviewStates.mobileMains.map(\.name)
