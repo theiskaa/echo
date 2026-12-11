@@ -672,6 +672,7 @@ final class MobileController {
     }
     return WindowItems.keyboard(
       controls: visit?.shown?.chrome.chosen == .controlling,
+      covered: pictureCovered,
       rowShows: preferences.showKeys.shows(helping: rowHelps),
       hardwareKeyboard: input.hardwareKeyboard,
       up: input.typing

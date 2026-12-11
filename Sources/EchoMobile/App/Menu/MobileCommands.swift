@@ -48,6 +48,7 @@ struct MobileCommands: Commands {
         Button(keyboard) {
           menu?.send(.toggleKeyboard)
         }
+        .disabled(menu?.state.settingsOn != true)
       }
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {

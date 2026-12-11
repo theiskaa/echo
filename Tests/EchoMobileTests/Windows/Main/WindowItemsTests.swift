@@ -57,15 +57,32 @@ struct WindowItemsTests {
   @Test("Show Keyboard shows only while the person controls, the row is hidden and no hardware keyboard is attached")
   func showKeyboard() {
     #expect(
-      WindowItems.keyboard(controls: true, rowShows: false, hardwareKeyboard: false, up: false) == "Show Keyboard"
+      WindowItems.keyboard(controls: true, covered: false, rowShows: false, hardwareKeyboard: false, up: false)
+        == "Show Keyboard"
     )
-    #expect(WindowItems.keyboard(controls: true, rowShows: true, hardwareKeyboard: false, up: false) == nil)
-    #expect(WindowItems.keyboard(controls: true, rowShows: false, hardwareKeyboard: true, up: false) == nil)
-    #expect(WindowItems.keyboard(controls: false, rowShows: false, hardwareKeyboard: false, up: false) == nil)
+    #expect(
+      WindowItems.keyboard(controls: true, covered: false, rowShows: true, hardwareKeyboard: false, up: false) == nil
+    )
+    #expect(
+      WindowItems.keyboard(controls: true, covered: false, rowShows: false, hardwareKeyboard: true, up: false) == nil
+    )
+    #expect(
+      WindowItems.keyboard(controls: false, covered: false, rowShows: false, hardwareKeyboard: false, up: false) == nil
+    )
+  }
+
+  @Test("Show Keyboard goes while something covers the picture")
+  func coveredPicture() {
+    #expect(
+      WindowItems.keyboard(controls: true, covered: true, rowShows: false, hardwareKeyboard: false, up: false) == nil
+    )
   }
 
   @Test("it says Hide Keyboard while the keyboard is up")
   func hideKeyboard() {
-    #expect(WindowItems.keyboard(controls: true, rowShows: false, hardwareKeyboard: false, up: true) == "Hide Keyboard")
+    #expect(
+      WindowItems.keyboard(controls: true, covered: false, rowShows: false, hardwareKeyboard: false, up: true)
+        == "Hide Keyboard"
+    )
   }
 }

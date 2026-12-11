@@ -10,7 +10,7 @@ nonisolated enum WindowItems {
   /// - Parameters:
   ///   - keys: Show Keys or Hide Keys.
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies
-  ///     (``keyboard(controls:rowShows:hardwareKeyboard:up:)``).
+  ///     (``keyboard(controls:covered:rowShows:hardwareKeyboard:up:)``).
   ///   - keyboardUp: Whether Echo's keyboard is up.
   ///   - mac: The Mac's own menu, as the menu bar would show it, while a visit is under way.
   ///   - menuBar: Whether the device has a menu bar, which then holds the keyboard's item and the Mac's.
@@ -36,17 +36,18 @@ nonisolated enum WindowItems {
   }
 
   /// Show Keyboard, or Hide Keyboard while Echo's keyboard is up: a menu brings it up or puts it away only where
-  /// nothing else on the stage does, while the person controls the Mac with no keys row, whose Keyboard key would, and
-  /// no hardware keyboard.
+  /// nothing else on the stage does, while the person controls the Mac on a picture nothing covers, with no keys row,
+  /// whose Keyboard key would, and no hardware keyboard.
   ///
   /// - Parameters:
   ///   - controls: Whether the person controls the Mac, or will once a paused picture comes back.
+  ///   - covered: Whether the list of Macs, Settings or Help › Gestures is over the picture.
   ///   - rowShows: Whether the person's Show Keys shows the keys row now.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached.
   ///   - up: Whether Echo's keyboard is up.
   /// - Returns: The item's title; nil while it doesn't apply.
-  static func keyboard(controls: Bool, rowShows: Bool, hardwareKeyboard: Bool, up: Bool) -> String? {
-    guard controls, !rowShows, !hardwareKeyboard else {
+  static func keyboard(controls: Bool, covered: Bool, rowShows: Bool, hardwareKeyboard: Bool, up: Bool) -> String? {
+    guard controls, !covered, !rowShows, !hardwareKeyboard else {
       return nil
     }
     return up ? KeyRowWords.hideKeyboard : KeyRowWords.showKeyboard
