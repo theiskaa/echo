@@ -13,6 +13,14 @@ struct MacLooksTests {
     mayConnectHere: false
   )
 
+  @Test("looks kept before read back as they were, this device's name and every other Mac's")
+  func keptLooksRead() throws {
+    let kept = Data(#"{"thisMac":{"name":"Studio"},"others":{"work.local":{"name":"Desk"}}}"#.utf8)
+    let looks = try JSONDecoder().decode(MacLooks.self, from: kept)
+    #expect(looks.thisMac.name == "Studio")
+    #expect(looks.look("work.local").name == "Desk")
+  }
+
   @Test("a Mac named before it was paired takes that name by its key, and its address gives it to no other Mac")
   func namedBeforePairing() {
     var looks = MacLooks()
