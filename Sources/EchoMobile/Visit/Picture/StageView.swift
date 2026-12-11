@@ -224,7 +224,7 @@
         anchor = nil
       }
       placeTyper()
-      pane.resize(layout.viewport)
+      pane.resize(layout.viewport, window: window?.bounds.size ?? .zero)
     }
 
     /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls

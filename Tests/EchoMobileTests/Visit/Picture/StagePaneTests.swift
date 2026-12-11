@@ -17,6 +17,8 @@ struct StagePaneTests {
     pointWidth: 1728,
     pointHeight: 1117
   )
+  // The window the stage lays out in, wider than tall.
+  private let window = CGSize(width: 1180, height: 820)
   private let studio = DisplayInfo(
     id: 2,
     name: "",
@@ -67,9 +69,9 @@ struct StagePaneTests {
     let (pane, told) = paneTelling()
     pane.show(scale: .actual)
     pane.show(display: builtIn)
-    pane.resize(CGSize(width: 3456, height: 2234))
+    pane.resize(CGSize(width: 3456, height: 2234), window: window)
     pane.show(display: studio)
-    pane.resize(CGSize(width: 1920, height: 1200))
+    pane.resize(CGSize(width: 1920, height: 1200), window: window)
     #expect(
       told.all == [
         Viewport(display: 1, width: 3456, height: 2234),
@@ -81,13 +83,13 @@ struct StagePaneTests {
   @Test("a visit's first display waits for the stage to lay out at its shape, the last visit's size never told")
   func firstDisplayWaits() {
     let (pane, told) = paneTelling()
-    pane.resize(CGSize(width: 2360, height: 1640))
+    pane.resize(CGSize(width: 2360, height: 1640), window: window)
     pane.end()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     pane.show(display: builtIn)
     #expect(told.all.isEmpty)
-    pane.resize(CGSize(width: 2360, height: 1526))
+    pane.resize(CGSize(width: 2360, height: 1526), window: window)
     #expect(told.all == [Viewport(display: 1, width: 2360, height: 1526)])
   }
 
@@ -95,7 +97,7 @@ struct StagePaneTests {
   func sameShapeAtOnce() {
     let (pane, told) = paneTelling()
     pane.show(display: builtIn)
-    pane.resize(CGSize(width: 2360, height: 1526))
+    pane.resize(CGSize(width: 2360, height: 1526), window: window)
     pane.newSession()
     pane.show(display: builtIn)
     #expect(told.all.count == 2)
@@ -105,9 +107,9 @@ struct StagePaneTests {
   func awayHoldsTheViewport() {
     let (pane, told) = paneTelling()
     pane.show(display: builtIn)
-    pane.resize(CGSize(width: 2360, height: 1526))
+    pane.resize(CGSize(width: 2360, height: 1526), window: window)
     pane.away(true)
-    pane.resize(CGSize(width: 1640, height: 1060))
+    pane.resize(CGSize(width: 1640, height: 1060), window: window)
     #expect(told.all.count == 1)
     pane.away(false)
     #expect(told.all.last == Viewport(display: 1, width: 1640, height: 1060))
@@ -179,10 +181,10 @@ struct StagePaneTests {
     let whole = CGSize(width: 1164, height: 736)
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole))
-    pane.resize(CGSize(width: 2328, height: 1456))
+    pane.resize(CGSize(width: 2328, height: 1456), window: window)
     pane.room(PictureRoom(whole: whole, row: 48))
-    pane.resize(CGSize(width: 2250, height: 1407))
-    pane.resize(CGSize(width: 2176, height: 1360))
+    pane.resize(CGSize(width: 2250, height: 1407), window: window)
+    pane.resize(CGSize(width: 2176, height: 1360), window: window)
     await eventually { clock.sleeping == 1 }
     #expect(told.all == [Viewport(display: 2, width: 2328, height: 1456)])
     clock.advance(by: Motion.roomSettle)
@@ -197,9 +199,9 @@ struct StagePaneTests {
     let whole = CGSize(width: 804, height: 1096)
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole))
-    pane.resize(CGSize(width: 1608, height: 1005))
+    pane.resize(CGSize(width: 1608, height: 1005), window: window)
     pane.room(PictureRoom(whole: whole, row: 48))
-    pane.resize(CGSize(width: 1608, height: 1005))
+    pane.resize(CGSize(width: 1608, height: 1005), window: window)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.roomSettle)
     await eventually { clock.sleeping == 0 }
@@ -215,13 +217,13 @@ struct StagePaneTests {
     let half = Motion.roomSettle / 2
     pane.show(display: studio)
     pane.room(PictureRoom(whole: whole))
-    pane.resize(CGSize(width: 2328, height: 1456))
+    pane.resize(CGSize(width: 2328, height: 1456), window: window)
     pane.room(PictureRoom(whole: whole, row: 48))
-    pane.resize(CGSize(width: 2176, height: 1360))
+    pane.resize(CGSize(width: 2176, height: 1360), window: window)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: half)
     pane.room(PictureRoom(whole: whole))
-    pane.resize(CGSize(width: 2328, height: 1456))
+    pane.resize(CGSize(width: 2328, height: 1456), window: window)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: half)
     await settle(turns: 100)
@@ -230,6 +232,39 @@ struct StagePaneTests {
     await eventually { clock.sleeping == 0 }
     await settle(turns: 100)
     #expect(told.all == [Viewport(display: 2, width: 2328, height: 1456)])
+  }
+
+  @Test("a turn tells one viewport once the stage has stayed at one size, and none while it turns")
+  func turnSettles() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let upright = CGSize(width: 402, height: 874)
+    let sideways = CGSize(width: 874, height: 402)
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1146, height: 716), window: upright)
+    pane.resize(CGSize(width: 1866, height: 1166), window: sideways)
+    pane.resize(CGSize(width: 1760, height: 1100), window: sideways)
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1146, height: 716)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 1760, height: 1100))
+  }
+
+  @Test("a turn back to the same size before the stage settles tells none")
+  func turnBack() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let upright = CGSize(width: 402, height: 874)
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1146, height: 716), window: upright)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 874, height: 402))
+    pane.resize(CGSize(width: 1146, height: 716), window: upright)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.roomSettle)
+    await eventually { clock.sleeping == 0 }
+    await settle(turns: 100)
+    #expect(told.all == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
   @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")

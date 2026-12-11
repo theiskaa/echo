@@ -13,4 +13,7 @@ package enum ViewportHold: Hashable {
   /// The picture moves to a new fit in its room as something at the room's foot comes or goes, as the keys row on iOS;
   /// the size it ends at is told once the room has stayed as it is, only if it changed.
   case settling
+  /// The device turned, upright to sideways or back, which lays the stage out more than once on iOS; the size it ends
+  /// at is told once the stage has stayed at one size, only if it changed.
+  case turning
 }

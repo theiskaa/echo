@@ -8,8 +8,9 @@ import QuartzCore
 
 /// Where every visit's picture shows on this device, as the Mac's picture pane is there: the layer that outlives each
 /// visit, what the stage's view (``StageView``) reads, and when the Mac is told the stage's size. It tells the size
-/// once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and the size
-/// the stage ends at is told once the room has stayed as it is for ``Motion/roomSettle``.
+/// once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and as the
+/// device turns the stage is laid out afresh, and the size the stage ends at is told once the room has stayed as it is
+/// for ``Motion/roomSettle``.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
@@ -80,6 +81,10 @@ final class StagePane {
   @ObservationIgnored private var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
   @ObservationIgnored private var settleTimer: Task<Void, Never>?
+  // The window's size as the stage last laid out in it, which tells a turn.
+  @ObservationIgnored private var window = CGSize.zero
+  // The wait for the stage to stay at one size, once the device turned.
+  @ObservationIgnored private var turnTimer: Task<Void, Never>?
   // The wait for the Mac's focus to settle, which a newer focus or a new session cancels.
   @ObservationIgnored private var focusTimer: Task<Void, Never>?
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
@@ -117,6 +122,7 @@ final class StagePane {
     rowTipTimer?.cancel()
     gestureTipTimer?.cancel()
     settleTimer?.cancel()
+    turnTimer?.cancel()
     focusTimer?.cancel()
   }
 
@@ -363,13 +369,23 @@ final class StagePane {
     tell(next())
   }
 
-  /// The stage laid out, at the size it asks the Mac for: a new shape waiting for it is told now.
+  /// The stage laid out, at the size it asks the Mac for: a new shape waiting for it is told now. A turn of the window
+  /// it is in, from taller than wide to wider than tall or back, holds the viewport, and each size the stage is laid
+  /// out at meanwhile waits afresh, so a turn tells the Mac one size once the stage has stayed at it for
+  /// ``Motion/roomSettle``, whatever order the room's change and the stage's layout come in.
   ///
-  /// - Parameter pixels: The size in pixels the Mac is asked for.
-  func resize(_ pixels: CGSize) {
+  /// - Parameters:
+  ///   - pixels: The size in pixels the Mac is asked for.
+  ///   - window: The size of the window the stage is in, in points.
+  func resize(_ pixels: CGSize, window: CGSize) {
+    let resized = pixels != self.pixels
     self.pixels = pixels
-    let resized = next()
-    tell(reshaping ? endReshaping() : resized)
+    if Self.turned(from: self.window, to: window) || (turnTimer != nil && resized) {
+      turn()
+    }
+    self.window = window
+    let viewport = next()
+    tell(reshaping ? endReshaping() : viewport)
   }
 
   /// Whether the person is resizing the window by hand: nothing is told meanwhile, and the size it ends at once done.
@@ -522,6 +538,22 @@ final class StagePane {
     settleTimer?.cancel()
     settleTimer = after(Motion.roomSettle) { pane in
       pane.tell(pane.endSettling())
+    }
+  }
+
+  // Whether a window turned: from taller than wide to wider than tall, or back. A square or empty one is neither.
+  private static func turned(from old: CGSize, to new: CGSize) -> Bool {
+    (old.height > old.width && new.width > new.height) || (old.width > old.height && new.height > new.width)
+  }
+
+  // The device turned, or the stage was laid out at a new size as it turns: the viewport is held, and let go once the
+  // stage has stayed at one size. A wait under way starts over.
+  private func turn() {
+    report.hold(.turning)
+    turnTimer?.cancel()
+    turnTimer = after(Motion.roomSettle) { pane in
+      pane.turnTimer = nil
+      pane.tell(pane.release(.turning))
     }
   }
 
