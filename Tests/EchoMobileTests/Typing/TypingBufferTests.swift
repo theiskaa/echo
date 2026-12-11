@@ -8,7 +8,7 @@ struct TypingBufferTests {
     var buffer = TypingBuffer()
     let result = buffer.insert("hello")
     #expect(result == [.text("hello")])
-    #expect(buffer.held.isEmpty)
+    #expect(buffer.unsent.isEmpty)
     #expect(buffer.text == "hello")
     #expect(buffer.selection == 5..<5)
   }
@@ -29,7 +29,7 @@ struct TypingBufferTests {
     buffer.mark("に", selected: 1..<1)
     buffer.mark("にほ", selected: 2..<2)
     #expect(buffer.marked == 0..<2)
-    #expect(buffer.held == "にほ")
+    #expect(buffer.unsent == "にほ")
     let result = buffer.insert("日本")
     #expect(result == [.text("日本")])
     #expect(buffer.marked == nil)
@@ -57,11 +57,11 @@ struct TypingBufferTests {
     _ = buffer.insert("ab")
     let result = buffer.deleteBackward()
     #expect(result.isEmpty)
-    #expect(buffer.held == "a")
+    #expect(buffer.unsent == "a")
     buffer.mark("か", selected: 1..<1)
     let result2 = buffer.deleteBackward()
     #expect(result2.isEmpty)
-    #expect(buffer.held == "a")
+    #expect(buffer.unsent == "a")
     #expect(buffer.marked == nil)
   }
 
@@ -166,7 +166,7 @@ struct TypingBufferTests {
     #expect(buffer.waiting == "hello there")
     let result2 = buffer.take()
     #expect(result2 == "hello there")
-    #expect(buffer.held.isEmpty)
+    #expect(buffer.unsent.isEmpty)
     let result3 = buffer.insert("!")
     #expect(result3 == [.typed("!")])
   }

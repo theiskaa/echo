@@ -28,8 +28,12 @@ final class StageInput {
   var typed = TypingShown()
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
-  /// When typed text waits rather than going.
-  @ObservationIgnored var held = HeldText()
+  /// When typed text waits rather than going, which the text follows.
+  @ObservationIgnored var hold = HeldText() {
+    didSet {
+      buffer.holds = hold.holds
+    }
+  }
   /// Time since the input was made, which text sent from the strip is timed by.
   @ObservationIgnored let elapsed: () -> Duration
   /// How fingers point on the picture: where they tap, or moving Trackpad mode's pointer.
@@ -163,7 +167,7 @@ final class StageInput {
   func draw(_ chrome: ViewerChromeState) {
     self.chrome = chrome
     route()
-    pause(chrome.dimmed)
+    pauseTyping(chrome.dimmed)
   }
 
   /// Whether something is over the picture, as the list of Macs, Settings or the saving mark's card.

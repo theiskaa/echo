@@ -23,7 +23,7 @@ nonisolated struct TypingBuffer: Equatable {
   /// What was sent and may still be read back, with the Mac's caret at its end.
   private(set) var tail = ""
   /// What waits here, after the tail: marked text and text held in the strip.
-  private(set) var held = ""
+  private(set) var unsent = ""
   /// The marked text, in units of the whole text; nil while nothing is marked.
   private(set) var marked: Range<Int>?
   /// The selection, in units of the whole text.
@@ -36,20 +36,20 @@ nonisolated struct TypingBuffer: Equatable {
 
   /// The whole text.
   var text: String {
-    tail + held
+    tail + unsent
   }
 
   /// How long it is.
   var length: Int {
-    tail.utf16.count + held.utf16.count
+    tail.utf16.count + unsent.utf16.count
   }
 
   /// What waits here that isn't marked: the text the strip can send.
   var waiting: String {
     guard let marked else {
-      return held
+      return unsent
     }
-    let units = Array(held.utf16)
+    let units = Array(unsent.utf16)
     let start = marked.lowerBound - tailLength
     let end = marked.upperBound - tailLength
     return String(decoding: Array(units[..<start]) + Array(units[end...]), as: UTF16.self)
@@ -96,7 +96,7 @@ nonisolated struct TypingBuffer: Equatable {
       return []
     }
     // The caret at the start of what waits: nothing before it here, and what was sent stays as it is.
-    guard held.isEmpty else {
+    guard unsent.isEmpty else {
       return []
     }
     if let last = tail.popLast() {
@@ -185,7 +185,7 @@ nonisolated struct TypingBuffer: Equatable {
   ///
   /// - Parameter range: The selection asked for.
   mutating func select(_ range: Range<Int>) {
-    let least = held.isEmpty ? length : tailLength
+    let least = unsent.isEmpty ? length : tailLength
     selection = range.clamped(to: least..<max(least, length))
   }
 
@@ -208,8 +208,8 @@ nonisolated struct TypingBuffer: Equatable {
   mutating func take() -> String {
     changedItself = false
     marked = nil
-    let taken = held
-    held = ""
+    let taken = unsent
+    unsent = ""
     tail += taken
     trimTail()
     selection = length..<length
@@ -218,7 +218,7 @@ nonisolated struct TypingBuffer: Equatable {
 
   /// What waits here goes, as Clear asks, or the visit ends.
   mutating func clear() {
-    held = ""
+    unsent = ""
     marked = nil
     selection = length..<length
   }
@@ -233,7 +233,7 @@ nonisolated struct TypingBuffer: Equatable {
 
   // Whether committed text stays here: while it holds, or while text waits that it would join.
   private var keepsHere: Bool {
-    holds || !held.isEmpty
+    holds || !unsent.isEmpty
   }
 
   // The caret, kept inside what waits here.
@@ -243,14 +243,14 @@ nonisolated struct TypingBuffer: Equatable {
 
   // Marked text, replaced and committed: it goes when nothing else waits and nothing holds, else it stays.
   private mutating func commit(replacing range: Range<Int>, with string: String) -> [Sent] {
-    let others = held.utf16.count - range.count
+    let others = unsent.utf16.count - range.count
     put(string, replacing: range)
     marked = nil
     guard !holds, others == 0 else {
       return []
     }
-    let committed = held
-    held = ""
+    let committed = unsent
+    unsent = ""
     selection = tailLength..<tailLength
     return send(committed)
   }
@@ -261,7 +261,7 @@ nonisolated struct TypingBuffer: Equatable {
     guard !string.isEmpty else {
       return []
     }
-    if let last = string.lastIndex(where: { $0 == "\n" || $0 == "\r" || $0 == "\t" || $0 == "\r\n" }) {
+    if let last = string.lastIndex(where: { TextSending.key($0) != nil }) {
       changedItself = true
       tail = String(string[string.index(after: last)...])
     } else {
@@ -289,10 +289,10 @@ nonisolated struct TypingBuffer: Equatable {
   }
 
   private mutating func put(_ string: String, replacing range: Range<Int>) {
-    var units = Array(held.utf16)
+    var units = Array(unsent.utf16)
     let local = (range.lowerBound - tailLength)..<(range.upperBound - tailLength)
     units.replaceSubrange(local.clamped(to: 0..<units.count), with: Array(string.utf16))
-    held = String(decoding: units, as: UTF16.self)
+    unsent = String(decoding: units, as: UTF16.self)
     let grown = string.utf16.count - range.count
     if let marked, marked.lowerBound >= range.upperBound {
       self.marked = (marked.lowerBound + grown)..<(marked.upperBound + grown)
@@ -323,7 +323,7 @@ nonisolated struct TypingBuffer: Equatable {
 
   private mutating func settle() {
     selection = selection.clamped(to: 0..<length)
-    if held.isEmpty {
+    if unsent.isEmpty {
       selection = length..<length
     }
   }

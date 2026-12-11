@@ -61,8 +61,7 @@ extension StageInput {
   ///
   /// - Parameter dictating: Whether they do.
   func dictating(_ dictating: Bool) {
-    held.dictation(dictating)
-    buffer.holds = held.holds
+    hold.dictating = dictating
   }
 
   /// The strip's Send: what waits goes, as text with nothing held, then Return with `returning`, unless the picture is
@@ -74,7 +73,7 @@ extension StageInput {
       return
     }
     let text = buffer.take()
-    held.sent(text, at: elapsed())
+    hold.sent(text, at: elapsed())
     go([.text(text)])
     if returning {
       keys.row { $0.typed(KeyCode.returnKey, held: $1) }
@@ -85,7 +84,7 @@ extension StageInput {
   /// The strip's Clear: what waits goes, sent nowhere.
   func clearTyped() {
     buffer.clear()
-    held.cleared()
+    hold.cleared()
     tellTyped()
   }
 
@@ -98,27 +97,26 @@ extension StageInput {
 
   /// The picture paused or came back: while paused committed text waits, and what the strip sent just before comes
   /// back; nothing waiting goes by itself after.
-  func pause(_ paused: Bool) {
-    guard paused != held.paused else {
+  func pauseTyping(_ paused: Bool) {
+    guard paused != hold.paused else {
       return
     }
     if paused {
-      let back = held.pause(at: elapsed())
+      let back = hold.pause(at: elapsed())
       _ = buffer.forgetTail()
       if !back.isEmpty {
         buffer.putBack(back)
       }
     } else {
-      held.resume()
+      hold.resume()
     }
-    buffer.holds = held.holds
     tellTyped()
   }
 
   /// The visit ended: nothing typed waits for it.
   func endTyping() {
     typing = false
-    held.ended()
+    hold = HeldText()
     buffer = TypingBuffer()
     tellTyped()
   }
@@ -181,7 +179,7 @@ extension StageInput {
 
   // What the strip shows, said only as it changes.
   private func showTyped() {
-    let shown = TypingShown(buffer, held)
+    let shown = TypingShown(buffer, hold)
     if shown != typed {
       typed = shown
     }

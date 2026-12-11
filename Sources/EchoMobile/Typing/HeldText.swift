@@ -18,7 +18,7 @@ nonisolated struct HeldText {
   /// Whether the picture is paused.
   private(set) var paused = false
   /// Whether the person dictates, whose words wait until Send.
-  private(set) var dictating = false
+  var dictating = false
   // Whether text came back at the last pause and still waits.
   private var cameBack = false
   // What the strip sent, with when, as long as a pause could still bring it back.
@@ -32,13 +32,6 @@ nonisolated struct HeldText {
   /// What the strip says under its text, if anything.
   var note: Note? {
     paused ? .paused : cameBack ? .mayNotHaveReached : nil
-  }
-
-  /// Dictation began or ended.
-  ///
-  /// - Parameter on: Whether it is under way.
-  mutating func dictation(_ on: Bool) {
-    dictating = on
   }
 
   /// The strip sent `text`, at `time`.
@@ -68,10 +61,5 @@ nonisolated struct HeldText {
   /// The strip was cleared: its note goes with its text.
   mutating func cleared() {
     cameBack = false
-  }
-
-  /// The visit ended: nothing is held for it any more.
-  mutating func ended() {
-    self = HeldText()
   }
 }
