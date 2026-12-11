@@ -12,7 +12,7 @@ struct KeyRowGlyph: View {
       Text(word)
         .font(Typography.rowKeyWord)
         .lineLimit(1)
-        .minimumScaleFactor(Typography.oneLineLeastScale)
+        .minimumScaleFactor(KeyRowLayout.wordLeastScale)
         .padding(.horizontal, KeyRowLayout.wordInset)
     case .glyph(let glyph):
       Text(glyph)

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
 public enum KeyRowLayout {
-  /// A key's cell at the default text size, across and down: the touch minimum, which no key goes under. Cells touch,
-  /// with no gap between them, as the keys of the system's own keyboard bar do.
+  /// A key's cell at the default text size, across and down: the touch minimum. Where the keys don't all fit, a cell
+  /// narrows across to ``packedKey`` of it and keeps this height. Cells touch, with no gap between them, as the keys of
+  /// the system's own keyboard bar do, so the whole cell takes the finger.
   static let key: CGFloat = 44
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
@@ -21,6 +22,9 @@ public enum KeyRowLayout {
   static let hairlineShare: CGFloat = 0.5
   /// How far in from a key's sides its word sets, on one line: just inside its fill.
   static let wordInset: CGFloat = fillInset + 1
+  /// The least a key's word shrinks to, of its size, so no word is ever cut: the person's longest shortcut, four
+  /// modifiers and a key such as F12, needs a third of its size on a packed key.
+  static let wordLeastScale: CGFloat = 0.3
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
   /// in hue.
   static let onceRing: CGFloat = 2
@@ -76,8 +80,9 @@ public enum KeyRowLayout {
   /// goes to the keys.
   static let cardGap: CGFloat = 6
   /// The least a key's cell takes across where the keys don't all fit at a key's width and pack closer, of a key's
-  /// width: a three-letter word such as "esc" or "tab" stays whole on it at every text size. The cell keeps a key's
-  /// height, and cells still touch, so a finger has the whole of it.
+  /// width: a three-letter word such as "esc" or "tab" fits on it at its full size at every text size, and a longer
+  /// one, such as "space" or a shortcut, shrinks to fit (``wordLeastScale``). The cell keeps a key's height, and cells
+  /// still touch, so a finger has the whole of it.
   static let packedKey: CGFloat = 0.75
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
   static let fade: CGFloat = 24
