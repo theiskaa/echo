@@ -9,7 +9,7 @@ struct MacPage<Above: View, Below: View>: View {
   let send: (MainEvent) -> Void
   /// What stands above Open, as this device's name on iOS before it first pairs.
   @ViewBuilder let above: Above
-  /// What stands below the note, as the iPad's way to add a Mac it can't reach away.
+  /// What stands below the note, as iOS's way to add a Mac it can't reach away.
   @ViewBuilder let below: Below
 
   var body: some View {

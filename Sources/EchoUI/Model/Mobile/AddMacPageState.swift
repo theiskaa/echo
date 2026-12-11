@@ -16,11 +16,11 @@ public struct AddMacPageState: Equatable, Sendable {
   public var link: URL?
   /// That pairing happens near the Mac, where someone clicks Allow, under the first section.
   public var nearby: String
-  /// The field for this iPad's name, above the Macs found, until it first pairs; nil once it has.
+  /// The field for this device's name, above the Macs found, until it first pairs; nil once it has.
   public var naming: NameFieldState?
   /// "On this network", the first section's title.
   public var network: String
-  /// The Macs found that this iPad isn't paired with, in the panel's words.
+  /// The Macs found that this device isn't paired with, in the panel's words.
   public var macs: [PanelMac]
   /// "Pair", on each of them.
   public var pair: String

@@ -1,7 +1,7 @@
 import EchoWire
 
 /// A held key repeating, as a Mac's own keyboard repeats it. iPadOS gives a held key one press and no repeats, and the
-/// shared Mac makes none of its own: it marks as a repeat each down for a key already down there. So the iPad sends
+/// shared Mac makes none of its own: it marks as a repeat each down for a key already down there. So this device sends
 /// the downs again: the newest key held repeats, with the modifiers held now, at the pace the person chose
 /// (``KeyRepeatPace``), until its up, a new key, or a let go.
 nonisolated struct KeyRepeat: Equatable {
@@ -42,7 +42,7 @@ nonisolated struct KeyRepeat: Equatable {
     next = nil
   }
 
-  /// The repeat due by `now`, if one is. Repeats missed while the iPad was busy are skipped, never sent together: a
+  /// The repeat due by `now`, if one is. Repeats missed while this device was busy are skipped, never sent together: a
   /// Mac's own keyboard never sends a burst of them.
   ///
   /// - Parameter now: The time now, on the keys' clock.

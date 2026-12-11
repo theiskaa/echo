@@ -1,9 +1,9 @@
 import EchoFront
 import EchoWire
 
-/// The modifier keys on the iPad's keyboard: the modifiers UIKit's flags say are held, as the wire writes them, and the
-/// keys held, each by its side, which the flags can't tell apart. Fn is never among them: UIKit has no flag for it, and
-/// iPadOS keeps the Globe key for itself.
+/// The modifier keys on this device's keyboard: the modifiers UIKit's flags say are held, as the wire writes them, and
+/// the keys held, each by its side, which the flags can't tell apart. Fn is never among them: UIKit has no flag for it,
+/// and iPadOS keeps the Globe key for itself.
 nonisolated struct ModifierKeys: Equatable {
   // `UIKeyModifierFlags`' bits, as `UICommand.h` declares them and an iPad Air's presses carried them on iPadOS 26.5:
   // Caps Lock 0x10000, ⌘ 0x100000. The number pad's, 0x200000, is left out, as the keypad's own codes already say it.

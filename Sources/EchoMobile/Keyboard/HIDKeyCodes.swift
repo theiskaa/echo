@@ -1,7 +1,7 @@
 import EchoFront
 
-/// Where a key of the iPad's keyboard is on a Mac's, from the HID usage UIKit gives its press: by place, as the Mac
-/// viewer sends keys, so the Mac's own layout decides what it types, and the iPad's plays no part.
+/// Where a key of this device's keyboard is on a Mac's, from the HID usage UIKit gives its press: by place, as the Mac
+/// viewer sends keys, so the Mac's own layout decides what it types, and this device's plays no part.
 nonisolated enum HIDKeyCodes {
   // Each usage of the keyboard page, as `UIKeyboardHIDUsage` numbers it, to the code of the key in its place, as
   // Carbon's `kVK_` constants number it: in hex, as both headers write them. As a Mac does with a PC keyboard, Print

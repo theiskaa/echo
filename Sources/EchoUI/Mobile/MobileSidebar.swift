@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The iPad's sidebar: its Macs, each as the Mac's sidebar draws it, "Add a Mac…", and the gear that opens Settings.
+/// The sidebar on iOS: its Macs, each as the Mac's sidebar draws it, "Add a Mac…", and the gear that opens Settings.
 /// A paired Mac's row, held, opens a menu, as a right-click does on the Mac: Rename… opens the Mac's own editor of its
 /// name and icon beside the row, and Forget asks first, as in Settings.
 struct MobileSidebar: View {

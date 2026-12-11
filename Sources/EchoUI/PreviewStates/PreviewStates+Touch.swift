@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// Help › Gestures, in the words the iPad shows in English.
+    /// Help › Gestures, in the words iOS shows in English.
     static let gestures = GestureListState(
       title: "Gestures",
       done: "Done",

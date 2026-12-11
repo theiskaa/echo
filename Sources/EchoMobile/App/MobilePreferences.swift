@@ -3,7 +3,7 @@ import EchoUI
 import Foundation
 import Observation
 
-/// What this iPad keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
+/// What this device keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
@@ -42,7 +42,7 @@ final class MobilePreferences {
     didSet { defaults.set(name, forKey: Key.name) }
   }
 
-  /// When each Mac was last opened from this iPad, by its paired key or else its address, which its page says.
+  /// When each Mac was last opened from this device, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
     didSet { defaults.set(lastOpened.mapValues(\.timeIntervalSinceReferenceDate), forKey: Key.lastOpened) }
   }
@@ -129,7 +129,7 @@ final class MobilePreferences {
     didSet { defaults.set(saveEnergy, forKey: Key.saveEnergy) }
   }
 
-  /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this iPad's own is
+  /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this device's own is
   /// its name (``looks``).
   var macLooks: MacLooks {
     didSet {

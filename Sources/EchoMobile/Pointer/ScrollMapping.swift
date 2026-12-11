@@ -1,11 +1,11 @@
 import CoreGraphics
 import EchoWire
 
-/// A scroll on the iPad as the wire's ``Scroll``: points from a trackpad with its gesture's phases, lines from a mouse
-/// wheel, the coasting after a lift, and a finger's travel on the picture. A trackpad's points go as UIKit gives them,
-/// unscaled, as the Mac viewer sends its own, in the direction the iPad's Natural Scrolling setting gives them, as a
-/// Mac's own deltas follow the Mac's. A finger's go as far on the Mac as the finger went over the picture, so what is
-/// under it stays under it.
+/// A scroll on this device as the wire's ``Scroll``: points from a trackpad with its gesture's phases, lines from a
+/// mouse wheel, the coasting after a lift, and a finger's travel on the picture. A trackpad's points go as UIKit gives
+/// them, unscaled, as the Mac viewer sends its own, in the direction this device's Natural Scrolling setting gives
+/// them, as a Mac's own deltas follow the Mac's. A finger's go as far on the Mac as the finger went over the picture,
+/// so what is under it stays under it.
 nonisolated enum ScrollMapping {
   /// A two-finger scroll on a trackpad.
   ///

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the person does in the iPad's window.
+/// What the person does in the window on iOS.
 public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
   /// bar and messages send.
@@ -20,12 +20,12 @@ public enum MobileEvent: Equatable, Sendable {
   case addMac
   /// Opens the editor of a paired Mac's name and icon, from its page in Settings, by its row's id.
   case editMac(String)
-  /// Types this iPad's name, as the Macs will see it.
+  /// Types this device's name, as the Macs will see it.
   case name(String)
   /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,
   /// and the control shortcut's card.
   case settings(SettingsEvent)
-  /// Opens Echo's page in the iPad's Settings, where Local Network is turned on.
+  /// Opens Echo's page in the system's Settings, where Local Network is turned on.
   case openSystemSettings
   /// Types a Mac's Tailscale name or address, on the page for adding a Mac.
   case typed(String)

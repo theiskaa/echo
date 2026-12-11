@@ -1,7 +1,7 @@
 import EchoUI
 import Foundation
 
-/// The iPad window's words. A Mac's row and page say what the Mac's window says (``MacWords``).
+/// The words of the window on iOS. A Mac's row and page say what the Mac's window says (``MacWords``).
 enum MobileWords {
   static let iPad = String(localized: "iPad", comment: "iPad: what the Macs call this iPad until it is named")
   static let rename = String(

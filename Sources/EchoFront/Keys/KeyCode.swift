@@ -1,5 +1,5 @@
 /// Key codes Echo itself acts on, as AppKit's events, the event tap and macOS's own shortcuts give them, and as the
-/// iPad sends its keys: where a key is on the keyboard, whatever it types.
+/// iOS sends its keys: where a key is on the keyboard, whatever it types.
 package enum KeyCode {
   /// Escape: alone, answers or puts away what is over the card, and stops recording a shortcut; with ⌘, the control
   /// shortcut Echo starts with.

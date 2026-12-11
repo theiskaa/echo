@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// The keys row as the iPad shows it while the person controls the Mac: nothing latched, More's tray closed.
+    /// The keys row as iOS shows it while the person controls the Mac: nothing latched, More's tray closed.
     static var keyRow: KeyRowState {
       keyRow(latches: [:], trayOpen: false)
     }
@@ -70,7 +70,7 @@
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
-    /// The row with every key, in the words the iPad shows in English, fingers pointing by touch, or as a trackpad when
+    /// The row with every key, in the words iOS shows in English, fingers pointing by touch, or as a trackpad when
     /// `trackpad`.
     static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool, trackpad: Bool = false) -> KeyRowState {
       let modifiers: [(KeyRowKey, String, String)] = [

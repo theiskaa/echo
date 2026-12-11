@@ -1,4 +1,4 @@
-/// The field this iPad's name is typed in: what it is for, what is typed, and the name kept while nothing is.
+/// The field this device's name is typed in: what it is for, what is typed, and the name kept while nothing is.
 public struct NameFieldState: Equatable, Sendable {
   /// "Studio will see this iPad as", or "Name" in Settings.
   public var label: String

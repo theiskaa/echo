@@ -323,7 +323,7 @@
     /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
     static let mobileHint = ControlHintState(keys: "⌘ /", words: "takes control", visit: 1)
 
-    /// The line at the picture's foot after ⌘Tab went to the iPad.
+    /// The line at the picture's foot after ⌘Tab went to this device.
     static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
 
     /// Studio's picture paused by a reconnect that has lasted: dimmed, under Reconnecting and what to check.
@@ -367,7 +367,7 @@
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
     }
 
-    /// Studio's picture while controlling, after ⌘Tab went to the iPad.
+    /// Studio's picture while controlling, after ⌘Tab went to this device.
     static var mobileSwitchLine: MobileMainState {
       var chrome = mobileControlled
       chrome.status = "Controlling"

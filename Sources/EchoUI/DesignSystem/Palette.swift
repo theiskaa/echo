@@ -57,7 +57,7 @@ public enum Palette {
   /// ink, so it reads as part of the state and not as a warning, and never as the green of a live picture.
   static let saving = Color.secondary
   /// A tile's symbol: the system's label colour as a colour of its own. A symbol in SwiftUI's primary goes blank in an
-  /// iPad's sheet the moment the sheet starts to leave, while its words stay.
+  /// iOS sheet the moment the sheet starts to leave, while its words stay.
   static let label = Color(platform: .labelColor)
   /// A window's own background, as Setup's.
   static let window = Color(platform: .windowBackgroundColor)

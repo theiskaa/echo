@@ -5,7 +5,7 @@ import EchoViewer
 import Observation
 import SwiftUI
 
-/// The iPad's window: the look for the Macs, run each time the scene becomes active with no visit under way, as the
+/// The window on iOS: the look for the Macs, run each time the scene becomes active with no visit under way, as the
 /// person leaves a visit and on Look Again, and stopped as the scene goes to the background; the row the person chose,
 /// whether the list or its page is in front, whether the list shows beside the page, the stage's visits, and Settings,
 /// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page in Settings does;
@@ -433,7 +433,7 @@ final class MobileController {
   }
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
-  // address. Its row is chosen if a look lists it; until one does, or the Mac lets this iPad in and so says which it
+  // address. Its row is chosen if a look lists it; until one does, or the Mac lets this device in and so says which it
   // is, the visit shows on the page for adding a Mac.
   private func pairTyped() {
     guard let address = TypedAddress.address(typed) else {
@@ -451,9 +451,9 @@ final class MobileController {
   }
 
   // The choice, while it is still the visit's, goes on with the visit. While it is the Mac as the visit last knew it,
-  // it takes what the visit knows that Mac by now: its key once a Mac paired in the visit let this iPad in, no longer
+  // it takes what the visit knows that Mac by now: its key once a Mac paired in the visit let this device in, no longer
   // its address, and its address again once Pair Again forgot the key its row was chosen by. While it is the page for
-  // adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this iPad in and is listed: by
+  // adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this device in and is listed: by
   // then the visit says which Mac it is, as a look couldn't when it was typed.
   private func chooseVisited() {
     let known = visited

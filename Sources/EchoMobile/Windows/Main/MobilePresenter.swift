@@ -3,21 +3,21 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// The iPad's window, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
-/// (``MacRowPresenter``, ``MacPagePresenter``), in the name and icon chosen for it, without the pencil: the iPad names
-/// a Mac from its page in Settings, or from its row's menu, which a paired Mac's row has, with Forget. A paired Mac out
-/// of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from its
-/// network, over the button that adds it by its Tailscale name. A look that found no Mac on this network says where to
-/// turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says they
-/// are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for adding a
-/// Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the
-/// whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the
-/// list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note shows as
-/// control first begins, and a line at its foot says the control shortcut as the picture first arrives, or, once ⌘Tab
-/// or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the person last worked: to a finger
-/// they say to tap Control or Watch, with no key; and once ever, just after the note, the tip about the Mac trackpad's
-/// gestures takes its place. The keys row shows at the foot of the picture's room only while the picture does, and the
-/// picture rises clear of a keyboard as the stage says.
+/// The window on iOS, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
+/// (``MacRowPresenter``, ``MacPagePresenter``), in the name and icon chosen for it, without the pencil: this device
+/// names a Mac from its page in Settings, or from its row's menu, which a paired Mac's row has, with Forget. A paired
+/// Mac out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from
+/// its network, over the button that adds it by its Tailscale name. A look that found no Mac on this network says where
+/// to turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says
+/// they are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for
+/// adding a Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and
+/// has the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
+/// place: the list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note
+/// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
+/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the person last worked: to
+/// a finger they say to tap Control or Watch, with no key; and once ever, just after the note, the tip about the Mac
+/// trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only while the picture
+/// does, and the picture rises clear of a keyboard as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -32,7 +32,7 @@ enum MobilePresenter {
   ///   - chosen: The row the person chose, if any.
   ///   - looking: Whether a look is under way.
   ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
-  ///   - hasKey: Whether this iPad's key was read; without it nothing can be found or opened.
+  ///   - hasKey: Whether this device's key was read; without it nothing can be found or opened.
   ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
   ///     chosen and nothing stands on the page.
   ///   - visit: The visit as it shows, until it is left.
@@ -244,7 +244,7 @@ enum MobilePresenter {
     return hint
   }
 
-  // The visit's stage as the iPad draws it.
+  // The visit's stage as iOS draws it.
   private static func stage(_ stage: StageState) -> MobileStageState? {
     switch stage {
     case .connecting(let message):

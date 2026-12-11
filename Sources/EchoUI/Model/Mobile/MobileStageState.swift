@@ -1,4 +1,4 @@
-/// What the iPad's window shows beside its Macs.
+/// What the window on iOS shows beside its Macs.
 public enum MobileStageState: Equatable, Sendable {
   /// The page of the Mac chosen, with the field for this device's name above Open until it first pairs, and under
   /// Open, for one out of reach that can't be reached away, how to reach it there, in place of the page's own note.
