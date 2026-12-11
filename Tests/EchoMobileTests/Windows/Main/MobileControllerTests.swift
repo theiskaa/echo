@@ -886,6 +886,80 @@ struct MobileControllerTests {
     #expect(controller.state.bar == nil)
   }
 
+  @Test("Add a Mac chosen from the list during a visit shows its page, and the Mac's row brings the visit back")
+  func addDuringVisit() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    #expect(controller.state.keys != nil)
+    controller.send(.goBack)
+    controller.send(.main(.select(.add)))
+    guard case .add = controller.state.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+    #expect(!controller.state.isOnStage)
+    #expect(controller.state.keys == nil)
+    #expect(controller.stage?.visit.shown?.ended == false)
+    controller.send(.goBack)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    #expect(controller.state.stage == .picture)
+    #expect(controller.state.isOnStage)
+    #expect(controller.state.front == .page)
+    #expect(controller.state.keys != nil)
+  }
+
+  @Test("Add a Mac in Settings during a visit closes Settings on the page for adding a Mac, the visit going on")
+  func addFromSettingsDuringVisit() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.openSettings)
+    controller.send(.addMac)
+    #expect(controller.state.settings == nil)
+    guard case .add = controller.state.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(controller.stage?.visit.shown?.ended == false)
+  }
+
+  @Test("another Mac chosen during a visit shows its page, the visit going on, and only its Open lets the visit go")
+  func anotherMacDuringVisit() async throws {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false),
+      ],
+      nearby: { [] },
+      dial: { address, _, _, _, _ throws(LinkError) in
+        guard address == "Studio.local" else {
+          throw .closed
+        }
+        return viewer
+      }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.macs.count == 2 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await eventually { controller.state.isOnStage }
+    controller.send(.main(.select(.mac("Work.local"))))
+    guard case .mac(let page, _, _) = controller.state.stage else {
+      Issue.record("Work's page didn't show")
+      return
+    }
+    #expect(page.name == "Work")
+    #expect(!controller.state.isOnStage)
+    #expect(controller.stage?.visit.shown?.address == "Studio.local")
+    #expect(controller.stage?.visit.shown?.ended == false)
+    controller.send(.main(.open(id: "Work.local")))
+    #expect(controller.stage?.visit.shown?.address == "Work.local")
+  }
+
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
   // row. The device says what `signals` do.
   private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {

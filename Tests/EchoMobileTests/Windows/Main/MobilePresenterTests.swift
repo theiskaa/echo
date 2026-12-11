@@ -44,6 +44,7 @@ struct MobilePresenterTests {
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
+    aside: Int? = nil,
     shape: CGSize? = nil,
     looks: MacLooks = MacLooks(),
     editing: MacEdit? = nil,
@@ -68,6 +69,7 @@ struct MobilePresenterTests {
       hasKey: true,
       pairedRead: pairedRead,
       visit: visit,
+      aside: aside,
       shape: shape,
       name: name,
       ownName: DeviceKind.iPad.defaultName,
@@ -530,6 +532,82 @@ struct MobilePresenterTests {
     #expect(first.columns == .both)
     let next = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 2), columns: broughtBack)
     #expect(next.columns == .page)
+  }
+
+  @Test("Add a Mac chosen over a visit's picture shows the page for adding a Mac, with the list beside it")
+  func addOverVisitShowsAddPage() {
+    let picture = visit(.connected(watching))
+    let onStage = state([studio], chosen: chosen, visit: picture)
+    let shown = state([studio], chosen: .add, visit: picture, aside: picture.serial)
+    guard case .add = shown.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(shown.selected == .add)
+    #expect(shown.bar == nil)
+    #expect(shown.keys == nil)
+    #expect(!shown.isOnStage)
+    #expect(shown.columns == .both)
+    #expect(shown.picture != nil)
+    #expect(shown.macs == onStage.macs)
+  }
+
+  @Test("another Mac's page chosen over a visit's picture shows that page, the visit going on behind it")
+  func anotherPageOverVisit() {
+    let work = ListedMac(
+      id: "Work.local",
+      name: "Work",
+      address: "Work.local",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let picture = visit(.connected(watching))
+    let shown = state([studio, work], chosen: .mac(choiceID: work.choiceID), visit: picture, aside: picture.serial)
+    guard case .mac(let page, _, _) = shown.stage else {
+      Issue.record("Work's page didn't show")
+      return
+    }
+    #expect(page.name == "Work")
+    #expect(shown.selected == .mac(work.id))
+    #expect(!shown.isOnStage)
+    #expect(shown.picture != nil)
+  }
+
+  @Test("the visited Mac chosen again after stepping aside shows its picture with the window")
+  func visitedRowReturnsToVisit() {
+    let picture = visit(.connected(watching))
+    let shown = state([studio], chosen: chosen, visit: picture, aside: picture.serial)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
+    #expect(shown.columns == .page)
+    #expect(shown.selected == .mac(studio.id))
+  }
+
+  @Test("a typed visit stepped aside from shows the page for adding a Mac, not the visit")
+  func typedVisitSteppedAside() {
+    let picture = visit(.connected(watching), typed: true)
+    let shown = state([studio], chosen: .add, visit: picture, aside: picture.serial)
+    guard case .add = shown.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(shown.bar == nil)
+  }
+
+  @Test("a visit whose Mac has no row stays on the page for adding a Mac, as nothing else leads back to it")
+  func unlistedVisitKeepsAddPage() {
+    let picture = visit(.connected(watching), typed: true)
+    let shown = state([], chosen: .add, visit: picture, aside: picture.serial)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
+  }
+
+  @Test("stepping aside from an earlier visit leaves the next visit's picture the window")
+  func asideGoesWithItsVisit() {
+    let shown = state([studio], chosen: .add, visit: visit(.connected(watching), serial: 2), aside: 1)
+    #expect(shown.stage == .picture)
+    #expect(shown.isOnStage)
   }
 
   @Test("the picture's overlay keeps the visit's note about control, and the bar offers Control")

@@ -3,9 +3,9 @@ import Testing
 @testable import EchoMobile
 
 struct MobileSelectionTests {
-  @Test("choosing another Mac while a visit shows switches to it")
-  func switches() {
-    #expect(MobileSelection.of("studio", visiting: "isswork") == .open)
+  @Test("choosing another Mac while a visit shows shows its page, and the visit goes on")
+  func anotherMacShowsItsPage() {
+    #expect(MobileSelection.of("studio", visiting: "isswork") == .page)
   }
 
   @Test("choosing the visited Mac shows its picture again")

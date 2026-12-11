@@ -30,7 +30,8 @@ public struct MobileMainState: Equatable, Sendable {
   /// A visit's picture, its shape and what is over it; nil while no visit is under way.
   public var picture: MobilePictureState?
   /// Whether a visit's picture has the window: from its first picture until the visit ends or starts again, also
-  /// while a lock or a reconnect stands in its place, as the Mac's card keeps it.
+  /// while a lock or a reconnect stands in its place, as the Mac's card keeps it, but not while a page the person chose
+  /// over it shows in its place.
   public var isOnStage: Bool
   /// Which is in front while the window is one column wide: the list of Macs, or the page beside it.
   public var front: MobileFront

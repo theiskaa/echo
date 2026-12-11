@@ -12,7 +12,9 @@ import Foundation
 /// that found only Macs already paired says they are in the sidebar. A visit to a Mac no look lists, or one opened by
 /// the name typed, shows on the page for adding a Mac. A visit's picture takes the shown display's shape, under what
 /// the Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also
-/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Over the
+/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a Mac
+/// or another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on behind, its
+/// picture kept and its row still saying it is open, until the person chooses that row again. Over the
 /// picture, as on a Mac, the control note shows as control first begins, and a line at its foot says the control
 /// shortcut as the picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the
 /// Mac. Both talk as the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever,
@@ -36,6 +38,7 @@ enum MobilePresenter {
   ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
   ///     chosen and nothing stands on the page.
   ///   - visit: The visit as it shows, until it is left.
+  ///   - aside: The serial of the visit the person last stepped aside from to another page, if any.
   ///   - shape: The size in pixels of the display the visit's picture shows, once known; at 100% the picture has its
   ///     whole room whatever it is, and scrolls in it.
   ///   - name: This device's name as typed, if it was; its field shows until this device first pairs.
@@ -69,6 +72,7 @@ enum MobilePresenter {
     hasKey: Bool,
     pairedRead: Bool,
     visit: VisitShown?,
+    aside: Int?,
     shape: CGSize?,
     name: String?,
     ownName: String,
@@ -94,10 +98,12 @@ enum MobilePresenter {
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
     let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
-    // A visit whose picture has the stage keeps its Mac chosen until it is left; with no Mac to choose, the page for
-    // adding one shows, chosen in the sidebar. It is chosen too while the choice is the Mac of a visit no look lists,
-    // as once Pair Again forgot the key its row was listed by: that visit shows there, not on the first Mac's page.
-    let isOnStage = visit?.onStage == true
+    // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
+    // it to another page; with no Mac to choose, the page for adding one shows, chosen in the sidebar. It is chosen too
+    // while the choice is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by:
+    // that visit shows there, not on the first Mac's page.
+    let steppedAside = visit?.isSteppedAside(aside, chosen: chosen, in: macs) == true
+    let isOnStage = visit?.onStage == true && !steppedAside
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
     let unlisted = visit.map { visit in !macs.contains(where: visit.visits) } == true
     let choseUnlisted = unlisted && chosen == visit.map { .mac(choiceID: $0.choiceID) }
@@ -108,8 +114,8 @@ enum MobilePresenter {
     var bar: HeaderState?
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed, shows where it was asked for, also once a look
-    // lists its Mac while it pairs.
-    let asked = visit?.typed == true || unlisted
+    // lists its Mac while it pairs, unless the person stepped aside from it to that page.
+    let asked = !steppedAside && (visit?.typed == true || unlisted)
     if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = between
@@ -189,7 +195,7 @@ enum MobilePresenter {
       },
       isOnStage: isOnStage,
       front: front,
-      columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
+      columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
       settings: settings,
       keys: stage == .picture ? keys : nil,
       strip: stage == .picture ? strip : nil,

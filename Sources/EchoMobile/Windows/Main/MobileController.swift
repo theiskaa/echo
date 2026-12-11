@@ -11,11 +11,14 @@ import SwiftUI
 /// with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its page in Settings does;
 /// a Forget that fails from there opens Settings on Macs, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
-/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
-/// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help ›
-/// Gestures. A tap on the picture under the list puts the list away. The card of the bar's saving mark opens over the
-/// picture, which goes on showing under it, and closes by itself once the device saves nothing; while it is open
-/// nothing goes to the Mac either, no key among it, and the keys row stays in its place, dimmed.
+/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
+/// a visit is under way shows in its place, and the visit goes on behind it until the person chooses its row again;
+/// only another Mac's Open lets it go, disconnecting it as that Mac opens. The list of Macs, a page chosen over a
+/// visit's picture, or Settings over it covers it, so nothing goes to the Mac meanwhile, and the keys row hides
+/// (``KeyRowShown``); so does Help › Gestures. A tap on the picture under the list puts the list away. The card of the
+/// bar's saving mark opens over the picture, which goes on showing under it, and closes by itself once the device saves
+/// nothing; while it is open nothing goes to the Mac either, no key among it, and the keys row stays in its place,
+/// dimmed.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -43,6 +46,9 @@ final class MobileController {
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
+  // The serial of the visit the person last stepped aside from to another page, which shows in its place while the
+  // choice is not its row.
+  private var aside: Int?
 
   /// The stage's visits, while this device's key could be read.
   let stage: StageController?
@@ -181,6 +187,7 @@ final class MobileController {
       hasKey: stage != nil,
       pairedRead: pairedRead,
       visit: visit?.shown,
+      aside: aside,
       shape: stage?.pane.shape,
       name: preferences.name,
       ownName: kind.defaultName,
@@ -260,6 +267,7 @@ final class MobileController {
     case .main(.select(.add)):
       chosen = .add
       front = .page
+      stepAside()
     case .main(.select(.mac(let id))):
       select(id)
     case .main(.lookAgain):
@@ -272,6 +280,7 @@ final class MobileController {
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()
+        aside = nil
       }
       // No look starts by itself during a visit, so the Macs still read as they did before it.
       let wasShown = visit?.shown != nil
@@ -299,6 +308,7 @@ final class MobileController {
       closeSettings()
       chosen = .add
       front = .page
+      stepAside()
     case .name(let text):
       preferences.name = MacName.typed(text)
     case .editMac(let id):
@@ -459,7 +469,7 @@ final class MobileController {
   // picture has the window now. What the system only says back is not written again, so the window isn't drawn for
   // it.
   private func keepColumns(_ made: MobileColumns) {
-    let choice = MobileColumnsChoice(made: made, onStage: MobileColumnsChoice.onStage(visit?.shown))
+    let choice = MobileColumnsChoice(made: made, onStage: onStage)
     guard choice != columns else {
       return
     }
@@ -474,26 +484,35 @@ final class MobileController {
     }
   }
 
-  // A Mac chosen in the list (``MobileSelection``): its page, the visit to it again with the list put away, or a
-  // switch to it from the visit under way, which lets go first as it gives way.
+  // A Mac chosen in the list (``MobileSelection``): its page, a visit to another Mac going on behind it, or the visit
+  // to it again with the list put away.
   private func select(_ id: String) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       chosen = nil
       front = .page
+      stepAside()
       return
     }
     let visiting = visit?.shown.flatMap { $0.ended ? nil : $0.choiceID }
+    chosen = .mac(choiceID: mac.choiceID)
+    front = .page
     switch MobileSelection.of(mac.choiceID, visiting: visiting) {
     case .page:
-      chosen = .mac(choiceID: mac.choiceID)
-      front = .page
+      stepAside()
     case .picture:
-      chosen = .mac(choiceID: mac.choiceID)
-      front = .page
+      aside = nil
       keepColumns(.page)
-    case .open:
-      open(id)
     }
+  }
+
+  // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
+  // has a row to come back by steps aside, as one shown where it was asked for has no other place.
+  private func stepAside() {
+    guard let shown = visit?.shown, !shown.ended, search.directory.listed.contains(where: shown.visits) else {
+      aside = nil
+      return
+    }
+    aside = shown.serial
   }
 
   // Opens the Mac of that row, which stays chosen.
@@ -504,6 +523,7 @@ final class MobileController {
     }
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
+    aside = nil
     let dial = directory.opening(address)
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
     visited = visit?.shown?.choiceID
@@ -523,6 +543,7 @@ final class MobileController {
       chosen = .mac(choiceID: mac.choiceID)
     }
     front = .page
+    aside = nil
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
     visited = visit?.shown?.choiceID
   }
@@ -531,7 +552,8 @@ final class MobileController {
   // it takes what the visit knows that Mac by now: its key once a Mac paired in the visit let this device in, no longer
   // its address, and its address again once Pair Again forgot the key its row was chosen by. While it is the page for
   // adding a Mac the visit was typed on, it moves to its Mac's row once that Mac let this device in and is listed: by
-  // then the visit says which Mac it is, as a look couldn't when it was typed.
+  // then the visit says which Mac it is, as a look couldn't when it was typed. A choice the person made over the visit
+  // stays theirs.
   private func chooseVisited() {
     let known = visited
     visited = visit?.shown?.choiceID
@@ -540,7 +562,9 @@ final class MobileController {
     }
     if let known, known != shown.choiceID, chosen == .mac(choiceID: known) {
       chosen = .mac(choiceID: shown.choiceID)
-    } else if chosen == .add, shown.typed, shown.letIn, let mac = search.directory.listed.first(where: shown.visits) {
+    } else if chosen == .add, aside != shown.serial, shown.typed, shown.letIn,
+      let mac = search.directory.listed.first(where: shown.visits)
+    {
       chosen = .mac(choiceID: mac.choiceID)
     }
   }
@@ -625,6 +649,7 @@ final class MobileController {
     }
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
+    aside = nil
     let dial = directory.opening(address)
     stage?.open(address, called: dial.name, expecting: dial.expecting, at: left.scale)
     visited = visit?.shown?.choiceID
@@ -632,8 +657,19 @@ final class MobileController {
 
   // Whether the list of Macs shows over the picture of a visit that has the window.
   private var listCoversPicture: Bool {
-    let onStage = MobileColumnsChoice.onStage(visit?.shown)
+    let onStage = onStage
     return onStage != nil && columns.columns(onStage: onStage) == .both
+  }
+
+  // The serial of the visit whose picture has the window now; nil while none has it, or the person stepped aside from
+  // it to another page.
+  private var onStage: Int? {
+    MobileColumnsChoice.onStage(visit?.shown, steppedAside: steppedAside)
+  }
+
+  // Whether the person stepped aside from the visit under way to another page, which shows in its place.
+  private var steppedAside: Bool {
+    visit?.shown?.isSteppedAside(aside, chosen: chosen, in: search.directory.listed) == true
   }
 
   // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
@@ -750,10 +786,10 @@ final class MobileController {
     return KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
   }
 
-  // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac
-  // meanwhile and the keys row goes.
+  // Whether the list of Macs, a page chosen in its place, Settings or Help › Gestures is over a visit's picture, so
+  // nothing goes to the Mac meanwhile and the keys row goes.
   private var pictureCovered: Bool {
-    listCoversPicture || settings.isOpen || gesturesOpen
+    listCoversPicture || steppedAside || settings.isOpen || gesturesOpen
   }
 
   // The visit on the stage, while there is one.
