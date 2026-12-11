@@ -1,0 +1,43 @@
+import CoreGraphics
+import Testing
+
+@testable import EchoUI
+
+struct KeyRowPinsTests {
+  private let keys: [KeyRowKey] = [.escape, .command, .shift, .option, .control, .tab, .paste, .mode]
+  private let key: CGFloat = 44
+
+  private func pins(_ latches: [KeyRowKey: Latch], offset: CGFloat, whole: Int = 3) -> KeyRowPins {
+    KeyRowPins.of(keys, latches: latches, key: key, offset: offset, view: (CGFloat(whole) + 0.5) * key, whole: whole)
+  }
+
+  @Test("a modifier in view never pins")
+  func inView() {
+    #expect(pins([.command: .once], offset: 0) == KeyRowPins())
+  }
+
+  @Test("a modifier held for the next key and scrolled out pins to the edge on its side")
+  func scrolledOut() {
+    #expect(pins([.command: .once], offset: key * 3).leading == [.command])
+    #expect(pins([.control: .locked], offset: 0).trailing == [.control])
+  }
+
+  @Test("a modifier cut at an edge pins too")
+  func cut() {
+    #expect(pins([.option: .once], offset: 0).trailing == [.option])
+  }
+
+  @Test("a modifier held by a finger or off never pins")
+  func heldOrOff() {
+    #expect(pins([.control: .held, .shift: .off], offset: 0) == KeyRowPins())
+  }
+
+  @Test("at most one less than the whole keys pin, the leading side first, and a dot says more are latched")
+  func cap() {
+    let latched: [KeyRowKey: Latch] = [.escape: .once, .command: .once, .tab: .locked]
+    let row = pins(latched, offset: key * 1.5)
+    #expect(row.leading == [.command, .escape])
+    #expect(row.trailing.isEmpty)
+    #expect(row.more)
+  }
+}
