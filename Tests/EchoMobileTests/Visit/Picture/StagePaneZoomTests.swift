@@ -147,14 +147,51 @@ struct StagePaneZoomTests {
     let asked = Recorder<StageZoom>()
     pane.zoomAsked = {
       asked.record($0)
-      return true
+      return .zooms
     }
     pane.show(scale: .actual)
     #expect(asked.all == [.zoomed(1)])
     #expect(pane.zoom == .fit)
-    pane.zoomAsked = { _ in false }
+    pane.zoomAsked = { _ in .noStage }
     pane.show(scale: .actual)
     #expect(pane.zoom == .zoomed(1))
+  }
+
+  @Test("Fit or 100% asked while the stage's own zoom moves waits for it to rest, never taken under the fingers")
+  func askWaitsForRest() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    let asked = Recorder<StageZoom>()
+    var answer = StageZoomAnswer.busy
+    pane.zoomAsked = {
+      asked.record($0)
+      return answer
+    }
+    pane.ask(.actual)
+    #expect(pane.zoom == .fit)
+    answer = .zooms
+    pane.zoomRested()
+    #expect(asked.all == [.zoomed(1), .zoomed(1)])
+    pane.zoomRested()
+    #expect(asked.all.count == 2)
+  }
+
+  @Test("a finger catching the stage's settle lets a zoom waiting for it go")
+  func caughtLetsWaitingGo() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    let asked = Recorder<StageZoom>()
+    pane.zoomAsked = {
+      asked.record($0)
+      return .busy
+    }
+    pane.step(in: true)
+    pane.zoomStopped()
+    pane.zoomRested()
+    #expect(asked.all.count == 1)
+    #expect(pane.zoom == .fit)
   }
 
   @Test("the person's 100% zooms there from any zoom, while the visit's own 100% keeps a zoom past Fit")

@@ -184,10 +184,16 @@
         }
       }
       pane?.zoomAsked = { [weak self] zoom in
-        self?.zoomAsked(to: zoom) ?? false
+        guard let self else {
+          return .noStage
+        }
+        return answer(zoomAsked(to: zoom))
       }
       pane?.zoomToType = { [weak self] zoom, middle in
-        self?.zoomToType(zoom, middle: middle) ?? false
+        guard let self else {
+          return .noStage
+        }
+        return answer(zoomToType(zoom, middle: middle))
       }
       pane?.followCaret = { [weak self] in
         self?.follow(caret: $0)

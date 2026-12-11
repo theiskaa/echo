@@ -218,6 +218,18 @@
       return true
     }
 
+    /// What the stage says to a zoom the pane asked of it, which `zooms` says whether it took: one it didn't waits
+    /// while a zoom of its own is under way in a window, and is the pane's to take otherwise.
+    ///
+    /// - Parameter zooms: Whether it zooms there.
+    /// - Returns: What it says.
+    func answer(_ zooms: Bool) -> StageZoomAnswer {
+      if zooms {
+        return .zooms
+      }
+      return window != nil && zooming != nil ? .busy : .noStage
+    }
+
     /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and 100%, each as a key would.
     ///
     /// - Parameters:
@@ -253,6 +265,7 @@
       mover = nil
       zoomFrames.stop()
       pane.zoomed(to: StageZoom(zooming.laidOut * scale, fit: fit), middle: part.middle)
+      pane.zoomStopped()
       noteShown()
       setNeedsLayout()
       layoutIfNeeded()
@@ -432,6 +445,7 @@
         if let layout, !layout.fits {
           scroller.contentOffset = layout.offset(resting, room: uncovered.size)
         }
+        self.pane?.zoomRested()
       }
       guard from > 0, target > 0, from != target else {
         rests()

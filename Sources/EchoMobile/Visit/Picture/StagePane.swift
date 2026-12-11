@@ -48,9 +48,9 @@ final class StagePane {
   @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
   @ObservationIgnored var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
-  /// Zooms the picture to a zoom on the settle spring, as the stage that shows it does, saying whether it took it; one
-  /// that doesn't, as with no stage, leaves it to the pane to take at once.
-  @ObservationIgnored var zoomAsked: (StageZoom) -> Bool = { _ in false }
+  /// Zooms the picture to a zoom on the settle spring, as the stage that shows it does, saying what it did with it
+  /// (``StageZoomAnswer``).
+  @ObservationIgnored var zoomAsked: (StageZoom) -> StageZoomAnswer = { _ in .noStage }
   /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.
   @ObservationIgnored var rested: () -> Void = {}
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
@@ -64,8 +64,8 @@ final class StagePane {
   /// The caret, as shares of the display, as the Mac last told it; nil where the app won't say.
   @ObservationIgnored var caret: CGRect?
   /// Zooms on the settle spring to a zoom about a middle, as shares of the display, as the keyboard comes or goes,
-  /// where a stage shows the picture; false without one.
-  @ObservationIgnored var zoomToType: (StageZoom, CGPoint) -> Bool = { _, _ in false }
+  /// where a stage shows the picture, saying what it did with it (``StageZoomAnswer``).
+  @ObservationIgnored var zoomToType: (StageZoom, CGPoint) -> StageZoomAnswer = { _, _ in .noStage }
   /// Moves the view the least that keeps the caret, as shares of the display, in sight, where a stage shows it.
   @ObservationIgnored var followCaret: (CGRect) -> Void = { _ in }
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
@@ -165,6 +165,8 @@ final class StagePane {
   // What is asked of the Mac for the picture, and whether a zoom moves, which asks nothing new until it settles.
   @ObservationIgnored private var ask = RegionAsk()
   @ObservationIgnored private var zooming = false
+  // A zoom asked while the stage's own moved, asked again once that one rests.
+  @ObservationIgnored private var waitingZoom: ((StagePane) -> Void)?
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
   @ObservationIgnored private var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
@@ -266,8 +268,8 @@ final class StagePane {
       return false
     }
     let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
-    if zoom != self.zoom, !zoomAsked(zoom) {
-      take(zoom, middle: middle ?? Self.centre)
+    if zoom != self.zoom {
+      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre) { $0.step(in: zoomingIn) }
     }
     return true
   }
@@ -277,9 +279,43 @@ final class StagePane {
     zoom != .fit && zoom != .zoomed(1)
   }
 
-  /// A zoom under way stopped before it settled: nothing waits for it.
+  /// A zoom under way stopped before it settled, or a finger caught its settle: nothing waits for it, and a zoom asked
+  /// meanwhile is let go.
   func zoomStopped() {
     zooming = false
+    waitingZoom = nil
+  }
+
+  /// The stage's zoom came to rest: a zoom asked while it moved is asked again.
+  func zoomRested() {
+    let waiting = waitingZoom
+    waitingZoom = nil
+    waiting?(self)
+  }
+
+  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once, and
+  /// while the stage's own zoom moves `again` asks once it rests.
+  ///
+  /// - Parameters:
+  ///   - answer: What the stage said.
+  ///   - zoom: The zoom asked.
+  ///   - middle: The middle of what shows there, as shares of the display.
+  ///   - again: Asks again.
+  func answered(
+    _ answer: StageZoomAnswer,
+    _ zoom: StageZoom,
+    middle: CGPoint?,
+    again: @escaping (StagePane) -> Void
+  ) {
+    waitingZoom = nil
+    switch answer {
+    case .zooms:
+      break
+    case .busy:
+      waitingZoom = again
+    case .noStage:
+      take(zoom, middle: middle)
+    }
   }
 
   /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told. A move only notes
@@ -476,6 +512,7 @@ final class StagePane {
     stillsGone()
     ask.forget()
     zooming = false
+    waitingZoom = nil
     place = nil
     points = nil
     pointing = TouchModeDefault()
@@ -567,9 +604,7 @@ final class StagePane {
     guard zoom != self.zoom else {
       return
     }
-    if !zoomAsked(zoom) {
-      take(zoom, middle: scale == .fit ? nil : place ?? Self.centre)
-    }
+    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre) { $0.ask(scale) }
   }
 
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture

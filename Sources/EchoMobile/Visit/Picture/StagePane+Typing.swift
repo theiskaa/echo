@@ -72,12 +72,19 @@ extension StagePane {
     }
     if up {
       let anchor = TypingZoom.anchor(caret: caret, click: place, pointer: input.pointerPoint(in: Self.unit))
-      if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit), !zoomToType(target, anchor) {
-        take(target, middle: anchor)
+      if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit) {
+        zoomTyping(target, about: anchor, middle: anchor)
       }
-    } else if let back = typingZoom.keyboardWent(byPerson: !byFocus), !zoomToType(back.zoom, back.middle ?? Self.centre)
-    {
-      take(back.zoom, middle: back.middle)
+    } else if let back = typingZoom.keyboardWent(byPerson: !byFocus) {
+      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
+    }
+  }
+
+  // Zooms to type, or back from it, on the stage's settle spring; once the stage's own zoom rests if one moves, so the
+  // zoom never changes under the fingers; at once with no stage.
+  private func zoomTyping(_ target: StageZoom, about anchor: CGPoint, middle: CGPoint?) {
+    answered(zoomToType(target, anchor), target, middle: middle) {
+      $0.zoomTyping(target, about: anchor, middle: middle)
     }
   }
 

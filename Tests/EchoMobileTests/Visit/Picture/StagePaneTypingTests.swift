@@ -31,7 +31,7 @@ struct StagePaneTypingTests {
     let asked = Recorder<StageZoom>()
     pane.zoomToType = { zoom, _ in
       asked.record(zoom)
-      return false
+      return .noStage
     }
     return (pane, asked)
   }
@@ -46,6 +46,25 @@ struct StagePaneTypingTests {
     let middle = try #require(pane.middle)
     let shown = try #require(caret)
     #expect(abs(middle.x - (Pointer.share(shown.x) + Pointer.share(shown.width) / 2)) < 0.0001)
+  }
+
+  @Test("the keyboard coming during a pinch zooms to type only once the pinch rests")
+  func zoomToTypeWaitsForPinch() {
+    let (pane, _) = pane()
+    let asked = Recorder<StageZoom>()
+    var answer = StageZoomAnswer.busy
+    pane.zoomToType = { zoom, _ in
+      asked.record(zoom)
+      return answer
+    }
+    pane.heard(Focus(window: nil, caret: caret, field: .notText, turn: 0))
+    pane.input.typing = true
+    #expect(asked.all == [.zoomed(1)])
+    #expect(pane.zoom == .fit)
+    answer = .zooms
+    pane.zoomRested()
+    #expect(asked.all == [.zoomed(1), .zoomed(1)])
+    #expect(pane.zoom == .fit)
   }
 
   @Test("hiding the keyboard goes back to Fit, and focus taking it away keeps the zoom")
