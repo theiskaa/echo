@@ -98,7 +98,7 @@
           sample: sample,
           settings: sample?.settings ?? PreviewStates.mobileSettings,
           savingCard: sample?.savingCard ?? PreviewStates.savingCard(for: sample?.bar?.saving),
-          rowEditor: PreviewStates.mobileRowEditing.editor
+          rowEditor: PreviewStates.mobileRowEditing.home.editor
         )
       }
       var sample = made.sample
@@ -175,8 +175,8 @@
       case .settingsPath(let path):
         state?.settings?.path = path
       case .main(.edit(let target, .onRow)):
-        state?.editor = rowEditor
-        state?.editor?.target = target
+        state?.home.editor = rowEditor
+        state?.home.editor?.target = target
       case .main(.edit(_, .onPage)):
         var editor = rowEditor
         editor?.place = .onPage
@@ -184,7 +184,7 @@
       case .main(.editor(.save)), .main(.editor(.cancel)):
         pageEditor(nil)
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
-        state?.editor = nil
+        state?.home.editor = nil
         state?.settings?.macs.editor = nil
         state?.settings?.closesOnEscape = true
       case .keys(.press(.more)):

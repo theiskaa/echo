@@ -15,45 +15,51 @@ struct MobileSidebar: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: MainLayout.rowGap) {
-        if state.isLooking {
-          LookingRow(title: state.lookingTitle)
+        if let looking = state.home.looking {
+          LookingRow(title: looking)
         }
-        ForEach(state.macs) { mac in
-          SidebarRow(isSelected: chosen == .mac(mac.id)) {
-            send(.main(.select(.mac(mac.id))))
-          } content: {
-            MacRowLabel(
-              symbol: mac.symbol,
-              name: mac.name,
-              detail: mac.detail,
-              dot: mac.dot?.color,
-              isDimmed: mac.isDimmed
-            )
-          }
-          .contextMenu {
-            if let paired = state.menu.macs[mac.id] {
-              Button(state.menu.rename) { send(.main(.edit(.mac(mac.id), .onRow))) }
-              Button(state.menu.forget, role: .destructive) { forgetting = paired }
-            }
-          }
-          .macEditor(state.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
-            send(.settings(.editor($0)))
-          }
+        if let open = state.home.openNow {
+          row(open.id, symbol: open.symbol, name: open.name, detail: open.line, dot: nil, isDimmed: false)
         }
-        if let add = state.add {
-          AddMacRow(title: add, isSelected: chosen == .add) {
-            send(.main(.select(.add)))
-          }
+        ForEach(state.home.macs) { mac in
+          row(mac.id, symbol: mac.symbol, name: mac.name, detail: mac.line, dot: mac.dot, isDimmed: mac.isDimmed)
+        }
+        AddMacRow(title: state.home.add, isSelected: chosen == .add) {
+          send(.main(.select(.add)))
         }
       }
       .padding(.horizontal, MainLayout.sidebarInset)
     }
-    .forgetQuestion($forgetting, forget: state.menu.forget) { send(.settings($0)) }
-    .navigationTitle(state.macsHeading)
+    .forgetQuestion($forgetting, forget: state.home.menu.forget) { send(.settings($0)) }
+    .navigationTitle(state.home.title)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button(state.settingsTitle, systemImage: "gearshape") { send(.openSettings) }
+        Button(state.home.settings, systemImage: "gearshape") { send(.openSettings) }
       }
+    }
+  }
+
+  private func row(
+    _ id: String,
+    symbol: String,
+    name: String,
+    detail: String,
+    dot: PanelMac.Dot?,
+    isDimmed: Bool
+  ) -> some View {
+    SidebarRow(isSelected: chosen == .mac(id)) {
+      send(.main(.select(.mac(id))))
+    } content: {
+      MacRowLabel(symbol: symbol, name: name, detail: detail, dot: dot?.color, isDimmed: isDimmed)
+    }
+    .contextMenu {
+      if let paired = state.home.menu.macs[id] {
+        Button(state.home.menu.rename) { send(.main(.edit(.mac(id), .onRow))) }
+        Button(state.home.menu.forget, role: .destructive) { forgetting = paired }
+      }
+    }
+    .macEditor(state.home.editor, for: .mac(id), at: .onRow, arrowEdge: .trailing) {
+      send(.settings(.editor($0)))
     }
   }
 

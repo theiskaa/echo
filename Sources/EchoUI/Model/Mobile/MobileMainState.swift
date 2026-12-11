@@ -1,27 +1,12 @@
-/// Everything the window draws on iOS: the Macs in its sidebar, each paired one's menu and the editor it opens, the
-/// page beside them under a visit's bar, the shape of a visit's picture and what is over it, the keys row at its foot,
-/// which of the two is in front while the window is one column wide, whether the list shows while it has room for
-/// both, and Settings over them.
+/// Everything the window draws on iOS: the home with its Macs, the row chosen there, the page beside them under a
+/// visit's bar, the shape of a visit's picture and what is over it, the keys row at its foot, which of the two is in
+/// front while the window is one column wide, whether the list shows while it has room for both, and Settings over
+/// them.
 public struct MobileMainState: Equatable, Sendable {
-  /// "Your Macs".
-  public var macsHeading: String
-  /// The Macs, in the panel's words.
-  public var macs: [PanelMac]
+  /// The home: the list of Macs, with its title and its bar's buttons.
+  public var home: HomeState
   /// The row chosen, whose page shows.
   public var selected: SidebarItem?
-  /// Whether no Mac is listed yet while a look is under way.
-  public var isLooking: Bool
-  /// "Looking for your Macs…".
-  public var lookingTitle: String
-  /// "Add a Mac…", under the Macs; nil until they are known, so the list doesn't open with it alone.
-  public var add: String?
-  /// The menu of each paired Mac's row.
-  public var menu: MacRowMenuState
-  /// The editor of a Mac's name and icon, while one is changed anywhere, which the sidebar draws beside the Mac's row
-  /// when it is changed there.
-  public var editor: MacEditorState?
-  /// "Settings", the sidebar's gear.
-  public var settingsTitle: String
   /// What shows beside the Macs.
   public var stage: MobileStageState
   /// The bar over a visit: the Mac's name, where it stands, the picture's controls and Disconnect; nil while no visit
@@ -57,15 +42,8 @@ public struct MobileMainState: Equatable, Sendable {
 
   /// Creates the state.
   public init(
-    macsHeading: String,
-    macs: [PanelMac],
+    home: HomeState,
     selected: SidebarItem?,
-    isLooking: Bool,
-    lookingTitle: String,
-    add: String?,
-    menu: MacRowMenuState,
-    editor: MacEditorState?,
-    settingsTitle: String,
     stage: MobileStageState,
     bar: HeaderState?,
     picture: MobilePictureState?,
@@ -81,15 +59,8 @@ public struct MobileMainState: Equatable, Sendable {
     scan: ScanSheetState? = nil,
     scanReads: Int = 0
   ) {
-    self.macsHeading = macsHeading
-    self.macs = macs
+    self.home = home
     self.selected = selected
-    self.isLooking = isLooking
-    self.lookingTitle = lookingTitle
-    self.add = add
-    self.menu = menu
-    self.editor = editor
-    self.settingsTitle = settingsTitle
     self.stage = stage
     self.bar = bar
     self.picture = picture

@@ -154,15 +154,18 @@ struct MobilePresenterTests {
     return (shown.bar, shown.stage)
   }
 
-  @Test("a paired Mac's row has a menu with Rename… and Forget, which asks as Settings does; a found Mac's has none")
+  @Test(
+    "a paired Mac's row has a menu with Rename…, Details and Forget, which asks as Settings does; a found Mac's has none"
+  )
   func rowMenu() throws {
     var paired = studio
     paired.pairedKey = studioKey
     var found = studio
     (found.id, found.name, found.address) = ("Desk.local", "Desk", "Desk.local")
     let known = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
-    let menu = state([paired, found], paired: [known]).menu
+    let menu = state([paired, found], paired: [known]).home.menu
     #expect(menu.rename == "Rename…")
+    #expect(menu.details == "Details")
     #expect(menu.forget == "Forget")
     #expect(Array(menu.macs.keys) == ["Studio.local"])
     let asked = try #require(menu.macs["Studio.local"])
@@ -178,11 +181,11 @@ struct MobilePresenterTests {
     var edit = MacEdit(.other(id: paired.choiceID), place: .onRow, own: "Studio", look: MacLook())
     edit.change(.name("Garage"))
     let drawn = state([paired], looks: edit.shown(over: MacLooks()), editing: edit)
-    let editor = try #require(drawn.editor)
+    let editor = try #require(drawn.home.editor)
     #expect(editor.shows(.mac("Studio.local"), at: .onRow))
     #expect(editor.note == "Only this iPad uses this name.")
-    #expect(drawn.macs.map(\.name) == ["Garage"])
-    #expect(state([paired]).editor == nil)
+    #expect(drawn.home.macs.map(\.name) == ["Garage"])
+    #expect(state([paired]).home.editor == nil)
   }
 
   @Test("a paired Mac's page has the pencil, and the editor once it is changed there; a found Mac's has no pencil")
@@ -234,18 +237,17 @@ struct MobilePresenterTests {
     #expect(page.lookAgain == nil)
   }
 
-  @Test("until the paired Macs are read, nothing is chosen, the page is bare and the list has no Add a Mac")
+  @Test("until the paired Macs are read, nothing is chosen and the page is bare")
   func nothingUntilPairedRead() {
     let shown = state([], chosen: .add, pairedRead: false)
     #expect(shown.selected == nil)
     #expect(shown.stage == .ground)
-    #expect(shown.add == nil)
   }
 
   @Test("a Mac found on this network is listed with Pair")
   func foundMacPairs() {
     var shown = state([studio])
-    #expect(shown.macs.map(\.id) == ["Studio.local"])
+    #expect(shown.home.macs.map(\.id) == ["Studio.local"])
     shown = state([studio], chosen: .add)
     guard case .add(let page) = shown.stage else {
       Issue.record("the add page didn't show")
@@ -645,7 +647,7 @@ struct MobilePresenterTests {
     #expect(!shown.isOnStage)
     #expect(shown.columns == .both)
     #expect(shown.picture != nil)
-    #expect(shown.macs == onStage.macs)
+    #expect(shown.home == onStage.home)
   }
 
   @Test("another Mac's page chosen over a visit's picture shows that page, the visit going on behind it")

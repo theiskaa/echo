@@ -177,19 +177,23 @@ enum MobilePresenter {
       )
     }
     return MobileMainState(
-      macsHeading: MacWords.yourMacs,
-      macs: rows,
-      selected: selected,
-      isLooking: looking && macs.isEmpty,
-      lookingTitle: MacWords.lookingForMacs,
-      add: reading ? nil : MacWords.addMac,
-      menu: MacRowMenuState(
-        rename: MobileWords.rename,
-        forget: MacWords.forget,
-        macs: remembered(macs, paired: paired, looks: looks, here: facts.here)
+      home: HomePresenter.state(
+        macs: macs,
+        rows: rows,
+        visit: visit,
+        facts: facts,
+        hasPaired: !paired.isEmpty,
+        looking: looking,
+        read: hasKey && pairedRead,
+        menu: MacRowMenuState(
+          rename: MobileWords.rename,
+          details: HomeWords.details,
+          forget: MacWords.forget,
+          macs: remembered(macs, paired: paired, looks: looks, here: facts.here)
+        ),
+        editor: editor
       ),
-      editor: editor,
-      settingsTitle: MobileWords.settings,
+      selected: selected,
       stage: stage,
       bar: bar,
       picture: visit.map { shown in

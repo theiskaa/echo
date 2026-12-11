@@ -1,0 +1,125 @@
+import EchoFront
+import EchoLink
+import EchoUI
+
+/// The home on iOS, from the Macs listed, the visit and what a look found. The Mac a visit is open to, once it let
+/// this device in, stands in Open now and not in the list, also when no look lists it; the others keep the order they
+/// are listed in, under "All" only then. A Mac being opened stays in the list and says where its visit stands, and one
+/// whose visit ended says how until the ending is closed. A sharing Mac's line says how it is reached, and one that
+/// didn't answer or is offline, drawn faded, when it was last opened here. Until the paired Macs are read the home
+/// says nothing: neither that it is looking nor that there are no Macs.
+enum HomePresenter {
+  /// The home.
+  ///
+  /// - Parameters:
+  ///   - macs: The Macs listed, as found.
+  ///   - rows: Their rows, in the same order, from ``MacRowPresenter/row(_:look:opening:visiting:)``.
+  ///   - visit: The visit as it shows, until it is left.
+  ///   - facts: Where each Mac was found and when it was last opened.
+  ///   - hasPaired: Whether this device has paired with a Mac.
+  ///   - looking: Whether a look is under way.
+  ///   - read: Whether the Macs this device knows have been read.
+  ///   - menu: The menu of each paired Mac's row.
+  ///   - editor: The editor of a Mac's name and icon, while one is changed.
+  /// - Returns: What the home draws.
+  static func state(
+    macs: [ListedMac],
+    rows: [PanelMac],
+    visit: VisitShown?,
+    facts: PageFacts,
+    hasPaired: Bool,
+    looking: Bool,
+    read: Bool,
+    menu: MacRowMenuState,
+    editor: MacEditorState?
+  ) -> HomeState {
+    let visited = visit?.row(in: macs)
+    let open = visit.flatMap { $0.letIn && !$0.ended ? $0 : nil }
+    let card = open.map { openNow($0, id: visited ?? $0.address, route: visited.flatMap { facts.routes[$0] }) }
+    let listed = zip(macs, rows)
+      .filter { mac, _ in card == nil || mac.id != visited }
+      .map { mac, row in
+        self.mac(mac, row: row, visit: mac.id == visited ? visit : nil, facts: facts, hasPaired: hasPaired)
+      }
+    let none = read && card == nil && listed.isEmpty
+    return HomeState(
+      title: HomeWords.title,
+      add: MacWords.addMacTitle,
+      settings: MobileWords.settings,
+      openNow: card,
+      heading: card != nil && !listed.isEmpty ? HomeWords.all : nil,
+      macs: listed,
+      looking: none && looking ? MacWords.lookingForMacs : nil,
+      empty: none && !looking
+        ? HomeEmptyState(
+          title: HomeWords.noMacs,
+          detail: HomeWords.noMacsDetail(facts.here),
+          add: MacWords.addMacTitle
+        ) : nil,
+      hint: hasPaired ? HomeWords.hint : nil,
+      menu: menu,
+      editor: editor
+    )
+  }
+
+  // The card of the Mac open here: where the visit stands, then how the Mac is reached while its picture is live.
+  private static func openNow(_ visit: VisitShown, id: String, route: MacRoute?) -> OpenNowState {
+    let chrome = visit.chrome
+    let route = chrome.message == nil && !chrome.dimmed ? route : nil
+    return OpenNowState(
+      heading: HomeWords.openNow,
+      id: id,
+      name: chrome.name,
+      symbol: visit.icon.symbol,
+      line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
+      show: MacWords.show,
+      isDimmed: chrome.dimmed,
+      spoken: HomeWords.spoken(chrome.name, chrome.status, then: route.map(HomeWords.reachedInWords)),
+      hint: HomeWords.shows(chrome.name.inSentence)
+    )
+  }
+
+  // A Mac's row: the visit's own state while a visit to it is being opened or has ended, else the Mac's.
+  private static func mac(
+    _ mac: ListedMac,
+    row: PanelMac,
+    visit: VisitShown?,
+    facts: PageFacts,
+    hasPaired: Bool
+  ) -> HomeMacState {
+    let ended = visit?.ended == true
+    let action = HomeRowAction.of(mac, row: row, ended: ended, hasPaired: hasPaired)
+    let away = visit == nil && !mac.otherKey && (mac.online == false || mac.isOutOfReach)
+    let state = visit?.chrome.status ?? row.detail
+    let more = visit == nil ? self.more(mac, row: row, away: away, facts: facts) : nil
+    return HomeMacState(
+      id: mac.id,
+      name: row.name,
+      symbol: row.symbol,
+      line: HomeWords.line(state, then: more?.shown),
+      dot: visit == nil ? row.dot : nil,
+      isDimmed: away,
+      action: action,
+      spoken: HomeWords.spoken(row.name, state, then: more?.spoken),
+      hint: HomeWords.hint(action, name: row.name.inSentence, ended: ended)
+    )
+  }
+
+  // What follows a Mac's state in its line, as shown and as spoken: how a sharing Mac is reached, where a look found
+  // a route, or when a Mac away was last opened here, if it was.
+  private static func more(
+    _ mac: ListedMac,
+    row: PanelMac,
+    away: Bool,
+    facts: PageFacts
+  ) -> (shown: String, spoken: String)? {
+    if row.dot == .live, let route = facts.routes[mac.id] {
+      return (HomeWords.reached(route), HomeWords.reachedInWords(route))
+    }
+    if away, let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id] {
+      let words = LastOpenedWords.short(opened, now: facts.now, calendar: facts.calendar)
+      return (words, words)
+    }
+    return nil
+  }
+}

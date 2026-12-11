@@ -295,22 +295,8 @@
 
     static var mobileHome: MobileMainState {
       MobileMainState(
-        macsHeading: "Your Macs",
-        macs: sidebarMacs,
+        home: home(homeMacs),
         selected: .mac("isswork"),
-        isLooking: false,
-        lookingTitle: "Looking for your Macs…",
-        add: "Add a Mac…",
-        menu: MacRowMenuState(
-          rename: "Rename…",
-          forget: "Forget",
-          macs: [
-            "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
-            "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
-          ]
-        ),
-        editor: nil,
-        settingsTitle: "Settings",
         stage: .mac(mobilePage, naming: nil, away: nil),
         bar: nil,
         picture: nil,
@@ -338,18 +324,17 @@
     /// nothing on the page.
     static var mobileOpening: MobileMainState {
       var state = mobileHome
-      state.macs = []
+      state.home.macs = []
+      state.home.hint = nil
       state.selected = nil
-      state.add = nil
       state.stage = .ground
       return state
     }
 
     static var mobileFirstLaunch: MobileMainState {
-      var state = mobileHome
-      state.macs = []
+      var state = mobileOpening
       state.selected = .add
-      state.isLooking = true
+      state.home.looking = "Looking for your Macs…"
       state.stage = .add(addMacLooking)
       return state
     }
@@ -379,26 +364,35 @@
       return choosing("isswork", saying: "Can't reach", in: state)
     }
 
-    /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does.
+    /// `state` with the Mac `id` chosen and its row saying where it stands, as the page or the bar beside it does:
+    /// a tap on it shows that page, or the visit being opened.
     static func choosing(
       _ id: String,
-      saying detail: String,
-      dot: PanelMac.Dot? = nil,
+      saying line: String,
+      action: HomeRowAction = .page,
       in state: MobileMainState
     ) -> MobileMainState {
       var state = state
       state.selected = .mac(id)
-      if let row = state.macs.firstIndex(where: { $0.id == id }) {
-        state.macs[row].detail = detail
-        state.macs[row].dot = dot
+      if let row = state.home.macs.firstIndex(where: { $0.id == id }) {
+        let mac = state.home.macs[row]
+        state.home.macs[row] = homeMac(mac.id, mac.name, mac.symbol, line: line, action: action)
       }
       return state
     }
 
+    /// `state` with Studio open here and chosen: its card first on the home, saying where the visit stands.
+    static func visiting(_ line: String, isDimmed: Bool = false, in state: MobileMainState) -> MobileMainState {
+      var state = state
+      state.selected = .mac("studio")
+      state.home = home(state.home, open: openNow(line, isDimmed: isDimmed))
+      return state
+    }
+
     /// A Mac's page as iOS shows it, its row chosen.
-    static func mobileMac(_ page: MacPageState, in macs: [PanelMac] = sidebarMacs) -> MobileMainState {
+    static func mobileMac(_ page: MacPageState, in macs: [HomeMacState] = homeMacs) -> MobileMainState {
       var state = mobileHome
-      state.macs = macs
+      state.home.macs = macs
       state.selected = .mac(page.id)
       state.stage = .mac(page, naming: nil, away: nil)
       return state
@@ -408,7 +402,7 @@
     static var mobileLooking: MobileMainState {
       var page = notAskedPage
       page.note = mobilePage.note
-      return choosing("isswork", saying: "Looking…", in: mobileMac(page))
+      return choosing("isswork", saying: "Looking…", action: .open("Open"), in: mobileMac(page))
     }
 
     /// isswork's page while it is out of reach, with a route kept to it.
@@ -419,7 +413,10 @@
     /// The page for adding a Mac, chosen, beside the Macs a look found.
     static func mobileAdd(_ page: AddMacPageState) -> MobileMainState {
       var state = mobileHome
-      state.macs = page.macs
+      state.home.macs = page.macs.map { mac in
+        homeMac(mac.id, mac.name, mac.symbol, line: "Sharing · this network", dot: .live, action: .page)
+      }
+      state.home.hint = nil
       state.selected = .add
       state.stage = .add(page)
       return state
@@ -428,7 +425,7 @@
     /// The page for adding a Mac once a look found only Macs already paired, which stay in the sidebar.
     static var mobileAddOnlyPaired: MobileMainState {
       var state = mobileAdd(addMacOnlyPaired)
-      state.macs = sidebarMacs
+      state.home = mobileHome.home
       return state
     }
 
@@ -440,7 +437,7 @@
       state.bar?.leave = message.secondary?.title
       message.secondary = nil
       state.stage = .connecting(message)
-      return choosing("isswork", saying: "Connecting…", in: state)
+      return choosing("isswork", saying: "Connecting…", action: .busy, in: state)
     }
 
     /// A visit to Studio with no picture: its message under the bar, which says where the visit stands.
@@ -508,7 +505,7 @@
 
     /// Pairing with Studio, which has yet to let this device in: Cancel in the bar.
     static func mobilePairing(_ message: ViewerMessage) -> MobileMainState {
-      choosing("studio", saying: "Connecting…", in: mobileVisit(message, bar: headerChecking))
+      choosing("studio", saying: "Waiting for approval", action: .busy, in: mobileVisit(message, bar: headerChecking))
     }
 
     /// A visit Studio let in, while it has no picture to show: Disconnect in the bar.
@@ -517,7 +514,7 @@
       bar.status = status
       bar.dot = dot
       bar.controls = nil
-      return choosing("studio", saying: "Open here", dot: .open, in: mobileVisit(message, bar: bar))
+      return visiting(status, in: mobileVisit(message, bar: bar))
     }
 
     /// A visit to Studio that ended: a grey dot before why, and no button in the bar.
@@ -633,7 +630,9 @@
       state.picture = picture
       state.picture?.trackpadRoom = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
-      return choosing("studio", saying: "Open here", dot: .open, in: state)
+      let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
+      let line = steady ? "\(picture.chrome.status) · this network" : picture.chrome.status
+      return visiting(line, isDimmed: picture.chrome.dimmed, in: state)
     }
 
     /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
@@ -775,7 +774,7 @@
 
     static var mobileCantStart: MobileMainState {
       var state = mobileFirstLaunch
-      state.isLooking = false
+      state.home.looking = nil
       state.stage = .message(
         ViewerMessage(
           title: "Echo can't start",
@@ -798,8 +797,8 @@
     /// The window with isswork drawn as Desk, a Mac mini, as every place shows it while its editor has that draft.
     static var mobileRenaming: MobileMainState {
       var state = mobileHome
-      state.macs[0].name = "Desk"
-      state.macs[0].symbol = MacIcon.macMini.symbol
+      state.home.macs[0].name = "Desk"
+      state.home.macs[0].symbol = MacIcon.macMini.symbol
       if case .mac(var page, let naming, let away) = state.stage {
         page.name = "Desk"
         page.symbol = MacIcon.macMini.symbol
@@ -811,7 +810,7 @@
     /// isswork's row with the editor of its name and icon open beside it, from the row's menu.
     static var mobileRowEditing: MobileMainState {
       var state = mobileRenaming
-      state.editor = editor(
+      state.home.editor = editor(
         .mac("isswork"),
         place: .onRow,
         name: "Desk",
@@ -846,9 +845,9 @@
       return state
     }
 
-    /// The sidebar's Macs with Work MacBook among them, as `row` says it stands.
-    static func withWork(_ row: PanelMac) -> [PanelMac] {
-      [sidebarMacs[0], sidebarMacs[1], row, sidebarMacs[2]]
+    /// The home's Macs with Work MacBook among them, as `row` says it stands.
+    static func withWork(_ row: HomeMacState) -> [HomeMacState] {
+      [homeWork, homeStudio, row, homeAir]
     }
 
     /// The sample whose keys row has its arrow going (``keyRowLitBeat``).
@@ -865,8 +864,8 @@
         PreviewSample(name: "mac-looking", state: mobileLooking),
         PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
         PreviewSample(name: "mac-away", state: mobileNoRouteAway),
-        PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(macs[2]))),
-        PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(panelVisiting.macs[2]))),
+        PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(homeNotSharing))),
+        PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(homeOtherKey))),
         PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
         PreviewSample(name: "opening", state: mobileOpening),
         PreviewSample(name: "first-launch", state: mobileFirstLaunch),
