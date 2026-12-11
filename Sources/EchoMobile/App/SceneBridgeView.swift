@@ -10,7 +10,8 @@
   /// folds. It says the scene's phase in the system's own notifications, before they return, so what must happen
   /// before the system takes the app's snapshot has. And it says how far up the window's foot Echo's own keyboard
   /// reaches (``KeyboardRoom``), from the keyboard's own notifications, which iPadOS sends every app in sight of a
-  /// keyboard: another app's leaves it at zero.
+  /// keyboard: another app's leaves it at zero. From the same, it says whether Echo's own keyboard tells of a hardware
+  /// keyboard (``KeyboardShown``).
   final class SceneBridgeView: UIView {
     /// The scene's title; nil for the app's name.
     var title: String? {
@@ -24,6 +25,7 @@
     private let fills: (Bool) -> Void
     private let phase: (ScenePhase) -> Void
     private let keyboard: (CGFloat, Double) -> Void
+    private let hardwareKeyboard: (Bool) -> Void
     // What it last said of each, so the same answer is said once.
     private var saidFills: Bool?
     private var saidPhase: ScenePhase?
@@ -40,16 +42,19 @@
     ///   - phase: Receives the scene's phase.
     ///   - keyboard: Receives how far up the window's foot Echo's own keyboard reaches, and how long the keyboard takes
     ///     to get there, in seconds.
+    ///   - hardwareKeyboard: Receives whether a hardware keyboard is attached, as Echo's own keyboard tells.
     init(
       title: String?,
       fills: @escaping (Bool) -> Void,
       phase: @escaping (ScenePhase) -> Void,
-      keyboard: @escaping (CGFloat, Double) -> Void
+      keyboard: @escaping (CGFloat, Double) -> Void,
+      hardwareKeyboard: @escaping (Bool) -> Void
     ) {
       self.title = title
       self.fills = fills
       self.phase = phase
       self.keyboard = keyboard
+      self.hardwareKeyboard = hardwareKeyboard
       super.init(frame: .zero)
       isUserInteractionEnabled = false
     }
@@ -125,7 +130,13 @@
       let info = notification.userInfo
       let frame = (info?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
       let isLocal = info?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true
-      lastKeyboard = notification.name == UIResponder.keyboardWillHideNotification ? nil : (frame, isLocal)
+      let hiding = notification.name == UIResponder.keyboardWillHideNotification
+      lastKeyboard = hiding ? nil : (frame, isLocal)
+      if !hiding, let screen = window?.windowScene?.screen,
+        let attached = KeyboardShown.hardwareKeyboard(keyboard: frame, isLocal: isLocal, screen: screen.bounds)
+      {
+        hardwareKeyboard(attached)
+      }
       tellKeyboard(duration: info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? .zero)
     }
 

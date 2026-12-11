@@ -13,9 +13,17 @@
     /// Receives how far up the window's foot Echo's own keyboard reaches, each time it changes, and how long the
     /// keyboard takes to get there.
     let keyboard: (CGFloat, Double) -> Void
+    /// Receives whether a hardware keyboard is attached, each time Echo's own keyboard tells.
+    let hardwareKeyboard: (Bool) -> Void
 
     func makeUIView(context: Context) -> SceneBridgeView {
-      SceneBridgeView(title: title, fills: fills, phase: phase, keyboard: keyboard)
+      SceneBridgeView(
+        title: title,
+        fills: fills,
+        phase: phase,
+        keyboard: keyboard,
+        hardwareKeyboard: hardwareKeyboard
+      )
     }
 
     func updateUIView(_ view: SceneBridgeView, context: Context) {

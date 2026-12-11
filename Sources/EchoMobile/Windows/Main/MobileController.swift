@@ -156,9 +156,9 @@ final class MobileController {
     keyboards?.cancel()
   }
 
-  /// A hardware keyboard was attached, or the last one went, which the stage's input follows
-  /// (``StageInput/hardwareKeyboard``). Only a change counts: told a keyboard is attached while one already was, the
-  /// row stays as the person last had it.
+  /// A hardware keyboard was attached, or the last one went, as GameController or Echo's own keyboard tells
+  /// (``KeyboardShown``), which the stage's input follows (``StageInput/hardwareKeyboard``). Only a change counts: told
+  /// a keyboard is attached while one already was, the row stays as the person last had it.
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {

@@ -39,6 +39,8 @@ struct MobileRoot: View {
             withAnimation(.easeOut(duration: duration)) {
               keyboardRoom = room
             }
+          } hardwareKeyboard: {
+            controller?.keyboard(attached: $0)
           }
         }
       #endif
