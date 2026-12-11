@@ -109,6 +109,31 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .once)
   }
 
+  @Test("a character refused, or taken as a shortcut, leaves nothing for a fix to delete on the Mac")
+  func shortcutForgetsTail() throws {
+    let delete = try key(KeyCode.delete, true)
+    let (refusing, refused) = controlling()
+    tap(refusing, .control)
+    tap(refusing, .command)
+    refusing.type("q")
+    let before = refused.all.count
+    refusing.typeReplacing(0..<1, with: "w")
+    #expect(
+      !refused.all.dropFirst(before)
+        .contains(delete)
+    )
+    let (input, sent) = controlling()
+    tap(input, .command)
+    tap(input, .command, at: .milliseconds(200))
+    input.type("z")
+    let after = sent.all.count
+    input.typeReplacing(0..<1, with: "Z")
+    #expect(
+      !sent.all.dropFirst(after)
+        .contains(delete)
+    )
+  }
+
   @Test("q typed while ⌥⇧Tab holds ⇧⌘ on the Mac in ⌥⇧'s place isn't sent, as it would log out of the Mac")
   func refusesThroughSwitcherRemap() {
     let (input, sent) = controlling()
