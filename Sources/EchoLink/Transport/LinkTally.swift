@@ -7,35 +7,28 @@ import Synchronization
 /// A count costs about 5 ns (measured on an M-series Mac, release build), against at most a few hundred messages a
 /// second.
 public final class LinkTally: Sendable {
-  private struct State {
-    var count = StreamCount()
-    var route = DataCount.Route.lan
-  }
-
-  private let state = Mutex(State())
+  private let count = Mutex(StreamCount())
 
   /// A link that has carried nothing yet, over the local network until its route is known.
   package init() {}
 
   /// What the link has carried so far each way, as IP packets and bytes: an estimate.
   public var carried: DataCount {
-    let (count, route) = state.withLock { ($0.count, $0.route) }
-    return DataCount(count, over: route)
+    DataCount(count.withLock { $0 })
   }
 
-  /// The way the link's packets go, once its connection has a path.
-  var route: DataCount.Route {
-    get { state.withLock { $0.route } }
-    set { state.withLock { $0.route = newValue } }
+  /// The link's packets go by `route` from now on, as its connection's path says.
+  func takes(_ route: DataCount.Route) {
+    count.withLock { $0.route = route }
   }
 
   /// One message of `bytes` handed to QUIC.
   package func sent(_ bytes: Int) {
-    state.withLock { $0.count.sent(bytes) }
+    count.withLock { $0.sent(bytes) }
   }
 
   /// One message of `bytes` taken from QUIC.
   package func received(_ bytes: Int) {
-    state.withLock { $0.count.received(bytes) }
+    count.withLock { $0.received(bytes) }
   }
 }

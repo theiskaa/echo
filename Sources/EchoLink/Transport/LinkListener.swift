@@ -152,7 +152,7 @@ public struct LinkListener: Sendable {
           return
         }
         if let peer = LinkParameters.peer(of: connection) {
-          tally.route = DataCount.Route(connection.currentPath?.remoteEndpoint)
+          tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
           await session(
             Link(
               local: local,

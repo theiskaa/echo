@@ -16,20 +16,21 @@ public struct DataCount: Equatable, Sendable {
     static let lan = Route(ipv6: false, tailnet: false)
   }
 
-  // Each an estimate until checked against a capture of the same flow:
+  // Sizes Echo can't read from Network. An estimate holds until checked against a capture of the same flow.
   // A packet's IPv4 and UDP headers, 20 and 8 bytes.
   private static let ipv4Headers = 28
   // A packet's IPv6 and UDP headers, 40 and 8 bytes.
   private static let ipv6Headers = 48
-  // QUIC's short header: a byte of flags, an 8-byte connection ID and a 2-byte packet number.
+  // QUIC's short header: a byte of flags, an 8-byte connection ID and a 2-byte packet number. An estimate.
   private static let quicHeader = 11
   // The tag that seals each QUIC packet (RFC 9001).
   private static let tag = 16
-  // A stream frame's type, stream, offset and length.
+  // A stream frame's type, stream, offset and length. An estimate.
   private static let streamFrame = 8
-  // An acknowledgement frame for one run of packets.
+  // An acknowledgement frame for one run of packets. An estimate.
   private static let ackFrame = 7
-  // Tailscale's tunnel around each packet: WireGuard's header and tag, 32 bytes, and an outer IPv4 and UDP header.
+  // Tailscale's tunnel around each packet: WireGuard's header and tag, 32 bytes, and an outer IPv4 and UDP header. An
+  // estimate.
   private static let tunnel = 60
   // The largest packet on Ethernet and Wi-Fi.
   private static let mtu = 1_500
@@ -62,21 +63,27 @@ public struct DataCount: Equatable, Sendable {
     self.receivedPackets = receivedPackets
   }
 
-  /// Estimates what the streams' bytes came to as packets on `route`. Each message ends in a packet of its own, after
-  /// as many full ones as its bytes fill. Each side acknowledges about every second packet it receives, as QUIC does
-  /// by default (RFC 9000), in a small packet of its own.
-  init(_ count: StreamCount, over route: Route) {
-    let inner = route.ipv6 ? Self.ipv6Headers : Self.ipv4Headers
-    let outer = route.tailnet ? Self.tunnel : 0
-    let payload = (route.tailnet ? Self.tunnelMTU : Self.mtu) - inner - Self.quicHeader - Self.tag - Self.streamFrame
-    let perPacket = inner + Self.quicHeader + Self.tag + Self.streamFrame + outer
-    let perAck = inner + Self.quicHeader + Self.ackFrame + Self.tag + outer
-    let sent = count.sentMessages + count.sentBytes / payload
-    let received = count.receivedMessages + count.receivedBytes / payload
+  /// Estimates what the streams' bytes and packets came to on their route, headers in. Each side acknowledges about
+  /// every second packet it receives, as QUIC does by default (RFC 9000), in a small packet of its own.
+  init(_ count: StreamCount) {
+    let outer = count.route.tailnet ? Self.tunnel : 0
+    let perPacket = Self.headers(over: count.route) + Self.streamFrame + outer
+    let perAck = Self.headers(over: count.route) + Self.ackFrame + outer
+    let (sent, received) = (count.sentPackets, count.receivedPackets)
     sentPackets = sent + received / 2
     sentBytes = count.sentBytes + sent * perPacket + received / 2 * perAck
     receivedPackets = received + sent / 2
     receivedBytes = count.receivedBytes + received * perPacket + sent / 2 * perAck
+  }
+
+  /// The bytes of a message one packet holds on `route`.
+  static func payload(over route: Route) -> Int {
+    (route.tailnet ? tunnelMTU : mtu) - headers(over: route) - streamFrame
+  }
+
+  // A packet's IP, UDP and QUIC headers and its tag.
+  private static func headers(over route: Route) -> Int {
+    (route.ipv6 ? ipv6Headers : ipv4Headers) + quicHeader + tag
   }
 
   /// Both ways together, in bytes.

@@ -1,20 +1,22 @@
 /// What a connection's streams carried each way: the bytes Echo handed QUIC and took from it, frame headers and lane
-/// bytes in, and in how many messages, each a lane's message, a stream's lane byte or its end.
+/// bytes in, and the packets they took, each message a packet of its own after as many full ones as its bytes fill.
 struct StreamCount: Equatable, Sendable {
+  /// The way the connection's packets go, which decides how much each holds.
+  var route = DataCount.Route.lan
   var sentBytes = 0
-  var sentMessages = 0
+  var sentPackets = 0
   var receivedBytes = 0
-  var receivedMessages = 0
+  var receivedPackets = 0
 
   /// One message of `bytes` handed to QUIC.
   mutating func sent(_ bytes: Int) {
     sentBytes += bytes
-    sentMessages += 1
+    sentPackets += 1 + bytes / DataCount.payload(over: route)
   }
 
   /// One message of `bytes` taken from QUIC.
   mutating func received(_ bytes: Int) {
     receivedBytes += bytes
-    receivedMessages += 1
+    receivedPackets += 1 + bytes / DataCount.payload(over: route)
   }
 }
