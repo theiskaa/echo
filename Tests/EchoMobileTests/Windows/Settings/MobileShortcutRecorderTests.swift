@@ -80,7 +80,7 @@ struct MobileShortcutRecorderTests {
     #expect(preferences.controlShortcut == .standard)
   }
 
-  @Test("while it doesn't record it takes no press, and the way back gives ⌃⌘` again")
+  @Test("while it doesn't record it takes no press, and the way back gives ⌘/ again")
   func idleAndReset() throws {
     let (recorder, preferences) = made()
     #expect(!recorder.began(.test(c, control | option, "c")))
@@ -93,5 +93,4 @@ struct MobileShortcutRecorderTests {
     let preferences = MobilePreferences(suite.defaults, kind: .iPad)
     return (MobileShortcutRecorder(preferences: preferences), preferences)
   }
-
 }
