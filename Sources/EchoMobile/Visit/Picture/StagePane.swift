@@ -51,6 +51,9 @@ final class StagePane {
   /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
   /// once its visits' runner attaches.
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
+  /// Reads whether a finger's hold gives a light tap as its button goes down: where the device plays haptics and the
+  /// person keeps them on, as the keys row's keys do.
+  @ObservationIgnored var haptics: () -> Bool = { true }
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// Where the person's keys, clicks and scrolls on the stage go.

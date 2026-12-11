@@ -81,7 +81,7 @@
         }
         fingers.held = button
         fingers.track.began(at: here, time: now)
-        if one {
+        if one, pane?.haptics() == true {
           pressFeel.impactOccurred(at: here)
         }
         pane?.place(place.point, in: size)

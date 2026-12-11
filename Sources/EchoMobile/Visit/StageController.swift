@@ -118,6 +118,7 @@ final class StageController {
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
     pane.preferred = { preferences.pointingDefault }
+    pane.haptics = { [playsHaptics = seams.playsHaptics()] in playsHaptics && preferences.haptics }
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
       scale: { [weak visit] in visit?.show(scale: $0) },
