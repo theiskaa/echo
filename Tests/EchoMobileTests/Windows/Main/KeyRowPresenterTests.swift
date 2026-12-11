@@ -97,6 +97,12 @@ struct KeyRowPresenterTests {
     #expect(state.caps([.up]).isEmpty)
   }
 
+  @Test("with a hardware keyboard attached the Keyboard key leaves the right card, as no on-screen keyboard would come")
+  func hardwareKeyboard() {
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, hardwareKeyboard: true)
+    #expect(state.right == [.more, .arrows])
+  }
+
   @Test("a shortcut of the person's shows its keys on its face and reads its name with its keys' names")
   func shortcutCap() throws {
     let shortcut = RowShortcut(id: "a", name: "Undo Word", modifiers: .option, key: .delete)

@@ -18,6 +18,8 @@ nonisolated enum KeyRowPresenter {
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached, when iPadOS shows no on-screen keyboard, so the
+  ///     Keyboard key, which would do nothing, isn't in the row.
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
@@ -28,10 +30,11 @@ nonisolated enum KeyRowPresenter {
     mode: TouchMode = .touch,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
-    typing: Bool = false
+    typing: Bool = false,
+    hardwareKeyboard: Bool = false
   ) -> KeyRowState {
     let row = choice.row
-    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + [.keyboard]
+    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let tray = row.more + [.customize]
     let arrows: [KeyRowKey] = row.arrows ? [.left, .up, .down, .right] : []
     return KeyRowState(

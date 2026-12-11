@@ -656,7 +656,8 @@ final class MobileController {
       mode: pane.input.touchMode,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
-      typing: pane.input.typing
+      typing: pane.input.typing,
+      hardwareKeyboard: hardwareKeyboard
     )
   }
 
