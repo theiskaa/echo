@@ -106,13 +106,15 @@ public struct ViewerOverlay: View {
       }
       .padding(.bottom, footInset)
       if !state.statsLines.isEmpty {
-        // At the picture's top right, and inside it on every side, however narrow it is.
-        VStack {
-          StatsView(state: StatsState(lines: state.statsLines))
-            .padding(.horizontal, ViewerLayout.statsTrailing)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        // At the picture's top right, inside it on every side however small it is: where it is short, as on an upright
+        // phone, as near its top as its side.
+        ViewThatFits(in: .vertical) {
+          stats
             .padding(.top, ViewerLayout.statsTop)
-          Spacer()
+            .frame(maxHeight: .infinity, alignment: .top)
+          stats
+            .padding(.vertical, ViewerLayout.statsTrailing)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .transition(.opacity)
       }
@@ -126,6 +128,13 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
+  }
+
+  // The stats card against the picture's right side, inset from both sides.
+  private var stats: some View {
+    StatsView(state: StatsState(lines: state.statsLines))
+      .padding(.horizontal, ViewerLayout.statsTrailing)
+      .frame(maxWidth: .infinity, alignment: .trailing)
   }
 
   // Reconnecting's chip, and the line under it once there is one.

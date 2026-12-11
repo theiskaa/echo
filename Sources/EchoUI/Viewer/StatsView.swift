@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The stats overlay: one line per measure, labels on the left, values on the right. No wider than its room, as on a
-/// phone's narrow picture, where a value that doesn't fit beside its label goes under it.
+/// phone's narrow picture, where a value that doesn't fit beside its label goes under it, and no taller, its lines
+/// closer together where its room is short.
 public struct StatsView: View {
   private let state: StatsState
 
@@ -22,7 +23,7 @@ public struct StatsView: View {
             Spacer()
             value(line)
           }
-          .frame(height: ViewerLayout.statsRow)
+          .frame(idealHeight: ViewerLayout.statsRow, maxHeight: ViewerLayout.statsRow)
           VStack(alignment: .leading, spacing: 0) {
             label(line)
             value(line)

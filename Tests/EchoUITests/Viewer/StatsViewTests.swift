@@ -16,4 +16,12 @@ struct StatsViewTests {
     #expect(narrow.width <= 140)
     #expect(narrow.height > roomy.height)
   }
+
+  @Test("in a short picture the stats card's lines close up, so it is no taller than its room")
+  func fitsAShortRoom() {
+    let card = NSHostingController(rootView: StatsView(state: stats))
+    let roomy = card.sizeThatFits(in: CGSize(width: 600, height: 600))
+    let short = card.sizeThatFits(in: CGSize(width: 600, height: roomy.height - ViewerLayout.statsTop))
+    #expect(short.height <= roomy.height - ViewerLayout.statsTop)
+  }
 }
