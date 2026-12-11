@@ -218,6 +218,24 @@ final class StagePane {
     take(zoom, middle: middle)
   }
 
+  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture.
+  ///
+  /// - Parameter zoomingIn: Whether in, else out.
+  func step(in zoomingIn: Bool) {
+    guard let fit else {
+      return
+    }
+    let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
+    if zoom != self.zoom, !zoomAsked(zoom) {
+      take(zoom, middle: middle ?? Self.centre)
+    }
+  }
+
+  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
+  var between: Bool {
+    zoom != .fit && zoom != .zoomed(1)
+  }
+
   /// A zoom under way stopped before it settled: nothing waits for it.
   func zoomStopped() {
     zooming = false

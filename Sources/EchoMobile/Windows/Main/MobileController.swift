@@ -225,7 +225,13 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
-    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown, keys: keysChoice, keyboard: keyboardItem)
+    MobileMenuPresenter.state(
+      viewer: visit?.menu,
+      visit: visit?.shown,
+      keys: keysChoice,
+      keyboard: keyboardItem,
+      between: stage?.pane.between ?? false
+    )
   }
 
   /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
@@ -328,6 +334,8 @@ final class MobileController {
       stage?.quitApp()
     case .toggleKeys:
       preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps)
+    case .zoom(let zoomingIn):
+      stage?.pane.step(in: zoomingIn)
     case .toggleKeyboard:
       stage?.pane.input.toggleKeyboard()
     case .showGestures:

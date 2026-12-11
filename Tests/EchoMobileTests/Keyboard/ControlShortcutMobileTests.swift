@@ -28,6 +28,13 @@ struct ControlShortcutMobileTests {
     #expect(grave.refusal == nil)
   }
 
+  @Test("⌘+, ⌘= and ⌘− zoom the picture, so they are Echo's own and refused as the control shortcut")
+  func zoomKeysRefused() {
+    for chord in [MobileMenuKeys.zoomIn, MobileMenuKeys.zoomInEqual, MobileMenuKeys.zoomOut] {
+      #expect(MobileMenuKeys.chords.contains(chord))
+    }
+  }
+
   @Test("⌥Tab, ⇧⌥Tab and ⌥Space are Echo's own keys on iOS, whatever the remap switch says")
   func remappedKeysRefused() {
     let own: [(code: UInt16, character: String, modifiers: Modifiers)] = [

@@ -188,6 +188,21 @@ struct StagePaneZoomTests {
     #expect(rests.all.count == 1)
   }
 
+  @Test("zoom in steps from Fit, and neither Fit nor 100% is chosen between them")
+  func steps() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    #expect(!pane.between)
+    pane.step(in: true)
+    #expect(pane.zoom == .zoomed(0.5))
+    #expect(pane.between)
+    pane.step(in: true)
+    pane.step(in: true)
+    #expect(pane.zoom == .zoomed(1))
+    #expect(!pane.between)
+  }
+
   // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.
   private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())

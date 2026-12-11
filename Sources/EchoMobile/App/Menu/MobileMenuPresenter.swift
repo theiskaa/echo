@@ -10,6 +10,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - visit: The visit as it shows, if one does.
   ///   - keys: The control shortcut, its recording, the remaps, and when the keys row shows.
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies (``WindowItems``).
+  ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys and the keyboard's item only while a visit is under
   ///   way, not once it ended; Echo's own items without their keys while the keys go to the Mac, and off while a
   ///   shortcut is recorded.
@@ -17,7 +18,8 @@ nonisolated enum MobileMenuPresenter {
     viewer: ViewerMenuState?,
     visit: VisitShown?,
     keys: MobileKeysChoice = MobileKeysChoice(),
-    keyboard: String? = nil
+    keyboard: String? = nil,
+    between: Bool = false
   ) -> MobileMenuState {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
@@ -32,6 +34,7 @@ nonisolated enum MobileMenuPresenter {
       scaleOn: pictureOn,
       showsKeys: !quiet
     )
+    state.between = between
     state.keysTitle = keysTitle(keys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state

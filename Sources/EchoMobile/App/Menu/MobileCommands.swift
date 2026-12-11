@@ -59,6 +59,8 @@ struct MobileCommands: Commands {
       Divider()
       scaleItem(MenuBarWords.fit, .fit, key: MenuKeys.fit)
       scaleItem(MenuBarWords.actualSize, .actual, key: MenuKeys.actualSize)
+      zoomItem(MobileWords.zoomIn, in: true, key: MobileMenuKeys.zoomInEqual)
+      zoomItem(MobileWords.zoomOut, in: false, key: MobileMenuKeys.zoomOut)
       Divider()
     }
     if let mac = menu?.state.mac {
@@ -101,10 +103,20 @@ struct MobileCommands: Commands {
   private func scaleItem(_ title: String, _ scale: ViewerScale, key: MenuChord) -> some View {
     Toggle(
       title,
-      isOn: Binding(get: { viewer?.scale == scale }, set: { _ in menu?.send(.main(.viewer(.scale(scale)))) })
+      isOn: Binding(
+        get: { viewer?.scale == scale && menu?.state.between != true },
+        set: { _ in menu?.send(.main(.viewer(.scale(scale)))) }
+      )
     )
     .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(key) : nil)
     .disabled(menu?.state.scaleOn != true)
+  }
+
+  // Zoom In or Zoom Out, with its key while Echo's keys show, as Fit and Actual Size.
+  private func zoomItem(_ title: String, in zoomingIn: Bool, key: MenuChord) -> some View {
+    Button(title) { menu?.send(.zoom(in: zoomingIn)) }
+      .keyboardShortcut(menu?.state.showsKeys == true ? KeyboardShortcut(key) : nil)
+      .disabled(menu?.state.scaleOn != true)
   }
 
   // An item that sends the Mac a key iPadOS keeps, with its own key while that is remapped; on only while controlling.

@@ -64,6 +64,8 @@ public enum MobileEvent: Equatable, Sendable {
   case quitApp
   /// Shows the keys row while controlling, or hides it, from the menu bar.
   case toggleKeys
+  /// Zooms the picture a step in, or out, from the menu bar or its keys while watching.
+  case zoom(in: Bool)
   /// Brings Echo's keyboard up or puts it away, as the keys row's Keyboard key does, from a menu.
   case toggleKeyboard
   /// Opens Help › Gestures, from the menu bar.
