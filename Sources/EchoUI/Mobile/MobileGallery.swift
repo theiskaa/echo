@@ -53,9 +53,9 @@
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
       name: String,
-      width: CGFloat?,
-      compact: Bool,
-      screen: Color?,
+      width: CGFloat? = nil,
+      compact: Bool = false,
+      screen: Color? = nil,
       shape: CGSize? = nil,
       stage: Stage?,
       room: @escaping (PictureRoom) -> Void = { _ in }
@@ -161,33 +161,13 @@
     }
   }
 
-  extension MobileGallery where Stage == EmptyView {
-    /// Creates the gallery over the stand-in alone.
-    ///
-    /// - Parameters:
-    ///   - name: The name of the sample to show.
-    ///   - width: How wide to draw it, in points; nil for the window's width.
-    ///   - compact: Whether to draw it one column wide.
-    ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
-    ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
-    public init(
-      name: String,
-      width: CGFloat? = nil,
-      compact: Bool = false,
-      screen: Color? = nil,
-      shape: CGSize? = nil
-    ) {
-      self.init(name: name, width: width, compact: compact, screen: screen, shape: shape, stage: nil)
-    }
-  }
-
   #Preview("Watching") {
-    MobileGallery(name: "watching")
+    MobileGallery<EmptyView>(name: "watching", stage: nil)
       .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
   }
 
   #Preview("A name no sample has, dark") {
-    MobileGallery(name: "nothing")
+    MobileGallery<EmptyView>(name: "nothing", stage: nil)
       .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
       .preferredColorScheme(.dark)
   }
