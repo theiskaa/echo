@@ -125,13 +125,12 @@ final class StageController {
       watchingInput: { [weak visit, weak pane] in
         visit?.watchingInput()
         pane?.replayHint()
+      },
+      cutOff: { [weak visit, weak pane] cut, modifiers in
+        let mac = visit?.shown?.chrome.name ?? ""
+        pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       }
     )
-    // A character typed that would have locked the Mac or logged out of it says why it wasn't sent.
-    pane.events.cutOff = { [weak visit, weak pane] cut, modifiers in
-      let mac = visit?.shown?.chrome.name ?? ""
-      pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
-    }
     follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] _ in

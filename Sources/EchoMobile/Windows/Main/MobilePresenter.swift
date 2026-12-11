@@ -76,7 +76,7 @@ enum MobilePresenter {
     settings: MobileSettingsState?,
     lines: StageLines,
     keys: KeyRowState?,
-    strip: TypingStripState? = nil,
+    strip: TypingStripState?,
     keysItem: String?,
     lift: CGFloat,
     footCover: CGFloat,

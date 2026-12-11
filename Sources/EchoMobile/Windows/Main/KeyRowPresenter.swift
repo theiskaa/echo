@@ -57,7 +57,7 @@ nonisolated enum KeyRowPresenter {
   ///   - shortcuts: The person's own shortcuts, one of which it may be.
   /// - Returns: Its face and name.
   static func cap(_ key: KeyRowKey, shortcuts: [RowShortcut]) -> KeyRowCap {
-    cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: shortcuts)
+    cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: shortcuts, typing: false)
   }
 
   /// A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
@@ -94,7 +94,7 @@ nonisolated enum KeyRowPresenter {
     _ shown: KeyRowPresses.Shown,
     mode: TouchMode,
     shortcuts: [RowShortcut],
-    typing: Bool = false
+    typing: Bool
   ) -> KeyRowCap {
     if case .shortcut(let id) = key {
       let shortcut = shortcuts.first { $0.id == id }
@@ -126,7 +126,7 @@ nonisolated enum KeyRowPresenter {
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
-        .map { Self.cap($0, shown, mode: mode, shortcuts: shortcuts) }
+        .map { Self.cap($0, shown, mode: mode, shortcuts: shortcuts, typing: false) }
     }
     return cap
   }

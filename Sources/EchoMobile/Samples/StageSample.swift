@@ -41,7 +41,8 @@
           Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
         },
         toggle: {},
-        watchingInput: {}
+        watchingInput: {},
+        cutOff: { _, _ in }
       )
       pane.begin(
         VisitInput(clipboard: clipboard.reader()) { message in

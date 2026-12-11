@@ -76,6 +76,7 @@ struct MobilePresenterTests {
       settings: nil,
       lines: lines,
       keys: keys,
+      strip: nil,
       keysItem: keysItem,
       lift: lift,
       footCover: 0,

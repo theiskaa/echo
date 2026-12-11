@@ -226,8 +226,7 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func typed(_ code: UInt16, held: Modifiers) -> [Key] {
-    let before = interrupt(held: held)
-    return before + tap(code, modifiers.union(held)) + use(held: held)
+    interrupt(held: held) + tap(code, modifiers.union(held)) + use(held: held)
   }
 
   /// Another input began, as a key from a hardware keyboard, a click or a scroll: Switch Apps' ⌘ goes up first, which
