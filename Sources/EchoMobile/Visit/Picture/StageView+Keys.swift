@@ -39,14 +39,16 @@
       }
     }
 
-    // Takes the keys, or stops taking them: only while the window is key, so another window's field keeps them. While
+    // Takes the keys, or stops taking them: only while the window is key, so another window's field keeps them, or
+    // while its scene has no key window, as when a scene of the system's, the keyboard's, holds the key. While
     // the person types with the on-screen keyboard its text input (``StageTyping``) takes them in the stage's place,
     // and the keyboard comes; once they stop, the stage takes them back.
     private func takeKeys() {
       let taking = pane?.input.takesKeys == true
       let typing = taking && pane?.input.typing == true
       let taker: UIResponder = typing ? typer : self
-      if taking, !taker.isFirstResponder, window?.isKeyWindow == true {
+      let canTake = window?.isKeyWindow == true || window?.windowScene?.keyWindow == nil
+      if taking, !taker.isFirstResponder, window != nil, canTake {
         taker.becomeFirstResponder()
       } else if !taking {
         for view in [self, typer] where view.isFirstResponder {

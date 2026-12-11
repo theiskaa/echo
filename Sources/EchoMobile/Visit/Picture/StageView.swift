@@ -573,24 +573,40 @@
 
     @objc private func keyChanged() {
       let scene = window?.windowScene
+      let role = (scene?.session.role ?? .windowApplication).rawValue
+      // Only the app's own scenes count: a scene of the system's in the app, as the keyboard's, has a role of its own.
       let others = UIApplication.shared.connectedScenes
-      let otherSceneHasKey = others.contains { other in
-        guard let other = other as? UIWindowScene, other !== scene else {
-          return false
+        .compactMap { $0 as? UIWindowScene }
+        .filter { $0 !== scene }
+        .map { other -> StageFocus.Scene in
+          (other.session.role.rawValue, other.activationState == .foregroundActive, other.keyWindow != nil)
         }
-        return other.activationState == .foregroundActive && other.keyWindow != nil
-      }
       let windowIsKey = window?.isKeyWindow == true
       #if DEBUG
-        let key = scene?.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
+        let scenes = UIApplication.shared.connectedScenes
+          .map { Self.described($0, stage: scene) }
+          .joined(separator: "; ")
         Log.input.notice(
-          "Keys: window key \(windowIsKey) scene's key \(key, privacy: .public) other scene \(otherSceneHasKey)"
+          "Keys: window key \(windowIsKey) first \(self.isFirstResponder) scenes \(scenes, privacy: .public)"
         )
       #endif
-      pane?.input.keyChanged(
-        window != nil && StageFocus.has(windowIsKey: windowIsKey, otherSceneHasKey: otherSceneHasKey)
-      )
+      pane?.input.keyChanged(window != nil && StageFocus.has(windowIsKey: windowIsKey, role: role, others: others))
       askForKeys()
     }
+
+    #if DEBUG
+      // A scene as the input log tells it: its class, its session's role, how active it is, and its key window's class.
+      private static func described(_ scene: UIScene, stage: UIWindowScene?) -> String {
+        let states: [UIScene.ActivationState: String] = [
+          .unattached: "unattached", .foregroundActive: "active", .foregroundInactive: "inactive",
+          .background: "background",
+        ]
+        let windowScene = scene as? UIWindowScene
+        let key = windowScene?.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
+        let own = scene === stage ? " (stage's)" : ""
+        let state = states[scene.activationState] ?? "unknown"
+        return "\(type(of: scene))\(own) role \(scene.session.role.rawValue) \(state) key \(key)"
+      }
+    #endif
   }
 #endif
