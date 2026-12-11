@@ -1,17 +1,15 @@
 import CoreGraphics
 import CoreVideo
-import Foundation
+import Synchronization
 import VideoToolbox
 
 /// The picture last drawn on the stage's layer and its generation, kept as each is sent to the screen, on the render
 /// queue: a new generation stands a still of it where it showed while its own first picture is on the way, so the
 /// layer never shows the picture before at the new generation's place. And the pictures of the generation awaited,
 /// told on the main actor once as many as wanted are drawn. It holds one picture at a time, never writes one anywhere,
-/// and lets it go as the visit ends.
-nonisolated final class DrawnPicture: @unchecked Sendable {
-  // Unchecked: the picture is only kept and read under the lock, and a decoded picture is never written after the
-  // decoder hands it over.
-
+/// and lets it go as the visit ends. A still is made of the picture outside the lock the render queue takes, as a
+/// decoded picture is never written after the decoder hands it over.
+nonisolated final class DrawnPicture: Sendable {
   private nonisolated struct Kept {
     var picture: CVPixelBuffer?
     var image: CGImage?
@@ -23,8 +21,7 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
     var first: (@MainActor @Sendable () -> Void)?
   }
 
-  private let lock = NSLock()
-  private var kept = Kept()
+  private let kept = Mutex(Kept())
 
   /// A picture of `generation` was sent to the screen: it is the one kept now, and the first of a generation awaited is
   /// told.
@@ -33,7 +30,7 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
   ///   - picture: The picture.
   ///   - generation: Its generation.
   func drew(_ picture: CVPixelBuffer, of generation: UInt32) {
-    keep(generation) {
+    keep(generation) { kept in
       kept.picture = picture
       kept.image = nil
     }
@@ -46,7 +43,7 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
     ///   - image: The picture.
     ///   - generation: Its generation.
     func drew(_ image: CGImage, of generation: UInt32) {
-      keep(generation) {
+      keep(generation) { kept in
         kept.image = image
         kept.picture = nil
       }
@@ -54,16 +51,16 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
   #endif
 
   // Keeps a picture of `generation` as `change` says, and tells the first of a generation awaited.
-  private func keep(_ generation: UInt32, _ change: () -> Void) {
-    let first: (@MainActor @Sendable () -> Void)? = lock.withLock {
-      change()
+  private func keep(_ generation: UInt32, _ change: (inout Kept) -> Void) {
+    let first: (@MainActor @Sendable () -> Void)? = kept.withLock { kept in
+      change(&kept)
       kept.generation = generation
       guard kept.awaited == generation else {
         return nil
       }
       kept.counted += 1
       if kept.counted >= kept.wanted {
-        return told()
+        return Self.told(&kept)
       }
       defer {
         kept.first = nil
@@ -92,7 +89,7 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
     first: @escaping @MainActor @Sendable () -> Void,
     drawn: @escaping @MainActor @Sendable () -> Void
   ) {
-    lock.withLock {
+    kept.withLock { kept in
       kept.awaited = generation
       kept.wanted = pictures
       kept.counted = 0
@@ -106,17 +103,17 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
   /// - Parameter generation: The generation.
   /// - Returns: What to tell now, if it is due.
   func enough(_ generation: UInt32) -> (@MainActor @Sendable () -> Void)? {
-    lock.withLock {
+    kept.withLock { kept in
       guard kept.awaited == generation else {
         return nil
       }
       kept.wanted = 1
-      return kept.counted >= 1 ? told() : nil
+      return kept.counted >= 1 ? Self.told(&kept) : nil
     }
   }
 
   // Ends the wait, under the lock: what it tells.
-  private func told() -> (@MainActor @Sendable () -> Void)? {
+  private static func told(_ kept: inout Kept) -> (@MainActor @Sendable () -> Void)? {
     kept.awaited = nil
     kept.first = nil
     defer {
@@ -130,30 +127,27 @@ nonisolated final class DrawnPicture: @unchecked Sendable {
   /// - Returns: The still, and the generation it is of.
   @concurrent
   func still() async -> (image: CGImage, generation: UInt32)? {
-    lock.withLock {
-      guard let generation = kept.generation else {
-        return nil
-      }
-      if let image = kept.image {
-        return (image, generation)
-      }
-      guard let picture = kept.picture else {
-        return nil
-      }
-      var image: CGImage?
-      // Unsafe: the image is written through a pointer to a local that outlives the call.
-      let status = unsafe VTCreateCGImageFromCVPixelBuffer(picture, options: nil, imageOut: &image)
-      guard status == noErr, let image else {
-        return nil
-      }
+    let (picture, image, kept) = kept.withLock { ($0.picture, $0.image, $0.generation) }
+    guard let generation = kept else {
+      return nil
+    }
+    if let image {
       return (image, generation)
     }
+    guard let picture else {
+      return nil
+    }
+    var made: CGImage?
+    // Unsafe: the image is written through a pointer to a local that outlives the call.
+    let status = unsafe VTCreateCGImageFromCVPixelBuffer(picture, options: nil, imageOut: &made)
+    guard status == noErr, let made else {
+      return nil
+    }
+    return (made, generation)
   }
 
   /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows.
   func forget() {
-    lock.withLock {
-      kept = Kept()
-    }
+    kept.withLock { $0 = Kept() }
   }
 }
