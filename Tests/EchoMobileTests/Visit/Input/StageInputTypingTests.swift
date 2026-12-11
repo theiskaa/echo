@@ -72,6 +72,20 @@ struct StageInputTypingTests {
     )
   }
 
+  @Test("a locked modifier stays down through what is typed, and the Mac lets everything go as control ends")
+  func lockedStaysThenLetGo() throws {
+    let (input, sent) = controlling()
+    tap(input, .shift)
+    tap(input, .shift, at: .milliseconds(200))
+    #expect(input.row.latches[.shift] == .locked)
+    input.type("a")
+    #expect(try sent.all.last == text("a"))
+    #expect(input.row.latches[.shift] == .locked)
+    input.draw(.studio(.watching))
+    #expect(sent.all.last == .letGo(LetGo()))
+    #expect(input.row.latches[.shift] == .off)
+  }
+
   @Test("a character typed after Switch Apps goes after ⌘'s up, so q types q rather than quitting the app picked")
   func textAfterSwitchApps() throws {
     let (input, sent) = controlling()
