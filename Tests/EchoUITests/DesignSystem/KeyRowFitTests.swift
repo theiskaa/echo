@@ -84,18 +84,35 @@ struct KeyRowFitTests {
     #expect(layout(443).mode == .threeCards)
   }
 
-  @Test("More's tray fills its lines in order, every line full but the last, at every width")
+  @Test("More's tray takes as few lines as fit, all as long as the first but the last, in order")
   func trayLines() {
     let keys = functions + others + [.customize]
     for cells in 1...30 {
       let lines = KeyRowFit.tray(keys, cells: cells)
-      let full = lines.dropLast()
-        .allSatisfy { $0.count == cells }
-      let last = lines.last?.count ?? .zero
+      let across = lines.first?.count ?? .zero
+      let even = lines.dropLast()
+        .allSatisfy { $0.count == across }
       #expect(Array(lines.joined()) == keys)
-      #expect(full)
-      #expect(last >= 1 && last <= cells)
+      #expect(lines.count == (keys.count + cells - 1) / cells)
+      #expect(across <= cells)
+      #expect(even)
     }
+  }
+
+  @Test("More's tray balances its lines: twenty-five keys go five by five, nine, nine and seven, or thirteen, twelve")
+  func trayBalance() {
+    let keys = functions + others + [.customize]
+    let counts = [6, 10, 18].map { cells in
+      KeyRowFit.tray(keys, cells: cells)
+        .map(\.count)
+    }
+    #expect(counts == [[5, 5, 5, 5, 5], [9, 9, 7], [13, 12]])
+  }
+
+  @Test("a cell of More's tray is the tray's width inside its padding, shared by its columns")
+  func trayCell() {
+    let lines = KeyRowFit.tray(functions + others + [.customize], cells: 6)
+    #expect(KeyRowFit.trayCell(width: 300 + KeyRowLayout.padding * 2, lines: lines) == 60)
   }
 
   @Test("a tray of one key is one line")
