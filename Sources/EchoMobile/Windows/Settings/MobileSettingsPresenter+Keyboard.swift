@@ -42,7 +42,7 @@ extension MobileSettingsPresenter {
         chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
-      keysFootnote: MobileSettingsWords.keysFootnote(keyboardFromView: keys.showKeys == .never && !menuBar),
+      keysFootnote: keysFootnote(never: keys.showKeys == .never, menuBar: menuBar),
       keyRepeat: MobileSettingsWords.keyRepeat,
       repeatDelay: StepperRowState(
         title: MobileSettingsWords.repeatDelay,
@@ -69,6 +69,15 @@ extension MobileSettingsPresenter {
       ),
       hardwareFootnote: MobileSettingsWords.hardwareFootnote(here)
     )
+  }
+
+  // Under Show Keys' choices: what Automatically shows and how a modifier is held, and with Never, where no menu bar
+  // holds Show Keyboard and no key on the row brings the keyboard up, where it comes from instead.
+  private static func keysFootnote(never: Bool, menuBar: Bool) -> String {
+    guard never, !menuBar else {
+      return MobileSettingsWords.keysFootnote
+    }
+    return [MobileSettingsWords.keysFootnote, MobileSettingsWords.keyboardFromView].joined(separator: " ")
   }
 
   // Show Keys' choices, in their order.
