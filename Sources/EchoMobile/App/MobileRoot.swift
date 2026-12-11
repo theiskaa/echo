@@ -142,7 +142,7 @@ struct MobileRoot: View {
         }
       #endif
       return MobileController(
-        device: Result { () throws(LinkError) in try ThisIPad.keychain(name: preferences.shownName) },
+        device: Result { () throws(LinkError) in try ThisDevice.keychain(name: preferences.shownName) },
         kind: kind,
         search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
         preferences: preferences,

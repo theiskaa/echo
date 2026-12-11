@@ -40,7 +40,7 @@ struct MobileControllerTests {
       preferences.choice = choice
     }
     return MobileController(
-      device: .success(ThisIPad(identity: identity, store: store)),
+      device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPad,
       search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
       preferences: preferences,

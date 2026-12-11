@@ -44,11 +44,11 @@ final class MobileController {
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
   private var typed = ""
 
-  /// The stage's visits, while this iPad's key could be read.
+  /// The stage's visits, while this device's key could be read.
   let stage: StageController?
   /// Settings' recorder for the control shortcut.
   let recorder: MobileShortcutRecorder
-  @ObservationIgnored private let device: Result<ThisIPad, LinkError>
+  @ObservationIgnored private let device: Result<ThisDevice, LinkError>
   @ObservationIgnored private let kind: DeviceKind
   @ObservationIgnored private let search: MacSearch
   @ObservationIgnored private let preferences: MobilePreferences
@@ -71,7 +71,7 @@ final class MobileController {
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///
   /// - Parameters:
-  ///   - device: This iPad's key and paired Macs, or why they couldn't be read.
+  ///   - device: This device's key and paired Macs, or why they couldn't be read.
   ///   - kind: The kind of device it is.
   ///   - search: The look for the Macs.
   ///   - preferences: The person's choices.
@@ -79,7 +79,7 @@ final class MobileController {
   ///     and how each visit's link is reached; whether the device plays haptics; how Echo's page in the system's
   ///     Settings opens; and the app's version.
   init(
-    device: Result<ThisIPad, LinkError>,
+    device: Result<ThisDevice, LinkError>,
     kind: DeviceKind,
     search: MacSearch,
     preferences: MobilePreferences,
@@ -94,18 +94,18 @@ final class MobileController {
     version = seams.version
     hardwareKeyboard = seams.hardwareKeyboard()
     recorder = MobileShortcutRecorder(preferences: preferences)
-    guard case .success(let thisIPad) = device else {
+    guard case .success(let thisDevice) = device else {
       stage = nil
       return
     }
     // The stage is made before this controller is whole, so what it calls finds the controller once it is.
     weak var owner: MobileController?
     stage = StageController(
-      device: thisIPad,
+      device: thisDevice,
       kind: kind,
       preferences: preferences,
       seams: seams
-    ) { [store = thisIPad.store] in
+    ) { [store = thisDevice.store] in
       let owner = owner
       // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
       // choice follows the visit to its Mac's row.

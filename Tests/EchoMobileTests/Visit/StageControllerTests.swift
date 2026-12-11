@@ -496,7 +496,7 @@ struct StageControllerTests {
     }
     let preferences = MobilePreferences(suite.defaults)
     let stage = StageController(
-      device: ThisIPad(identity: identity, store: store),
+      device: ThisDevice(identity: identity, store: store),
       kind: kind,
       preferences: preferences,
       seams: .test(system: system.system, clock: clock, dial: dial, signals: signals)

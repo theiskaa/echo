@@ -69,7 +69,7 @@ final class StageController {
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   init(
-    device: ThisIPad,
+    device: ThisDevice,
     kind: DeviceKind,
     preferences: MobilePreferences,
     seams: MobileSeams,
