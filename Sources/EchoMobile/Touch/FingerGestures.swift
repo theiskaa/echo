@@ -17,6 +17,8 @@ nonisolated struct FingerGestures {
     case pointerBegan(CGPoint)
     /// It moves on, by this travel.
     case pointerMoved(CGPoint)
+    /// The finger lifted soon, never having gone past a tap's slack: a tap, at the pointer.
+    case pointerTapped
     /// The finger moving it lifted, or another joined it.
     case pointerEnded
     /// The Mac's pointer goes to the edge a finger swiped in from: the edge's point, in the picture's own points.
@@ -37,7 +39,8 @@ nonisolated struct FingerGestures {
 
   private var count = FingerCount()
   private var pan = TwoFingerPan()
-  // One finger's travel kept while the count settles, and whether Trackpad mode's pointer moves by it yet.
+  // One finger's travel kept while the count settles or within a tap's slack, and whether Trackpad mode's pointer moves
+  // by it yet.
   private var pointerHeld = CGPoint.zero
   private var pointerMoves = false
   // The edge a finger swiped in from, kept while the count settles.
@@ -47,6 +50,8 @@ nonisolated struct FingerGestures {
   private var travel = CGPoint.zero
   // How many fingers hold a button down, while a hold does.
   private var holding: Int?
+  // When the first finger landed, which a tap that slid a little is timed from.
+  private var firstLanded = Duration.zero
 
   /// A finger landed.
   ///
@@ -55,6 +60,9 @@ nonisolated struct FingerGestures {
   mutating func landed(at time: Duration) -> [Step] {
     let first = count.down == .zero
     let fewer = count.landed(at: time)
+    if first {
+      firstLanded = time
+    }
     if first || fewer != nil {
       travel = .zero
     }
@@ -107,8 +115,8 @@ nonisolated struct FingerGestures {
   /// One finger moved in Trackpad mode.
   ///
   /// - Parameter delta: Its travel since the last, in points on the glass.
-  /// - Returns: The steps: the pointer begins to move by all the finger travelled, once the count has settled at
-  ///   one, and moves on after.
+  /// - Returns: The steps: once the count has settled at one and the finger has gone past a tap's slack, the pointer
+  ///   begins to move by all it travelled past the slack, and moves on after.
   mutating func pointerPanned(by delta: CGPoint) -> [Step] {
     switch count.standing(of: 1) {
     case .passed:
@@ -121,18 +129,25 @@ nonisolated struct FingerGestures {
         return [.pointerMoved(delta)]
       }
       let whole = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
+      guard let beyond = Self.pastSlack(whole) else {
+        pointerHeld = whole
+        return []
+      }
       pointerHeld = .zero
       pointerMoves = true
-      return [.pointerBegan(whole)]
+      return [.pointerBegan(beyond)]
     }
   }
 
   /// The finger moving Trackpad mode's pointer lifted, or its pan was cancelled.
   ///
-  /// - Parameter cancelled: Whether it was cancelled rather than lifted.
-  /// - Returns: The steps: the move ends; a finger that moved and lifted before the count settled moves the pointer
-  ///   by all it travelled as it lifts.
-  mutating func pointerPanEnded(cancelled: Bool) -> [Step] {
+  /// - Parameters:
+  ///   - cancelled: Whether it was cancelled rather than lifted.
+  ///   - time: When, on the touches' clock.
+  /// - Returns: The steps: the move ends; a finger that moved past a tap's slack and lifted before the count settled
+  ///   moves the pointer by all it travelled past the slack as it lifts; one that never went past it and lifted within
+  ///   a hold's wait is a tap, which the pan took from the tap's own gesture.
+  mutating func pointerPanEnded(cancelled: Bool, at time: Duration) -> [Step] {
     defer {
       pointerHeld = .zero
       pointerMoves = false
@@ -140,10 +155,23 @@ nonisolated struct FingerGestures {
     if pointerMoves {
       return [.pointerEnded]
     }
-    guard !cancelled, pointerHeld != .zero, count.standing(of: 1) == .acts else {
+    guard !cancelled, count.standing(of: 1) == .acts else {
       return []
     }
-    return [.pointerBegan(pointerHeld), .pointerEnded]
+    guard let beyond = Self.pastSlack(pointerHeld) else {
+      return time - firstLanded < StageGesture.holdTime ? [.pointerTapped] : []
+    }
+    return [.pointerBegan(beyond), .pointerEnded]
+  }
+
+  // A finger's travel past a tap's slack, in its own direction; nil while it is within it.
+  private static func pastSlack(_ travel: CGPoint) -> CGPoint? {
+    let length = hypot(travel.x, travel.y)
+    guard length > StageGesture.tapSlack else {
+      return nil
+    }
+    let share = (length - StageGesture.tapSlack) / length
+    return CGPoint(x: travel.x * share, y: travel.y * share)
   }
 
   /// One finger swiped in from an edge of the picture.

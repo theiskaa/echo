@@ -34,6 +34,9 @@ nonisolated enum StageGesture: CaseIterable {
   static let holdTime = KeyRowLayout.hold
   /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. Unmeasured.
   static let holdSlack: CGFloat = 10
+  /// How far a finger may drift and still tap, in points, as far as a hold's: Trackpad mode's pointer moves only for
+  /// the travel past it, so a tap that slid never nudges it.
+  static let tapSlack = holdSlack
   /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
   static let systemFingers = 3
 

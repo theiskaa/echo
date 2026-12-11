@@ -41,20 +41,26 @@
     // pointer in Trackpad mode; while watching, the hint. Only the tap of as many fingers as were down acts.
     @objc private func fingersTapped(_ tap: UITapGestureRecognizer) {
       let kind = gestures.kind(of: tap)
-      guard tap.state == .ended, fingers.gestures.taps(kind.fingers ?? 1), let input = pane?.input else {
+      guard tap.state == .ended, fingers.gestures.taps(kind.fingers ?? 1) else {
         return
       }
-      let size = canvas.bounds.size
       let button = kind == .tap ? Click.primary : Click.secondary
+      click(button, at: tap.location(in: canvas), ring: kind == .tap ? tap.location(in: self) : nil)
+    }
+
+    // A click of a tap: where it landed in Touch mode, with a ring there where one is asked for, or at the drawn
+    // pointer in Trackpad mode.
+    private func click(_ button: UInt8, at point: CGPoint, ring: CGPoint?) {
+      let size = canvas.bounds.size
       let time = Duration.seconds(CACurrentMediaTime())
-      guard let place = input.tap(button, at: tap.location(in: canvas), in: size, time: time) else {
+      guard let place = pane?.input.tap(button, at: point, in: size, time: time) else {
         return
       }
       switch place {
-      case .finger where kind == .tap:
-        marks.ring(at: tap.location(in: self))
       case .finger:
-        break
+        if let ring {
+          marks.ring(at: ring)
+        }
       case .pointer(let point):
         marks.showPointer(at: point)
       }
@@ -126,9 +132,9 @@
       case .began, .changed:
         carry(fingers.gestures.pointerPanned(by: travel), pan)
       case .ended:
-        carry(fingers.gestures.pointerPanEnded(cancelled: false), pan)
+        carry(fingers.gestures.pointerPanEnded(cancelled: false, at: .seconds(CACurrentMediaTime())), pan)
       case .cancelled, .failed:
-        carry(fingers.gestures.pointerPanEnded(cancelled: true), pan)
+        carry(fingers.gestures.pointerPanEnded(cancelled: true, at: .seconds(CACurrentMediaTime())), pan)
       default:
         break
       }
@@ -234,6 +240,8 @@
         case .pointerMoved(let travel):
           let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
           showPointer(at: input.pointerMoved(finger, in: size))
+        case .pointerTapped:
+          click(Click.primary, at: .zero, ring: nil)
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
