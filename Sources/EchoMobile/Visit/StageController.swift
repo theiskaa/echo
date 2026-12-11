@@ -8,16 +8,9 @@ import SwiftUI
 
 /// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
 /// person's choices, with this device's clipboard for text; brought files have nowhere to land. The control shortcut
-/// and whether ⌥Tab and ⌥Space are remapped are the person's, read afresh each time. As the scene moves between
-/// phases it does as ``SceneRule`` says: a visit that leaves pauses, its link closed politely within the time the
-/// system gives, and is kept as left, so a scene made again soon after opens it again. While the scene is active the
-/// screen stays lit as the visit says. Coming back active while controlling after ⌘Tab or ⌘Space went to this device,
-/// a line says how to send them to the Mac (``SwitchHint``), at most twice ever. How fingers point on each Mac is the
-/// person's pick, kept for that Mac, and the first time ever they control a Mac by touch, a tip says the Mac trackpad's
-/// gestures. While a visit is under way and not paused, it follows what the device says of its heat, power and network,
-/// and gives every visit what ``SavingRule`` makes of it and of the person's Save Energy: the most new pictures a
-/// second, and how long a still picture keeps the screen lit. Nothing watches the device through a pause, the
-/// background or with no visit, and the heat step held cools by that time at the next reading (``HeatSteps``).
+/// and the remaps are read afresh each time. As the scene moves between phases it does as ``SceneRule`` says. Nothing
+/// watches the device's heat, power and network through a pause, the background or with no visit, and the heat step
+/// held cools by that time at the next reading (``HeatSteps``).
 @Observable
 final class StageController {
   /// Every visit in turn.

@@ -2,19 +2,9 @@ import SwiftUI
 
 /// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
-/// picture comes and doesn't change as the bar shows. While a visit is in sight in a window that fills its screen, the
-/// visit has the screen: the home indicator is asked to dim and the status bar hides, and while the person controls the
-/// Mac the system's gestures from the top edge wait for a second swipe; in a window none of that is asked, as the
-/// system's overlays there include the window's own buttons. While the person controls the Mac, the keys row
-/// (``KeyRow``) stands across the foot of the picture's room, and the picture's room ends above it (``PictureRoom``):
-/// at Fit the picture fits and centres above the row, never under it, and glides to its new fit as the row comes or
-/// goes, in the row's own move; at 100% it scrolls clear of the row. The row rides on top of Echo's own keyboard while
-/// it is up, never another app's. A keyboard takes none of the picture's room: the card rises at Fit as the state
-/// says, the bar's own ground showing under its controls while it has. The window tells the picture's room, and what
-/// stands at its foot, as they change. Settings shows in a form sheet, which keeps its size as its pages open; its
-/// shortcut card takes the next key typed through the recorder given. Help › Gestures shows in a sheet of its own
-/// (``GestureList``). While the device saves, the mark that says so stands beside the bar's words (``SavingMark``),
-/// and opens its card in a popover (``SavingCard``).
+/// picture comes and doesn't change as the bar shows. In a window that fills its screen a visit has the screen; in a
+/// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
+/// takes none of the picture's room: the card rises at Fit as the state says.
 public struct MobileMainView<Picture: View, Recorder: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void

@@ -1,19 +1,9 @@
 import SwiftUI
 
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
-/// it. As many keys stand on it as its width holds at the person's text size (``KeyRowFit``), Esc, Tab and the
-/// modifiers at its leading end and Paste, More and the arrows at its trailing end, in cells that touch; where every
-/// key fits with a cell to spare the two groups stand apart on glass of their own, the picture between them. The rest,
-/// with the F-keys and the keys More always holds, are in More's tray, which opens above the row and covers the picture
-/// until More again, or until the stage closes it; More, the word, is filled while it is open, and while it is closed
-/// wears a dot when a modifier in it is held or locked. Its keys are pressed as real keys (``KeyRowKeyFace``), each
-/// showing its glyph and name above the finger, the arrows where four don't fit as one pad slid on (``ArrowPadFace``),
-/// and Paste among them, which the stage answers by reading what was copied here. The first time it is used, a tip
-/// above the row says how to paste without iOS asking, with a button to Echo's page in Settings. Keys grow with the
-/// person's text up to the most a key takes; the tray grows from the row, or cross-fades with Reduce Motion, and
-/// VoiceOver reads its keys after the row's. While input doesn't go to the Mac its keys are dimmed and take no touch.
-/// iOS's own: the Mac's picture has a keyboard beside it, and a phone's or a folded Duo's row is this one at their
-/// width.
+/// it. As many keys stand on it as its width holds at the person's text size (``KeyRowFit``); the rest are in More's
+/// tray, which opens above the row. Its keys are pressed as real keys (``KeyRowKeyFace``). While input doesn't go to
+/// the Mac its keys are dimmed and take no touch. A phone's or a folded Duo's row is this one at their width.
 struct KeyRow: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void

@@ -6,19 +6,10 @@ import EchoWire
 import Observation
 import QuartzCore
 
-/// Where every visit's picture shows on this device, as the Mac's picture pane is there, and what the stage's view
-/// (``StageView``) reads: the layer the picture is drawn into, which outlives each visit, as a visit draws into it
-/// through one renderer for all its reconnects; the picture's shape and Fit or 100%, as the visit last said; the
-/// visit's chrome, which says what VoiceOver reads of the picture, and where its input goes (``StageInput``); the
-/// control note, shown for a moment the first time control begins in a visit, and once ever, after it, the tip about
-/// the Mac trackpad's gestures; the picture's room and what stands at its foot (``PictureRoom``), the keys row, which
-/// the room ends above at Fit, and Echo's own keyboard, which the room can't make way for: while one is up, how far the
-/// picture's card rises at Fit to keep the place the person works at clear of it (``KeyboardLift``), the place being
-/// where they last clicked or reached an edge, and how much of the stage is covered; the Mac's pointer's shape, which
-/// Trackpad mode draws; and how fingers point on a Mac the person never picked a way for, as they chose in Settings or
-/// worked out from the room as control first starts in a visit (``TouchModeDefault``). It tells the Mac the stage's
-/// size once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and the
-/// size the stage ends at is told once the room has stayed as it is for ``Motion/roomSettle``.
+/// Where every visit's picture shows on this device, as the Mac's picture pane is there: the layer that outlives each
+/// visit, what the stage's view (``StageView``) reads, and when the Mac is told the stage's size. It tells the size
+/// once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and the size
+/// the stage ends at is told once the room has stayed as it is for ``Motion/roomSettle``.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says

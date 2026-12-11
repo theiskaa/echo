@@ -1,13 +1,9 @@
 import SwiftUI
 
-/// The four arrows as one key of the keys row, where four keys don't fit: a cell with a chevron toward each side. Its
-/// quarters would be under the touch minimum, so it isn't tapped but slid on: it tells where the finger is from where
-/// it landed, and the stage presses the arrow the slide points at. The arrow going lights in the accent and gives a
-/// small start each time it goes to the Mac, the first time and each repeat, a flick too; while a finger is on the pad
-/// a dial above it shows the four with the one going lit, as the finger hides the pad. Its touch is a gesture state,
-/// whose end sends the lift, and whose reset, after it and also as the system takes the touch, sends a cancel, which
-/// never counts as a lift's; a pad whose view goes while touched sends a cancel as it goes. VoiceOver offers the four
-/// arrows as its actions.
+/// The four arrows as one key of the keys row, where four keys don't fit. Its quarters would be under the touch
+/// minimum, so it isn't tapped but slid on: it tells where the finger is from where it landed, and the stage presses
+/// the arrow the slide points at. While a finger is on the pad a dial above it shows the four, as the finger hides the
+/// pad. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
 struct ArrowPadFace: View {
   /// The pad, with its four arrows as its parts.
   let cap: KeyRowCap

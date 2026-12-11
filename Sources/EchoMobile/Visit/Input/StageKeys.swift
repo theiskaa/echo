@@ -4,15 +4,9 @@ import EchoWire
 
 /// The keyboard on the stage, from whichever view takes the keys: each press it sees comes here, and it says what the
 /// press did. The modifier keys are followed whenever a view takes the keys, watching too, so as control starts the
-/// ones held go down on the Mac, as it never saw them go down. The control shortcut is caught here before anything is
-/// sent, watching or controlling (``ShortcutCatch``). While watching every other press goes on to the system, so Echo's
-/// own menu keys work. While controlling every press goes to the Mac as the Mac has it (``PressReader``), through the
-/// remaps (``SwitcherRemap``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only
-/// ⌘V goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the
-/// line about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``KeyRowPresses``),
-/// through the same shortcut, remaps and repeats, and every key typed goes with the modifiers latched on the row joined
-/// to those held; the menu's items that send a key with ⌘ go with those held alone, as a latch left on the row must
-/// never turn Quit App into logging out. What the row draws from is handed up as it changes.
+/// ones held go down on the Mac, as it never saw them go down. While controlling only ⌘V goes on to the system, which
+/// makes it the paste that reads what was copied here. The menu's items that send a key with ⌘ go with the modifiers
+/// held alone, as a latch left on the keys row must never turn Quit App into logging out.
 final class StageKeys {
   /// What a press did.
   enum Outcome: Equatable {

@@ -4,21 +4,10 @@ import EchoUI
 import EchoWire
 import Observation
 
-/// Where the person's keys, clicks and scrolls on the stage go: to the Mac only while controlling, with the stage's
-/// window key, its scene active, a live picture, and nothing over it (``InputRoute``). While a visit could be
-/// controlled, a view on the stage takes the keys, watching too, so the control shortcut is caught and the modifier
-/// keys held are known (``StageKeys``); any view taking them hands its presses here, and the keys row's keys come here
-/// as theirs do. Everything held is let go in one place, ``letGo()``, as control stops for any reason: the keys held
-/// and repeating, a remap, the keys row's latches and keys, the buttons held, a coast, and, through whoever follows the
-/// input (``StageFollower``), whatever they have under way. What the keys row draws from and what the person last used
-/// are observed, and whether input goes to the Mac, which dims the row while it doesn't, and how fingers point on the
-/// picture, by touch or as a trackpad, which the stage's gestures and the row's mode key follow. Fingers on the picture
-/// come here as the stage's gestures read them (``TouchInput``): in Touch mode a finger clicks where it lands; in
-/// Trackpad mode one finger moves a pointer drawn on the picture, and taps and holds click where that pointer is; the
-/// Mac trackpad's system gestures go as the actions they stand for (``SystemSwipe``). Each gesture is a touch, which is
-/// what the person last used, and the clicks go as the trackpad's do: More's tray closes, Switch Apps' ⌘ goes up
-/// first, and a modifier held once is used up by a click's up or a scroll's end, never by a system action. Everything
-/// that goes to the Mac passes one place, which Trackpad mode's pointer and the system swipes follow.
+/// Where the person's keys, clicks, scrolls and fingers on the stage go: to the Mac only while controlling
+/// (``InputRoute``). Everything held is let go in one place, ``letGo()``, as control stops for any reason, and
+/// everything that goes to the Mac passes one place, which Trackpad mode's pointer and the system swipes follow. A
+/// modifier held once is used up by a click's up or a scroll's end, never by a system action.
 @Observable
 final class StageInput {
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.

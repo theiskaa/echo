@@ -4,19 +4,10 @@
   import EchoWire
   import UIKit
 
-  /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``): it hosts the
-  /// pane's layer, which outlives it, and tells the pane the size it draws the picture at as it lays out. At 100% it
-  /// scrolls from the picture's top left, where the Mac's menu bar is, or, after a pinch, from where the pinch was;
-  /// while the person controls the Mac there it doesn't scroll itself, as the scrolls are the Mac's, and the pointer
-  /// resting near an edge glides it instead. It lays out again as the pane's shape or scale changes and as it moves to
-  /// another screen, whose scale may differ. While the keys row covers its foot at 100%, the picture scrolls clear of
-  /// it and the pointer under it glides the picture; at Fit the row covers none of it, as the picture's room ends above
-  /// the row. It takes the keys while a visit on it could be controlled, and hands its presses, the pointer's clicks
-  /// and scrolls to the pane's input (``StageInput``), telling the pane where it clicked, the place the picture keeps
-  /// clear of a keyboard at Fit. Fingers on it point as the input's mode says, tapping where they land or moving the
-  /// pointer it draws over the picture in the Mac's own shape, and make the Mac trackpad's gestures, each gesture in
-  /// its order (``GestureOrder``). To VoiceOver it is one element: the Mac's screen, valued by where the visit stands,
-  /// which takes touches directly.
+  /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
+  /// outlives it. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are the Mac's, and
+  /// the pointer resting near an edge glides it instead. To VoiceOver it is one element: the Mac's screen, valued by
+  /// where the visit stands, which takes touches directly.
   final class StageView: UIView {
     /// Where the visit's picture shows; the stage is empty once it is gone.
     private(set) weak var pane: StagePane?
