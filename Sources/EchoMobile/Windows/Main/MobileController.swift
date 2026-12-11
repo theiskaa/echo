@@ -207,7 +207,7 @@ final class MobileController {
       lines: stage?.pane.lines ?? StageLines(),
       keys: keyRow,
       strip: strip,
-      keysItem: MobileMenuPresenter.keysTitle(preferences.showKeys),
+      keysItem: MobileMenuPresenter.keysTitle(keysChoice),
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
@@ -324,7 +324,7 @@ final class MobileController {
     case .quitApp:
       stage?.quitApp()
     case .toggleKeys:
-      preferences.showKeys = preferences.showKeys.toggled
+      preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps)
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -618,6 +618,7 @@ final class MobileController {
       recording: recorder.isRecording,
       typed: recorder.last,
       showKeys: preferences.showKeys,
+      rowHelps: rowHelps,
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
       keyRow: preferences.keyRow,
@@ -642,10 +643,20 @@ final class MobileController {
       visit?.shown?.chrome,
       covered: pictureCovered,
       keys: keys,
+      helps: rowHelps,
+      sending: input.controlling
+    )
+  }
+
+  // Whether the keys row helps over the visit's picture now, so Automatically shows it.
+  private var rowHelps: Bool {
+    guard let input = stage?.pane.input else {
+      return false
+    }
+    return KeyRowShown.helps(
       keyboardUp: input.typing || input.typed.shows,
       last: input.lastInput,
-      hardwareKeyboard: input.hardwareKeyboard,
-      sending: input.controlling
+      hardwareKeyboard: input.hardwareKeyboard
     )
   }
 

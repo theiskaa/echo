@@ -22,26 +22,33 @@ nonisolated enum KeyRowShown: Equatable {
   ///   - chrome: What the visit shows round its picture; nil with no visit.
   ///   - covered: Whether the list of Macs, Settings or Help › Gestures is over the picture.
   ///   - keys: When the person chose with Show Keys that the row shows.
-  ///   - keyboardUp: Whether the on-screen keyboard is up.
-  ///   - last: What the person last used on the picture, if anything yet.
-  ///   - hardwareKeyboard: Whether a hardware keyboard is attached.
+  ///   - helps: Whether the row helps now (``helps(keyboardUp:last:hardwareKeyboard:)``).
   ///   - sending: Whether input goes to the Mac now.
   /// - Returns: Whether it shows.
   static func of(
     _ chrome: ViewerChromeState?,
     covered: Bool,
     keys: ShowKeys,
-    keyboardUp: Bool,
-    last: LastInput?,
-    hardwareKeyboard: Bool,
+    helps: Bool,
     sending: Bool
   ) -> KeyRowShown {
     guard let chrome, chrome.hasPicture, chrome.message == nil, chrome.chosen == .controlling, !covered else {
       return .hidden
     }
-    guard keys != .never, keys == .always || keyboardUp || last == .touch || !hardwareKeyboard else {
+    guard keys.shows(helping: helps) else {
       return .hidden
     }
     return sending ? .live : .dimmed
+  }
+
+  /// Whether the row helps now, so Automatically shows it.
+  ///
+  /// - Parameters:
+  ///   - keyboardUp: Whether the on-screen keyboard is up.
+  ///   - last: What the person last used on the picture, if anything yet.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached.
+  /// - Returns: Whether it helps.
+  static func helps(keyboardUp: Bool, last: LastInput?, hardwareKeyboard: Bool) -> Bool {
+    keyboardUp || last == .touch || !hardwareKeyboard
   }
 }

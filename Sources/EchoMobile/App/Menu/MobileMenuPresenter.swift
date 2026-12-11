@@ -26,7 +26,7 @@ nonisolated enum MobileMenuPresenter {
       scaleOn: pictureOn,
       showsKeys: !quiet
     )
-    state.keysTitle = keysTitle(keys.showKeys)
+    state.keysTitle = keysTitle(keys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state
     }
@@ -46,12 +46,12 @@ nonisolated enum MobileMenuPresenter {
     return state
   }
 
-  /// Show Keys, or Hide Keys while the person asked for the keys row with Always: in the menu bar and in the bar's
-  /// folded menu. Either changes Show Keys in Settings (``ShowKeys/toggled``).
+  /// Show Keys, or Hide Keys while the person's choice shows the keys row: in the menu bar and in the bar's folded
+  /// menu. Either changes Show Keys in Settings (``ShowKeys/toggled(helping:)``).
   ///
-  /// - Parameter showKeys: When the row shows, as the person chose.
+  /// - Parameter keys: When the row shows, as the person chose, and whether it helps now.
   /// - Returns: The item's title.
-  static func keysTitle(_ showKeys: ShowKeys) -> String {
-    showKeys == .always ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
+  static func keysTitle(_ keys: MobileKeysChoice) -> String {
+    keys.showKeys.shows(helping: keys.rowHelps) ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
   }
 }

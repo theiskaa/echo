@@ -24,7 +24,7 @@ nonisolated struct MobileMenuState: Equatable {
   /// person controls the Mac, whose keys they would take, as ⌘, goes there, nor while a shortcut is being recorded.
   /// They stay a click away.
   var showsKeys = false
-  /// "Show Keys", or "Hide Keys" while the person asked for the keys row.
+  /// "Show Keys", or "Hide Keys" while the person's choice shows the keys row.
   var keysTitle = MobileMenuWords.showKeys
   /// Whether Show Keys or Hide Keys applies: while a visit is under way. It has no key of its own, so it stays on
   /// while the keys go to the Mac.

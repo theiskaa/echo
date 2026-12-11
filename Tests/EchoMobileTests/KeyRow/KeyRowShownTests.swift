@@ -19,9 +19,7 @@ struct KeyRowShownTests {
       chrome,
       covered: covered,
       keys: keys,
-      keyboardUp: keyboardUp,
-      last: last,
-      hardwareKeyboard: hardwareKeyboard,
+      helps: KeyRowShown.helps(keyboardUp: keyboardUp, last: last, hardwareKeyboard: hardwareKeyboard),
       sending: sending
     )
   }
