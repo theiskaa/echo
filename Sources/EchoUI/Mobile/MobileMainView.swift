@@ -200,8 +200,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       .statusBarHidden(visitHasScreen)
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
-      // trackpad, a thumb near the foot stays on it too, and going home takes a second swipe.
-      .defersSystemGestures(on: deferredEdges)
+      // trackpad down to its foot, a thumb low on it stays on it too, and going home takes a second swipe.
+      .defersSystemGestures(
+        on: state.deferredEdges(oneColumn: oneColumn, fillsScreen: fillsScreen, foot: room.foot)
+      )
     #endif
     .sheet(isPresented: Binding(get: { state.settings != nil }, set: { if !$0 { send(.closeSettings) } })) {
       if let settings = state.settings {
@@ -436,15 +438,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   // way to it then, and only then, and the system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
-  }
-
-  // The edges whose system gestures wait for a second swipe: the top while the person controls a Mac on the whole
-  // screen, and the foot too while the room is a trackpad.
-  private var deferredEdges: Edge.Set {
-    guard visitHasScreen, state.controlInSight(oneColumn: oneColumn) else {
-      return []
-    }
-    return state.picture?.deck == true ? [.top, .bottom] : .top
   }
 
   // The split view's own measure: one column wide, it shows the list or the page.

@@ -1,3 +1,5 @@
+import SwiftUI
+
 extension MobileMainState {
   /// Whether the visit is in sight with the whole window: its picture has the window and, in a window one column
   /// wide, its page is the one in front. With the list in front there, the list has its status bar.
@@ -24,5 +26,22 @@ extension MobileMainState {
   /// - Returns: Whether they do.
   func controlInSight(oneColumn: Bool) -> Bool {
     visitInSight(oneColumn: oneColumn) && picture?.chrome.mode == .controlling
+  }
+
+  /// The screen's edges whose system gestures wait for a second swipe, while the person controls the Mac in sight in
+  /// a window that fills its screen: the top, as the Mac's menu bar is there, and the foot too while the room is a
+  /// trackpad down to it, so a thumb low on it stays on it. With the keys row, the typed text's strip or a keyboard
+  /// at the room's foot no trackpad is near the edge, and one swipe goes home as anywhere.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - fillsScreen: Whether the window fills its screen.
+  ///   - foot: How far up from the room's foot what stands there reaches (``PictureRoom/foot``).
+  /// - Returns: The edges; none while watching, or in a window among others.
+  func deferredEdges(oneColumn: Bool, fillsScreen: Bool, foot: CGFloat) -> Edge.Set {
+    guard fillsScreen, controlInSight(oneColumn: oneColumn) else {
+      return []
+    }
+    return picture?.deck == true && foot == .zero ? [.top, .bottom] : .top
   }
 }
