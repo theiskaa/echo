@@ -62,9 +62,9 @@ nonisolated struct TouchInput {
     swipe.sent(message)
     switch message {
     case .pointer(let moved):
-      cursor.put(share: CGPoint(x: Pointer.share(moved.x), y: Pointer.share(moved.y)))
+      cursor.put(x: moved.x, y: moved.y)
     case .click(let click):
-      cursor.put(share: CGPoint(x: Pointer.share(click.x), y: Pointer.share(click.y)))
+      cursor.put(x: click.x, y: click.y)
     default:
       break
     }

@@ -45,7 +45,7 @@ struct StageInputTouchTests {
     #expect(sent.all.contains(try click(down: true, count: 1, half, half)))
     input.fingerLanded(at: .milliseconds(200))
     let before = sent.all.count
-    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .milliseconds(250))
+    input.pointerPanBegan(finger(CGPoint(x: 10, y: 0), at: .milliseconds(250)), in: picture)
     let drag = Array(sent.all.dropFirst(before))
     #expect(drag.contains(try click(down: true, count: 1, half, half)))
     guard case .pointer(let moved) = drag.last else {
@@ -62,7 +62,7 @@ struct StageInputTouchTests {
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.fingerLanded(at: .seconds(5))
     let before = sent.all.count
-    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .seconds(5))
+    input.pointerPanBegan(finger(CGPoint(x: 10, y: 0), at: .seconds(5)), in: picture)
     let moved = Array(sent.all.dropFirst(before))
     #expect(moved.count == 1)
     guard case .pointer(let pointer) = moved.first else {
@@ -79,7 +79,7 @@ struct StageInputTouchTests {
     input.tap(Click.secondary, at: landed, in: picture, time: .zero)
     input.fingerLanded(at: .milliseconds(200))
     let before = sent.all.count
-    input.pointerPanBegan(by: CGPoint(x: 10, y: 0), speed: 50, in: picture, time: .milliseconds(250))
+    input.pointerPanBegan(finger(CGPoint(x: 10, y: 0), at: .milliseconds(250)), in: picture)
     let clicks = sent.all.dropFirst(before)
       .filter { if case .click = $0 { true } else { false } }
     #expect(clicks.isEmpty)
@@ -91,8 +91,8 @@ struct StageInputTouchTests {
     input.touchMode = .trackpad
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.fingerLanded(at: .milliseconds(200))
-    input.pointerPanBegan(by: .zero, speed: 50, in: picture, time: .milliseconds(250))
-    input.pointerMoved(by: CGPoint(x: 40, y: 20), speed: 50, in: picture)
+    input.pointerPanBegan(finger(.zero, at: .milliseconds(250)), in: picture)
+    input.pointerMoved(finger(CGPoint(x: 40, y: 20), at: .milliseconds(260)), in: picture)
     let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
     input.touchMode = .touch
     input.pointerPanEnded(in: picture)
@@ -104,7 +104,7 @@ struct StageInputTouchTests {
     let (input, sent) = StageInput.controlling()
     input.holdPressed(Click.primary, at: landed, in: picture, time: .zero)
     let dragged = CGPoint(x: 300, y: 200)
-    input.holdMoved(to: dragged, by: CGPoint(x: 200, y: 100), speed: 50, in: picture)
+    input.holdMoved(to: dragged, as: finger(CGPoint(x: 200, y: 100), at: .milliseconds(100)), in: picture)
     input.holdLifted(Click.primary, in: picture)
     let (x, y) = StagePointer.position(dragged, in: picture)
     #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
@@ -316,6 +316,11 @@ struct StageInputTouchTests {
   }
 
   // Three fingers swiping as far as `travel`, then lifting.
+  // A slow finger's step over a display the picture's own size.
+  private func finger(_ travel: CGPoint, at time: Duration) -> FingerMove {
+    FingerMove(travel: travel, speed: 50, time: time, display: picture)
+  }
+
   private func swipe(_ input: StageInput, _ travel: CGPoint) {
     input.swipeBegan(.three)
     input.swipeMoved(by: travel)

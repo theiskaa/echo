@@ -1,9 +1,12 @@
 import CoreGraphics
+import EchoWire
 
-/// Trackpad mode's pointer. One finger moves it by its travel on the glass, farther when the finger is fast
-/// (``PointerAcceleration``), and it stops at the display's edges, where pushing on holds it so the Mac shows its
-/// hidden Dock and menu bar. It is kept as a share of the display, so the same travel moves it as far on the glass at
-/// Fit and at 100%. A finger that lands soon after a tap's lift drags, as on a Mac's trackpad with tap to click. Pure.
+/// Trackpad mode's pointer. One finger moves it by its travel on the glass, as far across the Mac's own points whatever
+/// the picture's size or zoom, farther when the finger is fast (``PointerAcceleration``), by its speed smoothed
+/// (``PointerSpeed``), and it stops at the display's edges, where pushing on holds it so the Mac shows its hidden Dock
+/// and menu bar. It is kept as a finer share of the display than the wire's steps, so a slow finger's moves too small
+/// for a step add up. A finger that lands soon after a tap's lift drags, as on a Mac's trackpad with tap to click.
+/// Pure.
 nonisolated struct TouchCursor {
   // Where it starts, as a share of the display: its middle.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -11,6 +14,7 @@ nonisolated struct TouchCursor {
   /// Where it is, as a share of the display across and down, 0 to 1 from the top left.
   private(set) var place = Self.middle
   private var tapLifted: Duration?
+  private var pace = PointerSpeed()
 
   /// Where it is on the picture.
   ///
@@ -32,28 +36,43 @@ nonisolated struct TouchCursor {
     put(share: CGPoint(x: point.x / picture.width, y: point.y / picture.height))
   }
 
-  /// Puts it at a place of the display, as where the Mac's pointer was last sent.
-  ///
-  /// - Parameter share: The place, as a share of the display across and down from its top left.
-  mutating func put(share: CGPoint) {
+  // Puts it at a place of the display, as a share of it across and down from its top left.
+  private mutating func put(share: CGPoint) {
     place = Self.kept(share)
+  }
+
+  /// Puts it where the Mac's pointer was sent, as the wire writes a place: where that is the place it has, to the
+  /// wire's step, it keeps its own finer one, so what a slow finger moved short of a step isn't lost.
+  ///
+  /// - Parameters:
+  ///   - x: The place across, as the wire writes it.
+  ///   - y: The place down, as the wire writes it.
+  mutating func put(x: UInt16, y: UInt16) {
+    guard Pointer.position(place.x) != x || Pointer.position(place.y) != y else {
+      return
+    }
+    put(share: CGPoint(x: Pointer.share(x), y: Pointer.share(y)))
   }
 
   /// The finger moved: the pointer moves by its travel, sped up as the finger is fast, and stays on the display.
   ///
   /// - Parameters:
   ///   - travel: The finger's travel since the last move, in points on the glass.
-  ///   - speed: The finger's speed, in points a second.
+  ///   - speed: The finger's speed, in points a second, as the pan says it.
+  ///   - time: When, on the touches' clock.
+  ///   - display: The display's size in the Mac's points.
   ///   - picture: The picture's size on the glass, in points.
   /// - Returns: Where the pointer is now on the picture.
-  mutating func move(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
-    if picture.width > 0, picture.height > 0 {
-      let gain = PointerAcceleration.gain(speed: speed)
-      let moved = CGPoint(
-        x: place.x + travel.x * gain / picture.width,
-        y: place.y + travel.y * gain / picture.height
-      )
-      place = Self.kept(moved)
+  mutating func move(
+    by travel: CGPoint,
+    speed: CGFloat,
+    at time: Duration,
+    display: CGSize,
+    in picture: CGSize
+  ) -> CGPoint {
+    let moved = PointerAcceleration.travel(travel, speed: pace.read(speed, at: time))
+    if display.width > 0, display.height > 0 {
+      place = Self.kept(CGPoint(x: place.x + moved.x / display.width, y: place.y + moved.y / display.height))
     }
     return point(in: picture)
   }
@@ -65,11 +84,13 @@ nonisolated struct TouchCursor {
     tapLifted = time
   }
 
-  /// A finger landed: whether it drags, landing soon after a tap's lift. A tap arms one landing only.
+  /// A finger landed: whether it drags, landing soon after a tap's lift. A tap arms one landing only. Its speed starts
+  /// from rest.
   ///
   /// - Parameter time: When it landed.
   /// - Returns: Whether it drags.
   mutating func lands(at time: Duration) -> Bool {
+    pace.landed(at: time)
     defer { tapLifted = nil }
     return tapLifted.map { time - $0 <= ClickCount.interval } ?? false
   }

@@ -558,19 +558,18 @@ final class StageInput {
   ///
   /// - Parameters:
   ///   - point: Where it is, in the picture's own points.
-  ///   - travel: Its travel since the last, in points on the glass.
-  ///   - speed: Its speed, in points a second.
+  ///   - finger: How it moved.
   ///   - picture: The picture's size.
   /// - Returns: Where the pointer is now.
   @discardableResult
-  func holdMoved(to point: CGPoint, by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> TouchInput.Place {
+  func holdMoved(to point: CGPoint, as finger: FingerMove, in picture: CGSize) -> TouchInput.Place {
     switch touch.place(point, in: picture) {
     case .finger(let point):
       note(.touch)
       move(to: point, in: picture)
       return .finger(point)
     case .pointer:
-      return .pointer(pointerMoved(by: travel, speed: speed, in: picture))
+      return .pointer(pointerMoved(finger, in: picture))
     }
   }
 
@@ -588,25 +587,23 @@ final class StageInput {
   /// first, as a single click, not as the tap's second, which a Mac would drag as a double click.
   ///
   /// - Parameters:
-  ///   - travel: Its travel since it landed, in points on the glass.
-  ///   - speed: Its speed, in points a second.
+  ///   - finger: How it moved since it landed.
   ///   - picture: The picture's size on the glass.
-  ///   - time: When.
   /// - Returns: Where the pointer is now, in the picture's own points.
   @discardableResult
-  func pointerPanBegan(by travel: CGPoint, speed: CGFloat, in picture: CGSize, time: Duration) -> CGPoint {
+  func pointerPanBegan(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
     if touch.pointerPanBegan() {
       pointer.startOver()
       press(
         Click.primary,
         at: touch.cursor.point(in: picture),
         in: picture,
-        time: time,
+        time: finger.time,
         by: .touch,
         reach: ClickCount.pointerReach
       )
     }
-    return pointerMoved(by: travel, speed: speed, in: picture)
+    return pointerMoved(finger, in: picture)
   }
 
   /// The finger moving Trackpad mode's pointer lifted, or its pan ended: a drag lets its button up where the pointer
@@ -750,14 +747,19 @@ final class StageInput {
   /// One finger moved Trackpad mode's pointer, by its travel, farther when it is fast; a button held goes with it.
   ///
   /// - Parameters:
-  ///   - travel: Its travel since the last, in points on the glass.
-  ///   - speed: Its speed, in points a second.
+  ///   - finger: How it moved since the last.
   ///   - picture: The picture's size on the glass.
   /// - Returns: Where the pointer is now, in the picture's own points.
   @discardableResult
-  func pointerMoved(by travel: CGPoint, speed: CGFloat, in picture: CGSize) -> CGPoint {
+  func pointerMoved(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
     note(.touch)
-    let point = touch.cursor.move(by: travel, speed: speed, in: picture)
+    let point = touch.cursor.move(
+      by: finger.travel,
+      speed: finger.speed,
+      at: finger.time,
+      display: finger.display,
+      in: picture
+    )
     send(pointer.move(to: point, in: picture))
     return point
   }

@@ -102,7 +102,8 @@
         }
         let (travel, speed) = fingers.track.moved(to: here, at: now)
         marks.moveLoupe(to: here)
-        switch input.holdMoved(to: point, by: travel, speed: speed, in: size) {
+        let finger = FingerMove(travel: travel, speed: speed, time: now, display: display)
+        switch input.holdMoved(to: point, as: finger, in: size) {
         case .finger:
           followFinger(here)
         case .pointer(let at):
@@ -224,13 +225,15 @@
       let size = canvas.bounds.size
       let velocity = pan?.velocity(in: self) ?? .zero
       let speed = hypot(velocity.x, velocity.y)
+      let time = Duration.seconds(CACurrentMediaTime())
       for step in steps {
         switch step {
         case .pointerBegan(let travel):
-          let time = Duration.seconds(CACurrentMediaTime())
-          showPointer(at: input.pointerPanBegan(by: travel, speed: speed, in: size, time: time))
+          let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
+          showPointer(at: input.pointerPanBegan(finger, in: size))
         case .pointerMoved(let travel):
-          showPointer(at: input.pointerMoved(by: travel, speed: speed, in: size))
+          let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
+          showPointer(at: input.pointerMoved(finger, in: size))
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
