@@ -8,8 +8,8 @@ import SwiftUI
 /// its screen, which hides the status bar while a picture shows in a window that does, and how far up its foot Echo's
 /// own keyboard reaches, which the keys row stands on, moving as the keyboard does; and it gives the scene its title;
 /// it gives the menu bar its items, and Settings the view that takes a new control shortcut's keys. While the person
-/// resizes the window by hand, the stage tells the Mac nothing. A debug build launched as a sample draws it instead
-/// (``SampleRoot``).
+/// resizes the window by hand, the stage tells the Mac nothing. Its bar stays across its top (``BarOnTop``). A debug
+/// build launched as a sample draws it instead (``SampleRoot``).
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
@@ -24,6 +24,7 @@ struct MobileRoot: View {
 
   var body: some View {
     content
+      .modifier(BarOnTop())
       .environment(\.windowFillsScreen, fillsScreen)
       .environment(\.keyboardRoom, keyboardRoom)
       .environment(\.keyInk, KeyInkMeasure(name: "font", measure: KeyInkReader.of))
