@@ -16,7 +16,11 @@
       }
       stopFollowing()
       mover = .typing
-      return zoom(to: target, middle: middle)
+      guard zoom(to: target, middle: middle) else {
+        mover = nil
+        return false
+      }
+      return true
     }
 
     /// Moves the view the least that keeps the caret in sight above what covers the picture's foot
