@@ -118,9 +118,8 @@ nonisolated struct FingerGestures {
   ///   - delta: Its travel since the last, in points on the glass.
   ///   - time: When, on the touches' clock.
   /// - Returns: The steps: once the count has settled at one, the pointer begins to move as the finger goes past a
-  ///   tap's slack, by all it travelled past it, so a quick slide doesn't jump; or, short of the slack, once the touch
-  ///   has lasted longer than a tap, by all it travelled, so a slow nudge moves it as far as the finger went. It moves
-  ///   on after.
+  ///   tap's slack, by all it travelled past it, so a quick slide doesn't jump; or, once the touch has lasted longer
+  ///   than a tap, by all it travelled, so a slow nudge moves it as far as the finger went. It moves on after.
   mutating func pointerPanned(by delta: CGPoint, at time: Duration) -> [Step] {
     switch count.standing(of: 1) {
     case .passed:
@@ -133,7 +132,7 @@ nonisolated struct FingerGestures {
         return [.pointerMoved(delta)]
       }
       let whole = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
-      guard let moved = Self.pastSlack(whole) ?? (taps(at: time) ? nil : whole) else {
+      guard let moved = begins(whole, at: time) else {
         pointerHeld = whole
         return []
       }
@@ -163,10 +162,17 @@ nonisolated struct FingerGestures {
     guard !cancelled, count.standing(of: 1) == .acts else {
       return []
     }
-    guard let moved = Self.pastSlack(pointerHeld) ?? (taps(at: time) ? nil : pointerHeld) else {
+    guard let moved = begins(pointerHeld, at: time) else {
       return [.pointerTapped]
     }
     return [.pointerBegan(moved), .pointerEnded]
+  }
+
+  // How far the pointer begins to move for one finger that has travelled `travel` by `time`: while the touch may still
+  // be a tap, by what it travelled past a tap's slack, and not at all within it; once it has lasted longer than a tap,
+  // by all it travelled, so a longer first move never moves the pointer less than a shorter one.
+  private func begins(_ travel: CGPoint, at time: Duration) -> CGPoint? {
+    taps(at: time) ? Self.pastSlack(travel) : travel
   }
 
   // Whether a touch of one finger that never went past a tap's slack is still a tap at `time`.

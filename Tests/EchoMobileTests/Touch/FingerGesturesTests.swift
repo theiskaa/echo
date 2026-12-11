@@ -285,6 +285,17 @@ struct FingerGesturesTests {
     #expect(gestures.pointerPanned(by: nudge, at: after(270)) == [.pointerMoved(nudge)])
   }
 
+  @Test("once a tap's time has passed a finger's first move moves the pointer by all of it, however far it went")
+  func lateMoveIsWhole() {
+    for length in stride(from: 1 as CGFloat, through: 30, by: 1) {
+      var gestures = FingerGestures()
+      let move = CGPoint(x: length, y: 0)
+      _ = gestures.landed(at: after(0))
+      gestures.travelled(by: move, at: after(300))
+      #expect(gestures.pointerPanned(by: move, at: after(300)) == [.pointerBegan(move)])
+    }
+  }
+
   @Test("a swipe in from an edge waits for the count to settle at one finger, and a second finger drops it")
   func edgeSwipe() {
     var gestures = FingerGestures()
