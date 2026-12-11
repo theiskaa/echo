@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// How the keys row stands at a width, the width deciding, never the device: every key on one glass or two apart, or
-/// three cards or two with the middle scrolling; and More's tray in lines. Pure.
+/// How the keys row stands at a width, the width deciding, never the device: every key on one glass or two apart, or,
+/// where they don't fit, packed closer in three cards or two with the middle scrolling; and More's tray in lines. Pure.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
-    /// Whether it fits on one glass, scrolls in three cards, or in two.
+    /// Whether every key shows, or the middle scrolls in three cards or two.
     var mode: KeyRowMode
     /// The left card's keys: where it fits, the keys before the line at the leading end.
     var left: [KeyRowKey]
@@ -13,14 +13,18 @@ enum KeyRowFit {
     var middle: [KeyRowKey]
     /// The right card's keys across, the arrows as their joystick.
     var right: [KeyRowKey]
+    /// A key's width and height.
+    var key: CGFloat
+    /// A packed key's width: a key's where the keys don't pack.
+    var pitch: CGFloat
+    /// Whether the keys pack closer in cards a gap apart, as where they don't all fit at a key's width.
+    var packed = false
     /// Whether the row stands as two glasses apart, with the picture between: when it fits with a cell to spare.
     var apart = false
-    /// How many of the middle's keys show whole while it scrolls.
+    /// How many of the middle's keys show whole.
     var whole = 0
-    /// How much of the next key shows, cut at the middle's edge, of a key's width.
+    /// How much of the next key shows, cut at the middle's edge, of its width.
     var cut: CGFloat = 0
-    /// The room either side of the middle card, beyond the cards' gap: what is left of its room under a key.
-    var spare = EdgeInsets()
 
     /// Whether the middle scrolls.
     var scrolls: Bool {
@@ -31,11 +35,21 @@ enum KeyRowFit {
     var keys: [KeyRowKey] {
       left + middle + right
     }
-  }
 
-  // The cards' padding at both their sides and the gaps between them, for three cards and for two.
-  private static let threeCards = KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
-  private static let twoCards = KeyRowLayout.padding * 4 + KeyRowLayout.cardGap
+    /// A key's width on the row: where the keys pack, the pitch, but the joystick, which a finger slides on, and a key
+    /// alone in its card, whose card stays round, keep a key's.
+    ///
+    /// - Parameter each: The key.
+    /// - Returns: Its width.
+    func width(of each: KeyRowKey) -> CGFloat {
+      keepsWidth(each) ? key : pitch
+    }
+
+    // Whether a key keeps a key's width where the keys pack.
+    fileprivate func keepsWidth(_ each: KeyRowKey) -> Bool {
+      each == .arrows || left == [each] || right == [each]
+    }
+  }
 
   /// A key's width at the person's text size: as scaled, but never under the touch minimum, nor over the most a key
   /// grows.
@@ -65,7 +79,10 @@ enum KeyRowFit {
     return max(1, Int(fits.rounded(.down)))
   }
 
-  /// The row's layout.
+  /// The row's layout. Where its keys don't fit at a key's width they pack closer: the left card keeps its last key
+  /// alone and the keys before it lead the middle, and the middle's keys spread to fill the room the cards leave it,
+  /// whole keys and the cut of the next where it scrolls. Where the middle would show fewer than two keys whole, the
+  /// left card's keys join it.
   ///
   /// - Parameters:
   ///   - width: The row's width, its padding included.
@@ -85,14 +102,14 @@ enum KeyRowFit {
     let slots = slots(width: width, key: key)
     let count = left.count + middle.count + right.count
     if count <= slots {
-      return Layout(mode: .fits, left: left, middle: middle, right: right, apart: slots > count)
+      return Layout(mode: .fits, left: left, middle: middle, right: right, key: key, pitch: key, apart: slots > count)
     }
-    let three = width - threeCards - CGFloat(left.count + right.count) * key
-    if !left.isEmpty, whole(three / key) >= 2 {
-      return scrolling(.threeCards, room: three, key: key, left: left, middle: middle, right: right)
+    let lead = Array(left.suffix(1))
+    let three = packed(width: width, key: key, left: lead, middle: Array(left.dropLast()) + middle, right: right)
+    if !lead.isEmpty, !three.scrolls || three.whole >= 2 {
+      return three
     }
-    let two = width - twoCards - CGFloat(right.count) * key
-    return scrolling(.twoCards, room: two, key: key, left: [], middle: left + middle, right: right)
+    return packed(width: width, key: key, left: [], middle: left + middle, right: right)
   }
 
   /// More's tray, line by line, in the person's order: as few lines as the row's cells allow, the keys shared among
@@ -131,25 +148,32 @@ enum KeyRowFit {
     max((width - KeyRowLayout.padding * 2) / CGFloat(lines.first?.count ?? 1), Self.key(key))
   }
 
-  // The middle scrolling in `room`: its whole keys, the cut of the next, and what is left either side of it, in halves
-  // between the two gaps of three cards, or all in the one gap of two, so the row's leading edge stays in line.
-  private static func scrolling(
-    _ mode: KeyRowMode,
-    room: CGFloat,
+  // The keys packed in cards a gap apart, the middle's sharing the room left with the side cards' packed keys at one
+  // pitch, no closer than the least: every key where they fit, else as many whole as leave the next cut by two fifths
+  // to a half of itself.
+  private static func packed(
+    width: CGFloat,
     key: CGFloat,
     left: [KeyRowKey],
     middle: [KeyRowKey],
     right: [KeyRowKey]
   ) -> Layout {
-    let shown = max(room, .zero) / key
-    let whole = whole(shown)
-    let cut = min(max(shown - CGFloat(whole), .zero), KeyRowLayout.cutMost)
-    let rest = max(room - (CGFloat(whole) + cut) * key, .zero)
-    let spare =
-      mode == .threeCards
-      ? EdgeInsets(top: .zero, leading: rest / 2, bottom: .zero, trailing: rest / 2)
-      : EdgeInsets(top: .zero, leading: .zero, bottom: .zero, trailing: rest)
-    return Layout(mode: mode, left: left, middle: middle, right: right, whole: whole, cut: cut, spare: spare)
+    var row = Layout(mode: .fits, left: left, middle: middle, right: right, key: key, pitch: key, packed: true)
+    let sides = left + right
+    let kept = CGFloat(sides.filter { row.keepsWidth($0) }.count)
+    let packing = CGFloat(sides.count) - kept
+    let cards = CGFloat(left.isEmpty ? 2 : 3)
+    let room = width - cards * KeyRowLayout.padding * 2 - (cards - 1) * KeyRowLayout.cardGap - kept * key
+    let shown = max(room / (key * KeyRowLayout.packedKey) - packing, .zero)
+    row.whole = middle.count
+    if shown < CGFloat(middle.count) {
+      row.mode = left.isEmpty ? .twoCards : .threeCards
+      row.whole = whole(shown)
+      row.cut = min(shown - CGFloat(row.whole), KeyRowLayout.cutMost)
+    }
+    let across = packing + CGFloat(row.whole) + row.cut
+    row.pitch = across > .zero ? min(max(room, .zero) / across, key) : key
+    return row
   }
 
   // How many keys show whole in room for `shown` keys, so the next shows at least two fifths of itself.

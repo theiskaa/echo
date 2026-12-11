@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// The middle of the keys row where its keys don't fit: a card of the side cards' glass whose keys scroll sideways
-/// and rest on whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and its presses waiting
-/// (``KeyRowTouch``).
+/// The middle of the keys row where its keys don't all show: a card of the side cards' glass whose keys, packed at the
+/// layout's pitch, scroll sideways and rest on whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and
+/// its presses waiting (``KeyRowTouch``).
 struct KeyRowMiddle: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
-  /// A key's width and height.
-  let side: CGFloat
   /// The glass's corner.
   let corner: CGFloat
   let send: (KeyRowEvent) -> Void
@@ -23,7 +21,14 @@ struct KeyRowMiddle: View {
     ScrollView(.horizontal) {
       HStack(spacing: .zero) {
         ForEach(state.caps(layout.middle), id: \.key) { cap in
-          KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, waiting: waiting, send: send)
+          KeyRowKeyFace(
+            cap: cap,
+            width: pitch,
+            height: layout.key,
+            haptics: state.haptics,
+            waiting: waiting,
+            send: send
+          )
         }
       }
       .scrollTargetLayout()
@@ -95,7 +100,7 @@ struct KeyRowMiddle: View {
   private func pinned(_ keys: [KeyRowKey], dotted: Bool) -> some View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
+        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, haptics: state.haptics, send: send)
           .overlay(alignment: .topTrailing) {
             if dotted, cap.key == keys.last {
               Circle()
@@ -126,12 +131,12 @@ struct KeyRowMiddle: View {
   private var mask: some View {
     HStack(spacing: .zero) {
       Color.clear
-        .frame(width: CGFloat(pins.leading.count) * side)
+        .frame(width: CGFloat(pins.leading.count) * pitch)
       edge(leadingCut, from: .leading)
       Color.black
       edge(trailingCut, from: .trailing)
       Color.clear
-        .frame(width: CGFloat(pins.trailing.count) * side)
+        .frame(width: CGFloat(pins.trailing.count) * pitch)
     }
   }
 
@@ -162,14 +167,14 @@ struct KeyRowMiddle: View {
   }
 
   private var cut: KeyRowCut {
-    KeyRowCut(count: layout.middle.count, key: side, offset: offset, view: view)
+    KeyRowCut(count: layout.middle.count, key: pitch, offset: offset, view: view)
   }
 
   private var pins: KeyRowPins {
     KeyRowPins.of(
       layout.middle,
       latches: state.latches,
-      key: side,
+      key: pitch,
       offset: offset,
       view: view,
       whole: layout.whole
@@ -184,7 +189,12 @@ struct KeyRowMiddle: View {
   }
 
   private var view: CGFloat {
-    (CGFloat(layout.whole) + layout.cut) * side
+    (CGFloat(layout.whole) + layout.cut) * pitch
+  }
+
+  // A key's width in it.
+  private var pitch: CGFloat {
+    layout.pitch
   }
 
   // A key cut at an edge comes whole into view: one after the part in view becomes its last whole key, one before
@@ -214,7 +224,7 @@ struct KeyRowMiddle: View {
       return
     }
     withAnimation(Motion.nudge.delay(Motion.nudgeDelay)) {
-      position.scrollTo(x: side)
+      position.scrollTo(x: pitch)
     } completion: {
       withAnimation(Motion.nudge) {
         position.scrollTo(x: .zero)

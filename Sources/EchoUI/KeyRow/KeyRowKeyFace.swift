@@ -11,8 +11,10 @@ import SwiftUI
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
-  /// Its width and height.
-  let side: CGFloat
+  /// Its width: a key's, or less where the row packs its keys closer.
+  let width: CGFloat
+  /// Its height: a key's.
+  let height: CGFloat
   /// Whether its presses and locks play haptics.
   let haptics: Bool
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
@@ -93,7 +95,7 @@ struct KeyRowKeyFace: View {
 
   private var filled: some View {
     face
-      .frame(width: side, height: side)
+      .frame(width: width, height: height)
       .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn)
   }
 

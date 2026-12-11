@@ -3,11 +3,11 @@ import SwiftUI
 /// The keys row: the keys a touch screen lacks, on glass across the foot of the Mac's picture while the person controls
 /// it, as the person arranged them (``KeyRowFit``). Where every key fits, the left card's and the middle's keys stand
 /// at the leading end and the right card's at the trailing end, on one glass or, with a cell to spare, on two apart;
-/// where they don't, the row is three cards a gap apart, or two, with the picture between them, and the middle scrolls
-/// (``KeyRowMiddle``). More's tray opens above the row, and `strip`, while there is one, right over it, under the tray
-/// and the tip. Its keys are pressed as real keys (``KeyRowKeyFace``). While input doesn't go to the Mac its keys, tray
-/// and tip are dimmed and take no touch; the strip stays as it is. A phone's or a folded Duo's row is this one at their
-/// width.
+/// where they don't, the keys pack closer in three cards a gap apart, or two, with the picture between them, and the
+/// middle scrolls where its keys still don't all show (``KeyRowMiddle``). More's tray opens above the row, and `strip`,
+/// while there is one, right over it, under the tray and the tip. Its keys are pressed as real keys
+/// (``KeyRowKeyFace``). While input doesn't go to the Mac its keys, tray and tip are dimmed and take no touch; the
+/// strip stays as it is. A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -63,7 +63,7 @@ struct KeyRow<Strip: View>: View {
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.slots(width: width, key: scaled))
                   KeyRowTray(lines: lines, cell: KeyRowFit.trayCell(width: width, key: scaled, lines: lines)) {
-                    key($0, marked: false)
+                    key($0, width: side, marked: false)
                   }
                   .transition(trayMotion)
                 }
@@ -87,57 +87,61 @@ struct KeyRow<Strip: View>: View {
       }
   }
 
-  // Every key on one glass or two apart where they fit; else the cards, the middle scrolling between them.
+  // Every key on one glass or two apart where they fit; else the cards packed, the middle between them.
   @ViewBuilder private func cards(_ layout: KeyRowFit.Layout) -> some View {
     let marked = state.marksMore
-    if !layout.scrolls, layout.apart {
+    if !layout.packed, layout.apart {
       HStack(spacing: .zero) {
         if !layout.left.isEmpty || !layout.middle.isEmpty {
-          card([layout.left, layout.middle], marked: marked)
+          card([layout.left, layout.middle], layout: layout, marked: marked)
         }
         Spacer(minLength: .zero)
-        card([layout.right], marked: marked)
+        card([layout.right], layout: layout, marked: marked)
       }
-    } else if !layout.scrolls {
+    } else if !layout.packed {
       HStack(spacing: .zero) {
-        blocks([layout.left, layout.middle], marked: marked)
+        blocks([layout.left, layout.middle], layout: layout, marked: marked)
         Spacer(minLength: .zero)
-        blocks([layout.right], marked: marked)
+        blocks([layout.right], layout: layout, marked: marked)
       }
       .padding(KeyRowLayout.padding)
       .glassCard(radius: corner)
     } else {
       HStack(spacing: .zero) {
         if !layout.left.isEmpty {
-          card([layout.left], marked: marked)
-            .padding(.trailing, KeyRowLayout.cardGap + layout.spare.leading)
+          card([layout.left], layout: layout, marked: marked)
+            .padding(.trailing, KeyRowLayout.cardGap)
         }
-        KeyRowMiddle(layout: layout, state: state, side: side, corner: corner, send: send)
-          .id(layout.middle)
+        if layout.scrolls {
+          KeyRowMiddle(layout: layout, state: state, corner: corner, send: send)
+            .id(layout.middle)
+        } else if !layout.middle.isEmpty {
+          card([layout.middle], layout: layout, marked: marked)
+        }
         Spacer(minLength: KeyRowLayout.cardGap)
-        card([layout.right], marked: marked)
+        card([layout.right], layout: layout, marked: marked)
       }
     }
   }
 
-  private func card(_ keys: [[KeyRowKey]], marked: Bool) -> some View {
-    blocks(keys, marked: marked)
+  private func card(_ keys: [[KeyRowKey]], layout: KeyRowFit.Layout, marked: Bool) -> some View {
+    blocks(keys, layout: layout, marked: marked)
       .padding(KeyRowLayout.padding)
       .glassCard(radius: corner)
   }
 
-  private func blocks(_ keys: [[KeyRowKey]], marked: Bool) -> some View {
+  private func blocks(_ keys: [[KeyRowKey]], layout: KeyRowFit.Layout, marked: Bool) -> some View {
     KeyRowBlocks(
       blocks: keys.filter { !$0.isEmpty },
       side: side
-    ) { key($0, marked: marked) }
+    ) { key($0, width: layout.width(of: $0), marked: marked) }
   }
 
-  @ViewBuilder private func key(_ key: KeyRowKey, marked: Bool) -> some View {
+  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, marked: Bool) -> some View {
     if let cap = state.caps([key])
       .first
     {
-      face(cap)
+      face(cap, width: width)
         .overlay(alignment: .topTrailing) {
           if key == .more, marked {
             Circle()
@@ -150,7 +154,7 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  @ViewBuilder private func face(_ cap: KeyRowCap) -> some View {
+  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat) -> some View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(
@@ -161,7 +165,7 @@ struct KeyRow<Strip: View>: View {
         send: send
       )
     case .word, .glyph, .symbol, .pageArrow, .more:
-      KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
+      KeyRowKeyFace(cap: cap, width: width, height: side, haptics: state.haptics, send: send)
     }
   }
 

@@ -72,8 +72,13 @@ public enum KeyRowLayout {
   static let pageBar = CGSize(width: 0.42, height: 0.077)
   /// Where the two bars cross the up arrow's shaft, down its symbol's frame: below the arrowhead, which ends at 0.45.
   static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
-  /// Between the row's cards where its keys don't fit on one, the picture showing between them.
-  static let cardGap: CGFloat = 8
+  /// Between the row's cards where its keys don't fit on one, the picture showing between them: narrow, so the room
+  /// goes to the keys.
+  static let cardGap: CGFloat = 6
+  /// The least a key's cell takes across where the keys don't all fit at a key's width and pack closer, of a key's
+  /// width: a three-letter word such as "esc" or "tab" stays whole on it at every text size. The cell keeps a key's
+  /// height, and cells still touch, so a finger has the whole of it.
+  static let packedKey: CGFloat = 0.75
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
   static let fade: CGFloat = 24
   /// The least of a key a scrolling card shows cut at its edge, of a key's width: enough of its glyph to see a key

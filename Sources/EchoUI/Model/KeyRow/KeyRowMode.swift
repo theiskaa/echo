@@ -1,4 +1,4 @@
-/// How the keys row lays out at its width: every key on one glass, or a middle that scrolls between fixed cards.
+/// How the keys row lays out at its width: every key showing, or a middle that scrolls between fixed cards.
 public enum KeyRowMode: Equatable, Sendable {
   /// Every key fits: nothing scrolls.
   case fits
