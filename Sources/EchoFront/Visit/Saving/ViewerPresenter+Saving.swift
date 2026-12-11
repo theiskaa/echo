@@ -1,11 +1,8 @@
-import EchoLink
 import EchoUI
-import Foundation
 
 /// What a visit shows of what the device saves: the mark beside its state, a leaf for the person's own modes and a
 /// thermometer for heat, the card the mark opens, with a line for each step that holds and Save Energy's switch, the
-/// note at the picture's foot, and the stats card's lines, with the data the visit has used. A Mac gives nothing to
-/// show, and shows none of them.
+/// note at the picture's foot, and the stats card's line. A Mac gives nothing to show, and shows none of them.
 extension ViewerPresenter {
   // A leaf reads as saving without naming a battery, which Low Data Mode has nothing to do with, and iOS shows Low
   // Power Mode's own battery in its status bar. A thermometer says the picture is slower for the device's sake.
@@ -63,25 +60,17 @@ extension ViewerPresenter {
     )
   }
 
-  /// The stats card's lines that say why the device saves, or that it saves nothing, and how much data the visit has
-  /// used both ways.
+  /// The stats card's line that says why the device saves, or that it saves nothing.
   ///
   /// - Parameters:
   ///   - saving: What the device saves.
-  ///   - carried: What the visit's links have carried.
   ///   - here: The device.
-  /// - Returns: The lines.
-  static func savingLines(_ saving: SavingShown, carried: DataCount, here: Here) -> [StatsLine] {
-    [
-      StatsLine(
-        label: ViewerWords.saving,
-        value: saving.reason.map { ViewerWords.savingReason($0, here: here) } ?? ViewerWords.none
-      ),
-      StatsLine(
-        label: ViewerWords.thisVisit,
-        value: ByteCountFormatter.string(fromByteCount: Int64(carried.bytes), countStyle: .decimal)
-      ),
-    ]
+  /// - Returns: The line.
+  static func savingLine(_ saving: SavingShown, here: Here) -> StatsLine {
+    StatsLine(
+      label: ViewerWords.saving,
+      value: saving.reason.map { ViewerWords.savingReason($0, here: here) } ?? ViewerWords.none
+    )
   }
 
   // The mark's symbol and its ink: quiet for a mode the person chose, orange for heat.

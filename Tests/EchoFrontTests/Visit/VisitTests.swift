@@ -212,7 +212,7 @@ struct VisitTests {
     await eventually { visit.visiting == nil }
     #expect(visit.carried == first.tally.carried)
     visit.send(.pairAgain)
-    await eventually { visit.carried == .none }
+    await eventually { visit.carried == .zero }
   }
 
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")

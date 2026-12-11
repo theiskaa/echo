@@ -184,7 +184,7 @@ package final class Visit {
   /// What the visit's links have carried both ways, as IP bytes and packets, from the person opening the Mac or pairing
   /// again: its sessions' before the one now, and that one's so far. An estimate.
   var carried: DataCount {
-    state.earlier.reduce(session?.tally?.carried ?? .none) { $0 + $1.carried }
+    state.earlier.reduce(session?.tally?.carried ?? .zero) { $0 + $1.carried }
   }
 
   /// What the View menu shows of this visit.

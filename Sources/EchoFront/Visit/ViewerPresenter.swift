@@ -48,7 +48,7 @@ package enum ViewerPresenter {
     keysCapped: String,
     canDownload: Bool = false,
     saving: SavingShown? = nil,
-    carried: DataCount = .none
+    carried: DataCount = .zero
   ) -> ViewerChromeState {
     // The name as the sentences below hold it; the header shows it as it is.
     let name = macs.name.inSentence
@@ -461,8 +461,13 @@ package enum ViewerPresenter {
       return
     }
     state.hasPicture = true
-    let saved = saving.map { savingLines($0, carried: carried, here: here) } ?? []
-    state.statsLines = state.showsStats ? stats(watching, saving: saved) : []
+    let device = saving.map {
+      [
+        savingLine($0, here: here),
+        StatsLine(label: ViewerWords.thisVisit, value: size(carried.sentBytes + carried.receivedBytes)),
+      ]
+    }
+    state.statsLines = state.showsStats ? stats(watching, device: device ?? []) : []
     state.canControl = watching.control == .allowed
     state.mode = state.canControl ? mode : .watching
     state.status =
@@ -537,8 +542,8 @@ package enum ViewerPresenter {
 
   /// The stats card: how long a picture takes from screen to screen (the median, and the slowest twentieth), how
   /// often and how large it comes, the round trip, where the time goes, how sharp it is, and how many are late; and
-  /// last, where the device saves while it shows a Mac, the lines that say why and how much data the visit has used.
-  static func stats(_ watching: Watching, saving: [StatsLine] = []) -> [StatsLine] {
+  /// last, the device's own, such as why it saves and the data the visit has used.
+  static func stats(_ watching: Watching, device: [StatsLine] = []) -> [StatsLine] {
     let summary = watching.stats
     let lines = [
       StatsLine(label: ViewerWords.delay, value: delay(summary)),
@@ -556,7 +561,7 @@ package enum ViewerPresenter {
       StatsLine(label: ViewerWords.quality, value: summary.map { ViewerWords.qp($0.qp) } ?? none),
       StatsLine(label: ViewerWords.late, value: summary.map { ViewerWords.lateFrames($0.late) } ?? none),
     ]
-    return lines + saving
+    return lines + device
   }
 
   private static func delay(_ summary: StatsSummary?) -> String {
@@ -576,6 +581,11 @@ package enum ViewerPresenter {
   }
 
   private static func bytes(_ count: Int) -> String {
-    ViewerWords.bytes(ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .decimal))
+    ViewerWords.bytes(size(count))
+  }
+
+  // A count of bytes as a person reads it, such as 38 MB.
+  private static func size(_ count: Int) -> String {
+    ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .decimal)
   }
 }

@@ -96,6 +96,10 @@ package enum ViewerWords {
   static let frames = String(localized: "Frames", comment: "Stats: frames shown a second")
   static let picture = String(localized: "Picture", comment: "Stats: the picture's size in pixels")
   static let data = String(localized: "Data", comment: "Stats: picture data a second")
+  static let thisVisit = String(
+    localized: "This visit",
+    comment: "Stats: the data this visit has used both ways, in bytes, estimated"
+  )
   static let roundTrip = String(localized: "Round trip", comment: "Stats: network round trip")
   static let encode = String(localized: "Encode", comment: "Stats: capture to encoded, on the other Mac")
   static let network = String(localized: "Network", comment: "Stats: encoded there to received here")

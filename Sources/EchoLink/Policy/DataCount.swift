@@ -50,7 +50,7 @@ public struct DataCount: Equatable, Sendable {
   public var receivedPackets: Int
 
   /// Nothing carried.
-  public static let none = DataCount(sentBytes: 0, sentPackets: 0, receivedBytes: 0, receivedPackets: 0)
+  public static let zero = DataCount(sentBytes: 0, sentPackets: 0, receivedBytes: 0, receivedPackets: 0)
 
   /// A count.
   ///
@@ -87,11 +87,6 @@ public struct DataCount: Equatable, Sendable {
   // A packet's IP, UDP and QUIC headers and its tag.
   private static func headers(over route: Route) -> Int {
     (route.ipv6 ? ipv6Headers : ipv4Headers) + quicHeader + tag
-  }
-
-  /// Both ways together, in bytes.
-  public var bytes: Int {
-    sentBytes + receivedBytes
   }
 
   /// The count as the log shows it, its bytes as they are, to be set beside a capture's.

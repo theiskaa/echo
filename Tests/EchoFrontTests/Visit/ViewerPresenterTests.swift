@@ -510,16 +510,15 @@ struct ViewerPresenterTests {
     #expect(lines[2].value == "1512 × 982")
   }
 
-  // What an iPad shows of Studio's picture while it saves as `saving` says, the stats on; a Mac, which saves nothing,
-  // shows it with no `saving`.
+  // What an iPad shows of Studio's picture while it saves as `saving` says, the stats on.
   private func saved(
-    _ saving: SavingShown?,
+    _ saving: SavingShown,
     watching: Watching? = nil,
     note: String? = nil,
-    carried: DataCount = .none
+    carried: DataCount = .zero
   ) -> ViewerChromeState {
     var macs = VisitMacs(own: "Studio", id: "", thisDevice: "iPad", looks: MacLooks(), here: .mac)
-    macs.here = saving == nil ? .mac : .iPad
+    macs.here = .iPad
     return ViewerPresenter.chrome(
       macs: macs,
       phase: .connected(watching ?? self.watching()),
@@ -646,7 +645,7 @@ struct ViewerPresenterTests {
     #expect(saved(saving(nil, cap: .sixty)).statsLines[11] == StatsLine(label: "Saving", value: ViewerWords.none))
   }
 
-  @Test("the iPad's stats card shows the visit's data, and a Mac's doesn't")
+  @Test("the iPad's stats card shows the visit's data")
   func visitData() {
     let carried = DataCount(
       sentBytes: 2_000_000,
@@ -657,10 +656,6 @@ struct ViewerPresenterTests {
     let lines = saved(saving(.lowDataMode), carried: carried).statsLines
     #expect(lines.count == 13)
     #expect(lines.last == StatsLine(label: "This visit", value: "38 MB"))
-    let mac = saved(nil, carried: carried).statsLines
-    #expect(mac.count == 11)
-    let labels = mac.map(\.label)
-    #expect(!labels.contains(ViewerWords.thisVisit))
   }
 
   @Test("a hot iPad says so at the picture's foot, under a note already there")

@@ -32,7 +32,7 @@ struct DataCountTests {
 
   @Test("a link that carried nothing counts nothing")
   func empty() {
-    #expect(DataCount(StreamCount()) == .none)
+    #expect(DataCount(StreamCount()) == .zero)
   }
 
   @Test("the link's line counts what it carried each way, its bytes as they are and its packets")
