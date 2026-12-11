@@ -3,6 +3,21 @@ import Foundation
 import Network
 
 extension TailnetRoute {
+  /// The route as text: an address written as usual, a name as it is.
+  public var address: String {
+    switch kind {
+    case .name:
+      String(decoding: bytes, as: UTF8.self)
+    case .ipv4:
+      bytes.map(String.init)
+        .joined(separator: ".")
+    case .ipv6:
+      stride(from: 0, to: bytes.count, by: 2)
+        .map { String(UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1]), radix: 16) }
+        .joined(separator: ":")
+    }
+  }
+
   /// Whether `address` is this route: an address by its bytes, so an IPv6 address written short is one too, and a name
   /// whatever its case.
   ///

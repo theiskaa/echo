@@ -27,21 +27,6 @@ public enum ReachOrder {
     let route = preferred.lazy
       .compactMap { kind in routes.first { $0.kind == kind } }
       .first
-    return route.map(text)
-  }
-
-  private static func text(_ route: TailnetRoute) -> String {
-    let bytes = route.bytes
-    return switch route.kind {
-    case .name:
-      String(decoding: bytes, as: UTF8.self)
-    case .ipv4:
-      bytes.map(String.init)
-        .joined(separator: ".")
-    case .ipv6:
-      stride(from: 0, to: bytes.count, by: 2)
-        .map { String(UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1]), radix: 16) }
-        .joined(separator: ":")
-    }
+    return route?.address
   }
 }
