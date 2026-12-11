@@ -30,4 +30,14 @@ struct StageInputFocusTests {
     input.hardwareKeyboard = true
     #expect(!input.typing)
   }
+
+  @Test("a key from a hardware keyboard GameController never reported tells one is attached, so focus isn't wanted")
+  func keyTellsHardwareKeyboard() {
+    let (input, wanted) = controlling()
+    input.toggleKeyboard()
+    _ = input.began(.test(0x04, 0, "a"))
+    #expect(input.hardwareKeyboard)
+    #expect(!input.typing)
+    #expect(wanted.all == [true, false])
+  }
 }

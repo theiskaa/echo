@@ -48,7 +48,8 @@ final class StageInput {
       }
     }
   }
-  /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus.
+  /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
+  /// as GameController or Echo's own keyboard tells, or as a key comes from one.
   /// One newly attached is what the person is about to type on: the on-screen keyboard goes, and the keys row gives way
   /// at once, as after a key typed on it. With none attached, the row shows by itself.
   var hardwareKeyboard: Bool {
@@ -161,10 +162,11 @@ final class StageInput {
     followers[ObjectIdentifier(owner)] = nil
   }
 
-  /// A key went down on a view taking the keys.
+  /// A key went down on a view taking the keys. Only a hardware keyboard's keys come here, so one is attached.
   ///
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
+    hardwareKeyboard = true
     note(.keyOrClick)
     forgetTail()
     let outcome = keys.began(press)
