@@ -304,10 +304,12 @@ final class StagePane {
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
-  /// display other than the one shown keeps the zoom of the one before, and opens at its own kept zoom, else at Fit.
+  /// display other than the one shown ends the zoom to type, keeps the zoom of the one before, and opens at its own
+  /// kept zoom, else at Fit.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     if other {
+      endTypingZoom()
       keep()
       ask.forget()
       region = nil

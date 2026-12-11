@@ -106,6 +106,22 @@ struct StagePaneTypingTests {
     #expect(keeps.all == [nil])
   }
 
+  @Test("another display showing ends the zoom to type, so the one left keeps its own zoom and the new one stays put")
+  func displaySwitchEndsTheZoomToType() {
+    let (pane, _) = pane()
+    let keeps = Recorder<KeptZoom?>()
+    pane.keepZoom = { _, zoom in keeps.record(zoom) }
+    pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1.5, middle: StagePane.centre) : nil }
+    pane.input.typing = true
+    #expect(pane.zoom == .zoomed(1))
+    var second = builtIn
+    second.id = 2
+    pane.show(display: second)
+    #expect(keeps.all == [nil])
+    pane.input.keyboardHidden()
+    #expect(pane.zoom == .zoomed(1.5))
+  }
+
   @Test("a caret heard at a zoom is followed while typing, and not after the person pans, until they type")
   func followsTheCaret() throws {
     let (pane, _) = pane()

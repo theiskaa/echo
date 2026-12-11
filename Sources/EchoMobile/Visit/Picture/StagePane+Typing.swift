@@ -28,9 +28,9 @@ extension StagePane {
     }
   }
 
-  /// The visit ends, and the zoom to type with it, as if the person put the keyboard away: the zoom and the middle
-  /// from before come back at once, before the zoom is kept for the display, so the zoom kept is the person's own and
-  /// the next visit's keyboard zooms afresh.
+  /// The visit ends, or another display shows, and the zoom to type with it, as if the person put the keyboard away:
+  /// the zoom and the middle from before come back at once, before the zoom is kept for the display, so the zoom kept
+  /// is the person's own, the next visit's keyboard zooms afresh, and nothing comes back on a display it wasn't of.
   func endTypingZoom() {
     if let back = typingZoom.keyboardWent(byPerson: true) {
       take(back.zoom, middle: back.middle)
