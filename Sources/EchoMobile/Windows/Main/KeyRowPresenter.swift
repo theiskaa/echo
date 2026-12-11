@@ -3,8 +3,8 @@ import EchoUI
 import EchoWire
 
 /// The keys row as it shows: the person's keys where they placed them, More, the arrows and the Keyboard key in the
-/// right card, More's tray ending in Customize, and each key's face, its VoiceOver words and, for a modifier, its
-/// latch. Pure.
+/// right card, More's tray ending in Customize, each key's face, its VoiceOver words and, for a modifier, its latch;
+/// its tips, and the strip of typed text over it. Pure.
 nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///
@@ -85,6 +85,35 @@ nonisolated enum KeyRowPresenter {
   static func cutOffTip(_ cut: TextSending.CutOff, modifiers: Modifiers, mac: String) -> KeyRowTip {
     let keys = KeyCharacters.symbols(modifiers.intersection(.chord))
     return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
+  }
+
+  /// The strip of typed text over the row: what waits, an input method's composition, and the note, in the Mac's
+  /// name; only while text is held, and not while More's tray stands in its place.
+  ///
+  /// - Parameters:
+  ///   - typed: What the strip shows of what is typed.
+  ///   - mac: The Mac's name.
+  ///   - trayOpen: Whether More's tray is open.
+  /// - Returns: The strip; nil while it doesn't show.
+  static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool) -> TypingStripState? {
+    guard typed.shows, !trayOpen else {
+      return nil
+    }
+    let note: String? =
+      switch typed.note {
+      case .paused: KeyRowWords.typingPaused
+      case .mayNotHaveReached: KeyRowWords.mayNotHaveReached(mac)
+      case nil: nil
+      }
+    return TypingStripState(
+      waiting: typed.waiting,
+      composing: typed.composing,
+      note: note,
+      send: KeyRowWords.send,
+      sendAndReturn: KeyRowWords.sendAndReturn,
+      clear: KeyRowWords.clear,
+      canSend: typed.sends
+    )
   }
 
   // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with

@@ -8,6 +8,14 @@ struct KeyRowPresenterTests {
     try #require(state.caps([key]).first)
   }
 
+  private func shown(_ waiting: String, composing: String = "", note: HeldText.Note? = nil) -> TypingShown {
+    var shown = TypingShown()
+    shown.waiting = waiting
+    shown.composing = composing
+    shown.note = note
+    return shown
+  }
+
   @Test("More is the word more, filled while its tray shows, and reads whether it does")
   func moreTray() throws {
     let closed = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
@@ -150,5 +158,32 @@ struct KeyRowPresenterTests {
     #expect(lock.words == "With ⌃⌘ on, this would lock Studio's screen.")
     let out = KeyRowPresenter.cutOffTip(.logsOut, modifiers: [.shift, .command], mac: "Studio")
     #expect(out.words == "With ⇧⌘ on, this would log out of Studio.")
+  }
+
+  @Test("the strip shows only while text is held, and not while More's tray stands in its place")
+  func shows() {
+    #expect(KeyRowPresenter.strip(TypingShown(), mac: "Studio", trayOpen: false) == nil)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: true) == nil)
+    let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", trayOpen: false)
+    #expect(strip?.waiting == "hi")
+    #expect(strip?.composing == "かな")
+    #expect(strip?.canSend == true)
+    #expect(strip?.note == nil)
+  }
+
+  @Test("while paused what is typed waits and Send waits; after, the strip says it may not have reached the Mac")
+  func notes() {
+    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", trayOpen: false)
+    #expect(paused?.note == "The picture is paused. What you type waits here.")
+    #expect(paused?.canSend == false)
+    let back = KeyRowPresenter.strip(shown("hi", note: .mayNotHaveReached), mac: "Studio", trayOpen: false)
+    #expect(back?.note == "This may not have reached Studio.")
+    #expect(back?.canSend == true)
+  }
+
+  @Test("an input method's composition alone shows the strip, with nothing to send")
+  func composingAlone() {
+    let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", trayOpen: false)
+    #expect(strip?.canSend == false)
   }
 }

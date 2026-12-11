@@ -666,7 +666,7 @@ final class MobileController {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
-    return TypingStripPresenter.state(input.typed, mac: mac, trayOpen: input.row.trayOpen)
+    return KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen)
   }
 
   // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac

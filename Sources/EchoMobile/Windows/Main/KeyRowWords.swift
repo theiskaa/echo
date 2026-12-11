@@ -197,4 +197,25 @@ nonisolated enum KeyRowWords {
     localized: "Hidden",
     comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is closed"
   )
+
+  static let send = String(localized: "Send", comment: "Typing strip: sends the text waiting there to the Mac")
+  static let sendAndReturn = String(
+    localized: "Send and Return",
+    comment: "Typing strip, VoiceOver: sends the text waiting there to the Mac, then Return"
+  )
+  static let clear = String(
+    localized: "Clear",
+    comment: "Typing strip: empties the text waiting there, sending nothing"
+  )
+  static let typingPaused = String(
+    localized: "The picture is paused. What you type waits here.",
+    comment: "Typing strip: the note while the picture is paused, so typed text waits there rather than being lost"
+  )
+
+  static func mayNotHaveReached(_ name: String) -> String {
+    String(
+      localized: "This may not have reached \(name).",
+      comment: "Typing strip: the note on text sent just before the picture paused; the name is the Mac's"
+    )
+  }
 }
