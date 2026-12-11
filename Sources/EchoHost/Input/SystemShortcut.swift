@@ -36,4 +36,17 @@ struct SystemShortcut: Hashable {
       }
     return keys.compactMap(\.self)
   }
+
+  /// Whether the shortcut is on, judged against macOS's own list of shortcuts, so it may be posted: listed once and on,
+  /// or listed more than once, which can't be told and is taken as on. The list says nothing of which shortcut an
+  /// entry is, so only a chord it holds exactly once can be told; one it holds more than once, as the arrows' chords
+  /// are held by the desktops and the window tiling shortcuts alike, can't be. Listed once and off, or not listed, it
+  /// would only reach the app in front.
+  ///
+  /// - Parameter list: Every shortcut macOS lists, on or off, fn in their modifiers as the list gives it.
+  /// - Returns: Whether it is on.
+  func isOn(in list: [SymbolicHotKey]) -> Bool {
+    let listings = list.filter { $0.code == code && $0.modifiers == modifiers }
+    return listings.count > 1 || listings.map(\.enabled) == [true]
+  }
 }

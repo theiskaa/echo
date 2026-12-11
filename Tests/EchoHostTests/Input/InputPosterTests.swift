@@ -29,7 +29,7 @@ final class InputPosterTests {
     let poster = InputPoster(
       clipboard: Clipboard(pasteboard) { .ask },
       opening: SystemOpening { _ in false },
-      hotKeys: ShortcutList {
+      shortcuts: ShortcutList {
         reads.record(())
         return lists.withLock { $0.isEmpty ? nil : $0.removeFirst() }
       },

@@ -20,7 +20,7 @@ actor InputPoster {
   private let clipboard: Clipboard
   private let dropping: @Sendable ([URL], CGPoint) async -> Bool
   private let opening: SystemOpening
-  private let hotKeys: ShortcutList
+  private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
@@ -35,13 +35,13 @@ actor InputPoster {
   /// - Parameters:
   ///   - clipboard: Where text the viewer copied goes, before the ⌘V that pastes it.
   ///   - opening: Opens the app a system action is.
-  ///   - hotKeys: macOS's own shortcuts, which a system action's is judged against.
+  ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would; whether the place there took them.
   init?(
     clipboard: Clipboard,
     opening: SystemOpening,
-    hotKeys: ShortcutList,
+    shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
     dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool
   ) {
@@ -52,7 +52,7 @@ actor InputPoster {
     self.source = source
     self.clipboard = clipboard
     self.opening = opening
-    self.hotKeys = hotKeys
+    self.shortcuts = shortcuts
     self.refused = refused
     self.dropping = dropping
     (queue, orders) = AsyncStream<Order>.makeStream()
@@ -167,7 +167,7 @@ actor InputPoster {
       }
     case .post(let shortcut, let judged):
       if judged {
-        guard let listed = await hotKeys.read(), SystemHotKeys.allows(shortcut, in: listed) else {
+        guard let listed = await shortcuts.read(), shortcut.isOn(in: listed) else {
           refused(action)
           return
         }
