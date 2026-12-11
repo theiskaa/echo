@@ -29,6 +29,14 @@ struct KeyboardLiftTests {
     #expect(KeyboardLift.lift(36, place: 4, cover: cover, bottom: bottom) == .zero)
   }
 
+  @Test("a place that can't clear both the cover and the bar stays clear of the cover, the same on every call")
+  func coverWinsSteadily() {
+    let first = KeyboardLift.lift(.zero, place: 15, cover: 20, bottom: bottom)
+    #expect(first == 11)
+    #expect(15 - first == 20 - KeyboardLift.margin)
+    #expect(KeyboardLift.lift(first, place: 15, cover: 20, bottom: bottom) == first)
+  }
+
   @Test("the picture never lifts past its own bottom")
   func neverPastItsBottom() {
     #expect(KeyboardLift.lift(.zero, place: 799, cover: 790, bottom: bottom) == 10)
