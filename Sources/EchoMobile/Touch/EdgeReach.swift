@@ -28,7 +28,7 @@ nonisolated struct EdgeReach {
   ///   - picture: The picture's frame, in the stage's points; at 100% it may reach past the stage.
   ///   - shown: The part of the stage nothing covers, in the same points.
   ///   - zoomed: Whether the picture is zoomed past Fit, where a band acts only along the picture's own edge.
-  init(picture: CGRect, shown: CGRect, zoomed: Bool = false) {
+  init(picture: CGRect, shown: CGRect, zoomed: Bool) {
     self.picture = picture
     uncovered = picture.intersection(shown)
     self.zoomed = zoomed
