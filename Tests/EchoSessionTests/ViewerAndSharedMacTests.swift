@@ -2,7 +2,6 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
-import Security
 import Synchronization
 import Testing
 
@@ -41,7 +40,7 @@ struct ViewerAndSharedMacTests {
     let text = try #require(ClipboardText("copied on work"))
     let copies = Mutex<[ClipboardCopy]>([.text(text)])
     let session = ViewerSession(
-      identity: try #require(Self.identity()),
+      identity: Identity.sample("Home"),
       name: "Home",
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
@@ -102,12 +101,8 @@ struct ViewerAndSharedMacTests {
     "a new Mac pairs through the code both people check, is remembered, gets in under the name the shared Mac took last, and its window's size starts the picture"
   )
   func pairsIntoSession() async throws {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let hostIdentity = try #require(
-      SecKeyCreateRandomKey(attributes as CFDictionary, nil)
-        .flatMap { Identity(privateKey: $0, name: "work", counter: .unsaved()) }
-    )
-    let viewerIdentity = try #require(Self.identity())
+    let hostIdentity = Identity.sample("work")
+    let viewerIdentity = Identity.sample("Home")
     let (viewer, host, close) = Link.memoryPair(viewer: viewerIdentity.keyHash, host: hostIdentity.keyHash)
     let started = Mutex<[Viewport]>([])
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
@@ -233,7 +228,7 @@ struct ViewerAndSharedMacTests {
     let (arrivals, arrived) = AsyncStream<String>.makeStream()
     let transfers = Transfers(source: source.source, pause: { _ in }, report: { _ in })
     let session = ViewerSession(
-      identity: try #require(Self.identity()),
+      identity: Identity.sample("Home"),
       name: "Home",
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
@@ -347,7 +342,7 @@ struct ViewerAndSharedMacTests {
     }
     let fetches = Fetches(bringing: bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
     let session = ViewerSession(
-      identity: try #require(Self.identity()),
+      identity: Identity.sample("Home"),
       name: "Home",
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
@@ -535,7 +530,7 @@ struct ViewerAndSharedMacTests {
       cut.withLock { $0 = leg == 0 ? close : nil }
       let screen = Self.stillScreen()
       let session = ViewerSession(
-        identity: try #require(Self.identity()),
+        identity: Identity.sample("Home"),
         name: "Home",
         store: PairedMacsStore(keeping: .unsaved(), seal: seal),
         clock: ManualClock(),
@@ -612,7 +607,7 @@ struct ViewerAndSharedMacTests {
       }
     }
     let first = ViewerSession(
-      identity: try #require(Self.identity()),
+      identity: Identity.sample("Home"),
       name: "Home",
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: clock,
@@ -650,7 +645,7 @@ struct ViewerAndSharedMacTests {
     fault.release()
     _ = await sharedFirst
     let second = ViewerSession(
-      identity: try #require(Self.identity()),
+      identity: Identity.sample("Home"),
       name: "Home",
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
@@ -680,11 +675,5 @@ struct ViewerAndSharedMacTests {
     _ = await watching
     #expect(target.node("/in/big") == .file(big, runs: false))
     #expect(beforeCut > 0 && beforeCut < big.count && written.withLock { $0 } == big.count)
-  }
-
-  private static func identity() -> Identity? {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    return SecKeyCreateRandomKey(attributes as CFDictionary, nil)
-      .flatMap { Identity(privateKey: $0, name: "Home", counter: .unsaved()) }
   }
 }

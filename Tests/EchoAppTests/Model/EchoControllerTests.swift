@@ -2,7 +2,6 @@ import EchoHost
 import EchoLink
 import EchoTestSupport
 import Foundation
-import Security
 import Testing
 
 @testable import EchoApp
@@ -36,9 +35,7 @@ final class EchoControllerTests {
   // Echo with a key and the paired list `keeping` holds under `seal`.
   private func keyed(_ keeping: ListKeeping, seal: Seal, keyMoved: Bool = false) throws -> EchoController {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
-    let identity = try #require(Identity(privateKey: key, name: "home", counter: .unsaved()))
+    let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: keeping, seal: seal)
     let preferences = Preferences(try #require(UserDefaults(suiteName: Self.suite)))
     return EchoController(

@@ -2,7 +2,6 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
-import Security
 import Synchronization
 import Testing
 
@@ -638,11 +637,7 @@ struct ViewerSessionTests {
     awake: AwakeRule = .activities,
     report: @escaping @Sendable (ViewerState) -> Void
   ) throws -> ViewerSession {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let identity = try #require(
-      SecKeyCreateRandomKey(attributes as CFDictionary, nil)
-        .flatMap { Identity(privateKey: $0, name: "Home", counter: .unsaved()) }
-    )
+    let identity = Identity.sample("Home")
     return ViewerSession(
       identity: identity,
       name: "Home",

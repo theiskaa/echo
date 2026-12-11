@@ -2,7 +2,6 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
-import Security
 import Synchronization
 import Testing
 
@@ -507,11 +506,7 @@ struct HostServiceTests {
   private func make(hands: FakeHands = FakeHands(), screen: FakeScreen? = nil, tailnet: Tailnet? = nil) throws -> (
     HostService, PairedMacsStore, ManualClock, Recorder<HostState>
   ) {
-    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-    let identity = try #require(
-      SecKeyCreateRandomKey(attributes as CFDictionary, nil)
-        .flatMap { Identity(privateKey: $0, name: "work", counter: .unsaved()) }
-    )
+    let identity = Identity.sample("work")
     let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
     let clock = ManualClock()
     let states = Recorder<HostState>()
