@@ -8,13 +8,10 @@ import Foundation
 /// wrote in another shape costs only that field; a name this Echo doesn't know is dropped, a key or a shortcut kept
 /// twice is kept where it first stands, a key in no part it can stand in is dropped, a third key on the left leads the
 /// middle, a shortcut's key whose shortcut is gone is dropped, and Pointing, the only way by touch to switch how
-/// fingers point, comes back at the middle's end. A row kept by an older version gains the keys later versions added
-/// to the standard row, at More's end. Pure.
+/// fingers point, comes back at the middle's end. Pure.
 nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   static let version = 1
-  /// The keys each later version added to the standard row, by the version that added them; none yet.
-  static let added: [(version: Int, keys: [KeyRowKey])] = []
 
   /// The row as the person arranged it; nil while they never changed it.
   var arrangement: KeyRowArrangement?
@@ -35,10 +32,8 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
 
   /// The choice as kept, or the standard row with no shortcut where nothing is kept or it doesn't read.
   ///
-  /// - Parameters:
-  ///   - data: The kept value.
-  ///   - added: The keys each later version added to the standard row.
-  init(data: Data?, added: [(version: Int, keys: [KeyRowKey])] = Self.added) {
+  /// - Parameter data: The kept value.
+  init(data: Data?) {
     guard let data, let kept = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
       return
     }
@@ -60,16 +55,12 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
       return
     }
     let standard = KeyRowCatalog.standard
-    var row = KeyRowArrangement(
+    let row = KeyRowArrangement(
       left: left.map(keys) ?? standard.left,
       middle: middle.map(keys) ?? standard.middle,
       more: more.map(keys) ?? standard.more,
       arrows: arrows ?? standard.arrows
     )
-    let version = kept[Field.version] as? Int ?? .zero
-    for later in added where later.version > version {
-      row.more += later.keys
-    }
     arrangement = mended(row)
   }
 

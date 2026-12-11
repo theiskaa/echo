@@ -84,13 +84,4 @@ struct KeyRowChoiceTests {
     let kept = try data(["shortcuts": [["id": "a", "name": "", "modifiers": ["command"], "key": ["named": "paste"]]]])
     #expect(KeyRowChoice(data: kept).shortcuts.isEmpty)
   }
-
-  @Test("a row kept by an older version gains the keys a later one added, at More's end")
-  func addedKeys() throws {
-    let kept = try data(["version": 1, "middle": ["pointing"], "more": ["f1"]])
-    let choice = KeyRowChoice(data: kept, added: [(version: 2, keys: [.lookUp])])
-    #expect(choice.row.more == [.function(1), .lookUp])
-    let newer = try data(["version": 2, "middle": ["pointing"], "more": ["f1"]])
-    #expect(KeyRowChoice(data: newer, added: [(version: 2, keys: [.lookUp])]).row.more == [.function(1)])
-  }
 }
