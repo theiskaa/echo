@@ -160,6 +160,15 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults, kind: .iPad).gestureTipShown)
   }
 
+  @Test("the trackpad's first-use card is kept as put away once it is, so it shows once")
+  func keepsTrackpadTip() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults, kind: .iPhone)
+    #expect(!first.trackpadTipDone)
+    first.trackpadTipDone = true
+    #expect(MobilePreferences(suite.defaults, kind: .iPhone).trackpadTipDone)
+  }
+
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()
