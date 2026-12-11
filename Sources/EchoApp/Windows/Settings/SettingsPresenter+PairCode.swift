@@ -1,0 +1,83 @@
+import EchoLink
+import EchoUI
+import Foundation
+
+/// The sheet that pairs an iPhone or iPad, and Sharing's row that opens it.
+extension SettingsPresenter {
+  /// Sharing's row.
+  static let pairCodeRow = PairCodeRowState(
+    symbol: "qrcode",
+    title: PairCodeWords.title,
+    detail: PairCodeWords.rowDetail,
+    show: PairCodeWords.showCode
+  )
+
+  /// The device that scanned this Mac's code and waits for Allow, which the sheet asks about: a request with no code
+  /// to compare. One with a code is the prompt's.
+  ///
+  /// - Parameter request: The Mac asking, if any.
+  /// - Returns: The request, or nil when the sheet has none to ask about.
+  static func scan(_ request: PairingRequest?) -> PairingRequest? {
+    request?.code == nil ? request : nil
+  }
+
+  /// The sheet.
+  ///
+  /// - Parameters:
+  ///   - session: What the sheet keeps while it is up; nil when it isn't.
+  ///   - sharing: Whether this Mac is shared.
+  ///   - request: The Mac asking now, if any.
+  ///   - left: The time left to answer it.
+  ///   - locale: How that time is written.
+  /// - Returns: What the sheet draws, or nil when it isn't up.
+  static func pairCode(
+    _ session: PairCodeSession?,
+    sharing: Bool,
+    request: PairingRequest?,
+    left: Duration,
+    locale: Locale = .current
+  ) -> PairCodeState? {
+    guard let session else {
+      return nil
+    }
+    var state = PairCodeState(
+      title: PairCodeWords.title,
+      tile: .empty,
+      codeLabel: PairCodeWords.codeLabel,
+      line: PairCodeWords.scan,
+      note: nil,
+      action: nil,
+      cantScan: PairCodeWords.cantScan,
+      done: PairCodeWords.done,
+      request: nil
+    )
+    let again = RowAction(title: PairCodeWords.showAgain, event: .showPairCode)
+    if let scan = scan(request) {
+      let countdown = ApprovalPresenter.countdown(left: left, locale: locale)
+      let name = ApprovalPresenter.shown(scan.name)
+      state.request = PairAllowState(
+        title: PairCodeWords.allow(name),
+        message: PairCodeWords.scanned(name),
+        countdown: countdown.text,
+        urgent: countdown.urgent,
+        deny: ApprovalWords.deny,
+        allow: ApprovalWords.allow
+      )
+    } else if !sharing {
+      state.line = PairCodeWords.sharingOff
+      state.action = RowAction(title: PairCodeWords.turnOn, event: .share(true))
+    } else if let trouble = session.trouble {
+      state.line = trouble == .inPicture ? PairCodeWords.inPicture : PairCodeWords.nowhere
+      state.action = again
+    } else if session.stopped {
+      state.line = PairCodeWords.stopped
+      state.action = again
+    } else if let code = session.code, session.leftOut {
+      state.tile = .code(code)
+      state.note = session.hasRoute ? nil : PairCodeWords.tailscaleOff
+    } else {
+      state.tile = .preparing
+    }
+    return state
+  }
+}

@@ -1,0 +1,55 @@
+import Foundation
+
+/// The words of the sheet that pairs an iPhone or iPad, and of the rows that open it.
+enum PairCodeWords {
+  static let title = String(localized: "Pair iPhone or iPad", comment: "Pairing sheet, and Sharing's row: title")
+  static let menu = String(localized: "Pair iPhone or iPad…", comment: "Menu bar panel: opens the pairing sheet")
+  static let rowDetail = String(
+    localized: "Scan a code with Echo on your iPhone or iPad.",
+    comment: "Settings, Sharing: under Pair iPhone or iPad"
+  )
+  static let showCode = String(localized: "Show Code", comment: "Settings, Sharing: opens the pairing sheet")
+  static let scan = String(
+    localized: "Open Echo on your iPhone or iPad, tap Scan, and point it at this code.",
+    comment: "Pairing sheet: under the code"
+  )
+  static let cantScan = String(
+    localized: "Can't scan? Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
+    comment: "Pairing sheet: the ways to pair without a camera"
+  )
+  static let done = String(localized: "Done", comment: "Pairing sheet: closes it")
+  static let tailscaleOff = String(
+    localized: "Tailscale is off on this Mac, so only a device on this network can pair.",
+    comment: "Pairing sheet: the code carries no route into the tailnet"
+  )
+  static let stopped = String(localized: "This code has stopped.", comment: "Pairing sheet: five minutes with no scan")
+  static let showAgain = String(localized: "Show Code Again", comment: "Pairing sheet: shows a new code")
+  static let sharingOff = String(
+    localized: "Turn on Share this Mac to pair.",
+    comment: "Pairing sheet: this Mac isn't shared"
+  )
+  static let turnOn = String(localized: "Turn On", comment: "Pairing sheet: turns Share this Mac on")
+  static let inPicture = String(
+    localized: "Echo couldn't keep this code out of the picture this Mac shares, so it isn't shown. Try again.",
+    comment: "Pairing sheet: the sheet couldn't be left out of the shared picture"
+  )
+  static let nowhere = String(
+    localized: "This Mac has no local network name and Tailscale is off, so a code couldn't say where to find it.",
+    comment: "Pairing sheet: no code can be made"
+  )
+  static let codeLabel = String(
+    localized: "Code to scan with Echo on your iPhone or iPad",
+    comment: "Pairing sheet: VoiceOver's name for the code"
+  )
+
+  static func allow(_ name: String) -> String {
+    String(localized: "Allow \(name)?", comment: "Pairing sheet, after a scan: title")
+  }
+
+  static func scanned(_ name: String) -> String {
+    String(
+      localized: "\(name) scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
+      comment: "Pairing sheet, after a scan: the name is whatever the device asking chose"
+    )
+  }
+}

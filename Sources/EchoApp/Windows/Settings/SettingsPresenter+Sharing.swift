@@ -58,7 +58,8 @@ extension SettingsPresenter {
           reopening: reopening,
           macOS: macOS
         )
-      }
+      },
+      pairCode: pairCodeRow
     )
   }
 

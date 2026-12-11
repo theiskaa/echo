@@ -103,7 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       loginItem: LoginItemState(.live),
       configuration: container.configuration,
       guide: guide,
-      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() }
+      shortcut: ShortcutRecorder(preferences: container.preferences) { KeyCapture.macOSShortcuts() },
+      hidden: container.hidden,
+      presence: container.presence
     )
     self.handler = handler
     let settings = SettingsController(handler: handler)

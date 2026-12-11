@@ -1,8 +1,9 @@
 import Synchronization
 
 /// The windows of this app that the shared Mac's picture leaves out: those showing another Mac's screen, so a viewer
-/// never sees a third Mac through this one, and the picture never shows itself. Echo's other windows, the banner and
-/// the prompt, are in the picture, so the viewer sees why its clicks there don't land.
+/// never sees a third Mac through this one, and the picture never shows itself, and the sheet with the code an
+/// iPhone or iPad scans to pair, so no viewer reads it. Echo's other windows, the banner and the prompt, are in the
+/// picture, so the viewer sees why its clicks there don't land.
 public final class HiddenWindows: Sendable {
   private struct State {
     var numbers: Set<UInt32> = []

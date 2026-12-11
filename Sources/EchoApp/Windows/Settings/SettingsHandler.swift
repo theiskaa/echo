@@ -1,4 +1,5 @@
 import AppKit
+import EchoHost
 import EchoUI
 
 /// What Setup and Settings do with the person's choices.
@@ -11,6 +12,10 @@ struct SettingsHandler {
   let guide: GuideController
   /// Records the control shortcut, in Settings.
   let shortcut: ShortcutRecorder
+  /// Echo's windows the picture this Mac shares leaves out, as the sheet that pairs an iPhone or iPad is.
+  let hidden: HiddenWindows
+  /// Whether the person is at this Mac.
+  let presence: Presence
 
   /// Does what the person chose.
   ///

@@ -10,6 +10,10 @@ final class AppContainer {
   let preferences = Preferences(macOSKeeps: KeyCapture.macOSShortcuts())
   let permissions = PermissionWatch()
   let configuration: Configuration
+  /// Echo's windows the picture this Mac shares leaves out.
+  let hidden: HiddenWindows
+  /// Whether the person is at this Mac.
+  let presence: Presence
   /// The picture a visit shows on the main window's card, one for every visit in turn.
   let pane: PicturePane
 
@@ -22,6 +26,9 @@ final class AppContainer {
   init(configuration: Configuration, checkUpdates: @escaping () -> Void, present: @escaping () -> Void) {
     self.configuration = configuration
     let hidden = HiddenWindows()
+    self.hidden = hidden
+    let presence = Presence(from: .at(locked: LockWatch.isLocked, onConsole: LockWatch.isOnConsole))
+    self.presence = presence
     let preferences = preferences
     let pane = PicturePane(preferences: preferences, leftOut: hidden)
     self.pane = pane
@@ -55,7 +62,6 @@ final class AppContainer {
       kept: configuration.kept
     )
     let echo = echo
-    let presence = Presence(from: .at(locked: LockWatch.isLocked, onConsole: LockWatch.isOnConsole))
     updates = UpdateController(
       configuration: configuration,
       preferences: preferences,

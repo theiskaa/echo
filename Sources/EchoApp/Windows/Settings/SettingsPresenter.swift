@@ -31,6 +31,9 @@ enum SettingsPresenter {
   ///   - version: The app's version and build.
   ///   - updates: Whether this build can update itself.
   ///   - macOS: The version of macOS, which names the permissions.
+  ///   - pairCode: What the sheet that pairs an iPhone or iPad keeps while it is up; nil when it isn't.
+  ///   - request: The Mac asking to use this one now, if any, which that sheet asks about once it scanned the code.
+  ///   - left: The time left to answer that request.
   /// - Returns: What Settings draws.
   static func state(
     session: SettingsSession,
@@ -50,7 +53,10 @@ enum SettingsPresenter {
     reopening: Bool = false,
     version: (number: String, build: String),
     updates: Bool,
-    macOS: OperatingSystemVersion
+    macOS: OperatingSystemVersion,
+    pairCode: PairCodeSession? = nil,
+    request: PairingRequest? = nil,
+    left: Duration = .zero
   ) -> SettingsState {
     let pages = sections.compactMap { section -> SettingsPage? in
       let content: SettingsContent? =
@@ -130,7 +136,9 @@ enum SettingsPresenter {
       title: SettingsWords.title,
       sectionTitle: session.section.title,
       pages: pages,
-      windowButtons: session.windowButtons
+      windowButtons: session.windowButtons,
+      pairCode: Self.pairCode(pairCode, sharing: sharing, request: request, left: left),
+      showsPairCode: pairCode?.isShown == true
     )
   }
 

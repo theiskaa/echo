@@ -4,6 +4,7 @@ import EchoHost
 import EchoLink
 import EchoUI
 import EchoViewer
+import EchoWire
 import Observation
 
 /// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, Setup, Settings, the prompt
@@ -454,6 +455,18 @@ final class EchoController {
     service = nil
     sharing = false
     host = HostState()
+  }
+
+  /// A new invite, for the code the sheet that pairs an iPhone or iPad shows from now.
+  ///
+  /// - Returns: The invite, or nil while this Mac isn't shared, or has neither a local host name nor a route.
+  func newInvite() async -> Invite? {
+    await service?.newInvite()
+  }
+
+  /// Ends every invite, as that sheet closes: no code is good from now.
+  func endInvites() {
+    tell { await $0.endInvites() }
   }
 
   private func tell(_ action: @escaping (HostService) async -> Void) {

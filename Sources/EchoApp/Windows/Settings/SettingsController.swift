@@ -1,5 +1,6 @@
 import AppKit
 import EchoFront
+import EchoLink
 import EchoUI
 import SwiftUI
 
@@ -16,12 +17,15 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private var activation: (any NSObjectProtocol)?
   private var keys: Any?
   private var session = SettingsSession()
+  // The sheet that pairs an iPhone or iPad, made with the window it shows over.
+  private var pairCode: PairCodeController?
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
 
   init(handler: SettingsHandler) {
     self.handler = handler
-    hosting = NSHostingView(rootView: SettingsView(state: Self.state(handler, session: SettingsSession())) { _ in })
+    let state = Self.state(handler, session: SettingsSession(), pairCode: nil)
+    hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
       styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -48,6 +52,20 @@ final class SettingsController: NSObject, NSWindowDelegate {
     window.setFrameAutosaveName(Self.placeName)
     // A place kept by an earlier Settings of another size keeps only its origin.
     window.setContentSize(SettingsLayout.size)
+    pairCode = PairCodeController(
+      echo: handler.echo,
+      hidden: handler.hidden,
+      presence: handler.presence,
+      window: window
+    ) { [weak self] in
+      self?.redraw()
+    }
+  }
+
+  /// Brings Settings to the front at Sharing, with the code an iPhone or iPad scans to pair on its sheet.
+  func showPairCode() {
+    show(section: .sharing)
+    pairCode?.show()
   }
 
   /// Brings the window to the front.
@@ -60,7 +78,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     }
     if following == nil {
       following = follow { [weak self, handler] in
-        Self.state(handler, session: self?.session ?? SettingsSession())
+        Self.state(handler, session: self?.session ?? SettingsSession(), pairCode: self?.pairCode?.session)
       } apply: { [weak self] in
         self?.draw($0)
       }
@@ -110,7 +128,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func redraw() {
-    draw(Self.state(handler, session: session))
+    draw(Self.state(handler, session: session, pairCode: pairCode?.session))
   }
 
   // Leaving a section ends what was under way in it: a name being changed is kept as it shows, as a click away from
@@ -149,6 +167,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
         handler.echo.send(kept.keeping)
       }
       redraw()
+    case .showPairCode, .closePairCode, .allowScan, .denyScan:
+      pairCode?.handle(event)
     default:
       handler.handle(event, from: .settings)
     }
@@ -190,6 +210,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    pairCode?.windowClosed()
     keepLook()
     following?.stop()
     following = nil
@@ -204,8 +225,13 @@ final class SettingsController: NSObject, NSWindowDelegate {
     handler.permissions.end()
   }
 
-  private static func state(_ handler: SettingsHandler, session: SettingsSession) -> SettingsState {
+  private static func state(
+    _ handler: SettingsHandler,
+    session: SettingsSession,
+    pairCode: PairCodeSession?
+  ) -> SettingsState {
     let echo = handler.echo
+    let asked = Duration.seconds(Date.now.timeIntervalSince(echo.requestSince ?? .now))
     return SettingsPresenter.state(
       session: session,
       sharing: echo.sharing,
@@ -224,7 +250,10 @@ final class SettingsController: NSObject, NSWindowDelegate {
       reopening: echo.reopening,
       version: (handler.configuration.version, handler.configuration.build),
       updates: handler.configuration.updateSource != nil,
-      macOS: handler.configuration.macOS
+      macOS: handler.configuration.macOS,
+      pairCode: pairCode,
+      request: echo.host.request,
+      left: Admission.decisionWindow - asked
     )
   }
 }
