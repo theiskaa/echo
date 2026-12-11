@@ -8,10 +8,10 @@ enum EchoAction: Equatable {
   case letControl(Bool)
   /// The prompt's "Remember this Mac".
   case remember(Bool)
-  /// The person allowed the Mac showing this code.
-  case allow(code: String)
+  /// The person allowed the Mac whose request has this id.
+  case allow(id: String)
   /// The person didn't.
-  case decline(code: String)
+  case decline(id: String)
   /// Ends the session of the Mac using this one.
   case endSession
   /// Forgets a paired Mac, by its row's id.

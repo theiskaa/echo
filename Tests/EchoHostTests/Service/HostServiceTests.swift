@@ -18,7 +18,7 @@ struct HostServiceTests {
     async let served: Void = service.serve(host)
     async let entered = Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
-    await service.decide(true, code: code, control: false, remember: true)
+    await service.decide(true, id: code, control: false, remember: true)
     #expect(try await entered == "work")
     let saved = await store.mac(with: viewerKey)
     #expect(saved?.mayConnectHere == true)
@@ -36,7 +36,7 @@ struct HostServiceTests {
     async let served: Void = service.serve(host)
     async let entered = Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
-    await service.decide(true, code: code, control: true, remember: false)
+    await service.decide(true, id: code, control: true, remember: false)
     #expect(try await entered == "work")
     #expect(await store.mac(with: viewerKey) == nil)
     close()
@@ -49,7 +49,7 @@ struct HostServiceTests {
     let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedFirst: Void = service.serve(first.host)
     async let enteredFirst = Self.enter(first.viewer, knowsMac: false)
-    await service.decide(true, code: try await waitForRequest(states), control: true, remember: false)
+    await service.decide(true, id: try await waitForRequest(states), control: true, remember: false)
     _ = try await enteredFirst
     await eventually { states.last?.viewer != nil }
     await service.stopSession()
@@ -58,7 +58,7 @@ struct HostServiceTests {
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedAgain: Void = service.serve(again.host)
     async let enteredAgain = Self.enter(again.viewer, knowsMac: false)
-    await service.decide(true, code: try await waitForRequest(states), control: true, remember: false)
+    await service.decide(true, id: try await waitForRequest(states), control: true, remember: false)
     _ = try await enteredAgain
     await eventually { states.last?.viewer == "Home" }
     #expect(states.last?.viewer == "Home")
@@ -73,10 +73,10 @@ struct HostServiceTests {
     async let served: Void = service.serve(host)
     async let entered = try? Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
-    await service.decide(true, code: code == "000000" ? "111111" : "000000", control: true, remember: true)
-    #expect(states.last?.request?.code.digits == code)
+    await service.decide(true, id: code == "000000" ? "111111" : "000000", control: true, remember: true)
+    #expect(states.last?.request?.id == code)
     #expect(await store.mac(with: viewerKey) == nil)
-    await service.decide(false, code: code, control: false, remember: false)
+    await service.decide(false, id: code, control: false, remember: false)
     _ = await entered
     close()
     await served
@@ -94,8 +94,8 @@ struct HostServiceTests {
     await #expect(throws: LinkError.declined("work")) {
       try await Self.enter(second.viewer, as: "stranger", knowsMac: false)
     }
-    #expect(states.last?.request?.code.digits == code)
-    await service.decide(false, code: code, control: false, remember: false)
+    #expect(states.last?.request?.id == code)
+    await service.decide(false, id: code, control: false, remember: false)
     _ = await enteredFirst
     first.close()
     second.close()
@@ -112,7 +112,7 @@ struct HostServiceTests {
       if attempt < 3 {
         async let entered = try? Self.enter(viewer, knowsMac: false)
         let code = try await waitForRequest(states)
-        await service.decide(false, code: code, control: false, remember: false)
+        await service.decide(false, id: code, control: false, remember: false)
         _ = await entered
       } else {
         await #expect(throws: LinkError.declined("work")) {
@@ -128,7 +128,7 @@ struct HostServiceTests {
     async let served: Void = service.serve(host)
     async let entered = try? Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
-    await service.decide(false, code: code, control: false, remember: false)
+    await service.decide(false, id: code, control: false, remember: false)
     _ = await entered
     close()
     await served
@@ -605,6 +605,6 @@ struct HostServiceTests {
 
   private func waitForRequest(_ states: Recorder<HostState>) async throws -> String {
     await eventually { states.last?.request != nil }
-    return try #require(states.last?.request?.code.digits)
+    return try #require(states.last?.request?.id)
   }
 }

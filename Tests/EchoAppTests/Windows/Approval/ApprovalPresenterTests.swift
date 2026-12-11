@@ -65,12 +65,20 @@ struct ApprovalPresenterTests {
     #expect(state.message == ApprovalWords.wasntLetIn("work"))
   }
 
+  @Test("a request with no code shows no card: a device that scanned is answered where the code showed")
+  func scannedShowsNoCard() {
+    let compared = PairingRequest(name: "work", code: SampleCode.code)
+    #expect(ApprovalPresenter.card(compared) == compared)
+    #expect(ApprovalPresenter.card(PairingRequest(scanned: "iPhone")) == nil)
+    #expect(ApprovalPresenter.card(nil) == nil)
+  }
+
   @Test("Allow doesn't count in a request's first 700 ms, nor for another request's code")
   func allowCounts() {
-    #expect(!ApprovalPresenter.counts(code: "599397", shown: "599397", upFor: .milliseconds(699)))
-    #expect(ApprovalPresenter.counts(code: "599397", shown: "599397", upFor: .milliseconds(700)))
-    #expect(!ApprovalPresenter.counts(code: "599397", shown: "123456", upFor: .seconds(5)))
-    #expect(!ApprovalPresenter.counts(code: "599397", shown: nil, upFor: .seconds(5)))
+    #expect(!ApprovalPresenter.counts(id: "599397", shown: "599397", upFor: .milliseconds(699)))
+    #expect(ApprovalPresenter.counts(id: "599397", shown: "599397", upFor: .milliseconds(700)))
+    #expect(!ApprovalPresenter.counts(id: "599397", shown: "123456", upFor: .seconds(5)))
+    #expect(!ApprovalPresenter.counts(id: "599397", shown: nil, upFor: .seconds(5)))
   }
 
   @Test("Allow lets a Mac in at once only when the person pressed it and made every choice themselves")
@@ -83,11 +91,11 @@ struct ApprovalPresenterTests {
   @Test("a confirmed Allow counts only while the same request asks, with the choices it was confirmed for")
   func confirmedCounts() {
     let asked = PromptChoice(control: false, remember: false)
-    #expect(ApprovalPresenter.counts(code: "599397", asking: "599397", choice: asked, confirmedFor: asked))
-    #expect(!ApprovalPresenter.counts(code: "599397", asking: nil, choice: asked, confirmedFor: asked))
-    #expect(!ApprovalPresenter.counts(code: "599397", asking: "123456", choice: asked, confirmedFor: asked))
+    #expect(ApprovalPresenter.counts(id: "599397", asking: "599397", choice: asked, confirmedFor: asked))
+    #expect(!ApprovalPresenter.counts(id: "599397", asking: nil, choice: asked, confirmedFor: asked))
+    #expect(!ApprovalPresenter.counts(id: "599397", asking: "123456", choice: asked, confirmedFor: asked))
     let changed = PromptChoice(control: false, remember: true)
-    #expect(!ApprovalPresenter.counts(code: "599397", asking: "599397", choice: changed, confirmedFor: asked))
+    #expect(!ApprovalPresenter.counts(id: "599397", asking: "599397", choice: changed, confirmedFor: asked))
   }
 
   @Test("macOS's confirmation names the Mac asking, cut like the prompt's")

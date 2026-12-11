@@ -17,7 +17,7 @@ final class ApprovalController {
   private let fade: CardFade
   private var ticking: Task<Void, Never>?
   // Which request the prompt came up with, and when, for whether a click on Allow counts.
-  private var shownAt: (code: String, at: ContinuousClock.Instant)?
+  private var shownAt: (id: String, at: ContinuousClock.Instant)?
   // Whether a choice on the prompt was changed other than by the person's own click or key, for the request it shows;
   // Allow then needs the owner confirmed.
   private var choicesElsewhere = false
@@ -46,7 +46,7 @@ final class ApprovalController {
   }
 
   private func show(_ request: PairingRequest?, choice: PromptChoice, since: Date?) {
-    guard let request else {
+    guard let request = ApprovalPresenter.card(request) else {
       went()
       return
     }
@@ -60,8 +60,8 @@ final class ApprovalController {
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
     // inherits the keyboard from the last: Return allows only a request the person clicked.
-    if shownAt?.code != request.code.digits {
-      shownAt = (request.code.digits, .now)
+    if shownAt?.id != request.id {
+      shownAt = (request.id, .now)
       choicesElsewhere = false
       answered = false
       stopConfirming()
@@ -176,18 +176,18 @@ final class ApprovalController {
       echo.send(.remember(on))
     case .allow:
       let upFor = shownAt.map { $0.at.duration(to: .now) } ?? .zero
-      guard ApprovalPresenter.counts(code: request.code.digits, shown: shownAt?.code, upFor: upFor) else {
+      guard ApprovalPresenter.counts(id: request.id, shown: shownAt?.id, upFor: upFor) else {
         return
       }
       guard ApprovalPresenter.confirms(origin, choicesByPerson: !choicesElsewhere) else {
         answered = true
-        echo.send(.allow(code: request.code.digits))
+        echo.send(.allow(id: request.id))
         return
       }
       confirm(request)
     case .deny:
       answered = true
-      echo.send(.decline(code: request.code.digits))
+      echo.send(.decline(id: request.id))
     }
   }
 
@@ -197,7 +197,7 @@ final class ApprovalController {
     guard confirming == nil else {
       return
     }
-    let code = request.code.digits
+    let id = request.id
     let asked = echo.prompt
     // Unstructured: macOS's dialog, up until the owner answers; cancelled, which takes the dialog away, when the
     // request goes or another replaces it.
@@ -207,11 +207,11 @@ final class ApprovalController {
         return
       }
       self.confirming = nil
-      let asking = self.echo.host.request?.code.digits
+      let asking = self.echo.host.request?.id
       let choice = self.echo.prompt
-      if confirmed, ApprovalPresenter.counts(code: code, asking: asking, choice: choice, confirmedFor: asked) {
+      if confirmed, ApprovalPresenter.counts(id: id, asking: asking, choice: choice, confirmedFor: asked) {
         self.answered = true
-        self.echo.send(.allow(code: code))
+        self.echo.send(.allow(id: id))
       }
     }
   }

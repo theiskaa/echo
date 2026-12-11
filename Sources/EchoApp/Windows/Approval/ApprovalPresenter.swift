@@ -15,6 +15,15 @@ enum ApprovalPresenter {
   // The countdown's tick: a request that went within the last second of its time ran out.
   private static let lastSecond = Duration.seconds(1)
 
+  /// The request the prompt shows: one with a code to compare. A device that scanned this Mac's code has none, and is
+  /// answered where that code showed.
+  ///
+  /// - Parameter request: The Mac asking, if any.
+  /// - Returns: The request, or nil when the prompt has nothing to show.
+  static func card(_ request: PairingRequest?) -> PairingRequest? {
+    request?.code == nil ? nil : request
+  }
+
   /// The prompt, while a Mac is asking.
   ///
   /// - Parameters:
@@ -39,7 +48,7 @@ enum ApprovalPresenter {
       title: ApprovalWords.title(Self.shown(request.name)),
       message: ApprovalWords.message,
       codeLabel: ApprovalWords.codeLabel(Self.shown(request.name)),
-      code: request.code.grouped,
+      code: request.code?.grouped ?? "",
       control: ApprovalWords.control,
       controls: choice.control,
       remember: ApprovalWords.remember(Self.shown(request.name)),
@@ -77,12 +86,12 @@ enum ApprovalPresenter {
   /// Whether a click on Allow counts: only for the request the prompt shows, once it has been up a moment.
   ///
   /// - Parameters:
-  ///   - code: The code of the request Allow was clicked for.
-  ///   - shown: The code of the request the prompt came up with last, if any.
+  ///   - id: The id of the request Allow was clicked for.
+  ///   - shown: The id of the request the prompt came up with last, if any.
   ///   - upFor: How long the prompt has shown that request.
   /// - Returns: Whether the click lets the Mac in.
-  static func counts(code: String, shown: String?, upFor: Duration) -> Bool {
-    shown == code && upFor >= settle
+  static func counts(id: String, shown: String?, upFor: Duration) -> Bool {
+    shown == id && upFor >= settle
   }
 
   /// Whether Allow needs macOS to confirm the owner first: unless the person pressed it with their own click or key,
@@ -100,13 +109,13 @@ enum ApprovalPresenter {
   /// with the choices it was confirmed for.
   ///
   /// - Parameters:
-  ///   - code: The code of the request Allow was pressed for.
-  ///   - asking: The code of the request asking now, if any.
+  ///   - id: The id of the request Allow was pressed for.
+  ///   - asking: The id of the request asking now, if any.
   ///   - choice: The prompt's choices now.
   ///   - confirmedFor: The prompt's choices when Allow was pressed.
   /// - Returns: Whether the Mac is let in.
-  static func counts(code: String, asking: String?, choice: PromptChoice, confirmedFor: PromptChoice) -> Bool {
-    asking == code && choice == confirmedFor
+  static func counts(id: String, asking: String?, choice: PromptChoice, confirmedFor: PromptChoice) -> Bool {
+    asking == id && choice == confirmedFor
   }
 
   /// What macOS's confirmation says Echo is trying to do.

@@ -167,8 +167,8 @@ struct ViewerAndSharedMacTests {
     )
     async let visit: SessionEnd = session.connect(to: "work", called: "work", expecting: nil) { _ in true }
     await eventually { states.last?.request != nil }
-    let code = try #require(states.last?.request?.code.digits)
-    await service.decide(true, code: code, control: true, remember: true)
+    let request = try #require(states.last?.request?.id)
+    await service.decide(true, id: request, control: true, remember: true)
     await eventually { states.last?.viewer == "Home" }
     let viewport = Viewport(display: 1, width: 1600, height: 1000)
     session.resize(viewport)

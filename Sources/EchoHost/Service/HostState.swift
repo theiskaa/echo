@@ -2,7 +2,8 @@ import EchoLink
 
 /// What sharing this Mac looks like right now.
 public struct HostState: Equatable, Sendable {
-  /// A Mac asking to connect for the first time, waiting for the person to compare the code and decide.
+  /// A Mac asking to connect for the first time, waiting for the person to decide: with a code to compare, or with
+  /// none once it scanned the code this Mac shows.
   public var request: PairingRequest?
   /// The name of the Mac connected now.
   public var viewer: String?

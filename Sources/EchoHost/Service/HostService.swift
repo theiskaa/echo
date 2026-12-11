@@ -204,15 +204,15 @@ public actor HostService {
     self.name = name
   }
 
-  /// The person's answer to the request showing `code`; an answer to any other request is ignored.
+  /// The person's answer to the request with this id; an answer to any other request is ignored.
   ///
   /// - Parameters:
   ///   - allowed: Whether they allowed it.
-  ///   - code: The code the person compared.
+  ///   - id: The id of the request the person answered: the digits of the code they compared, or a scan's number.
   ///   - control: Whether it may control this Mac too, or only watch.
   ///   - remember: Whether it connects without asking from now on.
-  public func decide(_ allowed: Bool, code: String, control: Bool, remember: Bool) {
-    guard let waiting, waiting.request.code.digits == code else {
+  public func decide(_ allowed: Bool, id: String, control: Bool, remember: Bool) {
+    guard let waiting, waiting.request.id == id else {
       return
     }
     choices[waiting.number] = Choice(control: control, remember: remember)
@@ -651,19 +651,19 @@ public actor HostService {
           guard (try? await pause(Admission.decisionWindow)) != nil, !Task.isCancelled else {
             return
           }
-          self.withdraw(request.code)
+          self.withdraw(request.id)
         }
         waiting = Waiting(number: number, request: request, answer: answer, expiry: expiry)
         state.request = request
       }
     } onCancel: {
       // Unstructured: cancellation arrives off the actor. The viewer left, so its own request is declined.
-      Task { await self.withdraw(request.code) }
+      Task { await self.withdraw(request.id) }
     }
   }
 
-  private func withdraw(_ code: PairingCode) {
-    if waiting?.request.code == code {
+  private func withdraw(_ id: String) {
+    if waiting?.request.id == id {
       answer(false)
     }
   }
