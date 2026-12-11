@@ -13,7 +13,7 @@ struct ZoomLandingTests {
   private func landing(about at: CGPoint, middle: CGPoint? = nil, coverTop: CGFloat = 0) -> ZoomLanding {
     let laidOut = fitted.width / points.width
     let anchor = CGPoint(x: at.x / fitted.width, y: at.y / fitted.height)
-    let pinch = StagePinch(anchor: anchor, from: laidOut, spread: 1, laidOut: laidOut, shown: laidOut, at: at)
+    let pinch = StagePinch(anchor: anchor, from: laidOut, laidOut: laidOut, shown: laidOut, at: at)
     let layout = StageLayout(
       room: whole.frame.size,
       zoom: 1,

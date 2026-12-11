@@ -298,7 +298,6 @@
           y: (anchor.y - shown.origin.y) / (size.height * shown.scale)
         ),
         from: from,
-        spread: StagePinch.landed,
         laidOut: shown.zoom / shown.scale,
         shown: from,
         at: anchor

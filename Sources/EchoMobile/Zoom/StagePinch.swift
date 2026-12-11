@@ -1,16 +1,13 @@
 import CoreGraphics
 
-/// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the
-/// picture held under the anchor, the size it began at and how far the fingers had spread then, the size the picture's
-/// view is laid out at, which a transform of what it holds scales from while it moves, and the size shown and where
-/// the anchor stands now. Pure.
+/// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the picture held
+/// under the anchor, the size it began at, the size the picture's view is laid out at, which a transform of what it
+/// holds scales from while it moves, and the size shown and where the anchor stands now. Pure.
 nonisolated struct StagePinch {
   /// The share of the picture held under the anchor.
   let anchor: CGPoint
   /// The size it began at.
   let from: CGFloat
-  /// How far the fingers had spread as it began, as the gesture measures it.
-  let spread: CGFloat
   /// The size the picture's view is laid out at.
   let laidOut: CGFloat
   /// The size shown now.
@@ -18,17 +15,14 @@ nonisolated struct StagePinch {
   /// Where the anchor stands on the stage now.
   var at: CGPoint
 
-  /// How far a pinch's fingers had spread as it began, as its gesture measures it: none, as they landed. A pinch the
-  /// stage lets through only once the fingers have spread a little counts from their landing all the same, so the
-  /// picture is at once where they say rather than losing what they spread first.
-  static let landed: CGFloat = 1
-
-  /// The size the fingers ask for as they have spread this far: the size it began at, grown as they spread since.
+  /// The size the fingers ask for as they have spread this far: the size it began at, grown as they spread since they
+  /// landed. A pinch the stage lets through only once the fingers have spread a little counts from their landing all
+  /// the same, so the picture is at once where they say rather than losing what they spread first.
   ///
-  /// - Parameter spread: How far they have spread, as the gesture measures it.
+  /// - Parameter spread: How far they have spread since they landed, as the gesture measures it.
   /// - Returns: The size.
   func asked(at spread: CGFloat) -> CGFloat {
-    self.spread > 0 ? from * spread / self.spread : from
+    from * spread
   }
 
   /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
