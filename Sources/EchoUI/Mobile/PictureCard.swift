@@ -41,7 +41,8 @@ struct PictureCard<Picture: View>: View {
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
-            drawsRing: !state.ringOnStage
+            drawsRing: !state.ringOnStage,
+            softRing: true
           )
           .clipShape(shape)
         }

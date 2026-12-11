@@ -4,7 +4,8 @@ import SwiftUI
 /// there, the stats card, a paused picture's dimming and, once the pause has lasted, its chip, and at the bottom the
 /// control note and a note, above the corner card when there is one, and above what covers the picture's foot, as the
 /// the keys row on iOS. It never takes a click; each part comes and goes with a short fade, and the ring and the
-/// control note with their own timing: the ring comes in softly with control and goes out quicker.
+/// control note with their own timing: the ring comes in at once with control, or softly where the front end asks, as
+/// iOS's does, and goes out quicker.
 public struct ViewerOverlay: View {
   let state: ViewerChromeState
   /// Whether the control note shows now.
@@ -15,6 +16,8 @@ public struct ViewerOverlay: View {
   let footInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
+  /// Whether the ring comes in softly with control, as on iOS, rather than at once.
+  let softRing: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Creates the overlay.
@@ -25,24 +28,31 @@ public struct ViewerOverlay: View {
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
+  ///   - softRing: Whether the ring comes in softly with control; at once unless said.
   public init(
     state: ViewerChromeState,
     showsControlNote: Bool,
     corner: CGFloat,
     footInset: CGFloat = 0,
-    drawsRing: Bool = true
+    drawsRing: Bool = true,
+    softRing: Bool = false
   ) {
     self.state = state
     self.showsControlNote = showsControlNote
     self.corner = corner
     self.footInset = footInset
     self.drawsRing = drawsRing
+    self.softRing = softRing
   }
 
-  // The ring coming in softly with control, never holding it back, as control starts at once; going out quicker.
-  private var ringChange: Animation {
+  // The ring coming in with control, at once or softly where asked, never holding it back, as control starts at once;
+  // going out quicker.
+  private var ringChange: Animation? {
     guard state.mode == .controlling else {
       return Motion.ringOut
+    }
+    guard softRing else {
+      return nil
     }
     return reduceMotion ? Motion.reduced : Motion.modeChange
   }
