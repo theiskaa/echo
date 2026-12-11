@@ -121,10 +121,6 @@
         .environment(name == PreviewStates.litKeys ? PreviewStates.keyRowLitBeat : nil)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
-        .onChange(of: scale) { _, scale in
-          state?.picture?.chrome.scale = scale
-          state?.picture?.shape = scale == .fit ? fitShape : nil
-        }
     }
 
     // One column wide when asked; a narrower window has room for two; otherwise the window's own.
@@ -137,7 +133,7 @@
 
     @ViewBuilder private var sample: some View {
       if let state {
-        MobileMainView(state: state, send: answer) {
+        MobileMainView(state: scaled(state), send: answer) {
           ZStack {
             if let screen {
               screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
@@ -213,6 +209,15 @@
       default:
         break
       }
+    }
+
+    // The sample at the live stage's scale, read as the window draws, so a change of scale moves the card in the same
+    // update and with its animation: at 100% the picture has the whole room.
+    private func scaled(_ state: MobileMainState) -> MobileMainState {
+      var scaled = state
+      scaled.picture?.chrome.scale = scale
+      scaled.picture?.shape = scale == .fit ? fitShape : nil
+      return scaled
     }
 
     // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a
