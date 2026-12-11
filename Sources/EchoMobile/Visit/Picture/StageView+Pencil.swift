@@ -38,6 +38,7 @@
       switch press.state {
       case .began:
         gestures.pencilDown = true
+        scrollsItself()
         click(Click.primary, at: point, in: size, by: .touch)
         showDrawnPointer(at: point, in: size)
       case .changed:
@@ -46,6 +47,7 @@
         followFinger(press.location(in: self))
       case .ended, .cancelled, .failed:
         gestures.pencilDown = false
+        scrollsItself()
         pane?.input.release(Click.primary, at: point, in: size)
         followFinger(nil)
       default:

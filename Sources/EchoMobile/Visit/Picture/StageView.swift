@@ -215,13 +215,18 @@
     }
 
     /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls
-    /// the pointer's and two fingers' are then, only to one finger in Touch mode. While controlling it takes a finger
-    /// alone, so a trackpad's or wheel's scroll goes to the Mac.
+    /// the pointer's and two fingers' are then, only to one finger in Touch mode, and not while the Pencil is down.
+    /// While controlling it takes a finger alone, so a trackpad's or wheel's scroll goes to the Mac.
     func scrollsItself() {
       let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
       let controlling = pane?.input.controlling == true
       let mode = pane?.input.touchMode ?? .touch
-      scroller.isScrollEnabled = StageRules.scrollsItself(actual: actual, controlling: controlling, mode: mode)
+      scroller.isScrollEnabled = StageRules.scrollsItself(
+        actual: actual,
+        controlling: controlling,
+        mode: mode,
+        pencilDown: gestures.pencilDown
+      )
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch

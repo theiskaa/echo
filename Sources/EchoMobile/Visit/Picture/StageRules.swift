@@ -21,15 +21,21 @@ nonisolated enum StageRules {
 
   /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls the
   /// pointer's and two fingers' are then, only to one finger in Touch mode, the trackpad mode's finger moving its
-  /// pointer.
+  /// pointer, and not while the Pencil is down, as that finger is a palm's.
   ///
   /// - Parameters:
   ///   - actual: Whether the picture is at 100%.
   ///   - controlling: Whether the person controls the Mac.
   ///   - mode: How fingers point.
+  ///   - pencilDown: Whether the Pencil's tip is down.
   /// - Returns: Whether it does.
-  static func scrollsItself(actual: Bool, controlling: Bool, mode: TouchMode = .touch) -> Bool {
-    actual && (!controlling || mode == .touch)
+  static func scrollsItself(
+    actual: Bool,
+    controlling: Bool,
+    mode: TouchMode = .touch,
+    pencilDown: Bool = false
+  ) -> Bool {
+    actual && (!controlling || mode == .touch && !pencilDown)
   }
 
   /// Whether the pointer resting near an edge glides the picture: at 100% while controlling.
