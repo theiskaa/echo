@@ -13,16 +13,16 @@ extension SettingsSection {
     }
   }
 
-  /// The symbol on that icon, filled where it has a filled form, in white on the section's colour.
+  /// The symbol on that icon, which the icon fills where it has a filled form, in white on the section's colour.
   var tileSymbol: String {
     switch self {
-    case .general: "gearshape.fill"
+    case .general: "gearshape"
     case .sharing: "rectangle.inset.filled.and.person.filled"
     case .macs: "laptopcomputer"
     case .picture: "display"
-    case .keyboard: "keyboard.fill"
-    case .touch: "hand.point.up.left.fill"
-    case .about: "info.circle.fill"
+    case .keyboard: "keyboard"
+    case .touch: "hand.point.up.left"
+    case .about: "info.circle"
     }
   }
 }

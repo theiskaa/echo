@@ -6,7 +6,7 @@ struct Tile: View {
   enum Shape {
     case square
     case circle
-    /// A square with an app icon's corners, standing off its ground.
+    /// A square with an app icon's corners, lit from above.
     case icon
   }
 
