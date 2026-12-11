@@ -98,7 +98,9 @@ Four things decide every change, in this order when they conflict:
   a waiting one.
 - Input is never behind video: its own lane, no `await` on the frame path between receiving an event
   and posting it.
-- Keys go with exactly the modifiers that were sent. Input is posted to the session event tap only.
+- Keys go with exactly the modifiers that were sent, but for two: an arrow's press also carries the fn and keypad
+  flags a keyboard's arrow does, and one character typed while a modifier is held goes as the key that types it on the
+  shared Mac's layout, with ⇧ added when only ⇧ types it. Input is posted to the session event tap only.
   Everything held is let go when the window stops being key, the session ends, or the Mac locks.
 - A session can never click or type into Echo's own windows. Echo's window is left out of the picture while it shows
   another Mac, so no third Mac's screen goes on; the banner and the prompt are in it.

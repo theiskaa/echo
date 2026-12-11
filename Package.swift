@@ -55,6 +55,7 @@ let package = Package(
     .testTarget(
       name: "EchoHostTests",
       dependencies: ["EchoHost", "EchoLink", "EchoTestSupport"],
+      resources: [.copy("Fixtures")],
       swiftSettings: tests
     ),
     .testTarget(

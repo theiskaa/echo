@@ -190,4 +190,50 @@ struct InputEventsTests {
     let event = try #require(InputEvents.key(down, repeating: false, source: try source()))
     #expect(event.flags.intersection(all.union(arrow)) == .maskControl)
   }
+
+  // What a text event carries, as typed text.
+  private func typed(_ event: CGEvent) -> String {
+    var units = [UniChar](repeating: 0, count: InputEvents.textPiece)
+    var length = 0
+    event.keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
+    return String(decoding: units.prefix(length), as: UTF16.self)
+  }
+
+  @Test("one character with ⌘ held builds its key down and up with ⌘")
+  func typedShortcut() throws {
+    let events = InputEvents.typed("z", held: .command, table: try LayoutFixture.table("German"), source: try source())
+    #expect(events.map(\.type) == [.keyDown, .keyUp])
+    #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_Y) })
+    #expect(events.allSatisfy { $0.flags.intersection(all) == .maskCommand })
+    #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
+  }
+
+  @Test("two characters with ⌘ held build text with no modifier")
+  func typedLonger() throws {
+    let events = InputEvents.typed("zq", held: .command, table: try LayoutFixture.table("US"), source: try source())
+    #expect(events.map { $0.getIntegerValueField(.keyboardEventKeycode) } == [0, 0])
+    #expect(events.map(typed) == ["zq", "zq"])
+    #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
+  }
+
+  @Test("one character with no modifier held builds text")
+  func typedPlain() throws {
+    let events = InputEvents.typed("z", held: [], table: try LayoutFixture.table("US"), source: try source())
+    #expect(events.map(typed) == ["z", "z"])
+    #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
+  }
+
+  @Test("a character no key types builds text")
+  func typedUntyped() throws {
+    let events = InputEvents.typed("👍🏽", held: .command, table: try LayoutFixture.table("US"), source: try source())
+    #expect(events.map(typed) == ["👍🏽", "👍🏽"])
+    #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
+  }
+
+  @Test("a capital with ⌘ held builds its key with ⌘ and ⇧")
+  func typedCapital() throws {
+    let events = InputEvents.typed("Z", held: .command, table: try LayoutFixture.table("US"), source: try source())
+    #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_Z) })
+    #expect(events.allSatisfy { $0.flags.intersection(all) == [.maskCommand, .maskShift] })
+  }
 }

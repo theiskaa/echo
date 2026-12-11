@@ -11,6 +11,7 @@ actor InputPoster {
   private enum Order {
     case post(InputMessage)
     case show(UInt32)
+    case layout(LayoutTable)
     case lock(Bool)
     case letGo
     case drop([URL], CGPoint, CheckedContinuation<Bool, Never>)
@@ -26,6 +27,7 @@ actor InputPoster {
   private let orders: AsyncStream<Order>.Continuation
   private var state = InputState()
   private var display: UInt32 = 0
+  private var table = LayoutTable()
   private var locked = false
   private var at: CGPoint?
   private var remainder: (x: Double, y: Double) = (0, 0)
@@ -78,6 +80,11 @@ actor InputPoster {
   /// The picture now shows `display`, which positions are fractions of.
   nonisolated func show(_ display: UInt32) {
     orders.yield(.show(display))
+  }
+
+  /// This Mac's keyboard layout is now `table`, which one character typed with a modifier held is looked up in.
+  nonisolated func layout(_ table: LayoutTable) {
+    orders.yield(.layout(table))
   }
 
   /// The screen locked or unlocked; locking lets go of everything, and nothing is posted until it unlocks.
@@ -133,6 +140,8 @@ actor InputPoster {
       }
     case .show(let display):
       self.display = display
+    case .layout(let table):
+      self.table = table
     case .lock(let locked):
       self.locked = locked
       if locked {
@@ -217,7 +226,8 @@ actor InputPoster {
         InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
       }
     case .text(let text):
-      for event in InputEvents.text(text.text, source: source) {
+      // The key it may become goes down and up at once, so nothing of it is noted as held.
+      for event in InputEvents.typed(text.text, held: state.modifiers, table: table, source: source) {
         event.post(tap: .cgSessionEventTap)
       }
       return

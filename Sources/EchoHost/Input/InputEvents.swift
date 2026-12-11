@@ -37,8 +37,28 @@ enum InputEvents {
       .compactMap { key($0, repeating: false, source: source) }
   }
 
+  /// One text message as the events that type it: one character sent while the viewer holds ⌘, ⌃, ⌥ or ⇧ goes as the
+  /// key that types it on this Mac's layout, down and up at once with those modifiers, and ⇧ when only ⇧ reaches it,
+  /// so ⌘ and "z" undo whatever the layout; anything else goes as ``text(_:source:)``.
+  ///
+  /// - Parameters:
+  ///   - text: The text.
+  ///   - held: The modifiers the viewer holds.
+  ///   - table: This Mac's keyboard layout.
+  ///   - source: The event source.
+  /// - Returns: The events, in order; none is posted.
+  static func typed(_ text: String, held: Modifiers, table: LayoutTable, source: CGEventSource) -> [CGEvent] {
+    guard text.count == 1, let character = text.first, let found = table.key(for: character, held: held) else {
+      return Self.text(text, source: source)
+    }
+    return [true, false].compactMap { down in
+      Key(code: found.code, down: down, modifiers: found.modifiers)
+        .flatMap { key($0, repeating: false, source: source) }
+    }
+  }
+
   /// Typed text as key events that carry it, a key down and up for each piece: with no modifier, so a modifier the
-  /// viewer holds never turns letters into shortcuts.
+  /// viewer holds never turns longer text, or a character no key types, into a shortcut.
   static func text(_ text: String, source: CGEventSource) -> [CGEvent] {
     pieces(of: text)
       .flatMap { piece in
