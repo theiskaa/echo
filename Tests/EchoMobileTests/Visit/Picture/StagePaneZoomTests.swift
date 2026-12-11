@@ -122,6 +122,72 @@ struct StagePaneZoomTests {
     #expect(pane.zoom == .zoomed(1))
   }
 
+  @Test("a display switch, or a resume, still tells the Mac its new display at the size last asked")
+  func switchTellsTheDisplay() {
+    let (pane, told, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: window)
+    var other = builtIn
+    other.id = 3
+    pane.show(display: other)
+    #expect(told.all.last?.display == 3)
+    #expect(told.all.last?.width == 1158)
+  }
+
+  @Test("a pause and a resume keep the zoom, which a new visit's first display would reload")
+  func resumeKeepsTheZoom() {
+    let (pane, _, _) = pane()
+    pane.keptZoom = { _ in nil }
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.zoomBegan()
+    pane.zoomed(to: .zoomed(1.5), middle: kept.middle)
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.show(display: builtIn)
+    #expect(pane.zoom == .zoomed(1.5))
+  }
+
+  @Test("a kept zoom at or under Fit opens at Fit, and a turn to a room whose Fit passes the zoom goes to Fit")
+  func keptUnderFit() {
+    let (pane, _, _) = pane()
+    pane.keptZoom = { _ in KeptZoom(zoom: 0.1, middle: .zero) }
+    pane.room(room)
+    pane.show(display: builtIn)
+    #expect(pane.zoom == .fit)
+    pane.zoomBegan()
+    pane.zoomed(to: .zoomed(0.3), middle: kept.middle)
+    pane.room(PictureRoom(whole: CGSize(width: 874, height: 360)))
+    #expect(pane.zoom == .fit)
+  }
+
+  @Test("at Fit the picture stands fitted at the room's top; past it, in the whole room less its foot")
+  func stands() throws {
+    let (pane, _, _) = pane()
+    pane.room(PictureRoom(whole: CGSize(width: 386, height: 700), row: 48))
+    pane.show(display: builtIn)
+    let fit = try #require(pane.stands(at: .fit))
+    #expect(fit.frame.minY == 0)
+    #expect(fit.frame.height < 700)
+    let zoomed = try #require(pane.stands(at: .zoomed(1)))
+    #expect(zoomed.frame.size == CGSize(width: 386, height: 700))
+    #expect(zoomed.shown.height < 700)
+  }
+
+  @Test("a finger resting a moment in a pan is told, and one that moves on is not until it rests")
+  func fingerRests() async {
+    let clock = ManualClock()
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+    let rests = Recorder<Int>()
+    pane.rested = { rests.record(1) }
+    pane.panMoved()
+    pane.panMoved()
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.fingerRest)
+    await eventually { rests.all.count == 1 }
+    #expect(rests.all.count == 1)
+  }
+
   // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.
   private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
