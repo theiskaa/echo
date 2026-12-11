@@ -8,7 +8,7 @@ import SwiftUI
 public final class KeyRowBeat {
   /// The arrow going, from the joystick; nil while none is.
   public var lit: KeyRowKey?
-  /// How many arrows have gone, each repeat counted, so each lights and ticks as it goes.
+  /// How many arrows have gone, each repeat counted, so each ticks as it goes.
   public var count: Int
 
   /// Creates the beat.

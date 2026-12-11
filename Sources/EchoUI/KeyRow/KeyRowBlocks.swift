@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Keys of the keys row side by side, cell against cell, in blocks with a hairline on the edge two blocks share, which
-/// takes no room: as between Esc and Tab and the modifiers, or between two groups sharing a line of More's tray.
+/// takes no room: as between Esc and Tab and the modifiers.
 struct KeyRowBlocks<Key: View>: View {
   let blocks: [[KeyRowKey]]
   /// A cell's height, which the hairline stands half of.

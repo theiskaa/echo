@@ -8,7 +8,7 @@ struct KeyRowCapTests {
     #expect(KeyRowCap(key: .escape, face: .word("esc"), name: "Escape").calloutName == "Escape")
     #expect(KeyRowCap(key: .tab, face: .word("tab"), name: "Tab").calloutName == nil)
     #expect(KeyRowCap(key: .function(5), face: .word("F5"), name: "F5").calloutName == nil)
-    #expect(KeyRowCap(key: .home, face: .word("home"), name: "Home").calloutName == nil)
+    #expect(KeyRowCap(key: .returnKey, face: .word("return"), name: "Return").calloutName == nil)
     #expect(KeyRowCap(key: .more, face: .word("more"), name: "More Keys").calloutName == nil)
     #expect(KeyRowCap(key: .option, face: .glyph("⌥"), name: "Option").calloutName == "Option")
   }

@@ -62,11 +62,7 @@ struct KeyRow<Strip: View>: View {
                 }
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.slots(width: width, key: scaled))
-                  KeyRowTray(
-                    lines: lines,
-                    side: side,
-                    cell: KeyRowFit.trayCell(width: width, key: scaled, lines: lines)
-                  ) {
+                  KeyRowTray(lines: lines, cell: KeyRowFit.trayCell(width: width, key: scaled, lines: lines)) {
                     key($0, marked: false)
                   }
                   .transition(trayMotion)

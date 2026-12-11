@@ -5,18 +5,18 @@ import SwiftUI
 struct KeyRowTray<Key: View>: View {
   /// Its lines.
   let lines: [[KeyRowKey]]
-  /// A cell's height.
-  let side: CGFloat
-  /// A cell's width (``KeyRowFit/trayCell(width:lines:)``).
+  /// A cell's width (``KeyRowFit/trayCell(width:key:lines:)``).
   let cell: CGFloat
   @ViewBuilder let key: (KeyRowKey) -> Key
 
   var body: some View {
     VStack(alignment: .leading, spacing: .zero) {
       ForEach(lines.indices, id: \.self) { index in
-        KeyRowBlocks(blocks: [lines[index]], side: side) { item in
-          key(item)
-            .frame(width: cell)
+        HStack(spacing: .zero) {
+          ForEach(lines[index], id: \.self) { item in
+            key(item)
+              .frame(width: cell)
+          }
         }
       }
     }
