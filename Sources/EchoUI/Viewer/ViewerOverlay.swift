@@ -106,13 +106,12 @@ public struct ViewerOverlay: View {
       }
       .padding(.bottom, footInset)
       if !state.statsLines.isEmpty {
+        // At the picture's top right, and inside it on every side, however narrow it is.
         VStack {
-          HStack {
-            Spacer()
-            StatsView(state: StatsState(lines: state.statsLines))
-              .padding(.trailing, ViewerLayout.statsTrailing)
-          }
-          .padding(.top, ViewerLayout.statsTop)
+          StatsView(state: StatsState(lines: state.statsLines))
+            .padding(.horizontal, ViewerLayout.statsTrailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.top, ViewerLayout.statsTop)
           Spacer()
         }
         .transition(.opacity)

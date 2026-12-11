@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The stats overlay: one line per measure, labels on the left, values on the right.
+/// The stats overlay: one line per measure, labels on the left, values on the right. No wider than its room, as on a
+/// phone's narrow picture, where a value that doesn't fit beside its label goes under it.
 public struct StatsView: View {
   private let state: StatsState
 
@@ -15,21 +16,36 @@ public struct StatsView: View {
   public var body: some View {
     VStack(spacing: 0) {
       ForEach(state.lines) { line in
-        HStack {
-          Text(line.label)
-            .foregroundStyle(Palette.overlayText.opacity(ViewerLayout.statsLabel))
-          Spacer()
-          Text(line.value)
-            .foregroundStyle(Palette.overlayText)
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            label(line)
+            Spacer()
+            value(line)
+          }
+          .frame(height: ViewerLayout.statsRow)
+          VStack(alignment: .leading, spacing: 0) {
+            label(line)
+            value(line)
+          }
+          .frame(maxWidth: .infinity, minHeight: ViewerLayout.statsRow, alignment: .leading)
         }
-        .frame(height: ViewerLayout.statsRow)
       }
     }
     .font(Typography.stats)
     .padding(.horizontal, Spacing.m)
     .padding(.vertical, ViewerLayout.statsPadding)
-    .frame(width: ViewerLayout.statsWidth)
+    .frame(maxWidth: ViewerLayout.statsWidth)
     .background(Palette.overlay, in: .rect(cornerRadius: Radius.stats))
+  }
+
+  private func label(_ line: StatsLine) -> some View {
+    Text(line.label)
+      .foregroundStyle(Palette.overlayText.opacity(ViewerLayout.statsLabel))
+  }
+
+  private func value(_ line: StatsLine) -> some View {
+    Text(line.value)
+      .foregroundStyle(Palette.overlayText)
   }
 }
 
