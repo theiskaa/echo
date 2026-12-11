@@ -106,6 +106,11 @@ package enum MacWords {
         localized: "Opening it asks \(name) to allow this iPad.",
         comment: "iPad: under Open, on the page of a Mac never paired; the name is that Mac's"
       )
+    case .iPhone:
+      String(
+        localized: "Opening it asks \(name) to allow this iPhone.",
+        comment: "iPhone: under Open, on the page of a Mac never paired; the name is that Mac's"
+      )
     }
   }
 
@@ -120,6 +125,11 @@ package enum MacWords {
       String(
         localized: "Not opened from this iPad yet",
         comment: "iPad: under Open, on the page of a paired Mac never opened from this iPad"
+      )
+    case .iPhone:
+      String(
+        localized: "Not opened from this iPhone yet",
+        comment: "iPhone: under Open, on the page of a paired Mac never opened from this iPhone"
       )
     }
   }

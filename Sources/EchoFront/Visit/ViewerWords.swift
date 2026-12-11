@@ -181,6 +181,7 @@ package enum ViewerWords {
     switch here {
     case .mac: String(localized: "\(name) didn't allow this Mac", comment: "Viewer: the other Mac said no")
     case .iPad: String(localized: "\(name) didn't allow this iPad", comment: "Viewer on an iPad: the Mac said no")
+    case .iPhone: String(localized: "\(name) didn't allow this iPhone", comment: "Viewer on an iPhone: the Mac said no")
     }
   }
 
@@ -206,6 +207,11 @@ package enum ViewerWords {
       String(
         localized: "This iPad lost its pairing. On \(name), forget \(thisMac), then try again.",
         comment: "Viewer on an iPad: under the lost-pairing title; the second name is this iPad's"
+      )
+    case .iPhone:
+      String(
+        localized: "This iPhone lost its pairing. On \(name), forget \(thisMac), then try again.",
+        comment: "Viewer on an iPhone: under the lost-pairing title; the second name is this iPhone's"
       )
     }
   }
@@ -241,6 +247,11 @@ package enum ViewerWords {
         localized: "\(name) has a newer Echo than this iPad. Update Echo, then try again.",
         comment: "Viewer on an iPad: under the newer-version title"
       )
+    case .iPhone:
+      String(
+        localized: "\(name) has a newer Echo than this iPhone. Update Echo, then try again.",
+        comment: "Viewer on an iPhone: under the newer-version title"
+      )
     }
   }
 
@@ -259,6 +270,11 @@ package enum ViewerWords {
       String(
         localized: "\(name) has an older Echo than this iPad. Update it there, then try again.",
         comment: "Viewer on an iPad: under the older-version title"
+      )
+    case .iPhone:
+      String(
+        localized: "\(name) has an older Echo than this iPhone. Update it there, then try again.",
+        comment: "Viewer on an iPhone: under the older-version title"
       )
     }
   }
@@ -312,6 +328,11 @@ package enum ViewerWords {
         localized: "This iPad can't show \(name)'s picture",
         comment: "Viewer on an iPad: the picture doesn't decode here"
       )
+    case .iPhone:
+      String(
+        localized: "This iPhone can't show \(name)'s picture",
+        comment: "Viewer on an iPhone: the picture doesn't decode here"
+      )
     }
   }
 
@@ -327,6 +348,11 @@ package enum ViewerWords {
         localized: "If it keeps failing, restart this iPad.",
         comment: "Viewer on an iPad: help line when the picture doesn't decode on this iPad"
       )
+    case .iPhone:
+      String(
+        localized: "If it keeps failing, restart this iPhone.",
+        comment: "Viewer on an iPhone: help line when the picture doesn't decode on this iPhone"
+      )
     }
   }
 
@@ -341,6 +367,11 @@ package enum ViewerWords {
       String(
         localized: "This iPad can't draw other screens",
         comment: "Viewer on an iPad: this iPad's graphics can't draw the picture"
+      )
+    case .iPhone:
+      String(
+        localized: "This iPhone can't draw other screens",
+        comment: "Viewer on an iPhone: this iPhone's graphics can't draw the picture"
       )
     }
   }
@@ -378,10 +409,10 @@ package enum ViewerWords {
         localized: "If \(name) shows the same code, click They Match, then Allow on \(name).",
         comment: "Viewer: under Check the code"
       )
-    case .iPad:
+    case .iPad, .iPhone:
       String(
         localized: "If \(name) shows the same code, tap They Match, then click Allow on \(name).",
-        comment: "Viewer on an iPad: under Check the code"
+        comment: "Viewer on an iPad or iPhone: under Check the code"
       )
     }
   }
@@ -390,6 +421,8 @@ package enum ViewerWords {
     switch here {
     case .mac: String(localized: "This Mac shows", comment: "Viewer: over the code this Mac shows")
     case .iPad: String(localized: "This iPad shows", comment: "Viewer on an iPad: over the code this iPad shows")
+    case .iPhone:
+      String(localized: "This iPhone shows", comment: "Viewer on an iPhone: over the code this iPhone shows")
     }
   }
 
@@ -424,6 +457,12 @@ package enum ViewerWords {
         localized:
           "The codes didn't match, so this iPad didn't connect. If they differ again, the Mac at that address may not be \(name).",
         comment: "Viewer on an iPad: under Nothing was shared"
+      )
+    case .iPhone:
+      String(
+        localized:
+          "The codes didn't match, so this iPhone didn't connect. If they differ again, the Mac at that address may not be \(name).",
+        comment: "Viewer on an iPhone: under Nothing was shared"
       )
     }
   }

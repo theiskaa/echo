@@ -56,6 +56,11 @@ package enum ShortcutWords {
         localized: "iPadOS keeps \(keys) for itself.",
         comment: "Settings on iPad: a control shortcut refused, with the shortcut typed"
       )
+    case (.systemKeeps, .iPhone):
+      String(
+        localized: "iOS keeps \(keys) for itself.",
+        comment: "Settings on iPhone: a control shortcut refused, with the shortcut typed"
+      )
     case (.echoUses, _):
       String(
         localized: "Echo's menus use \(keys).",

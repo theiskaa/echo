@@ -53,6 +53,11 @@ package enum MacEditorWords {
         localized: "Only this iPad uses this name.",
         comment: "Name and icon editor, for a Mac: under the name, which only the device in hand uses"
       )
+    case .iPhone:
+      String(
+        localized: "Only this iPhone uses this name.",
+        comment: "Name and icon editor on an iPhone, for a Mac: under the name, which only the iPhone uses"
+      )
     }
   }
 
@@ -69,6 +74,7 @@ package enum MacEditorWords {
     case .macPro: String(localized: "Mac Pro", comment: "Name and icon editor: an icon")
     case .display: String(localized: "Display", comment: "Name and icon editor: an icon")
     case .iPad: String(localized: "iPad", comment: "An iPad's icon, which the name and icon editor never offers")
+    case .iPhone: String(localized: "iPhone", comment: "An iPhone's icon, which the name and icon editor never offers")
     }
   }
 }

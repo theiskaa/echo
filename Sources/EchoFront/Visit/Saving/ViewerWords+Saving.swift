@@ -38,6 +38,16 @@ extension ViewerWords {
       String(localized: "This iPad is warm", comment: "Viewer: why this device saves, when the system says it is warm")
     case (.hot, .mac), (.hot, .iPad):
       String(localized: "This iPad is hot", comment: "Viewer: why this device saves, when the system says it is hot")
+    case (.warm, .iPhone):
+      String(
+        localized: "This iPhone is warm",
+        comment: "Viewer on an iPhone: why this device saves, when the system says it is warm"
+      )
+    case (.hot, .iPhone):
+      String(
+        localized: "This iPhone is hot",
+        comment: "Viewer on an iPhone: why this device saves, when the system says it is hot"
+      )
     }
   }
 
@@ -55,6 +65,11 @@ extension ViewerWords {
         localized: "This iPad's screen may sleep sooner while \(name)'s screen is still.",
         comment: "Viewer: on the saving card, when this device's screen sleeps sooner; the name is the Mac's"
       )
+    case .iPhone:
+      String(
+        localized: "This iPhone's screen may sleep sooner while \(name)'s screen is still.",
+        comment: "Viewer on an iPhone: on the saving card, when its screen sleeps sooner; the name is the Mac's"
+      )
     }
   }
 
@@ -64,6 +79,11 @@ extension ViewerWords {
       String(
         localized: "A warm iPad slows the picture even with Save Energy off, to protect it.",
         comment: "Viewer: under Save Energy on the saving card, while this device is warm or hot"
+      )
+    case .iPhone:
+      String(
+        localized: "A warm iPhone slows the picture even with Save Energy off, to protect it.",
+        comment: "Viewer on an iPhone: under Save Energy on the saving card, while it is warm or hot"
       )
     }
   }
@@ -76,10 +96,20 @@ extension ViewerWords {
         localized: "This iPad is hot. \(name)'s picture is slower until it cools.",
         comment: "Viewer: the note at the picture's foot while this device is hot; the name is the Mac's"
       )
+    case (.hot, .iPhone):
+      String(
+        localized: "This iPhone is hot. \(name)'s picture is slower until it cools.",
+        comment: "Viewer on an iPhone: the note at the picture's foot while it is hot; the name is the Mac's"
+      )
     case (.warm, .mac), (.warm, .iPad):
       String(
         localized: "This iPad is warm. \(name)'s picture is slower until it cools.",
         comment: "Viewer: the note at the picture's foot while this device is warm and Save Energy is off"
+      )
+    case (.warm, .iPhone):
+      String(
+        localized: "This iPhone is warm. \(name)'s picture is slower until it cools.",
+        comment: "Viewer on an iPhone: the note at the picture's foot while it is warm and Save Energy is off"
       )
     }
   }

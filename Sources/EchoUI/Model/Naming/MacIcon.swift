@@ -16,6 +16,8 @@ public enum MacIcon: String, CaseIterable, Codable, Sendable {
   case display
   /// An iPad, which views a Mac and is never shared.
   case iPad = "ipad.landscape"
+  /// An iPhone, which views a Mac and is never shared.
+  case iPhone = "iphone"
 
   /// The Macs, in the order the editor offers them.
   public static let macs: [MacIcon] = [.laptop, .macBook, .iMac, .macMini, .macStudio, .macPro, .display]
