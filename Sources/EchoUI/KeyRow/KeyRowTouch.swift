@@ -6,9 +6,8 @@
 /// modifier types nothing and a repeating key repeats, and up at the lift; one on any other key waits for its lift
 /// however long it stays. Holding never keeps the middle still: a finger that moves past the scroll's slop, rested or
 /// not, scrolls it, and the scroll taking a touch sends nothing, or the up of a key it put down, never a tap. One that
-/// lands while the middle still moves
-/// only stops it, and one on a key cut at the edge only brings that key into view at the lift. Pure: the scroll view
-/// decides what is a scroll, and this what is a press.
+/// lands while the middle still moves only stops it, and one on a key cut at the edge only brings that key into view at
+/// the lift. Pure: the scroll view decides what is a scroll, and this what is a press.
 struct KeyRowTouch: Equatable {
   /// What a key's touch is now.
   enum Phase: Equatable {
