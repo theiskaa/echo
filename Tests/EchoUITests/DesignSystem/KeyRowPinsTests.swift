@@ -27,9 +27,21 @@ struct KeyRowPinsTests {
     #expect(pins([.option: .once], offset: 0).trailing == [.option])
   }
 
-  @Test("a modifier held by a finger or off never pins")
-  func heldOrOff() {
-    #expect(pins([.control: .held, .shift: .off], offset: 0) == KeyRowPins())
+  @Test("a modifier off never pins")
+  func off() {
+    #expect(pins([.control: .off], offset: 0) == KeyRowPins())
+  }
+
+  @Test("a pin stays while a finger holds it, so a tap on it can step its latch")
+  func heldPin() {
+    #expect(pins([.control: .held], offset: 0).trailing == [.control])
+  }
+
+  @Test("a middle showing one whole key still pins one")
+  func oneWhole() {
+    let row = pins([.command: .once, .escape: .locked], offset: key * 3, whole: 1)
+    #expect(row.leading == [.command])
+    #expect(row.more)
   }
 
   @Test("at most one less than the whole keys pin, the leading side first, and a dot says more are latched")
