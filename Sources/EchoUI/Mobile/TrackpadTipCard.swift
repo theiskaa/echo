@@ -26,7 +26,12 @@ struct TrackpadTipCard: View {
     }
     .padding(TrackpadTipLayout.padding)
     .frame(maxWidth: TrackpadTipLayout.width, alignment: .leading)
-    .glassCard(radius: TrackpadTipLayout.corner)
+    .background {
+      // The glass takes no touch, so a thumb on it moves the pointer.
+      Color.clear
+        .glassCard(radius: TrackpadTipLayout.corner)
+        .allowsHitTesting(false)
+    }
   }
 }
 
