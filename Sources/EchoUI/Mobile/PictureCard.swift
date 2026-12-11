@@ -11,12 +11,15 @@ import SwiftUI
 /// rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand above
 /// what covers its foot. A stage that draws the card's face itself (``MobilePictureState/cardOnStage``) has none here.
 /// While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field the
-/// trackpad's first-use card stands on, gone once a zoom gives the picture the whole room.
+/// trackpad's first-use card stands on, which ends above what a keyboard brings to the room's foot and is gone once a
+/// zoom gives the picture the whole room.
 /// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
 /// it, the card's face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
+  /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
+  var cover: CGFloat?
   /// Puts the trackpad's first-use card away for good.
   var tipDone: () -> Void = {}
   @ViewBuilder let picture: Picture
@@ -26,7 +29,9 @@ struct PictureCard<Picture: View>: View {
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
-          if state?.trackpadRoom == true, let deck = DeckRule.frame(in: room.size, picture: lifted(frame)) {
+          if state?.trackpadRoom == true,
+            let deck = DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover)
+          {
             RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
               .fill(Palette.deck)
               .frame(width: deck.width, height: deck.height)

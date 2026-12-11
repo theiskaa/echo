@@ -67,7 +67,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         // home indicator, which the window's own safe area holds. The keys row is in the room, after the picture to
         // VoiceOver.
         PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
-          PictureCard(state: state.picture, tipDone: { send(.trackpadTipDone) }) {
+          PictureCard(state: state.picture, cover: room.cover, tipDone: { send(.trackpadTipDone) }) {
             picture
           }
           .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
