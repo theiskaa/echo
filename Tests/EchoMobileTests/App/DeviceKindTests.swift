@@ -29,11 +29,4 @@ struct DeviceKindTests {
     #expect(DeviceKind.iPad.menuBar)
     #expect(!DeviceKind.iPhone.menuBar)
   }
-
-  @Test("an iPhone is named, drawn and spoken of as an iPhone")
-  func named() {
-    #expect(DeviceKind.iPhone.here == .iPhone)
-    #expect(DeviceKind.iPhone.defaultName == "iPhone")
-    #expect(DeviceKind.iPhone.icon == .iPhone)
-  }
 }

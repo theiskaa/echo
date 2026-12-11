@@ -27,21 +27,14 @@ struct HereTests {
     { ShortcutWords.refused(.systemKeeps, keys: "⌘Tab", here: $0) },
   ]
 
-  @Test("every sentence that names an iPad has an iPhone's, the same but for the device and its system")
+  @Test("every sentence that names an iPad has an iPhone's, the same but for the device and its system, never a Mac")
   func iPhoneHasItsOwn() {
     for sentence in sentences {
+      let said = sentence(.iPhone)
       let iPad = sentence(.iPad)
         .replacing("iPadOS", with: "iOS")
         .replacing("iPad", with: "iPhone")
-      #expect(sentence(.iPhone) == iPad)
-    }
-  }
-
-  @Test("no sentence an iPhone shows says iPad, iPadOS or this Mac")
-  func iPhoneNeverSaysAnother() {
-    for sentence in sentences {
-      let said = sentence(.iPhone)
-      #expect(!said.contains("iPad"))
+      #expect(said == iPad)
       #expect(!said.localizedCaseInsensitiveContains("this Mac"))
     }
   }
