@@ -81,7 +81,7 @@ public actor ViewerSession {
   private var stats = Stats()
   private var tries = KeyFrameTries()
   private var lastReply: Duration = .zero
-  private var wakefulness = Wakefulness(pictureVisible: true)
+  private var wakefulness: Wakefulness
   private var activity: (any NSObjectProtocol)?
   // When the last frame came that was more than a small change, on the session's clock, noted under the screen's rule
   // alone: a still picture lets the screen sleep.
@@ -118,7 +118,7 @@ public actor ViewerSession {
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
   ///   - dial: How the Mac is reached; directly unless said.
-  ///   - awake: What it keeps awake while the Mac shows; the system's activities unless said.
+  ///   - awake: What it keeps awake while the Mac shows.
   ///   - report: Called as the connection moves on, on no particular thread.
   public init(
     identity: Identity,
@@ -132,7 +132,7 @@ public actor ViewerSession {
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     dial: @escaping Dial = dialDirectly,
-    awake: AwakeRule = .activities,
+    awake: AwakeRule,
     report: @escaping @Sendable (ViewerState) -> Void
   ) {
     self.init(
@@ -165,7 +165,7 @@ public actor ViewerSession {
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
-    awake: AwakeRule = .activities,
+    awake: AwakeRule,
     report: @escaping @Sendable (ViewerState) -> Void,
     dial: @escaping Dial
   ) {
@@ -184,6 +184,7 @@ public actor ViewerSession {
     self.fetches = fetches
     self.dial = dial
     self.awake = awake
+    wakefulness = Wakefulness(pictureVisible: true, rule: awake)
     (tellings, asked) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (sights, sighted) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))

@@ -46,6 +46,7 @@ struct ViewerAndSharedMacTests {
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { copied.record($0) },
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
@@ -165,6 +166,7 @@ struct ViewerAndSharedMacTests {
       store: viewerStore,
       clock: ManualClock(),
       copied: { _ in },
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in viewer }
     )
@@ -237,6 +239,7 @@ struct ViewerAndSharedMacTests {
       clock: ManualClock(),
       copied: { _ in },
       transfers: transfers,
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
@@ -351,6 +354,7 @@ struct ViewerAndSharedMacTests {
       copied: { _ in },
       offered: { fetches.offer($0, from: $1, writes: true) },
       fetches: fetches,
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
@@ -537,6 +541,7 @@ struct ViewerAndSharedMacTests {
         clock: ManualClock(),
         copied: { _ in },
         transfers: transfers,
+        awake: .activities,
         report: { _ in },
         dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
       )
@@ -613,6 +618,7 @@ struct ViewerAndSharedMacTests {
       clock: clock,
       copied: { _ in },
       transfers: transfers,
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
@@ -650,6 +656,7 @@ struct ViewerAndSharedMacTests {
       clock: ManualClock(),
       copied: { _ in },
       transfers: transfers,
+      awake: .activities,
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )

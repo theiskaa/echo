@@ -43,7 +43,7 @@ package struct VisitFront: Sendable {
   ///   - opened: Notes when a Mac was opened.
   ///   - dial: Reaches a Mac.
   ///   - rule: When a dropped link is tried again.
-  ///   - awake: What a visit keeps awake; the system's activities unless said.
+  ///   - awake: What a visit keeps awake.
   ///   - clipboard: Makes each input's look at the clipboard.
   ///   - arriving: Makes a folder for one visit's brought files.
   ///   - surface: Where the picture shows.
@@ -57,7 +57,7 @@ package struct VisitFront: Sendable {
     opened: @escaping @MainActor @Sendable (String) -> Void,
     dial: @escaping ViewerSession.Dial,
     rule: ReconnectRule,
-    awake: AwakeRule = .activities,
+    awake: AwakeRule,
     clipboard: @escaping @MainActor @Sendable () -> ClipboardSeam,
     arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
     surface: VisitSurface,

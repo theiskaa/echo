@@ -65,7 +65,6 @@ final class StageController {
   ///     heat.
   ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
   ///   - seams: The system, the clipboard, the clock, the device's uptime, its signals and how each link is reached.
-  ///   - rule: When a dropped link is tried again.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   init(
@@ -73,7 +72,6 @@ final class StageController {
     kind: DeviceKind,
     preferences: MobilePreferences,
     seams: MobileSeams,
-    rule: ReconnectRule = ReconnectRule(),
     onChange: @escaping () -> Void
   ) {
     let clock = seams.clock
@@ -111,7 +109,7 @@ final class StageController {
         },
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: seams.dial,
-        rule: rule,
+        rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quietAfter),
         clipboard: { clipboard.reader() },
         arriving: { .refusing },

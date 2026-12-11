@@ -66,6 +66,7 @@ final class ViewerController {
         opened: { [preferences] in preferences.lastOpened[$0] = .now },
         dial: dialling,
         rule: rule,
+        awake: .activities,
         clipboard: { .live() },
         arriving: { arriving() },
         surface: .pane(pane),

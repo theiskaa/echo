@@ -197,7 +197,7 @@ public enum LinkDialer {
   ///   - identity: This Mac's certificate.
   ///   - expecting: The only key taken, as at a paired Mac's route; any when nil.
   /// - Returns: Its key's hash when it answered within two seconds, or nil.
-  public static func sharingKey(_ address: String, identity: Identity, expecting: KeyHash? = nil) async -> KeyHash? {
+  public static func sharingKey(_ address: String, identity: Identity, expecting: KeyHash?) async -> KeyHash? {
     (try? await dial(address, name: address, identity: identity, expecting: expecting, within: .seconds(2)))?.peer
   }
 

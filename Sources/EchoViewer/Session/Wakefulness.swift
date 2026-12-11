@@ -13,8 +13,8 @@ struct Wakefulness: Equatable {
   ///
   /// - Parameters:
   ///   - pictureVisible: Whether the picture can be seen.
-  ///   - rule: The rule it keeps; the activities unless said.
-  init(pictureVisible: Bool, rule: AwakeRule = .activities) {
+  ///   - rule: The rule it keeps.
+  init(pictureVisible: Bool, rule: AwakeRule) {
     self.rule = rule
     options = Self.options(pictureVisible: pictureVisible, rule: rule)
   }
