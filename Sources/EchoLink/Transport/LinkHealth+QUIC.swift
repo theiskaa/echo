@@ -21,8 +21,7 @@ extension LinkHealth {
       return LinkHealth(
         smoothed: .seconds(path.transportSmoothedRTT),
         least: .seconds(path.transportMinimumRTT),
-        variance: .seconds(path.transportRTTVariance),
-        resent: path.retransmittedTransportByteCount
+        variance: .seconds(path.transportRTTVariance)
       )
     }
   }

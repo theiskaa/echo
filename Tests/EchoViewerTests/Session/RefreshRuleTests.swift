@@ -5,7 +5,7 @@ import Testing
 
 struct RefreshRuleTests {
   private func reading(probeTimeout: Duration, least: Duration = .milliseconds(5)) -> LinkHealth {
-    LinkHealth(smoothed: probeTimeout, least: least, variance: .zero, resent: 0)
+    LinkHealth(smoothed: probeTimeout, least: least, variance: .zero)
   }
 
   @Test("a short path whose probe timeout stays past 1.5 s for 2 s is poisoned, said once until it clears")
