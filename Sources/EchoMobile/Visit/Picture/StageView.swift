@@ -54,8 +54,8 @@
     private var opensAtTopLeft = false
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
     private var applied: (mode: TouchMode, controlling: Bool)?
-    // The navigation whose back swipes the stage turned off while the person controls the Mac.
-    private weak var swipesOff: UINavigationController?
+    // The navigations whose back swipes the stage turned off while the person controls the Mac, held weakly.
+    private let swipesOff = NSHashTable<UINavigationController>.weakObjects()
 
     /// Creates the stage over its pane.
     ///
@@ -107,7 +107,7 @@
     isolated deinit {
       coaster.stop()
       glider.stop()
-      Self.backSwipes(of: swipesOff, on: true)
+      Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
     }
 
@@ -325,31 +325,34 @@
       backSwipes()
     }
 
-    // The navigation's back swipes off while the person controls the Mac on a stage in a window, so a pan or an edge
-    // reach from the left is the Mac's, and on again as control stops or the stage leaves the window.
+    // The back swipes of every navigation the stage is in off while the person controls the Mac on a stage in a
+    // window, so a pan or an edge reach from the left is the Mac's: one column wide the split view may nest one in
+    // another. On again as control stops, the visit ends or the stage leaves the window.
     private func backSwipes() {
       let controlling = window != nil && pane?.input.controlling == true
-      let navigation = controlling ? self.navigation : nil
-      guard navigation !== swipesOff else {
+      let navigations = controlling ? self.navigations : []
+      guard Set(navigations) != Set(swipesOff.allObjects) else {
         return
       }
-      Self.backSwipes(of: swipesOff, on: true)
-      Self.backSwipes(of: navigation, on: false)
-      swipesOff = navigation
+      Self.backSwipes(of: swipesOff.allObjects, on: true)
+      swipesOff.removeAllObjects()
+      Self.backSwipes(of: navigations, on: false)
+      for navigation in navigations {
+        swipesOff.add(navigation)
+      }
     }
 
-    // The navigation the stage is pushed in, one column wide, as its view controller's.
-    private var navigation: UINavigationController? {
+    // Every navigation the stage is in, nearest first, as its responders go up to the window.
+    private var navigations: [UINavigationController] {
       sequence(first: self as UIResponder) { $0.next }
-        .lazy
-        .compactMap { $0 as? UIViewController }
-        .first?
-        .navigationController
+        .compactMap { $0 as? UINavigationController }
     }
 
-    private static func backSwipes(of navigation: UINavigationController?, on: Bool) {
-      navigation?.interactivePopGestureRecognizer?.isEnabled = on
-      navigation?.interactiveContentPopGestureRecognizer?.isEnabled = on
+    private static func backSwipes(of navigations: [UINavigationController], on: Bool) {
+      for navigation in navigations {
+        navigation.interactivePopGestureRecognizer?.isEnabled = on
+        navigation.interactiveContentPopGestureRecognizer?.isEnabled = on
+      }
     }
 
     @objc private func keyChanged() {
