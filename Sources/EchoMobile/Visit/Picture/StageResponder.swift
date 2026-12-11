@@ -5,8 +5,9 @@
   /// (``StageTyping``). Each hands every press to the input, which sends it to the Mac as the key it is, and passes on
   /// to the system only those the input leaves, as the ⌘V it pastes with. No editing gestures or menus of the system's
   /// show, and while controlling only the paste answers, so nothing above the stage performs the system's Quit, Copy or
-  /// Undo for a key meant for the Mac.
-  class StageResponder: UIView {
+  /// Undo for a key meant for the Mac. Scribble never writes into either, so writing on the Mac's picture never turns
+  /// into text.
+  class StageResponder: UIView, UIScribbleInteractionDelegate {
     /// Where the visit's picture shows; the view is empty once it is gone.
     private(set) weak var pane: StagePane?
 
@@ -16,6 +17,7 @@
     init(pane: StagePane?) {
       self.pane = pane
       super.init(frame: .zero)
+      addInteraction(UIScribbleInteraction(delegate: self))
     }
 
     @available(*, unavailable)
@@ -70,6 +72,10 @@
         return nil
       }
       return super.target(forAction: action, withSender: sender)
+    }
+
+    func scribbleInteraction(_ interaction: UIScribbleInteraction, shouldBeginAt location: CGPoint) -> Bool {
+      false
     }
 
     /// The ⌘V that went on to the system, made its paste: what was copied here is read inside it, and goes to the Mac

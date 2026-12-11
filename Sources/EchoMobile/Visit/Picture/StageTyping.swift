@@ -8,7 +8,7 @@
   /// no smart quotes or dashes, no predictions or Writing Tools. It draws nothing and takes no touch; it stands at the
   /// place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's presses go to
   /// the Mac as keys, as on the stage, never as text, and Scribble never writes into it.
-  final class StageTyping: StageResponder, UIScribbleInteractionDelegate {
+  final class StageTyping: StageResponder {
     weak var inputDelegate: (any UITextInputDelegate)?
     var markedTextStyle: [NSAttributedString.Key: Any]?
     private(set) lazy var tokenizer: any UITextInputTokenizer = UITextInputStringTokenizer(textInput: self)
@@ -34,7 +34,6 @@
     override init(pane: StagePane?) {
       super.init(pane: pane)
       isUserInteractionEnabled = false
-      addInteraction(UIScribbleInteraction(delegate: self))
       NotificationCenter.default.addObserver(
         self,
         selector: #selector(inputModeChanged),
@@ -66,10 +65,6 @@
         pane?.input.keyboardHidden()
       }
       return resigned
-    }
-
-    func scribbleInteraction(_ interaction: UIScribbleInteraction, shouldBeginAt location: CGPoint) -> Bool {
-      false
     }
 
     /// The text changed by itself, outside what the keyboard asked: the keyboard reads it again, so it never fixes
