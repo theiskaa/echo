@@ -30,6 +30,8 @@
     var gliding = EdgeGlide()
     /// The button the pointer's press holds, while one does.
     var heldButton: UInt8?
+    /// Whether a change of who takes the keys waits for the main actor's next turn.
+    var keysAsked = false
     /// How much of the stage's foot the keys row or a keyboard covers.
     private(set) var cover: CGFloat = 0
     // How much of the stage's top the bar covers, as the picture rises under it at Fit.
@@ -101,8 +103,8 @@
       pane?.input.unfollow(for: self)
     }
 
-    /// Reads the pane again: a new scale or shape lays the stage out afresh, VoiceOver reads the visit as it stands,
-    /// and the stage takes the keys again if something else took them meanwhile.
+    /// Reads the pane again: a new scale or shape lays the stage out afresh, and VoiceOver reads the visit as it
+    /// stands. Who takes the keys never changes here, inside SwiftUI's update (``askForKeys()``).
     func update() {
       guard let pane else {
         return
@@ -126,7 +128,6 @@
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
-      takeKeys(pane.input.takesKeys)
       placeTyper()
     }
 
@@ -263,14 +264,15 @@
       return layout.offset(wanted, room: bounds.size)
     }
 
-    // The input's changes the stage follows: control starting or stopping, the keys taken or not, and a let go, which
-    // cuts short what the stage has under way.
+    // The input's changes the stage follows: control starting or stopping, the keys taken or not, the on-screen
+    // keyboard asked for or not, and a let go, which cuts short what the stage has under way.
     private func follow(_ input: StageInput?) {
       let follower = StageFollower(
         controlChanged: { [weak self] _ in
           self?.apply(self?.pane?.input.touchMode ?? .touch)
         },
-        keysChanged: { [weak self] in self?.takeKeys($0) },
+        keysChanged: { [weak self] _ in self?.askForKeys() },
+        typingChanged: { [weak self] in self?.askForKeys() },
         letGo: { [weak self] in self?.stopAll() },
         typedChanged: { [weak self] in
           // Unstructured: the keyboard is told once the call it may be in has returned, never inside it; it reads the
@@ -314,6 +316,7 @@
 
     @objc private func keyChanged() {
       pane?.input.keyChanged(window?.isKeyWindow == true)
+      askForKeys()
     }
   }
 #endif

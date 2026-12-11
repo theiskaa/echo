@@ -23,7 +23,16 @@ final class StageInput {
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
   /// Whether the person asked for the on-screen keyboard, with the keys row's Keyboard key, while controlling.
-  var typing = false
+  var typing = false {
+    didSet {
+      guard typing != oldValue else {
+        return
+      }
+      for follower in followers.values {
+        follower.typingChanged()
+      }
+    }
+  }
   /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
   var typed = TypingShown()
   /// The text the on-screen keyboard reads and writes.
