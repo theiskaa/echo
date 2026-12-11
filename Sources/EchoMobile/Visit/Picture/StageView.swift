@@ -148,7 +148,6 @@
       addScrolls()
       addFingers()
       addPencil()
-      followHinge()
       gestures.controlling = { [weak self] in
         self?.pane?.input.controlling == true
       }
@@ -236,6 +235,7 @@
         setNeedsLayout()
       }
       apply(pane.input.touchMode)
+      followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome.map { MobileWords.stageValue($0, zoom: pane.zoom, fit: pane.fit) }
       accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil

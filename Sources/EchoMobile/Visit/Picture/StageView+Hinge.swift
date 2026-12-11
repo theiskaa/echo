@@ -2,16 +2,27 @@
   import UIKit
 
   extension StageView {
-    /// Follows the device's hinge while the stage shows, where the system has one to tell: only how it is folded,
-    /// never its angle, which holds the viewport through a fold (``StagePane/folded(_:)``).
-    func followHinge() {
+    /// Follows the device's hinge while a visit is under way, where the system has one to tell: only how it is folded,
+    /// never its angle, which holds the viewport through a fold (``StagePane/folded(_:)``). A resting hinge keeps
+    /// telling its fold, so between visits it isn't followed, and the fold last read is forgotten: the next visit's
+    /// first holds nothing.
+    ///
+    /// - Parameter follows: Whether a visit is under way.
+    func followHinge(_ follows: Bool) {
       guard #available(iOS 27.1, *) else {
         return
       }
-      let hinge = UIHingeInteraction { [weak self] _, update in
-        self?.pane?.folded(Self.fold(update.hinge?.status))
+      let hinge = interactions.first { $0 is UIHingeInteraction }
+      if follows, hinge == nil {
+        addInteraction(
+          UIHingeInteraction { [weak self] _, update in
+            self?.pane?.folded(Self.fold(update.hinge?.status))
+          }
+        )
+      } else if !follows, let hinge {
+        removeInteraction(hinge)
+        pane?.folded(nil)
       }
-      addInteraction(hinge)
     }
 
     // How a hinge's status says it is folded; nil for none, or one the system doesn't know.
