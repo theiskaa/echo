@@ -122,6 +122,7 @@
           ZStack {
             if let screen {
               screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
+                .modifier(AtPictureFrame())
             } else {
               PreviewStates.mobileStandIn
             }

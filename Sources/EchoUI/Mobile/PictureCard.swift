@@ -18,13 +18,21 @@ struct PictureCard<Picture: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      card(in: PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true))
+      card(in: PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true), room: room.size)
     }
   }
 
-  private func card(in frame: CGRect) -> some View {
-    picture
+  // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
+  // told where the picture stands in it, so what fingers do in the room around the picture reaches it.
+  private func card(in frame: CGRect, room: CGSize) -> some View {
+    Color.clear
       .frame(width: frame.width, height: frame.height)
+      .overlay(alignment: .topLeading) {
+        picture
+          .frame(width: room.width, height: room.height)
+          .offset(x: -frame.minX, y: lift - frame.minY)
+          .environment(\.pictureFrame, frame.offsetBy(dx: .zero, dy: -lift))
+      }
       .overlay {
         if let state {
           ViewerOverlay(

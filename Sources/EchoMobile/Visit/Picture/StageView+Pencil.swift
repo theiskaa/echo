@@ -56,7 +56,7 @@
     }
 
     @objc private func pencilHovered(_ hover: UIHoverGestureRecognizer) {
-      guard hover.state == .began || hover.state == .changed else {
+      guard hover.state == .began || hover.state == .changed, onPicture(hover.location(in: self)) else {
         return
       }
       let point = hover.location(in: canvas)

@@ -8,6 +8,7 @@
   /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
   /// is the system's. The scrolls begin only while the person controls the Mac, the pinch only as two fingers and the
   /// edge swipe only from its band. A finger's landing is told once for each touch, and a let go cuts every one short.
+  /// What lands in the room around the picture reaches none of them, but a finger's as ``GestureOrder`` lets it.
   /// A finger that lands while the Pencil is down is a palm's, which none of them takes. The watch of every finger runs
   /// beside them all, as the system's do.
   @MainActor
@@ -17,6 +18,8 @@
 
     /// Whether the person controls the Mac now, which the scrolls begin only while they do.
     var controlling: () -> Bool = { false }
+    /// Whether a point of the stage is in the room around the picture rather than on it.
+    var beside: (CGPoint) -> Bool = { _ in false }
     /// Where the Mac's pointer goes for a swipe in from an edge, as its pan would begin; nil outside the bands.
     var edge: (UIPanGestureRecognizer) -> CGPoint? = { _ in nil }
     /// A finger landed: told once for each touch.
@@ -36,6 +39,8 @@
     private weak var primaryPress: UIGestureRecognizer?
     // When the last finger landed, on the touches' clock.
     private var landing: Duration?
+    // Whether a finger in the room around the picture reaches the fingers' gestures, as control and the mode say.
+    private var fingersBeside = false
 
     /// What a gesture does: one the stage made or knows, else the system's.
     ///
@@ -136,6 +141,7 @@
     ///   - mode: How fingers point.
     ///   - controlling: Whether the person controls the Mac.
     func apply(_ mode: TouchMode, controlling: Bool) {
+      fingersBeside = GestureOrder.reachesBeside(controlling: controlling, mode: mode)
       for gesture in fingers {
         let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
         if gesture.isEnabled != on {
@@ -175,6 +181,9 @@
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      if beside(touch.location(in: gestureRecognizer.view)), !(touch.type == .direct && fingersBeside) {
+        return false
+      }
       guard touch.type == .direct else {
         return true
       }
@@ -199,7 +208,7 @@
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
       if scrolls.contains(ObjectIdentifier(gestureRecognizer)) {
-        return controlling()
+        return controlling() && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
       }
       switch kind(of: gestureRecognizer) {
       case .pinch:

@@ -79,13 +79,14 @@
       }
       // One pointer at a time: the drawn one hides while the system's shows.
       marks.showPointer(at: nil)
-      switch hover.state {
-      case .began, .changed:
-        input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
-        followPointer(hover.location(in: self))
-      default:
+      let at = hover.location(in: self)
+      // Over the room around the picture the pointer has left it.
+      guard hover.state == .began || hover.state == .changed, onPicture(at) else {
         followPointer(nil)
+        return
       }
+      input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
+      followPointer(at)
     }
 
     @objc private func pressed(_ press: UILongPressGestureRecognizer) {

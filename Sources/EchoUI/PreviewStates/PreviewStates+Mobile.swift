@@ -350,10 +350,12 @@
     static let wideDisplayShape = CGSize(width: 3440, height: 1440)
     static let uprightDisplayShape = CGSize(width: 1440, height: 2560)
 
-    /// A stand-in for the Mac's picture on iOS, with the corner the stage rounds its own layer by.
+    /// A stand-in for the Mac's picture on iOS, with the corner the stage rounds its own layer by, where the picture
+    /// stands in its card's room.
     @MainActor static var mobileStandIn: some View {
       wallpaper
         .clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
+        .modifier(AtPictureFrame())
     }
 
     /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its

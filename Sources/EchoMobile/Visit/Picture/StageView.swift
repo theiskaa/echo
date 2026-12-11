@@ -5,10 +5,12 @@
   import UIKit
 
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
-  /// outlives it. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are the Mac's, and
-  /// the pointer resting near an edge glides it instead. While they control the Mac the system's back swipe is off, so
-  /// a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver it is one
-  /// element: the Mac's screen, valued by where the visit stands, which takes touches directly.
+  /// outlives it. It spans the picture card's room, the picture standing where the card is in it: in Trackpad mode
+  /// while the person controls the Mac a finger anywhere in the room points as on the picture, and otherwise only what
+  /// lands on the picture acts. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are
+  /// the Mac's, and the pointer resting near an edge glides it instead. While they control the Mac the system's back
+  /// swipe is off, so a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver
+  /// it is one element: the Mac's screen, valued by where the visit stands, which takes touches directly.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
@@ -45,6 +47,8 @@
     private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
+    // Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
+    private var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // What it last laid out for, so a change lays it out again.
@@ -97,6 +101,9 @@
       gestures.controlling = { [weak self] in
         self?.pane?.input.controlling == true
       }
+      gestures.beside = { [weak self] in
+        self?.onPicture($0) == false
+      }
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.shapes = { [weak self] in
         self?.marks.look($0)
@@ -137,6 +144,27 @@
       accessibilityValue = pane.chrome?.status
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
+    }
+
+    /// Stands the picture where its card is on the stage: at once, or with the card as it moves when told inside its
+    /// move.
+    ///
+    /// - Parameter frame: Where, on the stage; nil for the whole stage.
+    func stand(at frame: CGRect?) {
+      guard frame != pictureFrame else {
+        return
+      }
+      pictureFrame = frame
+      setNeedsLayout()
+      layoutIfNeeded()
+    }
+
+    /// Whether a point of the stage is on the picture, rather than in the room around it.
+    ///
+    /// - Parameter point: The point, on the stage.
+    /// - Returns: Whether it is.
+    func onPicture(_ point: CGPoint) -> Bool {
+      scroller.frame.contains(point)
     }
 
     /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the
@@ -182,10 +210,10 @@
       guard let pane else {
         return
       }
-      scroller.frame = bounds
+      scroller.frame = pictureFrame ?? bounds
       let nativeScale = window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
       let layout = StageLayout(
-        room: bounds.size,
+        room: scroller.bounds.size,
         scale: pane.scale,
         display: pane.shape,
         points: pane.points,
@@ -260,10 +288,12 @@
         .intersection(uncovered)
     }
 
-    /// The stage less what the keys row or a keyboard covers at its foot and the bar at its top.
+    /// Where the picture's view stands on the stage, less what the keys row or a keyboard covers at its foot and the
+    /// bar at its top.
     var uncovered: CGRect {
-      let height = max(.zero, bounds.height - cover - coverTop)
-      return CGRect(x: bounds.minX, y: bounds.minY + coverTop, width: bounds.width, height: height)
+      let picture = scroller.frame
+      let height = max(.zero, picture.height - cover - coverTop)
+      return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
     }
 
     // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.
@@ -272,8 +302,9 @@
         return CGPoint(x: -layout.margin.width, y: -layout.margin.height)
       }
       let size = layout.size
-      let wanted = CGPoint(x: anchor.share.x * size.width - anchor.at.x, y: anchor.share.y * size.height - anchor.at.y)
-      return layout.offset(wanted, room: bounds.size)
+      let at = CGPoint(x: anchor.at.x - scroller.frame.minX, y: anchor.at.y - scroller.frame.minY)
+      let wanted = CGPoint(x: anchor.share.x * size.width - at.x, y: anchor.share.y * size.height - at.y)
+      return layout.offset(wanted, room: scroller.bounds.size)
     }
 
     // The input's changes the stage follows: control starting or stopping, the keys taken or not, the on-screen

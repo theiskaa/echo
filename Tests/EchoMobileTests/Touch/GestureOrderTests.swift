@@ -93,4 +93,11 @@ struct GestureOrderTests {
       #expect(Set(on) == [.tap, .pinch, .pictureScroll, .pointerDevice, .system])
     }
   }
+
+  @Test("a finger in the room around the picture points only in Trackpad mode while controlling")
+  func beside() {
+    #expect(GestureOrder.reachesBeside(controlling: true, mode: .trackpad))
+    #expect(!GestureOrder.reachesBeside(controlling: true, mode: .touch))
+    #expect(!GestureOrder.reachesBeside(controlling: false, mode: .trackpad))
+  }
 }

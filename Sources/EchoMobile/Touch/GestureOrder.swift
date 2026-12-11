@@ -62,4 +62,16 @@ nonisolated enum GestureOrder {
     case .hold, .twoFingerTap, .twoFingerHold, .twoFingerScroll, .threeFingerTap, .threeFingerSwipe: controlling
     }
   }
+
+  /// Whether a finger that lands in the room around the picture, beside it, reaches the stage's gestures: only while
+  /// the person controls the Mac in Trackpad mode, where a finger moves the pointer and taps at it wherever it lands.
+  /// In Touch mode, and while watching, it does nothing there.
+  ///
+  /// - Parameters:
+  ///   - controlling: Whether the person controls the Mac.
+  ///   - mode: How a finger points.
+  /// - Returns: Whether it does.
+  static func reachesBeside(controlling: Bool, mode: TouchMode) -> Bool {
+    controlling && mode == .trackpad
+  }
 }
