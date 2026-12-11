@@ -3,8 +3,9 @@ import Foundation
 
 /// A zoom coming to rest once let go or asked for: the scale of the picture's view and where the scroll view seems
 /// scrolled to, carried from where they are to where they rest on a spring with no bounce, so each refresh can show
-/// them as a transform of what is already drawn. It starts at the speed it is handed, as a share of the way a second,
-/// and handed one the spring's own pace bounds (``SpringSpeed``) it never passes its target. Pure.
+/// them as a transform of what is already drawn. It starts at the speed it is handed, the scale's growth as a share
+/// of itself a second, as a pinch or a settle sent on tells it, held as a spring with no bounce takes it
+/// (``SpringSpeed``), so it never passes its target nor first moves away from it. Pure.
 nonisolated struct ZoomSettle {
   /// The scale it starts at.
   let fromScale: CGFloat
@@ -14,7 +15,7 @@ nonisolated struct ZoomSettle {
   let fromOffset: CGPoint
   /// Where it rests scrolled to.
   let toOffset: CGPoint
-  /// How fast it starts, as a share of the way a second.
+  /// How fast the scale grows as it starts, as a share of itself a second; less than zero as it shrinks.
   let speed: CGFloat
   /// The spring's response, in seconds.
   let response: CGFloat
@@ -50,6 +51,16 @@ nonisolated struct ZoomSettle {
     return scale > 0 ? (fromScale - toScale) * left(at: elapsed).speed / scale : .zero
   }
 
+  // How fast it starts, as a share of the way a second: the speed it is handed, in the scale's own measure, toward
+  // where it rests and no faster than the spring's pace takes.
+  private var start: CGFloat {
+    let way = toScale - fromScale
+    guard way != 0 else {
+      return .zero
+    }
+    return SpringSpeed.start(speed * fromScale, from: fromScale, to: toScale, response: response) / way
+  }
+
   // The share of the way left, and how fast it changes a second: a spring's with no bounce, from the whole way left
   // at the speed it starts at.
   private func left(at elapsed: CGFloat) -> (share: CGFloat, speed: CGFloat) {
@@ -57,7 +68,7 @@ nonisolated struct ZoomSettle {
       return (.zero, .zero)
     }
     let pace = CriticalSpring.pace(response: response)
-    let left = CriticalSpring.step(1, speed: -speed, pace: pace, by: max(elapsed, .zero))
+    let left = CriticalSpring.step(1, speed: -start, pace: pace, by: max(elapsed, .zero))
     return (left.offset, left.speed)
   }
 }

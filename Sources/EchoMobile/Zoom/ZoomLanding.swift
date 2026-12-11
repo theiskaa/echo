@@ -49,7 +49,7 @@ nonisolated struct ZoomLanding: Equatable {
   ///   - scale: The scale of the picture's view as laid out that shows it now.
   ///   - origin: Where the picture's top left shows now, on the stage.
   ///   - frame: Where the scroll view stands on the stage while it settles.
-  ///   - speed: How fast it starts, as a share of the way a second.
+  ///   - speed: How fast the scale grows as it starts, as a share of itself a second.
   ///   - response: The spring's response, in seconds.
   /// - Returns: The settle.
   func settle(

@@ -411,7 +411,7 @@
         from: shown.scale,
         showing: shown.origin,
         in: scroller.frame,
-        speed: Self.settleSpeed(speed, from: pinch.shown, to: target),
+        speed: speed,
         response: Motion.zoomSettle
       )
       zooming = .settling(landed, motion, began: CACurrentMediaTime(), by: mover)
@@ -466,16 +466,6 @@
         return
       }
       show(scale: step.scale, offset: step.offset, by: mover)
-    }
-
-    // How fast a settle starts, as a share of its way a second: the speed it is let go at, in the log of the zoom,
-    // held as a spring with no bounce takes it (``SpringSpeed``).
-    private static func settleSpeed(_ speed: CGFloat, from: CGFloat, to: CGFloat) -> CGFloat {
-      guard from > 0, to > 0, from != to else {
-        return .zero
-      }
-      let start = SpringSpeed.start(speed, from: log(from), to: log(to), response: Motion.zoomSettle)
-      return start / (log(to) - log(from))
     }
 
     // The trace's mark of the zoom's moves ends, at its let go or as it stops.
