@@ -35,6 +35,7 @@ struct ViewerPresenterTests {
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
     .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+    .inviteSpent(used: true), .inviteSpent(used: false),
   ]
 
   private func chrome(
@@ -137,6 +138,33 @@ struct ViewerPresenterTests {
     #expect(message?.waiting == ViewerWords.codeMatched("599 397"))
     #expect(message?.action == nil)
     #expect(message?.secondary == nil)
+  }
+
+  @Test("after a scan the window waits for Allow with no code to name, and nothing to compare")
+  func scanned() {
+    let message = chrome(.waiting(nil, matched: true)).message
+    #expect(message?.title == ViewerWords.waitingTitle("work"))
+    #expect(message?.body == ViewerWords.clickAllowThere("work"))
+    #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.matched, tone: .waiting))
+    #expect(message?.waiting == nil)
+    #expect(message?.code == nil)
+    #expect(message?.action == nil)
+    #expect(message?.secondary == nil)
+  }
+
+  @Test("a code that ran out says to show a new one, and one another device used says to click Don't Allow there")
+  func inviteSpent() {
+    let ranOut = chrome(.ended(.inviteSpent(used: false)), named: "Desk").message
+    #expect(ranOut?.title == ViewerWords.codeRanOut)
+    #expect(ranOut?.body == ViewerWords.codeRanOutBody("Desk"))
+    let used = chrome(.ended(.inviteSpent(used: true)), named: "Desk").message
+    #expect(used?.title == ViewerWords.codeUsed)
+    #expect(used?.body == ViewerWords.codeUsedBody("Desk"))
+    // The code is good no more, so neither offers to ask again with it.
+    for message in [ranOut, used] {
+      #expect(message?.action?.event == .close)
+      #expect(message?.secondary == nil)
+    }
   }
 
   @Test("an ended visit has no toolbar button, and Esc closes it")

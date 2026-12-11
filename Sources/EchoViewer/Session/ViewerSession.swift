@@ -209,6 +209,8 @@ public actor ViewerSession {
   ///   - macName: What the person calls it.
   ///   - key: The key paired with that address, or nil; nil still pins a key paired at exactly this address since, as
   ///     on a reconnect in the visit that paired.
+  ///   - invite: The invite scanned off the Mac's screen, if any: with no key given the dial pins the invite's, the
+  ///     invite's route is dialled beside the address, and its proof pairs in place of a code.
   ///   - standby: A standby link the session before handed over, which this one gets in on rather than dialling; once
   ///     in, its first input lets go of everything, so nothing held across the handover stays down there, and nothing
   ///     queued before it was in goes.
@@ -219,6 +221,7 @@ public actor ViewerSession {
     to address: String,
     called macName: String,
     expecting key: KeyHash?,
+    invite: Invite? = nil,
     over standby: Link? = nil,
     confirm: @escaping @Sendable (PairingCode) async -> Bool
   ) async -> SessionEnd {
@@ -227,8 +230,10 @@ public actor ViewerSession {
     if let standby {
       link = standby
     } else {
-      let pinned = if let key { key } else { await store.key(at: address) }
-      let routes = await store.routes(at: address, key: pinned)
+      let pinned =
+        if let key { key } else if let invite { invite.keyHash } else { await store.key(at: address) }
+      // The code is the newest word on where the Mac is, so its route comes before any kept.
+      let routes = (invite?.route.map { [$0] } ?? []) + (await store.routes(at: address, key: pinned))
       do throws(LinkError) {
         link = try await reach(address, called: macName, expecting: pinned, routes: routes, within: LinkDialer.limit)
       } catch {
@@ -236,7 +241,14 @@ public actor ViewerSession {
       }
     }
     let visited = await Result { () async throws(LinkError) in
-      try await visit(link, at: address, called: macName, afterHandover: standby != nil, confirm: confirm)
+      try await visit(
+        link,
+        at: address,
+        called: macName,
+        invite: invite,
+        afterHandover: standby != nil,
+        confirm: confirm
+      )
     }
     // How long the link answered once in: a session that only went silent lasted nothing.
     let inFor = admittedAt.map { lastReply - $0 }
@@ -267,6 +279,7 @@ public actor ViewerSession {
     _ link: Link,
     at address: String,
     called macName: String,
+    invite: Invite?,
     afterHandover: Bool,
     confirm: @escaping @Sendable (PairingCode) async -> Bool
   ) async throws(LinkError) -> Link? {
@@ -281,6 +294,8 @@ public actor ViewerSession {
       calling: macName,
       as: name,
       knowsMac: known,
+      invite: invite,
+      asking: { report(.asking) },
       pause: { try await clock.sleep(for: $0) },
       confirm: { code in
         report(.comparing(code))
@@ -291,7 +306,7 @@ public actor ViewerSession {
     // network's name isn't lost.
     let kept = stored.flatMap { mac in mac.routes.contains { $0.matches(address) } ? mac.address : nil } ?? address
     try await store.remember(PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false))
-    routes = stored?.routes ?? []
+    routes = stored?.routes ?? invite?.route.map { [$0] } ?? []
     Log.viewing.notice("Connected")
     if afterHandover {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
@@ -303,7 +318,8 @@ public actor ViewerSession {
   }
 
   // Dials the Mac at `address`, and at its route a head start later, so one that left this network is still reached. A
-  // dial with no key is given no routes and never raced, as the first to answer would be the one paired.
+  // dial with no key is given no routes and never raced, as the first to answer would be the one paired; a scanned
+  // Mac's dial has the code's key, so it is raced before it is paired.
   private func reach(
     _ address: String,
     called macName: String,

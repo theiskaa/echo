@@ -21,6 +21,9 @@ public enum ViewerEnding: Equatable, Sendable {
   case cantDraw
   /// The person here said the codes differ, so nothing was shared.
   case codesDiffer
+  /// The code scanned off the Mac is good no more: another device used it first, or it ran out. Asking again with it
+  /// can't help; a new code can.
+  case inviteSpent(used: Bool)
 
   /// The ending for an error.
   ///
@@ -33,6 +36,8 @@ public enum ViewerEnding: Equatable, Sendable {
       self = .notApproved
     case .forgotten:
       self = .lostPairing
+    case .inviteSpent(_, let used):
+      self = .inviteSpent(used: used)
     case .otherKey:
       self = .otherKey
     case .otherVersion(let newer):

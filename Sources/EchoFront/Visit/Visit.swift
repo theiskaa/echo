@@ -800,6 +800,8 @@ package final class Visit {
       state.phase = .connecting
     case .comparing(let code):
       state.phase = .waiting(code, matched: false)
+    case .asking:
+      state.phase = .waiting(nil, matched: true)
     case .connected(let watching):
       learned = learn(watching)
       let wasOnStage = state.onStage

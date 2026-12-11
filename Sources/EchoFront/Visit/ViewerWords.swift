@@ -201,6 +201,30 @@ package enum ViewerWords {
     )
   }
 
+  static let codeRanOut = String(
+    localized: "That code ran out",
+    comment: "Viewer: the code scanned off the other Mac is no longer good"
+  )
+
+  static func codeRanOutBody(_ name: String) -> String {
+    String(
+      localized: "A code works once, for a minute. Show a new code on \(name), then scan again.",
+      comment: "Viewer: under That code ran out"
+    )
+  }
+
+  static let codeUsed = String(
+    localized: "Another device used this code",
+    comment: "Viewer: another device scanned the other Mac's code first"
+  )
+
+  static func codeUsedBody(_ name: String) -> String {
+    String(
+      localized: "Click Don't Allow on \(name), then scan a new code.",
+      comment: "Viewer: under Another device used this code"
+    )
+  }
+
   static func lostPairing(_ name: String) -> String {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }

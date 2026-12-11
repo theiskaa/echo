@@ -62,6 +62,12 @@ struct ReconnectRuleTests {
     #expect(next(after: .otherKey("a")) == .end(.otherKey))
   }
 
+  @Test("a scanned code that is good no more ends the visit, and is never tried again, as only a new code can help")
+  func inviteSpent() {
+    #expect(next(after: .inviteSpent("a", used: true)) == .end(.inviteSpent(used: true)))
+    #expect(next(after: .inviteSpent("a", used: false), wasIn: false) == .end(.inviteSpent(used: false)))
+  }
+
   @Test("an end while Echo reopens there is tried again every two seconds, never at once, for two minutes")
   func reopening() {
     #expect(next(after: .closed, stopped: true, reopening: true, tries: 0) == .retry(after: .seconds(2)))

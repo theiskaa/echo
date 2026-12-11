@@ -102,9 +102,11 @@ package enum ViewerPresenter {
       state.trailing = ViewerWords.cancel
       // Pairing names the other Mac as it names itself, as its own screen does.
       state.message =
-        matched
-        ? allowThere(macs.ownName, device: figures.other, code: code)
-        : compare(macs.ownName, code: code, here: macs.here)
+        if let code, !matched {
+          compare(macs.ownName, code: code, here: macs.here)
+        } else {
+          allowThere(macs.ownName, device: figures.other, code: code)
+        }
     case .connected(let watching):
       picture(
         &state,
@@ -370,6 +372,16 @@ package enum ViewerPresenter {
         body: ViewerWords.cantDraw(name),
         action: next(ViewerWords.close, .close)
       )
+    case .inviteSpent(let used):
+      // The code is good no more, so nothing offers to ask again with it.
+      state.status = ViewerWords.notAllowedState
+      return ViewerMessage(
+        device: macs.other,
+        badge: grey(ViewerFigure.notAllowed),
+        title: used ? ViewerWords.codeUsed : ViewerWords.codeRanOut,
+        body: used ? ViewerWords.codeUsedBody(name) : ViewerWords.codeRanOutBody(name),
+        action: next(ViewerWords.close, .close)
+      )
     case .codesDiffer:
       state.status = ViewerWords.codesDifferState
       return ViewerMessage(
@@ -515,13 +527,14 @@ package enum ViewerPresenter {
     )
   }
 
-  private static func allowThere(_ name: String, device: String, code: PairingCode) -> ViewerMessage {
+  // After a scan there is no code to name: only the wait shows.
+  private static func allowThere(_ name: String, device: String, code: PairingCode?) -> ViewerMessage {
     ViewerMessage(
       device: device,
       badge: orange(ViewerFigure.matched),
       title: ViewerWords.waitingTitle(name),
       body: ViewerWords.clickAllowThere(name),
-      waiting: ViewerWords.codeMatched(code.grouped.inSentence)
+      waiting: code.map { ViewerWords.codeMatched($0.grouped.inSentence) }
     )
   }
 

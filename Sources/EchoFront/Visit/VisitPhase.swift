@@ -5,8 +5,9 @@ import EchoViewer
 package enum VisitPhase: Equatable {
   /// Reaching it.
   case connecting
-  /// Both people compare this code; `matched` once the person here said it matches.
-  case waiting(PairingCode, matched: Bool)
+  /// Both people compare this code; `matched` once the person here said it matches. With no code, the Mac's own
+  /// code was scanned, which stands for the comparison, and only the person there is waited on.
+  case waiting(PairingCode?, matched: Bool)
   /// In.
   case connected(Watching)
   /// The link dropped; trying again, with the last state.
