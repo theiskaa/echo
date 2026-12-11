@@ -19,6 +19,8 @@
     let scroller = UIScrollView()
     /// The picture's own view, the size of the picture, whose points are the picture's.
     let canvas = UIView()
+    /// The control ring round what shows of the picture.
+    let ring = StageRing()
     /// The refreshes that step a coast after a scroll's lift.
     let coaster = StageTicker()
     /// The refreshes that step a glide.
@@ -96,6 +98,7 @@
       }
       scroller.addSubview(canvas)
       addSubview(scroller)
+      addSubview(ring)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -250,6 +253,7 @@
         return
       }
       scroller.frame = pictureFrame ?? bounds
+      ring.frame = scroller.frame
       // The middle kept before the picture's view changes size, which scrolls it as it goes.
       let middle = pane.middle
       let layout = StageLayout(
@@ -435,6 +439,7 @@
         return
       }
       applied = (mode, controlling)
+      ring.show(controlling)
       gestures.apply(mode, controlling: controlling)
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)

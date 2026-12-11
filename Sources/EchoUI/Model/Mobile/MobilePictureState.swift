@@ -21,6 +21,8 @@ public struct MobilePictureState: Equatable, Sendable {
   /// How much of the picture's foot is covered, which the notes and the line stand above: by a keyboard that reaches
   /// it at Fit, and by the keys row too at 100%.
   public var footCover: CGFloat
+  /// Whether the stage draws the control ring itself, round what it shows as a zoom moves, rather than the card.
+  public var ringOnStage = false
 
   /// Creates the state.
   public init(

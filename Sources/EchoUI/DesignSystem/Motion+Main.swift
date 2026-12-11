@@ -26,7 +26,7 @@ extension Motion {
   /// for it: control starts or stops at once.
   static let modeChange = Animation.spring(duration: modeChangeDuration, bounce: 0)
   /// How long a switch between watching and controlling shows.
-  static let modeChangeDuration = 0.3
+  public static let modeChangeDuration = 0.3
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: 0.2)
   /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.

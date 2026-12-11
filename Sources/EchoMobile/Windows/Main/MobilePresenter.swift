@@ -245,7 +245,7 @@ enum MobilePresenter {
     } else if last == .touch {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
-    return MobilePictureState(
+    var picture = MobilePictureState(
       shape: shape,
       chrome: chrome,
       showsControlNote: lines.noteShown || lines.gestureTip,
@@ -253,6 +253,9 @@ enum MobilePresenter {
       lift: lift,
       footCover: cover
     )
+    // The stage draws the control ring round what it shows, so the ring follows a zoom as it moves.
+    picture.ringOnStage = true
+    return picture
   }
 
   // The line at the picture's foot while it has the stage: the Mac's control hint, with the keys that send the Mac

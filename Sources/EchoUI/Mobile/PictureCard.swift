@@ -39,7 +39,8 @@ struct PictureCard<Picture: View>: View {
             state: state.chrome,
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
-            footInset: state.footCover
+            footInset: state.footCover,
+            drawsRing: !state.ringOnStage
           )
           .clipShape(shape)
         }

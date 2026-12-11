@@ -67,6 +67,16 @@
       )
       canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
+      // The ring hugs what shows: the picture where it is smaller than where the scroll view stands, and that edge
+      // where the picture fills it.
+      let size = canvas.bounds.size
+      let picture = CGRect(
+        x: scroller.frame.minX - offset.x,
+        y: scroller.frame.minY - offset.y,
+        width: size.width * scale,
+        height: size.height * scale
+      )
+      ring.frame = picture.intersection(scroller.frame)
     }
 
     /// The second touch of a double tap while watching: lifted before it moves past ``StageGesture/tapSlack`` it is
@@ -343,6 +353,7 @@
       pane.shows(landing == .fit ? nil : part.rect, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
       let moves = { [weak self] in
         self?.scroller.frame = stands.frame
+        self?.ring.frame = stands.frame
         self?.scroller.zoomScale = scale
         self?.scroller.contentOffset = resting
       }

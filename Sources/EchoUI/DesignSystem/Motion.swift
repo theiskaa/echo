@@ -36,7 +36,9 @@ public enum Motion {
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
   /// The control ring going out; it comes in softly with the control it shows (``modeChange``).
-  static let ringOut = strong(0.12)
+  static let ringOut = strong(ringOutDuration)
+  /// How long the control ring takes to go out.
+  public static let ringOutDuration = 0.12
   /// The control note coming in.
   static let noteIn = strong(0.15)
   /// How long a passing note in the viewer holds, such as that the Mac's clipboard can't be read.

@@ -13,6 +13,8 @@ public struct ViewerOverlay: View {
   let corner: CGFloat
   /// How much of the picture's foot something over it covers, which the notes stand above.
   let footInset: CGFloat
+  /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
+  let drawsRing: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Creates the overlay.
@@ -22,11 +24,19 @@ public struct ViewerOverlay: View {
   ///   - showsControlNote: Whether the control note shows now.
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
-  public init(state: ViewerChromeState, showsControlNote: Bool, corner: CGFloat, footInset: CGFloat = 0) {
+  ///   - drawsRing: Whether it draws the control ring; it does unless said.
+  public init(
+    state: ViewerChromeState,
+    showsControlNote: Bool,
+    corner: CGFloat,
+    footInset: CGFloat = 0,
+    drawsRing: Bool = true
+  ) {
     self.state = state
     self.showsControlNote = showsControlNote
     self.corner = corner
     self.footInset = footInset
+    self.drawsRing = drawsRing
   }
 
   // The ring coming in softly with control, never holding it back, as control starts at once; going out quicker.
@@ -79,7 +89,7 @@ public struct ViewerOverlay: View {
       ring
         .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
         .clipShape(ring)
-        .opacity(state.mode == .controlling ? 1 : 0)
+        .opacity(drawsRing && state.mode == .controlling ? 1 : 0)
         .animation(ringChange, value: state.mode)
       ZStack {
         Palette.dropTint

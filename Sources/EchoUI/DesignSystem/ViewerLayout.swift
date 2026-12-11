@@ -16,7 +16,8 @@ public enum ViewerLayout {
   static let controlTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: Spacing.xs + Spacing.xxs)
   /// The inset of a header button's words inside its capsule, such as Disconnect's.
   static let capsulePadding: CGFloat = 14
-  static let ring: CGFloat = 2
+  /// The control ring's width.
+  public static let ring: CGFloat = 2
   /// The picture's edge while files dragged over it would go there: twice the control ring, so it reads over it.
   static let dropEdge: CGFloat = 4
   /// How strongly the picture is tinted while files dragged over it would go there.
