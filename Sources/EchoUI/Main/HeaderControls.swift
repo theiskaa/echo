@@ -5,23 +5,23 @@ import SwiftUI
 /// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
 /// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
 /// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys;
-/// where that bar has room for Watch · Control too, it stands before the menu, compact, and the menu leaves it out.
+/// where that bar has room for Watch and Control too, they stand before the menu as one round button
+/// (``ModeButton``), and the menu leaves them out.
 struct HeaderControls<More: View>: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
-  /// Whether they fold into one menu.
-  var folded = false
-  /// Whether Watch · Control stands beside the folded menu rather than in it.
-  var modesBeside = false
+  /// How Watch and Control show: as two segments among the controls, or, folded into one menu, as one button beside it
+  /// or in it.
+  var modeSwitch = ModeSwitch.segments
   let send: (MainEvent) -> Void
   /// What the folded menu holds after the controls.
   @ViewBuilder let more: More
 
   var body: some View {
-    if folded {
-      if modesBeside {
-        modeSwitch(iconsOnly: true, compact: true)
+    if modeSwitch != .segments {
+      if modeSwitch == .button {
+        ModeButton(state: state, modes: modes, pulse: pulse, send: send)
       }
       menu
     } else {
@@ -60,7 +60,7 @@ struct HeaderControls<More: View>: View {
         if full, let shown = state.shownDisplayName {
           displayMenu(shown)
         }
-        modeSwitch(iconsOnly: iconsOnly)
+        modeSegments(iconsOnly: iconsOnly)
         if full {
           SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
             send(.viewer(.scale($0)))
@@ -80,15 +80,14 @@ struct HeaderControls<More: View>: View {
     }
   }
 
-  // Watch · Control as one capsule, the same on the card, on the bar and, compact, beside the folded menu.
-  private func modeSwitch(iconsOnly: Bool, compact: Bool = false) -> some View {
+  // Watch · Control as one capsule, the same on the card and on the bar.
+  private func modeSegments(iconsOnly: Bool) -> some View {
     SegmentedCapsule(
       label: state.modeLabel,
       items: modes,
       selected: state.chosen,
       iconsOnly: iconsOnly,
-      pulse: pulse,
-      compact: compact
+      pulse: pulse
     ) { mode in
       send(.viewer(mode == .watching ? .watch : .control))
     }
@@ -100,7 +99,7 @@ struct HeaderControls<More: View>: View {
       if let shown = state.shownDisplayName {
         displays(shown)
       }
-      if !modesBeside {
+      if modeSwitch == .menu {
         Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0 == .watching ? .watch : .control)) })) {
           ForEach(modes, id: \.value) { item in
             Label(item.title, systemImage: item.symbol ?? "")
@@ -190,10 +189,15 @@ extension HeaderControls where More == EmptyView {
   /// - Parameters:
   ///   - state: What they draw.
   ///   - pulse: Bumped when the person clicks the picture while watching.
-  ///   - folded: Whether they fold into one menu.
+  ///   - modeSwitch: How Watch and Control show.
   ///   - send: Receives what the person does.
-  init(state: ViewerChromeState, pulse: Int, folded: Bool = false, send: @escaping (MainEvent) -> Void) {
-    self.init(state: state, pulse: pulse, folded: folded, send: send) {
+  init(
+    state: ViewerChromeState,
+    pulse: Int,
+    modeSwitch: ModeSwitch = .segments,
+    send: @escaping (MainEvent) -> Void
+  ) {
+    self.init(state: state, pulse: pulse, modeSwitch: modeSwitch, send: send) {
       EmptyView()
     }
   }
@@ -208,7 +212,7 @@ extension HeaderControls where More == EmptyView {
   }
 
   #Preview("Folded") {
-    HeaderControls(state: PreviewStates.controlling, pulse: 0, folded: true) { _ in }
+    HeaderControls(state: PreviewStates.controlling, pulse: 0, modeSwitch: .menu) { _ in }
       .padding()
   }
 

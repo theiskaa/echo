@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
-/// one raised, or filled with the accent where choosing it matters, as Control does. Compact, as on a narrow bar, it
-/// stands in the bar's own glass with no face of its own, its segments round. One highlight glides to the chosen
+/// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the chosen
 /// segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once. VoiceOver reads it as a
 /// group named for the choice, holding one button per segment with the chosen one selected, each where it is drawn.
 ///
@@ -28,9 +27,6 @@ struct SegmentedCapsule<Value: Hashable>: View {
   var iconsOnly = false
   /// Bumped to make the accent segment's symbol bounce, as when Control is refused.
   var pulse = 0
-  /// Whether it stands compact in a bar's own glass: no face of its own, and each segment with a symbol alone as round
-  /// as the bar's round buttons.
-  var compact = false
   let choose: (Value) -> Void
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
@@ -44,7 +40,6 @@ struct SegmentedCapsule<Value: Hashable>: View {
     selected: Value?,
     iconsOnly: Bool = false,
     pulse: Int = 0,
-    compact: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
     self.label = label
@@ -52,13 +47,14 @@ struct SegmentedCapsule<Value: Hashable>: View {
     self.selected = selected
     self.iconsOnly = iconsOnly
     self.pulse = pulse
-    self.compact = compact
     self.choose = choose
     _shown = State(initialValue: selected)
   }
 
   var body: some View {
-    faced(segments)
+    segments
+      .padding(Spacing.xxs)
+      .controlFace(in: .capsule)
       .accessibilityElement(children: .contain)
       .accessibilityLabel(label)
   }
@@ -84,17 +80,6 @@ struct SegmentedCapsule<Value: Hashable>: View {
       withAnimation(reduceMotion ? nil : Motion.segmentSlide) {
         shown = next
       }
-    }
-  }
-
-  // The segments on their own face, or compact on the bar's glass, which is their face there.
-  @ViewBuilder private func faced(_ segments: some View) -> some View {
-    if compact {
-      segments
-    } else {
-      segments
-        .padding(Spacing.xxs)
-        .controlFace(in: .capsule)
     }
   }
 
@@ -129,8 +114,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       .font(Typography.callout)
       .lineLimit(1)
       .foregroundStyle(chosen ? (item.accent ? Palette.onAccent : .primary) : .secondary)
-      .padding(.horizontal, compact ? .zero : Spacing.m)
-      .frame(minWidth: compact ? ControlLayout.segment : nil)
+      .padding(.horizontal, Spacing.m)
       .controlHeight(ControlLayout.segment)
       .contentShape(ControlTouch.capsule)
     }

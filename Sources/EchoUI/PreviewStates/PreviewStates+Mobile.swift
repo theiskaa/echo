@@ -365,6 +365,7 @@
       chrome.status = "Watching"
       chrome.dot = .live
       chrome.mode = .watching
+      chrome.modeHint = "Switches to Control  ⌘/"
       return chrome
     }
 
@@ -374,6 +375,7 @@
       chrome.showsStats = false
       chrome.statsLines = []
       chrome.controlNote.keys = "⌘ /"
+      chrome.modeHint = "Switches to Watch  ⌘/"
       return chrome
     }
 

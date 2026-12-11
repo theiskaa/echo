@@ -127,11 +127,11 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           }
           // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A
           // window one column wide has no room for them beside the Mac's name, so they fold into one menu there, which
-          // the window's own items close, with Watch · Control before it, compact, as items of their own in the bar's
-          // glass where the bar has room.
-          if let controls = bar.controls, oneColumn {
+          // the window's own items close, with Watch and Control before it as one round button in the bar's glass
+          // where the bar has room.
+          if let controls = bar.controls, modeSwitch != .segments {
             ToolbarItemGroup(placement: .primaryAction) {
-              HeaderControls(state: controls, pulse: bar.pulse, folded: true, modesBeside: modesInBar) {
+              HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: modeSwitch) {
                 send(.main($0))
               } more: {
                 if let items = state.windowItems {
@@ -211,8 +211,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     }
   }
 
-  private var modesInBar: Bool {
-    ViewerLayout.modesInBar(width: pageWidth, oneColumn: oneColumn)
+  private var modeSwitch: ModeSwitch {
+    ViewerLayout.modeSwitch(width: pageWidth, oneColumn: oneColumn)
   }
 
   @ViewBuilder private var stage: some View {
@@ -250,9 +250,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   private func title(_ bar: HeaderState) -> some View {
     HStack(spacing: MainLayout.headerGap) {
       ViewThatFits(in: .horizontal) {
-        HeaderTitle(header: bar, stacked: modesInBar)
+        HeaderTitle(header: bar, stacked: modeSwitch == .button)
           .fixedSize()
-        HeaderTitle(header: bar, stacked: modesInBar)
+        HeaderTitle(header: bar, stacked: modeSwitch == .button)
       }
       if let saving = bar.saving {
         savingMark(saving)

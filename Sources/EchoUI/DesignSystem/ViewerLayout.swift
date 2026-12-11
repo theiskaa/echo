@@ -30,16 +30,20 @@ public enum ViewerLayout {
   /// Every phone upright, 375 to 466 points, and a folded Duo's outer screen are narrower; a sideways phone, 678 points
   /// and up, and an iPad's window beside nothing are wider.
   static let leaveInWords: CGFloat = 600
-  /// Whether a bar shows Watch · Control beside its menu, compact, rather than in it: one column wide, where the
-  /// controls fold into a menu, and as wide as every phone upright or wider. With the Mac's name over where it stands,
-  /// "Controlling" stays whole beside it there, with 20 points to spare at 375; a narrower bar keeps it in the menu.
+  /// How a bar shows Watch and Control: two segments among the controls where the window is more than one column
+  /// wide; one column wide, where the controls fold into a menu, one round button beside it on a bar as wide as every
+  /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,
+  /// "Controlling" stays whole beside the button there.
   ///
   /// - Parameters:
   ///   - width: The bar's width.
   ///   - oneColumn: Whether the window is one column wide.
-  /// - Returns: Whether it does.
-  static func modesInBar(width: CGFloat, oneColumn: Bool) -> Bool {
-    oneColumn && width >= leastModesBar
+  /// - Returns: How.
+  static func modeSwitch(width: CGFloat, oneColumn: Bool) -> ModeSwitch {
+    guard oneColumn else {
+      return .segments
+    }
+    return width >= leastModesBar ? .button : .menu
   }
 
   private static let leastModesBar: CGFloat = 375
