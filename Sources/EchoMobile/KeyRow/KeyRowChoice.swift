@@ -5,11 +5,11 @@ import Foundation
 /// The keys row as the person arranged it and their own shortcuts, kept as one JSON value. Until the person changes
 /// the row, its fields aren't kept and it is the standard row, which a later version may change for everyone who never
 /// changed theirs. Keys are kept by name, never by place or code. Each field reads on its own, so one a newer Echo
-/// wrote in another shape costs only that field; a name this Echo doesn't know is dropped, a key kept twice is kept
-/// where it first stands, a key in no part it can stand in is dropped, a third key on the left leads the middle, a
-/// shortcut's key whose shortcut is gone is dropped, and Pointing, the only way by touch to switch how fingers point,
-/// comes back at the middle's end. A row kept by an older version gains the keys later versions added to the standard
-/// row, at More's end. Pure.
+/// wrote in another shape costs only that field; a name this Echo doesn't know is dropped, a key or a shortcut kept
+/// twice is kept where it first stands, a key in no part it can stand in is dropped, a third key on the left leads the
+/// middle, a shortcut's key whose shortcut is gone is dropped, and Pointing, the only way by touch to switch how
+/// fingers point, comes back at the middle's end. A row kept by an older version gains the keys later versions added
+/// to the standard row, at More's end. Pure.
 nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   static let version = 1
@@ -42,11 +42,15 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     guard let data, let kept = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
       return
     }
+    var ids: Set<String> = []
     shortcuts = (kept[Field.shortcuts] as? [[String: Any]] ?? [])
       .compactMap(Self.shortcut)
-    let names = { (field: String) in
-      (kept[field] as? [Any])?
-        .compactMap { $0 as? String }
+      .filter { ids.insert($0.id).inserted }
+    // A list with no names in it is another shape, which reads as no list.
+    let names = { (field: String) -> [String]? in
+      let listed = kept[field] as? [Any]
+      let names = listed?.compactMap { $0 as? String }
+      return names?.isEmpty == true && listed?.isEmpty == false ? nil : names
     }
     let left = names(Field.left)
     let middle = names(Field.middle)

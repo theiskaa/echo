@@ -41,6 +41,21 @@ struct KeyRowChoiceTests {
     #expect(!row.arrows)
   }
 
+  @Test("a list holding no names reads as no list, so the field is the standard one")
+  func otherShape() throws {
+    let kept = try data(["middle": [["name": "tab"]], "more": ["f1"]])
+    #expect(KeyRowChoice(data: kept).row.middle == KeyRowCatalog.standard.middle)
+  }
+
+  @Test("a shortcut kept twice under one id is read once, the first")
+  func duplicateShortcut() throws {
+    let kept = try data([
+      "shortcuts": ["One", "Two"].map { ["id": "a", "name": $0, "modifiers": ["command"], "key": ["named": "left"]] }
+    ])
+    let shortcuts = KeyRowChoice(data: kept).shortcuts
+    #expect(shortcuts.map(\.name) == ["One"])
+  }
+
   @Test("an unknown name is dropped, a key kept twice stays where it first stands, and Pointing comes back")
   func mended() throws {
     let kept = try data(["left": ["tab", "hyper"], "middle": ["tab", "shift"], "more": ["more", "f2"]])
