@@ -245,9 +245,18 @@
         setNeedsLayout()
         layoutIfNeeded()
       }
-      guard !fades, from > 0, target > 0, from != target else {
+      guard from > 0, target > 0, from != target else {
         moves()
         done()
+        return
+      }
+      // With Reduce Motion the picture fades to its new place rather than growing there.
+      guard !fades else {
+        UIView.transition(with: self, duration: Motion.crossFade, options: .transitionCrossDissolve) {
+          moves()
+        } completion: { _ in
+          done()
+        }
         return
       }
       let start = SpringSpeed.start(speed, from: log(from), to: log(target), response: Motion.zoomSettle)
