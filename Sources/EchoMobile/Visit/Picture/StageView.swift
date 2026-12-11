@@ -11,7 +11,8 @@
   /// lands on the picture acts. While the person controls a zoomed Mac it doesn't scroll itself, as the scrolls are
   /// the Mac's, and the pointer resting near an edge glides it instead. While they control the Mac the system's back
   /// swipe is off, so a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver
-  /// it is one element: the Mac's screen, valued by where the visit stands, which takes touches directly.
+  /// it is one element: the Mac's screen, valued by where the visit stands, which takes touches directly, and hinted
+  /// as a trackpad while it is one.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
@@ -236,6 +237,7 @@
       apply(pane.input.touchMode)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome.map { MobileWords.stageValue($0, zoom: pane.zoom, fit: pane.fit) }
+      accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
       if let chrome = pane.chrome, accessibilityCustomActions?.isEmpty ?? true {
         accessibilityCustomActions = zoomActions(fit: chrome.fit, actual: chrome.actual)
       }

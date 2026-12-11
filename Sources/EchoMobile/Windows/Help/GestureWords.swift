@@ -38,7 +38,10 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: two fingers in from the picture's right edge"
   )
   static let trackpad = String(
-    localized: "In Trackpad mode, one finger moves the pointer; tap, then touch and move, to drag",
+    localized: """
+      In Trackpad mode, a finger on or around the picture moves the pointer; \
+      tap, then touch and move, to drag
+      """,
     comment: "Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks"
   )
   static let notOnGlass = String(

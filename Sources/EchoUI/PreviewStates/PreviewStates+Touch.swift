@@ -16,7 +16,10 @@
         .init(symbol: "bell.badge", words: "Two fingers in from the right edge for Notification Center"),
         .init(
           symbol: "rectangle.and.hand.point.up.left",
-          words: "In Trackpad mode, one finger moves the pointer; tap, then touch and move, to drag"
+          words: """
+            In Trackpad mode, a finger on or around the picture moves the pointer; \
+            tap, then touch and move, to drag
+            """
         ),
       ],
       notes: [

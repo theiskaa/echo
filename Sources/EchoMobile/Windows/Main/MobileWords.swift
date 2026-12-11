@@ -158,6 +158,13 @@ enum MobileWords {
     )
   }
 
+  static func trackpadHint(_ name: String) -> String {
+    String(
+      localized: "Move a finger to move \(name)'s pointer. Tap to click.",
+      comment: "VoiceOver: the hint on the Mac's picture while the person controls it in Trackpad mode; the Mac's name"
+    )
+  }
+
   static func noRouteAway(_ name: String) -> String {
     let name = name.inSentence
     return String(
