@@ -54,13 +54,13 @@ public enum KeyRowLayout {
   static let trayScale: CGFloat = 0.92
   /// The arrows' dial over their joystick while a finger is on it, and the joystick on it, of the key's size.
   static let dialScale: CGFloat = 2
-  /// The part of the joystick that holds its dot, across, of its symbol's frame: the dot is 0.31 across and the
-  /// arrowheads' inner ends 0.40 apart, so it holds the dot and none of them. Measured on the symbol at 20 pt, in a
-  /// frame 23.45 pt across.
+  /// The part of the joystick that holds its dot, across, of its symbol's frame: the dot is 0.32 across and the
+  /// arrowheads' inner ends 0.41 apart, so it holds the dot and none of them. Measured on the symbol at 20 pt, light,
+  /// in a frame 23.1 pt across.
   static let joystickDot: CGFloat = 0.36
-  /// Where the joystick's arrowheads stand from its middle, of its symbol's frame: the dot ends at 0.156, the
-  /// arrowheads stand from 0.199 to 0.315, and the ring starts at 0.355. Measured as ``joystickDot`` is.
-  static let joystickHeads: ClosedRange<CGFloat> = 0.18...0.335
+  /// Where the joystick's arrowheads stand from its middle, of its symbol's frame: the dot ends at 0.162, the
+  /// arrowheads stand from 0.206 to 0.323, and the ring starts at 0.370. Measured as ``joystickDot`` is.
+  static let joystickHeads: ClosedRange<CGFloat> = 0.18...0.345
   /// How far round from its arrow's way an arrowhead's part of the joystick reaches either side: an eighth of a turn,
   /// so the four parts meet at the diagonals.
   static let joystickHeadSpread = Angle.degrees(45)

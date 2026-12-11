@@ -58,6 +58,9 @@ enum Typography {
   /// A glyph or symbol on a key of the keys row, as ⌘ or an arrow. Only iOS draws the row: the text style a key grows
   /// with from its 44 pt, so the two grow together.
   static let rowKey = Font.system(KeyRowLayout.keyGrowth)
+  /// The arrows' joystick on the keys row: a glyph's size, light, so its ring's stroke is 1.25 pt at 20 pt, near ⌘'s
+  /// 1.35 and ⇧'s 1.45, where regular draws it 1.65 pt.
+  static let rowJoystick = Font.system(KeyRowLayout.keyGrowth, weight: .light)
   /// A word on a key of the keys row, as "esc" or "F5": smaller than a glyph, as a Mac's keyboard prints its
   /// words. Its style is the one the key reads the word's ink at (``KeyRowLayout/wordSize``).
   static let rowKeyWord = Font.footnote.weight(.medium)

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The four arrows as one joystick, as the keys row draws the arrows' key: a ring, a dot at its middle and an arrowhead
-/// toward each edge, the system's own symbol at the size and weight of the row's glyphs. The arrow going lights its
-/// arrowhead in the accent, and the dot leans a little toward it; both settle back as it comes up.
+/// toward each edge, the system's own symbol at the size of the row's glyphs and the weight of their strokes. The arrow
+/// going lights its arrowhead in the accent, and the dot leans a little toward it; both settle back as it comes up.
 struct ArrowJoystick: View {
   /// The arrow going; nil while none is.
   let lit: KeyRowKey?
@@ -25,7 +25,7 @@ struct ArrowJoystick: View {
         .mask { dot }
         .offset(leaning)
     }
-    .font(Typography.rowKey)
+    .font(Typography.rowJoystick)
     .animation(Motion.strong(lit == nil ? Motion.lightOut : Motion.lightIn), value: lit)
   }
 
