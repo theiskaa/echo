@@ -53,12 +53,13 @@ struct MobilePresenterTests {
     keysItem: String? = nil,
     lift: CGFloat = 0,
     last: LastInput? = nil,
-    savingOpen: Bool = false
+    savingOpen: Bool = false,
+    here: Here = .iPad
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
       paired: paired,
-      facts: PageFacts(here: .iPad),
+      facts: PageFacts(here: here),
       looks: looks,
       editing: editing,
       chosen: chosen,
@@ -159,7 +160,7 @@ struct MobilePresenterTests {
     #expect(menu.forget == "Forget")
     #expect(Array(menu.macs.keys) == ["Studio.local"])
     let asked = try #require(menu.macs["Studio.local"])
-    #expect(asked == MobileSettingsPresenter.remembered(known, looks: MacLooks()))
+    #expect(asked == MobileSettingsPresenter.remembered(known, looks: MacLooks(), here: .iPad))
     #expect(asked.forgetQuestion == "Forget Studio?")
     #expect(asked.forgetEvent == .forgetOpened(ListedMac.choiceID(key: studioKey)))
   }
@@ -340,10 +341,29 @@ struct MobilePresenterTests {
       Issue.record("the pages didn't show")
       return
     }
-    #expect(add.naming == NameFieldState(label: MobileWords.yourMacSees, text: "", placeholder: MobileWords.iPad))
-    #expect(naming == NameFieldState(label: MobileWords.seesAs("Studio"), text: "Maya's iPad", placeholder: "iPad"))
+    #expect(
+      add.naming == NameFieldState(label: MobileWords.yourMacSees(.iPad), text: "", placeholder: MobileWords.iPad)
+    )
+    #expect(
+      naming
+        == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya's iPad", placeholder: "iPad")
+    )
     #expect(addPaired.naming == nil)
     #expect(namingPaired == nil)
+  }
+
+  @Test("on an iPhone, the name field and a Mac's page name this iPhone")
+  func iPhoneNamesItself() {
+    let chosen = Chosen.mac(choiceID: "Studio.local")
+    guard case .add(let add) = state([studio], chosen: .add, here: .iPhone).stage,
+      case .mac(let page, let naming, _) = state([studio], chosen: chosen, name: "", here: .iPhone).stage
+    else {
+      Issue.record("the pages didn't show")
+      return
+    }
+    #expect(add.naming?.label == "Your Mac will see this iPhone as")
+    #expect(naming?.label == "Studio will see this iPhone as")
+    #expect(page.note == "Not opened from this iPhone yet")
   }
 
   @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")

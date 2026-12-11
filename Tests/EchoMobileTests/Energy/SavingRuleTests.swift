@@ -13,7 +13,8 @@ struct SavingRuleTests {
     icon: .iPad,
     quietAfter: .seconds(300),
     lowPowerQuietAfter: .seconds(30),
-    heatAhead: 0
+    heatAhead: 0,
+    menuBar: true
   )
 
   private func saving(_ heat: Heat = .cool, _ change: (inout SavingFacts) -> Void = { _ in }) -> Saving {

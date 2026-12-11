@@ -1,9 +1,11 @@
+import EchoFront
 import EchoUI
 import Foundation
 
 /// The words of the window on iOS. A Mac's row and page say what the Mac's window says (``MacWords``).
 enum MobileWords {
   static let iPad = String(localized: "iPad", comment: "iPad: what the Macs call this iPad until it is named")
+  static let iPhone = String(localized: "iPhone", comment: "iPhone: what the Macs call this iPhone until it is named")
   static let rename = String(
     localized: "Rename…",
     comment: "iPad: in the menu of a paired Mac's row in the sidebar; opens the editor of its name and icon"
@@ -50,15 +52,38 @@ enum MobileWords {
     comment: "iPad: under the note of a paired Mac with no Tailscale route kept; shows the page for adding a Mac"
   )
   static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
-  static let keyUnreadable = String(
-    localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
-    comment: "iPad: what to do when its key can't be read"
-  )
+
+  static func keyUnreadable(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again.",
+        comment: "iPad: what to do when its key can't be read"
+      )
+    case .iPhone:
+      String(
+        localized: "Echo couldn't read or make this iPhone's key. Restart this iPhone, then open Echo again.",
+        comment: "iPhone: what to do when its key can't be read"
+      )
+    }
+  }
+
   static let settings = String(localized: "Settings", comment: "iPad: the sidebar's gear, which opens Settings")
-  static let yourMacSees = String(
-    localized: "Your Mac will see this iPad as",
-    comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
-  )
+
+  static func yourMacSees(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "Your Mac will see this iPad as",
+        comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
+      )
+    case .iPhone:
+      String(
+        localized: "Your Mac will see this iPhone as",
+        comment: "iPhone: over the field for this iPhone's name on the page for adding a Mac, until it first pairs"
+      )
+    }
+  }
 
   static func typingTo(_ name: String) -> String {
     String(
@@ -111,11 +136,21 @@ enum MobileWords {
     comment: "Picture: the tip shown once ever, the first time control begins by touch, just after the control note"
   )
 
-  static func seesAs(_ name: String) -> String {
+  static func seesAs(_ name: String, here: Here) -> String {
     let name = name.inSentence
-    return String(
-      localized: "\(name) will see this iPad as",
-      comment: "iPad: over the field for this iPad's name on a Mac's page, until it first pairs; the name is the Mac's"
-    )
+    return switch here {
+    case .mac, .iPad:
+      String(
+        localized: "\(name) will see this iPad as",
+        comment:
+          "iPad: over the field for this iPad's name on a Mac's page, until it first pairs; the name is the Mac's"
+      )
+    case .iPhone:
+      String(
+        localized: "\(name) will see this iPhone as",
+        comment:
+          "iPhone: over the field for this iPhone's name on a Mac's page, until it first pairs; the name is the Mac's"
+      )
+    }
   }
 }

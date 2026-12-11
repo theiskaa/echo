@@ -1,3 +1,4 @@
+import EchoFront
 import Foundation
 
 /// The words of Settings on iOS.
@@ -55,6 +56,7 @@ enum MobileSettingsWords {
     localized: "A light tap as you press a key",
     comment: "Settings › Keyboard: under the switch for the keys row's haptics"
   )
+
   static let keysFootnote = String(
     localized: """
       Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \
@@ -135,26 +137,56 @@ enum MobileSettingsWords {
     comment: "Settings › About: under the app's version"
   )
 
-  static let thisDevice = String(
-    localized: "This iPad",
-    comment: "Settings › General: the group over this device's name"
-  )
-  static let repeatFootnote = String(
-    localized: "For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.",
-    comment: "Settings › Keyboard: under the Key Repeat steppers"
-  )
-  static let hardwareFootnote = String(
-    localized: """
-      iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in \
-      iPadOS.
-      """,
-    comment: "Settings › Keyboard: under the hardware keyboard's switches"
-  )
+  static func thisDevice(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad: String(localized: "This iPad", comment: "Settings › General: the group over this device's name")
+    case .iPhone:
+      String(localized: "This iPhone", comment: "Settings › General on an iPhone: the group over this device's name")
+    }
+  }
+
+  static func repeatFootnote(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized:
+          "For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.",
+        comment: "Settings › Keyboard: under the Key Repeat steppers"
+      )
+    case .iPhone:
+      String(
+        localized: "For keys you hold on the keys row and on a keyboard. iOS doesn't share its own Key Repeat setting.",
+        comment: "Settings › Keyboard on an iPhone: under the Key Repeat steppers"
+      )
+    }
+  }
+
+  static func hardwareFootnote(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: """
+          iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as \
+          in iPadOS.
+          """,
+        comment: "Settings › Keyboard: under the hardware keyboard's switches"
+      )
+    case .iPhone:
+      String(
+        localized: """
+          iOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, as in \
+          iOS.
+          """,
+        comment: "Settings › Keyboard on an iPhone: under the hardware keyboard's switches"
+      )
+    }
+  }
 
   /// What Save Energy does: the most frames a second the modes ask the Mac for, and, only on a device whose screen
   /// sleeps sooner in Low Power Mode, that it does.
-  static func saveEnergyNote(frames: Int, sleepsSooner: Bool) -> String {
-    if sleepsSooner {
+  static func saveEnergyNote(frames: Int, sleepsSooner: Bool, here: Here) -> String {
+    switch (sleepsSooner, here) {
+    case (true, .mac), (true, .iPad):
       String(
         localized: """
           In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
@@ -162,13 +194,29 @@ enum MobileSettingsWords {
           """,
         comment: "Settings › Picture: under Save Energy, on a device whose screen sleeps sooner in Low Power Mode"
       )
-    } else {
+    case (false, .mac), (false, .iPad):
       String(
         localized: """
           In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPad \
           slows the picture either way.
           """,
         comment: "Settings › Picture: under Save Energy"
+      )
+    case (true, .iPhone):
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second, and in Low \
+          Power Mode this iPhone's screen sleeps sooner. A warm iPhone slows the picture either way.
+          """,
+        comment: "Settings › Picture on an iPhone: under Save Energy, as its screen sleeps sooner in Low Power Mode"
+      )
+    case (false, .iPhone):
+      String(
+        localized: """
+          In Low Power Mode or Low Data Mode, the Mac's picture shows up to \(frames) frames a second. A warm iPhone \
+          slows the picture either way.
+          """,
+        comment: "Settings › Picture on an iPhone: under Save Energy"
       )
     }
   }
@@ -227,10 +275,18 @@ enum MobileSettingsWords {
       .formatted(style)
   }
 
-  static func forgetDetail(_ name: String) -> String {
-    String(
-      localized: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
-      comment: "Settings › Macs: under the question before forgetting a Mac; the name is the Mac's"
-    )
+  static func forgetDetail(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
+        comment: "Settings › Macs: under the question before forgetting a Mac; the name is the Mac's"
+      )
+    case .iPhone:
+      String(
+        localized: "To open it again, pair again while you're near it. On \(name), forget this iPhone too.",
+        comment: "Settings › Macs on an iPhone: under the question before forgetting a Mac; the name is the Mac's"
+      )
+    }
   }
 }

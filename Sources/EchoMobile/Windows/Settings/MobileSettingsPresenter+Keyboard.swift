@@ -13,11 +13,13 @@ extension MobileSettingsPresenter {
   /// - Parameters:
   ///   - keys: The person's choices, and whether the device plays haptics.
   ///   - shortcut: The control shortcut's card.
+  ///   - here: The device, whose system the footnotes name.
   ///   - locale: The region whose numbers the steppers' values are written in.
   /// - Returns: What it draws.
   static func keyboard(
     _ keys: MobileKeysChoice,
     shortcut: ShortcutCardState,
+    here: Here,
     locale: Locale
   ) -> MobileKeyboardSettingsState {
     let delay = KeyRepeatPace.step(of: keys.keyboard.pace.delay, in: KeyRepeatPace.delays)
@@ -53,7 +55,7 @@ extension MobileSettingsPresenter {
         value: perSecond,
         spoken: perSecond
       ),
-      repeatFootnote: MobileSettingsWords.repeatFootnote,
+      repeatFootnote: MobileSettingsWords.repeatFootnote(here),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
       shortcut: shortcut,
       remaps: SwitchRowState(title: MobileSettingsWords.remaps, detail: nil, isOn: keys.keyboard.remaps),
@@ -62,7 +64,7 @@ extension MobileSettingsPresenter {
         detail: nil,
         isOn: keys.keyboard.periodEscapes
       ),
-      hardwareFootnote: MobileSettingsWords.hardwareFootnote
+      hardwareFootnote: MobileSettingsWords.hardwareFootnote(here)
     )
   }
 

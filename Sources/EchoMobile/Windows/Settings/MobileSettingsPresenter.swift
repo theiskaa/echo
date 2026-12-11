@@ -6,9 +6,9 @@ import Foundation
 /// Settings on iOS, organised as iOS's own: the first page's rows in their groups, each with where its section stands;
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
 /// editor changes its name and icon, with how fingers point on it and Forget; Picture
-/// (``picture(saveEnergy:sleepsSooner:)``), with Save Energy; Keyboard (``keyboard(_:shortcut:locale:)``), with the
-/// control shortcut drawn as the Mac's Settings draws it; Touch (``touch(_:)``), how fingers point on a Mac with no
-/// pick, and the gestures; and About, as the Mac's.
+/// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard
+/// (``keyboard(_:shortcut:here:locale:)``), with the control shortcut drawn as the Mac's Settings draws it;
+/// Touch (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
 /// which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded or a Mac's name
 /// changed, which Esc ends instead. Pure.
@@ -32,7 +32,7 @@ enum MobileSettingsPresenter {
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.
   ///   - path: The pages open over the first.
   ///   - version: The app's version and build.
-  ///   - here: The device, whose system a refused shortcut names.
+  ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
   ///   - locale: The region whose numbers the values Settings shows are written in.
   /// - Returns: What Settings draws.
   static func state(
@@ -52,7 +52,7 @@ enum MobileSettingsPresenter {
     here: Here,
     locale: Locale = .current
   ) -> MobileSettingsState {
-    let macs = paired.map { remembered($0, looks: looks) }
+    let macs = paired.map { remembered($0, looks: looks, here: here) }
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
       standard: .standard,
@@ -80,7 +80,7 @@ enum MobileSettingsPresenter {
         }
       },
       general: MobileGeneralSettingsState(
-        thisDevice: MobileSettingsWords.thisDevice,
+        thisDevice: MobileSettingsWords.thisDevice(here),
         name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: ownName),
         footnote: MobileSettingsWords.nameFootnote
       ),
@@ -100,8 +100,8 @@ enum MobileSettingsPresenter {
         forgetMac: MobileSettingsWords.forgetMac,
         forget: MacWords.forget
       ),
-      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner),
-      keyboard: keyboard(keys, shortcut: shortcut, locale: locale),
+      picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
+      keyboard: keyboard(keys, shortcut: shortcut, here: here, locale: locale),
       touch: touch(pointing),
       gestures: GestureListPresenter.state,
       about: AboutPageState(
@@ -119,8 +119,9 @@ enum MobileSettingsPresenter {
   /// - Parameters:
   ///   - mac: The Mac.
   ///   - looks: The names and icons shown.
+  ///   - here: The device, which Forget's question asks to be forgotten on the Mac too.
   /// - Returns: The Mac, with Forget's question and what Forget sends.
-  static func remembered(_ mac: PairedMac, looks: MacLooks) -> RememberedMac {
+  static func remembered(_ mac: PairedMac, looks: MacLooks, here: Here) -> RememberedMac {
     let look = looks.look(of: mac)
     let shown = look.shownName(own: mac.name)
     let id = ListedMac.choiceID(key: mac.key)
@@ -131,7 +132,7 @@ enum MobileSettingsPresenter {
       symbol: look.shownIcon(own: mac.name)
         .symbol,
       forgetQuestion: MacWords.forgetQuestion(shown.inSentence),
-      forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence),
+      forgetDetail: MobileSettingsWords.forgetDetail(shown.inSentence, here: here),
       forgetEvent: .forgetOpened(id)
     )
   }

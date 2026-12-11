@@ -34,13 +34,13 @@ Four things decide every change, in this order when they conflict:
   tool use `EchoUI`, which imports SwiftUI alone. A target is created in the change that first puts real code
   in it; none exists empty.
 - Each front end is its own level-4 target over the same levels below it: `EchoApp`, the Mac app with its window and
-  menu bar item, an executable; `EchoMobile`, the iPad app, a library that the Xcode project in `Mobile/` runs from a
-  shell holding only `@main`, its plist, its privacy manifest and its icon; a terminal viewer joins as
-  `EchoTerminal`. Everything a front end shares lives below level 4: the wire, the link, trust and identity in
-  `EchoLink`; the session, decoding and pacing in `EchoViewer`; the presenters, the words, the look and the visit's
-  values in `EchoFront`. What a front end owns stays in it: its input, its picture's view, its windows and its
-  platform's calls. A front end draws through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input messages, so
-  nothing below level 4 knows which one it serves.
+  menu bar item, an executable; `EchoMobile`, the iPad and iPhone app, a library that the Xcode project in `Mobile/`
+  runs from a shell holding only `@main`, the one read of which device it runs on, its plist, its privacy manifest and
+  its icon; a terminal viewer joins as `EchoTerminal`. Everything a front end shares lives below level 4: the wire, the
+  link, trust and identity in `EchoLink`; the session, decoding and pacing in `EchoViewer`; the presenters, the words,
+  the look and the visit's values in `EchoFront`. What a front end owns stays in it: its input, its picture's view, its
+  windows and its platform's calls. A front end draws through `EchoViewer`'s `PictureSink` and sends `EchoWire`'s input
+  messages, so nothing below level 4 knows which one it serves.
 - `EchoWire` is pure: no IO, no framework but Foundation. A change to a message's bytes raises the
   version, writes its fixtures into `Tests/EchoWireTests/Fixtures/` (by `internal/fixtures/wire/make-v3.py` or
   its successor, from `internal/docs/wire.md` alone), and updates `internal/docs/wire.md`, in the same change. What

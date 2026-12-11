@@ -225,6 +225,17 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.showKeys(2) == .never)
   }
 
+  @Test("on an iPhone, Settings name this iPhone and iOS")
+  func iPhone() throws {
+    let state = settings(paired: [studio], here: .iPhone)
+    #expect(state.general.thisDevice == "This iPhone")
+    #expect(state.keyboard.repeatFootnote.hasSuffix("iOS doesn't share its own Key Repeat setting."))
+    #expect(state.keyboard.hardwareFootnote.hasPrefix("iOS keeps ⌘Tab and ⌘Space for itself."))
+    #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
+    let row = try #require(state.macs.list.macs.first)
+    #expect(row.forgetDetail.hasSuffix("forget this iPhone too."))
+  }
+
   @Test("the haptics switch shows only where the device plays haptics")
   func hapticsSwitch() {
     #expect(settings().keyboard.haptics == nil)
@@ -289,17 +300,17 @@ struct MobileSettingsPresenterTests {
     #expect(on.saveEnergy?.detail == "Automatically")
     #expect(on.saveEnergy?.isOn == true)
     #expect(row(.picture, in: settings())?.value == "Automatically")
-    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false)
+    let off = MobileSettingsPresenter.picture(saveEnergy: false, sleepsSooner: false, here: .iPad)
     #expect(off.saveEnergy?.detail == "Off")
     #expect(off.saveEnergy?.isOn == false)
   }
 
   @Test("Save Energy's note says the screen sleeps sooner only on a device whose screen does in Low Power Mode")
   func pictureNote() {
-    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false).saveEnergyNote
+    let keeps = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: false, here: .iPad).saveEnergyNote
     let frames = "In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second"
     #expect(keeps == "\(frames). A warm iPad slows the picture either way.")
-    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true).saveEnergyNote
+    let sooner = MobileSettingsPresenter.picture(saveEnergy: true, sleepsSooner: true, here: .iPad).saveEnergyNote
     let screen = ", and in Low Power Mode this iPad's screen sleeps sooner"
     #expect(sooner == "\(frames)\(screen). A warm iPad slows the picture either way.")
   }
@@ -315,6 +326,7 @@ struct MobileSettingsPresenterTests {
     pointing: TouchMode? = nil,
     picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
+    here: Here = .iPad,
     locale: Locale = Locale(identifier: "en_US")
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
@@ -331,7 +343,7 @@ struct MobileSettingsPresenterTests {
       sleepsSooner: false,
       path: path,
       version: ("1.0", "7"),
-      here: .iPad,
+      here: here,
       locale: locale
     )
   }

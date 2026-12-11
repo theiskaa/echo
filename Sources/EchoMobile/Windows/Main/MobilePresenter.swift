@@ -111,7 +111,7 @@ enum MobilePresenter {
     }
     let stage: MobileStageState
     if !hasKey {
-      stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable))
+      stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable(facts.here)))
     } else if reading {
       stage = .ground
     } else if let visitStage {
@@ -119,7 +119,9 @@ enum MobilePresenter {
     } else if case .mac(let id) = selected, let mac = macs.first(where: { $0.id == id }),
       let row = rows.first(where: { $0.id == id })
     {
-      let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0, placeholder: ownName) }
+      let field = naming.map {
+        nameField(MobileWords.seesAs(row.name, here: facts.here), text: $0, placeholder: ownName)
+      }
       // Settings over the page shows its own editor on the Mac's page there.
       var shown = MacPagePresenter.page(
         mac,
@@ -138,7 +140,7 @@ enum MobilePresenter {
       stage = .mac(shown, naming: field, away: away)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
-      let field = naming.map { nameField(MobileWords.yourMacSees, text: $0, placeholder: ownName) }
+      let field = naming.map { nameField(MobileWords.yourMacSees(facts.here), text: $0, placeholder: ownName) }
       let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
       let noNew = !looking && foundNearby == true && unpaired.isEmpty ? MobileWords.noNewMacs : nil
       stage = .add(
@@ -155,7 +157,7 @@ enum MobilePresenter {
       menu: MacRowMenuState(
         rename: MobileWords.rename,
         forget: MacWords.forget,
-        macs: remembered(macs, paired: paired, looks: looks)
+        macs: remembered(macs, paired: paired, looks: looks, here: facts.here)
       ),
       editor: editor,
       settingsTitle: MobileWords.settings,
@@ -188,12 +190,13 @@ enum MobilePresenter {
   private static func remembered(
     _ macs: [ListedMac],
     paired: [PairedMac],
-    looks: MacLooks
+    looks: MacLooks,
+    here: Here
   ) -> [String: RememberedMac] {
     var rows: [String: RememberedMac] = [:]
     for mac in macs {
       if let known = paired.first(where: { $0.key == mac.pairedKey }) {
-        rows[mac.id] = MobileSettingsPresenter.remembered(known, looks: looks)
+        rows[mac.id] = MobileSettingsPresenter.remembered(known, looks: looks, here: here)
       }
     }
     return rows

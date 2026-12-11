@@ -20,6 +20,8 @@ public struct DeviceKind: Sendable {
   /// How many steps sooner than the system reads its heat the device acts on it: none where it stands on a desk, more
   /// where it is held in the hand.
   let heatAhead: Int
+  /// Whether the device has a menu bar, which holds the window's items; with none, the bar's View menu holds them.
+  let menuBar: Bool
 
   /// Whether the screen sleeps sooner for a still picture while Low Power Mode is on, which Settings says only then.
   var sleepsSoonerInLowPowerMode: Bool {
@@ -30,6 +32,10 @@ public struct DeviceKind: Sendable {
   private static let iPadQuietAfter = Duration.seconds(300)
   // Two minutes, the iPad's own Auto-Lock in Low Power Mode.
   private static let iPadLowPowerQuietAfter = Duration.seconds(120)
+  // Three minutes, unmeasured: a phone is held, with about half an iPad's battery, so a still screen goes sooner.
+  private static let iPhoneQuietAfter = Duration.seconds(180)
+  // Thirty seconds, the iPhone's own Auto-Lock in Low Power Mode.
+  private static let iPhoneLowPowerQuietAfter = Duration.seconds(30)
 
   /// An iPad. In Low Power Mode a still picture keeps its screen lit 2 minutes, the iPad's own Auto-Lock in that mode.
   /// Whether the system starts its own countdown afresh as Echo lets the screen go isn't known yet; if it does, the
@@ -40,6 +46,20 @@ public struct DeviceKind: Sendable {
     icon: .iPad,
     quietAfter: iPadQuietAfter,
     lowPowerQuietAfter: iPadLowPowerQuietAfter,
-    heatAhead: 0
+    heatAhead: 0,
+    menuBar: true
+  )
+
+  /// An iPhone, a Duo among them. Held in the hand, it acts on its heat a step sooner than the system says; in Low
+  /// Power Mode a still picture keeps its screen lit 30 seconds, the iPhone's own Auto-Lock in that mode. It has no
+  /// menu bar.
+  public static let iPhone = DeviceKind(
+    here: .iPhone,
+    defaultName: MobileWords.iPhone,
+    icon: .iPhone,
+    quietAfter: iPhoneQuietAfter,
+    lowPowerQuietAfter: iPhoneLowPowerQuietAfter,
+    heatAhead: 1,
+    menuBar: false
   )
 }
