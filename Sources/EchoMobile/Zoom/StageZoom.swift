@@ -93,6 +93,17 @@ nonisolated enum StageZoom: Equatable {
     return StageZoom(stop(rest, fit: fit) ?? rest, fit: fit)
   }
 
+  /// Where a double tap while watching goes from a zoom: from Fit to 100%, or as far as the zoom goes where Fit is
+  /// already past 100%; from any zoom past Fit back to Fit.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom now.
+  ///   - fit: The room's Fit, as a size.
+  /// - Returns: The zoom.
+  static func doubleTap(from zoom: StageZoom, fit: CGFloat) -> StageZoom {
+    zoom == .fit ? StageZoom(fit < 1 ? 1 : top(fit: fit), fit: fit) : .fit
+  }
+
   /// The next step in or out from a size: the first of ``steps`` past it, above the room's Fit; out from the lowest,
   /// Fit; in from the most, the most.
   ///

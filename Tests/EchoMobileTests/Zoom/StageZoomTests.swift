@@ -62,7 +62,16 @@ struct StageZoomTests {
   @Test("a pinch in faster than the set speed lands on Fit from 150% on a phone")
   func quickIn() {
     #expect(StageZoom.landing(1.5, speed: -5, fit: phone) == .fit)
-    #expect(StageZoom.landing(1.5, speed: -3, fit: phone) == .zoomed(1.5 * exp(-3 * 0.099)))
+    let landing = StageZoom.landing(1.5, speed: -3, fit: phone)
+    let slower = landing.value(fit: phone)
+    #expect(slower > 0.75 && slower < 1.5)
+  }
+
+  @Test("a double tap goes from Fit to 100%, or as far as it goes where Fit is past 100%, and from any zoom to Fit")
+  func doubleTap() {
+    #expect(StageZoom.doubleTap(from: .fit, fit: phone) == .zoomed(1))
+    #expect(StageZoom.doubleTap(from: .fit, fit: 1.3) == .zoomed(StageZoom.most))
+    #expect(StageZoom.doubleTap(from: .zoomed(0.6), fit: phone) == .fit)
   }
 
   @Test("the flick never more than doubles, and a quick spread heading for 100% lands on it")

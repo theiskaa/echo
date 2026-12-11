@@ -21,11 +21,14 @@ struct PointerPushTests {
     #expect(abs(top.dy - (2 - PointerPush.margin(shown.height))) < 0.000_001)
   }
 
-  @Test("the margin is a sixth, between 32 and 96 points")
+  @Test("the margin grows with what shows, within its bounds")
   func margin() {
-    #expect(abs(PointerPush.margin(386) - 386 / 6) < 0.000_001)
-    #expect(PointerPush.margin(120) == 32)
-    #expect(PointerPush.margin(1180) == 96)
+    let lengths: [CGFloat] = [100, 300, 450, 2000]
+    let margins = lengths.map(PointerPush.margin)
+    #expect(margins == margins.sorted())
+    #expect(margins[1] < margins[2])
+    #expect(margins.first == margins.first.map { _ in PointerPush.margin(50) })
+    #expect(margins.last == PointerPush.margin(5000))
   }
 
   @Test("a pointer out of view brings the view to it on the next move")

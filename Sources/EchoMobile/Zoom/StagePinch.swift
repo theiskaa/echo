@@ -28,6 +28,24 @@ nonisolated struct StagePinch {
     self.spread > 0 ? from * spread / self.spread : from
   }
 
+  /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
+  /// anchor's share of the picture under it, but a picture narrower than what shows centred across, and one shorter at
+  /// its top.
+  ///
+  /// - Parameters:
+  ///   - scale: The scale of the picture's view.
+  ///   - picture: The picture's view's size as laid out, in points.
+  ///   - room: What shows of the stage, uncovered, in points.
+  ///   - at: Where the anchor stands, from the top left of what shows.
+  /// - Returns: The top left of what shows, in the scaled picture's points.
+  func offset(scale: CGFloat, picture: CGSize, room: CGSize, at: CGPoint) -> CGPoint {
+    let size = CGSize(width: picture.width * scale, height: picture.height * scale)
+    return CGPoint(
+      x: size.width < room.width ? -(room.width - size.width) / 2 : anchor.x * size.width - at.x,
+      y: size.height <= room.height ? .zero : anchor.y * size.height - at.y
+    )
+  }
+
   /// How far the scroll view's zoom scales the picture's view as laid out, to show `value`.
   ///
   /// - Parameter value: The size to show.
