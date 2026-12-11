@@ -16,8 +16,6 @@
     /// A finger's touches alone.
     static let fingerTouches = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
 
-    /// Whether the person controls the Mac now, which the scrolls begin only while they do.
-    var controlling: () -> Bool = { false }
     /// Whether a point of the stage is in the room around the picture rather than on it.
     var beside: (CGPoint) -> Bool = { _ in false }
     /// Where the Mac's pointer goes for a swipe in from an edge, as its pan would begin; nil outside the bands.
@@ -39,8 +37,9 @@
     private weak var primaryPress: UIGestureRecognizer?
     // When the last finger landed, on the touches' clock.
     private var landing: Duration?
-    // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
-    private var applied = (mode: TouchMode.touch, controlling: false)
+    // How fingers point and whether the person controls the Mac, as the gestures were last set for them; nil until
+    // they first are, when the person only watches.
+    private var applied: (mode: TouchMode, controlling: Bool)?
 
     /// What a gesture does: one the stage made or knows, else the system's.
     ///
@@ -143,12 +142,17 @@
       scrolls.insert(ObjectIdentifier(scroll))
     }
 
-    /// Turns the fingers' gestures on and off as control and how fingers point say.
+    /// Turns the fingers' gestures on and off as control and how fingers point say, when either changed since they
+    /// were last set.
     ///
     /// - Parameters:
     ///   - mode: How fingers point.
     ///   - controlling: Whether the person controls the Mac.
-    func apply(_ mode: TouchMode, controlling: Bool) {
+    /// - Returns: Whether either changed.
+    func apply(_ mode: TouchMode, controlling: Bool) -> Bool {
+      guard applied?.mode != mode || applied?.controlling != controlling else {
+        return false
+      }
       applied = (mode, controlling)
       for gesture in fingers {
         let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
@@ -156,6 +160,7 @@
           gesture.isEnabled = on
         }
       }
+      return true
     }
 
     /// Every gesture under way is cut short; each that was on stays on.
@@ -177,7 +182,7 @@
       _ gestureRecognizer: UIGestureRecognizer,
       shouldRequireFailureOf other: UIGestureRecognizer
     ) -> Bool {
-      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other), controlling: controlling())
+      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other), controlling: controlling)
     }
 
     // The scroll view's pan is its own delegate's, so the edge swipe says the pan waits for it.
@@ -185,14 +190,14 @@
       _ gestureRecognizer: UIGestureRecognizer,
       shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
-      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer), controlling: controlling())
+      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer), controlling: controlling)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
       let reaches = GestureOrder.reachesBeside(
         kind(of: gestureRecognizer),
-        controlling: applied.controlling,
-        mode: applied.mode
+        controlling: controlling,
+        mode: applied?.mode ?? .touch
       )
       if beside(touch.location(in: gestureRecognizer.view)), !(touch.type == .direct && reaches) {
         return false
@@ -223,7 +228,7 @@
       if scrolls.contains(ObjectIdentifier(gestureRecognizer)) {
         let pan = gestureRecognizer as? UIPanGestureRecognizer
         let command = pan?.modifierFlags.contains(.command) == true
-        return (controlling() || command) && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
+        return (controlling || command) && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
       }
       switch kind(of: gestureRecognizer) {
       case .pinch:
@@ -236,6 +241,11 @@
       default:
         return true
       }
+    }
+
+    // Whether the person controls the Mac, as the gestures were last set.
+    private var controlling: Bool {
+      applied?.controlling == true
     }
 
     private func add(

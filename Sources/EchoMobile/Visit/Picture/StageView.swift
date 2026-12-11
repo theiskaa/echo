@@ -88,8 +88,6 @@
     var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
-    // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
-    private var applied: (mode: TouchMode, controlling: Bool)?
     // The navigations whose back swipes the stage turned off while the person controls the Mac, held weakly.
     private let swipesOff = NSHashTable<UINavigationController>.weakObjects()
 
@@ -143,9 +141,6 @@
       addScrolls()
       addFingers()
       addPencil()
-      gestures.controlling = { [weak self] in
-        self?.pane?.input.controlling == true
-      }
       gestures.beside = { [weak self] in
         self?.onPicture($0) == false
       }
@@ -530,12 +525,10 @@
     // the drawn pointer goes in Touch mode and while watching.
     private func apply(_ mode: TouchMode) {
       let controlling = pane?.input.controlling == true
-      guard applied?.mode != mode || applied?.controlling != controlling else {
+      guard gestures.apply(mode, controlling: controlling) else {
         return
       }
-      applied = (mode, controlling)
       ring.show(controlling, reduceMotion: marks.reduceMotion)
-      gestures.apply(mode, controlling: controlling)
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
       }
