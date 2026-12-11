@@ -97,7 +97,11 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       .onChange(of: room, initial: true) { _, room in
         send(.pictureRoom(room))
       }
-      .background(Palette.page)
+      .background {
+        // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
+        Palette.page
+          .ignoresSafeArea()
+      }
       .onGeometryChange(for: CGFloat.self) { proxy in
         proxy.size.width
       } action: { width in
