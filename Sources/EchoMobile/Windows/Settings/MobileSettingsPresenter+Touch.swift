@@ -16,9 +16,9 @@ extension MobileSettingsPresenter {
   static func touch(_ pointing: TouchMode?) -> MobileTouchSettingsState {
     MobileTouchSettingsState(
       pointingTitle: MobileSettingsWords.pointing,
-      pointing: ChoiceTilesState(
+      pointing: PointingTilesState(
         title: MobileSettingsWords.pointing,
-        choices: pointings.map { ChoiceTilesState.Choice(ways: ways($0), title: pointingWord($0)) },
+        choices: pointings.map { PointingTilesState.Choice(ways: ways($0), title: pointingWord($0)) },
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
       pointingFootnote: MobileSettingsWords.pointingFootnote,
@@ -59,7 +59,7 @@ extension MobileSettingsPresenter {
   }
 
   // What a choice's tile draws: its way to point, both of them for Automatically.
-  private static func ways(_ pointing: TouchMode?) -> [ChoiceTilesState.Way] {
+  private static func ways(_ pointing: TouchMode?) -> [PointingTilesState.Way] {
     switch pointing {
     case .touch: [.touch]
     case .trackpad: [.trackpad]

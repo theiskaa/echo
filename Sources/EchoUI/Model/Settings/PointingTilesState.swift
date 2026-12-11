@@ -1,6 +1,6 @@
-/// A choice among a few, each drawn as a tile with a small scene over its name, the chosen one ringed, as iOS's own
+/// The ways to point, each drawn as a tile with a small scene over its name, the chosen one ringed, as iOS's own
 /// Settings offers a look: Pointing's Automatically, Touch and Trackpad.
-public struct ChoiceTilesState: Equatable, Sendable {
+public struct PointingTilesState: Equatable, Sendable {
   /// A way to point on the Mac's screen, as a tile's scene draws it.
   public enum Way: Equatable, Sendable {
     /// A finger on the screen, tapping it.

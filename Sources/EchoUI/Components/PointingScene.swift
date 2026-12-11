@@ -6,7 +6,7 @@ import SwiftUI
 /// scene is as large with a trackpad as without one, the screen taller where it stands alone, and grows with text,
 /// less than words do.
 struct PointingScene: View {
-  let ways: [ChoiceTilesState.Way]
+  let ways: [PointingTilesState.Way]
   let isChosen: Bool
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var scale: CGFloat = 1
 

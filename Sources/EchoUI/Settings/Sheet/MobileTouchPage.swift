@@ -10,7 +10,7 @@ struct MobileTouchPage: View {
   var body: some View {
     SheetPage(title: title) {
       FormGroup(title: state.pointingTitle, footnote: state.pointingFootnote, look: .sheet) {
-        ChoiceTiles(state: state.pointing) { send(.pointing($0)) }
+        PointingTiles(state: state.pointing) { send(.pointing($0)) }
           .padding(PointingLayout.choiceInset)
       }
       FormGroup(look: .sheet) {

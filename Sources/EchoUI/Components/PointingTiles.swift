@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A choice among a few, each a tile with its scene over its name, as iOS's own Settings offers a look: side by side,
+/// The ways to point, each a tile with its scene over its name, as iOS's own Settings offers a look: side by side,
 /// or one under another where their names don't fit beside each other. A tile's ground is soft, lit from above. The
 /// chosen tile is ringed in the accent, its ground and its scene are in the accent too, and its name stands in the
 /// label's ink. VoiceOver reads each as a button, the chosen one as selected.
-struct ChoiceTiles: View {
-  let state: ChoiceTilesState
+struct PointingTiles: View {
+  let state: PointingTilesState
   let choose: (Int) -> Void
 
   var body: some View {
@@ -29,7 +29,7 @@ struct ChoiceTiles: View {
     }
   }
 
-  private func tile(_ choice: ChoiceTilesState.Choice, isChosen: Bool, choose: @escaping () -> Void) -> some View {
+  private func tile(_ choice: PointingTilesState.Choice, isChosen: Bool, choose: @escaping () -> Void) -> some View {
     Button(action: choose) {
       VStack(spacing: PointingLayout.choiceCaptionGap) {
         PointingScene(ways: choice.ways, isChosen: isChosen)
@@ -63,7 +63,7 @@ struct ChoiceTiles: View {
   #Preview("Pointing, light and dark") {
     LightAndDark(alignment: .top) {
       FormGroup(look: .sheet) {
-        ChoiceTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
+        PointingTiles(state: PreviewStates.mobileSettings.touch.pointing) { _ in }
           .padding(Spacing.l)
       }
       .padding(SettingsLayout.columnInset)

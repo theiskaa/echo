@@ -694,7 +694,7 @@
       ),
       touch: MobileTouchSettingsState(
         pointingTitle: "Pointing",
-        pointing: ChoiceTilesState(
+        pointing: PointingTilesState(
           title: "Pointing",
           choices: [
             .init(ways: [.touch, .trackpad], title: "Automatically"),
