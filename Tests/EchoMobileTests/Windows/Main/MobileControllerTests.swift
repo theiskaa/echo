@@ -515,6 +515,68 @@ struct MobileControllerTests {
     #expect(controller.state.stage == .message(message))
   }
 
+  @Test("Disconnect lands on the home one column wide, and leaves the Mac's page beside the list with room for both")
+  func disconnectLandsHome() async throws {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let controller = try await controller(
+      paired: [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 1 }
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await eventually { controller.state.home.openNow != nil }
+    await settle()
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == .mac("Studio.local"))
+    #expect(controller.state.home.openNow == nil)
+  }
+
+  @Test("Cancel on a visit opened from a Mac's page comes back to that page")
+  func cancelFromPageLandsOnPage() async throws {
+    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
+      ],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 1 }
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .mac("Studio.local"))
+  }
+
+  @Test("Cancel on a visit opened from its row lands on the home")
+  func cancelFromRowLandsHome() async throws {
+    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false)
+      ],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    #expect(controller.state.front == .page)
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .list)
+  }
+
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
   func settingsPages() async throws {
     let controller = try await controller(nearby: { [] })

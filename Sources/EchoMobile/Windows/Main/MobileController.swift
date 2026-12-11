@@ -90,6 +90,9 @@ final class MobileController {
   #endif
   // Takes away what the scan sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
   @ObservationIgnored private var noting: Task<Void, Never>?
+  // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
+  @ObservationIgnored private var began = LeaveLanding.home
+  @ObservationIgnored private var letIn = false
 
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///
@@ -181,6 +184,13 @@ final class MobileController {
     } apply: { [weak self] gone in
       if gone {
         self?.savingOpen = false
+      }
+    }
+    follow { [weak self] in
+      self?.visit?.shown?.letIn == true
+    } apply: { [weak self] letIn in
+      if letIn {
+        self?.letIn = true
       }
     }
     let changes = seams.hardwareKeyboardChanges()
@@ -340,6 +350,7 @@ final class MobileController {
       let wasShown = visit?.shown != nil
       visit?.send(event)
       if wasShown, visit?.shown == nil {
+        land()
         lookForMacs(asked: false)
       }
     case .main(.edit(.mac(let id), let place)) where place != .inPlace:
@@ -562,6 +573,7 @@ final class MobileController {
     }
     let choiceID = ListedMac.choiceID(key: mac?.key, address: address)
     let listed = search.directory.listed.first { $0.choiceID == choiceID || $0.id == address }
+    begins(at: .add)
     chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
     aside = nil
@@ -687,6 +699,26 @@ final class MobileController {
     keepColumns(.page)
   }
 
+  // The visit just left gives the window, one column wide, to where ``LeaveLanding`` says. With room for both the
+  // page beside the list stays the Mac's, but for a pairing begun on the page for adding a Mac, which comes back.
+  private func land() {
+    switch LeaveLanding.of(letIn: letIn, began: began, anyPaired: !search.directory.paired.isEmpty) {
+    case .home:
+      front = .list
+    case .add:
+      chosen = .add
+      front = .page
+    case .page:
+      front = .page
+    }
+  }
+
+  // A visit begins: where it was opened is kept for when it is left.
+  private func begins(at place: LeaveLanding) {
+    began = place
+    letIn = false
+  }
+
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
   // has a row to come back by steps aside, as one shown where it was asked for has no other place.
   private func stepAside() {
@@ -703,6 +735,7 @@ final class MobileController {
     guard let mac = directory.listed.first(where: { $0.id == id }), let address = mac.address else {
       return
     }
+    begins(at: front == .list ? .home : chosen == .add ? .add : .page)
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     aside = nil
@@ -724,6 +757,7 @@ final class MobileController {
     if let mac = directory.listed.first(where: { $0.choiceID == choiceID || $0.id == address }) {
       chosen = .mac(choiceID: mac.choiceID)
     }
+    begins(at: .add)
     front = .page
     aside = nil
     visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
@@ -829,6 +863,7 @@ final class MobileController {
     else {
       return
     }
+    begins(at: .home)
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     aside = nil

@@ -251,6 +251,20 @@ struct MobileControllerScanTests {
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
   }
 
+  @Test("a scan's visit cancelled before its Mac lets this device in comes back to the page for adding a Mac")
+  func cancelLandsOnAdd() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let work = PairedMac(name: "Work", address: "work.local", key: .sample("Work"), mayConnectHere: false)
+    let (controller, _) = try await scanning(paired: [work], link: viewer)
+    controller.send(read(Invite.sample(for: studioKey).text))
+    try #require(await host.saysHello())
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+  }
+
   @Test("a paired Mac's code opens that Mac, its row chosen, expecting the key it was paired with")
   func opensPaired() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
