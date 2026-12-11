@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A symbol on a soft square or circle, before a row's name; or on an icon's square in its colour, which stands off
-/// its row as an app's icon does, the symbol filled in white.
+/// A symbol on a soft square or circle, before a row's name; or on an icon's square in its colour, lit from above as
+/// an app's icon is, the symbol filled in white at a share of the square's side.
 struct Tile: View {
   enum Shape {
     case square
@@ -33,12 +33,12 @@ struct Tile: View {
 
   private var icon: some View {
     Image(systemName: symbol)
-      .iconSymbol(size: iconSize)
+      .iconSymbol(size: side * IconLayout.iconSymbolShare)
       .frame(width: side, height: side)
-      .background {
-        RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
-          .iconFace(background)
-      }
+      .background(
+        Palette.iconGround(background),
+        in: RoundedRectangle(cornerRadius: side * AppIconLayout.cornerShare, style: .continuous)
+      )
       .accessibilityHidden(true)
   }
 }
@@ -53,7 +53,7 @@ struct Tile: View {
   }
 
   #Preview("Every section's icon, light and dark") {
-    let sections: [SettingsSection] = [.general, .macs, .keyboard, .touch, .picture, .about]
+    let sections: [SettingsSection] = [.general, .sharing, .macs, .picture, .keyboard, .touch, .about]
     VStack(spacing: 0) {
       ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
         HStack(spacing: Spacing.m) {
@@ -61,7 +61,6 @@ struct Tile: View {
             Tile(
               symbol: section.tileSymbol,
               side: IconLayout.icon,
-              iconSize: IconLayout.iconSymbol,
               shape: .icon,
               background: section.tile
             )

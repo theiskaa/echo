@@ -13,14 +13,8 @@ extension Palette {
   static let sectionTouch = Color.indigo
   static let sectionPicture = Color.green
   static let sectionAbout = Color(hex: 0x56728A)
-  /// How much of white an icon's colour takes at its top, as if lit from above.
-  static let iconSheen = 0.28
-  /// The light rim round an icon, strongest at its top.
-  static let iconRim = LinearGradient(
-    colors: [.white.opacity(0.45), .white.opacity(0.08)],
-    startPoint: .top,
-    endPoint: .bottom
-  )
+  /// How much of white an icon's colour takes at its top, as if lit softly from above.
+  static let iconSheen = 0.14
   /// The light on a choice's tile from above, over its ground: strongest at its top, gone by its foot.
   static let choiceLight = LinearGradient(
     colors: [

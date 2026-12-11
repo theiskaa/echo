@@ -52,7 +52,6 @@ struct FormRow<Name: View, Trailing: View>: View {
       Tile(
         symbol: symbol,
         side: IconLayout.icon * tileScale,
-        iconSize: IconLayout.iconSymbol * tileScale,
         shape: .icon,
         background: tint
       )

@@ -21,7 +21,7 @@ struct PointingScene: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         RoundedRectangle(cornerRadius: PointingLayout.sceneRadius * scale, style: .continuous)
-          .iconFace(colour)
+          .fill(Palette.iconGround(colour))
       }
       if ways.contains(.trackpad) {
         Image(systemName: "circle")
@@ -29,7 +29,7 @@ struct PointingScene: View {
           .frame(width: PointingLayout.scenePad.width * scale, height: PointingLayout.scenePad.height * scale)
           .background {
             RoundedRectangle(cornerRadius: PointingLayout.scenePadRadius * scale, style: .continuous)
-              .iconFace(colour)
+              .fill(Palette.iconGround(colour))
           }
       }
     }
