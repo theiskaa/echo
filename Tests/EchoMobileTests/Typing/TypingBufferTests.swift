@@ -171,6 +171,21 @@ struct TypingBufferTests {
     #expect(sentAgain == [.typed("!")])
   }
 
+  @Test("Send takes what waits round a composition, which stays marked, its caret in place, after a full tail")
+  func takeKeepsComposition() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert(String(repeating: "x", count: TypingBuffer.tailLimit))
+    buffer.holds = true
+    _ = buffer.insert("ab")
+    buffer.select(65..<65)
+    buffer.mark("かな", selected: 1..<1)
+    buffer.holds = false
+    #expect(buffer.take() == "ab")
+    #expect(buffer.unsent == "かな")
+    #expect(buffer.marked == 64..<66)
+    #expect(buffer.selection == 65..<65)
+  }
+
   @Test("a replacement inside held text changes it here")
   func replaceHeld() {
     var buffer = TypingBuffer()

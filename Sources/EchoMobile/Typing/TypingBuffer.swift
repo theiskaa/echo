@@ -202,17 +202,18 @@ nonisolated struct TypingBuffer: Equatable {
     return true
   }
 
-  /// What waits here goes, as Send asks: the composition committed into it first. It joins the tail, as sent.
+  /// What waits here goes, as Send asks, and the composition stays, marked, after it. It joins the tail, as sent.
   ///
   /// - Returns: The text to send; empty when nothing waits.
   mutating func take() -> String {
     changedItself = false
-    marked = nil
-    let taken = unsent
-    unsent = ""
+    let taken = waiting
+    let start = marked?.lowerBound ?? length
+    selection = marked.map(selection.clamped(to:)) ?? length..<length
+    unsent = marked.map(text(in:)) ?? ""
     tail += taken
+    shift(by: tailLength - start)
     trimTail()
-    selection = length..<length
     return taken
   }
 
@@ -278,6 +279,7 @@ nonisolated struct TypingBuffer: Equatable {
   private mutating func trimTail() {
     let over = tail.count - Self.tailLimit
     if over > 0 {
+      shift(by: -tail.prefix(over).utf16.count)
       tail.removeFirst(over)
       changedItself = true
     }

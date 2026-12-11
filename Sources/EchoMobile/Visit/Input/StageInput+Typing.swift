@@ -64,8 +64,8 @@ extension StageInput {
     hold.dictating = dictating
   }
 
-  /// The strip's Send: what waits goes, as text with nothing held, then Return with `returning`, unless the picture is
-  /// paused, when it waits.
+  /// The strip's Send: what waits goes with nothing held, Return too with `returning`, unless the picture is paused,
+  /// when it waits. An input method's composition stays, and the keyboard is told.
   ///
   /// - Parameter returning: Whether Return follows it.
   func sendTyped(returning: Bool) {
@@ -74,11 +74,11 @@ extension StageInput {
     }
     let text = buffer.take()
     hold.sent(text, at: elapsed())
-    go([.text(text)])
+    plainly(deletes: 0, returning ? text + "\n" : text)
     if returning {
-      keys.row { $0.typed(KeyCode.returnKey, held: $1) }
-      forgetTail()
+      _ = buffer.forgetTail()
     }
+    tellTyped()
   }
 
   /// The strip's Clear: what waits goes, sent nowhere.

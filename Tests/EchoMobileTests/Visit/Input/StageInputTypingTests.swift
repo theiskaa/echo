@@ -277,4 +277,40 @@ struct StageInputTypingTests {
     input.sendTyped(returning: false)
     #expect(try sent.all == [text("hello there")])
   }
+
+  @Test("Send and Return sends Return with nothing held too, and leaves a once on")
+  func sendAndReturnGoesPlainly() throws {
+    let (input, sent) = StageInput.controlling()
+    input.dictating(true)
+    input.type("ls")
+    input.dictating(false)
+    input.tapRow(.command)
+    let before = sent.all.count
+    input.sendTyped(returning: true)
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.leftCommand, false), text("ls"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false),
+        .key(KeyCode.leftCommand, true, .command),
+      ]
+    )
+    #expect(input.row.latches[.command] == .once)
+  }
+
+  @Test("Send while an input method composes sends what waits, keeps the composition, and tells the keyboard")
+  func sendWhileComposing() throws {
+    let (input, sent) = StageInput.controlling()
+    let told = Recorder<Bool>()
+    input.follow(for: input, StageFollower(typedChanged: { told.record(true) }))
+    input.dictating(true)
+    input.type("hello ")
+    input.dictating(false)
+    input.compose("にほん", selected: 3..<3)
+    input.sendTyped(returning: false)
+    #expect(!told.all.isEmpty)
+    #expect(input.typed.composing == "にほん")
+    input.compose("にほんご", selected: 4..<4)
+    input.commitComposing()
+    #expect(try sent.all == [text("hello "), text("にほんご")])
+  }
+
 }
