@@ -114,7 +114,7 @@ struct KeyRowKeyFace: View {
     switch cap.face {
     case .word(let word): keyInk(word, wordSize)
     case .glyph(let glyph): keyInk(glyph, glyphSize)
-    case .symbol, .arrows: KeyInk(offset: .zero, height: glyphSize)
+    case .symbol, .pageArrow, .arrows: KeyInk(offset: .zero, height: glyphSize)
     }
   }
 

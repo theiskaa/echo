@@ -36,10 +36,6 @@ nonisolated enum KeyRowWords {
     localized: "Swipe these keys for more.",
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
-  static let homeFace = String(localized: "home", comment: "Keys row: the face of the Home key")
-  static let endFace = String(localized: "end", comment: "Keys row: the face of the End key")
-  static let pageUpFace = String(localized: "page up", comment: "Keys row: the face of the Page Up key")
-  static let pageDownFace = String(localized: "page down", comment: "Keys row: the face of the Page Down key")
   static let escape = String(localized: "Escape", comment: "Keys row, VoiceOver: the Escape key")
   static let tab = String(localized: "Tab", comment: "Keys row, VoiceOver: the Tab key")
   static let control = String(localized: "Control", comment: "Keys row, VoiceOver: the Control key")

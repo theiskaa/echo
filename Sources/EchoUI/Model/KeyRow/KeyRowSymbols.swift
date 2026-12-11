@@ -10,6 +10,10 @@ public enum KeyRowSymbols {
   public static let shift = "⇧"
   /// ⌦.
   public static let forwardDelete = "⌦"
+  /// Home, the Mac's ↖.
+  public static let home = "arrow.up.left"
+  /// End, the Mac's ↘.
+  public static let end = "arrow.down.right"
   /// ⌫.
   public static let delete = "⌫"
   /// The left arrow.
@@ -20,6 +24,8 @@ public enum KeyRowSymbols {
   public static let up = "arrow.up"
   /// The down arrow.
   public static let down = "arrow.down"
+  /// A solid square, cut to the bars that make ⇞ and ⇟ of an arrow.
+  static let solid = "square.fill"
   /// The arrows' joystick: a ring, a dot at its middle and an arrowhead toward each edge.
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
   /// Paste.

@@ -3,7 +3,7 @@ import EchoUI
 import Foundation
 
 /// Reads where a key's word or glyph puts its ink in its line (``KeyInk``), from the system's font at the size the key
-/// draws it, a word with a space breaking there as the row's narrow keys break it, as "page" over "up". Pure.
+/// draws it, on one line, as the row sets every word. Pure.
 nonisolated enum KeyInkReader {
   /// The ink of `text` in the system's font at `size`.
   ///
@@ -17,25 +17,14 @@ nonisolated enum KeyInkReader {
     }
     let ascent = CTFontGetAscent(font)
     let line = ascent + CTFontGetDescent(font) + CTFontGetLeading(font)
-    let lines = text.split(separator: " ")
-    var top = CGFloat.infinity
-    var bottom = -CGFloat.infinity
-    for (index, words) in lines.enumerated() {
-      let attributed = NSAttributedString(
-        string: String(words),
-        attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]
-      )
-      let ink = CTLineGetImageBounds(CTLineCreateWithAttributedString(attributed), nil)
-      guard !ink.isNull, !ink.isEmpty else {
-        continue
-      }
-      let baseline = ascent + CGFloat(index) * line
-      top = min(top, baseline - ink.maxY)
-      bottom = max(bottom, baseline - ink.minY)
-    }
-    guard top < bottom else {
+    let attributed = NSAttributedString(
+      string: text,
+      attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]
+    )
+    let ink = CTLineGetImageBounds(CTLineCreateWithAttributedString(attributed), nil)
+    guard !ink.isNull, !ink.isEmpty else {
       return KeyInk(offset: .zero, height: size)
     }
-    return KeyInk(offset: CGFloat(lines.count) * line / 2 - (top + bottom) / 2, height: bottom - top)
+    return KeyInk(offset: line / 2 - (ascent - ink.midY), height: ink.height)
   }
 }

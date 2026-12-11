@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What a key of the keys row shows on its face: a word set small, two lines at most, as a Mac's keyboard prints
-/// "page down"; a glyph or a symbol set larger; the arrows' joystick at rest.
+/// What a key of the keys row shows on its face: a word set small on one line, as a Mac's keyboard prints "esc" or
+/// "F5", made smaller where it is too long for its key; a glyph, a symbol, ⇞ or ⇟ set larger; the arrows' joystick at
+/// rest.
 struct KeyRowGlyph: View {
   let face: KeyRowFace
 
@@ -10,8 +11,7 @@ struct KeyRowGlyph: View {
     case .word(let word):
       Text(word)
         .font(Typography.rowKeyWord)
-        .multilineTextAlignment(.center)
-        .lineLimit(2)
+        .lineLimit(1)
         .minimumScaleFactor(Typography.oneLineLeastScale)
         .padding(.horizontal, KeyRowLayout.wordInset)
     case .glyph(let glyph):
@@ -20,6 +20,8 @@ struct KeyRowGlyph: View {
     case .symbol(let name):
       Image(systemName: name)
         .font(Typography.rowKey)
+    case .pageArrow(let up):
+      KeyRowPageArrow(up: up)
     case .arrows:
       ArrowJoystick(lit: nil)
     }

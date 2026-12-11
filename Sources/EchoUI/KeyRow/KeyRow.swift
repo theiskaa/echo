@@ -160,7 +160,7 @@ struct KeyRow<Strip: View>: View {
         haptics: state.haptics,
         send: send
       )
-    case .word, .glyph, .symbol:
+    case .word, .glyph, .symbol, .pageArrow:
       KeyRowKeyFace(cap: cap, side: side, haptics: state.haptics, send: send)
     }
   }

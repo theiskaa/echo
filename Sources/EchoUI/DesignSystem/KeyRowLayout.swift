@@ -19,7 +19,7 @@ public enum KeyRowLayout {
   static let hairline: CGFloat = 1
   /// How tall the line between two groups stands, of a cell's height.
   static let hairlineShare: CGFloat = 0.5
-  /// How far in from a key's sides its word sets, two lines at most, as "page" over "down": just inside its fill.
+  /// How far in from a key's sides its word sets, on one line: just inside its fill.
   static let wordInset: CGFloat = fillInset + 1
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
   /// in hue.
@@ -67,6 +67,11 @@ public enum KeyRowLayout {
   /// How far the joystick's dot leans toward the arrow going, at the default text size: half the 1 pt between the dot
   /// and an arrowhead, so the two never touch.
   static let joystickLean: CGFloat = 0.5
+  /// Each bar across the arrow that makes ⇞ and ⇟, of the up arrow symbol's frame: as wide as half its head, and as
+  /// thick as its shaft, 1.7 pt in a frame 22 pt tall at 20 pt.
+  static let pageBar = CGSize(width: 0.42, height: 0.077)
+  /// Where the two bars cross the up arrow's shaft, down its symbol's frame: below the arrowhead, which ends at 0.45.
+  static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
   /// Between the row's cards where its keys don't fit on one, the picture showing between them.
   static let cardGap: CGFloat = 8
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.

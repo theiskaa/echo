@@ -16,9 +16,9 @@ struct KeyInkReaderTests {
     #expect(abs(KeyInkReader.of("F12", size: 13).offset) < 0.5)
   }
 
-  @Test("a word with a space is read as two lines, its ink taller than one line's")
-  func twoLines() {
-    #expect(KeyInkReader.of("page down", size: 13).height > KeyInkReader.of("page", size: 13).height * 1.5)
+  @Test("a word with a space is read as one line, as the row sets every word")
+  func oneLine() {
+    #expect(abs(KeyInkReader.of("page up", size: 13).height - KeyInkReader.of("page", size: 13).height) < 0.5)
   }
 
   @Test("the ink grows with the size")

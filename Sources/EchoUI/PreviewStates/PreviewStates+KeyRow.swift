@@ -122,10 +122,10 @@
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
       let more = [
         KeyRowCap(key: .forwardDelete, face: .glyph(KeyRowSymbols.forwardDelete), name: "Forward Delete"),
-        KeyRowCap(key: .home, face: .word("home"), name: "Home"),
-        KeyRowCap(key: .end, face: .word("end"), name: "End"),
-        KeyRowCap(key: .pageUp, face: .word("page up"), name: "Page Up"),
-        KeyRowCap(key: .pageDown, face: .word("page down"), name: "Page Down"),
+        KeyRowCap(key: .home, face: .symbol(KeyRowSymbols.home), name: "Home"),
+        KeyRowCap(key: .end, face: .symbol(KeyRowSymbols.end), name: "End"),
+        KeyRowCap(key: .pageUp, face: .pageArrow(up: true), name: "Page Up"),
+        KeyRowCap(key: .pageDown, face: .pageArrow(up: false), name: "Page Down"),
         KeyRowCap(key: .switchApps, face: .symbol(KeyRowSymbols.switchApps), name: "Switch Apps"),
         KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
         KeyRowCap(key: .missionControl, face: .symbol(KeyRowSymbols.missionControl), name: "Mission Control"),
