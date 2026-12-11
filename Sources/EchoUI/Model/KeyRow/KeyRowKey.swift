@@ -63,7 +63,7 @@ public enum KeyRowKey: Hashable, Sendable {
   }
 
   /// Whether it is an arrow's own key, which ticks as each arrow goes rather than tapping as it lands.
-  public var isArrow: Bool {
+  var isArrow: Bool {
     self == .left || self == .right || self == .up || self == .down
   }
 }

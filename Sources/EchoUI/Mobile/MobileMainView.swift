@@ -336,20 +336,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   }
 }
 
-extension MobileMainView where Recorder == EmptyView {
-  /// Creates the window's content with no view to take a new control shortcut, as where none is recorded.
-  ///
-  /// - Parameters:
-  ///   - state: What it draws.
-  ///   - send: Receives what the person does.
-  ///   - picture: The Mac's picture, shown while the stage has it.
-  public init(state: MobileMainState, send: @escaping (MobileEvent) -> Void, @ViewBuilder picture: () -> Picture) {
-    self.init(state: state, send: send, picture: picture) {
-      EmptyView()
-    }
-  }
-}
-
 #if DEBUG
   #Preview("Every state") {
     ScrollView {
@@ -358,6 +344,8 @@ extension MobileMainView where Recorder == EmptyView {
           MobileMainView(state: sample.state) { _ in
           } picture: {
             PreviewStates.mobileStandIn
+          } recorder: {
+            EmptyView()
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
@@ -373,6 +361,8 @@ extension MobileMainView where Recorder == EmptyView {
           MobileMainView(state: sample.state) { _ in
           } picture: {
             PreviewStates.mobileStandIn
+          } recorder: {
+            EmptyView()
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }

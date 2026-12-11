@@ -104,6 +104,8 @@
             }
             stage
           }
+        } recorder: {
+          EmptyView()
         }
       } else {
         Text(verbatim: "No sample is named \(name). The samples: \(Self.names.joined(separator: ", ")).")

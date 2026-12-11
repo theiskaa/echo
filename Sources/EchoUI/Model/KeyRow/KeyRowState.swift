@@ -42,7 +42,7 @@ public struct KeyRowState: Equatable, Sendable {
   ///
   /// - Parameter tray: The keys in the tray at the row's width.
   /// - Returns: Whether it does.
-  public func marksMore(tray: [KeyRowKey]) -> Bool {
+  func marksMore(tray: [KeyRowKey]) -> Bool {
     let latched = caps(tray)
       .contains { ($0.latch ?? .off) != .off }
     return !trayOpen && latched

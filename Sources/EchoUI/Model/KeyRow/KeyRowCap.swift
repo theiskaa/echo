@@ -42,7 +42,7 @@ public struct KeyRowCap: Equatable, Sendable {
 
   /// The name its callout shows beside its face: none where the face already says it, as "tab" or "F5" or "more" for
   /// More Keys.
-  public var calloutName: String? {
+  var calloutName: String? {
     guard case .word(let word) = face else {
       return name
     }
@@ -52,7 +52,7 @@ public struct KeyRowCap: Equatable, Sendable {
   }
 
   /// Whether VoiceOver reads it as a switch: a modifier, which latches.
-  public var isToggle: Bool {
+  var isToggle: Bool {
     latch != nil
   }
 }

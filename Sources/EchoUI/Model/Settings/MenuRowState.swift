@@ -15,7 +15,7 @@ public struct MenuRowState: Equatable, Sendable {
   }
 
   /// The chosen one, as the row shows it; empty where the place has no choice.
-  public var chosenTitle: String {
+  var chosenTitle: String {
     choices.indices.contains(chosen) ? choices[chosen] : ""
   }
 }

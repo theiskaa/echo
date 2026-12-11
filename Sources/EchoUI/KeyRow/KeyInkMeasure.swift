@@ -26,7 +26,7 @@ public struct KeyInkMeasure: Equatable, Sendable {
   ///   - text: The word or glyph.
   ///   - size: Its size, in points.
   /// - Returns: Where its ink stands.
-  public func callAsFunction(_ text: String, _ size: CGFloat) -> KeyInk {
+  func callAsFunction(_ text: String, _ size: CGFloat) -> KeyInk {
     measure(text, size)
   }
 
