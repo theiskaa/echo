@@ -22,6 +22,8 @@
     private let stage: Stage?
     // Receives the picture's room as the window measures it, for a live stage.
     private let room: (PictureRoom) -> Void
+    // Asks the live stage for Fit or 100%, as the bar's menu does.
+    private let ask: (ViewerScale) -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -63,6 +65,7 @@
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
     ///   - stage: A live stage to stand over the stand-in; nil for none.
     ///   - scale: The live stage's scale.
+    ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
       name: String,
@@ -74,12 +77,14 @@
       typing: Bool = false,
       stage: Stage?,
       scale: ViewerScale = .fit,
+      ask: @escaping (ViewerScale) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
       self.device = device
       self.stage = stage
       self.scale = scale
+      self.ask = ask
       self.room = room
       self.width = width
       self.compact = compact
@@ -193,6 +198,8 @@
         switchMode { PreviewStates.mobileWatching }
       case .pictureRoom(let measured):
         room(measured)
+      case .main(.viewer(.scale(let scale))):
+        ask(scale)
       case .closeGestures:
         state?.gestures = nil
       case .trackpadTipDone:

@@ -26,7 +26,8 @@
         shape: sample.shape,
         typing: sample.keyboard == "YES",
         stage: stage,
-        scale: pane?.scale ?? .fit
+        scale: pane?.scale ?? .fit,
+        ask: { pane?.ask($0) }
       ) { room in
         pane?.room(room)
       }
