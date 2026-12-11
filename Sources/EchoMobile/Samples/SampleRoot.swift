@@ -22,6 +22,7 @@
         compact: sample.compact,
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
         shape: sample.shape,
+        typing: sample.keyboard == "YES",
         stage: stage
       ) { room in
         pane?.room(room)

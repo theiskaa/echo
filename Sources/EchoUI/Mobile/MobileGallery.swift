@@ -54,6 +54,8 @@
     ///   - compact: Whether to draw it one column wide.
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
+    ///   - typing: Whether Echo's keyboard is up over it, with no hardware keyboard, so the keys row ends in the
+    ///     Keyboard key.
     ///   - stage: A live stage to stand over the stand-in; nil for none.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -63,6 +65,7 @@
       compact: Bool = false,
       screen: Color? = nil,
       shape: CGSize? = nil,
+      typing: Bool = false,
       stage: Stage?,
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
@@ -86,6 +89,9 @@
       var sample = made.sample
       if let shape, sample?.picture?.shape != nil {
         sample?.picture?.shape = shape
+      }
+      if typing, let row = sample?.keys {
+        sample?.keys = PreviewStates.keyRowTyping(row)
       }
       _state = State(initialValue: sample)
       settings = made.settings

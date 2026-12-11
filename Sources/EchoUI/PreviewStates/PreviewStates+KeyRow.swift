@@ -34,6 +34,14 @@
       return row
     }
 
+    /// The row with Echo's keyboard up and no hardware keyboard: the Keyboard key at the right card's end puts it away.
+    static func keyRowTyping(_ row: KeyRowState) -> KeyRowState {
+      var row = row
+      row.caps.append(KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.hideKeyboard), name: "Hide Keyboard"))
+      row.right.append(.keyboard)
+      return row
+    }
+
     /// The tip over the row the first time its Paste is used.
     static var keyRowPasteTip: KeyRowState {
       var row = keyRow
