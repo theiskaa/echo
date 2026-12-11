@@ -122,18 +122,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
               .id(pageWidth)
           }
           // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A
-          // window one column wide has no room for them beside the Mac's name, so they fold into one menu there.
+          // window one column wide has no room for them beside the Mac's name, so they fold into one menu there, which
+          // the window's own items close.
           if let controls = bar.controls, oneColumn {
             ToolbarItem(placement: .primaryAction) {
               HeaderControls(state: controls, pulse: bar.pulse, folded: true) {
                 send(.main($0))
               } more: {
-                // The keys row's Show Keys, as the menu bar has it, for a phone, which has no menu bar.
-                if let keysItem = state.keysItem {
-                  Button(keysItem, systemImage: KeyRowSymbols.keyboard) { send(.toggleKeys) }
-                }
-                if let customizeItem = state.customizeItem {
-                  Button(customizeItem, systemImage: KeyRowSymbols.customize) { send(.customizeKeys) }
+                if let items = state.windowItems {
+                  ViewMenuItems(state: items, send: send)
                 }
               }
             }
@@ -144,6 +141,12 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .sharedBackgroundVisibility(.hidden)
+            // With no menu bar to hold the window's items, they stand in a View menu of their own after the controls.
+            if let items = state.windowItems, items.ownMenu {
+              ToolbarItem(placement: .primaryAction) {
+                ViewMenu(title: controls.controlsMenu, items: items, send: send)
+              }
+            }
           }
           if let leave = bar.leave {
             ToolbarItem(placement: .primaryAction) {

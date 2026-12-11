@@ -3,12 +3,13 @@ import EchoUI
 import SwiftUI
 
 /// Echo's items in the menu bar on iOS, with the Mac's keys: Settings in the app's menu; Take Control, Show Keys or
-/// Hide Keys, the stats, Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a
-/// visit is open, a menu named for the Mac with its displays, Switch Apps, Spotlight and Quit App there, and the way
-/// out. What Echo has no use for, new items, saving, importing, printing, Find and the text styles, is taken away, so
-/// none of their keys is the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items
-/// drop their keys, so those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help
-/// has Gestures, the gestures on the Mac's picture, which has no key. Each item applies only while the window in front
+/// Hide Keys, Customize Keys, Show Keyboard or Hide Keyboard while nothing on the stage brings the keyboard, the stats,
+/// Fit and Actual Size in View, beside the system's sidebar and full-screen items; and, while a visit is open, a menu
+/// named for the Mac with its displays, Switch Apps, Spotlight and Quit App there, and the way out. What Echo has no
+/// use for, new items, saving, importing, printing, Find and the text styles, is taken away, so none of their keys is
+/// the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items drop their keys, so
+/// those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help has Gestures, the
+/// gestures on the Mac's picture, which has no key. Each item applies only while the window in front
 /// says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
@@ -43,6 +44,11 @@ struct MobileCommands: Commands {
         menu?.send(.customizeKeys)
       }
       .disabled(menu?.state.settingsOn != true)
+      if let keyboard = menu?.state.keyboardTitle {
+        Button(keyboard) {
+          menu?.send(.toggleKeyboard)
+        }
+      }
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))

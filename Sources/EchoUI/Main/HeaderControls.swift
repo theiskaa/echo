@@ -110,7 +110,7 @@ struct HeaderControls<More: View>: View {
       }
       more
     } label: {
-      Label(state.controlsMenu, systemImage: "ellipsis")
+      Label(state.controlsMenu, systemImage: ViewMenu.symbol)
     }
     .accessibilityLabel(state.controlsMenu)
   }

@@ -6,7 +6,8 @@ import Foundation
 /// the form for a shortcut of the person's own while one is open; Show Keys, Always, Automatically or Never, and the
 /// switch for the keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row
 /// and on a keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab
-/// and ⌥Space and ⌘. as Esc. Its words name the device's own system.
+/// and ⌥Space and ⌘. as Esc. Its words name the device's own system. With Never, where the device has no menu bar,
+/// it says where the keyboard comes from, as the keys row's Keyboard key no longer shows.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -14,12 +15,14 @@ extension MobileSettingsPresenter {
   ///   - keys: The person's choices, and whether the device plays haptics.
   ///   - shortcut: The control shortcut's card.
   ///   - here: The device, whose system the footnotes name.
+  ///   - menuBar: Whether the device has a menu bar.
   ///   - locale: The region whose numbers the steppers' values are written in.
   /// - Returns: What it draws.
   static func keyboard(
     _ keys: MobileKeysChoice,
     shortcut: ShortcutCardState,
     here: Here,
+    menuBar: Bool,
     locale: Locale
   ) -> MobileKeyboardSettingsState {
     let delay = KeyRepeatPace.step(of: keys.keyboard.pace.delay, in: KeyRepeatPace.delays)
@@ -39,7 +42,7 @@ extension MobileSettingsPresenter {
         chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
-      keysFootnote: MobileSettingsWords.keysFootnote,
+      keysFootnote: MobileSettingsWords.keysFootnote(keyboardFromView: keys.showKeys == .never && !menuBar),
       keyRepeat: MobileSettingsWords.keyRepeat,
       repeatDelay: StepperRowState(
         title: MobileSettingsWords.repeatDelay,

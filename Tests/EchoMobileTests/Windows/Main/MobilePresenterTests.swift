@@ -50,7 +50,7 @@ struct MobilePresenterTests {
     columns: MobileColumnsChoice = MobileColumnsChoice(),
     lines: StageLines = StageLines(),
     keys: KeyRowState? = nil,
-    keysItem: String? = nil,
+    windowItems: WindowItemsState = WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
     lift: CGFloat = 0,
     last: LastInput? = nil,
     savingOpen: Bool = false,
@@ -78,7 +78,7 @@ struct MobilePresenterTests {
       lines: lines,
       keys: keys,
       strip: nil,
-      keysItem: keysItem,
+      windowItems: windowItems,
       lift: lift,
       footCover: 0,
       last: last,
@@ -468,11 +468,11 @@ struct MobilePresenterTests {
     #expect(connecting.keys == nil)
   }
 
-  @Test("Show Keys stands in the bar's folded menu only while there is a visit")
-  func keysItem() {
-    let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)), keysItem: "Show Keys")
-    #expect(visiting.keysItem == "Show Keys")
-    #expect(state([studio], chosen: chosen, keysItem: "Show Keys").keysItem == nil)
+  @Test("the window's items stand in the bar's View menu only while there is a visit")
+  func windowItems() {
+    let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)))
+    #expect(visiting.windowItems?.keys == "Show Keys")
+    #expect(state([studio], chosen: chosen).windowItems == nil)
   }
 
   @Test("at 100% the picture has its whole room, and scrolls in it")

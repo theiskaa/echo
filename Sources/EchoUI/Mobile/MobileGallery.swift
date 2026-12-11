@@ -162,7 +162,7 @@
         state?.keys?.tip = nil
       case .toggleKeys:
         state?.keys = state?.keys == nil ? keys : nil
-        state?.keysItem = state?.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+        state?.windowItems?.keys = state?.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
       case .pictureRoom(let measured):
         room(measured)
       case .closeGestures:

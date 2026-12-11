@@ -225,6 +225,18 @@ struct MobileSettingsPresenterTests {
     #expect(MobileSettingsPresenter.showKeys(2) == .never)
   }
 
+  @Test("with Never on a device with no menu bar, the keys' footnote says the keyboard comes from View in the bar")
+  func keyboardFromView() {
+    let view = "Bring the keyboard up or put it away from View in the bar."
+    let never = MobileKeysChoice(showKeys: .never)
+    let phone = settings(never, menuBar: false).keyboard
+    let iPad = settings(never, menuBar: true).keyboard
+    let always = settings(MobileKeysChoice(showKeys: .always), menuBar: false).keyboard
+    #expect(phone.keysFootnote.hasSuffix(view))
+    #expect(!iPad.keysFootnote.contains(view))
+    #expect(!always.keysFootnote.contains(view))
+  }
+
   @Test("on an iPhone, Settings name this iPhone and iOS")
   func iPhone() throws {
     let state = settings(paired: [studio], here: .iPhone)
@@ -327,6 +339,7 @@ struct MobileSettingsPresenterTests {
     picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
     here: Here = .iPad,
+    menuBar: Bool = true,
     locale: Locale = Locale(identifier: "en_US")
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
@@ -344,6 +357,7 @@ struct MobileSettingsPresenterTests {
       path: path,
       version: ("1.0", "7"),
       here: here,
+      menuBar: menuBar,
       locale: locale
     )
   }

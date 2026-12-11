@@ -57,13 +57,29 @@ enum MobileSettingsWords {
     comment: "Settings › Keyboard: under the switch for the keys row's haptics"
   )
 
-  static let keysFootnote = String(
-    localized: """
-      Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \
-      when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
-      """,
-    comment: "Settings › Keyboard: under the keys row's choices"
-  )
+  /// Under Show Keys' choices: what Automatically shows, and how a modifier is held; and, where Never leaves no key
+  /// that brings the keyboard up, as on a device with no menu bar, where it comes from instead.
+  static func keysFootnote(keyboardFromView: Bool) -> String {
+    if keyboardFromView {
+      String(
+        localized: """
+          Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
+          them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it. Bring the \
+          keyboard up or put it away from View in the bar.
+          """,
+        comment: "Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar"
+      )
+    } else {
+      String(
+        localized: """
+          Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
+          them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
+          """,
+        comment: "Settings › Keyboard: under the keys row's choices"
+      )
+    }
+  }
+
   static let keyRepeat = String(
     localized: "Key Repeat",
     comment: "Settings › Keyboard: the group over how held keys repeat"

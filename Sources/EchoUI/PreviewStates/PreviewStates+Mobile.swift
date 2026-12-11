@@ -405,7 +405,36 @@
         pulse: 0
       )
       state.picture = picture
+      state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       return choosing("studio", saying: "Open here", dot: .open, in: state)
+    }
+
+    /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
+    /// items, and, with no menu bar, the keyboard's and Studio's own, in a View menu of their own two columns wide.
+    static func windowItems(
+      keys: String,
+      keyboard: String? = nil,
+      keyboardUp: Bool = false,
+      sends: Bool
+    ) -> WindowItemsState {
+      guard !SampleDevice.current.menuBar else {
+        return WindowItemsState(keys: keys, customize: customizeKeys)
+      }
+      let studio = MacItemsState(
+        name: "Studio",
+        switchApps: "Switch Apps on Studio",
+        spotlight: "Spotlight on Studio",
+        quitApp: "Quit App on Studio",
+        sends: sends
+      )
+      return WindowItemsState(
+        keys: keys,
+        customize: customizeKeys,
+        keyboard: keyboard,
+        keyboardUp: keyboardUp,
+        mac: studio,
+        ownMenu: true
+      )
     }
 
     static var mobileWatching: MobileMainState {
@@ -433,13 +462,30 @@
       chrome.status = "Controlling"
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
       state.keys = row
-      state.keysItem = hideKeys
+      state.windowItems?.keys = hideKeys
       return state
     }
 
-    /// The bar's menu item that brings the keys row back, and the one that hides it.
+    /// The bar's menu item that brings the keys row back, the one that hides it, and the one that opens Customize Keys.
     static let showKeys = "Show Keys"
     static let hideKeys = "Hide Keys"
+    static let customizeKeys = "Customize Keys…"
+
+    /// Studio's picture while controlling with Show Keys at Never and no hardware keyboard: no keys row, so the View
+    /// menu brings Echo's keyboard up and puts it away, here with the keyboard up.
+    static var mobileNeverKeyboard: MobileMainState {
+      var state = mobileControlling
+      state.windowItems = windowItems(keys: showKeys, keyboard: "Hide Keyboard", keyboardUp: true, sends: true)
+      return state
+    }
+
+    /// Studio's picture while controlling with the keys row hidden: the View menu holds Show Keyboard, and, with no
+    /// menu bar, Studio's own items.
+    static var mobileViewMenu: MobileMainState {
+      var state = mobileControlling
+      state.windowItems = windowItems(keys: showKeys, keyboard: "Show Keyboard", sends: true)
+      return state
+    }
 
     /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
     static var mobileKeysPaused: MobileMainState {
@@ -590,6 +636,7 @@
         PreviewSample(name: "watching", state: mobileWatching),
         PreviewSample(name: "controlling", state: mobileControlling),
         PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
+        PreviewSample(name: "controlling-view-menu", state: mobileViewMenu),
         PreviewSample(name: "keys", state: mobileKeys(keyRow)),
         PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
         PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
@@ -603,6 +650,7 @@
         PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
         PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
         PreviewSample(name: "keys-trackpad", state: mobileKeys(keyRowTrackpad)),
+        PreviewSample(name: "keys-never-keyboard", state: mobileNeverKeyboard),
         PreviewSample(name: "touch-hint", state: mobileTouchHint),
         PreviewSample(name: "touch-note", state: mobileTouchNote),
         PreviewSample(name: "gesture-tip", state: mobileGestureTip),

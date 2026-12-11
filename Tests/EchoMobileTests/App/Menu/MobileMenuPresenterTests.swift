@@ -140,6 +140,20 @@ struct MobileMenuPresenterTests {
     #expect(!watched.sends)
   }
 
+  @Test("View gains Show Keyboard as it is given while a visit is under way, and not once it ended")
+  func keyboardItem() {
+    var watching = Watching(name: "Studio")
+    watching.pictureShown = true
+    let shown = visit(.connected(watching))
+    #expect(
+      MobileMenuPresenter.state(viewer: viewer, visit: shown, keyboard: "Show Keyboard").keyboardTitle
+        == "Show Keyboard"
+    )
+    #expect(MobileMenuPresenter.state(viewer: viewer, visit: shown).keyboardTitle == nil)
+    let ended = visit(.ended(.stopped), ended: true)
+    #expect(MobileMenuPresenter.state(viewer: viewer, visit: ended, keyboard: "Show Keyboard").keyboardTitle == nil)
+  }
+
   @Test("no Mac's menu shows while no visit is open, or once it ended")
   func noMacMenuOtherwise() {
     #expect(MobileMenuPresenter.state(viewer: viewer, visit: nil).mac == nil)

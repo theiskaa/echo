@@ -43,11 +43,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var keys: KeyRowState?
   /// The strip of typed text over the keys row, while this device holds text and the row would show with Always.
   public var strip: TypingStripState?
-  /// "Show Keys" or "Hide Keys", in the menu the bar folds the Mac's controls into, as the menu bar has it; nil with no
-  /// visit.
-  public var keysItem: String?
-  /// "Customize Keys…", after Show Keys in the bar's folded menu, while there is a visit.
-  public var customizeItem: String?
+  /// What the window adds after the visit's controls in the bar's View menu; nil with no visit.
+  public var windowItems: WindowItemsState?
   /// Help › Gestures, while open.
   public var gestures: GestureListState?
   /// The card the bar's saving mark opens, while open.
@@ -73,8 +70,7 @@ public struct MobileMainState: Equatable, Sendable {
     settings: MobileSettingsState?,
     keys: KeyRowState? = nil,
     strip: TypingStripState? = nil,
-    keysItem: String? = nil,
-    customizeItem: String? = nil,
+    windowItems: WindowItemsState? = nil,
     gestures: GestureListState? = nil,
     savingCard: SavingCardState? = nil
   ) {
@@ -96,8 +92,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.settings = settings
     self.keys = keys
     self.strip = strip
-    self.keysItem = keysItem
-    self.customizeItem = customizeItem
+    self.windowItems = windowItems
     self.gestures = gestures
     self.savingCard = savingCard
   }

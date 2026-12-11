@@ -202,12 +202,13 @@ final class MobileController {
           sleepsSooner: kind.sleepsSoonerInLowPowerMode,
           path: settings.path,
           version: version,
-          here: kind.here
+          here: kind.here,
+          menuBar: kind.menuBar
         ) : nil,
       lines: stage?.pane.lines ?? StageLines(),
       keys: keyRow,
       strip: strip,
-      keysItem: MobileMenuPresenter.keysTitle(keysChoice),
+      windowItems: windowItems,
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
@@ -224,7 +225,7 @@ final class MobileController {
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
   var menu: MobileMenuState {
-    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown, keys: keysChoice)
+    MobileMenuPresenter.state(viewer: visit?.menu, visit: visit?.shown, keys: keysChoice, keyboard: keyboardItem)
   }
 
   /// The scene's phase changed: the stage's visit stops drawing, leaves or comes back; a look under way stops as the
@@ -327,6 +328,8 @@ final class MobileController {
       stage?.quitApp()
     case .toggleKeys:
       preferences.showKeys = preferences.showKeys.toggled(helping: rowHelps)
+    case .toggleKeyboard:
+      stage?.pane.input.toggleKeyboard()
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -647,6 +650,31 @@ final class MobileController {
       keys: keys,
       helps: rowHelps,
       sending: input.controlling
+    )
+  }
+
+  // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none.
+  private var windowItems: WindowItemsState {
+    let menu = menu
+    return WindowItems.state(
+      keys: menu.keysTitle,
+      keyboard: keyboardItem,
+      keyboardUp: stage?.pane.input.typing == true,
+      mac: menu.mac,
+      menuBar: kind.menuBar
+    )
+  }
+
+  // Show Keyboard or Hide Keyboard, while nothing on the stage brings Echo's keyboard up or puts it away.
+  private var keyboardItem: String? {
+    guard let input = stage?.pane.input else {
+      return nil
+    }
+    return WindowItems.keyboard(
+      controls: visit?.shown?.chrome.chosen == .controlling,
+      rowShows: preferences.showKeys.shows(helping: rowHelps),
+      hardwareKeyboard: input.hardwareKeyboard,
+      up: input.typing
     )
   }
 

@@ -48,7 +48,7 @@ enum MobilePresenter {
   ///   - lines: What the stage says over the visit's picture beyond what the visit draws.
   ///   - keys: The keys row, while it shows.
   ///   - strip: The strip of typed text over the row, while this device holds text.
-  ///   - keysItem: Show Keys or Hide Keys, for the bar's folded menu, while there is a visit.
+  ///   - windowItems: What the bar's View menu holds after the controls, while there is a visit.
   ///   - lift: How far the picture's card rises at Fit, clear of a keyboard.
   ///   - footCover: How much of the picture's foot the keys row or a keyboard covers, which the notes stand above.
   ///   - last: What the person last used on the picture, which the note and the hint talk to.
@@ -77,7 +77,7 @@ enum MobilePresenter {
     lines: StageLines,
     keys: KeyRowState?,
     strip: TypingStripState?,
-    keysItem: String?,
+    windowItems: WindowItemsState,
     lift: CGFloat,
     footCover: CGFloat,
     last: LastInput?,
@@ -179,8 +179,7 @@ enum MobilePresenter {
       settings: settings,
       keys: stage == .picture ? keys : nil,
       strip: stage == .picture ? strip : nil,
-      keysItem: visit == nil ? nil : keysItem,
-      customizeItem: visit == nil ? nil : KeyRowEditorWords.menuItem,
+      windowItems: visit == nil ? nil : windowItems,
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     )
