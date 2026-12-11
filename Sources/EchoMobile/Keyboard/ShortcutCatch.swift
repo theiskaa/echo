@@ -17,9 +17,6 @@ nonisolated struct ShortcutCatch: Equatable {
     case other
   }
 
-  // The modifiers a shortcut's chord is told by, without Fn, which no modifier key's own press shows.
-  private static let chordModifiers: Modifiers = [.command, .control, .option, .shift]
-
   // The shortcut's key, from its press caught here to its up.
   private var held: UInt16?
   // The keys whose press was seen here and not caught, which come up as they went down.
@@ -73,7 +70,7 @@ nonisolated struct ShortcutCatch: Equatable {
   ///   - shortcut: The control shortcut.
   /// - Returns: Whether it toggles.
   mutating func menu(held: Modifiers, shortcut: ControlShortcut) -> Bool {
-    let chord = shortcut.modifiers.intersection(Self.chordModifiers)
+    let chord = shortcut.modifiers.intersection(.chord)
     guard !chord.isEmpty, held.isSuperset(of: chord) else {
       return true
     }

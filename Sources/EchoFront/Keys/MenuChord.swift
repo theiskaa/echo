@@ -14,7 +14,7 @@ package struct MenuChord: Hashable, Sendable {
   ///   - modifiers: The modifiers held, ⌘ alone unless said.
   package init(_ key: Character, _ modifiers: Modifiers = .command) {
     self.key = key.lowercased().first ?? key
-    self.modifiers = modifiers.intersection([.control, .option, .shift, .command])
+    self.modifiers = modifiers.intersection(.chord)
   }
 
   /// The key as a menu item's key equivalent takes it.

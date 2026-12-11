@@ -4,9 +4,6 @@ import EchoWire
 /// modifier: the layout in use first; then, with ⌘ or ⌃ held, the ASCII-capable layout's ⌘ keys, as macOS itself reads
 /// shortcuts on a layout with no Latin letters.
 struct LayoutTable: Equatable, Sendable {
-  // The modifiers that turn a typed character into a key.
-  private static let shortcut: Modifiers = [.command, .control, .option, .shift]
-
   /// The layout in use.
   let layout: LayoutMaps
   /// The ASCII-capable layout macOS uses beside it.
@@ -29,7 +26,7 @@ struct LayoutTable: Equatable, Sendable {
   ///   - held: The modifiers the viewer holds.
   /// - Returns: The key's code and the modifiers it goes with; nil when no ⌘, ⌃, ⌥ or ⇧ is held, or no key types it.
   func key(for character: Character, held: Modifiers) -> (code: UInt16, modifiers: Modifiers)? {
-    guard !held.isDisjoint(with: Self.shortcut) else {
+    guard !held.isDisjoint(with: .chord) else {
       return nil
     }
     let command = held.contains(.command)

@@ -83,8 +83,7 @@ nonisolated enum KeyRowPresenter {
   ///   - mac: The Mac's name.
   /// - Returns: The tip.
   static func cutOffTip(_ cut: RowShortcutRules.CutOff, modifiers: Modifiers, mac: String) -> KeyRowTip {
-    let keys = KeyCharacters.symbolList(modifiers.intersection([.control, .option, .shift, .command]))
-      .joined()
+    let keys = KeyCharacters.symbols(modifiers.intersection(.chord))
     return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
   }
 

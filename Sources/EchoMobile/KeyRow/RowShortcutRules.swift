@@ -59,9 +59,8 @@ nonisolated enum RowShortcutRules {
     case _ where !character.isASCII: chords = [held, held.union(.shift)]
     default: return nil
     }
-    let shortcut: Modifiers = [.control, .option, .shift, .command]
     return chords.lazy
-      .compactMap { chord in cutOffs.first { $0.modifiers == chord.intersection(shortcut) }?.cut }
+      .compactMap { chord in cutOffs.first { $0.modifiers == chord.intersection(.chord) }?.cut }
       .first
   }
 
