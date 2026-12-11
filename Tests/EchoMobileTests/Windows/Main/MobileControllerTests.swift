@@ -895,7 +895,6 @@ struct MobileControllerTests {
     return (controller, close)
   }
 
-  // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   // The editor on the page shown beside the Macs, if any.
   private func pageEditor(_ controller: MobileController) -> MacEditorState? {
     guard case .mac(let page, _, _) = controller.state.stage else {
@@ -904,6 +903,7 @@ struct MobileControllerTests {
     return page.editor
   }
 
+  // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
   private func twoPaired(
     choice: MobileChoice? = nil,
     defaults: UserDefaults? = nil,
