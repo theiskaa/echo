@@ -312,13 +312,14 @@ final class StageInput {
     case goes
     /// It only picked the app under the pointer in the Mac's switcher.
     case picksApp
-    /// It went nowhere, as the person only watches: Control bounced.
+    /// It went nowhere: the person only watches and Control bounced, or the list of Macs covered the picture and went.
     case watching
   }
 
-  /// A click begins, which closes More's tray over the picture. While watching, Control bounces instead. While Switch
-  /// Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes up,
-  /// and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click
+  /// only asks for it to go, as a click beside a sidebar over a page does. While watching, Control bounces. While
+  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
+  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -327,6 +328,10 @@ final class StageInput {
   /// - Returns: How it begins.
   func clickBegins(at point: CGPoint, in picture: CGSize, by input: LastInput) -> ClickStart {
     note(input)
+    guard !covered else {
+      events.uncover()
+      return .watching
+    }
     guard controlling else {
       events.watchingInput()
       return .watching
@@ -505,8 +510,7 @@ final class StageInput {
 
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
-  /// whose tap of one finger arms a drag for a finger landing soon after. While watching, Control bounces. While the
-  /// list of Macs covers the picture, the tap only asks for it to go, as a tap beside a sidebar over a page does.
+  /// whose tap of one finger arms a drag for a finger landing soon after. While watching or covered, nothing clicks.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -516,11 +520,6 @@ final class StageInput {
   /// - Returns: Where it clicked; nil while watching or covered.
   @discardableResult
   func tap(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
-    guard !covered else {
-      note(.touch)
-      events.uncover()
-      return nil
-    }
     let place = touch.place(point, in: picture)
     switch clickBegins(at: place.point, in: picture, by: .touch) {
     case .watching:
@@ -544,7 +543,7 @@ final class StageInput {
   ///   - point: Where the finger is, in the picture's own points.
   ///   - picture: The picture's size.
   ///   - time: When.
-  /// - Returns: Where it went down; nil while watching.
+  /// - Returns: Where it went down; nil while watching or covered.
   @discardableResult
   func holdPressed(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
     let place = touch.place(point, in: picture)
