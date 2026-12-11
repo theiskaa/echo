@@ -41,9 +41,7 @@ struct KeyRowEditorPage: View {
         }
       }
       Section {
-        ForEach(state.right) { row in
-          KeyRowEditorRow(row: row)
-        }
+        KeyRowEditorRow(row: state.more)
         Toggle(state.arrows.title, isOn: Binding(get: { state.arrows.isOn }, set: { send(.arrows($0)) }))
       } header: {
         Text(state.rightTitle)
@@ -63,7 +61,7 @@ struct KeyRowEditorPage: View {
         }
       }
       Section {
-        Button(state.reset.title, role: .destructive) { asksReset = true }
+        Button(state.reset, role: .destructive) { asksReset = true }
       }
     }
     // Always ready to move and remove, in iOS's grouped look on the page's ground, as Settings' pages stand on it.
@@ -74,11 +72,11 @@ struct KeyRowEditorPage: View {
       .environment(\.editMode, .constant(.active))
     #endif
     .sheetPageTitle(state.title)
-    .confirmationDialog(state.reset.question, isPresented: $asksReset, titleVisibility: .visible) {
-      Button(state.reset.confirm, role: .destructive) { send(.reset) }
-      Button(state.reset.cancel, role: .cancel) {}
+    .confirmationDialog(state.resetQuestion.title, isPresented: $asksReset, titleVisibility: .visible) {
+      Button(state.resetQuestion.confirm, role: .destructive) { send(.reset) }
+      Button(state.resetQuestion.cancel, role: .cancel) {}
     } message: {
-      Text(state.reset.message)
+      Text(state.resetQuestion.message)
     }
     .animation(Motion.strong(Motion.crossFade), value: state.parts)
   }
@@ -88,10 +86,7 @@ struct KeyRowEditorPage: View {
   private func placed(_ row: KeyRowEditorState.Row) -> some View {
     KeyRowEditorRow(row: row) {
       Menu {
-        places(row)
-        if let edit = row.edit, case .shortcut(let id) = row.key {
-          Button(edit) { send(.editShortcut(id)) }
-        }
+        menuItems(row)
         if row.removable {
           Button(state.words.remove, role: .destructive) { send(.remove(row.key)) }
         }
@@ -104,9 +99,7 @@ struct KeyRowEditorPage: View {
     .accessibilityAction(named: state.words.moveUp) { send(.step(row.key, -1)) }
     .accessibilityAction(named: state.words.moveDown) { send(.step(row.key, 1)) }
     .accessibilityActions {
-      ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
-        Button(place.title) { send(.place(row.key, place.part)) }
-      }
+      placeActions(row)
       if row.removable {
         Button(state.words.remove) { send(.remove(row.key)) }
       }
@@ -118,10 +111,7 @@ struct KeyRowEditorPage: View {
   private func adding(_ row: KeyRowEditorState.Row) -> some View {
     KeyRowEditorRow(row: row) {
       Menu {
-        places(row)
-        if let edit = row.edit, case .shortcut(let id) = row.key {
-          Button(edit) { send(.editShortcut(id)) }
-        }
+        menuItems(row)
       } label: {
         Label(state.words.add, systemImage: KeyRowSymbols.addMenu)
           .labelStyle(.iconOnly)
@@ -132,16 +122,25 @@ struct KeyRowEditorPage: View {
       .buttonStyle(.borderless)
     }
     .accessibilityActions {
-      ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
-        Button(place.title) { send(.place(row.key, place.part)) }
-      }
+      placeActions(row)
     }
   }
 
-  @ViewBuilder private func places(_ row: KeyRowEditorState.Row) -> some View {
+  // A key's menu: the parts it can go to, those that don't take it now off, and Edit Shortcut… on the person's own.
+  @ViewBuilder private func menuItems(_ row: KeyRowEditorState.Row) -> some View {
     ForEach(row.places, id: \.part) { place in
       Button(place.title) { send(.place(row.key, place.part)) }
         .disabled(!place.isEnabled)
+    }
+    if let edit = row.edit {
+      Button(edit) { send(.editShortcut(row.key)) }
+    }
+  }
+
+  // VoiceOver's actions that move a key to the parts that take it now.
+  private func placeActions(_ row: KeyRowEditorState.Row) -> some View {
+    ForEach(row.places.filter(\.isEnabled), id: \.part) { place in
+      Button(place.title) { send(.place(row.key, place.part)) }
     }
   }
 }

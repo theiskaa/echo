@@ -15,6 +15,7 @@ nonisolated enum KeyRowEditorPresenter {
   /// - Returns: What it draws.
   static func state(_ choice: KeyRowChoice, mode: TouchMode, width: CGFloat?) -> KeyRowEditorState {
     let row = choice.row
+    let more = KeyRowPresenter.cap(.more, shortcuts: [])
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
@@ -31,17 +32,13 @@ nonisolated enum KeyRowEditorPresenter {
         )
       },
       rightTitle: KeyRowEditorWords.right,
-      right: [KeyRowKey.more].map { key in
-        let cap = KeyRowPresenter.cap(key, shortcuts: [])
-        return KeyRowEditorState.Row(
-          key: key,
-          cap: cap,
-          name: cap.name,
-          spoken: KeyRowEditorWords.spoken(cap.name, in: KeyRowEditorWords.right),
-          removable: false,
-          places: []
-        )
-      },
+      more: KeyRowEditorState.Row(
+        key: .more,
+        cap: more,
+        spoken: KeyRowEditorWords.spoken(more.name, in: KeyRowEditorWords.right),
+        removable: false,
+        places: []
+      ),
       arrows: SwitchRowState(title: KeyRowEditorWords.arrows, detail: nil, isOn: row.arrows),
       rightFootnote: KeyRowEditorWords.rightFootnote,
       addTitle: KeyRowEditorWords.addKeys,
@@ -53,9 +50,9 @@ nonisolated enum KeyRowEditorPresenter {
         moveDown: KeyRowEditorWords.moveDown,
         add: KeyRowEditorWords.add
       ),
-      reset: KeyRowEditorState.Reset(
-        title: KeyRowEditorWords.reset,
-        question: KeyRowEditorWords.resetQuestion,
+      reset: KeyRowEditorWords.reset,
+      resetQuestion: QuestionState(
+        title: KeyRowEditorWords.resetQuestion,
         message: KeyRowEditorWords.resetMessage,
         confirm: KeyRowEditorWords.resetConfirm,
         cancel: KeyRowEditorWords.cancel
@@ -73,7 +70,6 @@ nonisolated enum KeyRowEditorPresenter {
     return KeyRowEditorState.Row(
       key: key,
       cap: cap,
-      name: cap.name,
       spoken: part.map { KeyRowEditorWords.spoken(cap.name, in: title($0)) } ?? cap.name,
       removable: part != nil && KeyRowCatalog.isRemovable(key),
       places: KeyRowPart.allCases

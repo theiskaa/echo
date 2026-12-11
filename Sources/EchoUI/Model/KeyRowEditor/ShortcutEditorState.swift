@@ -31,27 +31,7 @@ public struct ShortcutEditorState: Equatable, Sendable {
   /// "Delete Shortcut" while editing one; nil for a new one.
   public var delete: String?
   /// The question Delete asks first while the shortcut stands on the row or in the tray; nil where it doesn't ask.
-  public var deleteQuestion: Question?
-
-  /// A question asked before something is undone.
-  public struct Question: Equatable, Sendable {
-    /// "Delete this shortcut?"
-    public var title: String
-    /// "It also leaves the keys row."
-    public var message: String
-    /// "Delete".
-    public var confirm: String
-    /// "Cancel".
-    public var cancel: String
-
-    /// Creates the question.
-    public init(title: String, message: String, confirm: String, cancel: String) {
-      self.title = title
-      self.message = message
-      self.confirm = confirm
-      self.cancel = cancel
-    }
-  }
+  public var deleteQuestion: QuestionState?
 
   /// Creates the form.
   public init(
@@ -69,7 +49,7 @@ public struct ShortcutEditorState: Equatable, Sendable {
     canSave: Bool,
     cancel: String,
     delete: String?,
-    deleteQuestion: Question?
+    deleteQuestion: QuestionState?
   ) {
     self.title = title
     self.nameTitle = nameTitle

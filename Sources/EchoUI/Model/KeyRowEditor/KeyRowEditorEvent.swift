@@ -16,6 +16,6 @@ public enum KeyRowEditorEvent: Equatable, Sendable {
   case reset
   /// Opens the form for a new shortcut of the person's own.
   case newShortcut
-  /// Opens the form for one of the person's shortcuts, by its id.
-  case editShortcut(String)
+  /// Opens the form for one of the person's shortcuts, by its key.
+  case editShortcut(KeyRowKey)
 }

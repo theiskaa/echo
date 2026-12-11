@@ -333,7 +333,7 @@ final class MobileController {
       openPages(MobileSettingsSession.customizeKeys)
     case .keyEditor(.newShortcut):
       settings.openShortcut(ShortcutDraft(new: UUID().uuidString))
-    case .keyEditor(.editShortcut(let id)):
+    case .keyEditor(.editShortcut(.shortcut(let id))):
       if let shortcut = preferences.keyRow.shortcut(id) {
         settings.openShortcut(ShortcutDraft(editing: shortcut))
       }

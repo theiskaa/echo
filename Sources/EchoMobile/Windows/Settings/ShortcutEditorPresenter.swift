@@ -41,7 +41,7 @@ nonisolated enum ShortcutEditorPresenter {
       delete: draft.isNew ? nil : KeyRowEditorWords.delete,
       deleteQuestion: draft.isNew || !onRow
         ? nil
-        : ShortcutEditorState.Question(
+        : QuestionState(
           title: KeyRowEditorWords.deleteQuestion,
           message: KeyRowEditorWords.deleteMessage,
           confirm: KeyRowEditorWords.deleteConfirm,

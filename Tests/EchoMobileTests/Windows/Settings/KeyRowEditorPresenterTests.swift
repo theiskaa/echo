@@ -53,7 +53,6 @@ struct KeyRowEditorPresenterTests {
     let hidden = KeyRowEditing.apply(.arrows(false), to: KeyRowChoice())
     #expect(!state(hidden).arrows.isOn)
     #expect(state().arrows.isOn)
-    let right = state().right
-    #expect(right.map(\.key) == [.more])
+    #expect(state().more.key == .more)
   }
 }

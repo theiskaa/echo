@@ -9,7 +9,7 @@ struct KeyRowEditorRow<Trailing: View>: View {
   var body: some View {
     HStack(spacing: FormLook.rowGap) {
       KeyRowMark(cap: row.cap)
-      Text(row.name)
+      Text(row.cap.name)
         .font(Typography.body)
         .accessibilityLabel(row.spoken)
       Spacer(minLength: Spacing.s)

@@ -29,17 +29,15 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public struct Row: Equatable, Sendable, Identifiable {
     /// The key.
     public var key: KeyRowKey
-    /// Its face, as on the row.
+    /// Its face and name, as on the row.
     public var cap: KeyRowCap
-    /// Its name, beside its face.
-    public var name: String
     /// What VoiceOver reads: its name and its part, "Shift, Middle".
     public var spoken: String
     /// Whether it can be taken off the row.
     public var removable: Bool
     /// Where it can be moved or added to, each enabled while that part takes it.
     public var places: [Place]
-    /// "Edit Shortcut…" on the person's own shortcuts; nil on other keys.
+    /// "Edit Shortcut…" on the person's own shortcuts, which edits the shortcut of its key; nil on other keys.
     public var edit: String?
 
     /// The row's identity: its key.
@@ -51,7 +49,6 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public init(
       key: KeyRowKey,
       cap: KeyRowCap,
-      name: String,
       spoken: String,
       removable: Bool,
       places: [Place],
@@ -59,7 +56,6 @@ public struct KeyRowEditorState: Equatable, Sendable {
     ) {
       self.key = key
       self.cap = cap
-      self.name = name
       self.spoken = spoken
       self.removable = removable
       self.places = places
@@ -115,8 +111,8 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var parts: [Part]
   /// "Right".
   public var rightTitle: String
-  /// The right card's keys, which stay: their faces and names.
-  public var right: [Row]
+  /// More, which stays in the right card.
+  public var more: Row
   /// The switch that shows or hides the arrows.
   public var arrows: SwitchRowState
   /// "Always in view."
@@ -127,8 +123,10 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var groups: [Group]
   /// The words of the row's menu and VoiceOver's actions: "Move", "Remove", "Move Up", "Move Down", "Add".
   public var words: Words
-  /// "Reset to Default", and its question.
-  public var reset: Reset
+  /// "Reset to Default".
+  public var reset: String
+  /// What Reset to Default asks first.
+  public var resetQuestion: QuestionState
 
   /// The words the rows share.
   public struct Words: Equatable, Sendable {
@@ -153,29 +151,6 @@ public struct KeyRowEditorState: Equatable, Sendable {
     }
   }
 
-  /// Reset to Default and the question it asks first.
-  public struct Reset: Equatable, Sendable {
-    /// "Reset to Default".
-    public var title: String
-    /// "Reset the keys row?"
-    public var question: String
-    /// What it does.
-    public var message: String
-    /// "Reset".
-    public var confirm: String
-    /// "Cancel".
-    public var cancel: String
-
-    /// Creates the words.
-    public init(title: String, question: String, message: String, confirm: String, cancel: String) {
-      self.title = title
-      self.question = question
-      self.message = message
-      self.confirm = confirm
-      self.cancel = cancel
-    }
-  }
-
   /// Creates the page.
   public init(
     title: String,
@@ -185,13 +160,14 @@ public struct KeyRowEditorState: Equatable, Sendable {
     fits: String,
     parts: [Part],
     rightTitle: String,
-    right: [Row],
+    more: Row,
     arrows: SwitchRowState,
     rightFootnote: String,
     addTitle: String,
     groups: [Group],
     words: Words,
-    reset: Reset
+    reset: String,
+    resetQuestion: QuestionState
   ) {
     self.title = title
     self.preview = preview
@@ -200,12 +176,13 @@ public struct KeyRowEditorState: Equatable, Sendable {
     self.fits = fits
     self.parts = parts
     self.rightTitle = rightTitle
-    self.right = right
+    self.more = more
     self.arrows = arrows
     self.rightFootnote = rightFootnote
     self.addTitle = addTitle
     self.groups = groups
     self.words = words
     self.reset = reset
+    self.resetQuestion = resetQuestion
   }
 }

@@ -10,7 +10,6 @@
         KeyRowEditorState.Row(
           key: key,
           cap: cap(key),
-          name: cap(key).name,
           spoken: "\(cap(key).name), \(names[part] ?? "")",
           removable: key != .mode,
           places: [KeyRowPart.left, .middle, .more]
@@ -22,7 +21,6 @@
         KeyRowEditorState.Row(
           key: key,
           cap: KeyRowCap(key: key, face: face, name: name),
-          name: name,
           spoken: name,
           removable: false,
           places: [KeyRowPart.left, .middle, .more]
@@ -57,16 +55,7 @@
           ),
         ],
         rightTitle: "Right",
-        right: [KeyRowKey.more].map { key in
-          KeyRowEditorState.Row(
-            key: key,
-            cap: cap(key),
-            name: cap(key).name,
-            spoken: cap(key).name,
-            removable: false,
-            places: []
-          )
-        },
+        more: KeyRowEditorState.Row(key: .more, cap: cap(.more), spoken: cap(.more).name, removable: false, places: []),
         arrows: SwitchRowState(title: "Arrows", detail: nil, isOn: true),
         rightFootnote: "Always in view.",
         addTitle: "Add Keys",
@@ -96,9 +85,9 @@
           moveDown: "Move Down",
           add: "Add"
         ),
-        reset: KeyRowEditorState.Reset(
-          title: "Reset to Default",
-          question: "Reset the keys row?",
+        reset: "Reset to Default",
+        resetQuestion: QuestionState(
+          title: "Reset the keys row?",
           message: "Your keys and their order go back to the default. Your shortcuts stay under Add Keys.",
           confirm: "Reset",
           cancel: "Cancel"
