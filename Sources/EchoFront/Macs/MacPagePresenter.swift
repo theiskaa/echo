@@ -14,6 +14,7 @@ package enum MacPagePresenter {
   ///   - opening: The address of the Mac being opened, if any.
   ///   - visiting: The address of the Mac open here, if any.
   ///   - edit: What the pencil beside its name says; nil draws no pencil.
+  ///   - editor: The editor, if a Mac is being changed; the page carries it while this Mac is changed from its page.
   /// - Returns: The page.
   package static func page(
     _ mac: ListedMac,
@@ -21,7 +22,8 @@ package enum MacPagePresenter {
     facts: PageFacts,
     opening: String?,
     visiting: String?,
-    edit: String?
+    edit: String?,
+    editor: MacEditorState? = nil
   ) -> MacPageState {
     let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
     let note =
@@ -40,7 +42,8 @@ package enum MacPagePresenter {
       canOpen: row.canOpen,
       isDimmed: row.isDimmed,
       note: note,
-      edit: edit
+      edit: edit,
+      editor: editor?.shows(.mac(mac.id), at: .onPage) == true ? editor : nil
     )
     let ready = ViewerBadge(symbol: ViewerFigure.ready, tone: .ready)
     let away = ViewerBadge(symbol: ViewerFigure.away, tone: .ended)

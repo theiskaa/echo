@@ -52,7 +52,7 @@ enum MainPresenter {
     listed.macs = rows(panel.macs, visiting: visiting, visit: visit)
     // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
     let opening = row(opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
-    let (pageHeader, pageStage) =
+    let (pageHeader, stage) =
       shown
       ?? page(
         selected,
@@ -61,9 +61,9 @@ enum MainPresenter {
         facts: facts,
         canLook: canLook && !looking,
         opening: opening,
-        visiting: visiting
+        visiting: visiting,
+        editor: editor
       )
-    let stage = onPage(editor, pageStage)
     let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: stage)
     let chromeShare = session.fullScreen.chromeShare(window: session.size)
     var header = pageHeader
@@ -135,15 +135,6 @@ enum MainPresenter {
       stay: MainWords.stay,
       confirm: MainWords.switchMacs
     )
-  }
-
-  // A Mac's page carries the editor while it is changed from there.
-  private static func onPage(_ editor: MacEditorState?, _ stage: StageState) -> StageState {
-    guard case .mac(var page) = stage, let editor, editor.shows(.mac(page.id), at: .onPage) else {
-      return stage
-    }
-    page.editor = editor
-    return .mac(page)
   }
 
   // The Mac open here says in its row what the header says of it, with the blue dot, or the orange one while it waits.

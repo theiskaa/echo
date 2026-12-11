@@ -14,6 +14,7 @@ extension MainPresenter {
   ///   - canLook: Whether a look for the other Macs can help now: not without this Mac's key, nor while one runs.
   ///   - opening: The address of the Mac being opened, if any.
   ///   - visiting: The address of the Mac open here, if any.
+  ///   - editor: The editor, if a Mac is being changed, which the Mac's page carries while it is changed from there.
   /// - Returns: The header and the stage.
   static func page(
     _ selected: SidebarItem?,
@@ -22,7 +23,8 @@ extension MainPresenter {
     facts: PageFacts,
     canLook: Bool,
     opening: String?,
-    visiting: String?
+    visiting: String?,
+    editor: MacEditorState?
   ) -> (HeaderState, StageState) {
     guard case .mac(let id) = selected,
       let mac = macs.first(where: { $0.id == id }),
@@ -51,7 +53,8 @@ extension MainPresenter {
       facts: facts,
       opening: opening,
       visiting: visiting,
-      edit: MacEditorWords.editLook
+      edit: MacEditorWords.editLook,
+      editor: editor
     )
     return (header, .mac(page))
   }

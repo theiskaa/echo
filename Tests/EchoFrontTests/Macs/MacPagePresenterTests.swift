@@ -21,6 +21,32 @@ struct MacPagePresenterTests {
     return MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, visiting: nil, edit: nil)
   }
 
+  @Test("a Mac's page carries the editor only while that Mac is changed from its page")
+  func editorOnPage() {
+    let mac = listed("work")
+    let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
+    let edit = MacEdit(.other(id: mac.choiceID), place: .onPage, own: "work", look: MacLook())
+    let onPage = MacEditorPresenter.state(edit, target: .mac(mac.id), here: .mac)
+    let onRow = MacEditorPresenter.state(
+      MacEdit(.other(id: mac.choiceID), place: .onRow, own: "work", look: MacLook()),
+      target: .mac(mac.id),
+      here: .mac
+    )
+    let another = MacEditorPresenter.state(edit, target: .mac("studio"), here: .mac)
+    let pages = [onPage, onRow, another].map { editor in
+      MacPagePresenter.page(
+        mac,
+        row: row,
+        facts: PageFacts(here: .mac),
+        opening: nil,
+        visiting: nil,
+        edit: nil,
+        editor: editor
+      )
+    }
+    #expect(pages.map(\.editor) == [onPage, nil, nil])
+  }
+
   @Test("a Mac not sharing can't be opened and says how to open it")
   func notSharing() {
     let shown = page(listed("work", sharing: false))

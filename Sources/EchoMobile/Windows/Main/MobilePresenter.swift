@@ -120,9 +120,16 @@ enum MobilePresenter {
       let row = rows.first(where: { $0.id == id })
     {
       let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0, placeholder: ownName) }
-      let edit = mac.pairedKey == nil ? nil : MacEditorWords.editLook
-      var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: edit)
-      shown.editor = onPage(editor, id: mac.id, settings: settings)
+      // Settings over the page shows its own editor on the Mac's page there.
+      var shown = MacPagePresenter.page(
+        mac,
+        row: row,
+        facts: facts,
+        opening: opening,
+        visiting: visiting,
+        edit: mac.pairedKey == nil ? nil : MacEditorWords.editLook,
+        editor: settings == nil ? editor : nil
+      )
       var away: AwayNoteState?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
         shown.note = nil
@@ -175,18 +182,6 @@ enum MobilePresenter {
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     )
-  }
-
-  // The editor on a Mac's page while the Mac is changed from there, and not from its page in Settings over it.
-  private static func onPage(
-    _ editor: MacEditorState?,
-    id: String,
-    settings: MobileSettingsState?
-  ) -> MacEditorState? {
-    guard settings == nil, let editor, editor.shows(.mac(id), at: .onPage) else {
-      return nil
-    }
-    return editor
   }
 
   // The paired Macs listed, as Forget asks about them, by their rows' ids.
