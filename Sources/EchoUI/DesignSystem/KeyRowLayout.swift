@@ -79,4 +79,6 @@ public enum KeyRowLayout {
   static let tipCorner: CGFloat = 16
   /// Above and below the paste tip's words.
   static let tipPadding: CGFloat = 8
+  /// Inside the strip of typed text, round its words and buttons.
+  static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)
 }

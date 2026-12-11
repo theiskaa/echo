@@ -24,6 +24,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   @State private var wholeRoom = CGSize.zero
   // The keys row's height, as it last laid out.
   @State private var rowHeight: CGFloat?
+  // The strip of typed text's height, as it last laid out.
+  @State private var stripHeight: CGFloat = 0
 
   /// Creates the window's content.
   ///
@@ -242,11 +244,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       }
   }
 
-  // The keys row, as wide as the picture's room, whose layout stands it across the room's foot. Its height is its own,
-  // measured as it lays out.
+  // The keys row, as wide as the picture's room, whose layout stands it across the room's foot, with the strip of typed
+  // text above it, under the row's tip and More's tray. Its height is its own, measured as it lays out.
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
       KeyRow(state: keys) { send(.keys($0)) }
+        .environment(\.keyRowRaise, stripRoom)
+        .overlay(alignment: .top) {
+          strip
+        }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
@@ -254,6 +260,37 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         }
         .transition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
     }
+  }
+
+  // The strip, on nothing as tall, so it stands above the row whatever its own height and adds none to the row's. It
+  // fades in and out, and with motion it grows from the row as More's tray does.
+  private var strip: some View {
+    Color.clear
+      .frame(height: .zero)
+      .overlay(alignment: .bottom) {
+        if let strip = state.strip {
+          TypingStrip(state: strip) { send(.strip($0)) }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+              proxy.size.height
+            } action: { height in
+              stripHeight = height
+            }
+            .padding(.bottom, KeyRowLayout.lift)
+            .transition(stripMotion)
+        }
+      }
+      .animation(Motion.strong(Motion.crossFade), value: state.strip == nil)
+  }
+
+  private var stripMotion: AnyTransition {
+    let fade = AnyTransition(OpacityTransition())
+    return reduceMotion
+      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.trayScale, anchor: .bottom)))
+  }
+
+  // How much of the room over the row the strip takes while it shows, with the lift under it.
+  private var stripRoom: CGFloat {
+    state.strip == nil ? .zero : stripHeight + KeyRowLayout.lift
   }
 
   // A Mac's page with what iOS adds in its two slots. The name's field is as wide as the page once text is at an
@@ -296,7 +333,12 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
 
   // The picture's room and what stands at its foot, as they lay out: what the window tells of them.
   private var room: PictureRoom {
-    PictureRoom(whole: wholeRoom, row: showsRow ? rowHeight : nil, keyboard: keyboardReach)
+    PictureRoom(
+      whole: wholeRoom,
+      row: showsRow ? rowHeight : nil,
+      keyboard: keyboardReach,
+      strip: showsRow ? stripRoom : .zero
+    )
   }
 
   // Whether the picture fits its room, which then ends above the keys row; at 100% it scrolls in the whole room.

@@ -243,6 +243,20 @@ final class StageController {
     }
   }
 
+  /// What the person does on the strip of typed text: Send, Send and Return, or Clear.
+  ///
+  /// - Parameter event: What they did.
+  func strip(_ event: TypingStripEvent) {
+    switch event {
+    case .send:
+      pane.input.sendTyped(returning: false)
+    case .sendAndReturn:
+      pane.input.sendTyped(returning: true)
+    case .clear:
+      pane.input.clearTyped()
+    }
+  }
+
   // Touch, or Trackpad, the other of the two from now: kept for the visit's Mac.
   private func switchPointing() {
     let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch

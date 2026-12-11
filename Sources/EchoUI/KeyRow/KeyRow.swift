@@ -13,6 +13,7 @@ struct KeyRow: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
+  @Environment(\.keyRowRaise) private var raise
 
   var body: some View {
     GeometryReader { room in
@@ -64,7 +65,7 @@ struct KeyRow: View {
                 .transition(trayMotion)
               }
             }
-            .padding(.bottom, KeyRowLayout.lift)
+            .padding(.bottom, KeyRowLayout.lift + raise)
             .frame(maxWidth: .infinity, alignment: .trailing)
           }
       }

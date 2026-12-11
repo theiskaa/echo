@@ -200,6 +200,7 @@ final class MobileController {
         ) : nil,
       lines: stage?.pane.lines ?? StageLines(),
       keys: keyRow,
+      strip: strip,
       keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
@@ -347,6 +348,8 @@ final class MobileController {
         openSettings()
       }
       stage?.keys(event)
+    case .strip(let event):
+      stage?.strip(event)
     case .pictureRoom(let room):
       stage?.pane.room(room)
     case .openSystemSettings:
@@ -620,7 +623,7 @@ final class MobileController {
       visit?.shown?.chrome,
       covered: pictureCovered,
       asked: preferences.showsKeys,
-      keyboardUp: input.typing,
+      keyboardUp: input.typing || input.typed.shows,
       last: input.lastInput,
       hardwareKeyboard: hardwareKeyboard,
       sending: input.controlling
@@ -644,6 +647,15 @@ final class MobileController {
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing
     )
+  }
+
+  // The strip of typed text over the keys row, while it shows.
+  private var strip: TypingStripState? {
+    guard let input = stage?.pane.input else {
+      return nil
+    }
+    let mac = visit?.shown?.chrome.name ?? ""
+    return TypingStripPresenter.state(input.typed, mac: mac, trayOpen: input.row.trayOpen)
   }
 
   // Whether the list of Macs, Settings or Help › Gestures is over a visit's picture, so nothing goes to the Mac

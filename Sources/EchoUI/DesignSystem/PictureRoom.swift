@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The room the Mac's picture has, with what stands at its foot: the keys row, and Echo's own keyboard under it. At Fit
+/// The room the Mac's picture has, with what stands at its foot: the keys row, the strip of typed text over it, and
+/// Echo's own keyboard under them. The strip stands over the picture and takes none of its room. At Fit
 /// the picture's room ends ``gap`` above the row, so the picture fits and centres above the row with nothing of it
 /// covered or cut, whatever the display's shape, and has the whole room again once the row goes. A keyboard takes none
 /// of the room: it comes and goes with every field, and each new fit starts the Mac's picture afresh, so the picture
@@ -17,6 +18,8 @@ public struct PictureRoom: Equatable, Sendable {
   public var row: CGFloat?
   /// How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
   public var keyboard: CGFloat
+  /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
+  public var strip: CGFloat
 
   /// Creates the room.
   ///
@@ -24,10 +27,12 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - whole: The whole room, as the window measures it.
   ///   - row: The keys row's height, as it lays out; nil while it is hidden.
   ///   - keyboard: How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
-  public init(whole: CGSize, row: CGFloat? = nil, keyboard: CGFloat = 0) {
+  ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
+  public init(whole: CGSize, row: CGFloat? = nil, keyboard: CGFloat = 0, strip: CGFloat = 0) {
     self.whole = whole
     self.row = row
     self.keyboard = keyboard
+    self.strip = strip
   }
 
   /// The room the picture fits in at Fit: the whole room, or while the keys row shows, down to ``gap`` above where the
@@ -39,18 +44,19 @@ public struct PictureRoom: Equatable, Sendable {
     return CGSize(width: whole.width, height: max(.zero, whole.height - row - Self.gap))
   }
 
-  /// The top of what the fitting room can't make way for, as a height in the room: the keyboard's, or the row's while
-  /// it stands on the keyboard. It is what the card's lift reckons with; nil while no keyboard is up, as the row alone
-  /// covers nothing of the picture.
+  /// The top of what the fitting room can't make way for, as a height in the room: the keyboard's, or the row's, and
+  /// the strip's over it, while they stand on the keyboard. It is what the card's lift reckons with; nil while no
+  /// keyboard is up, as the row alone covers nothing of the picture.
   public var cover: CGFloat? {
     guard keyboard > .zero else {
       return nil
     }
-    return max(.zero, whole.height - keyboard - (row ?? .zero))
+    return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
-  /// How far up from the whole room's foot the keyboard and the row reach, which the picture scrolls clear of at 100%.
+  /// How far up from the whole room's foot the keyboard, the row and the strip reach, which the picture scrolls clear
+  /// of at 100%.
   public var foot: CGFloat {
-    keyboard + (row ?? .zero)
+    keyboard + (row ?? .zero) + strip
   }
 }

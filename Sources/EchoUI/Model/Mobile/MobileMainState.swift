@@ -40,6 +40,8 @@ public struct MobileMainState: Equatable, Sendable {
   public var settings: MobileSettingsState?
   /// The keys row at the foot of the picture, while it shows.
   public var keys: KeyRowState?
+  /// The strip of typed text over the keys row, while this device holds text and the row shows.
+  public var strip: TypingStripState?
   /// "Show Keys" or "Hide Keys", in the menu the bar folds the Mac's controls into, as the menu bar has it; nil with no
   /// visit.
   public var keysItem: String?
@@ -69,6 +71,7 @@ public struct MobileMainState: Equatable, Sendable {
     columns: MobileColumns,
     settings: MobileSettingsState?,
     keys: KeyRowState? = nil,
+    strip: TypingStripState? = nil,
     keysItem: String? = nil,
     customizeItem: String? = nil,
     gestures: GestureListState? = nil,
@@ -91,6 +94,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.columns = columns
     self.settings = settings
     self.keys = keys
+    self.strip = strip
     self.keysItem = keysItem
     self.customizeItem = customizeItem
     self.gestures = gestures

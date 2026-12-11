@@ -73,6 +73,16 @@ struct PictureRoomTests {
     #expect(PictureRoom(whole: whole, row: row, keyboard: 300).foot == 348)
   }
 
+  @Test("the strip of typed text takes none of the picture's room, but the lift and 100% keep clear of it")
+  func strip() {
+    let whole = CGSize(width: 1164, height: 736)
+    let room = PictureRoom(whole: whole, row: row, keyboard: 300, strip: 60)
+    #expect(room.fitting == PictureRoom(whole: whole, row: row).fitting)
+    #expect(room.cover == 328)
+    #expect(room.foot == 408)
+    #expect(PictureRoom(whole: whole, row: row, strip: 60).cover == nil)
+  }
+
   @Test("a room no taller than the row leaves the picture no room, never less")
   func shortRoom() {
     let room = PictureRoom(whole: CGSize(width: 400, height: 40), row: row, keyboard: 300)
