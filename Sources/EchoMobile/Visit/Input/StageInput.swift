@@ -225,7 +225,7 @@ final class StageInput {
     in picture: CGSize,
     time: Duration,
     by input: LastInput,
-    reach: CGFloat = ClickCount.pointerReach
+    reach: CGFloat
   ) -> ClickStart {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
@@ -529,7 +529,14 @@ final class StageInput {
   func pointerPanBegan(by travel: CGPoint, speed: CGFloat, in picture: CGSize, time: Duration) -> CGPoint {
     if touch.pointerPanBegan() {
       pointer.startOver()
-      press(Click.primary, at: touch.cursor.point(in: picture), in: picture, time: time, by: .touch)
+      press(
+        Click.primary,
+        at: touch.cursor.point(in: picture),
+        in: picture,
+        time: time,
+        by: .touch,
+        reach: ClickCount.pointerReach
+      )
     }
     return pointerMoved(by: travel, speed: speed, in: picture)
   }

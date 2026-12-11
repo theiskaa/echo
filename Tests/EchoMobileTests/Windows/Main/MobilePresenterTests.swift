@@ -78,7 +78,9 @@ struct MobilePresenterTests {
       keys: keys,
       keysItem: keysItem,
       lift: lift,
+      footCover: 0,
       last: last,
+      gestures: nil,
       savingOpen: savingOpen
     )
   }

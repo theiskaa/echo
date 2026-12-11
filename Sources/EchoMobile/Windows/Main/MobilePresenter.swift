@@ -59,7 +59,7 @@ enum MobilePresenter {
     paired: [PairedMac],
     facts: PageFacts,
     looks: MacLooks,
-    editing: MacEdit? = nil,
+    editing: MacEdit?,
     chosen: Chosen?,
     looking: Bool,
     foundNearby: Bool?,
@@ -73,14 +73,14 @@ enum MobilePresenter {
     front: MobileFront,
     columns: MobileColumnsChoice,
     settings: MobileSettingsState?,
-    lines: StageLines = StageLines(),
-    keys: KeyRowState? = nil,
-    keysItem: String? = nil,
-    lift: CGFloat = 0,
-    footCover: CGFloat = 0,
-    last: LastInput? = nil,
-    gestures: GestureListState? = nil,
-    savingOpen: Bool = false
+    lines: StageLines,
+    keys: KeyRowState?,
+    keysItem: String?,
+    lift: CGFloat,
+    footCover: CGFloat,
+    last: LastInput?,
+    gestures: GestureListState?,
+    savingOpen: Bool
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let visitRow = visit?.row(in: macs)

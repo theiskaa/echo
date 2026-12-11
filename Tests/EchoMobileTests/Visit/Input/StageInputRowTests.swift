@@ -192,7 +192,14 @@ struct StageInputRowTests {
     let (input, sent) = controlling()
     tap(input, .switchApps)
     let before = sent.all.count
-    input.press(Click.primary, at: inside, in: picture, time: .seconds(1), by: .keyOrClick)
+    input.press(
+      Click.primary,
+      at: inside,
+      in: picture,
+      time: .seconds(1),
+      by: .keyOrClick,
+      reach: ClickCount.pointerReach
+    )
     input.release(Click.primary, at: inside, in: picture)
     let after = Array(sent.all.dropFirst(before))
     #expect(after.count == 2)
@@ -213,7 +220,14 @@ struct StageInputRowTests {
   func clickAndScrollUseOnce() throws {
     let (input, sent) = controlling()
     tap(input, .command)
-    input.press(Click.primary, at: inside, in: picture, time: .seconds(1), by: .keyOrClick)
+    input.press(
+      Click.primary,
+      at: inside,
+      in: picture,
+      time: .seconds(1),
+      by: .keyOrClick,
+      reach: ClickCount.pointerReach
+    )
     #expect(input.row.latches[.command] == .once)
     input.release(Click.primary, at: inside, in: picture)
     #expect(try sent.all.last == key(KeyCode.leftCommand, false))
@@ -275,7 +289,7 @@ struct StageInputRowTests {
     input.toggleTray()
     #expect(!input.row.trayOpen)
     input.toggleTray()
-    input.press(0, at: inside, in: picture, time: .zero, by: .touch)
+    input.press(0, at: inside, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
     #expect(!input.row.trayOpen)
   }
 

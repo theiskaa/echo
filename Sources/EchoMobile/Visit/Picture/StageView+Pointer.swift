@@ -138,7 +138,8 @@
     // A trackpad's or mouse's button went down at `point` of the picture: the press goes to the input, and the point is
     // where the person works, which the picture keeps clear of what covers it.
     private func click(_ button: UInt8, at point: CGPoint, in size: CGSize) {
-      pane?.input.press(button, at: point, in: size, time: .seconds(CACurrentMediaTime()), by: .keyOrClick)
+      let time = Duration.seconds(CACurrentMediaTime())
+      pane?.input.press(button, at: point, in: size, time: time, by: .keyOrClick, reach: ClickCount.pointerReach)
       pane?.place(point, in: size)
     }
 

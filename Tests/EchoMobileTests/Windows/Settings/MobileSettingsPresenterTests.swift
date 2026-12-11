@@ -325,6 +325,8 @@ struct MobileSettingsPresenterTests {
       keys: keys,
       pointing: pointing,
       picks: picks,
+      saveEnergy: true,
+      sleepsSooner: false,
       path: path,
       version: ("1.0", "7"),
       here: .iPad,

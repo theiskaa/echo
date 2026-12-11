@@ -175,7 +175,7 @@ enum MobileSettingsWords {
   ///   - delay: The delay.
   ///   - locale: The region whose numbers and units it is written in.
   /// - Returns: The delay in seconds.
-  static func repeatDelayValue(_ delay: Duration, locale: Locale = .current) -> String {
+  static func repeatDelayValue(_ delay: Duration, locale: Locale) -> String {
     seconds(delay, width: .narrow, locale: locale)
   }
 
@@ -185,7 +185,7 @@ enum MobileSettingsWords {
   ///   - delay: The delay.
   ///   - locale: The region whose numbers and units it is written in.
   /// - Returns: The delay in seconds.
-  static func repeatDelaySpoken(_ delay: Duration, locale: Locale = .current) -> String {
+  static func repeatDelaySpoken(_ delay: Duration, locale: Locale) -> String {
     seconds(delay, width: .wide, locale: locale)
   }
 
@@ -195,7 +195,7 @@ enum MobileSettingsWords {
   ///   - perSecond: The repeats a second.
   ///   - locale: The region whose numbers it is written in.
   /// - Returns: The rate.
-  static func repeatRateValue(perSecond: Double, locale: Locale = .current) -> String {
+  static func repeatRateValue(perSecond: Double, locale: Locale) -> String {
     let digits = FloatingPointFormatStyle<Double>(locale: locale)
       .precision(.fractionLength(rateDigits))
     let rate = perSecond.formatted(digits)
