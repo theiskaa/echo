@@ -339,6 +339,46 @@ struct StagePaneTests {
     #expect(told.all.dropFirst() == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
+  @Test("a visit that ends while a fold holds leaves the next visit's size told once the hold ends")
+  func visitEndsWhileAFoldHolds() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let window = CGSize(width: 669, height: 951)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: window)
+    pane.folded(.closed)
+    pane.end()
+    pane.folded(nil)
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.newSession()
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1866, height: 1166), window: window)
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all.count == 1)
+    clock.advance(by: FoldHold.still)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 1866, height: 1166))
+  }
+
+  @Test("a hinge that is no longer read while its fold holds lets the size the stage ends at go once the hold ends")
+  func hingeGoesWhileAFoldHolds() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    let window = CGSize(width: 951, height: 669)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: window)
+    pane.folded(.half)
+    pane.folded(nil)
+    pane.resize(CGSize(width: 1700, height: 1062), window: window)
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 1700, height: 1062))
+  }
+
   @Test("a window resized by hand past square tells its size as the resizing ends, not a turn later")
   func resizedPastSquare() async {
     let clock = ManualClock()
