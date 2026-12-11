@@ -4,26 +4,20 @@ import Network
 /// Gathers a connection's session lanes as they arrive, in any order, and holds every one open until the session they
 /// make has ended.
 actor LaneArrivals {
-  private let tally: LinkTally
   private var streams: [Lane: QUIC.Stream<QUICStream>] = [:]
   private var finished = false
   private var waiting: [CheckedContinuation<Void, Never>] = []
-
-  /// Gathers a connection's lanes, each counted by `tally`.
-  init(counting tally: LinkTally) {
-    self.tally = tally
-  }
 
   /// Whether all three lanes have arrived.
   var isComplete: Bool {
     streams.count == Lane.session.count
   }
 
-  /// Adds a session lane's stream.
+  /// Adds a session lane's stream, the lanes it completes counted by `tally`.
   ///
   /// - Returns: The three lanes once this one completes them; nil before that, for a lane that came twice, or for one
   ///   that came after the connection was given up.
-  func add(_ stream: QUIC.Stream<QUICStream>, as lane: Lane)
+  func add(_ stream: QUIC.Stream<QUICStream>, as lane: Lane, counting tally: LinkTally)
     -> (LaneStream<ControlMessage>, LaneStream<InputMessage>, LaneStream<Frame>)?
   {
     guard !finished, streams[lane] == nil else {

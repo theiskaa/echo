@@ -14,8 +14,7 @@ public struct Link: Sendable {
   public let input: LaneStream<InputMessage>
   /// Frames.
   public let video: LaneStream<Frame>
-  /// What the link carries, counted as it goes. It holds nothing of the connection, so it can be kept after the link
-  /// goes.
+  /// What the link carries, counted as it goes.
   public let tally: LinkTally
   let ending: Ending
   private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>

@@ -73,8 +73,7 @@ public struct LinkListener: Sendable {
     let turnedAway = Ending()
     let ticket = doorway.enter { turnedAway.finish() }
     defer { doorway.leave(ticket) }
-    let tally = LinkTally()
-    let arrivals = LaneArrivals(counting: tally)
+    let arrivals = LaneArrivals()
     let ending = Ending()
     _ = connection.onStateUpdate { _, state in
       LinkParameters.report(state, to: ending)
@@ -87,7 +86,6 @@ public struct LinkListener: Sendable {
           ending: ending,
           cleared: { doorway.leave(ticket) },
           into: arrivals,
-          counting: tally,
           session
         )
       }
@@ -123,10 +121,10 @@ public struct LinkListener: Sendable {
     ending: Ending,
     cleared: @escaping @Sendable () -> Void,
     into arrivals: LaneArrivals,
-    counting tally: LinkTally,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async throws(LinkError) {
     let sides = SideArrivals()
+    let tally = LinkTally()
     let grant: @Sendable () -> Void = { Self.grantStream(on: connection, unless: ending) }
     do {
       try await connection.inboundStreams { stream in
@@ -147,7 +145,7 @@ public struct LinkListener: Sendable {
         // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
         // a connection the viewer left times out by itself.
         EndedConnections.keep(stream)
-        guard let (control, input, video) = await arrivals.add(stream, as: lane) else {
+        guard let (control, input, video) = await arrivals.add(stream, as: lane, counting: tally) else {
           await arrivals.untilFinished()
           return
         }
