@@ -707,14 +707,18 @@ final class StagePane {
     tell(reshaping ? endReshaping() : viewport)
   }
 
-  /// The device's hinge, as the stage reads it while it shows: a fold that changes holds the viewport until the fold
-  /// has stayed as it is, and the stage's size too if it changed meanwhile (``FoldHold``), then tells the size it ended
-  /// at, only if it changed.
+  /// The device's hinge, as the stage reads it while a visit is under way: a fold that changes holds the viewport
+  /// until the fold has stayed as it is, and the stage's size too if it changed meanwhile (``FoldHold``), then tells
+  /// the size it ended at, only if it changed.
   ///
-  /// - Parameter fold: How the hinge is folded; nil once there is none.
+  /// - Parameter fold: How the hinge is folded; nil once there is none, or none is followed.
   func folded(_ fold: FoldHold.Fold?) {
-    foldHold.hinge(fold, at: elapsed())
-    holdForFold()
+    let now = elapsed()
+    foldHold.hinge(fold, at: now)
+    if foldTimer == nil, let left = foldHold.left(at: now) {
+      report.hold(.folding)
+      waitForFold(left)
+    }
   }
 
   /// Whether the person is resizing the window by hand: nothing is told meanwhile, and the size it ends at once done.
@@ -909,19 +913,15 @@ final class StagePane {
     }
   }
 
-  // While a fold holds, the viewport waits until the hold's end, which a later fold or a new size may have moved on
-  // meanwhile, so it looks again then. A wait under way stands, as it looks again as it ends.
-  private func holdForFold() {
-    let now = elapsed()
-    guard foldTimer == nil, foldHold.holds(at: now), let until = foldHold.until else {
-      return
-    }
-    report.hold(.folding)
-    foldTimer = after(until - now) { pane in
-      pane.foldTimer = nil
-      if pane.foldHold.holds(at: pane.elapsed()) {
-        pane.holdForFold()
+  // Waits `wait` for a fold's hold to end, which a later fold or a new size may have moved on meanwhile: it waits on
+  // for what is left of it then, and lets the viewport go once nothing is. The clock is read once for both, so no
+  // hold is left with nothing waiting to end it.
+  private func waitForFold(_ wait: Duration) {
+    foldTimer = after(wait) { pane in
+      if let left = pane.foldHold.left(at: pane.elapsed()) {
+        pane.waitForFold(left)
       } else {
+        pane.foldTimer = nil
         pane.tell(pane.release(.folding))
       }
     }

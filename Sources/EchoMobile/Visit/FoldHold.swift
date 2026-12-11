@@ -22,8 +22,8 @@ nonisolated struct FoldHold: Equatable {
 
   // The fold last read; nil before the first, and with no hinge.
   private var fold: Fold?
-  /// When the hold ends, on the pane's stopwatch; nil while nothing has held yet.
-  private(set) var until: Duration?
+  // When the hold ends, on the pane's stopwatch; nil while nothing has held yet.
+  private var until: Duration?
 
   /// A hinge update: a fold that differs from the last holds the viewport until it has stayed ``still``.
   ///
@@ -42,16 +42,19 @@ nonisolated struct FoldHold: Equatable {
   ///
   /// - Parameter time: When.
   mutating func roomChanged(at time: Duration) {
-    if let until, holds(at: time) {
+    if let until, time < until {
       self.until = max(until, time + Motion.roomSettle)
     }
   }
 
-  /// Whether the viewport is held at `time`.
+  /// How long the viewport is still held at `time`.
   ///
   /// - Parameter time: When.
-  /// - Returns: Whether it is.
-  func holds(at time: Duration) -> Bool {
-    until.map { time < $0 } ?? false
+  /// - Returns: How long; nil once nothing holds it.
+  func left(at time: Duration) -> Duration? {
+    guard let until, time < until else {
+      return nil
+    }
+    return until - time
   }
 }
