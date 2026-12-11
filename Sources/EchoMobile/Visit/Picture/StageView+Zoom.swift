@@ -214,6 +214,7 @@
       let now = scroller.contentOffset
       let part = ShownPart(offset: CGPoint(x: now.x, y: now.y + coverTop), room: uncovered.size, picture: picture)
       self.zooming = nil
+      zoomFrames.stop()
       pane.zoomed(to: StageZoom(zooming.laidOut * scale, fit: fit), middle: part.middle)
       shown = (pane.zoom, pane.shape, pane.points)
       setNeedsLayout()
@@ -230,6 +231,7 @@
       settler?.stopAnimation(true)
       settler = nil
       zooming = nil
+      zoomFrames.stop()
       pane?.zoomStopped()
       marks.keepSize(under: 1)
       setNeedsLayout()
@@ -261,6 +263,7 @@
       )
       tick = ZoomTick()
       zoomMark = Log.signposter.beginInterval("Zoom")
+      zoomFrames.start()
       pane.zoomBegan()
     }
 
@@ -363,6 +366,7 @@
         }
         settler = nil
         self.zooming = nil
+        zoomFrames.stop()
         self.pane?.zoomed(to: landing, middle: part.middle)
         self.stand(at: stands.frame)
         if let pane = self.pane {

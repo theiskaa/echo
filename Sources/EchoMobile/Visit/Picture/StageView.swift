@@ -33,6 +33,8 @@
     var secondTouch: CGPoint?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
+    /// The screen's refreshes while a zoom is under way, at the display's top rate.
+    let zoomFrames = ZoomFrames()
     /// The zoom's moves as a trace marks them, from its start to its let go.
     var zoomMark: OSSignpostIntervalState?
     /// When a zoom plays its light tap as it moves.

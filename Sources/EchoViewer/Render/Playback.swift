@@ -108,6 +108,11 @@ actor Playback {
   }
 
   private func draw(_ drawing: Drawing) {
+    // Each picture's draw is marked for a trace, as each decode is, so a run on a device shows what drawing costs.
+    let interval = Log.signposter.beginInterval("Draw", id: Log.signposter.makeSignpostID())
+    defer {
+      Log.signposter.endInterval("Draw", interval)
+    }
     let drawn = renderer?.draw(drawing.picture, drawing.generation) { [weak self] presented in
       drawing.shown(presented)
       // Unstructured: Metal says the picture reached the screen on its own thread; the newest that waited is drawn
