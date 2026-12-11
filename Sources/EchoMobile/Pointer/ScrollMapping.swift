@@ -74,5 +74,4 @@ nonisolated enum ScrollMapping {
   private static func scroll(_ delta: CGPoint, lines: Bool, phase: ScrollPhase, momentum: ScrollMomentum) -> Scroll {
     Scroll(dx: Scroll.units(delta.x), dy: Scroll.units(delta.y), lines: lines, phase: phase, momentum: momentum)
   }
-
 }

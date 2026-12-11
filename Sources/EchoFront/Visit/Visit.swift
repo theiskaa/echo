@@ -141,7 +141,9 @@ package final class Visit {
     guard !address.isEmpty else {
       return
     }
-    guard !isClosing else { return }
+    guard !isClosing else {
+      return
+    }
     if let visit, visiting != nil,
       visiting == address || visit.choiceID == ListedMac.choiceID(key: key, address: address)
     {
@@ -473,7 +475,9 @@ package final class Visit {
   ///
   /// - Parameter event: What they did.
   package func send(_ event: ViewerEvent) {
-    guard !isClosing else { return }
+    guard !isClosing else {
+      return
+    }
     switch event {
     case .watch:
       set(.watching)
@@ -940,5 +944,4 @@ package final class Visit {
       saving: facts.saving
     )
   }
-
 }

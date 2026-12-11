@@ -884,5 +884,4 @@ public actor ViewerSession {
     published = watching
     report(.connected(watching))
   }
-
 }

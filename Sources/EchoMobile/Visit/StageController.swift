@@ -463,5 +463,4 @@ final class StageController {
       visit.show(scale: restoring.scale)
     }
   }
-
 }

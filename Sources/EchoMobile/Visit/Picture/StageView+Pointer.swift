@@ -165,6 +165,5 @@
         glider.stop()
       }
     }
-
   }
 #endif
