@@ -348,6 +348,8 @@ final class MobileController {
       keepLook(settings.answer(change))
     case .main:
       break
+    case .showVisit:
+      showVisit()
     case .goBack:
       front = .list
     case .columns(let made):
@@ -670,6 +672,19 @@ final class MobileController {
       aside = nil
       keepColumns(.page)
     }
+  }
+
+  // The visit under way shows again where it was left, the list put away: on its Mac's row, or, for a Mac no look
+  // lists, where such a visit shows.
+  private func showVisit() {
+    guard let shown = visit?.shown, !shown.ended else {
+      return
+    }
+    let mac = search.directory.listed.first(where: shown.visits)
+    chosen = .mac(choiceID: mac?.choiceID ?? shown.choiceID)
+    front = .page
+    aside = nil
+    keepColumns(.page)
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac

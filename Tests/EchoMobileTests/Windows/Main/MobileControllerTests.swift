@@ -484,6 +484,37 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
+  @Test("Show brings the visit back in front and puts the list away")
+  func showBringsVisitBack() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    controller.send(.goBack)
+    controller.send(.columns(.both))
+    controller.send(.main(.select(.add)))
+    controller.send(.goBack)
+    #expect(controller.state.home.openNow?.id == "Studio.local")
+    #expect(!controller.state.isOnStage)
+    controller.send(.showVisit)
+    #expect(controller.state.front == .page)
+    #expect(controller.state.stage == .picture)
+    #expect(controller.state.isOnStage)
+    #expect(controller.state.columns == .page)
+  }
+
+  @Test("Show finds a visit no look lists")
+  func showFindsUnlistedVisit() async throws {
+    let (controller, _, close) = try await pairAgain(found: [])
+    defer { close() }
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
+    controller.send(.main(.select(.mac("Work.local"))))
+    controller.send(.goBack)
+    #expect(controller.state.bar == nil)
+    controller.send(.showVisit)
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+    #expect(controller.state.stage == .message(message))
+  }
+
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
   func settingsPages() async throws {
     let controller = try await controller(nearby: { [] })

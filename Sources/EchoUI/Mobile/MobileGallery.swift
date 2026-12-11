@@ -5,7 +5,7 @@
   /// picture. A debug build launched to show a state draws this in place of the app, so every state can be looked at on
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row, or the plus, puts the sample's page in front and going back puts the list there, as in a window
-  /// one column wide; a row that opens its Mac puts the page that connects to it there instead. The system's sidebar
+  /// one column wide; a row that opens its Mac puts the page that connects to it there instead, and Show the visit. The system's sidebar
   /// button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose Rename… opens the sample's
   /// editor by the row, and the pencil on a Mac's page opens it there. Scan opens the scan sheet over the page for
   /// adding a Mac, and Cancel puts it away. The gear shows
@@ -167,6 +167,9 @@
         state?.front = .page
       case .main(.open):
         opens()
+      case .showVisit:
+        state?.front = .page
+        state?.columns = .page
       case .goBack:
         state?.front = .list
       case .columns(let columns):

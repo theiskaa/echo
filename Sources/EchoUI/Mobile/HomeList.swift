@@ -25,7 +25,7 @@ struct HomeList: View {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           if let open = home.openNow {
             section(open.heading) {
-              OpenNowCard(card: open) { send(.main(.select(.mac(open.id)))) }
+              OpenNowCard(card: open) { send(.showVisit) }
                 .contextMenu { menu(for: open.id, details: false) }
                 .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
                   send(.settings(.editor($0)))

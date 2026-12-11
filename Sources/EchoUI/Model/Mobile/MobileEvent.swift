@@ -5,6 +5,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
   /// bar and messages send.
   case main(MainEvent)
+  /// Shows the visit under way again where it was left, from the home's card of the Mac open here.
+  case showVisit
   /// Goes back from the page to the list of Macs, while the window is one column wide.
   case goBack
   /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list
