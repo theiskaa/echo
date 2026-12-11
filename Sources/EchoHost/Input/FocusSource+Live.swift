@@ -91,7 +91,8 @@ extension FocusSource {
 
   // The focused element is asked of the system-wide element first, which names it in whichever app holds the
   // keyboard's focus, Spotlight's panel among them; where that fails, of the app in front. The time to answer set on
-  // the system-wide element is every element's in Echo, the same as each one's here.
+  // the system-wide element is every element's in Echo, the same as each one's here. An app that didn't answer in
+  // time is asked nothing more.
   private static func read(_ front: pid_t?) -> FocusRead {
     var (found, element) = focused(in: answering(AXUIElementCreateSystemWide()))
     var app = element.flatMap(owner)
@@ -101,6 +102,9 @@ extension FocusSource {
     }
     guard let app else {
       return FocusRead()
+    }
+    guard found != .cannotComplete else {
+      return FocusRead(app: app, timedOut: true)
     }
     let focusedWindow = child(of: answering(AXUIElementCreateApplication(app)), kAXFocusedWindowAttribute)
     let window = focusedWindow.flatMap(frame)

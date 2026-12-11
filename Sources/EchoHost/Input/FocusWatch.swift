@@ -5,7 +5,8 @@ import EchoWire
 /// on each change for a viewer showing a part of the display, as a phone zoomed in to read sharp follows the caret, and
 /// otherwise only as whether it takes typing or its turn changes, for a viewer whose on-screen keyboard follows the
 /// Mac's text fields. The turn goes up as focus is newly placed: another element or another app, or a click on the
-/// element that has focus, never as following starts. An app that refuses observers, as Chromium's do unless their
+/// element that has focus, never as following starts. An app that didn't answer a read in time isn't looked at again
+/// until it is heard from or another comes to the front. An app that refuses observers, as Chromium's do unless their
 /// whole accessibility tree is switched on, which Echo never does, is told as nothing known.
 @MainActor
 final class FocusWatch {
@@ -21,6 +22,8 @@ final class FocusWatch {
   private var turn: UInt8 = 0
   // The element focus was last read on.
   private var element: AnyHashable?
+  // Whether the app in front didn't answer the last read in time.
+  private var timedOut = false
   // What was last told; nil as following starts, when a read only says where things stand.
   private var told: Focus?
 
@@ -62,6 +65,9 @@ final class FocusWatch {
   ///
   /// - Parameter look: What the input was: after a click on the element that has focus, focus is newly placed.
   func look(_ look: FocusLook) {
+    guard !timedOut else {
+      return
+    }
     tell(look: look)
   }
 
@@ -72,6 +78,7 @@ final class FocusWatch {
     stopApp = nil
     app = nil
     element = nil
+    timedOut = false
     told = nil
   }
 
@@ -94,6 +101,7 @@ final class FocusWatch {
     }
     let observed = app != nil && stopApp != nil
     let read = observed || look != nil ? source.read(app) : nil
+    timedOut = read?.timedOut ?? false
     let clickedOn = look?.raises(read?.frame, on: display) ?? false
     if told != nil, raising || clickedOn || read?.element != element {
       turn &+= 1

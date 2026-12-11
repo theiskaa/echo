@@ -22,6 +22,7 @@ struct FocusWatchTests {
     var panel: pid_t?
     var element = 1
     var field = Focus.Field.text
+    var timedOut = false
 
     var source: FocusSource {
       FocusSource(
@@ -45,7 +46,8 @@ struct FocusWatchTests {
             element: self.element,
             frame: CGRect(x: 0, y: 0, width: 500, height: 250),
             window: CGRect(x: 0, y: 0, width: 500, height: 250),
-            field: self.field
+            field: self.field,
+            timedOut: self.timedOut
           )
         }
       )
@@ -110,6 +112,21 @@ struct FocusWatchTests {
     apps.element = 2
     watch.look(.click(x: .max, y: .max))
     #expect(told.all.map(\.turn) == [0, 1, 2])
+  }
+
+  @Test("an app that didn't answer in time is looked at again only once it is heard from")
+  func timedOut() {
+    let apps = Apps()
+    let (watch, _) = watch(apps)
+    watch.follow(display, everything: false)
+    apps.timedOut = true
+    watch.look(.keys)
+    watch.look(.click(x: 0, y: 0))
+    #expect(apps.reads == 2)
+    apps.timedOut = false
+    apps.observed[1]?()
+    watch.look(.keys)
+    #expect(apps.reads == 4)
   }
 
   @Test("with no region only focus and window changes are observed, and every change once a region shows")

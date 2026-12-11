@@ -16,4 +16,6 @@ struct FocusRead {
   var caret: CGRect?
   /// Whether what has focus takes typing.
   var field = Focus.Field.unknown
+  /// Whether the app didn't answer in time, so nothing more was asked of it.
+  var timedOut = false
 }
