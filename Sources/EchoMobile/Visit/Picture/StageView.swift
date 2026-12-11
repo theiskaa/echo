@@ -287,21 +287,17 @@
     override func didMoveToWindow() {
       super.didMoveToWindow()
       let center = NotificationCenter.default
-      center.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: nil)
-      center.removeObserver(self, name: UIWindow.didResignKeyNotification, object: nil)
-      if let window {
-        center.addObserver(
-          self,
-          selector: #selector(keyChanged),
-          name: UIWindow.didBecomeKeyNotification,
-          object: window
-        )
-        center.addObserver(
-          self,
-          selector: #selector(keyChanged),
-          name: UIWindow.didResignKeyNotification,
-          object: window
-        )
+      // Any window's key changing, and any scene's coming to the front or leaving it, may move the keys to or from
+      // the stage (``StageFocus``): each is read again.
+      let changes = [
+        UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification, UIScene.didActivateNotification,
+        UIScene.willDeactivateNotification,
+      ]
+      for name in changes {
+        center.removeObserver(self, name: name, object: nil)
+        if window != nil {
+          center.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
+        }
       }
       keyChanged()
       backSwipes()
@@ -576,7 +572,24 @@
     }
 
     @objc private func keyChanged() {
-      pane?.input.keyChanged(window?.isKeyWindow == true)
+      let scene = window?.windowScene
+      let others = UIApplication.shared.connectedScenes
+      let otherSceneHasKey = others.contains { other in
+        guard let other = other as? UIWindowScene, other !== scene else {
+          return false
+        }
+        return other.activationState == .foregroundActive && other.keyWindow != nil
+      }
+      let windowIsKey = window?.isKeyWindow == true
+      #if DEBUG
+        let key = scene?.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
+        Log.input.notice(
+          "Keys: window key \(windowIsKey) scene's key \(key, privacy: .public) other scene \(otherSceneHasKey)"
+        )
+      #endif
+      pane?.input.keyChanged(
+        window != nil && StageFocus.has(windowIsKey: windowIsKey, otherSceneHasKey: otherSceneHasKey)
+      )
       askForKeys()
     }
   }
