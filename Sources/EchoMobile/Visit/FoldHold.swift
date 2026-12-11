@@ -1,10 +1,10 @@
 import EchoUI
 
 /// When a fold holds the picture's viewport: from a hinge update whose fold differs from the last, until the fold has
-/// stayed the same for ``still`` and the room, if it changed meanwhile, for ``Motion/roomSettle``. A hinge keeps sending
-/// updates at the same fold while it rests, so the hold ends on the fold staying, never on the updates stopping. The
-/// first fold read, as the stage first shows, holds nothing, and with no hinge nothing holds. A fold that comes back
-/// where it began holds too, and tells nothing at its end as the size never changed. Pure.
+/// stayed the same for ``still`` and the room, if it changed meanwhile, for ``Motion/roomSettle``. A hinge keeps
+/// sending updates at the same fold while it rests, so the hold ends on the fold staying, never on the updates
+/// stopping. The first fold read, as the stage first shows, holds nothing, and with no hinge nothing holds. A fold
+/// that comes back where it began holds too, and tells nothing at its end as the size never changed. Pure.
 nonisolated struct FoldHold: Equatable {
   /// How a hinge is folded, as its status says; its angle is never read.
   enum Fold: Equatable {

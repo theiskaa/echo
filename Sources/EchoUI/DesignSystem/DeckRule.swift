@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// Where the deck stands in the picture's room: the room under the picture, which is the trackpad while the person
 /// controls in Trackpad mode, drawn as a quiet field so a thumb knows where to go. It spans the room's width from
