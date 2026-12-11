@@ -1,4 +1,3 @@
-import CoreGraphics
 import EchoUI
 import EchoWire
 import Testing
@@ -6,16 +5,8 @@ import Testing
 @testable import EchoMobile
 
 struct KeyRowEditorPresenterTests {
-  private func state(_ choice: KeyRowChoice = KeyRowChoice(), width: CGFloat? = 377) -> KeyRowEditorState {
-    let preview = KeyRowPresenter.state(
-      KeyRowPresses.Shown(trayOpen: true),
-      row: choice.row,
-      shortcuts: choice.shortcuts,
-      isEnabled: true,
-      tip: KeyRowPresenter.pasteTip,
-      nudges: true
-    )
-    return KeyRowEditorPresenter.state(choice, preview: preview, previewWidth: width)
+  private func state(_ choice: KeyRowChoice = KeyRowChoice()) -> KeyRowEditorState {
+    KeyRowEditorPresenter.state(choice, mode: .touch, width: 377)
   }
 
   @Test("the parts list the left card's keys, the middle's and More's, in the row's order")
@@ -25,15 +16,6 @@ struct KeyRowEditorPresenterTests {
     #expect(editor.parts[0].rows.map(\.key) == [.escape, .command])
     #expect(editor.parts[1].rows.map(\.key) == KeyRowCatalog.standard.middle)
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "More"])
-  }
-
-  @Test("the preview shows the row still, its tray shut, no tip and no slide, at the width it last laid out")
-  func preview() {
-    let editor = state()
-    #expect(!editor.preview.trayOpen)
-    #expect(editor.preview.tip == nil)
-    #expect(!editor.preview.nudges)
-    #expect(editor.previewWidth == 377)
   }
 
   @Test("a key reads its name and its part, and Pointing has no Remove")

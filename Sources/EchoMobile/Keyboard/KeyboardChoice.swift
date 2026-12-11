@@ -12,6 +12,6 @@ nonisolated struct KeyboardChoice: Equatable, Sendable {
   var pace = KeyRepeatPace.standard
   /// Whether ⌘., which iPadOS gives as a bare Escape, goes to the Mac as Esc rather than as ⌘.
   var periodEscapes = true
-  /// The person's own shortcuts for the keys row, by their ids.
-  var shortcuts: [String: RowShortcut] = [:]
+  /// The person's own shortcuts for the keys row.
+  var shortcuts: [RowShortcut] = []
 }

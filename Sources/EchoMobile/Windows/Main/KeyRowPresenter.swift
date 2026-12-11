@@ -14,8 +14,7 @@ nonisolated enum KeyRowPresenter {
   ///
   /// - Parameters:
   ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
-  ///   - row: Where the person's keys stand.
-  ///   - shortcuts: The person's own shortcuts.
+  ///   - choice: Where the person's keys stand, and their own shortcuts.
   ///   - isEnabled: Whether its keys send.
   ///   - haptics: Whether its keys play haptics.
   ///   - tip: The tip over it, if one shows.
@@ -25,8 +24,7 @@ nonisolated enum KeyRowPresenter {
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
-    row: KeyRowArrangement = KeyRowCatalog.standard,
-    shortcuts: [RowShortcut] = [],
+    choice: KeyRowChoice = KeyRowChoice(),
     isEnabled: Bool,
     haptics: Bool = false,
     tip: KeyRowTip? = nil,
@@ -34,13 +32,13 @@ nonisolated enum KeyRowPresenter {
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false
   ) -> KeyRowState {
+    let row = choice.row
     let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : [])
     let tray = row.more + [.customize]
     let arrows: [KeyRowKey] = row.arrows ? [.left, .up, .down, .right] : []
-    let byID = Dictionary(shortcuts.map { ($0.id, $0) }) { first, _ in first }
     return KeyRowState(
       caps: (row.left + row.middle + right + arrows + tray)
-        .map { cap($0, shown, mode: mode, shortcuts: byID) },
+        .map { cap($0, shown, mode: mode, shortcuts: choice.shortcuts) },
       left: row.left,
       middle: row.middle,
       right: right,
@@ -61,8 +59,7 @@ nonisolated enum KeyRowPresenter {
   ///   - shortcuts: The person's own shortcuts, one of which it may be.
   /// - Returns: Its face and name.
   static func cap(_ key: KeyRowKey, shortcuts: [RowShortcut]) -> KeyRowCap {
-    let byID = Dictionary(shortcuts.map { ($0.id, $0) }) { first, _ in first }
-    return cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: byID)
+    cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: shortcuts)
   }
 
   /// The tip about pasting without being asked.
@@ -76,10 +73,10 @@ nonisolated enum KeyRowPresenter {
     _ key: KeyRowKey,
     _ shown: KeyRowPresses.Shown,
     mode: TouchMode,
-    shortcuts: [String: RowShortcut]
+    shortcuts: [RowShortcut]
   ) -> KeyRowCap {
     if case .shortcut(let id) = key {
-      let shortcut = shortcuts[id]
+      let shortcut = shortcuts.first { $0.id == id }
       return KeyRowCap(
         key: key,
         face: .word(shortcut.map(RowShortcutRules.keys) ?? ""),

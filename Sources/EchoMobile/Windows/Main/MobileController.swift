@@ -636,8 +636,7 @@ final class MobileController {
     }
     return KeyRowPresenter.state(
       pane.input.row,
-      row: preferences.keyRow.row,
-      shortcuts: preferences.keyRow.shortcuts,
+      choice: preferences.keyRow,
       isEnabled: shown == .live,
       haptics: playsHaptics && preferences.haptics,
       tip: pane.rowTip,

@@ -83,7 +83,7 @@ struct KeyRowPresenterTests {
   @Test("with the arrows hidden the right card is More alone, and More stays with an empty tray")
   func arrowsHidden() {
     let row = KeyRowArrangement(left: [.escape], middle: [.mode], more: [], arrows: false)
-    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), row: row, isEnabled: true)
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: KeyRowChoice(arrangement: row), isEnabled: true)
     #expect(state.right == [.more])
     #expect(state.tray == [.customize])
     #expect(state.caps([.up]).isEmpty)
@@ -93,7 +93,8 @@ struct KeyRowPresenterTests {
   func shortcutCap() throws {
     let shortcut = RowShortcut(id: "a", name: "Undo Word", modifiers: .option, key: .delete)
     let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .mode], more: [], arrows: true)
-    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), row: row, shortcuts: [shortcut], isEnabled: true)
+    let choice = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true)
     let cap = try cap(.shortcut("a"), in: state)
     #expect(cap.face == .word("⌥⌫"))
     #expect(cap.name == "Undo Word")

@@ -76,7 +76,7 @@ struct KeyRowWaitingTests {
   @Test("a shortcut presses its modifiers, then its key, and lets them up after it")
   func shortcut() throws {
     var row = KeyRowPresses()
-    row.shortcuts = ["a": RowShortcut(id: "a", name: "", modifiers: .option, key: .left)]
+    row.shortcuts = [RowShortcut(id: "a", name: "", modifiers: .option, key: .left)]
     let down = row.press(.shortcut("a"), at: .zero, held: [])
     #expect(try down == [key(KeyCode.leftOption, true, .option), key(123, true, .option)])
     let up = row.lift(.shortcut("a"), at: .milliseconds(100), held: [])
@@ -86,7 +86,7 @@ struct KeyRowWaitingTests {
   @Test("a shortcut cut short lets its key and its modifiers up")
   func shortcutCancelled() throws {
     var row = KeyRowPresses()
-    row.shortcuts = ["a": RowShortcut(id: "a", name: "", modifiers: [.option, .shift], key: .right)]
+    row.shortcuts = [RowShortcut(id: "a", name: "", modifiers: [.option, .shift], key: .right)]
     _ = row.press(.shortcut("a"), at: .zero, held: [])
     let up = row.cancel(.shortcut("a"), held: [])
     #expect(up.count == 3)
@@ -97,7 +97,7 @@ struct KeyRowWaitingTests {
   @Test("a modifier latched before a shortcut joins it and isn't pressed again")
   func shortcutWithLatch() throws {
     var row = KeyRowPresses()
-    row.shortcuts = ["a": RowShortcut(id: "a", name: "", modifiers: [.option, .command], key: .left)]
+    row.shortcuts = [RowShortcut(id: "a", name: "", modifiers: [.option, .command], key: .left)]
     _ = row.press(.command, at: .zero, held: [])
     _ = row.lift(.command, at: .milliseconds(100), held: [])
     let down = row.press(.shortcut("a"), at: .milliseconds(300), held: [])

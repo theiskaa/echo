@@ -26,17 +26,10 @@ extension MobileSettingsPresenter {
       perSecond: .seconds(1) / KeyRepeatPace.intervals[rate],
       locale: locale
     )
-    let preview = KeyRowPresenter.state(
-      KeyRowPresses.Shown(),
-      row: keys.row.row,
-      shortcuts: keys.row.shortcuts,
-      isEnabled: true,
-      mode: keys.mode
-    )
     return MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
       customize: KeyRowEditorWords.title,
-      editor: KeyRowEditorPresenter.state(keys.row, preview: preview, previewWidth: keys.rowWidth),
+      editor: KeyRowEditorPresenter.state(keys.row, mode: keys.mode, width: keys.rowWidth),
       shortcutForm: keys.shortcut.map { ShortcutEditorPresenter.state($0, choice: keys.row, mac: keys.mac) },
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,

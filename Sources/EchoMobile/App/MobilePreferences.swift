@@ -218,7 +218,7 @@ final class MobilePreferences {
       remaps: remaps,
       pace: keyRepeat,
       periodEscapes: periodEscapes,
-      shortcuts: Dictionary(keyRow.shortcuts.map { ($0.id, $0) }) { first, _ in first }
+      shortcuts: keyRow.shortcuts
     )
   }
 

@@ -10,21 +10,16 @@ nonisolated enum KeyRowEditorPresenter {
   ///
   /// - Parameters:
   ///   - choice: The person's row and shortcuts.
-  ///   - preview: The row as it shows, from the same choice.
-  ///   - previewWidth: The width the row last laid out at; nil before it showed.
+  ///   - mode: How fingers point now, which the preview's Pointing shows.
+  ///   - width: The width the row last laid out at; nil before it showed.
   /// - Returns: What it draws.
-  static func state(_ choice: KeyRowChoice, preview: KeyRowState, previewWidth: CGFloat?) -> KeyRowEditorState {
+  static func state(_ choice: KeyRowChoice, mode: TouchMode, width: CGFloat?) -> KeyRowEditorState {
     let row = choice.row
-    var preview = preview
-    preview.trayOpen = false
-    preview.tip = nil
-    preview.nudges = false
-    preview.middleStart = nil
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
-      preview: preview,
-      previewWidth: previewWidth,
+      preview: KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true, mode: mode),
+      previewWidth: width,
       scrolls: KeyRowEditorWords.scrolls,
       fits: KeyRowEditorWords.fits,
       parts: KeyRowPart.allCases.map { part in

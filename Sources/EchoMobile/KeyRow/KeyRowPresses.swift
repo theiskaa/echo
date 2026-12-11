@@ -47,8 +47,8 @@ nonisolated struct KeyRowPresses {
     (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
   ]
 
-  /// The person's own shortcuts, by their ids.
-  var shortcuts: [String: RowShortcut] = [:]
+  /// The person's own shortcuts.
+  var shortcuts: [RowShortcut] = []
 
   private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
   // The row's other keys down on the Mac, by key.
@@ -117,7 +117,7 @@ nonisolated struct KeyRowPresses {
       // A touch on the pad starts afresh: an arrow a lost touch left down comes up.
       return cancel(.arrows, held: held)
     case .shortcut(let id):
-      return interrupt(held: held) + press(shortcuts[id], as: key, held: held)
+      return interrupt(held: held) + press(shortcuts.first { $0.id == id }, as: key, held: held)
     default:
       return interrupt(held: held) + goDown(key, held: held)
     }

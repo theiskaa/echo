@@ -37,7 +37,7 @@ struct MobilePreferencesTests {
     #expect(again.keyRow.row == row)
     #expect(again.keyRow.shortcuts == [shortcut])
     #expect(again.keyRowNudged)
-    #expect(again.keyboard.shortcuts["a"] == shortcut)
+    #expect(again.keyboard.shortcuts == [shortcut])
   }
 
   @Test("the control shortcut is ⌘/ and ⌥Tab is remapped until the person changes them, and both are kept")
