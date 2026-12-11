@@ -3,7 +3,8 @@ import Foundation
 /// What the code a shared Mac shows carries, for a viewer that reads it with its camera: the Mac's key hash, a secret
 /// good once for a minute, the Mac's name, and where to dial it. It is drawn and read, never sent on a lane.
 public struct Invite: Equatable, Sendable {
-  static let version: UInt8 = 1
+  /// The invite's version: a reader takes this one alone, and tells a later one apart to say Echo needs an update.
+  public static let version: UInt8 = 1
   static let keySize = 32
   static let secretSize = 16
   static let prefix = "ECHO "
