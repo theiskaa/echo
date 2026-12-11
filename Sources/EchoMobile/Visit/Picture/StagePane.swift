@@ -36,6 +36,9 @@ final class StagePane {
   @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
   @ObservationIgnored var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
+  /// Zooms the picture to a zoom on the settle spring, as the stage that shows it does, saying whether it took it; one
+  /// that doesn't, as with no stage, leaves it to the pane to take at once.
+  @ObservationIgnored var zoomAsked: (StageZoom) -> Bool = { _ in false }
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
@@ -396,15 +399,18 @@ final class StagePane {
     tell(next())
   }
 
-  /// Fit, or 100%, as the person or the visit asks: Fit at once, and 100% from Fit about the place the person last
-  /// worked; a zoom already past Fit stays as it is.
+  /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and
+  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is.
   ///
   /// - Parameter scale: Which.
   func show(scale: ViewerScale) {
     guard !echoing, scale != self.scale else {
       return
     }
-    take(scale == .fit ? .fit : .zoomed(1), middle: scale == .fit ? nil : place ?? Self.centre)
+    let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
+    if !zoomAsked(zoom) {
+      take(zoom, middle: scale == .fit ? nil : place ?? Self.centre)
+    }
   }
 
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture

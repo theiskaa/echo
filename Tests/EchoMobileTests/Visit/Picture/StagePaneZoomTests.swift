@@ -104,6 +104,24 @@ struct StagePaneZoomTests {
     #expect(keeps.all == ["1 1.5", "2 Fit"])
   }
 
+  @Test("Fit and 100% from the bar go to the stage's settle where a stage shows the picture, else at once")
+  func barZoomSettles() {
+    let (pane, _, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    let asked = Recorder<StageZoom>()
+    pane.zoomAsked = {
+      asked.record($0)
+      return true
+    }
+    pane.show(scale: .actual)
+    #expect(asked.all == [.zoomed(1)])
+    #expect(pane.zoom == .fit)
+    pane.zoomAsked = { _ in false }
+    pane.show(scale: .actual)
+    #expect(pane.zoom == .zoomed(1))
+  }
+
   // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.
   private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())

@@ -197,8 +197,15 @@
       return zoomInMiddle(to: StageZoom.step(from: pane.zoomed ?? fit, fit: fit, in: zoomingIn))
     }
 
-    // Zooms about the middle of what shows.
-    private func zoomInMiddle(to target: StageZoom) -> Bool {
+    /// Zooms on the settle spring about the middle of what shows, while the stage is in a window and laid out at a
+    /// known display.
+    ///
+    /// - Parameter target: The zoom.
+    /// - Returns: Whether it zooms.
+    func zoomInMiddle(to target: StageZoom) -> Bool {
+      guard window != nil, zooming == nil, layout != nil, pane?.fit != nil, pane?.shape != nil else {
+        return false
+      }
       zoom(to: target, about: CGPoint(x: uncovered.midX, y: uncovered.midY))
       return true
     }

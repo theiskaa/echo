@@ -117,6 +117,9 @@
       pane?.placed = { [weak self] in
         self?.placeLayer()
       }
+      pane?.zoomAsked = { [weak self] zoom in
+        self?.zoomInMiddle(to: zoom) ?? false
+      }
       follow(pane?.input)
     }
 
