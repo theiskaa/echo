@@ -1,10 +1,7 @@
 import EchoUI
 import Foundation
 
-/// What each change in Customize Keys does to the person's row: a key moved to another part or added goes to its end,
-/// the left card taking two at most; keys dragged or stepped move within their part; a key removed goes back to Add
-/// Keys, but Pointing, which stays; and Reset puts the standard row back, the person's shortcuts kept. A change that
-/// leaves the row as it was changes nothing, so a row never changed stays the standard one. Pure.
+/// What each change in Customize Keys does to the person's row. Pure.
 nonisolated enum KeyRowEditing {
   /// The choice after a change.
   ///

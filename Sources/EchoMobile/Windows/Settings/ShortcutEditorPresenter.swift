@@ -27,7 +27,7 @@ nonisolated enum ShortcutEditorPresenter {
       },
       key: MenuRowState(
         title: KeyRowEditorWords.key,
-        choices: [KeyRowEditorWords.chooseKey] + RowShortcutRules.keys.map(name),
+        choices: [KeyRowEditorWords.noKey] + RowShortcutRules.keys.map(name),
         chosen: draft.key.flatMap { RowShortcutRules.keys.firstIndex(of: $0) }
           .map { $0 + 1 } ?? .zero
       ),

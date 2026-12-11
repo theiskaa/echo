@@ -1,15 +1,8 @@
 import SwiftUI
 
-/// The middle of the keys row where its keys don't fit: a card of the side cards' glass, as wide as its whole keys and
-/// part of the next, whose keys scroll sideways and rest on whole keys. A key cut at an edge fades from its inner side
-/// to none at the edge, on the keys and never the glass, so its ends stay round; under Increase Contrast it isn't drawn
-/// and a small chevron stands in its room. A modifier held for the next key or locked that is out of view pins to the
-/// edge on its side (``KeyRowPins``), on a cell of its own, the keys under it masked out. Its keys press as the finger
-/// lifts or once it has stayed (``KeyRowTouch``), and a tap on the cut key brings it into view; while one of its keys
-/// is held down, it doesn't scroll. Where it rests is told as it comes to rest, and kept across the row hiding and
-/// showing. The first time it scrolls, it slides one key toward the keys waiting and back, or with Reduce Motion says
-/// so in a tip, but never while VoiceOver runs, whose people move through its keys another way, each scrolled into
-/// view.
+/// The middle of the keys row where its keys don't fit: a card of the side cards' glass whose keys scroll sideways
+/// and rest on whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and its presses waiting
+/// (``KeyRowTouch``).
 struct KeyRowMiddle: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
@@ -47,7 +40,7 @@ struct KeyRowMiddle: View {
     .onScrollPhaseChange { _, now in
       phase = now
       if now == .idle {
-        send(.rest(position.viewID(type: KeyRowKey.self)))
+        send(.middleStart(position.viewID(type: KeyRowKey.self)))
       }
     }
     .mask { mask }

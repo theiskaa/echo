@@ -2,13 +2,8 @@ import EchoUI
 import EchoWire
 import Foundation
 
-/// The keys row as the person arranged it and their own shortcuts, kept as one JSON value. Until the person changes
-/// the row, its fields aren't kept and it is the standard row, which a later version may change for everyone who never
-/// changed theirs. Keys are kept by name, never by place or code. Each field reads on its own, so one a newer Echo
-/// wrote in another shape costs only that field; a name this Echo doesn't know is dropped, a key or a shortcut kept
-/// twice is kept where it first stands, a key in no part it can stand in is dropped, a third key on the left leads the
-/// middle, a shortcut's key whose shortcut is gone is dropped, and Pointing, the only way by touch to switch how
-/// fingers point, comes back at the middle's end. Pure.
+/// The keys row as the person arranged it and their own shortcuts, kept as one JSON value whose fields each read on
+/// their own; the standard row until the person changes it. Pure.
 nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   static let version = 1

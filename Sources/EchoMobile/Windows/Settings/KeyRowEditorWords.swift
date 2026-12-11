@@ -92,7 +92,7 @@ nonisolated enum KeyRowEditorWords {
     comment: "The shortcut's form: over its modifiers and its key"
   )
   static let key = String(localized: "Key", comment: "The shortcut's form: the menu of its key")
-  static let chooseKey = String(localized: "None", comment: "The shortcut's form: its key's menu, before one is picked")
+  static let noKey = String(localized: "None", comment: "The shortcut's form: its key's menu, before one is picked")
   static let save = String(localized: "Save", comment: "The shortcut's form: keeps it")
   static let delete = String(localized: "Delete Shortcut", comment: "The shortcut's form: deletes the one edited")
   static let deleteQuestion = String(

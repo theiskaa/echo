@@ -18,7 +18,7 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)
   /// The middle came to rest with this key first in view; nil at its start.
-  case rest(KeyRowKey?)
+  case middleStart(KeyRowKey?)
   /// The row laid out anew at a width: every key fitting, or a middle that scrolls.
   case laidOut(KeyRowMode, width: CGFloat)
   /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,

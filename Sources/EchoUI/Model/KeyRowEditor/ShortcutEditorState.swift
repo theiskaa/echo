@@ -4,7 +4,7 @@
 public struct ShortcutEditorState: Equatable, Sendable {
   /// "New Shortcut" or "Edit Shortcut".
   public var title: String
-  /// The name field: "Name", what is typed, and "Leave empty to name it after its keys."
+  /// "Name", over the name's field and in it.
   public var nameTitle: String
   /// The name typed.
   public var name: String

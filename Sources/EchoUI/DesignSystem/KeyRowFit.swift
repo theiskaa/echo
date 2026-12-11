@@ -1,15 +1,7 @@
 import SwiftUI
 
-/// How the keys row stands at a width: the person's keys in three parts, a left card that stays, a middle of their
-/// keys, and a right card with More and the arrows that stays. Where every key fits on one glass, nothing scrolls: the
-/// left and middle keys stand at the leading end with a line between them and the right card's at the trailing end, on
-/// two glasses apart where a cell is spare, and the arrows as four keys where three are. Where they don't, the row is
-/// three cards a gap apart, the arrows one pad, and the middle scrolls sideways, showing its whole keys and part of the
-/// next, so a key waiting there shows; where that leaves fewer than two whole keys, the left card's keys lead the
-/// middle's and the row is two cards. The width decides, never the device. More's tray holds More's keys in the
-/// person's order, in lines as many cells wide as the row: F-keys in fours never split, and no key alone on the last
-/// line. Pure, given the row's width, a key's width at the person's text size and the person's keys, so it holds at any
-/// width: a phone's, a folded Duo's, a window beside another.
+/// How the keys row stands at a width, the width deciding, never the device: every key on one glass or two apart, or
+/// three cards or two with the middle scrolling; and More's tray in lines. Pure.
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {

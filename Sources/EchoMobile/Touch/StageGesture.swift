@@ -30,8 +30,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// One the stage didn't make, as the system's own or a view's inside it.
   case system
 
-  /// How long a touch stays before it is a hold, on the keys row's keys and on the picture alike, and how soon after a
-  /// tap on a modifier the next one locks it: 0.4 s, near iOS's own double tap on Shift, one value with the keys row's.
+  /// ``KeyRowLayout/hold``.
   static let holdTime = KeyRowLayout.hold
   /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. Unmeasured.
   static let holdSlack: CGFloat = 10

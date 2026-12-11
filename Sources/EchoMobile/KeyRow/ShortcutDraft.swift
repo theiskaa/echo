@@ -5,7 +5,7 @@ import EchoWire
 nonisolated struct ShortcutDraft: Equatable, Sendable {
   /// The id it is kept by: the edited shortcut's, or a new one's.
   var id: String
-  /// Whether it edits a shortcut already kept.
+  /// Whether it is a new shortcut, not yet kept.
   var isNew: Bool
   /// Its name as typed.
   var name = ""

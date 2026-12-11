@@ -339,7 +339,7 @@ final class MobileController {
       }
     case .keyEditor(let change):
       preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
-      stage?.pane.rowRests(at: nil)
+      stage?.pane.middleRests(at: nil)
     case .shortcutEditor(let change):
       answerShortcut(change)
     case .keys(let event):
@@ -603,7 +603,7 @@ final class MobileController {
       showsKeys: preferences.showsKeys,
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
-      row: preferences.keyRow,
+      keyRow: preferences.keyRow,
       rowWidth: stage?.pane.rowWidth,
       mode: stage?.pane.input.touchMode ?? .touch,
       shortcut: settings.shortcut,
@@ -641,7 +641,7 @@ final class MobileController {
       haptics: playsHaptics && preferences.haptics,
       tip: pane.rowTip,
       mode: pane.input.touchMode,
-      middleStart: pane.rowRest,
+      middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged
     )
   }

@@ -19,7 +19,7 @@ nonisolated struct MobileKeysChoice: Equatable {
   /// Whether the device plays haptics.
   var playsHaptics = false
   /// The keys row as the person arranged it, and their own shortcuts.
-  var row = KeyRowChoice()
+  var keyRow = KeyRowChoice()
   /// How wide the keys row last laid out; nil before it first showed.
   var rowWidth: CGFloat?
   /// How fingers point now, which the row's Pointing key shows.

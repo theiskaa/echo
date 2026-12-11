@@ -25,9 +25,9 @@ final class StagePane {
   /// The tip over the keys row, about pasting without being asked or about the middle's keys scrolling, while it shows.
   private(set) var rowTip: KeyRowTip?
   /// The key first in view where the keys row's middle rests, kept for the visit; nil for its start.
-  private(set) var rowRest: KeyRowKey?
+  private(set) var middleStart: KeyRowKey?
   /// How the keys row last laid out at its width.
-  private(set) var rowMode: KeyRowMode?
+  private var rowMode: KeyRowMode?
   /// How wide the keys row last laid out, which Customize Keys shows it at; nil before it first showed.
   private(set) var rowWidth: CGFloat?
   /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
@@ -184,8 +184,8 @@ final class StagePane {
   /// The keys row's middle came to rest with `key` first in view, kept for the visit.
   ///
   /// - Parameter key: The key; nil for its start.
-  func rowRests(at key: KeyRowKey?) {
-    rowRest = key
+  func middleRests(at key: KeyRowKey?) {
+    middleStart = key
   }
 
   /// The keys row laid out anew at its width: where it changes between fitting and scrolling, or the left card joins
@@ -198,7 +198,7 @@ final class StagePane {
     rowWidth = width
     if mode != rowMode {
       rowMode = mode
-      rowRest = nil
+      middleStart = nil
     }
   }
 
@@ -221,7 +221,7 @@ final class StagePane {
     lineTimer?.cancel()
     lines.switchLine = nil
     hideRowTip()
-    rowRest = nil
+    middleStart = nil
     _ = endReshaping()
     _ = endSettling()
     newVisit()

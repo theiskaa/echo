@@ -1,15 +1,7 @@
 import EchoUI
 
-/// The keys row as it shows: the person's keys where they placed them, More and the arrows in the right card, and
-/// More's tray with Customize last, each with its face, what VoiceOver reads for it and, for a modifier, its latch;
-/// whether the tray is open, which More reads out and shows filled; whether its keys play haptics; the tip over it,
-/// while one shows; where the middle rests and whether it slides once to show it scrolls; and whether its keys send.
-/// More always stands, its tray ending in Customize. Esc, Tab and More show as words, as a Mac prints its keys' names,
-/// the modifiers and ⌦ as their glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system
-/// actions as symbols. The mode key shows how fingers point now, Touch or Trackpad, and the system actions' keys say
-/// the gesture that does the same. A shortcut of the person's shows its keys as macOS writes them and reads its name,
-/// with its keys' names as its value. No key for the on-screen keyboard until typing with it is built, which comes
-/// next. Pure.
+/// The keys row as it shows: the person's keys where they placed them, More and the arrows in the right card, More's
+/// tray ending in Customize, and each key's face, its VoiceOver words and, for a modifier, its latch. Pure.
 nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///

@@ -221,8 +221,8 @@ final class StageController {
       pasteFromRow()
     case .openSystemSettings:
       pane.hideRowTip()
-    case .rest(let key):
-      pane.rowRests(at: key)
+    case .middleStart(let key):
+      pane.middleRests(at: key)
       if pane.rowTip == KeyRowPresenter.scrollTip {
         pane.hideRowTip()
       }

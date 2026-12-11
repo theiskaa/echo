@@ -36,7 +36,7 @@ extension StageInput {
         row.landed(key, at: time)
         return []
       }
-    case .openSystemSettings, .rest, .laidOut, .nudged:
+    case .openSystemSettings, .middleStart, .laidOut, .nudged:
       // The window's own: nothing goes to the Mac.
       break
     }

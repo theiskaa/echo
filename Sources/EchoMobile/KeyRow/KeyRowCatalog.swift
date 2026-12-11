@@ -1,11 +1,7 @@
 import EchoUI
 
 /// Every key the person can place on the keys row, in its groups, each with the name it is kept by, and the row as it
-/// stands until the person changes it: esc and ⌘ in the left card; ⇧, ⌥, ⌃, tab, Paste and Pointing in the middle; the
-/// F-keys, the keys that move through a document and the Mac's keys in More's tray. More, the arrows and the on-screen
-/// keyboard's key stand in the right card and are no catalog keys: More always stands, its tray ending in Customize,
-/// and the arrows can only be hidden, as in the middle they would scroll out of reach. Pointing can't be removed: it is
-/// the only way by touch to switch how fingers point. Pure.
+/// stands until the person changes it. Pure.
 nonisolated enum KeyRowCatalog {
   /// A group of keys, as Add Keys lists them.
   enum Group: CaseIterable {
