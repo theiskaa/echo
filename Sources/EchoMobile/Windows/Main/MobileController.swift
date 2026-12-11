@@ -214,7 +214,8 @@ final class MobileController {
       last: stage?.pane.input.lastInput,
       gestures: gesturesOpen ? GestureListPresenter.state : nil,
       savingOpen: savingOpen,
-      between: stage?.pane.between ?? false
+      between: stage?.pane.between ?? false,
+      trackpadTip: showsTrackpadTip
     )
   }
 
@@ -345,6 +346,8 @@ final class MobileController {
       stage?.pane.input.toggleKeyboard()
     case .switchPointing:
       stage?.switchPointing()
+    case .trackpadTipDone:
+      preferences.trackpadTipDone = true
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -668,6 +671,15 @@ final class MobileController {
       helps: rowHelps,
       sending: input.controlling
     )
+  }
+
+  // Whether the trackpad's first-use card shows: while the person controls a Mac in Trackpad mode, until they put it
+  // away or use the trackpad, once ever on this device.
+  private var showsTrackpadTip: Bool {
+    guard let pane = stage?.pane, !preferences.trackpadTipDone else {
+      return false
+    }
+    return pane.input.controlling && pane.input.touchMode == .trackpad && !pane.input.learnedTrackpad
   }
 
   // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none.

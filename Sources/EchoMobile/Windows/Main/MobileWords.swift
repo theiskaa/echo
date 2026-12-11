@@ -88,6 +88,24 @@ enum MobileWords {
   }
 
   static let settings = String(localized: "Settings", comment: "iPad: the sidebar's gear, which opens Settings")
+  static let trackpadTipTitle = String(
+    localized: "This is your trackpad",
+    comment: "The card under the Mac's picture the first time the person controls it in Trackpad mode: its title"
+  )
+  static let trackpadTipWords = String(
+    localized: """
+      Slide a thumb here to move the pointer. Tap to click. Two fingers scroll, and a two-finger tap right-clicks.
+      """,
+    comment: "The trackpad's first-use card: what a thumb and two fingers do in the room around the Mac's picture"
+  )
+  static let trackpadTipNote = String(
+    localized: "Slide to move the pointer. Tap to click.",
+    comment: "The trackpad's first-use tip, short, over the Mac's picture where the room has no space for its card"
+  )
+  static let gotIt = String(
+    localized: "Got It",
+    comment: "The trackpad's first-use card: the button that puts it away for good"
+  )
 
   static func yourMacSees(_ here: Here) -> String {
     switch here {

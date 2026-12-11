@@ -22,6 +22,11 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
+  /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click, so the trackpad's
+  /// first-use card has done its work.
+  private(set) var learnedTrackpad = false
+  // What of the trackpad the person has used: a finger moving the pointer, and a tap.
+  @ObservationIgnored private var trackpadUse = (moved: false, tapped: false)
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
   /// focus on the Mac entered a field.
   var typing = false {
@@ -548,6 +553,7 @@ final class StageInput {
         send(message)
       }
       touch.tapped(button, at: time)
+      usedTrackpad(tapped: true)
       keys.row { $0.use(held: $1) }
       return place
     }
@@ -776,7 +782,20 @@ final class StageInput {
       in: picture
     )
     send(pointer.move(to: point, in: picture))
+    usedTrackpad(moved: true)
     return point
+  }
+
+  // The person used the trackpad: once a finger has moved the pointer and a tap clicked in Trackpad mode, they know it.
+  private func usedTrackpad(moved: Bool = false, tapped: Bool = false) {
+    guard touchMode == .trackpad, !learnedTrackpad else {
+      return
+    }
+    trackpadUse.moved = trackpadUse.moved || moved
+    trackpadUse.tapped = trackpadUse.tapped || tapped
+    if trackpadUse.moved, trackpadUse.tapped {
+      learnedTrackpad = true
+    }
   }
 
   // What the person last used on the picture.

@@ -38,6 +38,7 @@ final class MobilePreferences {
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
+    static let trackpadTip = "trackpadTip"
   }
 
   // The zoom to type at first: 100%.
@@ -130,6 +131,12 @@ final class MobilePreferences {
   /// Whether the tip about the Mac trackpad's gestures has shown, as it shows once ever.
   var gestureTipShown: Bool {
     didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
+  }
+
+  /// Whether the trackpad's first-use card was put away, or the person moved the pointer and clicked with it, so it
+  /// never shows again.
+  var trackpadTipDone: Bool {
+    didSet { defaults.set(trackpadTipDone, forKey: Key.trackpadTip) }
   }
 
   /// Whether Echo saves energy while Low Power Mode or Low Data Mode is on, as Settings' Save Energy says: on unless
@@ -230,6 +237,7 @@ final class MobilePreferences {
     pointingDefault = defaults.string(forKey: Key.pointingDefault)
       .flatMap(TouchMode.init(rawValue:))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
+    trackpadTipDone = defaults.bool(forKey: Key.trackpadTip)
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)

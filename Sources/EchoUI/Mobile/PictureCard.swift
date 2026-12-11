@@ -15,12 +15,28 @@ import SwiftUI
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
+  /// Puts the trackpad's first-use card away for good.
+  var tipDone: () -> Void = {}
   @ViewBuilder let picture: Picture
 
   var body: some View {
     GeometryReader { room in
-      card(in: PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true), room: room.size)
+      let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
+      card(in: frame, room: room.size)
+        .overlay(alignment: .topLeading) {
+          if let tip = state?.trackpadTip, case .room(let space) = tipPlace(frame, room: room.size) {
+            TrackpadTipCard(tip: tip, done: tipDone)
+              .frame(width: space.width, height: space.height)
+              .offset(x: space.minX, y: space.minY)
+              .transition(.opacity)
+          }
+        }
     }
+  }
+
+  // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard.
+  private func tipPlace(_ frame: CGRect, room: CGSize) -> TrackpadTipLayout.Place {
+    TrackpadTipLayout.place(in: room, picture: frame.offsetBy(dx: .zero, dy: -lift))
   }
 
   // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
@@ -48,7 +64,11 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .overlay(alignment: .bottom) {
-        if let hint = state?.hint {
+        if let tip = state?.trackpadTip, tipPlace(frame, room: room) == .note {
+          TrackpadTipNote(tip: tip, done: tipDone)
+            .padding(.bottom, MainLayout.hintBottom + footCover)
+            .transition(.opacity)
+        } else if let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)
         }

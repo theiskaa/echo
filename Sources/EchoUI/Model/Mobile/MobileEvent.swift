@@ -70,6 +70,8 @@ public enum MobileEvent: Equatable, Sendable {
   case toggleKeyboard
   /// Switches how fingers point on the visit's Mac, Touch or Trackpad, kept for that Mac, from a menu.
   case switchPointing
+  /// Puts the trackpad's first-use card away for good.
+  case trackpadTipDone
   /// Opens Help › Gestures, from the menu bar.
   case showGestures
   /// Closes Help › Gestures.

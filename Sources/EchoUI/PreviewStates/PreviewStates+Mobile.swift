@@ -382,6 +382,16 @@
     /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
     static let mobileHint = ControlHintState(keys: "⌘ /", words: "takes control", visit: 1)
 
+    /// The trackpad's first-use card, in the words iOS shows in English.
+    static let trackpadTip = TrackpadTipState(
+      title: "This is your trackpad",
+      words: """
+        Slide a thumb here to move the pointer. Tap to click. Two fingers scroll, and a two-finger tap right-clicks.
+        """,
+      note: "Slide to move the pointer. Tap to click.",
+      done: "Got It"
+    )
+
     /// The line at the picture's foot after ⌘Tab went to this device.
     static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
 
@@ -466,6 +476,15 @@
       var chrome = mobileControlled
       chrome.status = "Controlling"
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
+    }
+
+    /// Studio's picture the first time it is controlled in Trackpad mode: the trackpad's first-use card in the room.
+    static var mobileTrackpadTip: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      var picture = MobilePictureState(shape: displayShape, chrome: chrome)
+      picture.trackpadTip = trackpadTip
+      return mobileShowing(picture)
     }
 
     /// Studio's picture while controlling, after ⌘Tab went to this device.
@@ -655,6 +674,7 @@
         PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
         PreviewSample(name: "watching", state: mobileWatching),
         PreviewSample(name: "controlling", state: mobileControlling),
+        PreviewSample(name: "trackpad-tip", state: mobileTrackpadTip),
         PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
         PreviewSample(name: "controlling-view-menu", state: mobileViewMenu),
         PreviewSample(name: "keys", state: mobileKeys(keyRow)),

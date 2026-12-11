@@ -176,6 +176,14 @@ final class StageController {
         preferences.gestureTipShown = true
       }
     }
+    // The trackpad's first-use card goes for good once the person moved the pointer and clicked with a finger.
+    follow { [weak pane] in
+      pane?.input.learnedTrackpad ?? false
+    } apply: { learned in
+      if learned {
+        preferences.trackpadTipDone = true
+      }
+    }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     follow { [preferences] in
       preferences.saveEnergy

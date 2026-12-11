@@ -26,6 +26,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// Whether the stage draws the card's face, edge and shadow itself, round what it shows as a zoom moves, so the card
   /// hugs a picture shorter than its room rather than taking the whole room the moment a zoom leaves Fit.
   public var cardOnStage = false
+  /// The trackpad's first-use card, the first time the person controls a Mac in Trackpad mode, until they put it away
+  /// or move the pointer and click; nil otherwise.
+  public var trackpadTip: TrackpadTipState?
 
   /// Creates the state.
   public init(

@@ -72,6 +72,20 @@ struct StageInputTouchTests {
     #expect(pointer.buttons.isEmpty)
   }
 
+  @Test("the trackpad is learned once a finger moved the pointer and a tap clicked in Trackpad mode, not in Touch mode")
+  func learnsTheTrackpad() {
+    let (input, _) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
+    #expect(!input.learnedTrackpad)
+    input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
+    #expect(input.learnedTrackpad)
+    let (touch, _) = StageInput.controlling()
+    touch.tap(Click.primary, at: landed, in: picture, time: .zero)
+    touch.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
+    #expect(!touch.learnedTrackpad)
+  }
+
   @Test("a two-finger tap in Trackpad mode, a right click, arms no drag")
   func rightClickArmsNothing() {
     let (input, sent) = StageInput.controlling()
