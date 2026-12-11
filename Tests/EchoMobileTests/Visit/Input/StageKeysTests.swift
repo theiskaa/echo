@@ -256,8 +256,8 @@ struct StageKeysTests {
     (StageKeys(choice: { KeyboardChoice(shortcut: Self.graveChord) }, clock: clock), Recorder<InputMessage>())
   }
 
-  private func input(_ sent: Recorder<InputMessage>) -> ViewerInput {
-    ViewerInput(clipboard: .empty, send: { sent.record($0) })
+  private func input(_ sent: Recorder<InputMessage>) -> VisitInput {
+    VisitInput(clipboard: .empty, send: { sent.record($0) })
   }
 
   private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "", at time: Duration = .zero) -> KeyPress {

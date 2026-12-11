@@ -44,7 +44,7 @@
         watchingInput: {}
       )
       pane.begin(
-        ViewerInput(clipboard: clipboard.reader()) { message in
+        VisitInput(clipboard: clipboard.reader()) { message in
           Log.stage.notice("Would send \(kind(of: message), privacy: .public)")
         }
       )

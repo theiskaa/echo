@@ -82,13 +82,13 @@ package final class Visit {
   // Bumped by a click on the picture while watching, so Control bounces once.
   @ObservationIgnored private var pulse = 0
   @ObservationIgnored private var session: ViewerSession?
-  @ObservationIgnored private(set) var input: ViewerInput?
+  @ObservationIgnored private(set) var input: VisitInput?
   @ObservationIgnored private var task: Task<Void, Never>?
   @ObservationIgnored private var delay: Task<Void, Never>?
   @ObservationIgnored private var noting: Task<Void, Never>?
   @ObservationIgnored private var still: Task<Void, Never>?
   // The wait the window shows, whose patience `still` counts down.
-  @ObservationIgnored private var waited: ViewerWait?
+  @ObservationIgnored private var waited: VisitWait?
   @ObservationIgnored private let question = CodeQuestion()
   @ObservationIgnored private var visits = 0
   // Counts each Mac opened, which a visit's input belongs to, as a visit keeps its input when paired again.
@@ -397,7 +397,7 @@ package final class Visit {
     self.files = files
     connects += 1
     let opened = connects
-    let input = ViewerInput(
+    let input = VisitInput(
       clipboard: front.clipboard(),
       pasting: { [transfers = files.transfers] in await VisitFiles.paste($0, on: transfers) },
       held: front.surface.held,
@@ -840,7 +840,7 @@ package final class Visit {
     guard let visit else {
       return
     }
-    countDown(ViewerWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
+    countDown(VisitWait(ViewerPresenter.shown(state.phase, paused: state.paused?.picture)))
     connection = state.isOpening ? .opening(visit.address) : .idle
     let awake = if case .connected(let watching) = state.phase { watching.screenAwake } else { false }
     if awake != screenAwake {
@@ -866,7 +866,7 @@ package final class Visit {
 
   // Counts a wait down from when it begins, so the window says Reconnecting over the picture once a reconnect has
   // lasted, and what to check once any wait has; a new wait, or none, starts again.
-  private func countDown(_ wait: ViewerWait?) {
+  private func countDown(_ wait: VisitWait?) {
     guard wait != waited else {
       return
     }

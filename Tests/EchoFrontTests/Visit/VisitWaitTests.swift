@@ -7,7 +7,7 @@ import Testing
 @testable import EchoFront
 
 @MainActor
-struct ViewerWaitTests {
+struct VisitWaitTests {
   private let display = DisplayInfo(
     id: 1,
     name: "Built-in Retina Display",
@@ -29,28 +29,28 @@ struct ViewerWaitTests {
 
   @Test("connecting is a wait, and a silent Mac is the same wait as a reconnect; a picture, a code or an end is not")
   func waits() {
-    #expect(ViewerWait(.connecting) == .connecting)
-    #expect(ViewerWait(.connected(watching(drawn: false))) == .connecting)
-    #expect(ViewerWait(.reconnecting(watching())) == .reconnecting)
+    #expect(VisitWait(.connecting) == .connecting)
+    #expect(VisitWait(.connected(watching(drawn: false))) == .connecting)
+    #expect(VisitWait(.reconnecting(watching())) == .reconnecting)
     var silent = watching()
     silent.silent = true
-    #expect(ViewerWait(.connected(silent)) == .reconnecting)
-    #expect(ViewerWait.connecting.reconnectingAfter == nil)
-    #expect(ViewerWait.reconnecting.reconnectingAfter == Motion.reconnectingChip)
-    #expect(ViewerWait(.connected(watching())) == nil)
-    #expect(ViewerWait(.connected(watching(.locked))) == nil)
-    #expect(ViewerWait(.connected(watching(.screenRecordingOff, drawn: false))) == nil)
-    #expect(ViewerWait(.waiting(SampleCode.code, matched: false)) == nil)
-    #expect(ViewerWait(.ended(.stopped)) == nil)
+    #expect(VisitWait(.connected(silent)) == .reconnecting)
+    #expect(VisitWait.connecting.reconnectingAfter == nil)
+    #expect(VisitWait.reconnecting.reconnectingAfter == Motion.reconnectingChip)
+    #expect(VisitWait(.connected(watching())) == nil)
+    #expect(VisitWait(.connected(watching(.locked))) == nil)
+    #expect(VisitWait(.connected(watching(.screenRecordingOff, drawn: false))) == nil)
+    #expect(VisitWait(.waiting(SampleCode.code, matched: false)) == nil)
+    #expect(VisitWait(.ended(.stopped)) == nil)
     var quitting = watching(.screenRecordingOff, drawn: false)
     quitting.note(.ended)
-    #expect(ViewerWait(.reconnecting(quitting)) == nil)
+    #expect(VisitWait(.reconnecting(quitting)) == nil)
   }
 
   @Test("a reconnect that got in but hasn't drawn is still the same wait")
   func reconnectThatGotIn() {
     let paused = watching()
     let shown = ViewerPresenter.shown(.connected(watching(drawn: false)), paused: paused)
-    #expect(ViewerWait(shown) == .reconnecting)
+    #expect(VisitWait(shown) == .reconnecting)
   }
 }

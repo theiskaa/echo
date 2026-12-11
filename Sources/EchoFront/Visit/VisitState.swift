@@ -6,7 +6,7 @@ import EchoWire
 /// a fresh one, so nothing of a visit, such as control or a paused picture, reaches the next.
 package struct VisitState {
   /// Where the visit has got to.
-  package var phase = ViewerPhase.connecting
+  package var phase = VisitPhase.connecting
   /// Whether the person watches or controls.
   package var mode = ViewerMode.watching
   /// Fit, or one pixel per pixel.

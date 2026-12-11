@@ -85,7 +85,7 @@ struct MobilePresenterTests {
   // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
   // shows, as a visit has it, or as `onStage` says, as for a message in its place after the first picture.
   private func visit(
-    _ phase: ViewerPhase,
+    _ phase: VisitPhase,
     serial: Int = 1,
     onStage: Bool? = nil,
     typed: Bool = false,
@@ -138,7 +138,7 @@ struct MobilePresenterTests {
   }
 
   // Studio's visit in `phase` with Studio chosen: its bar, and its page.
-  private func visiting(_ phase: ViewerPhase) -> (bar: HeaderState?, stage: MobileStageState) {
+  private func visiting(_ phase: VisitPhase) -> (bar: HeaderState?, stage: MobileStageState) {
     let shown = state([studio], chosen: chosen, visit: visit(phase))
     return (shown.bar, shown.stage)
   }
@@ -380,7 +380,7 @@ struct MobilePresenterTests {
 
   @Test("once the Mac lets this device in, the bar says Disconnect")
   func letInDisconnectsInTheBar() throws {
-    let letIn = ViewerPhase.connected(Watching(name: "Studio"))
+    let letIn = VisitPhase.connected(Watching(name: "Studio"))
     let disconnect = try #require(visit(letIn).chrome.trailing)
     let (bar, stage) = visiting(letIn)
     guard case .connecting(let message) = stage else {
@@ -470,7 +470,7 @@ struct MobilePresenterTests {
     locked.locked = true
     var stopped = watching
     stopped.pictureProblem = .pictureFailed
-    for phase in [ViewerPhase.connected(locked), .connected(stopped)] {
+    for phase in [VisitPhase.connected(locked), .connected(stopped)] {
       let shown = state([studio], chosen: chosen, visit: visit(phase, onStage: true))
       #expect(shown.stage != .picture)
       #expect(shown.columns == .page)

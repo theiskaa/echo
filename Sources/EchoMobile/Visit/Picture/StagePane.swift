@@ -187,7 +187,7 @@ final class StagePane {
   /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
   ///
   /// - Parameter input: The visit's input.
-  func begin(_ input: ViewerInput) {
+  func begin(_ input: VisitInput) {
     self.input.begin(input)
     newVisit()
   }

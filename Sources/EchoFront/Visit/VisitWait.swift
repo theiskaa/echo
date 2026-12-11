@@ -3,7 +3,7 @@ import EchoViewer
 
 /// A wait the window shows, which says what to check once it has lasted: connecting, or a picture paused while the
 /// link is silent or reconnecting.
-package enum ViewerWait: Equatable {
+package enum VisitWait: Equatable {
   /// Connecting, or connected before the first picture.
   case connecting
   /// The link went silent, or dropped and is tried again, over the paused picture.
@@ -12,7 +12,7 @@ package enum ViewerWait: Equatable {
   /// The wait the window shows, if it shows one.
   ///
   /// - Parameter phase: The phase shown, as ``ViewerPresenter/shown(_:paused:)`` gives it.
-  package init?(_ phase: ViewerPhase) {
+  package init?(_ phase: VisitPhase) {
     switch phase {
     case .connecting:
       self = .connecting

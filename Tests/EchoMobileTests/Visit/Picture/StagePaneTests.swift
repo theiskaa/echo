@@ -30,7 +30,7 @@ struct StagePaneTests {
   func controlNoteOncePerVisit() async {
     let clock = ManualClock()
     let pane = quietPane(clock: clock)
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.watching))
     #expect(!pane.lines.noteShown)
     pane.draw(.studio(.controlling))
@@ -42,7 +42,7 @@ struct StagePaneTests {
     pane.draw(.studio(.controlling))
     #expect(!pane.lines.noteShown)
     pane.end()
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.controlling))
     #expect(pane.lines.noteShown)
   }
@@ -83,7 +83,7 @@ struct StagePaneTests {
     let (pane, told) = paneTelling()
     pane.resize(CGSize(width: 2360, height: 1640))
     pane.end()
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     pane.show(display: builtIn)
     #expect(told.all.isEmpty)
@@ -129,7 +129,7 @@ struct StagePaneTests {
     var events = StageEvents.none
     events.resized = { told.record($0) }
     pane.events = events
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
     return (pane, told)
   }
@@ -241,7 +241,7 @@ struct StagePaneTests {
     pane.room(PictureRoom(whole: CGSize(width: 400, height: 700)))
     #expect(pane.input.touchMode == .touch)
     pane.end()
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .trackpad)
   }
@@ -361,7 +361,7 @@ struct StagePaneTests {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.picked = { picked }
     pane.preferred = { preferred }
-    pane.begin(ViewerInput(clipboard: .empty, send: { _ in }))
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.input.keyChanged(true)
     pane.input.activeChanged(true)
     return pane

@@ -8,7 +8,7 @@ import Testing
 @testable import EchoFront
 
 @MainActor
-struct ViewerInputTests {
+struct VisitInputTests {
   private static let onClipboard = FileEnd.landed(FileLanding(outcome: .onClipboard, name: "a.pdf"))
   private static let file = ClipboardCopy.files([URL(filePath: "/tmp/a.pdf")])
 
@@ -16,7 +16,7 @@ struct ViewerInputTests {
   func paste() async throws {
     let recorder = Recorder<InputMessage>()
     let clipboard = FakeClipboard(asks: true)
-    let input = ViewerInput(clipboard: clipboard.seam) { recorder.record($0) }
+    let input = VisitInput(clipboard: clipboard.seam) { recorder.record($0) }
     let text = try #require(ClipboardText("copied here"))
     clipboard.copy(.text(text))
     let paste = try #require(Key(code: 9, down: true, modifiers: .command))
@@ -31,8 +31,8 @@ struct ViewerInputTests {
   func arrive() throws {
     let recorder = Recorder<InputMessage>()
     let (asks, allows) = (FakeClipboard(asks: true), FakeClipboard())
-    let asking = ViewerInput(clipboard: asks.seam) { recorder.record($0) }
-    let allowed = ViewerInput(clipboard: allows.seam) { recorder.record($0) }
+    let asking = VisitInput(clipboard: asks.seam) { recorder.record($0) }
+    let allowed = VisitInput(clipboard: allows.seam) { recorder.record($0) }
     let text = try #require(ClipboardText("copied here"))
     asks.copy(.text(text))
     allows.copy(.text(text))
@@ -48,7 +48,7 @@ struct ViewerInputTests {
     let pasted = Recorder<ClipboardCopy>()
     let (steps, step) = AsyncStream<PasteHold.Step>.makeStream()
     let clipboard = FakeClipboard()
-    let input = ViewerInput(
+    let input = VisitInput(
       clipboard: clipboard.seam,
       pasting: { copy in
         pasted.record(copy)
@@ -79,8 +79,8 @@ struct ViewerInputTests {
     _ recorder: Recorder<InputMessage>,
     _ pasted: Recorder<ClipboardCopy>,
     holding held: Modifiers = .command
-  ) -> ViewerInput {
-    ViewerInput(
+  ) -> VisitInput {
+    VisitInput(
       clipboard: clipboard.seam,
       pasting: { copy in
         pasted.record(copy)
@@ -210,7 +210,7 @@ struct ViewerInputTests {
     let pasted = Recorder<ClipboardCopy>()
     let (steps, step) = AsyncStream<PasteHold.Step>.makeStream()
     let clipboard = FakeClipboard()
-    let input = ViewerInput(
+    let input = VisitInput(
       clipboard: clipboard.seam,
       pasting: { copy in
         pasted.record(copy)

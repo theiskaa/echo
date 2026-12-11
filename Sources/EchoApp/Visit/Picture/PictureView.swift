@@ -9,7 +9,7 @@ import QuartzCore
 final class PictureView: NSView {
   let metalLayer = CAMetalLayer()
   /// Where the input goes.
-  var input: ViewerInput?
+  var input: VisitInput?
   /// The shortcut that takes control and gives it back, as the person has it now, which stays this Mac's.
   var shortcut: () -> ControlShortcut = { .standard }
   /// Called on the control shortcut, to take control or give it back.

@@ -258,7 +258,7 @@ struct StageInputTouchTests {
     let clipboard = MobileClipboard(.empty)
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
     let sent = Recorder<InputMessage>()
-    input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
     return (input, sent)
   }
 

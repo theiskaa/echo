@@ -52,7 +52,7 @@ final class StageInput {
   /// This device's clipboard, read inside a paste.
   @ObservationIgnored let clipboard: MobileClipboard
   /// The visit's input, while there is a visit.
-  @ObservationIgnored private(set) var visit: ViewerInput?
+  @ObservationIgnored private(set) var visit: VisitInput?
 
   // The Mac's one pointer, from a trackpad, a mouse or fingers.
   @ObservationIgnored private var pointer = StagePointer()
@@ -141,7 +141,7 @@ final class StageInput {
   /// A visit begins, or carries on after a pause: its input goes through `input`.
   ///
   /// - Parameter input: The visit's input.
-  func begin(_ input: ViewerInput) {
+  func begin(_ input: VisitInput) {
     visit = input
     chrome = nil
     route()

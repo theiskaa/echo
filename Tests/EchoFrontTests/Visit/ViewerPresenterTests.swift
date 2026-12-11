@@ -38,7 +38,7 @@ struct ViewerPresenterTests {
   ]
 
   private func chrome(
-    _ phase: ViewerPhase,
+    _ phase: VisitPhase,
     mode: ViewerMode = .watching,
     shown: Bool = true,
     chip: Bool = true,

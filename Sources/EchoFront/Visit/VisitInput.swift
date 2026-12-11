@@ -9,7 +9,7 @@ import EchoWire
 /// waits for them as ``PasteHold`` says; once that ran out, a ⌘V pressed while they are still on their way waits for
 /// them as ``LatePaste`` says.
 @MainActor
-package final class ViewerInput {
+package final class VisitInput {
   // What waits behind a ⌘V being read: input, or another ⌘V, which goes only if the first did, or once a late paste
   // lands, as otherwise it would paste what was on the other Mac's clipboard before.
   private enum Held {

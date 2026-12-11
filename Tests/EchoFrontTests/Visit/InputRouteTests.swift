@@ -12,7 +12,7 @@ struct InputRouteTests {
 
   private let display = DisplayInfo(id: 1, name: "D", pixelWidth: 100, pixelHeight: 50, pointWidth: 50, pointHeight: 25)
 
-  private func chrome(_ phase: ViewerPhase, mode: ViewerMode) -> ViewerChromeState {
+  private func chrome(_ phase: VisitPhase, mode: ViewerMode) -> ViewerChromeState {
     ViewerPresenter.chrome(
       macs: VisitMacs(own: "a", id: "", thisDevice: "b", looks: MacLooks(), here: .mac),
       phase: phase,

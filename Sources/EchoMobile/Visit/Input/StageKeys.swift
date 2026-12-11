@@ -55,7 +55,7 @@ final class StageKeys {
   private var command: CommandPress?
   private var resigned: Duration?
   // Where keys go, while controlling.
-  private var input: ViewerInput?
+  private var input: VisitInput?
 
   /// Creates the keys, watching.
   ///
@@ -81,7 +81,7 @@ final class StageKeys {
   /// down on the Mac.
   ///
   /// - Parameter input: Where they go.
-  func start(_ input: ViewerInput) {
+  func start(_ input: VisitInput) {
     self.input = input
     remaps.isOn = choice().remaps
     row.letGo()

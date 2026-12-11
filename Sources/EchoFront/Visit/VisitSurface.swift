@@ -8,7 +8,7 @@ package struct VisitSurface: Sendable {
   /// A renderer for the picture's layer; nil when the device can't draw.
   package var renderer: @MainActor @Sendable () -> PictureRenderer?
   /// A visit begins: everything of the last is forgotten, and input goes through the one given.
-  package var begin: @MainActor @Sendable (ViewerInput) -> Void
+  package var begin: @MainActor @Sendable (VisitInput) -> Void
   /// The visit ended: its input stops and its picture goes.
   package var end: @MainActor @Sendable () -> Void
   /// A new session knows no size yet: the next viewport goes whatever it is.
@@ -52,7 +52,7 @@ package struct VisitSurface: Sendable {
   ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
-    begin: @escaping @MainActor @Sendable (ViewerInput) -> Void,
+    begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
     end: @escaping @MainActor @Sendable () -> Void,
     newSession: @escaping @MainActor @Sendable () -> Void,
     display: @escaping @MainActor @Sendable (DisplayInfo) -> Void,

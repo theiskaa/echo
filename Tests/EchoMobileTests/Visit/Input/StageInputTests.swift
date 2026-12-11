@@ -119,7 +119,7 @@ struct StageInputTests {
     let grave = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice(shortcut: grave) }, clock: ManualClock())
     let sent = Recorder<InputMessage>()
-    input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
     return (input, sent)
   }
 

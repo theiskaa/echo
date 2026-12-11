@@ -124,7 +124,7 @@ final class PicturePane: NSView {
   /// the last visit is forgotten, and input goes through `input`. Whoever starts a visit calls this once.
   ///
   /// - Parameter input: Where the visit's input goes.
-  func begin(_ input: ViewerInput) {
+  func begin(_ input: VisitInput) {
     leftOut.leaveOut(hostWindow)
     report.newVisit()
     display = nil

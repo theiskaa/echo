@@ -11,7 +11,7 @@ final class PaneInput {
   private let picture: PictureView
   private let preferences: Preferences
   private let onToggle: () -> Void
-  private var input: ViewerInput?
+  private var input: VisitInput?
   private var chrome: ViewerChromeState?
   private var covered = false
   private var keyUps: Any?
@@ -72,7 +72,7 @@ final class PaneInput {
   /// A visit began: its input goes through `input`, and whether this Mac is at its screen is followed.
   ///
   /// - Parameter input: Where the visit's input goes.
-  func begin(_ input: ViewerInput) {
+  func begin(_ input: VisitInput) {
     self.input = input
     picture.input = input
     chrome = nil

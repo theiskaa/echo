@@ -38,7 +38,7 @@ package final class VisitFiles {
     didSet { seenChanged() }
   }
   /// The visit's input, with which a paste that never landed goes again.
-  weak var input: ViewerInput?
+  weak var input: VisitInput?
   /// Whether the window is key, without which the person isn't reading the card.
   var isKey = false {
     didSet { seenChanged() }

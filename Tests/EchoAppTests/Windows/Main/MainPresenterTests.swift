@@ -81,7 +81,7 @@ struct MainPresenterTests {
     )
   }
 
-  private func chrome(_ phase: ViewerPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
+  private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
       macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
       phase: phase,
@@ -113,7 +113,7 @@ struct MainPresenterTests {
     return watching
   }
 
-  private func shown(_ phase: ViewerPhase? = nil, onStage: Bool, connectingShown: Bool = true) -> VisitShown {
+  private func shown(_ phase: VisitPhase? = nil, onStage: Bool, connectingShown: Bool = true) -> VisitShown {
     var chrome = chrome(phase ?? .connected(picture()))
     if !connectingShown, case .connecting = phase {
       chrome.message = nil

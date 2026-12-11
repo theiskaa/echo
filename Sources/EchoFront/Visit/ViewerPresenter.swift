@@ -31,7 +31,7 @@ package enum ViewerPresenter {
   /// - Returns: What the window draws around and over the picture.
   package static func chrome(
     macs: VisitMacs,
-    phase: ViewerPhase,
+    phase: VisitPhase,
     mode: ViewerMode,
     scale: ViewerScale,
     showsStats: Bool,
@@ -234,7 +234,7 @@ package enum ViewerPresenter {
   ///   - phase: Where the visit has got to.
   ///   - paused: The picture a reconnect paused, while one is under way.
   /// - Returns: The phase the window shows.
-  package static func shown(_ phase: ViewerPhase, paused: Watching?) -> ViewerPhase {
+  package static func shown(_ phase: VisitPhase, paused: Watching?) -> VisitPhase {
     guard case .connected(let watching) = phase, let paused, !watching.pictureShown, watching.pictureProblem == nil,
       !watching.cantDecode
     else {

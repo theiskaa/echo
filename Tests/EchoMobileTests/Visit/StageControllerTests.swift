@@ -476,7 +476,7 @@ struct StageControllerTests {
   private func controlling(_ stage: StageController) -> Recorder<InputMessage> {
     let sent = Recorder<InputMessage>()
     let input = stage.pane.input
-    input.begin(ViewerInput(clipboard: .empty, send: { sent.record($0) }))
+    input.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
     input.show(.controlling)
     return sent
   }
