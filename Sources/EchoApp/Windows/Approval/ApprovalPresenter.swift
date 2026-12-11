@@ -38,12 +38,7 @@ enum ApprovalPresenter {
     left: Duration,
     locale: Locale = .current
   ) -> ApprovalState {
-    // Whole seconds, as the countdown shows them, so it turns orange as it reads 0:10.
-    let seconds = max(left, .zero) / .seconds(1)
-    let remaining = Duration.seconds(seconds.rounded())
-    let style = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1))
-      .locale(locale)
-    let time = remaining.formatted(style)
+    let countdown = countdown(left: left, locale: locale)
     return ApprovalState(
       title: ApprovalWords.title(Self.shown(request.name)),
       message: ApprovalWords.message,
@@ -55,9 +50,24 @@ enum ApprovalPresenter {
       remembers: choice.remember,
       deny: ApprovalWords.deny,
       allow: ApprovalWords.allow,
-      countdown: ApprovalWords.countdown(time),
-      urgent: remaining <= urgentFrom
+      countdown: countdown.text,
+      urgent: countdown.urgent
     )
+  }
+
+  /// The time left to answer a request, as the prompt and the sheet that pairs an iPhone or iPad both say it.
+  ///
+  /// - Parameters:
+  ///   - left: The time left.
+  ///   - locale: How it is written.
+  /// - Returns: The sentence, and whether the time is nearly up.
+  static func countdown(left: Duration, locale: Locale = .current) -> (text: String, urgent: Bool) {
+    // Whole seconds, as the countdown shows them, so it turns orange as it reads 0:10.
+    let seconds = max(left, .zero) / .seconds(1)
+    let remaining = Duration.seconds(seconds.rounded())
+    let style = Duration.TimeFormatStyle(pattern: .minuteSecond(padMinuteToLength: 1))
+      .locale(locale)
+    return (ApprovalWords.countdown(remaining.formatted(style)), remaining <= urgentFrom)
   }
 
   /// The prompt held a moment after nobody answered in time: what happened, with nothing to press.

@@ -16,20 +16,15 @@ final class ApprovalController {
   private let window: CardWindow
   private let fade: CardFade
   private var ticking: Task<Void, Never>?
-  // Which request the prompt came up with, and when, for whether a click on Allow counts.
-  private var shownAt: (id: String, at: ContinuousClock.Instant)?
-  // Whether a choice on the prompt was changed other than by the person's own click or key, for the request it shows;
-  // Allow then needs the owner confirmed.
-  private var choicesElsewhere = false
-  // macOS asking the owner to confirm an Allow; a second press waits for that answer rather than asking again.
-  private var confirming: Task<Void, Never>?
-  // The request the prompt shows, and whether the person here answered it, for whether it ran out once it goes.
+  // What a press on Allow does, by the rule the sheet that pairs an iPhone or iPad follows too.
+  private let press: AllowPress
+  // The request the prompt shows, for what it says once that goes unanswered.
   private var prompted: PairingRequest?
-  private var answered = false
   private var ranOutHold: Task<Void, Never>?
 
   init(echo: EchoController) {
     self.echo = echo
+    press = AllowPress(echo: echo)
     hosting.sizingOptions = [.intrinsicContentSize]
     window = CardWindow(content: hosting.pinnedToTop(), onEverySpace: true, keyboard: .afterClick)
     window.level = .floating
@@ -60,14 +55,8 @@ final class ApprovalController {
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
     // inherits the keyboard from the last: Return allows only a request the person clicked.
-    if shownAt?.id != request.id {
-      shownAt = (request.id, .now)
-      choicesElsewhere = false
-      answered = false
-      stopConfirming()
-      if window.isKeyWindow {
-        fade.drop()
-      }
+    if press.shows(request), window.isKeyWindow {
+      fade.drop()
     }
     // A prompt already counting down is only redrawn, and placed again once its size changed; one taken off for a new
     // request comes back without the keyboard.
@@ -92,14 +81,13 @@ final class ApprovalController {
   private func went() {
     ticking?.cancel()
     ticking = nil
-    stopConfirming()
+    press.stop()
     // Already saying it ran out: that holds its time.
     guard ranOutHold == nil else {
       return
     }
-    let upFor = shownAt.map { $0.at.duration(to: .now) } ?? .zero
     defer { prompted = nil }
-    guard let request = prompted, ApprovalPresenter.ranOut(upFor: upFor, answered: answered) else {
+    guard let request = prompted, ApprovalPresenter.ranOut(upFor: press.upFor, answered: press.answered) else {
       // A prompt the person clicked goes at once, so a request that comes during a fade can't find it holding the
       // keyboard.
       if window.isKeyWindow {
@@ -169,55 +157,15 @@ final class ApprovalController {
     let origin = PressOrigin.now(in: window)
     switch event {
     case .letControl(let on):
-      choicesElsewhere = choicesElsewhere || origin != .person
+      press.choiceChanged(by: origin)
       echo.send(.letControl(on))
     case .remember(let on):
-      choicesElsewhere = choicesElsewhere || origin != .person
+      press.choiceChanged(by: origin)
       echo.send(.remember(on))
     case .allow:
-      let upFor = shownAt.map { $0.at.duration(to: .now) } ?? .zero
-      guard ApprovalPresenter.counts(id: request.id, shown: shownAt?.id, upFor: upFor) else {
-        return
-      }
-      guard ApprovalPresenter.confirms(origin, choicesByPerson: !choicesElsewhere) else {
-        answered = true
-        echo.send(.allow(id: request.id))
-        return
-      }
-      confirm(request)
+      press.allow(request, from: origin)
     case .deny:
-      answered = true
-      echo.send(.decline(id: request.id))
+      press.deny(request)
     }
-  }
-
-  // Allow pressed other than by the person's own click or key, or after a choice was: the Mac goes in once macOS
-  // confirms the owner, if the same request still asks with the same choices.
-  private func confirm(_ request: PairingRequest) {
-    guard confirming == nil else {
-      return
-    }
-    let id = request.id
-    let asked = echo.prompt
-    // Unstructured: macOS's dialog, up until the owner answers; cancelled, which takes the dialog away, when the
-    // request goes or another replaces it.
-    confirming = Task { [weak self] in
-      let confirmed = await OwnerCheck.confirm(ApprovalPresenter.confirmation(request))
-      guard let self, !Task.isCancelled else {
-        return
-      }
-      self.confirming = nil
-      let asking = self.echo.host.request?.id
-      let choice = self.echo.prompt
-      if confirmed, ApprovalPresenter.counts(id: id, asking: asking, choice: choice, confirmedFor: asked) {
-        self.answered = true
-        self.echo.send(.allow(id: id))
-      }
-    }
-  }
-
-  private func stopConfirming() {
-    confirming?.cancel()
-    confirming = nil
   }
 }
