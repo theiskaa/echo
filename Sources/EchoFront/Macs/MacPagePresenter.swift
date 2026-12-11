@@ -35,7 +35,7 @@ package enum MacPagePresenter {
       badge: nil,
       name: row.name,
       line: nil,
-      // While another Mac is open here, opening this one leaves it, as the panel's row says.
+      // While another Mac is open here, opening this one leaves it, as its row says.
       open: visiting == nil ? MacWords.open(row.name.inSentence) : row.open,
       canOpen: row.canOpen,
       isDimmed: row.isDimmed,

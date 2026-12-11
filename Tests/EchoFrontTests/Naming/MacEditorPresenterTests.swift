@@ -9,7 +9,7 @@ import Testing
 struct MacEditorPresenterTests {
   @Test("with nothing chosen the icon the name suggests is selected, there is nothing to reset, and the field is empty")
   func nothingChosen() {
-    let edit = MacEdit(.thisMac, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
+    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
     let state = MacEditorPresenter.state(edit, target: .thisMac, here: .mac)
     #expect(state.name.isEmpty)
     #expect(state.placeholder == "Kaan's Mac Studio")
@@ -46,7 +46,7 @@ struct MacEditorPresenterTests {
 
   @Test("this Mac's editor stands at this Mac whatever is listed")
   func thisMacsEditor() {
-    let edit = MacEdit(.thisMac, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
+    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
     #expect(MacEditorPresenter.state(edit, in: [], here: .mac)?.target == .thisMac)
   }
 

@@ -20,8 +20,8 @@ extension SettingsPresenter {
     macOS: OperatingSystemVersion
   ) -> SharingPageState {
     SharingPageState(
-      name: looks.thisMac.shownName(own: name),
-      symbol: looks.thisMac.shownIcon(own: name)
+      name: looks.thisDevice.shownName(own: name),
+      symbol: looks.thisDevice.shownIcon(own: name)
         .symbol,
       nameDetail: SettingsWords.nameDetail,
       edit: MacEditorWords.edit,

@@ -101,7 +101,7 @@ struct MobilePresenterTests {
       case .ended: (false, true)
       }
     let chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+      macs: VisitMacs(own: "Studio", id: studio.choiceID, thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
       phase: phase,
       mode: .watching,
       scale: scale,

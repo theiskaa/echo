@@ -8,10 +8,10 @@ package struct VisitMacs: Equatable {
   package var ownName: String
   /// The other Mac's icon.
   package var icon: MacIcon
-  /// This Mac's name, as the other Mac knows it.
-  package var thisMac: String
-  /// This Mac's icon.
-  var thisMacIcon: MacIcon
+  /// This device's name, as the other Mac knows it.
+  package var thisDevice: String
+  /// This device's icon.
+  var thisDeviceIcon: MacIcon
   /// The device this end of the visit is.
   package var here: Here
 }
@@ -22,17 +22,17 @@ extension VisitMacs {
   /// - Parameters:
   ///   - own: The name the other Mac gives itself.
   ///   - id: The other Mac's ``ListedMac/choiceID``.
-  ///   - thisMac: This Mac's own name.
+  ///   - thisDevice: This device's own name.
   ///   - looks: The names and icons chosen.
   ///   - here: The device this end of the visit is.
-  package init(own: String, id: String, thisMac: String, looks: MacLooks, here: Here) {
+  package init(own: String, id: String, thisDevice: String, looks: MacLooks, here: Here) {
     let look = looks.look(id)
     self.init(
       name: look.shownName(own: own),
       ownName: own,
       icon: look.shownIcon(own: own),
-      thisMac: looks.thisMac.shownName(own: thisMac),
-      thisMacIcon: looks.thisMac.shownIcon(own: thisMac),
+      thisDevice: looks.thisDevice.shownName(own: thisDevice),
+      thisDeviceIcon: looks.thisDevice.shownIcon(own: thisDevice),
       here: here
     )
   }

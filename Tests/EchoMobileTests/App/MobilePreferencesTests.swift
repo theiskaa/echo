@@ -105,7 +105,7 @@ struct MobilePreferencesTests {
     first.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: "key AAAA")
     let again = MobilePreferences(suite.defaults)
     #expect(again.looks.look("key AAAA") == MacLook(name: "Desk", icon: .iMac))
-    #expect(again.looks.thisMac == MacLook(name: "Maya's iPad", icon: .iPad))
+    #expect(again.looks.thisDevice == MacLook(name: "Maya's iPad", icon: .iPad))
   }
 
   @Test("the gesture tip is kept as shown once it has shown")

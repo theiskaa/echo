@@ -80,8 +80,8 @@ final class MainController {
       panel: echo.panel(looks: looks),
       macs: echo.directory.listed,
       facts: facts,
-      name: looks.thisMac.shownName(own: echo.ownName),
-      icon: looks.thisMac.shownIcon(own: echo.ownName),
+      name: looks.thisDevice.shownName(own: echo.ownName),
+      icon: looks.thisDevice.shownIcon(own: echo.ownName),
       looks: looks,
       canLook: echo.canLook,
       looking: echo.isLooking,
@@ -210,7 +210,7 @@ final class MainController {
     let looks = echo.looks
     switch target {
     case .thisMac:
-      session.editing = MacEdit(.thisMac, place: place, own: echo.ownName, look: looks.thisMac)
+      session.editing = MacEdit(.thisDevice, place: place, own: echo.ownName, look: looks.thisDevice)
     case .mac(let id):
       guard let mac = echo.directory.listed.first(where: { $0.id == id }) else {
         return

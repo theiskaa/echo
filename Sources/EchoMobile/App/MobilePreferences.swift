@@ -200,12 +200,12 @@ final class MobilePreferences {
   /// its own.
   var looks: MacLooks {
     var looks = macLooks
-    looks.thisMac = MacLook(name: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) }, icon: .iPad)
+    looks.thisDevice = MacLook(name: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) }, icon: .iPad)
     return looks
   }
 
   /// The name the Macs see this iPad by.
   var shownName: String {
-    looks.thisMac.shownName(own: MobileWords.iPad)
+    looks.thisDevice.shownName(own: MobileWords.iPad)
   }
 }

@@ -3,10 +3,10 @@ import EchoUI
 /// A Mac's name and icon while the person changes them: which Mac, where, and the draft, which every place the Mac
 /// shows follows until it is saved or put back. Pure.
 package struct MacEdit: Equatable {
-  /// What the Mac's looks are kept by: this Mac, or another by its ``ListedMac/choiceID``.
+  /// What the Mac's looks are kept by: this device, or a Mac by its ``ListedMac/choiceID``.
   package enum Mac: Equatable {
     /// The device the person is at.
-    case thisMac
+    case thisDevice
     /// Another Mac, by its ``ListedMac/choiceID``.
     case other(id: String)
   }
@@ -88,8 +88,8 @@ package struct MacEdit: Equatable {
   package func shown(over looks: MacLooks) -> MacLooks {
     var shown = looks
     switch mac {
-    case .thisMac:
-      shown.thisMac = look
+    case .thisDevice:
+      shown.thisDevice = look
     case .other(let id):
       shown.keep(look, for: id)
     }

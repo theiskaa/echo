@@ -68,8 +68,8 @@ struct MainPresenterTests {
       panel: panel,
       macs: macs,
       facts: PageFacts(here: .mac, unpaired: unpaired),
-      name: looks.thisMac.shownName(own: "MacBook Pro"),
-      icon: looks.thisMac.shownIcon(own: "MacBook Pro"),
+      name: looks.thisDevice.shownName(own: "MacBook Pro"),
+      icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
       canLook: true,
       looking: looking,
@@ -83,7 +83,7 @@ struct MainPresenterTests {
 
   private func chrome(_ phase: ViewerPhase, mode: ViewerMode = .watching) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: VisitMacs(own: "isswork", id: "", thisMac: "MacBook Pro", looks: MacLooks(), here: .mac),
+      macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
       phase: phase,
       mode: mode,
       scale: .fit,
@@ -324,7 +324,7 @@ struct MainPresenterTests {
   @Test("this Mac's row shows the name and icon chosen for it")
   func thisMacLook() {
     var looks = MacLooks()
-    looks.thisMac = MacLook(name: "Desk", icon: .iMac)
+    looks.thisDevice = MacLook(name: "Desk", icon: .iMac)
     let thisMac = state(looks: looks).sidebar.thisMac
     #expect(thisMac.name == "Desk")
     #expect(thisMac.symbol == MacIcon.iMac.symbol)

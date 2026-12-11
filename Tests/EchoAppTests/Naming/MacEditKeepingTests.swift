@@ -11,7 +11,7 @@ struct MacEditKeepingTests {
     var other = MacEdit(.other(id: "key AAAA"), place: .onPage, own: "isswork", look: MacLook())
     other.change(.name("Desk"))
     #expect(other.keeping == .keepLook(MacLook(name: "Desk"), id: "key AAAA"))
-    let thisMac = MacEdit(.thisMac, place: .onRow, own: "Studio", look: MacLook(icon: .macMini))
-    #expect(thisMac.keeping == .keepThisMacLook(MacLook(icon: .macMini)))
+    let thisDevice = MacEdit(.thisDevice, place: .onRow, own: "Studio", look: MacLook(icon: .macMini))
+    #expect(thisDevice.keeping == .keepThisMacLook(MacLook(icon: .macMini)))
   }
 }

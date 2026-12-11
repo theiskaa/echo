@@ -18,7 +18,7 @@ struct MobileMenuPresenterTests {
   // A visit to Studio in `phase`, its Mac with two displays, the second shown.
   private func visit(_ phase: ViewerPhase, ended: Bool = false) -> VisitShown {
     var chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisMac: MobileWords.iPad, looks: MacLooks(), here: .iPad),
+      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
       phase: phase,
       mode: .watching,
       scale: .actual,

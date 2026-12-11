@@ -75,7 +75,7 @@ final class EchoController {
 
   /// This Mac's name, as other Macs see it: the one the person chose, else its own.
   var name: String {
-    preferences.looks.thisMac.shownName(own: ownName)
+    preferences.looks.thisDevice.shownName(own: ownName)
   }
 
   /// This Mac's own name, which the person's choice takes the place of.
@@ -232,7 +232,7 @@ final class EchoController {
       preferences.looks.keep(look, for: id)
     case .keepThisMacLook(let look):
       let was = name
-      preferences.looks.thisMac = look
+      preferences.looks.thisDevice = look
       if name != was {
         // The name read as the call is made, so of two quick renames the last always wins.
         tell { await $0.rename(self.name) }

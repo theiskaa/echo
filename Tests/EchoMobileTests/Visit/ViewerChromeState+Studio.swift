@@ -21,7 +21,7 @@ extension ViewerChromeState {
     )
     watching.pictureShown = true
     return ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisMac: "iPad", looks: MacLooks(), here: .iPad),
+      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "iPad", looks: MacLooks(), here: .iPad),
       phase: .connected(watching),
       mode: mode,
       scale: .fit,

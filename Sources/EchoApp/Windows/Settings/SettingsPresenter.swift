@@ -116,8 +116,8 @@ enum SettingsPresenter {
           keys: MenuKeys.sidebar.shown
         ),
         thisMac: ThisMacSummary(
-          name: looks.thisMac.shownName(own: name),
-          symbol: looks.thisMac.shownIcon(own: name)
+          name: looks.thisDevice.shownName(own: name),
+          symbol: looks.thisDevice.shownIcon(own: name)
             .symbol,
           status: sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
           isSharing: sharing

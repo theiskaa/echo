@@ -51,7 +51,7 @@ struct ViewerPresenterTests {
     here: Here = .mac,
     named name: String = "work"
   ) -> ViewerChromeState {
-    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: here)
+    var macs = VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: here)
     macs.name = name
     return ViewerPresenter.chrome(
       macs: macs,
@@ -515,7 +515,7 @@ struct ViewerPresenterTests {
     watching: Watching? = nil,
     note: String? = nil
   ) -> ViewerChromeState {
-    var macs = VisitMacs(own: "Studio", id: "", thisMac: "iPad", looks: MacLooks(), here: .mac)
+    var macs = VisitMacs(own: "Studio", id: "", thisDevice: "iPad", looks: MacLooks(), here: .mac)
     macs.here = .iPad
     return ViewerPresenter.chrome(
       macs: macs,

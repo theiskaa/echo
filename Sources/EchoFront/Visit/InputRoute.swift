@@ -1,7 +1,7 @@
 import EchoUI
 
 /// When the person's input goes to the other Mac: only during a visit, while controlling, with the window key, a live
-/// picture, and nothing over it; and which keys are caught first, by the Mac's event tap or the iPad's stage.
+/// picture, and nothing over it; and which keys are caught first, by the Mac's event tap or this device's stage.
 package enum InputRoute {
   /// Which keys are caught first.
   package enum Caught: Equatable {
@@ -14,13 +14,12 @@ package enum InputRoute {
   }
 
   /// Whether input goes to the other Mac now. The picture's view hears the pointer by where it is, not by what is
-  /// drawn over it, so while the sidebar or the prompt covers the picture, or the window is changing Space, nothing
-  /// goes.
+  /// drawn over it, so while something covers the picture, nothing goes.
   ///
   /// - Parameters:
-  ///   - focus: Whether the window has the person: key, on the Space on screen, this Mac at its screen.
+  ///   - focus: Whether the window has the person: key, on the Space on screen, the device at its screen.
   ///   - chrome: What the window shows of the visit; nil while there is none.
-  ///   - covered: Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
+  ///   - covered: Whether something covers the picture.
   /// - Returns: Whether keys, clicks and the clipboard go to the other Mac.
   package static func isControlling(_ focus: WindowFocus, _ chrome: ViewerChromeState?, covered: Bool) -> Bool {
     guard let chrome else {
@@ -30,7 +29,7 @@ package enum InputRoute {
       && chrome.message == nil
   }
 
-  /// Which keys the tap catches: the control shortcut while the window is in front with a Mac that can be controlled,
+  /// Which keys are caught first: the control shortcut while the window is in front with a Mac that can be controlled,
   /// watching or controlling, and every key while controlling when the person lets Echo take macOS's shortcuts too.
   /// The shortcut is caught too while a paused picture would bring control back, so it can be given back, and while
   /// the picture is covered.
@@ -39,8 +38,8 @@ package enum InputRoute {
   ///   - focus: Whether the window has the person.
   ///   - chrome: What the window shows of the visit; nil while there is none, when nothing is caught.
   ///   - systemShortcuts: Whether system shortcuts go to the other Mac.
-  ///   - covered: Whether the sidebar or the switch prompt is over the picture, or the window is changing Space.
-  /// - Returns: What the tap catches.
+  ///   - covered: Whether something covers the picture.
+  /// - Returns: What is caught first.
   package static func caught(_ focus: WindowFocus, _ chrome: ViewerChromeState?, systemShortcuts: Bool, covered: Bool)
     -> Caught
   {

@@ -1,10 +1,16 @@
 import EchoLink
 
-/// Every name and icon chosen on this Mac: this Mac's own, and each other Mac's by its ``ListedMac/choiceID``, its
-/// paired key once paired, else its address.
+/// Every name and icon chosen on this device: its own, and each Mac's by its ``ListedMac/choiceID``, its paired key
+/// once paired, else its address.
 package struct MacLooks: Equatable, Codable {
-  /// This Mac's.
-  package var thisMac = MacLook()
+  // Kept under the names they were first stored by.
+  private enum CodingKeys: String, CodingKey {
+    case thisDevice = "thisMac"
+    case others
+  }
+
+  /// This device's.
+  package var thisDevice = MacLook()
   private var others: [String: MacLook] = [:]
 
   /// Creates looks with nothing chosen.

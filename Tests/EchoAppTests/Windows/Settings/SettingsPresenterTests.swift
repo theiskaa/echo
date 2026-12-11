@@ -109,7 +109,7 @@ struct SettingsPresenterTests {
   @Test("the sidebar says whether this Mac is shared, under the name and icon chosen for it")
   func thisMacSummary() {
     var looks = MacLooks()
-    looks.thisMac = MacLook(name: "Studio")
+    looks.thisDevice = MacLook(name: "Studio")
     let shared = state(.about, looks: looks).sidebar.thisMac
     #expect(shared.name == "Studio")
     #expect(shared.symbol == MacIcon.macStudio.symbol)
@@ -126,7 +126,7 @@ struct SettingsPresenterTests {
     let work = PairedMac(name: "work", address: "work.local", key: key, mayConnectHere: true)
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk", icon: .iMac), for: ListedMac.choiceID(key: work.key))
-    looks.thisMac = MacLook(name: "Studio")
+    looks.thisDevice = MacLook(name: "Studio")
     let macs = SettingsPresenter.macsPage(macs: [work], others: [], looks: looks)
     #expect(macs.allowed.macs.map(\.name) == ["Desk"])
     #expect(macs.opened.macs.map(\.symbol) == [MacIcon.iMac.symbol])

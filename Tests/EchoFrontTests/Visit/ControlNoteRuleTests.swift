@@ -48,7 +48,7 @@ struct ControlNoteRuleTests {
     )
     watching.pictureShown = true
     return ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisMac: "MacBook Pro", looks: MacLooks(), here: .mac),
+      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
       phase: .connected(watching),
       mode: mode,
       scale: .fit,

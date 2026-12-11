@@ -33,9 +33,9 @@ struct PreferencesTests {
     first.pairAgain = true
     first.listLost = true
     first.noteAsked(.accessibility)
-    first.looks.thisMac = MacLook(name: "Desk", icon: .iMac)
+    first.looks.thisDevice = MacLook(name: "Desk", icon: .iMac)
     let again = Preferences(defaults)
-    #expect(again.looks.thisMac == MacLook(name: "Desk", icon: .iMac))
+    #expect(again.looks.thisDevice == MacLook(name: "Desk", icon: .iMac))
     #expect(again.showStats)
     #expect(again.pairAgain)
     #expect(again.listLost)

@@ -645,7 +645,7 @@ package final class Visit {
     let shapes: @Sendable (PointerShape) -> Void = { report.yield(.pointerShape($0)) }
     let session = ViewerSession(
       identity: front.identity,
-      name: macs(front.facts()).thisMac,
+      name: macs(front.facts()).thisDevice,
       store: front.store,
       copied: { report.yield(.copied($0)) },
       offered: { report.yield(.offered($0, $1)) },
@@ -913,7 +913,7 @@ package final class Visit {
     VisitMacs(
       own: visit?.name ?? "",
       id: visit?.choiceID ?? "",
-      thisMac: facts.name,
+      thisDevice: facts.name,
       looks: facts.looks,
       here: facts.here
     )

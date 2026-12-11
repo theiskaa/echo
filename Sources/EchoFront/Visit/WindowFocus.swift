@@ -7,7 +7,7 @@ package struct WindowFocus: Equatable, Sendable {
   package let isKey: Bool
   /// Whether the window's Space is the one on screen.
   package let isOnActiveSpace: Bool
-  /// Whether this Mac is locked, asleep or switched to another user.
+  /// Whether the device is locked, asleep or switched to another user.
   package let isAway: Bool
 
   /// Creates the focus.

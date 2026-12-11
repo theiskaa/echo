@@ -9,7 +9,7 @@ package enum ViewerPresenter {
   /// The chrome.
   ///
   /// - Parameters:
-  ///   - macs: The two Macs' names and icons, and the device this is; this Mac's name is for a fix the person at the
+  ///   - macs: The two Macs' names and icons, and the device this is; this device's name is for a fix the person at the
   ///     other Mac makes.
   ///   - phase: Where the visit has got to.
   ///   - mode: Watching or controlling, as the person chose; while the picture is paused, what comes back with it.
@@ -84,7 +84,7 @@ package enum ViewerPresenter {
       ),
       statsLines: []
     )
-    let figures = (other: macs.icon.symbol, here: macs.thisMacIcon.symbol)
+    let figures = (other: macs.icon.symbol, here: macs.thisDeviceIcon.symbol)
     switch phase {
     case .connecting:
       // Cancel is under the words once connecting shows; until then the Mac's page stays, with nothing to cancel.
@@ -163,7 +163,7 @@ package enum ViewerPresenter {
       state.message = ended(
         ending,
         name: name,
-        thisMac: macs.thisMac.inSentence,
+        thisDevice: macs.thisDevice.inSentence,
         here: macs.here,
         macs: figures,
         pairAgainFailed: pairAgainFailed,
@@ -246,7 +246,7 @@ package enum ViewerPresenter {
   private static func ended(
     _ ending: ViewerEnding,
     name: String,
-    thisMac: String,
+    thisDevice: String,
     here: Here,
     macs: (other: String, here: String),
     pairAgainFailed: String?,
@@ -310,11 +310,11 @@ package enum ViewerPresenter {
         device: macs.other,
         badge: grey(ViewerFigure.unpaired),
         title: ViewerWords.lostPairing(name),
-        body: ViewerWords.lostPairingBody(name, thisMac, here: here),
+        body: ViewerWords.lostPairingBody(name, thisDevice, here: here),
         secondary: close,
         action: next(ViewerWords.tryAgain, .again),
         help: ViewerWords.onMac(name),
-        helpPath: ViewerWords.forgetPath(thisMac)
+        helpPath: ViewerWords.forgetPath(thisDevice)
       )
     case .otherKey:
       // Take care: Return closes, so pairing with a Mac that may not be this one's is always a choice.

@@ -142,7 +142,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     case .editThisMac:
       let echo = handler.echo
       keepLook()
-      session.editing = MacEdit(.thisMac, place: .onRow, own: echo.ownName, look: echo.looks.thisMac)
+      session.editing = MacEdit(.thisDevice, place: .onRow, own: echo.ownName, look: echo.looks.thisDevice)
       redraw()
     case .editor(let change):
       if let kept = MacEdit.answer(change, to: &session.editing) {

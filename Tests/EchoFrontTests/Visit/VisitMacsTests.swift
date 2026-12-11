@@ -9,14 +9,14 @@ struct VisitMacsTests {
   func chosen() {
     var looks = MacLooks()
     looks.keep(MacLook(name: "Desk", icon: .macMini), for: "key AAAA")
-    looks.thisMac = MacLook(icon: .macPro)
-    let macs = VisitMacs(own: "isswork", id: "key AAAA", thisMac: "Home", looks: looks, here: .mac)
+    looks.thisDevice = MacLook(icon: .macPro)
+    let macs = VisitMacs(own: "isswork", id: "key AAAA", thisDevice: "Home", looks: looks, here: .mac)
     let shown = VisitMacs(
       name: "Desk",
       ownName: "isswork",
       icon: .macMini,
-      thisMac: "Home",
-      thisMacIcon: .macPro,
+      thisDevice: "Home",
+      thisDeviceIcon: .macPro,
       here: .mac
     )
     #expect(macs == shown)

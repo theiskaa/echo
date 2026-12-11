@@ -12,7 +12,7 @@ struct SwitchChoiceTests {
       choiceID: "isswork",
       serial: 1,
       chrome: ViewerPresenter.chrome(
-        macs: VisitMacs(own: "isswork", id: "", thisMac: "MacBook Pro", looks: MacLooks(), here: .mac),
+        macs: VisitMacs(own: "isswork", id: "", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
         phase: .connecting,
         mode: .watching,
         scale: .fit,

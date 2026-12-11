@@ -19,7 +19,7 @@ package enum MacEditorPresenter {
       name: edit.name,
       placeholder: edit.own,
       nameLabel: MacEditorWords.name,
-      note: edit.mac == .thisMac ? MacEditorWords.othersSee : MacEditorWords.onlyHere(here),
+      note: edit.mac == .thisDevice ? MacEditorWords.othersSee : MacEditorWords.onlyHere(here),
       icon: icon,
       choices: MacIcon.macs.map { MacIconChoice(icon: $0, name: MacEditorWords.icon($0), isSelected: $0 == icon) },
       iconsLabel: MacEditorWords.icon,
@@ -39,7 +39,7 @@ package enum MacEditorPresenter {
   /// - Returns: What the editor draws; nil once another Mac being changed is no longer listed.
   package static func state(_ edit: MacEdit, in macs: [ListedMac], here: Here) -> MacEditorState? {
     switch edit.mac {
-    case .thisMac:
+    case .thisDevice:
       state(edit, target: .thisMac, here: here)
     case .other(let id):
       macs.first { $0.choiceID == id }

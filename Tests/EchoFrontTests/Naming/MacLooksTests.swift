@@ -16,8 +16,9 @@ struct MacLooksTests {
   @Test("looks kept before read back as they were, this device's name and every other Mac's")
   func keptLooksRead() throws {
     let kept = Data(#"{"thisMac":{"name":"Studio"},"others":{"work.local":{"name":"Desk"}}}"#.utf8)
-    let looks = try JSONDecoder().decode(MacLooks.self, from: kept)
-    #expect(looks.thisMac.name == "Studio")
+    let decoder = JSONDecoder()
+    let looks = try decoder.decode(MacLooks.self, from: kept)
+    #expect(looks.thisDevice.name == "Studio")
     #expect(looks.look("work.local").name == "Desk")
   }
 
