@@ -381,9 +381,13 @@
       chrome.status = "Controlling"
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
       state.keys = row
-      state.keysItem = "Hide Keys"
+      state.keysItem = hideKeys
       return state
     }
+
+    /// The bar's menu item that brings the keys row back, and the one that hides it.
+    static let showKeys = "Show Keys"
+    static let hideKeys = "Hide Keys"
 
     /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
     static var mobileKeysPaused: MobileMainState {
@@ -484,6 +488,9 @@
       [sidebarMacs[0], sidebarMacs[1], row, sidebarMacs[2]]
     }
 
+    /// The sample whose keys row has its arrow going (``keyRowLitBeat``).
+    static let litKeys = "keys-lit"
+
     /// Every state of the window on iOS, each under the short name a debug build shows it by.
     static let mobileMains = [
       PreviewSample(name: "list", state: mobileList),
@@ -513,7 +520,7 @@
       PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
       PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
       PreviewSample(name: "keys-more-latched", state: mobileKeys(keyRowMoreLatched)),
-      PreviewSample(name: "keys-lit", state: mobileKeys(keyRow)),
+      PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
       PreviewSample(name: "keys-option-once", state: mobileKeys(keyRowOptionOnce)),
       PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
       PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),

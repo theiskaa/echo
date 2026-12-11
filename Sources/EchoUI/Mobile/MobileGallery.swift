@@ -80,7 +80,7 @@
     public var body: some View {
       sample
         // The arrow going, which only the lit sample has.
-        .environment(name == "keys-lit" ? PreviewStates.keyRowLitBeat : nil)
+        .environment(name == PreviewStates.litKeys ? PreviewStates.keyRowLitBeat : nil)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
     }
@@ -143,7 +143,7 @@
         state?.keys?.tip = nil
       case .toggleKeys:
         state?.keys = state?.keys == nil ? keys : nil
-        state?.keysItem = state?.keys == nil ? "Show Keys" : "Hide Keys"
+        state?.keysItem = state?.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
       case .pictureRoom(let measured):
         room(measured)
       case .closeGestures:
