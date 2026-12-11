@@ -29,27 +29,22 @@ nonisolated enum TextSending {
   ]
 
   /// What one character typed with `held` would do if it cut the person off: the shared Mac types one character with
-  /// a modifier held as the key that types it there, with ⇧ for a capital, and "q" in either case, or any character
-  /// outside ASCII, which a layout without Latin letters can put on the Q key, may be Q.
+  /// a modifier held as the key that types it there, with ⇧ for a capital, so "q" in either case is Q on any layout. A
+  /// character outside ASCII may be Q only on a Mac whose layout has no Latin letters, which only the shared Mac knows,
+  /// and it posts nothing for one that is.
   ///
   /// - Parameters:
   ///   - text: The text typed.
   ///   - held: The modifiers down on the Mac: the row's latches and a hardware keyboard's.
-  /// - Returns: What it would do; nil for a chord that cuts nothing off, or text that goes as text.
+  /// - Returns: What it would do; nil for a chord that cuts nothing off, or text that isn't "q".
   static func cutsOff(typing text: String, with held: Modifiers) -> CutOff? {
-    guard text.count == 1, let character = text.first else {
-      return nil
-    }
-    let chords: [Modifiers]
-    switch character {
-    case "q": chords = [held]
-    case "Q": chords = [held.union(.shift)]
-    case _ where !character.isASCII: chords = [held, held.union(.shift)]
+    let chord: Modifiers
+    switch text {
+    case "q": chord = held
+    case "Q": chord = held.union(.shift)
     default: return nil
     }
-    return chords.lazy
-      .compactMap { chord in cutOffs.first { $0.modifiers == chord.intersection(.chord) }?.cut }
-      .first
+    return cutOffs.first { $0.modifiers == chord.intersection(.chord) }?.cut
   }
 
   /// The parts, in order.

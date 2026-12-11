@@ -55,11 +55,11 @@ struct TextSendingTests {
     #expect(TextSending.cutsOff(typing: "q", with: [.control, .option, .command]) == nil)
   }
 
-  @Test("a capital Q gains ⇧, and a character outside ASCII may be the Q key, but other letters and longer text never")
+  @Test("a capital Q gains ⇧, and a character outside ASCII, other letters and longer text are never refused here")
   func typedCutsOffWhich() {
     #expect(TextSending.cutsOff(typing: "Q", with: .command) == .logsOut)
-    #expect(TextSending.cutsOff(typing: "й", with: [.control, .command]) == .locks)
-    #expect(TextSending.cutsOff(typing: "Й", with: .command) == .logsOut)
+    #expect(TextSending.cutsOff(typing: "ü", with: .command) == nil)
+    #expect(TextSending.cutsOff(typing: "й", with: [.control, .command]) == nil)
     #expect(TextSending.cutsOff(typing: "w", with: [.control, .command]) == nil)
     #expect(TextSending.cutsOff(typing: "qq", with: [.control, .command]) == nil)
   }
