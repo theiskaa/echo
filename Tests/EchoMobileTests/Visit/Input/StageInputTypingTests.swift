@@ -109,6 +109,23 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .once)
   }
 
+  @Test("q typed while ⌥⇧Tab holds ⇧⌘ on the Mac in ⌥⇧'s place isn't sent, as it would log out of the Mac")
+  func refusesThroughSwitcherRemap() {
+    let (input, sent) = controlling()
+    let cut = Recorder<RowShortcutRules.CutOff>()
+    input.events.cutOff = { what, _ in cut.record(what) }
+    let shift = 1 << 17
+    let option = 1 << 19
+    _ = input.began(.test(0xE1, shift))
+    _ = input.began(.test(0xE2, shift | option))
+    _ = input.began(.test(0x2B, shift | option, "\t"))
+    _ = input.ended(.test(0x2B, shift | option, "\t"))
+    let before = sent.all.count
+    input.type("q")
+    #expect(sent.all.count == before)
+    #expect(cut.all == [.logsOut])
+  }
+
   @Test("a q waiting in the strip stays there when Send would lock the Mac with it")
   func refusedSendWaits() {
     let (input, sent) = controlling()

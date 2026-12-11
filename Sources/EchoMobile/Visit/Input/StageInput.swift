@@ -63,6 +63,9 @@ final class StageInput {
   @ObservationIgnored private var isActive = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored private var picking: Set<UInt8> = []
+  /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
+  /// after the remaps.
+  @ObservationIgnored private(set) var macModifiers: Modifiers = []
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -716,9 +719,17 @@ final class StageInput {
   }
 
   /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
-  /// the let go: Trackpad mode's pointer stays where the Mac's was sent, and the system swipes forget what they left
-  /// open.
+  /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
+  /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
     touch.noted(message)
+    switch message {
+    case .key(let key):
+      macModifiers = key.modifiers
+    case .letGo:
+      macModifiers = []
+    default:
+      break
+    }
   }
 }

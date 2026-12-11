@@ -73,7 +73,7 @@ extension StageInput {
     guard controlling, typed.sends else {
       return
     }
-    let down = keys.modifiersDown
+    let down = macModifiers.union(keys.rowModifiers)
     if let cut = RowShortcutRules.cutsOff(typing: typed.waiting, with: down) {
       events.cutOff(cut, down)
       return
@@ -159,7 +159,7 @@ extension StageInput {
   // or logs out of it, it goes, and a once is used up.
   private func go(_ text: TypedText) {
     keys.row { $0.interrupt(held: $1) }
-    let down = keys.modifiersDown
+    let down = macModifiers.union(keys.rowModifiers)
     if let cut = RowShortcutRules.cutsOff(typing: text.text, with: down) {
       events.cutOff(cut, down)
       return

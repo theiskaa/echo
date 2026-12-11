@@ -70,9 +70,9 @@ final class StageKeys {
     reader.held
   }
 
-  /// The modifiers down on the Mac from here: the keys row's and a hardware keyboard's.
-  var modifiersDown: Modifiers {
-    reader.held.union(row.modifiers)
+  /// The modifiers the keys row holds down on the Mac.
+  var rowModifiers: Modifiers {
+    row.modifiers
   }
 
   /// Control began: keys go to `input` from now, the modifier keys held going down first, through the remaps, so a ⌥
