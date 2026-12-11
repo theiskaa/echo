@@ -1,7 +1,8 @@
 #if DEBUG
   /// The device the window's samples are drawn for: its name and its system's, which their sentences say, its symbol,
-  /// and whether it has a menu bar, which decides what the bar's View menu holds. The gallery draws them for the device
-  /// it runs on (``current``); a preview draws them for an iPad.
+  /// whether it has a menu bar, which decides what the bar's View menu holds, and whether fingers point on it as a
+  /// trackpad's, which makes the room under a controlled picture the deck. The gallery draws them for the device it
+  /// runs on (``current``); a preview draws them for an iPad.
   public struct SampleDevice: Sendable {
     /// Its name, as a sentence says it: "this iPad".
     let name: String
@@ -11,15 +12,24 @@
     let symbol: String
     /// Whether it has a menu bar.
     let menuBar: Bool
+    /// Whether fingers point on it as a trackpad's while it controls a Mac, as its room's size says they do.
+    let trackpad: Bool
 
     /// An iPad.
-    public static let iPad = SampleDevice(name: "iPad", system: "iPadOS", symbol: MacIcon.iPad.symbol, menuBar: true)
+    public static let iPad = SampleDevice(
+      name: "iPad",
+      system: "iPadOS",
+      symbol: MacIcon.iPad.symbol,
+      menuBar: true,
+      trackpad: false
+    )
     /// An iPhone.
     public static let iPhone = SampleDevice(
       name: "iPhone",
       system: "iOS",
       symbol: MacIcon.iPhone.symbol,
-      menuBar: false
+      menuBar: false,
+      trackpad: true
     )
 
     /// The device the samples being made are for.
