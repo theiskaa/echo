@@ -1,6 +1,6 @@
 import Foundation
 
-/// Exactly 32 bytes in pairing: a random value, or the SHA-256 that commits to one.
+/// Exactly 32 bytes in pairing: a random value, the SHA-256 that commits to one, or an invite's proof.
 public struct PairingBytes: Equatable, Sendable {
   static let size = 32
 

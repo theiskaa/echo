@@ -73,6 +73,8 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("control-focus-wanted") { ControlMessage.focusWanted(FocusWanted(true)) },
     Sample("control-action-off") { ControlMessage.actionOff(ActionOff(.notificationCenter)) },
+    Sample("control-pair-invite") { ControlMessage.pairInvite(PairInvite(proof: bytes(96))) },
+    Sample("control-invite-spent") { ControlMessage.inviteSpent(.used) },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
       ControlMessage.clockReply(ClockReply(id: 9, sent: 1_000_000_123, received: 2_000_000_456, replied: 2_000_000_789))

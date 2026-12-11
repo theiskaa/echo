@@ -400,8 +400,8 @@ enum HostSession {
         wantFocus(said.wanted)
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
-      case .hello, .pairCommit, .pairReveal, .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice,
-        .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff:
+      case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
+        .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff:
         throw .garbled
       }
     }

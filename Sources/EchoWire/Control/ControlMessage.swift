@@ -46,4 +46,8 @@ public enum ControlMessage: Sendable, Equatable {
   case focusWanted(FocusWanted)
   /// A system action the viewer asked for that the shared Mac couldn't carry out.
   case actionOff(ActionOff)
+  /// The viewer's proof that it read the code the shared Mac shows.
+  case pairInvite(PairInvite)
+  /// The shared Mac's answer to a proof that matches no invite it holds good.
+  case inviteSpent(InviteSpent)
 }

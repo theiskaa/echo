@@ -727,8 +727,8 @@ public actor ViewerSession {
         self.focus?(focus)
         continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.
-      case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .viewport, .keyFrameRequest, .frameCap,
-        .beat, .focusWanted:
+      case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
+        .keyFrameRequest, .frameCap, .beat, .focusWanted:
         break
       }
       publish()
