@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 
 @testable import EchoLink
@@ -36,11 +35,9 @@ struct DataCountTests {
     #expect(DataCount(StreamCount()) == .none)
   }
 
-  @Test("the link's line counts what it carried each way with its estimated headers")
+  @Test("the link's line counts what it carried each way, its bytes as they are and its packets")
   func logLine() {
-    let sent = ByteCountFormatter.string(fromByteCount: 10_565, countStyle: .decimal)
-    let received = ByteCountFormatter.string(fromByteCount: 558, countStyle: .decimal)
-    let line = "sent about \(sent) in 9 packets, received about \(received) in 7"
+    let line = "sent about 10565 B in 9 packets, received about 558 B in 7 packets"
     #expect(DataCount(Self.count(over: .lan)).logLine == line)
   }
 

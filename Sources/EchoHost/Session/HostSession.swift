@@ -270,7 +270,7 @@ enum HostSession {
 
   private static func logHealth(of link: Link) async {
     if let health = await link.health() {
-      Log.sharing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.carried.logLine, privacy: .public)")
+      Log.sharing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.logLine, privacy: .public)")
     }
   }
 

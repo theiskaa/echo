@@ -616,7 +616,7 @@ public actor ViewerSession {
   // is only logged for now.
   private func read(_ health: LinkHealth?, of link: Link, logged: Bool) {
     if logged, let health {
-      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.carried.logLine, privacy: .public)")
+      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.logLine, privacy: .public)")
     }
     if refresh.read(health, at: elapsed()), let health {
       Log.viewing.notice("The link looks poisoned, a refresh would go now: \(health.logLine, privacy: .public)")
@@ -625,7 +625,7 @@ public actor ViewerSession {
 
   private static func logHealth(of link: Link) async {
     if let health = await link.health() {
-      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.carried.logLine, privacy: .public)")
+      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.logLine, privacy: .public)")
     }
   }
 

@@ -17,6 +17,12 @@ public final class LinkTally: Sendable {
     DataCount(count.withLock { $0 })
   }
 
+  /// What the link has carried so far, and the route the estimate takes, as the log shows them.
+  public var logLine: String {
+    let count = count.withLock { $0 }
+    return "\(DataCount(count).logLine) over \(count.route.logLine)"
+  }
+
   /// The link's packets go by `route` from now on, as its connection's path says.
   func takes(_ route: DataCount.Route) {
     count.withLock { $0.route = route }

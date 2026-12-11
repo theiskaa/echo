@@ -26,7 +26,7 @@
       defer { listening.cancel() }
       var sessions = peers.makeAsyncIterator()
       // Dialled first, so the listener is known to be up before the probe connects.
-      let first = try await Self.dial(port, as: viewer)
+      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
       #expect(await sessions.next() == viewer.keyHash)
       let probe = NetworkConnection<QUIC>(
         to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
@@ -62,7 +62,7 @@
       defer { listening.cancel() }
       var sessions = peers.makeAsyncIterator()
       // Dialled first, so the listener is known to be up before the probes connect.
-      let first = try await Self.dial(port, as: viewer)
+      let first = try await Self.dial("127.0.0.1", port: port, as: viewer)
       #expect(await sessions.next() == viewer.keyHash)
       let before = EndedConnections.count
       // Probes that connect and open a stream they never write to, so the shared Mac is given no stream it could
@@ -78,9 +78,65 @@
       withExtendedLifetime(first) {}
     }
 
-    private static func dial(_ port: UInt16, as viewer: Identity) async throws -> Link {
+    @Test(
+      "both Macs count alike what a link carried each way, its lane bytes, side streams and their ends in, on its route",
+      .timeLimit(.minutes(1))
+    )
+    func countedAlike() async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
+      let listening = Task {
+        defer { arrived.finish() }
+        try await LinkListener(identity: Identity.sample("host"), advert: nil, port: port)
+          .run { link in
+            arrived.yield(link)
+            await link.untilClosed()
+          }
+      }
+      defer { listening.cancel() }
+      let viewer = try await Self.dial("::1", port: port, as: Identity.sample("viewer"))
+      var arriving = links.makeAsyncIterator()
+      let host = try #require(await arriving.next())
+      var sides = host.fileStreams()
+        .makeAsyncIterator()
+      let probe = ControlMessage.clockProbe(ClockProbe(id: 1, sent: 0))
+      try await viewer.control.send(probe)
+      _ = try await host.control.receive()
+      let notice = ControlMessage.notice(.locked)
+      try await host.control.send(notice)
+      _ = try await viewer.control.receive()
+      let sending = try await viewer.openFileStream()
+      try await sending.send(.accept)
+      try await sending.finish()
+      let receiving = try #require(await sides.next())
+      #expect(try await receiving.next() == .accept)
+      #expect(try await receiving.next() == nil)
+      try await receiving.finish()
+      #expect(try await sending.next() == nil)
+      await sending.end()
+      await receiving.end()
+      // The three lanes' bytes, the probe, the side stream's lane byte, its message and its end; back, the notice and
+      // the side stream's end.
+      let outward = [1, 1, 1, probe.encoded().count, 1, FileMessage.accept.encoded().count, 0]
+      let back = [notice.encoded().count, 0]
+      let route = DataCount.Route(ipv6: true, tailnet: false)
+      var (sent, heard) = (StreamCount(route: route), StreamCount(route: route))
+      for bytes in outward {
+        sent.sent(bytes)
+        heard.received(bytes)
+      }
+      for bytes in back {
+        heard.sent(bytes)
+        sent.received(bytes)
+      }
+      #expect(viewer.tally.carried == DataCount(sent))
+      #expect(host.tally.carried == DataCount(heard))
+      #expect(viewer.tally.logLine == "\(DataCount(sent).logLine) over IPv6 on the LAN")
+    }
+
+    private static func dial(_ address: String, port: UInt16, as viewer: Identity) async throws -> Link {
       try await LinkDialer.dial(
-        "127.0.0.1",
+        address,
         port: port,
         name: "host",
         identity: viewer,

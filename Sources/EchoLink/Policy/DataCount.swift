@@ -1,5 +1,3 @@
-import Foundation
-
 /// What a link carried each way as IP packets and their bytes, the measure a data plan counts in: estimated from the
 /// bytes Echo handed QUIC and took from it, with each packet's headers added back, as Network's own report counts
 /// nothing on a QUIC connection (macOS 27.2). Left out: the handshake, QUIC's keep-alive pings, and what it sends again
@@ -14,6 +12,11 @@ public struct DataCount: Equatable, Sendable {
 
     /// An IPv4 address outside the tailnet.
     static let lan = Route(ipv6: false, tailnet: false)
+
+    /// The route as the log names it, such as "IPv6 in the tailnet".
+    var logLine: String {
+      "\(ipv6 ? "IPv6" : "IPv4") \(tailnet ? "in the tailnet" : "on the LAN")"
+    }
   }
 
   // Sizes Echo can't read from Network. An estimate holds until checked against a capture of the same flow.
@@ -91,10 +94,10 @@ public struct DataCount: Equatable, Sendable {
     sentBytes + receivedBytes
   }
 
-  /// The count as the log shows it.
-  public var logLine: String {
-    "sent about \(Self.size(sentBytes)) in \(sentPackets) packets, received about \(Self.size(receivedBytes)) in "
-      + "\(receivedPackets)"
+  /// The count as the log shows it, its bytes as they are, to be set beside a capture's.
+  var logLine: String {
+    "sent about \(sentBytes) B in \(sentPackets) packets, "
+      + "received about \(receivedBytes) B in \(receivedPackets) packets"
   }
 
   /// Two counts added up, as a visit adds its sessions'.
@@ -105,9 +108,5 @@ public struct DataCount: Equatable, Sendable {
       receivedBytes: lhs.receivedBytes + rhs.receivedBytes,
       receivedPackets: lhs.receivedPackets + rhs.receivedPackets
     )
-  }
-
-  private static func size(_ bytes: Int) -> String {
-    ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .decimal)
   }
 }
