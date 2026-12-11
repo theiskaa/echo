@@ -505,16 +505,22 @@ final class StageInput {
 
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
-  /// whose tap of one finger arms a drag for a finger landing soon after. While watching, Control bounces.
+  /// whose tap of one finger arms a drag for a finger landing soon after. While watching, Control bounces. While the
+  /// list of Macs covers the picture, the tap only asks for it to go, as a tap beside a sidebar over a page does.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
   ///   - point: Where they landed, in the picture's own points.
   ///   - picture: The picture's size.
   ///   - time: When.
-  /// - Returns: Where it clicked; nil while watching.
+  /// - Returns: Where it clicked; nil while watching or covered.
   @discardableResult
   func tap(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
+    guard !covered else {
+      note(.touch)
+      events.uncover()
+      return nil
+    }
     let place = touch.place(point, in: picture)
     switch clickBegins(at: place.point, in: picture, by: .touch) {
     case .watching:

@@ -2,8 +2,8 @@ import EchoUI
 import EchoWire
 
 /// What the stage tells whoever runs its visits: the viewport to ask the picture at, the scale a pinch asks for, the
-/// control shortcut, a click while only watching, typing that would have cut the person off, and whether the Mac's
-/// focus is wanted.
+/// control shortcut, a click while only watching, a tap while something covers the picture, typing that would have cut
+/// the person off, and whether the Mac's focus is wanted.
 struct StageEvents {
   /// The picture's viewport, whenever the stage's size for it changes.
   var resized: (Viewport) -> Void
@@ -13,6 +13,8 @@ struct StageEvents {
   var toggle: () -> Void
   /// A click on the picture while only watching, so Control bounces.
   var watchingInput: () -> Void
+  /// A tap on the picture while something covers it, so the list of Macs over it can go.
+  var uncover: () -> Void = {}
   /// A character typed that wasn't sent, as with the modifiers down it would lock the Mac or log out of it.
   var cutOff: (TextSending.CutOff, Modifiers) -> Void
   /// Whether the Mac's focus is wanted, as the stage starts or stops wanting it.

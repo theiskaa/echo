@@ -13,9 +13,9 @@ import SwiftUI
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
 /// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help ›
-/// Gestures. The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by
-/// itself once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the
-/// keys row stays in its place, dimmed.
+/// Gestures. A tap on the picture under the list puts the list away. The card of the bar's saving mark opens over the
+/// picture, which goes on showing under it, and closes by itself once the device saves nothing; while it is open
+/// nothing goes to the Mac either, no key among it, and the keys row stays in its place, dimmed.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.
@@ -101,16 +101,18 @@ final class MobileController {
       device: thisDevice,
       kind: kind,
       preferences: preferences,
-      seams: seams
-    ) { [store = thisDevice.store] in
-      let owner = owner
-      // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
-      // choice follows the visit to its Mac's row.
-      Task {
-        search.paired(await store.macs)
-        owner?.chooseVisited()
+      seams: seams,
+      uncover: { owner?.uncover() },
+      onChange: { [store = thisDevice.store] in
+        let owner = owner
+        // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
+        // choice follows the visit to its Mac's row.
+        Task {
+          search.paired(await store.macs)
+          owner?.chooseVisited()
+        }
       }
-    }
+    )
     owner = self
     follow { [weak self] in
       self.map { $0.pictureCovered || $0.savingOpen } ?? false
@@ -439,6 +441,14 @@ final class MobileController {
       return
     }
     columns = choice
+  }
+
+  // A tap on the picture while the list of Macs covers it puts the list away, as a tap beside a sidebar over a page
+  // does, and goes no further.
+  private func uncover() {
+    if listCoversPicture {
+      keepColumns(.page)
+    }
   }
 
   // A Mac chosen in the list (``MobileSelection``): its page, the visit to it again with the list put away, or a

@@ -58,6 +58,7 @@ final class StageController {
   ///     heat.
   ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
   ///   - seams: The system, the clipboard, the clock, the device's uptime, its signals and how each link is reached.
+  ///   - uncover: Called as a tap lands on the picture while something covers it, so the list of Macs over it can go.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   init(
@@ -65,6 +66,7 @@ final class StageController {
     kind: DeviceKind,
     preferences: MobilePreferences,
     seams: MobileSeams,
+    uncover: @escaping () -> Void = {},
     onChange: @escaping () -> Void
   ) {
     let clock = seams.clock
@@ -132,6 +134,7 @@ final class StageController {
         visit?.watchingInput()
         pane?.replayHint()
       },
+      uncover: uncover,
       cutOff: { [weak visit, weak pane] cut, modifiers in
         let mac = visit?.shown?.chrome.name ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))

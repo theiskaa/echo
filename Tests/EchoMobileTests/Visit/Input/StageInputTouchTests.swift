@@ -134,6 +134,21 @@ struct StageInputTouchTests {
     #expect(input.lastInput == .touch)
   }
 
+  @Test("a tap on a covered picture asks for what covers it to go, sends nothing and doesn't bounce Control")
+  func tapWhileCovered() {
+    let (input, sent) = StageInput.controlling()
+    let asked = Recorder<String>()
+    var events = StageEvents.none
+    events.watchingInput = { asked.record("bounce") }
+    events.uncover = { asked.record("uncover") }
+    input.events = events
+    input.cover(true)
+    let before = sent.all
+    #expect(input.tap(Click.primary, at: landed, in: picture, time: .zero) == nil)
+    #expect(sent.all == before)
+    #expect(asked.all == ["uncover"])
+  }
+
   @Test("switching to Trackpad puts the drawn pointer where a finger last sent the Mac's pointer")
   func cursorStartsWhereThePointerWas() {
     let (input, _) = StageInput.controlling()
