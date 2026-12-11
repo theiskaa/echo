@@ -19,6 +19,26 @@ struct HostSessionTests {
     return message.stamped(HostTime.now())
   }
 
+  // A session on `host` for a viewer that may control unless told, on fakes; its waits pass only as `clock` moves.
+  private static func run(
+    _ host: Link,
+    screen: FakeScreen = FakeScreen(),
+    hands: FakeHands = FakeHands(),
+    mayControl: Bool = true,
+    on clock: ManualClock = ManualClock(),
+    ended: AsyncStream<Closing> = AsyncStream { _ in }
+  ) async {
+    try? await HostSession.run(
+      host,
+      capturing: screen.capturing,
+      posting: hands.posting,
+      mayControl: mayControl,
+      pause: { try await clock.sleep(for: $0) },
+      ended: ended,
+      told: { _ in }
+    )
+  }
+
   // The first control message from the shared Mac that `match` takes, skipping others.
   private static func next<Value>(on viewer: Link, _ match: (ControlMessage) -> Value?) async throws -> Value {
     while true {
@@ -42,15 +62,7 @@ struct HostSessionTests {
   func clockReply() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     try await viewer.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
     var reply: ClockReply?
     while reply == nil {
@@ -68,15 +80,7 @@ struct HostSessionTests {
   func fileStreamEnded() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     // Answered once the session runs, so the stream comes to the session, not before it.
     #expect(try await Self.answered(probe: 7, on: viewer))
     let stream = try await viewer.openFileStream()
@@ -94,15 +98,7 @@ struct HostSessionTests {
   func displaysAgain() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     var described = 0
     while described < 2 {
       if case .displays = try await viewer.control.receive() {
@@ -122,15 +118,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen, ended: ended)
     end.finish()
     var told = false
     while !told {
@@ -152,15 +140,7 @@ struct HostSessionTests {
     let fault = LinkFault()
     let screen = FakeScreen()
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let session: Void? = try? HostSession.run(
-      host.held(by: fault),
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host.held(by: fault), screen: screen, ended: ended)
     fault.hold()
     end.yield(.goodbye)
     await eventually { screen.finished.withLock { $0 } }
@@ -243,15 +223,7 @@ struct HostSessionTests {
   func keyFrameAsked() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     try await viewer.control.send(.keyFrameRequest(KeyFrameRequest(generation: 3)))
     await eventually { screen.keyFrames.withLock { $0 } == [3] }
     #expect(screen.keyFrames.withLock { $0 } == [3])
@@ -263,15 +235,7 @@ struct HostSessionTests {
   func frameCap() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     try await viewer.control.send(.frameCap(.fifteen))
     await eventually { screen.caps.withLock { $0 } == [.fifteen] }
     close()
@@ -283,15 +247,7 @@ struct HostSessionTests {
     let watching = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let watched = FakeHands(readsShape: true)
     let clock = ManualClock()
-    async let watchedSession: Void? = try? HostSession.run(
-      watching.host,
-      capturing: FakeScreen().capturing,
-      posting: watched.posting,
-      mayControl: false,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let watchedSession: Void = Self.run(watching.host, hands: watched, mayControl: false, on: clock)
     for _ in 0..<3 {
       // Only the probes wait on the clock: nothing looks at the pointer for a viewer that may only watch.
       await eventually { clock.sleeping == 1 }
@@ -304,15 +260,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsShape: true)
     let controlled = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { try await controlled.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, on: controlled)
     hands.lock(true)
     _ = try await Self.next(on: viewer) { if case .notice(.locked) = $0 { true } else { nil } }
     // The probes, the Accessibility check and the pointer wait on the clock.
@@ -335,15 +283,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsShape: true)
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, on: clock)
     for (read, shape) in [PointerShape.arrow, .arrow, .iBeam].enumerated() {
       hands.shape.withLock { $0.now = shape }
       await eventually { clock.sleeping == 3 }
@@ -364,15 +304,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, on: clock)
     let steps: ClosedRange<UInt16> = 1...4
     let focuses = steps.map { step in
       Focus(window: Region(x: 0, y: 0, width: step, height: 1), caret: nil)
@@ -402,15 +334,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, on: clock)
     let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
     try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500, region: region)))
     await eventually { hands.following.withLock { $0 } == [1] }
@@ -431,15 +355,7 @@ struct HostSessionTests {
   func actionOff() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     hands.refuse(.notificationCenter)
     hands.refuse(.notificationCenter)
     let refused = { (message: ControlMessage) -> ActionOff? in
@@ -457,15 +373,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(allowed: false)
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, on: clock)
     _ = try await Self.next(on: viewer) { if case .notice(.accessibilityOff) = $0 { true } else { nil } }
     hands.refuse(.notificationCenter)
     // A round trip on the control lane, so the refusal has been weighed before control comes back.
@@ -506,15 +414,7 @@ struct HostSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen, on: clock)
     var heard: [Int] = []
     var sent: ClockProbe?
     for _ in 0..<5 {
@@ -547,15 +447,7 @@ struct HostSessionTests {
   func rests() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, on: clock)
     // What this Mac sent of its own until it answered the viewer's probe `id`, which says the messages before it were
     // read.
     func probesUntilAnswered(_ id: UInt32) async throws -> Int {
@@ -596,15 +488,7 @@ struct HostSessionTests {
   func picture() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     guard case .displays = try await viewer.control.receive() else {
       Issue.record("no displays")
       return
@@ -631,15 +515,7 @@ struct HostSessionTests {
   func tooLarge() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     screen.send(isKey: true, units: Data(count: Lane.video.longest + 1))
     screen.send(isKey: true)
     let next = try await viewer.video.receive()
@@ -652,15 +528,7 @@ struct HostSessionTests {
   func stopped() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen)
     screen.stop(with: .pictureFailed)
     var notice: Notice?
     while notice == nil {
@@ -677,15 +545,7 @@ struct HostSessionTests {
   func input() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     // Stamped as a viewer stamps them, so they arrive fresh whatever the clock reads.
     let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: .command)))
       .stamped(HostTime.now())
@@ -704,15 +564,7 @@ struct HostSessionTests {
   func stalled() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     let now = HostTime.now()
     let fresh = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
       .stamped(now)
@@ -735,15 +587,7 @@ struct HostSessionTests {
   func notAllowed() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(allowed: false)
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     let key = try #require(Key(code: 1, down: true, modifiers: []))
     try await viewer.input.send(Self.fresh(key))
     try await viewer.input.send(Self.fresh(key))
@@ -766,15 +610,7 @@ struct HostSessionTests {
   func watchOnly() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: false,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, mayControl: false)
     let key = try #require(Key(code: 1, down: true, modifiers: []))
     try await viewer.input.send(Self.fresh(key))
     try await viewer.input.send(Self.fresh(key))
@@ -829,15 +665,7 @@ struct HostSessionTests {
   func locks() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     hands.lock(true)
     hands.lock(false)
     var notices: [Notice] = []
@@ -857,15 +685,7 @@ struct HostSessionTests {
     let hands = FakeHands()
     let text = try #require(ClipboardText("from the shared Mac"))
     hands.copies.withLock { $0 = [.text(text), .notAllowed, .notAllowed] }
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands)
     var received: [ControlMessage] = []
     for _ in 0..<3 {
       let left = hands.copies.withLock { $0.count }
@@ -895,15 +715,7 @@ struct HostSessionTests {
     let hands = FakeHands()
     let text = try #require(ClipboardText("secret"))
     hands.copies.withLock { $0 = [.text(text)] }
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: false,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, hands: hands, mayControl: false)
     try await viewer.input.send(.letGo(LetGo()))
     var message = try await viewer.control.receive()
     while case .displays = message {
@@ -918,15 +730,7 @@ struct HostSessionTests {
   @Test("a viewer let to watch only hears so at once, before it sends anything")
   func watchOnlyAtStart() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: FakeHands().posting,
-      mayControl: false,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, mayControl: false)
     var notice: Notice?
     while notice == nil {
       if case .notice(let received) = try await viewer.control.receive() {
@@ -973,15 +777,7 @@ struct HostSessionTests {
     let screen = FakeScreen()
     screen.failedListings.withLock { $0 = 1 }
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen, on: clock)
     var failed = false
     while !failed {
       if case .notice(.pictureFailed) = try await viewer.control.receive() {
@@ -1007,15 +803,7 @@ struct HostSessionTests {
     let screen = FakeScreen()
     screen.emptyListings.withLock { $0 = 2 }
     let clock = ManualClock()
-    async let session: Void? = try? HostSession.run(
-      host,
-      capturing: screen.capturing,
-      posting: FakeHands().posting,
-      mayControl: true,
-      pause: { try await clock.sleep(for: $0) },
-      ended: AsyncStream { _ in },
-      told: { _ in }
-    )
+    async let session: Void = Self.run(host, screen: screen, on: clock)
     // Asleep at the start for two listings, then again after a change, as when the lid closes during a session: each
     // time the display comes once the listing is tried again, a second on, and a try that finds the same says nothing.
     // Its wait joins the probes' and Accessibility's.
