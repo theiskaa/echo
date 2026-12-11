@@ -76,7 +76,7 @@ public actor ViewerSession {
   private let heardRoutes: AsyncStream<Routes>.Continuation
   private let outbox = InputOutbox()
   // What counts the link the session runs on, once in: read from the app without waiting, and kept once the link goes.
-  private let tally = Mutex(LinkTally?.none)
+  private let counting = Mutex(LinkTally?.none)
   private var watching: Watching?
   private var published: Watching?
   private var clocks = ClockAlignment()
@@ -394,10 +394,10 @@ public actor ViewerSession {
     showing.withLock { $0.decodes = false }
   }
 
-  /// What the link the session runs on has carried each way, from its dial to now or to its end, as IP bytes and
-  /// packets: an estimate. Nothing until the Mac lets this one in.
-  public nonisolated var carried: DataCount {
-    tally.withLock { $0 }?.carried ?? .none
+  /// What counts the data the link the session runs on carries, from its dial to its end and after: nil until the Mac
+  /// lets this one in.
+  public nonisolated var tally: LinkTally? {
+    counting.withLock { $0 }
   }
 
   /// The session once let in.
@@ -416,7 +416,7 @@ public actor ViewerSession {
     admittedAt = elapsed()
     lastReply = elapsed()
     watching = Watching(name: name, key: link.peer)
-    tally.withLock { $0 = link.tally }
+    counting.withLock { $0 = link.tally }
     publish()
     let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
@@ -508,7 +508,7 @@ public actor ViewerSession {
           // One read at a time: a report that never comes holds the connection until Network answers, so reads asked
           // meanwhile are skipped rather than piled up, the newest kept.
           for await logged in healthAsks {
-            await self.read(await link.health(), of: link, logged: logged)
+            await self.read(await link.health(), logged: logged)
           }
         }
         add {
@@ -614,9 +614,9 @@ public actor ViewerSession {
 
   // A reading of the link: logged with what the link carried when asked, and judged by the refresh rule, whose finding
   // is only logged for now.
-  private func read(_ health: LinkHealth?, of link: Link, logged: Bool) {
-    if logged, let health {
-      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.logLine, privacy: .public)")
+  private func read(_ health: LinkHealth?, logged: Bool) {
+    if logged, let health, let tally {
+      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(tally.logLine, privacy: .public)")
     }
     if refresh.read(health, at: elapsed()), let health {
       Log.viewing.notice("The link looks poisoned, a refresh would go now: \(health.logLine, privacy: .public)")

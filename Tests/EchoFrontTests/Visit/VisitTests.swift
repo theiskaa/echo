@@ -139,7 +139,7 @@ struct VisitTests {
     )
   }
 
-  @Test("a visit's data adds up its sessions, across a reconnect and a pause")
+  @Test("a visit's data adds up its sessions across a reconnect and a pause, with what one giving way still carries")
   func carried() async throws {
     let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
     let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
@@ -157,9 +157,62 @@ struct VisitTests {
     try await macAgain.letIn()
     await eventually { visit.carried == first.tally.carried + second.tally.carried }
     await pause(visit)
+    second.tally.received(5_000)
     visit.resume()
     try await macLast.letIn()
     await eventually { visit.carried == first.tally.carried + second.tally.carried + third.tally.carried }
+  }
+
+  @Test("a visit's data goes on as a standby takes over from a silent link", .timeLimit(.minutes(1)))
+  func carriedOverStandby() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (standby, macAgain, closeStandby) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeStandby()
+    }
+    first.tally.sent(10_000)
+    standby.tally.sent(20_000)
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(standby)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    // Let in, then silent: no clock probe is answered, so the session dials a standby, which takes over.
+    try await mac.welcome()
+    try await macAgain.letIn()
+    await eventually { visit.carried == first.tally.carried + standby.tally.carried }
+    visit.disconnect()
+  }
+
+  @Test("a visit's data starts from nothing as the Mac is opened again after Disconnect")
+  func carriedAfterDisconnect() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    first.tally.sent(10_000)
+    second.tally.sent(20_000)
+    let (_, visit) = try await studioOpen(mac, dials: [.success(first), .success(second)])
+    #expect(visit.carried == first.tally.carried)
+    visit.disconnect()
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await macAgain.letIn()
+    await eventually { visit.carried == second.tally.carried }
+    visit.disconnect()
+  }
+
+  @Test("a visit's data starts from nothing as it is paired again")
+  func carriedAfterPairAgain() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    first.tally.sent(10_000)
+    let otherKey = Result<Link, LinkError>.failure(.otherKey("Studio"))
+    let (_, visit) = try await studioOpen(mac, dials: [.success(first), otherKey, otherKey])
+    closeFirst()
+    await eventually { visit.visiting == nil }
+    #expect(visit.carried == first.tally.carried)
+    visit.send(.pairAgain)
+    await eventually { visit.carried == .none }
   }
 
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")

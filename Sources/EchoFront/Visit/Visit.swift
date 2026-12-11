@@ -81,7 +81,13 @@ package final class Visit {
   @ObservationIgnored private var isKey = false
   // Bumped by a click on the picture while watching, so Control bounces once.
   @ObservationIgnored private var pulse = 0
-  @ObservationIgnored private var session: ViewerSession?
+  @ObservationIgnored private var session: ViewerSession? {
+    willSet {
+      if let tally = session?.tally {
+        state.earlier.append(tally)
+      }
+    }
+  }
   @ObservationIgnored private(set) var input: VisitInput?
   @ObservationIgnored private var task: Task<Void, Never>?
   @ObservationIgnored private var delay: Task<Void, Never>?
@@ -175,10 +181,10 @@ package final class Visit {
     start()
   }
 
-  /// What the visit's links have carried both ways, as IP bytes and packets: its sessions' before the one now, and that
-  /// one's so far. An estimate.
-  package var carried: DataCount {
-    state.carriedBefore + (session?.carried ?? .none)
+  /// What the visit's links have carried both ways, as IP bytes and packets, from the person opening the Mac or pairing
+  /// again: its sessions' before the one now, and that one's so far. An estimate.
+  var carried: DataCount {
+    state.earlier.reduce(session?.tally?.carried ?? .none) { $0 + $1.carried }
   }
 
   /// What the View menu shows of this visit.
@@ -316,7 +322,6 @@ package final class Visit {
     session?.showPicture(false)
     gate?.shut()
     gate = nil
-    state.carriedBefore = carried
     session = nil
     // The visit goes on under a new serial, so nothing more of the paused session reaches it.
     visits += 1
@@ -582,6 +587,8 @@ package final class Visit {
     self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: nil, typed: visit.typed)
     visiting = visit.address
     state.again()
+    // Pairing again counts from nothing, as a visit opened anew does.
+    state.earlier = []
     renewFilesAndInput(for: visits)
     beginPicture()
     redraw()
@@ -671,8 +678,6 @@ package final class Visit {
     )
     // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches.
     let fetches = files?.fetches
-    // The session before, which a drop or a standby ended, counts with the visit's.
-    state.carriedBefore = carried
     self.session = session
     session.showStats(state.showsStats)
     session.showPicture(state.pictureVisible)
