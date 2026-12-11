@@ -11,7 +11,7 @@ nonisolated struct StagePointer {
   private var buttons = PointerButtons()
   private var clicks = ClickCount()
   private var momentum = ScrollCoast()
-  // Where the row of taps being counted began: a counted tap clicks there.
+  // Where the row of clicks being counted began, with a tap or a press: a counted tap clicks there.
   private var rowStart = CGPoint.zero
 
   /// Whether the coast after a lift goes on: the stage's refreshes step it.
@@ -68,6 +68,9 @@ nonisolated struct StagePointer {
       return []
     }
     let count = clicks.press(button, at: point, time: time, reach: reach)
+    if count == 1 {
+      rowStart = point
+    }
     let (x, y) = Self.position(point, in: picture)
     let down = goesDown(button, count: count, x: x, y: y)
     buttons.insert(Self.held(button))
@@ -89,9 +92,9 @@ nonisolated struct StagePointer {
   }
 
   /// A tap of fingers on the glass, or of one in Trackpad mode at its pointer: the pointer moves to where it clicks,
-  /// then the button goes down and up, counted with the input's reach. A counted tap clicks where the first tap of its
-  /// row did, not where it landed, so a finger's double tap selects the word it began on; nothing waits to see whether
-  /// another tap follows.
+  /// then the button goes down and up, counted with the input's reach. A counted tap clicks where the first click of
+  /// its row did, a tap's or a press's, not where it landed, so a finger's double tap selects the word it began on;
+  /// nothing waits to see whether another tap follows.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.

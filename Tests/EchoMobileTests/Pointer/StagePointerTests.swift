@@ -91,6 +91,17 @@ struct StagePointerTests {
     #expect(far.last == (try click(down: false, count: 1, 0, 0)))
   }
 
+  @Test("a tap counted with a press clicks where the press was, not where an older row of taps began")
+  func tapAfterPress() throws {
+    var pointer = StagePointer()
+    let reach = ClickCount.fingerReach
+    _ = pointer.tap(Click.primary, at: .zero, in: picture, time: .zero, reach: reach)
+    _ = pointer.press(Click.primary, at: middle, in: picture, time: .seconds(1))
+    _ = pointer.release(Click.primary, at: middle, in: picture)
+    let tap = pointer.tap(Click.primary, at: CGPoint(x: 505, y: 250), in: picture, time: .seconds(1.2), reach: reach)
+    #expect(tap.last == (try click(down: false, count: 2, half, half)))
+  }
+
   @Test("a press after starting over counts one however soon after a tap, so a drag a tap armed is no double click")
   func startOver() throws {
     var pointer = StagePointer()
