@@ -21,7 +21,7 @@ public enum SettingsSection: String, Sendable, Identifiable {
     rawValue
   }
 
-  /// The section's symbol, in its tile in the sidebar and on iOS's first page.
+  /// The section's symbol, on its round tile in the Mac's sidebar.
   public var symbol: String {
     switch self {
     case .general: "gearshape"

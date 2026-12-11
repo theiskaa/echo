@@ -3,16 +3,15 @@ import SwiftUI
 extension Palette {
   /// A group of rows on the card, a step off the card's white in light; the window's group, in dark.
   static let groupOnCard = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
-  /// The icons of Settings' sections where they are rows, as on iOS's first page, each section its own colour, which
-  /// is the icon's at its foot: grey for the device's own settings, as iOS's own Settings has it; blue for the Macs;
-  /// graphite for the keyboard, a dark key with light legends; indigo for touch; green for the picture; and a
-  /// blue-grey for the app.
+  /// The icons of Settings' sections where they are rows, as on iOS's first page: each section a system colour of its
+  /// own, which is the icon's at its foot and keeps white symbols readable in light and dark. Grey for the device's
+  /// own settings, as iOS's own Settings has it: General on iOS and Sharing on the Mac, which never show together.
   static let sectionNeutral = Color.gray
   static let sectionMacs = Color.blue
-  static let sectionKeyboard = Color(hex: 0x2C2C2E)
-  static let sectionTouch = Color.indigo
   static let sectionPicture = Color.green
-  static let sectionAbout = Color(hex: 0x56728A)
+  static let sectionKeyboard = Color.indigo
+  static let sectionTouch = Color.orange
+  static let sectionAbout = Color.purple
   /// How much of white an icon's colour takes at its top, as if lit softly from above.
   static let iconSheen = 0.14
   /// The light on a choice's tile from above, over its ground: strongest at its top, gone by its foot.

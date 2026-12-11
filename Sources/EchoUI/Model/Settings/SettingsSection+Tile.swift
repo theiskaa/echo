@@ -13,12 +13,16 @@ extension SettingsSection {
     }
   }
 
-  /// The symbol on that icon: the section's own, or a plainer one where its own, filled, reads pale on its colour,
-  /// as About's disc does.
+  /// The symbol on that icon, filled where it has a filled form, in white on the section's colour.
   var tileSymbol: String {
     switch self {
-    case .general, .sharing, .macs, .picture, .keyboard, .touch: symbol
-    case .about: "info"
+    case .general: "gearshape.fill"
+    case .sharing: "rectangle.inset.filled.and.person.filled"
+    case .macs: "laptopcomputer"
+    case .picture: "display"
+    case .keyboard: "keyboard.fill"
+    case .touch: "hand.point.up.left.fill"
+    case .about: "info.circle.fill"
     }
   }
 }
