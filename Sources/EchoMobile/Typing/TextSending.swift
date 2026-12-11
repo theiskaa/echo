@@ -85,26 +85,33 @@ nonisolated enum TextSending {
   /// Text that goes with nothing held on the Mac, a fix of what was sent or longer text, as the messages that type it:
   /// the modifiers held there come up first, each with those left after it, then each Delete and each part with none,
   /// then the modifiers go down again as they were. So no piece of it becomes a shortcut, and each Delete deletes one
-  /// character.
+  /// character. A modifier held on a keyboard comes up and goes down by its own key, so the Mac holds the side it held.
   ///
   /// - Parameters:
   ///   - deletes: How many Deletes go first.
   ///   - text: The text after them.
   ///   - held: The modifiers the Mac holds.
+  ///   - keys: The modifier keys held on a keyboard, by their codes.
   /// - Returns: The messages, in order.
-  static func plainly(deletes: Int, _ text: String, holding held: Modifiers) -> [InputMessage] {
+  static func plainly(deletes: Int, _ text: String, holding held: Modifiers, keys: [UInt16]) -> [InputMessage] {
     let modifiers = RowShortcutRules.modifiers.filter { held.contains($0.modifier) }
+      .map { row in
+        (
+          code: keys.first { ModifierKeys.sides[$0] == row.modifier } ?? KeyRowPresses.code(row.key),
+          modifier: row.modifier
+        )
+      }
     var left = held
     var ups: [InputMessage] = []
-    for modifier in modifiers {
-      left.remove(modifier.modifier)
-      ups += press(modifier.key, down: false, left)
+    for key in modifiers {
+      left.remove(key.modifier)
+      ups += press(key.code, down: false, left)
     }
     let none = left
     var downs: [InputMessage] = []
-    for modifier in modifiers {
-      left.insert(modifier.modifier)
-      downs += press(modifier.key, down: true, left)
+    for key in modifiers {
+      left.insert(key.modifier)
+      downs += press(key.code, down: true, left)
     }
     let typed = (Array(repeating: Part.key(KeyCode.delete), count: deletes) + parts(text))
       .flatMap { part -> [InputMessage] in
@@ -128,9 +135,9 @@ nonisolated enum TextSending {
     }
   }
 
-  // A modifier of the keys row going down or up, with the modifiers down after it.
-  private static func press(_ key: KeyRowKey, down: Bool, _ modifiers: Modifiers) -> [InputMessage] {
-    guard let code = KeyRowPresses.code(key), let press = Key(code: code, down: down, modifiers: modifiers) else {
+  // A modifier key going down or up, with the modifiers down after it.
+  private static func press(_ code: UInt16?, down: Bool, _ modifiers: Modifiers) -> [InputMessage] {
+    guard let code, let press = Key(code: code, down: down, modifiers: modifiers) else {
       return []
     }
     return [.key(press)]

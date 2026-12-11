@@ -158,7 +158,7 @@ extension StageInput {
   // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
   private func plainly(deletes: Int, _ text: String) {
     keys.row { $0.interrupt(held: $1) }
-    for message in TextSending.plainly(deletes: deletes, text, holding: macModifiers) {
+    for message in TextSending.plainly(deletes: deletes, text, holding: macModifiers, keys: keys.heldCodes) {
       send(message)
     }
   }

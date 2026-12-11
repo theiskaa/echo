@@ -197,6 +197,19 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .locked)
   }
 
+  @Test("longer text lifts a hardware ⌘ held on the right by its own key, and puts it down again")
+  func longerTextWithRightCommand() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(0xE7, 1 << 20))
+    let before = sent.all.count
+    input.type("ok")
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.rightCommand, false), text("ok"), .key(KeyCode.rightCommand, true, .command),
+      ]
+    )
+  }
+
   // "ok", Return and "q" as typed with ⌘ held on the Mac: ⌘ comes up first and goes down again after.
   private func plainOkQ() throws -> [InputMessage] {
     try [

@@ -70,6 +70,11 @@ final class StageKeys {
     reader.held
   }
 
+  /// The modifier keys held, each by its own side.
+  var heldCodes: [UInt16] {
+    reader.heldDowns.map(\.code)
+  }
+
   /// The modifiers the keys row holds down on the Mac.
   var rowModifiers: Modifiers {
     row.modifiers

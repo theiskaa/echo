@@ -10,8 +10,8 @@ nonisolated struct ModifierKeys: Equatable {
   private static let flagBits: [(bit: Int, modifier: Modifiers)] = [
     (0x10000, .capsLock), (0x20000, .shift), (0x40000, .control), (0x80000, .option), (0x100000, .command),
   ]
-  // Each key that comes in a pair, by code, with the modifier it holds.
-  private static let sides: [UInt16: Modifiers] = [
+  /// Each key that comes in a pair, by code, with the modifier it holds.
+  static let sides: [UInt16: Modifiers] = [
     KeyCode.leftShift: .shift, KeyCode.rightShift: .shift, KeyCode.leftControl: .control,
     KeyCode.rightControl: .control, KeyCode.leftOption: .option,
     KeyCode.rightOption: .option, KeyCode.leftCommand: .command, KeyCode.rightCommand: .command,
