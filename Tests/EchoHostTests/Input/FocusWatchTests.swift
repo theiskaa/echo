@@ -43,6 +43,7 @@ struct FocusWatchTests {
           return FocusRead(
             app: self.panel ?? app,
             element: self.element,
+            frame: CGRect(x: 0, y: 0, width: 500, height: 250),
             window: CGRect(x: 0, y: 0, width: 500, height: 250),
             field: self.field
           )
@@ -98,15 +99,16 @@ struct FocusWatchTests {
     #expect(told.all.map(\.turn) == [0, 0, 1, 2])
   }
 
-  @Test("a look after a click raises the turn on the same element, and one after a key only when the element changed")
+  @Test("a click on the element that has focus raises the turn, and a click elsewhere or a key only when it changed")
   func looks() {
     let apps = Apps()
     let (watch, told) = watch(apps)
     watch.follow(display, everything: false)
     watch.look(.keys)
-    watch.look(.click)
+    watch.look(.click(x: .max, y: .max))
+    watch.look(.click(x: 0, y: 0))
     apps.element = 2
-    watch.look(.keys)
+    watch.look(.click(x: .max, y: .max))
     #expect(told.all.map(\.turn) == [0, 1, 2])
   }
 

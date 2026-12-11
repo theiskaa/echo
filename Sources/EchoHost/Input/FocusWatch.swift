@@ -4,9 +4,9 @@ import EchoWire
 /// The focus of the app in front while it follows a display, observing only that app, and only while following: told
 /// on each change for a viewer showing a part of the display, as a phone zoomed in to read sharp follows the caret, and
 /// otherwise only as whether it takes typing or its turn changes, for a viewer whose on-screen keyboard follows the
-/// Mac's text fields. The turn goes up as focus is newly placed: another element or another app, or a click looked at
-/// after, never as following starts. An app that refuses observers, as Chromium's do unless their whole accessibility
-/// tree is switched on, which Echo never does, is told as nothing known.
+/// Mac's text fields. The turn goes up as focus is newly placed: another element or another app, or a click on the
+/// element that has focus, never as following starts. An app that refuses observers, as Chromium's do unless their
+/// whole accessibility tree is switched on, which Echo never does, is told as nothing known.
 @MainActor
 final class FocusWatch {
   private let source: FocusSource
@@ -19,10 +19,9 @@ final class FocusWatch {
   private var stopFronts: (() -> Void)?
   private var stopApp: (() -> Void)?
   private var turn: UInt8 = 0
-  // The element focus was last read on, and whether the next read only says where things stand, as following starts.
+  // The element focus was last read on.
   private var element: AnyHashable?
-  private var starting = true
-  // What was last told.
+  // What was last told; nil as following starts, when a read only says where things stand.
   private var told: Focus?
 
   /// Creates a watch, not yet following.
@@ -47,12 +46,12 @@ final class FocusWatch {
       stop()
       return
     }
-    let observed = everything == self.everything
+    let modeChanged = everything != self.everything
     self.everything = everything
     if stopFronts == nil {
       stopFronts = source.fronts { [weak self] app in self?.frontChanged(app) }
     } else {
-      if !observed {
+      if modeChanged {
         observe()
       }
       tell()
@@ -61,9 +60,9 @@ final class FocusWatch {
 
   /// Looks at the focus, a moment after the viewer's input, which may have moved it where no observer hears.
   ///
-  /// - Parameter look: What the input was: after a click, focus is newly placed whatever is found.
+  /// - Parameter look: What the input was: after a click on the element that has focus, focus is newly placed.
   func look(_ look: FocusLook) {
-    tell(raising: look == .click, looking: true)
+    tell(look: look)
   }
 
   private func stop() {
@@ -73,7 +72,6 @@ final class FocusWatch {
     stopApp = nil
     app = nil
     element = nil
-    starting = true
     told = nil
   }
 
@@ -90,15 +88,14 @@ final class FocusWatch {
 
   // Reads the focus and tells it, but for an app that refuses observers, which is read only when looked at, in case a
   // panel of another app has the keyboard's focus.
-  private func tell(raising: Bool = false, looking: Bool = false) {
+  private func tell(raising: Bool = false, look: FocusLook? = nil) {
     guard let display else {
       return
     }
     let observed = app != nil && stopApp != nil
-    let read = observed || looking ? source.read(app) : nil
-    if starting {
-      starting = false
-    } else if raising || read?.element != element {
+    let read = observed || look != nil ? source.read(app) : nil
+    let clickedOn = look?.raises(read?.frame, on: display) ?? false
+    if told != nil, raising || clickedOn || read?.element != element {
       turn &+= 1
     }
     element = read?.element

@@ -13,8 +13,8 @@ extension FocusSource {
   private static let answerWithin: Float = 0.25
 
   /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
-  /// whether its value can be set and its selection, never its value, title or label. Nothing here switches on an app's
-  /// own accessibility tree (`AXManualAccessibility`), which costs that app dearly.
+  /// position and size, whether its value can be set and its selection, never its value, title or label. Nothing here
+  /// switches on an app's own accessibility tree (`AXManualAccessibility`), which costs that app dearly.
   static var live: FocusSource {
     FocusSource(
       fronts: { changed in
@@ -111,6 +111,7 @@ extension FocusSource {
     return FocusRead(
       app: app,
       element: element,
+      frame: frame(of: element),
       window: window,
       caret: range.flatMap { caret(of: element, $0) },
       // Echo's own windows take nothing it posts.

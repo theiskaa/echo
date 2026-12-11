@@ -369,7 +369,7 @@ struct HostSessionTests {
     try await viewer.input.send(up.stamped(HostTime.now()))
     await eventually { clock.sleeping == 3 }
     clock.advance(by: .milliseconds(100))
-    await eventually { hands.focusLooks.withLock { $0 } == [.click] }
+    await eventually { hands.focusLooks.withLock { $0 } == [.click(x: 0, y: 0)] }
     try await viewer.control.send(.focusWanted(FocusWanted(false)))
     await eventually { hands.following.withLock { $0 } == [1, nil] }
     close()
