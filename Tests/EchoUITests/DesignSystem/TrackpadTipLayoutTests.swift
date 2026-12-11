@@ -31,14 +31,29 @@ struct TrackpadTipLayoutTests {
     #expect(TrackpadTipLayout.place(in: phone, picture: centred) == .note)
   }
 
-  @Test("wherever it stands in the room it never covers the picture")
+  @Test("wherever it stands in the room it covers neither the picture nor what stands on a keyboard")
   func neverOverThePicture() {
     for height in stride(from: 100 as CGFloat, through: 900, by: 50) {
-      let room = CGSize(width: 400, height: 900)
-      let picture = CGRect(x: 0, y: 0, width: 400, height: height)
-      if case .room(let frame) = TrackpadTipLayout.place(in: room, picture: picture) {
-        #expect(!frame.intersects(picture))
+      for cover in [nil, 0, 300, 600, 900] as [CGFloat?] {
+        let room = CGSize(width: 400, height: 900)
+        let picture = CGRect(x: 0, y: 0, width: 400, height: height)
+        if case .room(let frame) = TrackpadTipLayout.place(in: room, picture: picture, cover: cover) {
+          #expect(!frame.intersects(picture))
+          #expect(frame.maxY <= cover ?? room.height)
+        }
       }
     }
+  }
+
+  @Test("with a keyboard up it stands above it where the room still has space, and is a note where it has none")
+  func keyboardUp() {
+    let room = CGSize(width: 386, height: 700)
+    let picture = CGRect(x: 0, y: 0, width: 386, height: 241)
+    guard case .room(let frame) = TrackpadTipLayout.place(in: room, picture: picture, cover: 450) else {
+      Issue.record("no room")
+      return
+    }
+    #expect(frame.maxY <= 450)
+    #expect(TrackpadTipLayout.place(in: room, picture: picture, cover: 360) == .note)
   }
 }

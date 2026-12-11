@@ -24,14 +24,18 @@ public enum TrackpadTipLayout {
   static let margin = Spacing.l
 
   /// Where the card stands: under the picture where the room has space there, else beside it, else as a note over it.
+  /// With a keyboard up the room's space ends above what stands on it, so the card never stands behind it.
   ///
   /// - Parameters:
   ///   - room: The picture's room.
   ///   - picture: Where the picture stands in it.
+  ///   - cover: The top of what stands on a keyboard at the room's foot, as a height in the room
+  ///     (``PictureRoom/cover``); nil while no keyboard is up.
   /// - Returns: The place.
-  public static func place(in room: CGSize, picture: CGRect) -> Place {
-    let below = CGRect(x: .zero, y: picture.maxY, width: room.width, height: room.height - picture.maxY)
-    let beside = CGRect(x: picture.maxX, y: .zero, width: room.width - picture.maxX, height: room.height)
+  public static func place(in room: CGSize, picture: CGRect, cover: CGFloat? = nil) -> Place {
+    let foot = min(room.height, cover ?? room.height)
+    let below = CGRect(x: .zero, y: picture.maxY, width: room.width, height: max(.zero, foot - picture.maxY))
+    let beside = CGRect(x: picture.maxX, y: .zero, width: room.width - picture.maxX, height: foot)
     for space in [below, beside] {
       let inside = space.insetBy(dx: margin, dy: margin)
       if inside.width >= least.width, inside.height >= least.height {

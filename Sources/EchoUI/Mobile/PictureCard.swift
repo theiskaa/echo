@@ -51,9 +51,10 @@ struct PictureCard<Picture: View>: View {
     }
   }
 
-  // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard.
+  // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard,
+  // above what stands on one.
   private func tipPlace(_ frame: CGRect, room: CGSize) -> TrackpadTipLayout.Place {
-    TrackpadTipLayout.place(in: room, picture: lifted(frame))
+    TrackpadTipLayout.place(in: room, picture: lifted(frame), cover: cover)
   }
 
   // The picture's frame as it stands now, risen clear of a keyboard.
