@@ -22,8 +22,8 @@ nonisolated enum ShortcutEditorPresenter {
       name: draft.name,
       nameFootnote: KeyRowEditorWords.nameFootnote,
       keysTitle: KeyRowEditorWords.shortcutKeys,
-      modifiers: RowShortcutRules.modifiers.map { modifier in
-        SwitchRowState(title: title(modifier), detail: nil, isOn: draft.modifiers.contains(modifier))
+      modifiers: RowShortcutRules.modifiers.map { key, modifier in
+        SwitchRowState(title: title(key, modifier), detail: nil, isOn: draft.modifiers.contains(modifier))
       },
       key: MenuRowState(
         title: KeyRowEditorWords.key,
@@ -65,10 +65,11 @@ nonisolated enum ShortcutEditorPresenter {
       guard RowShortcutRules.modifiers.indices.contains(place) else {
         return draft
       }
+      let modifier = RowShortcutRules.modifiers[place].modifier
       if isOn {
-        draft.modifiers.insert(RowShortcutRules.modifiers[place])
+        draft.modifiers.insert(modifier)
       } else {
-        draft.modifiers.remove(RowShortcutRules.modifiers[place])
+        draft.modifiers.remove(modifier)
       }
     case .key(let place):
       let index = place - 1
@@ -85,16 +86,8 @@ nonisolated enum ShortcutEditorPresenter {
       .name
   }
 
-  private static func title(_ modifier: Modifiers) -> String {
-    let key: KeyRowKey =
-      switch modifier {
-      case .control: .control
-      case .option: .option
-      case .shift: .shift
-      default: .command
-      }
-    let cap = KeyRowPresenter.cap(key, shortcuts: [])
-    return KeyRowEditorWords.modifier(KeyCharacters.symbols(modifier), cap.name)
+  private static func title(_ key: KeyRowKey, _ modifier: Modifiers) -> String {
+    KeyRowEditorWords.modifier(KeyCharacters.symbols(modifier), name(key))
   }
 
   private static func warning(_ warning: RowShortcutRules.Warning, mac: String) -> String {

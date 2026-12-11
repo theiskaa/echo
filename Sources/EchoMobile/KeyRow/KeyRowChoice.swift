@@ -139,11 +139,6 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     static let named = "named"
   }
 
-  // The modifiers by the names they are kept by.
-  private static let modifierNames: [(name: String, modifier: Modifiers)] = [
-    ("control", .control), ("option", .option), ("shift", .shift), ("command", .command),
-  ]
-
   private func keys(_ names: [String]) -> [KeyRowKey] {
     names.compactMap(KeyRowCatalog.key(named:))
   }
@@ -159,7 +154,7 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     let listed = (kept[Field.modifiers] as? [Any])?
       .compactMap { $0 as? String }
     let names = Set(listed ?? [])
-    let modifiers = modifierNames.filter { names.contains($0.name) }
+    let modifiers = RowShortcutRules.modifiers.filter { names.contains(KeyRowCatalog.name($0.key) ?? "") }
       .reduce(into: Modifiers()) { $0.insert($1.modifier) }
     let shortcut = RowShortcut(id: id, name: kept[Field.name] as? String ?? "", modifiers: modifiers, key: named)
     return RowShortcutRules.isValid(shortcut) ? shortcut : nil
@@ -169,8 +164,8 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     [
       Field.id: shortcut.id,
       Field.name: shortcut.name,
-      Field.modifiers: modifierNames.filter { shortcut.modifiers.contains($0.modifier) }
-        .map(\.name),
+      Field.modifiers: RowShortcutRules.modifiers.filter { shortcut.modifiers.contains($0.modifier) }
+        .compactMap { KeyRowCatalog.name($0.key) },
       Field.key: [Field.named: KeyRowCatalog.name(shortcut.key) ?? ""],
     ]
   }

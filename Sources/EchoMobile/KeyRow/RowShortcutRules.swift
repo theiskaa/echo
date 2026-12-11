@@ -14,8 +14,10 @@ nonisolated enum RowShortcutRules {
       .up, .down,
     ] + KeyRowCatalog.functionKeys
 
-  /// The modifiers a shortcut can hold, in macOS's order.
-  static let modifiers: [Modifiers] = [.control, .option, .shift, .command]
+  /// The modifiers a shortcut can hold, in macOS's order, each with its key on the row.
+  static let modifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
+    (.control, .control), (.option, .option), (.shift, .shift), (.command, .command),
+  ]
 
   /// What a shortcut that acts without asking does, which its form says under its keys.
   enum Warning: Equatable, Sendable {
@@ -37,7 +39,7 @@ nonisolated enum RowShortcutRules {
   ///
   /// - Returns: Its keys.
   static func keys(_ shortcut: RowShortcut) -> String {
-    KeyCharacters.symbols(shortcut.modifiers.intersection(held)) + face(shortcut.key)
+    KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
   /// A key as a shortcut writes it.
@@ -75,11 +77,10 @@ nonisolated enum RowShortcutRules {
   ///
   /// - Returns: The warning; nil for none.
   static func warning(_ shortcut: RowShortcut) -> Warning? {
-    let modifiers = shortcut.modifiers.intersection(held)
-    if shortcut.key == .delete, modifiers == [.option, .shift, .command] {
+    if shortcut.key == .delete, shortcut.modifiers == [.option, .shift, .command] {
       return .emptiesTrash
     }
-    if shortcut.key == voiceOverKey, modifiers == .command {
+    if shortcut.key == voiceOverKey, shortcut.modifiers == .command {
       return .voiceOver
     }
     return nil
@@ -87,6 +88,4 @@ nonisolated enum RowShortcutRules {
 
   // F5, which VoiceOver turns on and off with ⌘.
   private static let voiceOverKey = KeyRowKey.function(5)
-  // The modifiers a shortcut can hold, together.
-  private static let held: Modifiers = [.control, .option, .shift, .command]
 }
