@@ -26,6 +26,8 @@
     var zooming: StagePinch?
     /// The settle under way once a zoom is let go, which a finger landing stops where it is.
     var settler: UIViewPropertyAnimator?
+    /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
+    var scrollSpread: CGFloat = 1
     /// When a zoom plays its light tap as it moves.
     var tick = ZoomTick()
     /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.

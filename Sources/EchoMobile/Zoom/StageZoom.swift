@@ -93,6 +93,19 @@ nonisolated enum StageZoom: Equatable {
     return StageZoom(stop(rest, fit: fit) ?? rest, fit: fit)
   }
 
+  /// How far a scroll with ⌘ moves before it zooms by a quarter, in points.
+  static let scrollStep: CGFloat = 100
+  // A quarter, in log zoom.
+  private static let quarter: CGFloat = log(1.25)
+
+  /// How much a scroll with ⌘ zooms by: a quarter for each ``scrollStep`` points, up zooming in.
+  ///
+  /// - Parameter scrolled: How far it scrolled down, in points.
+  /// - Returns: The factor.
+  static func scrolled(_ scrolled: CGFloat) -> CGFloat {
+    exp(-scrolled / scrollStep * quarter)
+  }
+
   /// Where a double tap while watching goes from a zoom: from Fit to 100%, or as far as the zoom goes where Fit is
   /// already past 100%; from any zoom past Fit back to Fit.
   ///

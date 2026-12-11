@@ -100,4 +100,11 @@ struct StageZoomTests {
     #expect(under.value(fit: 0.33) == 0.33)
     #expect(StageZoom(under.value(fit: 0.33), fit: 0.33) == .fit)
   }
+
+  @Test("a scroll with ⌘ up zooms in, down zooms out, and back again comes back")
+  func scrolled() {
+    #expect(StageZoom.scrolled(-StageZoom.scrollStep) > 1)
+    #expect(StageZoom.scrolled(StageZoom.scrollStep) < 1)
+    #expect(abs(StageZoom.scrolled(30) * StageZoom.scrolled(-30) - 1) < 0.000_001)
+  }
 }

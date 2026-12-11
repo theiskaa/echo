@@ -29,6 +29,11 @@
       }
       let translation = pan.translation(in: self)
       pan.setTranslation(.zero, in: self)
+      // While watching, a scroll with ⌘ zooms the picture about the pointer.
+      guard input.controlling else {
+        zoom(pan.state, scrolled: translation.y, about: pan.location(in: self))
+        return
+      }
       switch pan.state {
       case .began:
         coaster.stop()

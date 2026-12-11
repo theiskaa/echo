@@ -6,11 +6,11 @@
   /// alone for the fingers', a trackpad's or mouse's alone for theirs, the Pencil's alone for its, and scrolls alone
   /// for the scrolls; keeps them, turns the fingers' on and off as control and how fingers point say, and answers for
   /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
-  /// is the system's. The scrolls begin only while the person controls the Mac, the pinch only as two fingers and the
-  /// edge swipe only from its band. A finger's landing is told once for each touch, and a let go cuts every one short.
-  /// What lands in the room around the picture reaches none of them, but a finger's as ``GestureOrder`` lets it.
-  /// A finger that lands while the Pencil is down is a palm's, which none of them takes. The watch of every finger runs
-  /// beside them all, as the system's do.
+  /// is the system's. The scrolls begin only while the person controls the Mac, or with ⌘ held to zoom, the pinch only
+  /// as two fingers and the edge swipe only from its band. A finger's landing is told once for each touch, and a let go
+  /// cuts every one short. What lands in the room around the picture reaches none of them, but a finger's as
+  /// ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of them takes. The
+  /// watch of every finger runs beside them all, as the system's do.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.
@@ -214,7 +214,9 @@
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
       if scrolls.contains(ObjectIdentifier(gestureRecognizer)) {
-        return controlling() && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
+        let pan = gestureRecognizer as? UIPanGestureRecognizer
+        let command = pan?.modifierFlags.contains(.command) == true
+        return (controlling() || command) && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
       }
       switch kind(of: gestureRecognizer) {
       case .pinch:

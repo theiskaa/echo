@@ -27,6 +27,28 @@
       }
     }
 
+    /// A trackpad's or mouse's scroll with ⌘ while watching zooms the picture about the pointer, as a pinch does:
+    /// ``StageZoom/scrollStep`` points of scroll zoom by a quarter, up zooming in.
+    ///
+    /// - Parameters:
+    ///   - state: The scroll's state.
+    ///   - scrolled: How far it scrolled down since the last, in points.
+    ///   - point: Where the pointer is, on the stage.
+    func zoom(_ state: UIGestureRecognizer.State, scrolled: CGFloat, about point: CGPoint) {
+      switch state {
+      case .began:
+        scrollSpread = 1
+        beginZoom(scrollSpread, about: point)
+      case .changed:
+        scrollSpread *= StageZoom.scrolled(scrolled)
+        moveZoom(scrollSpread, about: point)
+      case .ended, .cancelled, .failed:
+        endZoom(speed: .zero)
+      default:
+        break
+      }
+    }
+
     /// Shows a zoom under way: the scroll view's zoom scales the picture's view about the anchor; the drawn pointer
     /// keeps its size.
     ///
