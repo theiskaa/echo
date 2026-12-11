@@ -37,7 +37,7 @@ struct GestureList: View {
       }
       .scrollBounceBehavior(.basedOnSize)
     }
-    .background(Palette.page)
+    .background(Palette.listGround)
   }
 }
 

@@ -26,7 +26,7 @@ enum FormLook {
     switch self {
     case .window: Palette.group
     case .card: Palette.groupOnCard
-    case .page, .sheet: Palette.card
+    case .page, .sheet: Palette.listCard
     }
   }
 

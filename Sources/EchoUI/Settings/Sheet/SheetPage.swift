@@ -16,7 +16,7 @@ struct SheetPage<Content: View>: View {
       .headerProminence(.increased)
     }
     .scrollBounceBehavior(.basedOnSize)
-    .background(Palette.page)
+    .background(Palette.listGround)
     .sheetPageTitle(title)
   }
 }

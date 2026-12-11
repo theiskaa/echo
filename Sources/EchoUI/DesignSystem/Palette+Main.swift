@@ -7,6 +7,18 @@ extension Palette {
   static let card = adaptive(light: .white, dark: PlatformColor(hex: 0x1F1F22))
   /// A page's ground: the card on the Mac, and on iOS the window's own ground, which a page stands on with no card.
   static let page = Platform.pick(mac: card, mobile: groundRecessed)
+  #if os(iOS)
+    /// The ground of a page of lists on iOS, the home, a Mac's page, Add a Mac and Settings: the system's grouped
+    /// background. A visit keeps ``page``.
+    static let listGround = Color(uiColor: .systemGroupedBackground)
+    /// A group of rows or a card on ``listGround``: the system's second grouped level.
+    static let listCard = Color(uiColor: .secondarySystemGroupedBackground)
+  #else
+    /// The ground of a page of lists: on the Mac, a page's own.
+    static let listGround = page
+    /// A group of rows or a card on ``listGround``: on the Mac, the card.
+    static let listCard = card
+  #endif
   /// Under a pairing code in a message: a soft fill on the Mac's card, and on iOS the card's own face, a tile on the
   /// page's ground.
   static let codeBox = Platform.pick(mac: fillSoft, mobile: card)
