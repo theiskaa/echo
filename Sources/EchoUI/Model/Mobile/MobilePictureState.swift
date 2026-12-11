@@ -23,6 +23,9 @@ public struct MobilePictureState: Equatable, Sendable {
   public var footCover: CGFloat
   /// Whether the stage draws the control ring itself, round what it shows as a zoom moves, rather than the card.
   public var ringOnStage = false
+  /// Whether the stage draws the card's face, edge and shadow itself, round what it shows as a zoom moves, so the card
+  /// hugs a picture shorter than its room rather than taking the whole room the moment a zoom leaves Fit.
+  public var cardOnStage = false
 
   /// Creates the state.
   public init(

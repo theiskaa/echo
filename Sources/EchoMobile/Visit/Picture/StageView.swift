@@ -21,6 +21,8 @@
     let canvas = UIView()
     /// The control ring round what shows of the picture.
     let ring = StageRing()
+    /// The picture's card round what shows of the picture: its face and shadow under it, its edge over it.
+    let card = StageCard()
     /// The refreshes that step a coast after a scroll's lift.
     let coaster = StageTicker()
     /// The refreshes that step a glide.
@@ -91,16 +93,17 @@
       scroller.minimumZoomScale = .leastNonzeroMagnitude
       scroller.maximumZoomScale = .greatestFiniteMagnitude
       scroller.pinchGestureRecognizer?.isEnabled = false
-      // The stage, not the Metal layer, rounds the picture's corner, at Fit and at 100%, so the picture has the card's
-      // shape however it lies in the stage.
+      // The stage, not the Metal layer, cuts the picture to the card's shape round what shows, at any zoom, so the
+      // picture has the card's corner however it lies in the stage.
       scroller.clipsToBounds = true
-      scroller.layer.cornerRadius = MainLayout.screenRadius
-      scroller.layer.cornerCurve = .continuous
+      scroller.layer.mask = card.clip
       if let picture = pane?.metalLayer {
         canvas.layer.addSublayer(picture)
       }
       scroller.addSubview(canvas)
+      addSubview(card.ground)
       addSubview(scroller)
+      addSubview(card.edge)
       addSubview(ring)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
@@ -306,15 +309,23 @@
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
       coverChanged = false
-      placeRing()
+      placeShown()
       placeTyper()
       placePointer()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
     }
 
-    /// Stands the ring round what shows of the picture as it rests or scrolls.
-    func placeRing() {
-      ring.frame = ringFrame(scale: scroller.zoomScale, offset: scroller.contentOffset, in: scroller.frame)
+    /// Stands the ring and the card round what shows of the picture as it rests or scrolls.
+    func placeShown() {
+      standShown(shownFrame(scale: scroller.zoomScale, offset: scroller.contentOffset, in: scroller.frame))
+    }
+
+    /// Stands what the stage draws round what shows of the picture there: the control ring and the card.
+    ///
+    /// - Parameter frame: What shows of the picture, on the stage.
+    func standShown(_ frame: CGRect) {
+      ring.frame = frame
+      card.place(frame, clipped: convert(frame, to: scroller))
     }
 
     /// The screen's pixels per point as the panel draws them.

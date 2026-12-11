@@ -9,8 +9,9 @@ import SwiftUI
 /// note shows as the state says, and the control hint plays at the picture's foot. Its room ends above the keys row
 /// while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card
 /// rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand above
-/// what covers its foot. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's
-/// card; the rule that fits it, the card's face and what is over it are the Mac's.
+/// what covers its foot. A stage that draws the card's face itself (``MobilePictureState/cardOnStage``) has none here.
+/// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
+/// it, the card's face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -51,8 +52,13 @@ struct PictureCard<Picture: View>: View {
             .padding(.bottom, MainLayout.hintBottom + footCover)
         }
       }
-      .cardFace(radius: MainLayout.screenRadius, elevation: .card)
+      .modifier(face)
       .position(x: frame.midX, y: frame.midY - lift)
+  }
+
+  // The card's face, edge and shadow, unless the stage draws them round what it shows.
+  private var face: PictureCardFace {
+    PictureCardFace(drawn: state?.cardOnStage != true)
   }
 
   private var lift: CGFloat {

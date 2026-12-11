@@ -72,19 +72,19 @@
       )
       canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
-      ring.frame = ringFrame(scale: scale, offset: offset, in: scroller.frame)
+      standShown(shownFrame(scale: scale, offset: offset, in: scroller.frame))
     }
 
-    /// Where the ring stands for the picture at `scale` scrolled to `offset` in a scroll view standing at `frame`:
-    /// round what shows of the picture, which is the picture where it is smaller than the scroll view, and the scroll
-    /// view's edge where the picture fills it.
+    /// Where the ring and the card stand for the picture at `scale` scrolled to `offset` in a scroll view standing at
+    /// `frame`: round what shows of the picture, which is the picture where it is smaller than the scroll view, and the
+    /// scroll view's edge where the picture fills it.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view is scrolled to.
     ///   - frame: Where the scroll view stands on the stage.
-    /// - Returns: The ring's frame, on the stage.
-    func ringFrame(scale: CGFloat, offset: CGPoint, in frame: CGRect) -> CGRect {
+    /// - Returns: Their frame, on the stage.
+    func shownFrame(scale: CGFloat, offset: CGPoint, in frame: CGRect) -> CGRect {
       let size = canvas.bounds.size
       let picture = CGRect(
         x: frame.minX - offset.x,
@@ -404,7 +404,7 @@
         canvas.layer.sublayerTransform = CATransform3DIdentity
         scroller.zoomScale = scale
         scroller.contentOffset = resting
-        ring.frame = ringFrame(scale: scale, offset: resting, in: stands.frame)
+        standShown(shownFrame(scale: scale, offset: resting, in: stands.frame))
         self.zooming = nil
         zoomFrames.stop()
         stand(at: stands.frame)
@@ -456,7 +456,7 @@
         )
       )
       marks.keepSize(under: step.scale)
-      ring.frame = ringFrame(scale: step.scale, offset: step.offset, in: scroller.frame)
+      standShown(shownFrame(scale: step.scale, offset: step.offset, in: scroller.frame))
     }
 
     // How fast a settle starts, as a share of its way a second: the speed it is let go at, in the log of the zoom,

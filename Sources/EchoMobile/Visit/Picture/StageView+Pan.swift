@@ -14,7 +14,7 @@
       guard zooming == nil else {
         return
       }
-      placeRing()
+      placeShown()
       guard let layout, let part = shownPart(layout) else {
         return
       }

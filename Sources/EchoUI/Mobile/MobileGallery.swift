@@ -103,9 +103,10 @@
         sample?.keys = PreviewStates.keyRowTyping(row)
       }
       fitShape = sample?.picture?.shape
-      // A live stage draws the control ring round what it shows.
+      // A live stage draws the control ring and the card round what it shows.
       if stage != nil {
         sample?.picture?.ringOnStage = true
+        sample?.picture?.cardOnStage = true
       }
       _state = State(initialValue: sample)
       settings = made.settings
