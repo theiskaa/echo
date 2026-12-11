@@ -646,6 +646,26 @@ struct MobileControllerTests {
     #expect(controller.state.strip?.waiting == "hello")
   }
 
+  @Test(
+    "a press on the picture puts away the list of Macs over it, and leaves Settings open where it covers the picture",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pressUncoversOnlyTheList() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    let picture = CGSize(width: 1000, height: 500)
+    controller.send(.columns(.both))
+    await eventually { !input.controlling }
+    input.tap(Click.primary, at: CGPoint(x: 100, y: 100), in: picture, time: .zero)
+    #expect(controller.state.columns == .page)
+    await eventually { input.controlling }
+    controller.send(.openSettings)
+    await eventually { !input.controlling }
+    input.tap(Click.primary, at: CGPoint(x: 100, y: 100), in: picture, time: .zero)
+    #expect(controller.state.settings != nil)
+  }
+
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
     let defaults = suite.defaults
