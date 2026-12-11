@@ -1,7 +1,8 @@
 import EchoWire
 
 extension Admission {
-  /// The shared Mac's side: answers the hello and, for a viewer it doesn't know, pairs once the person allows it.
+  /// The shared Mac's side: answers the hello and, for a viewer it doesn't know, pairs once the person allows it. The
+  /// viewer shows a code for the person to compare, or proves it scanned the code this Mac shows.
   ///
   /// When the viewer is of another version, it is welcomed with this one, so it can say which to update, and refused.
   ///
@@ -12,9 +13,10 @@ extension Admission {
   ///   - approval: Decides about a new viewer.
   ///   - pause: The clock's sleep, which every deadline here waits on.
   /// - Returns: The viewer's name.
-  /// - Throws: ``LinkError/declined(_:)`` when pairing isn't allowed, ``LinkError/otherVersion(newer:)``,
-  ///   ``LinkError/garbled`` or ``LinkError/closed`` when the viewer can't be let in, ``LinkError/pairedMacsUnsaved``
-  ///   when it was allowed but couldn't be saved, and was told no.
+  /// - Throws: ``LinkError/declined(_:)`` when pairing isn't allowed, ``LinkError/inviteSpent(_:used:)`` when the code
+  ///   the viewer scanned is good no more, ``LinkError/otherVersion(newer:)``, ``LinkError/garbled`` or
+  ///   ``LinkError/closed`` when the viewer can't be let in, ``LinkError/pairedMacsUnsaved`` when it was allowed but
+  ///   couldn't be saved, and was told no.
   public static func admit(
     _ link: Link,
     as name: String,
@@ -39,24 +41,16 @@ extension Admission {
       link.cleared()
       return viewer
     }
-    guard case .pairCommit(let commit) = try await nextMessage(on: link, pause: pause) else {
+    let request: PairingRequest
+    switch try await nextMessage(on: link, pause: pause) {
+    case .pairCommit(let commit):
+      request = try await compared(commit, with: viewer, on: link, approval: approval, pause: pause)
+    case .pairInvite(let invite):
+      request = try await scanned(invite.proof, by: viewer, on: link, approval: approval)
+    default:
       throw .garbled
     }
-    guard await approval.begin() else {
-      try await link.control.send(.pairResult(PairResult(allowed: false)))
-      throw .declined(viewer)
-    }
-    // The one exchange at a time, which `begin` limited: it waits on the person, not at the door.
-    link.cleared()
-    let value = PairingBytes.random()
-    try await link.control.send(.pairValue(PairValue(value: value)))
-    guard case .pairReveal(let reveal) = try await nextMessage(on: link, pause: pause),
-      PairingCode.reveals(reveal.value, commit.commitment)
-    else {
-      throw .garbled
-    }
-    let code = PairingCode(host: link.local, viewer: link.peer, hostValue: value, viewerValue: reveal.value)
-    guard try await decision(PairingRequest(name: viewer, code: code), approval.ask, while: link) else {
+    guard try await decision(request, approval.ask, while: link) else {
       try await link.control.send(.pairResult(PairResult(allowed: false)))
       throw .declined(viewer)
     }
@@ -68,6 +62,59 @@ extension Admission {
     }
     try await link.control.send(.pairResult(PairResult(allowed: true)))
     return viewer
+  }
+
+  // The code's exchange: the viewer committed to its value, this Mac sends its own, and the code is made of both.
+  private static func compared(
+    _ commit: PairCommit,
+    with viewer: String,
+    on link: Link,
+    approval: Approval,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) -> PairingRequest {
+    try await begin(approval, with: viewer, on: link)
+    let value = PairingBytes.random()
+    try await link.control.send(.pairValue(PairValue(value: value)))
+    guard case .pairReveal(let reveal) = try await nextMessage(on: link, pause: pause),
+      PairingCode.reveals(reveal.value, commit.commitment)
+    else {
+      throw .garbled
+    }
+    let code = PairingCode(host: link.local, viewer: link.peer, hostValue: value, viewerValue: reveal.value)
+    return PairingRequest(name: viewer, code: code)
+  }
+
+  // A scan: the proof is checked before the one exchange at a time, so a code another device used, or one that ran
+  // out, gets its own answer even while another request waits. A good one is used only once its exchange began, so
+  // a Mac that takes no pairing now leaves it good.
+  private static func scanned(
+    _ proof: PairingBytes,
+    by viewer: String,
+    on link: Link,
+    approval: Approval
+  ) async throws(LinkError) -> PairingRequest {
+    if let spent = await approval.check(proof) {
+      try await turnAway(viewer, spent, on: link)
+    }
+    try await begin(approval, with: viewer, on: link)
+    if let spent = await approval.spend(proof) {
+      try await turnAway(viewer, spent, on: link)
+    }
+    return PairingRequest(scanned: viewer)
+  }
+
+  private static func begin(_ approval: Approval, with viewer: String, on link: Link) async throws(LinkError) {
+    guard await approval.begin() else {
+      try await link.control.send(.pairResult(PairResult(allowed: false)))
+      throw .declined(viewer)
+    }
+    // The one exchange at a time, which `begin` limited: it waits on the person, not at the door.
+    link.cleared()
+  }
+
+  private static func turnAway(_ viewer: String, _ spent: InviteSpent, on link: Link) async throws(LinkError) -> Never {
+    try await link.control.send(.inviteSpent(spent))
+    throw .inviteSpent(viewer, used: spent == .used)
   }
 
   private static func nextMessage(

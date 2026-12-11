@@ -1,7 +1,7 @@
 import Foundation
 
 /// How a viewer gets in, on the control lane: hello and welcome, then, the first time two Macs meet, pairing. The
-/// viewer's side is ``enter(_:calling:as:knowsMac:pause:confirm:)`` and the shared Mac's is
+/// viewer's side is ``enter(_:calling:as:knowsMac:invite:asking:pause:confirm:)`` and the shared Mac's is
 /// ``admit(_:as:paired:approval:pause:)``.
 public enum Admission {
   /// How long a code stays up for the person at the shared Mac to compare and answer.

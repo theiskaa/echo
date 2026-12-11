@@ -24,6 +24,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case forgotten(String)
   /// The person at the other Mac didn't allow pairing, or didn't answer in time.
   case declined(String)
+  /// The code scanned off the other Mac is good no more: another device used it first, or it ran out.
+  case inviteSpent(String, used: Bool)
   /// The other Mac has another version of Echo: a newer one than this Mac's, or an older one.
   case otherVersion(newer: Bool)
   /// The connection ended.
@@ -63,7 +65,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       )
     case .notOpened:
       String(localized: "The other Mac didn't answer in time. Try again.", comment: "A transfer couldn't start")
-    case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .otherVersion, .closed, .garbled:
+    case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .inviteSpent, .otherVersion, .closed,
+      .garbled:
       String(localized: "The connection ended.", comment: "A connection ended")
     }
   }
