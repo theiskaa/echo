@@ -31,7 +31,8 @@ nonisolated enum ShortcutEditorPresenter {
         chosen: draft.key.flatMap { RowShortcutRules.keys.firstIndex(of: $0) }
           .map { $0 + 1 } ?? .zero
       ),
-      shown: shortcut.map(RowShortcutRules.keys),
+      shown: shortcut.map(RowShortcutRules.caps) ?? [],
+      spoken: shortcut.map(KeyRowPresenter.spoken) ?? "",
       warning: shortcut.flatMap(RowShortcutRules.warning)
         .map { warning($0, mac: mac ?? KeyRowEditorWords.theMac) },
       save: KeyRowEditorWords.save,

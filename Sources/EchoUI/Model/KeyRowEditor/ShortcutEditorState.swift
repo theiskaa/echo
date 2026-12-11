@@ -16,8 +16,10 @@ public struct ShortcutEditorState: Equatable, Sendable {
   public var modifiers: [SwitchRowState]
   /// The key's menu.
   public var key: MenuRowState
-  /// How it will show on its key: "⌘←"; nil until it has a key.
-  public var shown: String?
+  /// How it will show, one cap for each modifier and one for its key: "⌘", "←"; none until it has a key.
+  public var shown: [String]
+  /// What VoiceOver reads for those caps: "Command Left Arrow".
+  public var spoken: String
   /// What it does on the Mac without asking, under its keys; nil for a shortcut that asks or does no harm.
   public var warning: String?
   /// "Save", on while it has a key.
@@ -60,7 +62,8 @@ public struct ShortcutEditorState: Equatable, Sendable {
     keysTitle: String,
     modifiers: [SwitchRowState],
     key: MenuRowState,
-    shown: String?,
+    shown: [String],
+    spoken: String,
     warning: String?,
     save: String,
     canSave: Bool,
@@ -76,6 +79,7 @@ public struct ShortcutEditorState: Equatable, Sendable {
     self.modifiers = modifiers
     self.key = key
     self.shown = shown
+    self.spoken = spoken
     self.warning = warning
     self.save = save
     self.canSave = canSave

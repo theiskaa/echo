@@ -10,33 +10,27 @@ struct ShortcutEditorPage: View {
   @State private var asksDelete = false
 
   var body: some View {
-    List {
-      Section {
-        TextField(state.nameTitle, text: Binding(get: { state.name }, set: { send(.name($0)) }))
-      } header: {
-        Text(state.nameTitle)
-      } footer: {
-        Text(state.nameFootnote)
-      }
-      Section {
-        ForEach(state.modifiers.indices, id: \.self) { index in
-          let modifier = state.modifiers[index]
-          Toggle(modifier.title, isOn: Binding(get: { modifier.isOn }, set: { send(.modifier(index, $0)) }))
+    SheetPage(title: state.title) {
+      FormGroup(title: state.nameTitle, footnote: state.nameFootnote, look: .sheet, rowsLead: .nothing) {
+        FormRow {
+          TextField(state.nameTitle, text: Binding(get: { state.name }, set: { send(.name($0)) }))
+            .rowField()
         }
-        Picker(state.key.title, selection: Binding(get: { state.key.chosen }, set: { send(.key($0)) })) {
-          ForEach(state.key.choices.indices, id: \.self) { index in
-            Text(state.key.choices[index])
-              .tag(index)
+      }
+      FormGroup(title: state.keysTitle, footnote: state.warning, look: .sheet, rowsLead: .nothing) {
+        ForEach(state.modifiers.indices, id: \.self) { index in
+          SwitchRow(row: state.modifiers[index]) { send(.modifier(index, $0)) }
+        }
+        MenuRow(row: state.key) { send(.key($0)) }
+        if !state.shown.isEmpty {
+          FormRow {
+            ShortcutKeys(keys: state.shown, label: state.spoken)
           }
         }
-      } header: {
-        Text(state.keysTitle)
-      } footer: {
-        footer
       }
       if let delete = state.delete {
-        Section {
-          Button(delete, role: .destructive) {
+        FormGroup(look: .sheet) {
+          ActionRow(title: delete, isDestructive: true) {
             if state.deleteQuestion == nil {
               send(.delete)
             } else {
@@ -46,8 +40,6 @@ struct ShortcutEditorPage: View {
         }
       }
     }
-    .editingList()
-    .sheetPageTitle(state.title)
     .navigationBarBackButtonHidden()
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
@@ -66,21 +58,6 @@ struct ShortcutEditorPage: View {
     } message: {
       if let question = state.deleteQuestion {
         Text(question.message)
-      }
-    }
-  }
-
-  // How it will show on its key, and what it does without asking.
-  @ViewBuilder private var footer: some View {
-    VStack(alignment: .leading, spacing: Spacing.xs) {
-      if let shown = state.shown {
-        Text(shown)
-          .font(Typography.rowKey)
-          .foregroundStyle(.primary)
-      }
-      if let warning = state.warning {
-        Label(warning, systemImage: "exclamationmark.triangle.fill")
-          .symbolRenderingMode(.multicolor)
       }
     }
   }

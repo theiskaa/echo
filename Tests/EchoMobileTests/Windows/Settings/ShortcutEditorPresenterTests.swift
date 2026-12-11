@@ -11,7 +11,7 @@ struct ShortcutEditorPresenterTests {
     #expect(form.title == "New Shortcut")
     #expect(form.key.chosen == 0)
     #expect(!form.canSave)
-    #expect(form.shown == nil)
+    #expect(form.shown.isEmpty)
     #expect(form.delete == nil)
   }
 
@@ -24,7 +24,8 @@ struct ShortcutEditorPresenterTests {
     draft = ShortcutEditorPresenter.answer(.key(left + 1), to: draft)
     let form = ShortcutEditorPresenter.state(draft, choice: KeyRowChoice(), mac: nil)
     #expect(form.modifiers.map(\.isOn) == [false, true, false, true])
-    #expect(form.shown == "⌥⌘←")
+    #expect(form.shown == ["⌥", "⌘", "←"])
+    #expect(form.spoken == "Option Command Left Arrow")
     #expect(form.canSave)
     #expect(draft.shortcut == RowShortcut(id: "a", name: "", modifiers: [.option, .command], key: .left))
   }
