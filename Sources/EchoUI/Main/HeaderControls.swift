@@ -62,7 +62,9 @@ struct HeaderControls<More: View>: View {
         }
         modeSwitch(iconsOnly: iconsOnly)
         if full {
-          SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.scale) { send(.viewer(.scale($0))) }
+          SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.shownScale) {
+            send(.viewer(.scale($0)))
+          }
         }
         HStack(spacing: 0) {
           iconButton(Self.statsSymbol, state.stats, selected: state.showsStats) { send(.viewer(.toggleStats)) }
@@ -110,10 +112,10 @@ struct HeaderControls<More: View>: View {
         .pickerStyle(.inline)
         .disabled(!state.canControl)
       }
-      Picker(selection: Binding(get: { state.scale }, set: { send(.viewer(.scale($0))) })) {
+      Picker(selection: Binding(get: { state.shownScale }, set: { $0.map { send(.viewer(.scale($0))) } })) {
         ForEach(scales, id: \.value) { item in
           Text(item.title)
-            .tag(item.value)
+            .tag(Optional(item.value))
         }
       } label: {
         Text(state.scaleLabel)

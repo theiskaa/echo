@@ -22,7 +22,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
   /// What VoiceOver calls the choice, such as "Watch or control".
   let label: String
   let items: [Item]
-  let selected: Value
+  /// The chosen segment; nil for none, as a zoom between Fit and 100% is neither.
+  let selected: Value?
   /// Whether segments with a symbol show it alone, as the header does when the window is narrow.
   var iconsOnly = false
   /// Bumped to make the accent segment's symbol bounce, as when Control is refused.
@@ -34,13 +35,13 @@ struct SegmentedCapsule<Value: Hashable>: View {
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
   // first change glides as later ones do.
-  @State private var shown: Value
+  @State private var shown: Value?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(
     label: String,
     items: [Item],
-    selected: Value,
+    selected: Value?,
     iconsOnly: Bool = false,
     pulse: Int = 0,
     compact: Bool = false,
@@ -71,7 +72,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
     }
     .backgroundPreferenceValue(SegmentBounds<Value>.self) { bounds in
       GeometryReader { proxy in
-        if let anchor = bounds[shown] {
+        if let shown, let anchor = bounds[shown] {
           let place = proxy[anchor]
           highlight
             .frame(width: place.width, height: place.height)

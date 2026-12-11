@@ -213,7 +213,8 @@ final class MobileController {
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
       gestures: gesturesOpen ? GestureListPresenter.state : nil,
-      savingOpen: savingOpen
+      savingOpen: savingOpen,
+      between: stage?.pane.between ?? false
     )
   }
 

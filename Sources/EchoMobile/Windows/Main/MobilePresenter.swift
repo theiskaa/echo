@@ -54,6 +54,7 @@ enum MobilePresenter {
   ///   - last: What the person last used on the picture, which the note and the hint talk to.
   ///   - gestures: Help › Gestures, while open.
   ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
+  ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -82,7 +83,8 @@ enum MobilePresenter {
     footCover: CGFloat,
     last: LastInput?,
     gestures: GestureListState?,
-    savingOpen: Bool
+    savingOpen: Bool,
+    between: Bool = false
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
@@ -108,6 +110,7 @@ enum MobilePresenter {
     let asked = visit?.typed == true || unlisted
     if selected == visitRow.map(SidebarItem.mac) || (selected == .add && asked), let page = visit?.page {
       (bar, visitStage) = Self.shown(page.0, page.1)
+      bar?.controls?.between = between
     }
     let stage: MobileStageState
     if !hasKey {
