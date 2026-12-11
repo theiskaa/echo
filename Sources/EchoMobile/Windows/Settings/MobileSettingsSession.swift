@@ -3,7 +3,7 @@ import EchoUI
 
 /// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, why the last Forget
 /// failed, a paired Mac's name and icon while the person changes them, on the Mac's page in Settings or from its row
-/// in the sidebar, and a shortcut of the person's own while its form is open. Pure.
+/// in the sidebar or its page beside it, and a shortcut of the person's own while its form is open. Pure.
 nonisolated struct MobileSettingsSession: Equatable {
   /// Whether Settings is open.
   private(set) var isOpen = false

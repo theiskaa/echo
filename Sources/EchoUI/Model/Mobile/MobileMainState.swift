@@ -17,7 +17,7 @@ public struct MobileMainState: Equatable, Sendable {
   public var add: String?
   /// The menu of each paired Mac's row.
   public var menu: MacRowMenuState
-  /// The editor of a Mac's name and icon, while one is changed from its row.
+  /// The editor of a Mac's name and icon, while one is changed from its row or its page; the page carries its own.
   public var editor: MacEditorState?
   /// "Settings", the sidebar's gear.
   public var settingsTitle: String

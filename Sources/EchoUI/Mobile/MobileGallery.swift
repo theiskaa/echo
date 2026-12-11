@@ -6,14 +6,14 @@
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column wide.
   /// The system's sidebar button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose
-  /// Rename… opens the sample's editor beside the row. The gear shows Settings, its rows open their pages, an editor's
-  /// Save and Cancel put it away, and its close button takes it away. More on the keys row opens or closes its tray,
-  /// and the paste tip's button takes the tip away. Hide Keys and Show Keys, in the bar's menu of a window one column
-  /// wide, take the sample's keys row away and bring it back. The saving mark opens its card, whose switch turns, as
-  /// Settings' Save Energy does, and a tap away closes it. Everything else goes nowhere. Drawn narrower than the
-  /// window, or one column wide, it stands for a narrower window, approximately: it is narrowed inside the window it is
-  /// in. Given a live stage, it stands that over the stand-in, so what fingers do on the picture can be looked at too,
-  /// and tells it the picture's room as the window does.
+  /// Rename… opens the sample's editor beside the row, and the pencil on a Mac's page opens it there. The gear shows
+  /// Settings, its rows open their pages, an editor's Save and Cancel put it away, and its close button takes it away.
+  /// More on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Hide Keys and Show
+  /// Keys, in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. The saving
+  /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else
+  /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
+  /// it is narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers
+  /// do on the picture can be looked at too, and tells it the picture's room as the window does.
   public struct MobileGallery<Stage: View>: View {
     let name: String
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
@@ -132,6 +132,12 @@
       case .main(.edit(let target, .onRow)):
         state?.editor = PreviewStates.mobileRowEditing.editor
         state?.editor?.target = target
+      case .main(.edit(_, .onPage)):
+        var editor = PreviewStates.mobileRowEditing.editor
+        editor?.place = .onPage
+        pageEditor(editor)
+      case .main(.editor(.save)), .main(.editor(.cancel)):
+        pageEditor(nil)
       case .settings(.editor(.save)), .settings(.editor(.cancel)):
         state?.editor = nil
         state?.settings?.macs.editor = nil
@@ -160,6 +166,16 @@
       default:
         break
       }
+    }
+
+    // The sample's Mac page with the editor on it for its Mac, or with none.
+    private func pageEditor(_ editor: MacEditorState?) {
+      guard case .mac(var page, let naming, let away) = state?.stage else {
+        return
+      }
+      page.editor = editor
+      page.editor?.target = .mac(page.id)
+      state?.stage = .mac(page, naming: naming, away: away)
     }
   }
 

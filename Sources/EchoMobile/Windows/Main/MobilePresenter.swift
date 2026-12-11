@@ -4,20 +4,20 @@ import EchoUI
 import Foundation
 
 /// The window on iOS, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
-/// (``MacRowPresenter``, ``MacPagePresenter``), in the name and icon chosen for it, without the pencil: this device
-/// names a Mac from its page in Settings, or from its row's menu, which a paired Mac's row has, with Forget. A paired
-/// Mac out of reach with no route kept has, in place of its page's note, a note of its own: how to reach it away from
-/// its network, over the button that adds it by its Tailscale name. A look that found no Mac on this network says where
-/// to turn Local Network on, as iOS doesn't say whether it is off, and one that found only Macs already paired says
-/// they are in the sidebar. A visit to a Mac no look lists, or one opened by the name typed, shows on the page for
-/// adding a Mac. A visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and
-/// has the whole window from its first picture until the visit ends, also while a lock or a reconnect stands in its
-/// place: the list of Macs is away until the person brings it back. Over the picture, as on a Mac, the control note
-/// shows as control first begins, and a line at its foot says the control shortcut as the picture first arrives, or,
-/// once ⌘Tab or ⌘Space went to this device, the keys that send them to the Mac. Both talk as the person last worked: to
-/// a finger they say to tap Control or Watch, with no key; and once ever, just after the note, the tip about the Mac
-/// trackpad's gestures takes its place. The keys row shows at the foot of the picture's room only while the picture
-/// does, and the picture rises clear of a keyboard as the stage says.
+/// (``MacRowPresenter``, ``MacPagePresenter``), in the name and icon chosen for it. This device names a paired Mac from
+/// the pencil on its page, from its row's menu, with Forget, or from its page in Settings; a Mac not paired has neither
+/// the pencil nor the menu. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
+/// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
+/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one
+/// that found only Macs already paired says they are in the sidebar. A visit to a Mac no look lists, or one opened by
+/// the name typed, shows on the page for adding a Mac. A visit's picture takes the shown display's shape, under what
+/// the Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also
+/// while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Over the
+/// picture, as on a Mac, the control note shows as control first begins, and a line at its foot says the control
+/// shortcut as the picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the
+/// Mac. Both talk as the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever,
+/// just after the note, the tip about the Mac trackpad's gestures takes its place. The keys row shows at the foot of
+/// the picture's room only while the picture does, and the picture rises clear of a keyboard as the stage says.
 enum MobilePresenter {
   private static let download = URL(string: "https://echotail.net")
 
@@ -28,7 +28,7 @@ enum MobilePresenter {
   ///   - paired: The paired Macs, with the routes kept for each.
   ///   - facts: What the Macs' pages say beyond their rows.
   ///   - looks: The names shown.
-  ///   - editing: A Mac's name and icon while they are changed, from its row or in Settings, if they are.
+  ///   - editing: A Mac's name and icon while they are changed, from its row, its page or in Settings, if they are.
   ///   - chosen: The row the person chose, if any.
   ///   - looking: Whether a look is under way.
   ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
@@ -85,6 +85,7 @@ enum MobilePresenter {
     savingOpen: Bool
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
+    let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
     let visitRow = visit?.row(in: macs)
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
@@ -119,7 +120,9 @@ enum MobilePresenter {
       let row = rows.first(where: { $0.id == id })
     {
       let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0, placeholder: ownName) }
-      var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
+      let edit = mac.pairedKey == nil ? nil : MacEditorWords.editLook
+      var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: edit)
+      shown.editor = onPage(editor, id: mac.id, settings: settings)
       var away: AwayNoteState?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
         shown.note = nil
@@ -147,7 +150,7 @@ enum MobilePresenter {
         forget: MacWords.forget,
         macs: remembered(macs, paired: paired, looks: looks)
       ),
-      editor: editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) },
+      editor: editor,
       settingsTitle: MobileWords.settings,
       stage: stage,
       bar: bar,
@@ -172,6 +175,18 @@ enum MobilePresenter {
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     )
+  }
+
+  // The editor on a Mac's page while the Mac is changed from there, and not from its page in Settings over it.
+  private static func onPage(
+    _ editor: MacEditorState?,
+    id: String,
+    settings: MobileSettingsState?
+  ) -> MacEditorState? {
+    guard settings == nil, let editor, editor.shows(.mac(id), at: .onPage) else {
+      return nil
+    }
+    return editor
   }
 
   // The paired Macs listed, as Forget asks about them, by their rows' ids.

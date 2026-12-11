@@ -266,8 +266,10 @@ final class MobileController {
       if wasShown, visit?.shown == nil {
         lookForMacs(asked: false)
       }
-    case .main(.edit(.mac(let id), .onRow)):
-      editRow(id)
+    case .main(.edit(.mac(let id), let place)) where place != .inPlace:
+      editListed(id, at: place)
+    case .main(.editor(let change)):
+      keepLook(settings.answer(change))
     case .main:
       break
     case .goBack:
@@ -415,14 +417,14 @@ final class MobileController {
     keepLook(settings.edit(draft))
   }
 
-  // Starts changing a paired Mac's name and icon from its row in the sidebar.
-  private func editRow(_ id: String) {
+  // Starts changing a paired Mac's name and icon from its row in the sidebar or its page beside it.
+  private func editListed(_ id: String, at place: EditPlace) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }), mac.pairedKey != nil else {
       keepLook(settings.answer(.save))
       return
     }
     let look = preferences.macLooks.look(of: mac)
-    keepLook(settings.edit(MacEdit(.other(id: mac.choiceID), place: .onRow, own: mac.name, look: look)))
+    keepLook(settings.edit(MacEdit(.other(id: mac.choiceID), place: place, own: mac.name, look: look)))
   }
 
   // Keeps a draft that was saved, in the looks chosen for the Macs.

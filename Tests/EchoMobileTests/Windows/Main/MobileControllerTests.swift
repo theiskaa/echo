@@ -743,6 +743,29 @@ struct MobileControllerTests {
     #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
   }
 
+  @Test(
+    "the pencil on a paired Mac's page opens the editor there, which Settings over the page takes, and Save keeps it"
+  )
+  func renameFromPage() async throws {
+    let defaults = suite.defaults
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.main(.select(.mac("Studio.local"))))
+    controller.send(.main(.edit(.mac("Studio.local"), .onPage)))
+    let editor = pageEditor(controller)
+    #expect(editor?.shows(.mac("Studio.local"), at: .onPage) == true)
+    controller.send(.main(.editor(.name("Desk"))))
+    #expect(controller.state.macs.map(\.name) == ["Work", "Desk"])
+    controller.send(.main(.editor(.save)))
+    #expect(pageEditor(controller) == nil)
+    let kept = MobilePreferences(defaults, kind: .iPad)
+    #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
+    controller.send(.openSettings)
+    let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Desk" })
+    controller.send(.editMac(studio.id))
+    #expect(controller.state.settings?.macs.editor != nil)
+    #expect(pageEditor(controller) == nil)
+  }
+
   @Test("Forget in a row's menu forgets the Mac, and one that fails opens Settings on Macs, which says why")
   func forgetFromRow() async throws {
     let (keeping, refuse) = Self.refusingKeeping()
@@ -873,6 +896,14 @@ struct MobileControllerTests {
   }
 
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.
+  // The editor on the page shown beside the Macs, if any.
+  private func pageEditor(_ controller: MobileController) -> MacEditorState? {
+    guard case .mac(let page, _, _) = controller.state.stage else {
+      return nil
+    }
+    return page.editor
+  }
+
   private func twoPaired(
     choice: MobileChoice? = nil,
     defaults: UserDefaults? = nil,

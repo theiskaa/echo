@@ -112,7 +112,6 @@
 
     static var mobilePage: MacPageState {
       var page = sharingPage
-      page.edit = nil
       page.note = "Not opened from this iPad yet"
       return page
     }
@@ -140,6 +139,7 @@
     static var mobileUnpaired: MobileMainState {
       var state = mobileHome
       var page = mobilePage
+      page.edit = nil
       page.note = "Opening it asks isswork to allow this iPad."
       state.stage = .mac(page, naming: nameFieldTyped, away: nil)
       return state
@@ -156,7 +156,6 @@
     static var mobileNoRouteAway: MobileMainState {
       var state = mobileHome
       var page = cantReachPage
-      page.edit = nil
       page.note = nil
       state.stage = .mac(page, naming: nil, away: awayNote)
       return choosing("isswork", saying: "Can't reach", in: state)
@@ -178,11 +177,9 @@
       return state
     }
 
-    /// A Mac's page as iOS shows it, without the pencil, its row chosen.
+    /// A Mac's page as iOS shows it, its row chosen.
     static func mobileMac(_ page: MacPageState, in macs: [PanelMac] = sidebarMacs) -> MobileMainState {
       var state = mobileHome
-      var page = page
-      page.edit = nil
       state.macs = macs
       state.selected = .mac(page.id)
       state.stage = .mac(page, naming: nil, away: nil)
@@ -476,6 +473,23 @@
       return state
     }
 
+    /// isswork's page with the editor of its name and icon open, from the pencil beside its name.
+    static var mobilePageEditing: MobileMainState {
+      var state = mobileRenaming
+      if case .mac(var page, let naming, let away) = state.stage {
+        page.editor = editor(
+          .mac("isswork"),
+          place: .onPage,
+          name: "Desk",
+          own: "isswork",
+          icon: .macMini,
+          note: "Only this iPad uses this name."
+        )
+        state.stage = .mac(page, naming: naming, away: away)
+      }
+      return state
+    }
+
     /// isswork's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
     static var mobileSettingsMacEditing: MobileMainState {
       var state = mobileRenaming
@@ -496,6 +510,7 @@
       PreviewSample(name: "list", state: mobileList),
       PreviewSample(name: "mac", state: mobileHome),
       PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
+      PreviewSample(name: "mac-page-editing", state: mobilePageEditing),
       PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
       PreviewSample(name: "mac-looking", state: mobileLooking),
       PreviewSample(name: "mac-cant-reach", state: mobileCantReach),

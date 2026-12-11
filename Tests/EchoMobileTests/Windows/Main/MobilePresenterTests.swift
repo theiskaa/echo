@@ -178,6 +178,26 @@ struct MobilePresenterTests {
     #expect(state([paired]).editor == nil)
   }
 
+  @Test("a paired Mac's page has the pencil, and the editor once it is changed there; a found Mac's has no pencil")
+  func pageEditor() {
+    var paired = studio
+    paired.pairedKey = studioKey
+    var edit = MacEdit(.other(id: paired.choiceID), place: .onPage, own: "Studio", look: MacLook())
+    edit.change(.name("Garage"))
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let editing = state([paired], chosen: chosen, looks: edit.shown(over: MacLooks()), editing: edit)
+    guard case .mac(let page, _, _) = editing.stage,
+      case .mac(let found, _, _) = state([studio], chosen: self.chosen).stage
+    else {
+      Issue.record("the Mac's page didn't show")
+      return
+    }
+    #expect(page.edit == "Edit Name and Icon…")
+    #expect(page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
+    #expect(page.name == "Garage")
+    #expect(found.edit == nil)
+  }
+
   @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
   func savingCard() {
     let lowPower = SavingShown(reason: .lowPowerMode, cap: .thirty, sleepsSooner: false, saveEnergy: true)
