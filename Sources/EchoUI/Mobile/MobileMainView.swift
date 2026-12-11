@@ -127,10 +127,11 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           }
           // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A
           // window one column wide has no room for them beside the Mac's name, so they fold into one menu there, which
-          // the window's own items close.
+          // the window's own items close, with Watch · Control before it, compact, as items of their own in the bar's
+          // glass where the bar has room.
           if let controls = bar.controls, oneColumn {
-            ToolbarItem(placement: .primaryAction) {
-              HeaderControls(state: controls, pulse: bar.pulse, folded: true) {
+            ToolbarItemGroup(placement: .primaryAction) {
+              HeaderControls(state: controls, pulse: bar.pulse, folded: true, modesBeside: modesInBar) {
                 send(.main($0))
               } more: {
                 if let items = state.windowItems {
@@ -210,6 +211,10 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     }
   }
 
+  private var modesInBar: Bool {
+    ViewerLayout.modesInBar(width: pageWidth, oneColumn: oneColumn)
+  }
+
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page, let naming, let away):
@@ -239,13 +244,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their
   // own rule (``HeaderTitle``), from the leading edge so the name stands where it does on every page. Given exactly
   // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
-  // room first where its words are a little shorter than the name, as its dot and gap don't shrink.
+  // room first where its words are a little shorter than the name, as its dot and gap don't shrink. Beside Watch ·
+  // Control the name always stands over the state: asked for on one line, the bar gives them their room before the
+  // switch and leaves the switch out.
   private func title(_ bar: HeaderState) -> some View {
     HStack(spacing: MainLayout.headerGap) {
       ViewThatFits(in: .horizontal) {
-        HeaderTitle(header: bar)
+        HeaderTitle(header: bar, stacked: modesInBar)
           .fixedSize()
-        HeaderTitle(header: bar)
+        HeaderTitle(header: bar, stacked: modesInBar)
       }
       if let saving = bar.saving {
         savingMark(saving)

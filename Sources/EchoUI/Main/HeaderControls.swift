@@ -4,19 +4,25 @@ import SwiftUI
 /// full screen. On the Mac's card they are glass capsules, in one glass container so they are drawn in one pass and
 /// never sample each other; on iOS's bar they stand on the neutral fill. Narrow, the segments show their icons only,
 /// then Fit · 100% and the display give way. Folded, for a bar with no room for them beside the Mac's name, they are
-/// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys.
+/// one menu of the same choices, with the same events, and whatever the window adds after them, as iOS's Show Keys;
+/// where that bar has room for Watch · Control too, it stands before the menu, compact, and the menu leaves it out.
 struct HeaderControls<More: View>: View {
   let state: ViewerChromeState
   /// Bumped when the person clicks the picture while watching: Control bounces once.
   let pulse: Int
   /// Whether they fold into one menu.
   var folded = false
+  /// Whether Watch · Control stands beside the folded menu rather than in it.
+  var modesBeside = false
   let send: (MainEvent) -> Void
   /// What the folded menu holds after the controls.
   @ViewBuilder let more: More
 
   var body: some View {
     if folded {
+      if modesBeside {
+        modeSwitch(iconsOnly: true, compact: true)
+      }
       menu
     } else {
       ViewThatFits(in: .horizontal) {
@@ -54,16 +60,7 @@ struct HeaderControls<More: View>: View {
         if full, let shown = state.shownDisplayName {
           displayMenu(shown)
         }
-        SegmentedCapsule(
-          label: state.modeLabel,
-          items: modes,
-          selected: state.chosen,
-          iconsOnly: iconsOnly,
-          pulse: pulse
-        ) { mode in
-          send(.viewer(mode == .watching ? .watch : .control))
-        }
-        .disabled(!state.canControl)
+        modeSwitch(iconsOnly: iconsOnly)
         if full {
           SegmentedCapsule(label: state.scaleLabel, items: scales, selected: state.scale) { send(.viewer(.scale($0))) }
         }
@@ -81,21 +78,38 @@ struct HeaderControls<More: View>: View {
     }
   }
 
+  // Watch · Control as one capsule, the same on the card, on the bar and, compact, beside the folded menu.
+  private func modeSwitch(iconsOnly: Bool, compact: Bool = false) -> some View {
+    SegmentedCapsule(
+      label: state.modeLabel,
+      items: modes,
+      selected: state.chosen,
+      iconsOnly: iconsOnly,
+      pulse: pulse,
+      compact: compact
+    ) { mode in
+      send(.viewer(mode == .watching ? .watch : .control))
+    }
+    .disabled(!state.canControl)
+  }
+
   private var menu: some View {
     ViewMenu(title: state.controlsMenu) {
       if let shown = state.shownDisplayName {
         displays(shown)
       }
-      Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0 == .watching ? .watch : .control)) })) {
-        ForEach(modes, id: \.value) { item in
-          Label(item.title, systemImage: item.symbol ?? "")
-            .tag(item.value)
+      if !modesBeside {
+        Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0 == .watching ? .watch : .control)) })) {
+          ForEach(modes, id: \.value) { item in
+            Label(item.title, systemImage: item.symbol ?? "")
+              .tag(item.value)
+          }
+        } label: {
+          Text(state.modeLabel)
         }
-      } label: {
-        Text(state.modeLabel)
+        .pickerStyle(.inline)
+        .disabled(!state.canControl)
       }
-      .pickerStyle(.inline)
-      .disabled(!state.canControl)
       Picker(selection: Binding(get: { state.scale }, set: { send(.viewer(.scale($0))) })) {
         ForEach(scales, id: \.value) { item in
           Text(item.title)
