@@ -851,6 +851,26 @@ struct HostSessionTests {
     _ = await session
   }
 
+  @Test("a viewport that comes before any display is listed still starts the picture, which finds its display itself")
+  func viewportBeforeDisplays() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    screen.emptyListings.withLock { $0 = 1 }
+    async let session: Void = Self.run(host, screen: screen)
+    #expect(try await Self.listing(on: viewer) == 0)
+    try await viewer.control.send(.viewport(Viewport(display: 9, width: 1206, height: 784)))
+    let started = try await Self.next(on: viewer) { message -> StreamStarted? in
+      guard case .streamStarted(let started) = message else {
+        return nil
+      }
+      return started
+    }
+    #expect(started.display == 9)
+    #expect(screen.starts.withLock { $0 } == 1)
+    close()
+    _ = await session
+  }
+
   // The number of displays in the next listing the viewer gets.
   private static func listing(on viewer: Link) async throws -> Int {
     while true {
