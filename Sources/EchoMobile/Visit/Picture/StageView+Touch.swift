@@ -37,8 +37,8 @@
       gestures.watch(watch, on: self)
     }
 
-    // A tap of one finger or two: a click there in Touch mode, with a ring where it landed, or at the drawn pointer in
-    // Trackpad mode; while watching, the hint. Only the tap of as many fingers as were down acts.
+    // A tap of one finger or two: a click there in Touch mode, with a ring where one finger's landed, or at the drawn
+    // pointer in Trackpad mode; while watching, the hint. Only the tap of as many fingers as were down acts.
     @objc private func fingersTapped(_ tap: UITapGestureRecognizer) {
       let kind = gestures.kind(of: tap)
       guard tap.state == .ended, fingers.gestures.taps(kind.fingers ?? 1), let input = pane?.input else {
@@ -50,10 +50,13 @@
       guard let place = input.tap(button, at: tap.location(in: canvas), in: size, time: time) else {
         return
       }
-      if case .finger = place {
+      switch place {
+      case .finger where kind == .tap:
         marks.ring(at: tap.location(in: self))
-      } else {
-        marks.showPointer(at: place.point)
+      case .finger:
+        break
+      case .pointer(let point):
+        marks.showPointer(at: point)
       }
       pane?.place(place.point, in: size)
     }
