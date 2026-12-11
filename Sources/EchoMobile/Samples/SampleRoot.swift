@@ -13,6 +13,9 @@
     let kind: DeviceKind
     // The live stage's pane, made once as it first shows, and kept here, as the stage holds its pane weakly.
     @State private var pane: StagePane?
+    // What draws pictures on the live stage, and measures its frames, while the launch asks for them.
+    @State private var feed: SampleFeed?
+    @State private var meter: FrameMeter?
 
     var body: some View {
       MobileGallery(
@@ -23,7 +26,8 @@
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
         shape: sample.shape,
         typing: sample.keyboard == "YES",
-        stage: stage
+        stage: stage,
+        scale: pane?.scale ?? .fit
       ) { room in
         pane?.room(room)
       }
@@ -37,12 +41,19 @@
           ForeignKeyboard.comesUp()
         }
         if pane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
-          pane = StageSample.pane(
+          let made = StageSample.pane(
             pointing: pointing,
             shape: sample.shape,
             device: kind,
             watching: sample.watch
           )
+          pane = made
+          if sample.frames {
+            feed = SampleFeed(layer: made.metalLayer)
+            feed?.start()
+            meter = FrameMeter()
+            meter?.start()
+          }
         }
       }
     }

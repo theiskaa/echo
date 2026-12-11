@@ -13,9 +13,9 @@
   /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else
   /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
   /// it is narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers
-  /// do on the picture can be looked at too, and tells it the picture's room as the window does. Its samples are drawn
-  /// for the device given, as the window there draws them: its sentences name it, and its bar's View menu holds what
-  /// that device's menu bar would.
+  /// do on the picture can be looked at too, tells it the picture's room as the window does, and takes its scale, the
+  /// picture having the whole room at 100% as the window gives it. Its samples are drawn for the device given, as the
+  /// window there draws them: its sentences name it, and its bar's View menu holds what that device's menu bar would.
   public struct MobileGallery<Stage: View>: View {
     let name: String
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
@@ -28,6 +28,10 @@
     private let compact: Bool
     // The Mac's screen as one colour; nil for the sample's own picture.
     private let screen: Color?
+    // The live stage's scale: at 100% the picture has the whole room.
+    private let scale: ViewerScale
+    // The shape the sample's picture takes at Fit.
+    private let fitShape: CGSize?
     @Environment(\.horizontalSizeClass) private var windowSizeClass
     // The sample as it stands now, or nil when no sample has the name.
     @State private var state: MobileMainState?
@@ -56,6 +60,7 @@
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
     ///   - stage: A live stage to stand over the stand-in; nil for none.
+    ///   - scale: The live stage's scale.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
       name: String,
@@ -66,10 +71,12 @@
       shape: CGSize? = nil,
       typing: Bool = false,
       stage: Stage?,
+      scale: ViewerScale = .fit,
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
       self.stage = stage
+      self.scale = scale
       self.room = room
       self.width = width
       self.compact = compact
@@ -92,6 +99,7 @@
       if typing, let row = sample?.keys {
         sample?.keys = PreviewStates.keyRowTyping(row)
       }
+      fitShape = sample?.picture?.shape
       _state = State(initialValue: sample)
       settings = made.settings
       keys = sample?.keys
@@ -106,6 +114,10 @@
         .environment(name == PreviewStates.litKeys ? PreviewStates.keyRowLitBeat : nil)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
+        .onChange(of: scale) { _, scale in
+          state?.picture?.chrome.scale = scale
+          state?.picture?.shape = scale == .fit ? fitShape : nil
+        }
     }
 
     // One column wide when asked; a narrower window has room for two; otherwise the window's own.

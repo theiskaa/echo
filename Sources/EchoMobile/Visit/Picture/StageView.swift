@@ -3,6 +3,7 @@
   import EchoUI
   import EchoWire
   import UIKit
+  import os
 
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
   /// outlives it. It spans the picture card's room, the picture standing where the card is in it: in Trackpad mode
@@ -30,6 +31,8 @@
     var secondTouch: CGPoint?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
+    /// The zoom's moves as a trace marks them, from its start to its let go.
+    var zoomMark: OSSignpostIntervalState?
     /// When a zoom plays its light tap as it moves.
     var tick = ZoomTick()
     /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.

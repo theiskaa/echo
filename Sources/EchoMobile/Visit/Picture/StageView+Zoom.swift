@@ -1,6 +1,7 @@
 #if os(iOS)
   import EchoUI
   import UIKit
+  import os
 
   extension StageView {
     /// A pinch of fingers or of a trackpad zooms the picture about the fingers' middle, which moves with them, or
@@ -207,6 +208,7 @@
       guard zooming != nil else {
         return
       }
+      endZoomMark()
       settler?.stopAnimation(true)
       settler = nil
       zooming = nil
@@ -240,12 +242,17 @@
         at: anchor
       )
       tick = ZoomTick()
+      zoomMark = Log.signposter.beginInterval("Zoom")
       pane.zoomBegan()
     }
 
     private func moveZoom(_ spread: CGFloat, about point: CGPoint) {
       guard var zooming, !zooming.settling, let pane, let fit = pane.fit else {
         return
+      }
+      let moved = Log.signposter.beginInterval("Zoom move")
+      defer {
+        Log.signposter.endInterval("Zoom move", moved)
       }
       let shown = StageZoom.shown(zooming.asked(at: spread), fit: fit, gives: !marks.reduceMotion)
       zooming.shown = shown
@@ -289,6 +296,7 @@
         points: pane.points,
         nativeScale: nativeScale
       )
+      endZoomMark()
       var zooming = zooming
       zooming.settling = true
       let from = zooming.shown
@@ -347,6 +355,14 @@
       }
       self.settler = settler
       settler.startAnimation()
+    }
+
+    // The trace's mark of the zoom's moves ends, at its let go or as it stops.
+    private func endZoomMark() {
+      if let zoomMark {
+        Log.signposter.endInterval("Zoom", zoomMark)
+        self.zoomMark = nil
+      }
     }
 
     // Where the scroll view scrolls to show a zoom at `scale`, standing at `frame` on the stage with `shown` of it
