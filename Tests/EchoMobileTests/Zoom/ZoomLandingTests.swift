@@ -1,0 +1,71 @@
+import CoreGraphics
+import Testing
+
+@testable import EchoMobile
+
+struct ZoomLandingTests {
+  private let points = CGSize(width: 1512, height: 982)
+  // An upright phone's room, the picture fitted at its top, and the whole of it a zoom past Fit has.
+  private let fitted = CGRect(x: 0, y: 0, width: 386, height: 386.0 * 982 / 1512)
+  private let whole = (frame: CGRect(x: 0, y: 0, width: 386, height: 700), shown: CGSize(width: 386, height: 652))
+
+  // A zoom from Fit about a point of the stage, to 100%.
+  private func landing(about at: CGPoint, middle: CGPoint? = nil, coverTop: CGFloat = 0) -> ZoomLanding {
+    let laidOut = fitted.width / points.width
+    let anchor = CGPoint(x: at.x / fitted.width, y: at.y / fitted.height)
+    let pinch = StagePinch(anchor: anchor, from: laidOut, spread: 1, laidOut: laidOut, shown: laidOut, at: at)
+    let layout = StageLayout(
+      room: whole.frame.size,
+      zoom: 1,
+      display: CGSize(width: 3024, height: 1964),
+      points: points,
+      nativeScale: 3
+    )
+    return ZoomLanding(
+      pinch,
+      at: 1,
+      stands: whole,
+      layout: layout,
+      picture: fitted.size,
+      coverTop: coverTop,
+      middle: middle
+    )
+  }
+
+  @Test("a zoom about a point rests with that point of the picture still under it, whatever covers the stage's top")
+  func anchorRestsUnderThePoint() {
+    let at = CGPoint(x: 200, y: 60)
+    for coverTop in [0, 40] as [CGFloat] {
+      let landing = landing(about: at, coverTop: coverTop)
+      let picture = CGSize(width: fitted.width * landing.scale, height: fitted.height * landing.scale)
+      let under = CGPoint(
+        x: landing.frame.minX - landing.offset.x + at.x / fitted.width * picture.width,
+        y: landing.frame.minY - landing.offset.y + at.y / fitted.height * picture.height
+      )
+      #expect(abs(under.x - at.x) < 0.000_001)
+      #expect(abs(under.y - at.y) < 0.000_001)
+    }
+  }
+
+  @Test("a zoom given a middle rests with it in the middle of what shows, not about its anchor")
+  func middleRestsInTheMiddle() {
+    let middle = CGPoint(x: 0.6, y: 0.4)
+    let landing = landing(about: .zero, middle: middle)
+    #expect(abs(landing.part.middle.x - middle.x) < 0.001)
+    #expect(abs(landing.part.middle.y - middle.y) < 0.001)
+  }
+
+  @Test("the way there starts where the picture shows now and ends where it rests, wherever the scroll view stands")
+  func settleJoinsNowToRest() {
+    let landing = landing(about: CGPoint(x: 200, y: 130))
+    let origin = CGPoint(x: 12, y: 30)
+    for frame in [fitted, whole.frame, CGRect(x: 20, y: 64, width: 300, height: 500)] {
+      let settle = landing.settle(from: 1, showing: origin, in: frame, speed: 0, response: 0.4)
+      #expect(frame.minX - settle.fromOffset.x == origin.x)
+      #expect(frame.minY - settle.fromOffset.y == origin.y)
+      #expect(abs(frame.minX - settle.toOffset.x - (landing.frame.minX - landing.offset.x)) < 0.000_001)
+      #expect(abs(frame.minY - settle.toOffset.y - (landing.frame.minY - landing.offset.y)) < 0.000_001)
+      #expect(settle.toScale == landing.scale)
+    }
+  }
+}

@@ -53,6 +53,22 @@ nonisolated struct StagePinch {
     )
   }
 
+  /// Where the scroll view scrolls to, standing at `frame` on the stage with `shown` of it uncovered below `coverTop`
+  /// of its top, so the anchor stays where it stands on the stage (``offset(scale:picture:room:at:)``).
+  ///
+  /// - Parameters:
+  ///   - scale: The scale of the picture's view.
+  ///   - picture: The picture's view's size as laid out, in points.
+  ///   - frame: Where the scroll view stands on the stage.
+  ///   - shown: How much of it shows uncovered, in points.
+  ///   - coverTop: How much of its top is covered.
+  /// - Returns: Where it scrolls to, in the scaled picture's points.
+  func offset(scale: CGFloat, picture: CGSize, in frame: CGRect, shown: CGSize, coverTop: CGFloat) -> CGPoint {
+    let at = CGPoint(x: at.x - frame.minX, y: at.y - frame.minY - coverTop)
+    let offset = offset(scale: scale, picture: picture, room: shown, at: at)
+    return CGPoint(x: offset.x, y: offset.y - coverTop)
+  }
+
   // An offset kept between none and `most`, so the picture covers what shows.
   private static func within(_ offset: CGFloat, _ most: CGFloat) -> CGFloat {
     min(max(offset, .zero), most)

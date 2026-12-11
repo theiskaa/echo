@@ -62,7 +62,14 @@
     /// - Parameter zooming: The zoom.
     func show(_ zooming: StagePinch) {
       let scale = zooming.scale(for: zooming.shown)
-      show(scale: scale, offset: offset(zooming, scale: scale, in: scroller.frame, shown: uncovered.size))
+      let offset = zooming.offset(
+        scale: scale,
+        picture: canvas.bounds.size,
+        in: scroller.frame,
+        shown: uncovered.size,
+        coverTop: coverTop
+      )
+      show(scale: scale, offset: offset)
     }
 
     /// Shows the picture's view at `scale` as if scrolled to `offset`: on what it holds, so neither the view nor the
@@ -404,12 +411,16 @@
       if landing != .fit {
         takeRoom(for: target)
       }
-      let scale = zooming.scale(for: target)
-      let anchored =
-        middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: rest.size) }
-        ?? offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
-      let resting = rest.offset(anchored, room: stands.shown)
-      let part = ShownPart(offset: resting, room: stands.shown, picture: rest.size)
+      let landed = ZoomLanding(
+        zooming,
+        at: target,
+        stands: stands,
+        layout: rest,
+        picture: size,
+        coverTop: coverTop,
+        middle: middle
+      )
+      let part = landed.part
       pane.shows(landing == .fit ? nil : part.rect, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
       withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
         pane.zoomed(to: landing, middle: part.middle)
@@ -417,15 +428,10 @@
       if mover == .hand {
         pane.movedByHand(to: target)
       }
-      let frame = scroller.frame
-      let motion = ZoomSettle(
-        fromScale: now.a,
-        toScale: scale,
-        fromOffset: CGPoint(x: frame.minX - shows.x, y: frame.minY - shows.y),
-        toOffset: CGPoint(
-          x: resting.x + frame.minX - stands.frame.minX,
-          y: resting.y + frame.minY - stands.frame.minY
-        ),
+      let motion = landed.settle(
+        from: now.a,
+        showing: shows,
+        in: scroller.frame,
         speed: Self.settleSpeed(speed, from: from, to: target),
         response: Motion.zoomSettle
       )
@@ -438,12 +444,12 @@
         self.zooming = nil
         mover = nil
         zoomFrames.stop()
-        stand(at: stands.frame)
+        stand(at: landed.frame)
         noteShown()
         setNeedsLayout()
         layoutIfNeeded()
         if let layout, !layout.fits {
-          scroller.contentOffset = layout.offset(resting, room: uncovered.size)
+          scroller.contentOffset = layout.offset(landed.offset, room: uncovered.size)
         }
         self.pane?.zoomRested()
       }
@@ -495,14 +501,6 @@
         Log.signposter.endInterval("Zoom", zoomMark)
         self.zoomMark = nil
       }
-    }
-
-    // Where the scroll view scrolls to show a zoom at `scale`, standing at `frame` on the stage with `shown` of it
-    // uncovered (``StagePinch/offset(scale:picture:room:at:)``).
-    private func offset(_ zooming: StagePinch, scale: CGFloat, in frame: CGRect, shown: CGSize) -> CGPoint {
-      let at = CGPoint(x: zooming.at.x - frame.minX, y: zooming.at.y - frame.minY - coverTop)
-      let offset = zooming.offset(scale: scale, picture: canvas.bounds.size, room: shown, at: at)
-      return CGPoint(x: offset.x, y: offset.y - coverTop)
     }
 
     // Where Trackpad mode's drawn pointer is on the stage while it shows and the person controls the Mac, which a
