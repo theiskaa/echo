@@ -18,10 +18,10 @@ enum HostSession {
     case draggedOut
   }
 
-  // What decides whether the focus there is followed: the display the picture now shows and whether it shows a region
-  // of it, whether the viewer wants focus, or the gate opening or shutting.
+  // What decides whether the focus there is followed: what the picture now shows, whether the viewer wants focus, or
+  // the gate opening or shutting.
   private enum Follow {
-    case shown(UInt32, region: Bool)
+    case shown(Followed)
     case wanted(Bool)
     case gate
   }
@@ -157,7 +157,7 @@ enum HostSession {
         }
         group.addTask {
           try await start(viewports, capturing, posting, on: link, gate: allowed, told: told) {
-            follow.yield(.shown($0, region: $1))
+            follow.yield(.shown($0))
           }
         }
         if mayControl {
@@ -167,9 +167,7 @@ enum HostSession {
           group.addTask {
             await followFocus(follows, posting, gate: allowed) { now in following.withLock { $0 = now } }
           }
-          group.addTask {
-            await lookAtFocus(looks, posting, pause: pause) { following.withLock { $0 } }
-          }
+          group.addTask { await lookAtFocus(looks, posting, pause: pause) }
           group.addTask { try await focus(posting.focuses, on: link, gate: allowed, pause: pause) }
           group.addTask { try await refusals(posting.refusals, on: link, gate: allowed) }
         }
@@ -419,14 +417,14 @@ enum HostSession {
     on link: Link,
     gate: InputGate,
     told: @Sendable (Notice) async -> Void,
-    shown: @Sendable (_ display: UInt32, _ region: Bool) -> Void
+    shown: @Sendable (Followed) -> Void
   ) async throws(LinkError) {
     for await viewport in viewports where !gate.isWithdrawn {
       switch await Result(catching: { () async throws(HostError) in try await capturing.start(viewport) }) {
       case .success(let started):
         posting.show(started.display)
         try await link.control.send(.streamStarted(started))
-        shown(started.display, started.region != nil)
+        shown(Followed(display: started.display, everything: started.region != nil))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
         try await say(notice(for: error), on: link, told: told)
@@ -737,8 +735,8 @@ enum HostSession {
     var followed: Followed?
     for await change in follows {
       switch change {
-      case .shown(let display, let region):
-        shown = Followed(display: display, everything: region)
+      case .shown(let said):
+        shown = said
       case .wanted(let said):
         wanted = said
       case .gate:
@@ -761,20 +759,18 @@ enum HostSession {
     }
   }
 
-  // Each look at the focus waits for the app to have moved it, then is taken only while the focus is still followed.
+  // Each look at the focus waits for the app to have moved it; one that comes once the focus isn't followed finds
+  // nothing to look at.
   private static func lookAtFocus(
     _ looks: AsyncStream<FocusLook>,
     _ posting: Posting,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    following: @Sendable () -> Bool
+    pause: @escaping @Sendable (Duration) async throws -> Void
   ) async {
     for await look in looks {
       guard (try? await pause(lookAfter)) != nil else {
         return
       }
-      if following() {
-        await posting.look(look)
-      }
+      await posting.look(look)
     }
   }
 
