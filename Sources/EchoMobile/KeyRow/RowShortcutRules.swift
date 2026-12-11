@@ -27,6 +27,44 @@ nonisolated enum RowShortcutRules {
     case voiceOver
   }
 
+  /// What a chord does that cuts the person off from the Mac.
+  enum CutOff: Equatable, Sendable {
+    /// ⌃⌘Q: the Mac's screen locks, and Echo can't unlock it from here.
+    case locks
+    /// ⇧⌘Q or ⌥⇧⌘Q: the Mac logs out, which ends Echo there.
+    case logsOut
+  }
+
+  // The chords that lock the Mac or log out of it, with Q.
+  private static let cutOffs: [(modifiers: Modifiers, cut: CutOff)] = [
+    ([.control, .command], .locks), ([.shift, .command], .logsOut), ([.option, .shift, .command], .logsOut),
+  ]
+
+  /// What one character typed with `held` would do if it cut the person off: the shared Mac types one character with
+  /// a modifier held as the key that types it there, with ⇧ for a capital, and "q" in either case, or any character
+  /// outside ASCII, which a layout without Latin letters can put on the Q key, may be Q.
+  ///
+  /// - Parameters:
+  ///   - text: The text typed.
+  ///   - held: The modifiers down on the Mac: the row's latches and a hardware keyboard's.
+  /// - Returns: What it would do; nil for a chord that cuts nothing off, or text that goes as text.
+  static func cutsOff(typing text: String, with held: Modifiers) -> CutOff? {
+    guard text.count == 1, let character = text.first else {
+      return nil
+    }
+    let chords: [Modifiers]
+    switch character {
+    case "q": chords = [held]
+    case "Q": chords = [held.union(.shift)]
+    case _ where !character.isASCII: chords = [held, held.union(.shift)]
+    default: return nil
+    }
+    let shortcut: Modifiers = [.control, .option, .shift, .command]
+    return chords.lazy
+      .compactMap { chord in cutOffs.first { $0.modifiers == chord.intersection(shortcut) }?.cut }
+      .first
+  }
+
   /// A shortcut's name: the one the person typed, or else its keys.
   ///
   /// - Returns: Its name.

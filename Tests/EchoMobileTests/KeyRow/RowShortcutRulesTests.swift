@@ -35,4 +35,22 @@ struct RowShortcutRulesTests {
     #expect(RowShortcutRules.warning(voiceOver) == .voiceOver)
     #expect(RowShortcutRules.warning(RowShortcut(id: "c", name: "", modifiers: .command, key: .delete)) == nil)
   }
+
+  @Test("q typed with ⌃⌘ held would lock the Mac, and with ⇧⌘ or ⌥⇧⌘ log out of it")
+  func typedCutsOff() {
+    #expect(RowShortcutRules.cutsOff(typing: "q", with: [.control, .command]) == .locks)
+    #expect(RowShortcutRules.cutsOff(typing: "q", with: [.shift, .command]) == .logsOut)
+    #expect(RowShortcutRules.cutsOff(typing: "q", with: [.option, .shift, .command, .capsLock]) == .logsOut)
+    #expect(RowShortcutRules.cutsOff(typing: "q", with: .command) == nil)
+    #expect(RowShortcutRules.cutsOff(typing: "q", with: [.control, .option, .command]) == nil)
+  }
+
+  @Test("a capital Q gains ⇧, and a character outside ASCII may be the Q key, but other letters and longer text never")
+  func typedCutsOffWhich() {
+    #expect(RowShortcutRules.cutsOff(typing: "Q", with: .command) == .logsOut)
+    #expect(RowShortcutRules.cutsOff(typing: "й", with: [.control, .command]) == .locks)
+    #expect(RowShortcutRules.cutsOff(typing: "Й", with: .command) == .logsOut)
+    #expect(RowShortcutRules.cutsOff(typing: "w", with: [.control, .command]) == nil)
+    #expect(RowShortcutRules.cutsOff(typing: "qq", with: [.control, .command]) == nil)
+  }
 }
