@@ -203,6 +203,8 @@
       hintTimer?.cancel()
       Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
+      // Gone, it holds no keys, whatever it last said.
+      pane?.input.keyChanged(nil, for: self)
     }
 
     /// Reads the pane again: a new scale or shape lays the stage out afresh, and VoiceOver reads the visit as it
