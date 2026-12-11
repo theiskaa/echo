@@ -51,8 +51,8 @@ enum KeyRowFit {
     }
   }
 
-  /// A key's width at the person's text size: as scaled, but never under the touch minimum, nor over the most a key
-  /// grows.
+  /// A key's size at the person's text size: as scaled, but never under the touch minimum, nor over the most a key
+  /// grows. Where the keys pack, a cell is narrower across (``Layout/width(of:)``).
   ///
   /// - Parameter scaled: The key's width, scaled with the text.
   /// - Returns: Its width.
