@@ -77,8 +77,9 @@ final class StagePane {
   @ObservationIgnored private var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
   @ObservationIgnored private var settleTimer: Task<Void, Never>?
-  // Where the person last worked on the picture, as a share of its height: where they last clicked.
-  @ObservationIgnored private var place: CGFloat?
+  /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
+  /// the on-screen keyboard's marks stand by.
+  @ObservationIgnored private(set) var place: CGPoint?
   // How fingers point on a Mac the person never picked a way for, worked out once a visit.
   @ObservationIgnored private var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
@@ -294,10 +295,10 @@ final class StagePane {
   ///   - point: Where, in the picture's own points from its top left.
   ///   - picture: The picture's size.
   func place(_ point: CGPoint, in picture: CGSize) {
-    guard picture.height > 0 else {
+    guard picture.width > 0, picture.height > 0 else {
       return
     }
-    place = point.y / picture.height
+    place = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
     restand()
   }
 
@@ -450,7 +451,7 @@ final class StagePane {
     var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
     if scale == .fit, let room {
       let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting)
-      let place = place.map { frame.minY + $0 * frame.height }
+      let place = place.map { frame.minY + $0.y * frame.height }
       lift = KeyboardLift.lift(self.lift, place: place, cover: room.cover, bottom: frame.maxY)
       covered.top = max(.zero, lift - frame.minY)
       covered.bottom = room.cover.map { max(.zero, frame.maxY - lift - $0) } ?? .zero

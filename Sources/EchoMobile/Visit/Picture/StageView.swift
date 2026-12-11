@@ -8,9 +8,9 @@
   /// outlives it. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are the Mac's, and
   /// the pointer resting near an edge glides it instead. To VoiceOver it is one element: the Mac's screen, valued by
   /// where the visit stands, which takes touches directly.
-  final class StageView: UIView {
-    /// Where the visit's picture shows; the stage is empty once it is gone.
-    private(set) weak var pane: StagePane?
+  final class StageView: StageResponder {
+    /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
+    let typer: StageTyping
     /// The scroll view the picture scrolls in at 100%.
     let scroller = UIScrollView()
     /// The picture's own view, the size of the picture, whose points are the picture's.
@@ -53,9 +53,9 @@
     /// Creates the stage over its pane.
     ///
     /// - Parameter pane: Where the visit's picture shows; the stage is empty once it is gone.
-    init(pane: StagePane?) {
-      self.pane = pane
-      super.init(frame: .zero)
+    override init(pane: StagePane?) {
+      typer = StageTyping(pane: pane)
+      super.init(pane: pane)
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.panGestureRecognizer.allowedScrollTypesMask = .all
       scroller.clipsToBounds = true
@@ -94,11 +94,6 @@
       follow(pane?.input)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-      nil
-    }
-
     isolated deinit {
       coaster.stop()
       glider.stop()
@@ -129,7 +124,23 @@
       apply(pane.input.touchMode)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityValue = pane.chrome?.status
+      typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       takeKeys(pane.input.takesKeys)
+      placeTyper()
+    }
+
+    /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the
+    /// keyboard's own marks, as an input method's candidates, show by the Mac's field; at the picture's foot without
+    /// one.
+    func placeTyper() {
+      guard let holder = typer.superview else {
+        return
+      }
+      let share = pane?.place ?? Self.noPlace
+      let size = canvas.bounds.size
+      let point = canvas.convert(CGPoint(x: share.x * size.width, y: share.y * size.height), to: holder)
+      let caret = StageTyping.caret
+      typer.frame = CGRect(origin: CGPoint(x: point.x, y: point.y - caret.height / 2), size: caret)
     }
 
     override func didMoveToWindow() {
@@ -198,6 +209,7 @@
         scroller.contentOffset = opening(layout)
         anchor = nil
       }
+      placeTyper()
       pane.resize(layout.pixels)
     }
 
@@ -214,6 +226,10 @@
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
       pan.maximumNumberOfTouches = controlling ? 1 : .max
     }
+
+    // Where the keyboard's marks stand before the person worked anywhere on the picture, as a share of it: the middle
+    // of its foot.
+    private static let noPlace = CGPoint(x: 0.5, y: 1)
 
     // Every kind of touch, as a scroll view's pan takes them unless told.
     private static let anyTouch = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
@@ -249,7 +265,8 @@
           self?.apply(self?.pane?.input.touchMode ?? .touch)
         },
         keysChanged: { [weak self] in self?.takeKeys($0) },
-        letGo: { [weak self] in self?.stopAll() }
+        letGo: { [weak self] in self?.stopAll() },
+        typedChanged: { [weak self] in self?.typer.reread() }
       )
       input?.follow(for: self, follower)
     }
