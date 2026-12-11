@@ -5,7 +5,7 @@
 
   /// What the window's app and its scene tell each other. It tells the scene what the system shows of it: its title,
   /// in the app switcher and the window's menus, and the least size its window may be made, where windows can be
-  /// resized at all. It reads whether the window fills its screen (``SceneFill``), as it is laid out whenever its
+  /// resized at all. It reads whether the window fills its screen, as it is laid out whenever its
   /// window's room changes: as the device turns, the window is made smaller or put beside another app, or the device
   /// folds. It says the scene's phase in the system's own notifications, before they return, so what must happen
   /// before the system takes the app's snapshot has. And it says how far up the window's foot Echo's own keyboard
@@ -90,7 +90,9 @@
         return
       }
       tellKeyboard(duration: .zero)
-      let fillsScreen = SceneFill.fills(window: window.bounds.size, screen: screen.bounds.size)
+      // A window fills its screen when it is as large as the screen: in full screen, on any device and however it is
+      // turned, and never while it stands among others or beside another app.
+      let fillsScreen = window.bounds.size == screen.bounds.size
       guard fillsScreen != saidFills else {
         return
       }

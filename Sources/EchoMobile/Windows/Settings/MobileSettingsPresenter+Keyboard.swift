@@ -29,8 +29,8 @@ extension MobileSettingsPresenter {
       keys: MobileSettingsWords.keys,
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,
-        choices: [MobileSettingsWords.automatically, MobileSettingsWords.always],
-        chosen: keys.showsKeys ? alwaysShowsKeys : .zero
+        choices: showsKeysChoices.map { $0 ? MobileSettingsWords.always : MobileSettingsWords.automatically },
+        chosen: showsKeysChoices.firstIndex(of: keys.showsKeys) ?? .zero
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: MobileSettingsWords.keysFootnote,
@@ -63,16 +63,14 @@ extension MobileSettingsPresenter {
   }
 
   // Show Keys' choices, in their order: Automatically, then Always.
-  private static var alwaysShowsKeys: Int {
-    1
-  }
+  private static let showsKeysChoices = [false, true]
 
   /// Whether Show Keys' choice at `place` shows the keys row always.
   ///
   /// - Parameter place: The choice's place in the menu.
   /// - Returns: Whether it is Always.
   static func showsKeys(_ place: Int) -> Bool {
-    place == alwaysShowsKeys
+    showsKeysChoices.indices.contains(place) && showsKeysChoices[place]
   }
 
   /// The pace with the delay at the stepper's `step`.

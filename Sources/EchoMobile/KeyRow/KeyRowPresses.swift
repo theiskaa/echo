@@ -46,8 +46,8 @@ nonisolated struct KeyRowPresses {
   // The row's other keys down on the Mac, by key.
   private var down: [KeyRowKey: UInt16] = [:]
   private var pad = ArrowPad()
-  // Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
-  private var switching = false
+  /// Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
+  private(set) var isSwitching = false
   private var trayOpen = false
   private var lit: KeyRowKey?
   private var beats = 0
@@ -66,7 +66,7 @@ nonisolated struct KeyRowPresses {
   /// What the row draws from now.
   var shown: Shown {
     var shown = Shown(latches: latches.mapValues(\.latch), trayOpen: trayOpen)
-    if switching {
+    if isSwitching {
       shown.latches[.command] = .locked
     }
     return shown
@@ -75,11 +75,6 @@ nonisolated struct KeyRowPresses {
   /// The arrow going now, and how many have gone.
   var beat: Beat {
     Beat(lit: lit, count: beats)
-  }
-
-  /// Whether Switch Apps holds ⌘ while the Mac's switcher shows.
-  var isSwitching: Bool {
-    switching
   }
 
   /// A finger landed on a key: it goes down. Any key but a modifier lets Switch Apps' ⌘ go first, and makes a touch
@@ -176,7 +171,7 @@ nonisolated struct KeyRowPresses {
     guard key.isModifier else {
       return press(key, at: .zero, held: held) + lift(key, at: .zero, held: held)
     }
-    if key == .command, switching {
+    if key == .command, isSwitching {
       return endSwitch(held: held)
     }
     let before = modifiers
@@ -224,11 +219,11 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func endSwitch(held: Modifiers) -> [Key] {
-    guard switching else {
+    guard isSwitching else {
       return []
     }
     let before = modifiers
-    switching = false
+    isSwitching = false
     latches[.command]?.letGo()
     return ups(from: before, held: held)
   }
@@ -286,7 +281,7 @@ nonisolated struct KeyRowPresses {
   mutating func hidden(held: Modifiers) -> [Key] {
     let ups = letUp(held: held)
     let before = modifiers
-    switching = false
+    isSwitching = false
     for key in latches.keys {
       latches[key]?.letGo()
     }
@@ -302,7 +297,7 @@ nonisolated struct KeyRowPresses {
     }
     down = [:]
     pad = ArrowPad()
-    switching = false
+    isSwitching = false
     trayOpen = false
     lit = nil
     pasteArmed = false
@@ -368,7 +363,7 @@ nonisolated struct KeyRowPresses {
 
   // Whether a modifier's key is down on the Mac.
   private func isDown(_ key: KeyRowKey) -> Bool {
-    latches[key]?.isDown == true || (key == .command && switching)
+    latches[key]?.isDown == true || (key == .command && isSwitching)
   }
 
   // Every key of the row still down comes up, in key-code order, as their views went, and a finger's touch on a
@@ -388,7 +383,7 @@ nonisolated struct KeyRowPresses {
   // A finger on a modifier: it goes down if it wasn't. On ⌘ while Switch Apps holds it, ⌘ comes up instead, which picks
   // the app there, and the touch is that alone.
   private mutating func press(modifier key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
-    if key == .command, switching {
+    if key == .command, isSwitching {
       return endSwitch(held: held)
     }
     let before = modifiers
@@ -402,7 +397,7 @@ nonisolated struct KeyRowPresses {
     let before = modifiers
     var keys: [Key] = []
     if !isDown(.command), !held.contains(.command) {
-      switching = true
+      isSwitching = true
       keys += downs(from: before, held: held)
     }
     keys += tap(KeyCode.tab, modifiers.union(held))
