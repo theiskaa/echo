@@ -477,9 +477,7 @@ struct StageControllerTests {
     let sent = Recorder<InputMessage>()
     let input = stage.pane.input
     input.begin(ViewerInput(clipboard: .empty, send: { sent.record($0) }))
-    input.draw(.studio(.controlling))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.controlling)
     return sent
   }
 

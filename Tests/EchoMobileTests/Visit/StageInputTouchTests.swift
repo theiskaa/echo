@@ -125,9 +125,7 @@ struct StageInputTouchTests {
     var events = StageEvents.none
     events.watchingInput = { bounces.record(bounces.all.count) }
     input.events = events
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     #expect(sent.all.isEmpty)
     #expect(bounces.all.count == 1)
@@ -267,9 +265,7 @@ struct StageInputTouchTests {
   // The same, controlling Studio.
   private func controlling() -> (StageInput, Recorder<InputMessage>) {
     let (input, sent) = made()
-    input.draw(.studio(.controlling))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.controlling)
     return (input, sent)
   }
 }

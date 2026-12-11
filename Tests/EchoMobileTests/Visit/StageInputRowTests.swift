@@ -56,9 +56,7 @@ struct StageInputRowTests {
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
     let sent = Recorder<InputMessage>()
     input.begin(ViewerInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
-    input.draw(.studio(.controlling))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.controlling)
     return (input, sent)
   }
 

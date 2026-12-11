@@ -30,7 +30,7 @@ struct StageInputTests {
     let (input, sent) = made()
     let stopped = Recorder<Int>()
     input.follow(for: stopped, StageFollower(letGo: { stopped.record(stopped.all.count) }))
-    takeControl(input)
+    input.show(.controlling)
     input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick)
     input.draw(.studio(.watching))
     #expect(sent.all.last == .letGo(LetGo()))
@@ -47,9 +47,7 @@ struct StageInputTests {
     var events = StageEvents.none
     events.watchingInput = { watched.record(watched.all.count) }
     input.events = events
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick)
     #expect(watched.all.count == 1)
     #expect(sent.all.isEmpty)
@@ -60,9 +58,7 @@ struct StageInputTests {
     let (input, _) = made()
     let taking = Recorder<Bool>()
     input.follow(for: taking, StageFollower(keysChanged: { taking.record($0) }))
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     #expect(input.takesKeys)
     input.cover(true)
     #expect(!input.takesKeys)
@@ -72,9 +68,7 @@ struct StageInputTests {
   @Test("a modifier let go while something covered the picture doesn't go down on the Mac as control begins")
   func coverForgetsHeld() throws {
     let (input, sent) = made()
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     _ = input.began(press(leftCommand, command))
     input.cover(true)
     input.cover(false)
@@ -86,9 +80,7 @@ struct StageInputTests {
   @Test("losing the window forgets the modifier keys held, so none goes down on the Mac as control begins")
   func keyLossForgetsHeld() throws {
     let (input, sent) = made()
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     _ = input.began(press(leftCommand, command))
     input.keyChanged(false)
     input.keyChanged(true)
@@ -100,9 +92,7 @@ struct StageInputTests {
   @Test("the scene leaving active forgets the modifier keys held, so none goes down on the Mac as control begins")
   func activeLossForgetsHeld() throws {
     let (input, sent) = made()
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     _ = input.began(press(leftCommand, command))
     input.activeChanged(false)
     input.activeChanged(true)
@@ -140,16 +130,8 @@ struct StageInputTests {
     var events = StageEvents.none
     events.toggle = { toggles.record(toggles.all.count) }
     input.events = events
-    input.draw(.studio(.watching))
-    input.keyChanged(true)
-    input.activeChanged(true)
+    input.show(.watching)
     #expect(!input.began(KeyPress(usage: 0x35, flags: 1 << 18 | command, characters: "`", time: .zero)))
     #expect(toggles.all.count == 1)
-  }
-
-  private func takeControl(_ input: StageInput) {
-    input.draw(.studio(.controlling))
-    input.keyChanged(true)
-    input.activeChanged(true)
   }
 }
