@@ -569,8 +569,8 @@ final class MobileController {
     )
   }
 
-  // Whether the keys row shows over the visit's picture now. The soft keyboard comes up with typing, which isn't here
-  // yet.
+  // Whether the keys row shows over the visit's picture now. The on-screen keyboard is never up until typing with it
+  // is built, which comes next.
   private var rowShown: KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden

@@ -6,7 +6,7 @@ import EchoUI
 /// its keys send. Esc, Tab and More show as words, as a Mac prints its keys' names, the modifiers and ⌦ as their
 /// glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system actions as symbols. The mode key
 /// shows how fingers point now, Touch or Trackpad, and the system actions' keys say the gesture that does the same. No
-/// key for the soft keyboard, which nothing brings up yet. Pure.
+/// key for the on-screen keyboard until typing with it is built, which comes next. Pure.
 nonisolated enum KeyRowPresenter {
   // The keys the row can hold.
   private static let first: [KeyRowKey] = [
