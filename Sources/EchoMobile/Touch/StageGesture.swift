@@ -37,6 +37,9 @@ nonisolated enum StageGesture: CaseIterable {
   /// How far a finger may drift and still tap, in points, as far as a hold's: Trackpad mode's pointer moves only for
   /// the travel past it, so a tap that slid never nudges it.
   static let tapSlack = holdSlack
+  /// How long a touch may last and still tap in Trackpad mode: a tap on a Mac's trackpad is shorter, and a finger
+  /// that rests longer, short of the slack, nudges the pointer instead. Unmeasured.
+  static let tapTime = Duration.milliseconds(250)
   /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
   static let systemFingers = 3
 

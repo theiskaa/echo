@@ -114,10 +114,14 @@ nonisolated struct FingerGestures {
 
   /// One finger moved in Trackpad mode.
   ///
-  /// - Parameter delta: Its travel since the last, in points on the glass.
-  /// - Returns: The steps: once the count has settled at one and the finger has gone past a tap's slack, the pointer
-  ///   begins to move by all it travelled past the slack, and moves on after.
-  mutating func pointerPanned(by delta: CGPoint) -> [Step] {
+  /// - Parameters:
+  ///   - delta: Its travel since the last, in points on the glass.
+  ///   - time: When, on the touches' clock.
+  /// - Returns: The steps: once the count has settled at one, the pointer begins to move as the finger goes past a
+  ///   tap's slack, by all it travelled past it, so a quick slide doesn't jump; or, short of the slack, once the touch
+  ///   has lasted longer than a tap, by all it travelled, so a slow nudge moves it as far as the finger went. It moves
+  ///   on after.
+  mutating func pointerPanned(by delta: CGPoint, at time: Duration) -> [Step] {
     switch count.standing(of: 1) {
     case .passed:
       return []
@@ -129,13 +133,13 @@ nonisolated struct FingerGestures {
         return [.pointerMoved(delta)]
       }
       let whole = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
-      guard let beyond = Self.pastSlack(whole) else {
+      guard let moved = Self.pastSlack(whole) ?? (taps(at: time) ? nil : whole) else {
         pointerHeld = whole
         return []
       }
       pointerHeld = .zero
       pointerMoves = true
-      return [.pointerBegan(beyond)]
+      return [.pointerBegan(moved)]
     }
   }
 
@@ -145,8 +149,9 @@ nonisolated struct FingerGestures {
   ///   - cancelled: Whether it was cancelled rather than lifted.
   ///   - time: When, on the touches' clock.
   /// - Returns: The steps: the move ends; a finger that moved past a tap's slack and lifted before the count settled
-  ///   moves the pointer by all it travelled past the slack as it lifts; one that never went past it and lifted within
-  ///   a hold's wait is a tap, which the pan took from the tap's own gesture.
+  ///   moves the pointer by all it travelled past the slack as it lifts; one that never went past it is a tap, which
+  ///   the pan took from the tap's own gesture, if it lifted within a tap's time, and otherwise moves the pointer by
+  ///   all it travelled.
   mutating func pointerPanEnded(cancelled: Bool, at time: Duration) -> [Step] {
     defer {
       pointerHeld = .zero
@@ -158,10 +163,15 @@ nonisolated struct FingerGestures {
     guard !cancelled, count.standing(of: 1) == .acts else {
       return []
     }
-    guard let beyond = Self.pastSlack(pointerHeld) else {
-      return time - firstLanded < StageGesture.holdTime ? [.pointerTapped] : []
+    guard let moved = Self.pastSlack(pointerHeld) ?? (taps(at: time) ? nil : pointerHeld) else {
+      return [.pointerTapped]
     }
-    return [.pointerBegan(beyond), .pointerEnded]
+    return [.pointerBegan(moved), .pointerEnded]
+  }
+
+  // Whether a touch of one finger that never went past a tap's slack is still a tap at `time`.
+  private func taps(at time: Duration) -> Bool {
+    time - firstLanded < StageGesture.tapTime
   }
 
   // A finger's travel past a tap's slack, in its own direction; nil while it is within it.

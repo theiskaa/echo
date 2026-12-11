@@ -130,7 +130,7 @@
       pan.setTranslation(.zero, in: self)
       switch pan.state {
       case .began, .changed:
-        carry(fingers.gestures.pointerPanned(by: travel), pan)
+        carry(fingers.gestures.pointerPanned(by: travel, at: .seconds(CACurrentMediaTime())), pan)
       case .ended:
         carry(fingers.gestures.pointerPanEnded(cancelled: false, at: .seconds(CACurrentMediaTime())), pan)
       case .cancelled, .failed:
