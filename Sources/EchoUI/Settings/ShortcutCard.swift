@@ -8,19 +8,8 @@ import SwiftUI
 struct ShortcutCard<Recorder: View>: View {
   let state: ShortcutCardState
   let send: (SettingsEvent) -> Void
-  let recorder: Recorder
-
-  /// Creates the card.
-  ///
-  /// - Parameters:
-  ///   - state: What it draws.
-  ///   - send: Receives what the person does.
-  ///   - recorder: The view that takes the next key typed while it waits.
-  init(state: ShortcutCardState, send: @escaping (SettingsEvent) -> Void, @ViewBuilder recorder: () -> Recorder) {
-    self.state = state
-    self.send = send
-    self.recorder = recorder()
-  }
+  /// The view that takes the next key typed while it waits.
+  @ViewBuilder let recorder: Recorder
 
   var body: some View {
     VStack(spacing: SettingsLayout.keysGap) {

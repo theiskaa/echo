@@ -13,29 +13,7 @@ struct HeaderControls<More: View>: View {
   var folded = false
   let send: (MainEvent) -> Void
   /// What the folded menu holds after the controls.
-  let more: More
-
-  /// Creates the controls.
-  ///
-  /// - Parameters:
-  ///   - state: What they draw.
-  ///   - pulse: Bumped when the person clicks the picture while watching.
-  ///   - folded: Whether they fold into one menu.
-  ///   - send: Receives what the person does.
-  ///   - more: What the folded menu holds after the controls.
-  init(
-    state: ViewerChromeState,
-    pulse: Int,
-    folded: Bool = false,
-    send: @escaping (MainEvent) -> Void,
-    @ViewBuilder more: () -> More
-  ) {
-    self.state = state
-    self.pulse = pulse
-    self.folded = folded
-    self.send = send
-    self.more = more()
-  }
+  @ViewBuilder let more: More
 
   var body: some View {
     if folded {

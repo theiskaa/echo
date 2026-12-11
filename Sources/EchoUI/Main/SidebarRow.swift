@@ -5,25 +5,11 @@ import SwiftUI
 struct SidebarRow<Content: View>: View {
   let isSelected: Bool
   /// The row's height, or the least it takes where rows grow with their words.
-  let height: CGFloat
+  var height = MainLayout.rowHeight
   /// Its content's inset inside the capsule.
-  let inset: CGFloat
+  var inset = MainLayout.rowInset
   let choose: () -> Void
-  let content: Content
-
-  init(
-    isSelected: Bool,
-    height: CGFloat = MainLayout.rowHeight,
-    inset: CGFloat = MainLayout.rowInset,
-    choose: @escaping () -> Void,
-    @ViewBuilder content: () -> Content
-  ) {
-    self.isSelected = isSelected
-    self.height = height
-    self.inset = inset
-    self.choose = choose
-    self.content = content()
-  }
+  @ViewBuilder let content: Content
 
   var body: some View {
     Button(action: choose) {

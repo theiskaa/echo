@@ -10,13 +10,6 @@ struct ViewerMessageView: View {
   let send: (ViewerEvent) -> Void
   @FocusState private var focused: Bool
 
-  /// Creates the message on `ground`: the card's on the Mac, the page's on iOS.
-  init(message: ViewerMessage, ground: Color, send: @escaping (ViewerEvent) -> Void) {
-    self.message = message
-    self.ground = ground
-    self.send = send
-  }
-
   var body: some View {
     VStack(spacing: 0) {
       figure

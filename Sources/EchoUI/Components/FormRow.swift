@@ -6,44 +6,24 @@ import SwiftUI
 /// Where text grows, the tile grows with it, less than the words; at an accessibility size the control goes under the
 /// name where the two don't fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
-  let symbol: String?
+  var symbol: String?
   /// The tile's colour, for an icon of its own; nil for the look's tile.
-  let tint: Color?
-  let detail: String?
+  var tint: Color?
+  var detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
-  let dot: Color?
+  var dot: Color?
   /// Whether the line under the name says something is off, drawn in the label's colour rather than quietly.
-  let detailIsWarning: Bool
+  var detailIsWarning = false
   /// A rarer fix, quieter still, under the line.
-  let hint: String?
-  let name: Name
-  let trailing: Trailing
+  var hint: String?
+  @ViewBuilder let name: Name
+  @ViewBuilder let trailing: Trailing
   /// Whether the line under the name stays on one line (``detailInOneLine(_:)``).
   private var detailIsOneLine = false
   @Environment(\.formLook) private var look
   @Environment(\.dynamicTypeSize) private var textSize
   // How much the tile and its symbol grow with text where text grows.
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
-
-  init(
-    symbol: String? = nil,
-    tint: Color? = nil,
-    detail: String? = nil,
-    dot: Color? = nil,
-    detailIsWarning: Bool = false,
-    hint: String? = nil,
-    @ViewBuilder name: () -> Name,
-    @ViewBuilder trailing: () -> Trailing
-  ) {
-    self.symbol = symbol
-    self.tint = tint
-    self.detail = detail
-    self.dot = dot
-    self.detailIsWarning = detailIsWarning
-    self.hint = hint
-    self.name = name()
-    self.trailing = trailing()
-  }
 
   var body: some View {
     HStack(spacing: FormLook.rowGap) {
@@ -123,24 +103,8 @@ struct FormRow<Name: View, Trailing: View>: View {
 
 extension FormRow where Trailing == EmptyView {
   /// A row with nothing at its end, such as one whose name is a field that takes the row's room.
-  init(
-    symbol: String? = nil,
-    tint: Color? = nil,
-    detail: String? = nil,
-    dot: Color? = nil,
-    detailIsWarning: Bool = false,
-    hint: String? = nil,
-    @ViewBuilder name: () -> Name
-  ) {
-    self.init(
-      symbol: symbol,
-      tint: tint,
-      detail: detail,
-      dot: dot,
-      detailIsWarning: detailIsWarning,
-      hint: hint,
-      name: name
-    ) {
+  init(symbol: String? = nil, @ViewBuilder name: () -> Name) {
+    self.init(symbol: symbol, name: name) {
       EmptyView()
     }
   }

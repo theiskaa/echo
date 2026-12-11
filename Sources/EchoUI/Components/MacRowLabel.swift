@@ -11,15 +11,7 @@ struct MacRowLabel<Name: View>: View {
   let dot: Color?
   /// Whether it is drawn faded, as an offline Mac is.
   let isDimmed: Bool
-  let name: Name
-
-  init(symbol: String, detail: String, dot: Color?, isDimmed: Bool, @ViewBuilder name: () -> Name) {
-    self.symbol = symbol
-    self.detail = detail
-    self.dot = dot
-    self.isDimmed = isDimmed
-    self.name = name()
-  }
+  @ViewBuilder let name: Name
 
   var body: some View {
     HStack(spacing: ControlLayout.macRowGap) {
