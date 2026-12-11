@@ -124,10 +124,6 @@ final class StageInput {
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
   /// after the remaps.
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
-  #if DEBUG
-    // What the route last read, so each change is logged once.
-    @ObservationIgnored private var lastRouted = ""
-  #endif
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -468,20 +464,8 @@ final class StageInput {
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
   // over the picture stand now. Control stopping lets everything go.
   private func route() {
-    let isKey = keyHolders.hasKeys
-    let focus = WindowFocus(isKey: isKey && isActive)
+    let focus = WindowFocus(isKey: keyHolders.hasKeys && isActive)
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered) && visit != nil
-    #if DEBUG
-      let shown = chrome.map {
-        "mode \($0.mode) picture \($0.hasPicture) paused \($0.reconnecting != nil) message \($0.message != nil)"
-      }
-      let routed =
-        "key \(isKey) active \(isActive) covered \(covered) \(shown ?? "no chrome") visit \(visit != nil) wanted \(wanted)"
-      if routed != lastRouted {
-        lastRouted = routed
-        Log.input.notice("Route: \(routed, privacy: .public)")
-      }
-    #endif
     // Not while covered, so a field over the picture keeps the keys; the menu's item still takes the shortcut then.
     let taking = !covered && InputRoute.caught(focus, chrome, systemShortcuts: false, covered: covered) != .nothing
     // Once no view on the stage takes the keys, their ups go elsewhere: which modifiers are held is no longer known.

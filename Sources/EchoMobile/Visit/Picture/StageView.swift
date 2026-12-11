@@ -579,38 +579,10 @@
           (other.session.role.rawValue, other.activationState == .foregroundActive, other.keyWindow != nil)
         }
       let windowIsKey = window?.isKeyWindow == true
-      #if DEBUG
-        let scenes = UIApplication.shared.connectedScenes
-          .map { Self.described($0, stage: scene) }
-          .joined(separator: "; ")
-        let stage = String(describing: ObjectIdentifier(self))
-        let shown = window.map { String(describing: type(of: $0)) } ?? "nil"
-        Log.input.notice(
-          """
-          Keys: stage \(stage, privacy: .public) window \(shown, privacy: .public) key \(windowIsKey) \
-          first \(self.isFirstResponder) scenes \(scenes, privacy: .public)
-          """
-        )
-      #endif
       // A stage out of its window says nothing, so one leaving never takes the keys from one that came in its place.
       let hasKeys = window.map { _ in StageFocus.has(windowIsKey: windowIsKey, role: role, others: others) }
       pane?.input.keyChanged(hasKeys, for: self)
       askForKeys()
     }
-
-    #if DEBUG
-      // A scene as the input log tells it: its class, its session's role, how active it is, and its key window's class.
-      private static func described(_ scene: UIScene, stage: UIWindowScene?) -> String {
-        let states: [UIScene.ActivationState: String] = [
-          .unattached: "unattached", .foregroundActive: "active", .foregroundInactive: "inactive",
-          .background: "background",
-        ]
-        let windowScene = scene as? UIWindowScene
-        let key = windowScene?.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
-        let own = scene === stage ? " (stage's)" : ""
-        let state = states[scene.activationState] ?? "unknown"
-        return "\(type(of: scene))\(own) role \(scene.session.role.rawValue) \(state) key \(key)"
-      }
-    #endif
   }
 #endif
