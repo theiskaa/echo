@@ -7,7 +7,7 @@
   /// keeps nothing of its own. Its settings keep the keyboard from changing what is typed: no corrections, no capitals,
   /// no smart quotes or dashes, no predictions or Writing Tools. It draws nothing and takes no touch; it stands at the
   /// place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's presses go to
-  /// the Mac as keys, as on the stage, never as text, and Scribble never writes into it.
+  /// the Mac as keys, as on the stage, never as text.
   final class StageTyping: StageResponder {
     weak var inputDelegate: (any UITextInputDelegate)?
     var markedTextStyle: [NSAttributedString.Key: Any]?
