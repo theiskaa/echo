@@ -95,32 +95,40 @@ enum KeyRowFit {
     return scrolling(.twoCards, room: two, key: key, left: [], middle: left + middle, right: right)
   }
 
-  /// More's tray, line by line, in the person's order: as few lines as the row's cells allow, each as long as the
-  /// others but the last, which is short by less than a line, so its columns line up and no key stands alone.
+  /// More's tray, line by line, in the person's order: as few lines as the row's cells allow, the keys shared among
+  /// them so two lines differ by one key at most, the longer first. Where a line holds three cells or more, no key
+  /// stands alone; at two, an odd count leaves one.
   ///
   /// - Parameters:
   ///   - keys: More's keys, in order.
   ///   - cells: The most cells a line holds, one at least.
   /// - Returns: The lines.
   static func tray(_ keys: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
-    guard !keys.isEmpty else {
+    let count = (keys.count + cells - 1) / cells
+    guard count > .zero else {
       return []
     }
-    let lines = (keys.count + cells - 1) / cells
-    let across = (keys.count + lines - 1) / lines
-    return stride(from: .zero, to: keys.count, by: across)
-      .map { Array(keys[$0..<min($0 + across, keys.count)]) }
+    let (across, longer) = keys.count.quotientAndRemainder(dividingBy: count)
+    var lines: [[KeyRowKey]] = []
+    var rest = keys[...]
+    for line in 0..<count {
+      let length = across + (line < longer ? 1 : .zero)
+      lines.append(Array(rest.prefix(length)))
+      rest = rest.dropFirst(length)
+    }
+    return lines
   }
 
-  /// A cell's width in More's tray: the tray's width inside its padding, shared by its columns, so they spread
-  /// across it.
+  /// A cell's width in More's tray: the tray's width inside its padding, shared by its longest line's cells, so they
+  /// spread across it, but never narrower than a key.
   ///
   /// - Parameters:
   ///   - width: The tray's width, as the row's, its padding included.
+  ///   - key: A key's width, as scaled.
   ///   - lines: Its lines (``tray(_:cells:)``), the first as long as any.
   /// - Returns: The width.
-  static func trayCell(width: CGFloat, lines: [[KeyRowKey]]) -> CGFloat {
-    (width - KeyRowLayout.padding * 2) / CGFloat(max(lines.first?.count ?? 1, 1))
+  static func trayCell(width: CGFloat, key: CGFloat, lines: [[KeyRowKey]]) -> CGFloat {
+    max((width - KeyRowLayout.padding * 2) / CGFloat(lines.first?.count ?? 1), Self.key(key))
   }
 
   // The middle scrolling in `room`: its whole keys, the cut of the next, and what is left either side of it, in halves
