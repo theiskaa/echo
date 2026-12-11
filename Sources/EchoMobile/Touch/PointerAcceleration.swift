@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// How far Trackpad mode's pointer goes for a finger's travel: as far as the finger while it is slow, for aiming, and
 /// up to three times as far when it is fast, for crossing the screen, as a Mac's own trackpad speeds its pointer up.
-/// Starting values, to be set by feel on the device. Pure.
+/// Unmeasured. Pure.
 nonisolated enum PointerAcceleration {
   /// The finger's speed, in points a second, under which the pointer goes exactly as far as the finger.
   private static let slow: CGFloat = 150

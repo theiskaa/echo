@@ -8,8 +8,7 @@ import EchoUI
 /// arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never flickers
 /// between two. A touch that doesn't slide presses nothing. Pure.
 nonisolated struct ArrowPad {
-  /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands; the device run
-  /// judges it.
+  /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands. Unmeasured.
   private static let reach: CGFloat = 8
   /// How near where it landed a finger comes back before the arrow held is let go: half the reach, so a finger
   /// resting at the reach holds it.

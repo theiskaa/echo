@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colours macOS has no name for, each in light and dark. Everything else is a system colour: labels,
+/// The colours the system has no name for, each in light and dark. Everything else is a system colour: labels,
 /// separators, the accent, green, orange and red.
 public enum Palette {
   /// Tiles and hovered rows.

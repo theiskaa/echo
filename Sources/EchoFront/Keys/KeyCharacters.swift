@@ -1,7 +1,8 @@
 import EchoWire
 
 /// The characters a Mac's keys that type nothing to read have, as AppKit and a menu's key equivalent give them, which
-/// iOS's keys are given too (as the iPad reads them), and how macOS writes keys and modifiers.
+/// UIKit's names for the same keys, as `UIKeyInputUpArrow`, are read as on iOS, and how macOS writes keys and
+/// modifiers.
 package enum KeyCharacters {
   package static let escape = "\u{1b}"
   /// F1 to F35, in order.

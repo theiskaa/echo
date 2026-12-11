@@ -509,8 +509,7 @@ final class EchoController {
     preferences.looks.forget(ListedMac.choiceID(key: mac.key), at: mac.address)
   }
 
-  /// Looks for the other Macs once: the tailnet's list and the local network's, then whether each answers as sharing.
-  /// Called as the panel opens; a look under way is not started again.
+  /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).
   func lookForMacs() {
     guard let thisMac else {
       return

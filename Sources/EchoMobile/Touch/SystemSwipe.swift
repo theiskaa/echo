@@ -21,7 +21,7 @@ nonisolated struct SystemSwipe {
   }
 
   /// How far the fingers' middle travels on one axis, in points, before the swipe's direction is decided: a sixth of a
-  /// phone's width, where three fingers span about 100. A starting value, to be set by feel on the device.
+  /// phone's width, where three fingers span about 100. Unmeasured.
   private static let reach: CGFloat = 60
   /// How many times the other axis's travel the main one must be.
   private static let lead: CGFloat = 2

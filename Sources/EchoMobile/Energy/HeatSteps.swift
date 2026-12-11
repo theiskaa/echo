@@ -5,8 +5,8 @@
 /// gone by a visit an hour later on a cool device, and half a minute later has half its minute left. A device that
 /// heats in the hand acts a step sooner than it reads (``DeviceKind/heatAhead``).
 nonisolated struct HeatSteps: Equatable, Sendable {
-  /// How long the reading stays below the step held before the step comes down one level, and between two levels. A
-  /// starting value, not measured on a device yet: long enough that a reading hovering at a boundary changes nothing.
+  /// How long the reading stays below the step held before the step comes down one level, and between two levels.
+  /// Unmeasured: long enough that a reading hovering at a boundary changes nothing.
   static let stepDown = Duration.seconds(60)
 
   /// The step held.

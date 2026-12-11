@@ -104,7 +104,8 @@ struct FrameSchedule {
   }
 
   /// The picture is kept for the same viewer's next session, on a new link: nothing goes until that session says what
-  /// it shows, the frames still out on the old link count no more, and what was learned of the link holds.
+  /// it shows, the frames still out on the old link count no more, what was learned of the link holds, and no cap
+  /// holds until the viewer asks again.
   mutating func linkChanged() {
     pacer.linkChanged()
     held = true

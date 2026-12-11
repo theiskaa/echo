@@ -15,7 +15,7 @@ nonisolated struct ScrollCoast: Equatable {
   // well inside them, one to each, whatever their jitter, and a 120 Hz screen's two to each.
   private static let lead = slot / 4
   // Below this speed, in points a second, a lift doesn't coast and a coast ends: a sixth of a point a refresh at 60 Hz,
-  // with 5 points of the coast left. Unmeasured, until a coast from the iPad is set beside a Mac trackpad's own.
+  // with 5 points of the coast left. Unmeasured.
   private static let slowest: CGFloat = 10
   // The decay as a rate a second: the speed `t` seconds after the lift is the lift's times e^(rate × t).
   private static let rate = log(decay) * 1000

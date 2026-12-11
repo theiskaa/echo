@@ -9,10 +9,10 @@ import CoreGraphics
 /// near the right edge are the Mac's Notification Center swipe. Pure.
 nonisolated struct EdgeReach {
   /// How far in from an edge a swipe may land and still reach it, in points: a fingertip's edge on glass that has none
-  /// to feel in a window. A starting value, to be set by feel on the device.
+  /// to feel in a window. Unmeasured.
   private static let band: CGFloat = 16
   /// How far in from the right edge the middle of two fingers may land for Notification Center, in points: the least a
-  /// touch target takes, as two fingertips can't both land in ``band``. A starting value, to be set by feel.
+  /// touch target takes, as two fingertips can't both land in ``band``. Unmeasured.
   private static let sideReach: CGFloat = 44
 
   /// The picture's frame, in the stage's points.

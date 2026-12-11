@@ -7,8 +7,7 @@ import CoreGraphics
 nonisolated struct ClickCount {
   // macOS's double-click interval with its settings untouched: `HIDClickTime`, 500,000,000 ns, in the I/O Registry.
   static let interval = Duration.milliseconds(500)
-  /// How far apart, in points, two clicks of a trackpad or mouse may be: a hand's drift between clicks. Unmeasured,
-  /// until a double-click on the iPad is seen to select a word and a triple-click a line.
+  /// How far apart, in points, two clicks of a trackpad or mouse may be: a hand's drift between clicks. Unmeasured.
   static let pointerReach: CGFloat = 4
   /// How far apart, in points, two taps of a finger may be: a fingertip lands less exactly than a pointer.
   static let fingerReach: CGFloat = 20

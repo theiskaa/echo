@@ -32,8 +32,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// How long a touch stays before it is a hold, on the keys row's keys and on the picture alike, and how soon after a
   /// tap on a modifier the next one locks it: 0.4 s, near iOS's own double tap on Shift.
   static let holdTime = Duration.milliseconds(400)
-  /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. A starting value,
-  /// to be set by feel on the device.
+  /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. Unmeasured.
   static let holdSlack: CGFloat = 10
   /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
   static let systemFingers = 3

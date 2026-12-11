@@ -4,7 +4,7 @@ import EchoWire
 /// How Trackpad mode draws the Mac's pointer: each of its shapes as an SF Symbol, with the place in the symbol's box
 /// that is the pointer's point. The copy and link cursors have no symbol and are drawn as the arrow, and the closed
 /// hand, which has none either, as the open hand filled. The tips were measured as the symbols' first inked pixels at
-/// 100 points on macOS 27, the lens's middle by eye; the symbols and the places are checked on the device. Pure.
+/// 100 points on macOS 27, the lens's middle by eye. Pure.
 nonisolated enum CursorLook {
   /// A shape as drawn.
   struct Look: Equatable {

@@ -33,9 +33,9 @@ nonisolated struct TwoFingerPan {
   }
 
   /// How far the fingers spread or close, as a share of their first distance, for a pinch: two fingers scrolling
-  /// together drift apart a little, which mustn't switch the scale. A starting value, to be set by feel on the device.
+  /// together drift apart a little, which mustn't switch the scale. Unmeasured.
   private static let spread: CGFloat = 0.1
-  /// How far their middle travels, in points, for a scroll. A starting value, to be set by feel on the device.
+  /// How far their middle travels, in points, for a scroll. Unmeasured.
   private static let travel: CGFloat = 10
 
   /// What they make now.

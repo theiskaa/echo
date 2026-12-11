@@ -4,8 +4,9 @@ import Security
 extension Identity {
   static let tag = Data("dev.theiskaa.echo.identity".utf8)
 
-  /// This Mac's identity, from the key kept in the Keychain, made there the first time: in the data protection
-  /// keychain when Echo is signed with its access group, else in the login keychain.
+  /// This device's identity, from the key kept in the Keychain, made there the first time: on a Mac, in the data
+  /// protection keychain when Echo is signed with its access group, else in the login keychain; on iOS, in the Secure
+  /// Enclave.
   ///
   /// The key never leaves the Keychain and only Echo, signed as it is, can use it. The first time the data protection
   /// keychain is there, a key in the login keychain isn't copied into it, since that would export the private key: a
