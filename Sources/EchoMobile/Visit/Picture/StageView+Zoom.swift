@@ -78,6 +78,40 @@
       scroller.contentOffset = offset(zooming, scale: scale)
     }
 
+    /// Trackpad mode's pointer, moved by a finger while the person controls a zoomed picture, moves the view along once
+    /// it nears an edge of what shows, by as far as it went past the margin (``PointerPush``), so it never leaves the
+    /// screen; at the display's edge the view stops and the pointer goes on.
+    ///
+    /// - Parameter pointer: Where the pointer is, on the stage.
+    /// - Returns: Whether the view follows the pointer this way, rather than gliding.
+    func push(toward pointer: CGPoint) -> Bool {
+      guard zooming == nil, let pane, pane.input.controlling, let layout, !layout.fits else {
+        return false
+      }
+      let push = PointerPush.push(pointer, in: uncovered)
+      if push != .zero {
+        let now = scroller.contentOffset
+        scroller.contentOffset = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
+        pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
+      }
+      return true
+    }
+
+    /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the
+    /// view was last pushed.
+    func pushEnded() {
+      guard pushed != .zero, let pane, let layout else {
+        return
+      }
+      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
+      pushed = .zero
+    }
+
+    // Which way a move goes, by sign: none for none.
+    private static func way(_ move: CGFloat) -> CGFloat {
+      move == .zero ? .zero : move < .zero ? -1 : 1
+    }
+
     // How long a pan's coast carries on after the lift, as its speed projects: a scroll view's normal deceleration,
     // 0.998 a millisecond, to rest.
     private static let coast: CGFloat = 0.499

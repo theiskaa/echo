@@ -26,6 +26,8 @@
     var zooming: StagePinch?
     /// When a zoom plays its light tap as it moves.
     var tick = ZoomTick()
+    /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.
+    var pushed = CGPoint.zero
     /// Where the pointer is on the stage, hovering or dragging, while it is.
     var pointerAt: CGPoint?
     /// The stage as it was last laid out.

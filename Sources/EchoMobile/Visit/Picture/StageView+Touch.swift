@@ -256,6 +256,7 @@
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
+          pushEnded()
         case .edge(let edge):
           if let point = input.reachEdge(edge, in: size) {
             pane?.place(point, in: size)
@@ -277,10 +278,12 @@
       }
     }
 
-    // Trackpad mode's pointer shows where a finger moved it, and the picture follows it at 100%.
+    // Trackpad mode's pointer shows where a finger moved it, and a zoomed picture's view moves with it at a margin.
     private func showPointer(at point: CGPoint) {
       marks.showPointer(at: point)
-      followFinger(convert(point, from: canvas))
+      if !push(toward: convert(point, from: canvas)) {
+        followFinger(convert(point, from: canvas))
+      }
     }
 
     // A hold's drag ends: its button comes up where the Mac's pointer was last sent, and its loupe goes.
