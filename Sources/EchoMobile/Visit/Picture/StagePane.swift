@@ -490,9 +490,10 @@ final class StagePane {
     newVisit()
   }
 
-  /// The visit ended: the zoom is kept for the display shown, the picture has its whole room again, at Fit, and nothing
-  /// is told until a display of the next.
+  /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
+  /// again, at Fit, and nothing is told until a display of the next.
   func end() {
+    endTypingZoom()
     keep()
     zoomDisplay = nil
     shape = nil

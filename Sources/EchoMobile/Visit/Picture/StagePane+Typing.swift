@@ -28,6 +28,15 @@ extension StagePane {
     }
   }
 
+  /// The visit ends, and the zoom to type with it, as if the person put the keyboard away: the zoom and the middle
+  /// from before come back at once, before the zoom is kept for the display, so the zoom kept is the person's own and
+  /// the next visit's keyboard zooms afresh.
+  func endTypingZoom() {
+    if let back = typingZoom.keyboardWent(byPerson: true) {
+      take(back.zoom, middle: back.middle)
+    }
+  }
+
   /// Follows the input for the zoom to type and the caret: Echo's keyboard coming or going over the picture while
   /// controlling, and each key typed.
   func followTyping() {

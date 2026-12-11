@@ -81,6 +81,32 @@ struct StagePaneTypingTests {
     #expect(byPerson.zoom == .fit)
   }
 
+  @Test("a visit left while focus had put the keyboard away ends the zoom to type, so the next visit's zooms afresh")
+  func leavingEndsTheZoomToType() {
+    let (pane, asked) = pane()
+    pane.input.typing = true
+    pane.focusHides = true
+    pane.input.typing = false
+    pane.end()
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.show(display: builtIn)
+    pane.input.show(.controlling)
+    pane.input.typing = true
+    #expect(asked.all == [.zoomed(1), .zoomed(1)])
+    #expect(pane.zoom == .zoomed(1))
+  }
+
+  @Test("leaving with the keyboard up keeps the zoom from before it came, so the next visit opens at Fit")
+  func leavingKeepsTheZoomBeforeTyping() {
+    let (pane, _) = pane()
+    let keeps = Recorder<KeptZoom?>()
+    pane.keepZoom = { _, zoom in keeps.record(zoom) }
+    pane.input.typing = true
+    #expect(pane.zoom == .zoomed(1))
+    pane.end()
+    #expect(keeps.all == [nil])
+  }
+
   @Test("a caret heard at a zoom is followed while typing, and not after the person pans, until they type")
   func followsTheCaret() throws {
     let (pane, _) = pane()
