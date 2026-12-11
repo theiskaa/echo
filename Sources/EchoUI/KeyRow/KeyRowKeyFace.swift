@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One key of the keys row (``RowKeyFace``): pressed as a real key is, down as the finger lands and up as it lifts, so
+/// One key of the keys row (``KeyRowFill``): pressed as a real key is, down as the finger lands and up as it lifts, so
 /// a held arrow repeats, with its glyph and name shown above the finger while it presses. Its word or glyph stands with
 /// its ink, not its line, at the cell's middle (``KeyInk``), and locked, with the bar under it, the two centred as one.
 /// Its press is a gesture state: the gesture's end, which a press and lift in one moment leave as the only sign, sends
@@ -27,7 +27,7 @@ struct KeyRowKeyFace: View {
   var body: some View {
     face
       .frame(width: side, height: side)
-      .rowKeyFace(latch: cap.latch, pressed: pressed || cap.isOn)
+      .keyRowFill(latch: cap.latch, pressed: pressed || cap.isOn)
       .gesture(press)
       .onChange(of: pressed) { _, pressed in
         if !pressed {

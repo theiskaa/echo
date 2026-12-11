@@ -29,7 +29,7 @@ struct ArrowPadFace: View {
     ArrowChevrons(lit: lit, font: Typography.rowPad, flashes: flashes)
       .padding(KeyRowLayout.padInset)
       .frame(width: side, height: side)
-      .rowKeyFace(latch: nil, pressed: slide != nil)
+      .keyRowFill(latch: nil, pressed: slide != nil)
       .gesture(sliding)
       .onChange(of: slide == nil) { _, lifted in
         if lifted {

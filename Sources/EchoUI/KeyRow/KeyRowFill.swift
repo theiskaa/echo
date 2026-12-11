@@ -5,7 +5,7 @@ import SwiftUI
 /// fill; held once, the accent's tint with a ring in the accent round it; locked, the solid accent with its glyph in
 /// white, the key drawing the short bar under it (``KeyRowKeyFace``). Each fill stands in from the cell all round, so
 /// the row's glass shows round it; the cell the finger touches is the whole of it.
-struct RowKeyFace: ViewModifier {
+struct KeyRowFill: ViewModifier {
   /// The key's latch; nil for a key that doesn't latch.
   let latch: Latch?
   /// Whether a finger presses it, or it is on.
