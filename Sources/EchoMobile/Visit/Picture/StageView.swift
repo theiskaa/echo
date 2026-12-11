@@ -30,9 +30,6 @@
     var hintRule = ZoomHint()
     /// The wait before the zoom hint goes, while it shows.
     var hintTimer: Task<Void, Never>?
-    /// What moves the view as the stage moves it itself, a zoom, a push or a glide, for the zoom hint; nil while
-    /// nothing does.
-    var mover: ZoomHint.Mover?
     /// The refreshes that step the view kept on the caret.
     let followTicks = StageTicker(rates: StageTicker.top)
     /// The view's move to keep the caret in sight, while one is under way, and the refresh it last stepped on.

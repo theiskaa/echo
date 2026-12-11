@@ -69,7 +69,7 @@
         shown: uncovered.size,
         coverTop: coverTop
       )
-      show(scale: scale, offset: offset)
+      show(scale: scale, offset: offset, by: .hand)
     }
 
     /// Shows the picture's view at `scale` as if scrolled to `offset`: on what it holds, so neither the view nor the
@@ -79,7 +79,8 @@
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
-    func show(scale: CGFloat, offset: CGPoint) {
+    ///   - mover: What zooms it.
+    func show(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
       let transform = PinchTransform.transform(
         scale: scale,
         offset: offset,
@@ -189,7 +190,7 @@
       switch zooming {
       case .following:
         return .held
-      case .settling(_, let motion, let began):
+      case .settling(_, let motion, let began, _):
         from = (pinch(about: about), motion.speed(at: CACurrentMediaTime() - began))
       case .idle:
         from = (beginZoom(about: about), .zero)
@@ -197,8 +198,7 @@
       guard let pinch = from.pinch else {
         return .noStage
       }
-      self.mover = mover
-      settle(pinch, to: target, speed: from.speed, fades: marks.reduceMotion, middle: middle)
+      settle(pinch, to: target, speed: from.speed, fades: marks.reduceMotion, middle: middle, by: mover)
       return .zooms
     }
 
@@ -245,7 +245,6 @@
       let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y + coverTop)
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
       zooming = .idle
-      mover = nil
       zoomFrames.stop()
       pane.zoomed(to: StageZoom(shown.zoom, fit: fit), middle: part.middle)
       noteShown()
@@ -261,7 +260,6 @@
       }
       endZoomMark()
       zooming = .idle
-      mover = nil
       zoomFrames.stop()
       marks.keepSize(under: 1)
       setNeedsLayout()
@@ -324,7 +322,6 @@
       }
       zooming = .following(pinch)
       tick = ZoomTick()
-      mover = .hand
       zoomMark = Log.signposter.beginInterval("Zoom")
       zoomFrames.start(in: window?.windowScene)
       return pinch
@@ -371,7 +368,7 @@
         return
       }
       let landing = StageZoom.landing(pinch.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
-      settle(pinch, to: landing, speed: speed, fades: false)
+      settle(pinch, to: landing, speed: speed, fades: false, by: .hand)
     }
 
     // A zoom let go, or asked for, comes to rest at `landing`, about its anchor, or with `middle`, as shares of the
@@ -385,7 +382,8 @@
       to landing: StageZoom,
       speed: CGFloat,
       fades: Bool,
-      middle: CGPoint? = nil
+      middle: CGPoint? = nil,
+      by mover: ZoomHint.Mover
     ) {
       guard let pane, let fit = pane.fit, let shown = shownNow else {
         stopZoom()
@@ -421,7 +419,7 @@
         speed: Self.settleSpeed(speed, from: pinch.shown, to: target),
         response: Motion.zoomSettle
       )
-      zooming = .settling(landed, motion, began: CACurrentMediaTime())
+      zooming = .settling(landed, motion, began: CACurrentMediaTime(), by: mover)
       let part = landed.part
       pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
       withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
@@ -442,14 +440,13 @@
         return
       }
       let first = motion.step(at: .zero)
-      show(scale: first.scale, offset: first.offset)
+      show(scale: first.scale, offset: first.offset, by: mover)
     }
 
     // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, scrolled to where
     // the settle left it.
     private func rest(at landed: ZoomLanding) {
       zooming = .idle
-      mover = nil
       zoomFrames.stop()
       stand(at: landed.frame)
       noteShown()
@@ -465,7 +462,7 @@
     ///
     /// - Parameter link: The refresh.
     func stepSettle(_ link: CADisplayLink) {
-      guard case .settling(let landed, let motion, let began) = zooming else {
+      guard case .settling(let landed, let motion, let began, let mover) = zooming else {
         return
       }
       let step = motion.step(at: link.targetTimestamp - began)
@@ -473,7 +470,7 @@
         rest(at: landed)
         return
       }
-      show(scale: step.scale, offset: step.offset)
+      show(scale: step.scale, offset: step.offset, by: mover)
     }
 
     // How fast a settle starts, as a share of its way a second: the speed it is let go at, in the log of the zoom,

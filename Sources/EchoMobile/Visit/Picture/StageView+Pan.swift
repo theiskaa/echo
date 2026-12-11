@@ -3,15 +3,16 @@
   import UIKit
 
   extension StageView: UIScrollViewDelegate {
-    /// The picture scrolled: the ring follows what shows, the zoom hint follows a move by hand, and the pane keeps the
+    /// The picture scrolled: the ring follows what shows, the zoom hint follows a pan by hand, and the pane keeps the
     /// middle of what shows, while no zoom moves it.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
       guard zooming.isIdle else {
         return
       }
       placeShown()
-      let byHand = scroller.isTracking || scroller.isDragging || scroller.isDecelerating
-      hintFollows(scale: 1, offset: scroller.contentOffset, by: byHand ? .hand : mover)
+      if scroller.isTracking || scroller.isDragging || scroller.isDecelerating {
+        hintFollows(scale: 1, offset: scroller.contentOffset, by: .hand)
+      }
       guard let layout, let part = shownPart(layout) else {
         return
       }
@@ -54,9 +55,7 @@
       let push = PointerPush.push(pointer, in: uncovered)
       if push != .zero {
         let now = scroller.contentOffset
-        mover = .hand
-        scroller.contentOffset = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
-        mover = nil
+        scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
         pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
       }
       return true
@@ -75,6 +74,22 @@
     /// A finger rests during a pan, as if lifted: the Mac is asked for what shows, so a slow read sharpens as it goes.
     func fingerRests() {
       rests(at: scroller.contentOffset)
+    }
+
+    /// Scrolls the picture to `offset` as the stage moves it itself, by the pointer's push, a glide or the caret kept
+    /// in sight, and the zoom hint follows as `mover` moved it; nothing where it is there already.
+    ///
+    /// - Parameters:
+    ///   - offset: Where the scroll view scrolls to.
+    ///   - mover: What moves it.
+    func scroll(to offset: CGPoint, by mover: ZoomHint.Mover) {
+      guard offset != scroller.contentOffset else {
+        return
+      }
+      scroller.contentOffset = offset
+      if zooming.isIdle {
+        hintFollows(scale: 1, offset: offset, by: mover)
+      }
     }
 
     // Which way a move goes, by sign: none for none.

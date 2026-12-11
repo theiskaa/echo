@@ -52,9 +52,7 @@
       let rests = following.spring.step(by: elapsed)
       following.last = link.targetTimestamp
       self.following = rests ? nil : following
-      mover = .typing
-      scroller.contentOffset = following.spring.position
-      mover = nil
+      scroll(to: following.spring.position, by: .typing)
       if rests {
         followTicks.stop()
       }

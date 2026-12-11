@@ -8,9 +8,9 @@
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
-    ///   - mover: What moved it; nil for the stage laying itself out.
-    func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover?) {
-      guard let mover, let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
+    ///   - mover: What moved it.
+    func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
+      guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
         let display = pane.shape, let fitName = pane.chrome?.fit
       else {
         return
