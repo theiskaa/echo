@@ -33,11 +33,13 @@ struct KeyRowFitTests {
   // The width the cards, their padding, the gaps and the middle in view take together.
   private func sum(_ row: KeyRowFit.Layout) -> CGFloat {
     let cards = CGFloat(row.left.isEmpty ? 2 : 3)
-    let sides = (row.left + row.right)
+    let shown = row.scrolls ? row.left + row.right : row.keys
+    let widths =
+      shown
       .map(row.width(of:))
       .reduce(.zero, +)
-    let middle = (CGFloat(row.whole) + row.cut) * row.pitch
-    return sides + middle + KeyRowLayout.padding * 2 * cards + KeyRowLayout.cardGap * (cards - 1)
+    let scrolled = row.scrolls ? (CGFloat(row.whole) + row.cut) * row.pitch : .zero
+    return widths + scrolled + KeyRowLayout.padding * 2 * cards + KeyRowLayout.cardGap * (cards - 1)
   }
 
   // The middle's card at a layout: its keys in view and its padding.
@@ -150,6 +152,29 @@ struct KeyRowFitTests {
     let row = KeyRowFit.layout(width: 320, key: key, left: left, middle: middle, right: [.more])
     #expect(row.width(of: .more) == key)
     #expect(abs(sum(row) - 320) < 0.001)
+  }
+
+  @Test("a middle of one key keeps a key's width, so its card stays round")
+  func middleAlone() {
+    let row = KeyRowFit.layout(width: 223, key: key, left: left, middle: [], right: right + [.keyboard])
+    #expect(row.left == [.command] && row.middle == [.escape])
+    #expect(row.width(of: .escape) == key)
+    #expect(!row.scrolls && row.pitch >= least)
+    #expect(abs(sum(row) - 223) < 0.001)
+  }
+
+  @Test("at the largest key no key packs under the least and the row never runs past its width, 280 to 488 points")
+  func largestKeys() {
+    let most = KeyRowLayout.keyMost
+    for keyboard in [false, true] {
+      for width in stride(from: CGFloat(280), through: 488, by: 1) {
+        let row = layout(width, keyboard: keyboard, key: most)
+        #expect(row.packed)
+        #expect(row.pitch >= most * KeyRowLayout.packedKey - 0.001)
+        #expect(row.keys.allSatisfy { row.width(of: $0) <= most })
+        #expect(sum(row) <= width + 0.001)
+      }
+    }
   }
 
   @Test("where the middle would show fewer than two keys whole, the left card joins it in the person's order")

@@ -47,7 +47,7 @@ enum KeyRowFit {
 
     // Whether a key keeps a key's width where the keys pack.
     fileprivate func keepsWidth(_ each: KeyRowKey) -> Bool {
-      each == .arrows || left == [each] || right == [each]
+      each == .arrows || left == [each] || middle == [each] || right == [each]
     }
   }
 
@@ -150,7 +150,7 @@ enum KeyRowFit {
 
   // The keys packed in cards a gap apart, the middle's sharing the room left with the side cards' packed keys at one
   // pitch, no closer than the least: every key where they fit, else as many whole as leave the next cut by two fifths
-  // to a half of itself.
+  // to a half of itself. A middle of one key keeps a key's width and shows whole.
   private static func packed(
     width: CGFloat,
     key: CGFloat,
@@ -159,19 +159,21 @@ enum KeyRowFit {
     right: [KeyRowKey]
   ) -> Layout {
     var row = Layout(mode: .fits, left: left, middle: middle, right: right, key: key, pitch: key, packed: true)
-    let sides = left + right
-    let kept = CGFloat(sides.filter { row.keepsWidth($0) }.count)
-    let packing = CGFloat(sides.count) - kept
+    let sides = (left + right)
+      .filter { !row.keepsWidth($0) }
+      .count
+    let flowing = middle.filter { !row.keepsWidth($0) }.count
+    let kept = CGFloat(row.keys.count - sides - flowing)
     let cards = CGFloat(left.isEmpty ? 2 : 3)
     let room = width - cards * KeyRowLayout.padding * 2 - (cards - 1) * KeyRowLayout.cardGap - kept * key
-    let shown = max(room / (key * KeyRowLayout.packedKey) - packing, .zero)
+    let shown = max(room / (key * KeyRowLayout.packedKey) - CGFloat(sides), .zero)
     row.whole = middle.count
-    if shown < CGFloat(middle.count) {
+    if shown < CGFloat(flowing) {
       row.mode = left.isEmpty ? .twoCards : .threeCards
       row.whole = whole(shown)
       row.cut = min(shown - CGFloat(row.whole), KeyRowLayout.cutMost)
     }
-    let across = packing + CGFloat(row.whole) + row.cut
+    let across = CGFloat(sides + min(row.whole, flowing)) + row.cut
     row.pitch = across > .zero ? min(max(room, .zero) / across, key) : key
     return row
   }
