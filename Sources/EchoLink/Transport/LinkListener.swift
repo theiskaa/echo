@@ -73,7 +73,8 @@ public struct LinkListener: Sendable {
     let turnedAway = Ending()
     let ticket = doorway.enter { turnedAway.finish() }
     defer { doorway.leave(ticket) }
-    let arrivals = LaneArrivals()
+    let tally = LinkTally()
+    let arrivals = LaneArrivals(counting: tally)
     let ending = Ending()
     _ = connection.onStateUpdate { _, state in
       LinkParameters.report(state, to: ending)
@@ -86,6 +87,7 @@ public struct LinkListener: Sendable {
           ending: ending,
           cleared: { doorway.leave(ticket) },
           into: arrivals,
+          counting: tally,
           session
         )
       }
@@ -121,6 +123,7 @@ public struct LinkListener: Sendable {
     ending: Ending,
     cleared: @escaping @Sendable () -> Void,
     into arrivals: LaneArrivals,
+    counting tally: LinkTally,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async throws(LinkError) {
     let sides = SideArrivals()
@@ -134,8 +137,9 @@ public struct LinkListener: Sendable {
           EndedConnections.keep(stream)
           return
         }
+        tally.received(1)
         guard !lane.isSide else {
-          await Self.side(stream, grant: grant, into: sides)
+          await Self.side(stream, grant: grant, into: sides, counting: tally)
           return
         }
         // Every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side Network cancels the
@@ -148,6 +152,7 @@ public struct LinkListener: Sendable {
           return
         }
         if let peer = LinkParameters.peer(of: connection) {
+          tally.route = DataCount.Route(connection.currentPath?.remoteEndpoint)
           await session(
             Link(
               local: local,
@@ -158,7 +163,8 @@ public struct LinkListener: Sendable {
               ending: ending,
               arrivals: sides,
               cleared: cleared,
-              health: { await LinkHealth.read(connection) }
+              health: { await LinkHealth.read(connection) },
+              tally: tally
             )
           )
         }
@@ -178,10 +184,11 @@ public struct LinkListener: Sendable {
   private static func side(
     _ stream: QUIC.Stream<QUICStream>,
     grant: @escaping @Sendable () -> Void,
-    into sides: SideArrivals
+    into sides: SideArrivals,
+    counting tally: LinkTally
   ) async {
     let hold = SideHold.accepted(stream, grant: grant)
-    let side = SideStream<FileMessage>(holding: hold)
+    let side = SideStream<FileMessage>(holding: hold, counting: tally)
     if !sides.offer(side) {
       await side.end()
     }

@@ -6,38 +6,43 @@ extension SideStream {
   /// A side stream on a QUIC stream past its lane byte: a header, then exactly its body, until the other Mac ends its
   /// direction between two messages.
   ///
-  /// - Parameter hold: What holds the stream, and lets it go.
-  init(holding hold: SideHold<QUIC.Stream<QUICStream>>) {
+  /// - Parameters:
+  ///   - hold: What holds the stream, and lets it go.
+  ///   - tally: Counts each message and each direction's end.
+  init(holding hold: SideHold<QUIC.Stream<QUICStream>>, counting tally: LinkTally) {
     self.init(
       send: { (message: Data) async throws(LinkError) in
         guard !hold.isFinished else {
           throw .closed
         }
-        try await Self.send(message, on: hold)
+        try await Self.send(message, on: hold, counting: tally)
       },
       receive: { (longest: Int) async throws(LinkError) -> (kind: UInt8, body: Data)? in
         guard let header = try await Self.read(Framing.headerSize, from: hold) else {
+          tally.received(0)
           return nil
         }
         let (length, kind) = try LaneStream<Message>.unframe(header, longest: longest)
         guard length > 0 else {
+          tally.received(header.count)
           return (kind, Data())
         }
         // The other Mac ended its direction inside a message.
         guard let body = try await Self.read(length, from: hold) else {
           throw .garbled
         }
+        tally.received(header.count + length)
         return (kind, body)
       },
       finish: { () async throws(LinkError) in
         guard hold.finishing() else {
           return
         }
-        try await Self.send(Data(), on: hold, endOfStream: true)
+        try await Self.send(Data(), on: hold, counting: tally, endOfStream: true)
       },
       end: {
         if hold.finishing() {
-          try? await Self.send(Data(), on: hold, endOfStream: true)
+          try? await Self.send(Data(), on: hold, counting: tally, endOfStream: true)
         }
         hold.release()
       }
@@ -49,11 +54,13 @@ extension SideStream {
   ///
   /// - Parameters:
   ///   - connection: The connection.
+  ///   - tally: Counts what the stream carries, its lane byte first.
   ///   - alive: Whether a stream and its connection are both still up, asked of the stream, never holding it.
   /// - Returns: The side stream, its lane byte sent.
   /// - Throws: ``LinkError/closed`` when the connection has ended or the caller was cancelled.
   static func open(
     on connection: NetworkConnection<QUIC>,
+    counting tally: LinkTally,
     alive: @escaping @Sendable (QUIC.Stream<QUICStream>) -> Bool
   ) async throws(LinkError) -> SideStream {
     let hold: SideHold<QUIC.Stream<QUICStream>>
@@ -63,18 +70,19 @@ extension SideStream {
       throw .closed
     }
     do throws(LinkError) {
-      try await send(Data([Message.lane.rawValue]), on: hold)
+      try await send(Data([Message.lane.rawValue]), on: hold, counting: tally)
     } catch {
       hold.release()
       throw error
     }
-    return SideStream(holding: hold)
+    return SideStream(holding: hold, counting: tally)
   }
 
-  // Sends as `ShieldedSend` does, with the stream only while the send runs.
+  // Sends as `ShieldedSend` does, with the stream only while the send runs, and counts what went.
   private static func send(
     _ data: Data,
     on hold: SideHold<QUIC.Stream<QUICStream>>,
+    counting tally: LinkTally,
     endOfStream: Bool = false
   ) async throws(LinkError) {
     try await ShieldedSend.send {
@@ -82,6 +90,7 @@ extension SideStream {
         (try? await stream.send(data, endOfStream: endOfStream)) != nil
       } ?? false
     }
+    tally.sent(data.count)
   }
 
   // Exactly `count` bytes, or nil when the other Mac ended its direction before the first of them.

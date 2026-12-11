@@ -3,16 +3,18 @@ import Foundation
 import Network
 
 extension LaneStream {
-  /// A lane on a QUIC stream past its lane byte: a header, then exactly its body.
-  init(stream: QUIC.Stream<QUICStream>) {
+  /// A lane on a QUIC stream past its lane byte: a header, then exactly its body, each message counted by `tally`.
+  init(stream: QUIC.Stream<QUICStream>, counting tally: LinkTally) {
     self.init(
       send: { (message: Data) async throws(LinkError) in
         try await ShieldedSend.send(message, on: stream)
+        tally.sent(message.count)
       },
       receive: { (longest: Int) async throws(LinkError) -> (kind: UInt8, body: Data) in
         let header = try await Self.read(Framing.headerSize, from: stream)
         let (length, kind) = try Self.unframe(header, longest: longest)
         let body = length == 0 ? Data() : try await Self.read(length, from: stream)
+        tally.received(header.count + length)
         return (kind, body)
       }
     )

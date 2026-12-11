@@ -97,6 +97,7 @@ public enum LinkDialer {
     within limit: Duration
   ) async throws(LinkError) -> Link {
     let ending = Ending()
+    let tally = LinkTally()
     // Told when the Mac presents a key other than the pinned one, so the dial ends at once and the person is told
     // that, not that it is away.
     let (refusals, refuse) = AsyncStream<LinkError>.makeStream()
@@ -131,12 +132,13 @@ public enum LinkDialer {
     do {
       return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: runningOut) {
         () async throws(LinkError) -> Link in
-        let control = LaneStream<ControlMessage>(stream: try await open(.control, on: connection))
-        let input = LaneStream<InputMessage>(stream: try await open(.input, on: connection))
-        let video = LaneStream<Frame>(stream: try await open(.video, on: connection))
+        let control: LaneStream<ControlMessage> = try await open(on: connection, counting: tally)
+        let input: LaneStream<InputMessage> = try await open(on: connection, counting: tally)
+        let video: LaneStream<Frame> = try await open(on: connection, counting: tally)
         guard let peer = LinkParameters.peer(of: connection) else {
           throw .unreachable(name)
         }
+        tally.route = DataCount.Route(connection.currentPath?.remoteEndpoint)
         // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the
         // screen is still. Pings keep it; a Mac that is really gone still ends it after 30 s.
         connection.keepalive = .on
@@ -150,13 +152,14 @@ public enum LinkDialer {
           opening: { () async throws(LinkError) -> SideStream<FileMessage> in
             try await withDeadline(LinkParameters.sideLimit, failure: .notOpened, pause: pause) {
               () async throws(LinkError) -> SideStream<FileMessage> in
-              try await SideStream<FileMessage>.open(on: connection) { stream in
+              try await SideStream<FileMessage>.open(on: connection, counting: tally) { stream in
                 stream.state == .ready && !ending.hasEnded && connection.state == .ready
               }
             }
           },
           quiet: { connection.keepalive = .off },
-          health: { await LinkHealth.read(connection) }
+          health: { await LinkHealth.read(connection) },
+          tally: tally
         )
       }
     } catch .unreachable {
@@ -230,17 +233,18 @@ public enum LinkDialer {
     return onTailnet && !interfaces.contains(.other)
   }
 
-  private static func open(
-    _ lane: Lane,
-    on connection: NetworkConnection<QUIC>
-  ) async throws(LinkError) -> QUIC.Stream<QUICStream> {
+  private static func open<Message: LaneMessage>(
+    on connection: NetworkConnection<QUIC>,
+    counting tally: LinkTally
+  ) async throws(LinkError) -> LaneStream<Message> {
     let stream: QUIC.Stream<QUICStream>
     do {
       stream = try await connection.openStream()
     } catch {
       throw .closed
     }
-    try await ShieldedSend.send(Data([lane.rawValue]), on: stream)
-    return stream
+    try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream)
+    tally.sent(1)
+    return LaneStream(stream: stream, counting: tally)
   }
 }

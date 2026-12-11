@@ -499,7 +499,7 @@ public actor ViewerSession {
           // One read at a time: a report that never comes holds the connection until Network answers, so reads asked
           // meanwhile are skipped rather than piled up, the newest kept.
           for await logged in healthAsks {
-            await self.read(await link.health(), logged: logged)
+            await self.read(await link.health(), of: link, logged: logged)
           }
         }
         add {
@@ -603,10 +603,11 @@ public actor ViewerSession {
     }
   }
 
-  // A reading of the link: logged when asked, and judged by the refresh rule, whose finding is only logged for now.
-  private func read(_ health: LinkHealth?, logged: Bool) {
+  // A reading of the link: logged with what the link carried when asked, and judged by the refresh rule, whose finding
+  // is only logged for now.
+  private func read(_ health: LinkHealth?, of link: Link, logged: Bool) {
     if logged, let health {
-      Log.viewing.notice("Link: \(health.logLine, privacy: .public)")
+      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.carried.logLine, privacy: .public)")
     }
     if refresh.read(health, at: elapsed()), let health {
       Log.viewing.notice("The link looks poisoned, a refresh would go now: \(health.logLine, privacy: .public)")
@@ -615,7 +616,7 @@ public actor ViewerSession {
 
   private static func logHealth(of link: Link) async {
     if let health = await link.health() {
-      Log.viewing.notice("Link: \(health.logLine, privacy: .public)")
+      Log.viewing.notice("Link: \(health.logLine, privacy: .public); \(link.tally.carried.logLine, privacy: .public)")
     }
   }
 

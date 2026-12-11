@@ -4,9 +4,15 @@ import Network
 /// Gathers a connection's session lanes as they arrive, in any order, and holds every one open until the session they
 /// make has ended.
 actor LaneArrivals {
+  private let tally: LinkTally
   private var streams: [Lane: QUIC.Stream<QUICStream>] = [:]
   private var finished = false
   private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  /// Gathers a connection's lanes, each counted by `tally`.
+  init(counting tally: LinkTally) {
+    self.tally = tally
+  }
 
   /// Whether all three lanes have arrived.
   var isComplete: Bool {
@@ -27,7 +33,11 @@ actor LaneArrivals {
     guard let control = streams[.control], let input = streams[.input], let video = streams[.video] else {
       return nil
     }
-    return (LaneStream(stream: control), LaneStream(stream: input), LaneStream(stream: video))
+    return (
+      LaneStream(stream: control, counting: tally),
+      LaneStream(stream: input, counting: tally),
+      LaneStream(stream: video, counting: tally)
+    )
   }
 
   /// Returns once ``finish()`` has been called.
