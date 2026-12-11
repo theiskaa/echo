@@ -14,7 +14,7 @@ struct TrackpadTipNote: View {
         .allowsHitTesting(false)
       Button(action: done) {
         Text(tip.done)
-          .contentShape(ControlTouch.words)
+          .contentShape(ControlTouch.mark)
       }
       .font(Typography.small.weight(.semibold))
       .foregroundStyle(Color.accentColor)

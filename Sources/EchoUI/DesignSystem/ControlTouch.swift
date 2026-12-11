@@ -9,17 +9,12 @@ enum ControlTouch {
       .inset(by: -ViewerLayout.controlTouchRoom)
   }
 
-  /// A mark narrower than a control is tall, such as the saving mark's: a control's capsule about its middle, so it
-  /// takes a touch as a round button does without moving what stands beside it.
+  /// A mark narrower than a control is tall, such as the saving mark's, or a button in words shorter than one, such
+  /// as the trackpad card's Got It: a control's capsule about its middle, so it takes a touch as a round button does
+  /// without moving what stands beside it.
   static var mark: some Shape {
     LeastCapsule(least: ViewerLayout.control)
       .inset(by: -ViewerLayout.controlTouchRoom)
-  }
-
-  /// A button in words smaller than a finger, such as the trackpad card's Got It: a capsule a finger's target about
-  /// its middle, so a thumb finds it and the card around it takes no more room.
-  static var words: some Shape {
-    LeastCapsule(least: TouchLayout.target)
   }
 
   /// A round button's, such as the stats button's.
