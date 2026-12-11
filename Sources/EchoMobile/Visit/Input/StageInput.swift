@@ -87,19 +87,10 @@ final class StageInput {
   }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
-  /// Where the place the picture keeps clear of the keyboard moves to, as a share of the picture's width and height:
-  /// the caret, as the keyboard comes by focus.
-  @ObservationIgnored var caretPlaced: (CGPoint) -> Void = { _ in }
   /// When the on-screen keyboard follows the Mac's focus.
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the visit was told the stage wants the Mac's focus.
   @ObservationIgnored var focusWanted = false
-  /// The caret of the focus last heard, which the keyboard coming by focus keeps clear.
-  @ObservationIgnored var focusCaret: Region?
-  /// The wait for the focus to settle; cancelled as a newer focus comes or focus stops being wanted.
-  @ObservationIgnored var focusWait: Task<Void, Never>?
-  /// What the waits for the focus to settle are timed on.
-  @ObservationIgnored let clock: any Clock<Duration>
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// This device's clipboard, read inside a paste.
@@ -131,7 +122,6 @@ final class StageInput {
   ///   - clock: What key repeats are timed on.
   init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
     self.clipboard = clipboard
-    self.clock = clock
     elapsed = clock.elapsed()
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
@@ -144,10 +134,6 @@ final class StageInput {
     keys.sent = { [weak self] in
       self?.noted($0)
     }
-  }
-
-  isolated deinit {
-    focusWait?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.

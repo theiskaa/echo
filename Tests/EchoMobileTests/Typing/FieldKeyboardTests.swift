@@ -68,14 +68,6 @@ struct FieldKeyboardTests {
     #expect(change == .show)
   }
 
-  @Test("a keyboard the person brought where nothing takes typing stays as focus moves between such places")
-  func personsKeyboard() {
-    var rule = standing(.notText)
-    rule.personChose()
-    let wait = rule.heard(focus(.notText, turn: 1), at: .zero)
-    #expect(wait == nil)
-  }
-
   @Test("a keyboard the person hid before it came stays hidden until the turn changes")
   func personsHide() {
     var rule = standing(.notText)

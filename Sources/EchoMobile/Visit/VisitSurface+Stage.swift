@@ -5,7 +5,7 @@ extension VisitSurface {
   /// The stage's pane, which every visit uses in turn. What covers the picture, the list of Macs or Settings, is told
   /// to the visit, so nothing goes to the Mac meanwhile. The modifiers held are those of the modifier keys the stage
   /// saw go down. The Mac's pointer's shape reaches the pointer Trackpad mode draws, as fingers leave no pointer of
-  /// the iPad's own. The Mac's focus reaches the input, whose on-screen keyboard follows the Mac's text fields. Nothing
+  /// the iPad's own. The Mac's focus reaches the pane, whose on-screen keyboard follows the Mac's text fields. Nothing
   /// is dragged out of it.
   ///
   /// - Returns: The surface over it.
@@ -24,7 +24,7 @@ extension VisitSurface {
       endDrag: {},
       dragOut: { _, _ in },
       pointerShape: { pane.showPointer($0) },
-      focus: { pane.input.heard($0) }
+      focus: { pane.heard($0) }
     )
   }
 }

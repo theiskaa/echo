@@ -8,9 +8,7 @@ import EchoWire
 nonisolated struct FieldKeyboard {
   /// What the keyboard does once the focus has settled.
   enum Change: Equatable {
-    /// It comes.
     case show
-    /// It goes.
     case hide
   }
 
@@ -22,7 +20,7 @@ nonisolated struct FieldKeyboard {
   static let hideAfter = Duration.milliseconds(400)
 
   /// Whether the keyboard up now came by focus, not by the person, so a hardware keyboard takes only it away.
-  private(set) var brought = false
+  private var brought = false
   // The turn and field last heard; nil before the first.
   private var last: (turn: UInt8, field: Focus.Field)?
   // What waits for the focus to settle, and when it is due.
@@ -31,9 +29,9 @@ nonisolated struct FieldKeyboard {
   /// A focus came from the Mac at `now`.
   ///
   /// - Parameters:
-  ///   - focus: The focus.
-  ///   - now: When.
-  /// - Returns: When a change is due, if one waits now.
+  ///   - focus: Whether what has focus takes typing, and its turn.
+  ///   - now: When it came, on the clock ``due(at:up:busy:)`` is asked by.
+  /// - Returns: How long until a change is due, if one waits now.
   mutating func heard(_ focus: Focus, at now: Duration) -> Duration? {
     defer { last = (focus.turn, focus.field) }
     guard let last, focus.turn != last.turn else {
@@ -49,13 +47,13 @@ nonisolated struct FieldKeyboard {
     case .unknown:
       waiting = nil
     }
-    return waiting?.due
+    return waiting.map { $0.due - now }
   }
 
   /// The change due by `now`, once.
   ///
   /// - Parameters:
-  ///   - now: When.
+  ///   - now: The time on the clock ``heard(_:at:)`` was told by.
   ///   - up: Whether the keyboard is up.
   ///   - busy: Whether text waits in the strip, an input method composes or the person dictates, which keep it up.
   /// - Returns: The change; nil while none is due, or when it would change nothing.
@@ -93,7 +91,7 @@ nonisolated struct FieldKeyboard {
     return brought
   }
 
-  /// The stage stopped hearing the Mac's focus, or a new session began: the next focus only says where things stand.
+  /// A new session began: its first focus only says where things stand.
   mutating func startOver() {
     last = nil
     waiting = nil

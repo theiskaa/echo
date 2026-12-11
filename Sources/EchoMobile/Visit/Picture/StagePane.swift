@@ -80,6 +80,8 @@ final class StagePane {
   @ObservationIgnored private var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
   @ObservationIgnored private var settleTimer: Task<Void, Never>?
+  // The wait for the Mac's focus to settle, which a newer focus or a new session cancels.
+  @ObservationIgnored private var focusTimer: Task<Void, Never>?
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
   /// the on-screen keyboard's marks stand by.
   @ObservationIgnored private(set) var place: CGPoint?
@@ -96,7 +98,7 @@ final class StagePane {
   /// - Parameters:
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
-  ///   - clock: What the control note, the switch line and key repeats are timed on.
+  ///   - clock: What the control note, the switch line, the Mac's focus settling and key repeats are timed on.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
@@ -105,10 +107,6 @@ final class StagePane {
     self.clock = clock
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
     PictureLayer.setUp(metalLayer)
-    input.caretPlaced = { [weak self] in
-      self?.place = $0
-      self?.restand()
-    }
   }
 
   isolated deinit {
@@ -117,6 +115,7 @@ final class StagePane {
     rowTipTimer?.cancel()
     gestureTipTimer?.cancel()
     settleTimer?.cancel()
+    focusTimer?.cancel()
   }
 
   /// Fit or 100%, as a pinch asks: the visit is asked for it.
@@ -244,7 +243,27 @@ final class StagePane {
   /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
-    input.newFocusSession()
+    focusTimer?.cancel()
+    input.fieldKeyboard.startOver()
+  }
+
+  /// The Mac's focus as it is now, while the stage wants it: the on-screen keyboard comes or goes once it settles, as
+  /// ``FieldKeyboard`` says, by changing only the input's typing, and is for a password at once whenever the field the
+  /// app names is one. Coming, it keeps the caret clear, as the place the person works.
+  ///
+  /// - Parameter focus: The focus.
+  func heard(_ focus: Focus) {
+    guard input.focusWanted else {
+      return
+    }
+    if focus.field != .unknown {
+      input.secret = focus.field == .secret
+    }
+    guard let wait = input.fieldKeyboard.heard(focus, at: input.elapsed()) else {
+      return
+    }
+    focusTimer?.cancel()
+    focusTimer = after(wait) { $0.settleFocus(caret: focus.caret) }
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
@@ -420,6 +439,28 @@ final class StagePane {
       pane.tipPlayed?()
       pane.tipPlayed = nil
       pane.gestureTipTimer = pane.after(Motion.noteHold) { $0.lines.gestureTip = false }
+    }
+  }
+
+  // The focus settled: the keyboard comes or goes, unless the stage stopped wanting the focus meanwhile.
+  private func settleFocus(caret: Region?) {
+    guard input.focusWanted else {
+      return
+    }
+    let busy = input.typed.shows || input.hold.dictating
+    switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
+    case .show:
+      // The picture shows the whole display, so the caret's share of the display is its share of the picture.
+      if !input.typing, let caret {
+        let x = Pointer.share(caret.x) + Pointer.share(caret.width) / 2
+        place = CGPoint(x: x, y: Pointer.share(caret.y) + Pointer.share(caret.height) / 2)
+        restand()
+      }
+      input.typing = true
+    case .hide:
+      input.typing = false
+    case nil:
+      break
     }
   }
 
