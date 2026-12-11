@@ -61,7 +61,7 @@ struct FingerGesturesTests {
     for frame in 1...frames {
       gestures.travelled(by: step, at: after(stagger + 16 * frame))
       steps += gestures.twoMoved(by: step)
-      let pinches = gestures.pinched(1.3)
+      let pinches = gestures.pinched(1.3, controlling: true)
       #expect(!pinches)
       steps += gestures.threeMoved()
     }
@@ -192,7 +192,7 @@ struct FingerGesturesTests {
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: left, at: after(136))
     #expect(gestures.twoMoved(by: left).isEmpty)
-    let pinches = gestures.pinched(1.5)
+    let pinches = gestures.pinched(1.5, controlling: true)
     #expect(!pinches)
     gestures.lifted(at: after(150))
     #expect(gestures.twoLifted(cancelled: false).isEmpty)
@@ -346,5 +346,40 @@ struct FingerGesturesTests {
     let steps = gestures.twoMoved(by: far)
     #expect(steps == [.two(.swipeBegan), .two(.swipeMoved(CGPoint(x: -140, y: 0)))])
     #expect(actions(of: steps) == [.notificationCenter])
+  }
+
+  @Test("while watching a pinch zooms from the fingers' first spread, with no wait for their count")
+  func watchingPinchAtOnce() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.twoBegan(rightEdge: false)
+    let pinches = gestures.pinched(1.02, controlling: false)
+    #expect(pinches)
+  }
+
+  @Test("while controlling a pinch waits for the count to settle at two and for the fingers to spread")
+  func controllingPinchWaits() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(8))
+    gestures.twoBegan(rightEdge: false)
+    let early = gestures.pinched(1.3, controlling: true)
+    #expect(!early)
+    gestures.travelled(by: .zero, at: after(80))
+    let small = gestures.pinched(1.02, controlling: true)
+    #expect(!small)
+    let spread = gestures.pinched(1.3, controlling: true)
+    #expect(spread)
+  }
+
+  @Test("a third finger stops a pinch from zooming while watching too")
+  func thirdFingerStopsWatchingPinch() {
+    var gestures = FingerGestures()
+    for time in [0, 8, 16] {
+      _ = gestures.landed(at: after(time))
+    }
+    let pinches = gestures.pinched(1.3, controlling: false)
+    #expect(!pinches)
   }
 }

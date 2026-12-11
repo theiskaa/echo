@@ -19,6 +19,13 @@ nonisolated struct StagePinch {
   var at: CGPoint
   /// Whether it was let go and settles.
   var settling = false
+  /// Whether it went past Fit, and the picture took its whole room, which it does once.
+  var tookRoom = false
+
+  /// How far a pinch's fingers had spread as it began, as its gesture measures it: none, as they landed. A pinch the
+  /// stage lets through only once the fingers have spread a little counts from their landing all the same, so the
+  /// picture is at once where they say rather than losing what they spread first.
+  static let landed: CGFloat = 1
 
   /// The size the fingers ask for as they have spread this far: the size it began at, grown as they spread since.
   ///

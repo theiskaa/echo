@@ -244,13 +244,21 @@ nonisolated struct FingerGestures {
       .map(Step.two)
   }
 
-  /// Two fingers spread or closed: whether the pinch switches the picture's scale, which it never does before the
-  /// count has settled at two, nor while a third finger was down.
+  /// Two fingers spread or closed: whether the pinch zooms the picture. While the person watches, two fingers do
+  /// nothing else, so it zooms from their first spread, unless a third finger was down. While they control the Mac,
+  /// two fingers may scroll it or a third may join them, so it zooms only once the count has settled at two
+  /// (``FingerCount``, 50 ms after the second landed) and the fingers spread before they travelled
+  /// (``TwoFingerPan``); the zoom then counts from their landing, so what they spread meanwhile is not lost.
   ///
-  /// - Parameter scale: How far, as a share of their first distance.
+  /// - Parameters:
+  ///   - scale: How far, as a share of their first distance.
+  ///   - controlling: Whether the person controls the Mac.
   /// - Returns: Whether it does.
-  mutating func pinched(_ scale: CGFloat) -> Bool {
-    count.standing(of: 2) == .acts && pan.pinched(scale)
+  mutating func pinched(_ scale: CGFloat, controlling: Bool) -> Bool {
+    guard controlling else {
+      return count.standing(of: 2) != .passed
+    }
+    return count.standing(of: 2) == .acts && pan.pinched(scale)
   }
 
   /// The pinch ended.

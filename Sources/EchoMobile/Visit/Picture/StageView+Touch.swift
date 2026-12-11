@@ -191,7 +191,7 @@
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
       switch pinch.state {
       case .began, .changed:
-        if fingers.gestures.pinched(pinch.scale) {
+        if fingers.gestures.pinched(pinch.scale, controlling: pane?.input.controlling == true) {
           zoom(pinch, about: pinch.location(in: self))
         }
       case .ended, .cancelled, .failed:

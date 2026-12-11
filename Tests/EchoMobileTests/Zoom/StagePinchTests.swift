@@ -24,4 +24,11 @@ struct StagePinchTests {
       #expect(abs(0.6 * picture.height * scale - offset.y - at.y) < 0.000_001)
     }
   }
+
+  @Test("a pinch let through after its fingers spread is at once where they say, counted from their landing")
+  func countsFromLanding() {
+    let pinch = StagePinch(anchor: .zero, from: 0.5, spread: StagePinch.landed, laidOut: 0.25, shown: 0.5, at: .zero)
+    #expect(abs(pinch.asked(at: 1.3) - 0.65) < 0.000_001)
+    #expect(abs(pinch.asked(at: 2.5) - 1.25) < 0.000_001)
+  }
 }

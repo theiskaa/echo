@@ -5,9 +5,9 @@
 
   extension StageView {
     /// A pinch of fingers or of a trackpad zooms the picture about the fingers' middle, which moves with them, or
-    /// about Trackpad mode's pointer, which stays still. While it moves it follows the fingers each frame, the scroll
-    /// view's zoom scaling the picture's view as laid out, so it stays smooth whatever the link does, giving a little
-    /// past either end. Let go, it is carried on by its speed onto where it comes to rest
+    /// about Trackpad mode's pointer, which stays still. While it moves it follows the fingers each frame, counted from
+    /// their landing, a transform of what is already drawn scaling it, so it stays smooth whatever the link does,
+    /// giving a little past either end. Let go, it is carried on by its speed onto where it comes to rest
     /// (``StageZoom/landing(_:speed:fit:)``), the Mac is asked at once for what will show there, and it settles there
     /// on a spring with no bounce, then is laid out again in true points.
     ///
@@ -18,7 +18,11 @@
       let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
       switch pinch.state {
       case .began, .changed:
-        zooming == nil ? beginZoom(pinch.scale, about: point) : moveZoom(pinch.scale, about: point)
+        // Let through late, it shows at once where the fingers are, counted from their landing.
+        if zooming == nil {
+          beginZoom(StagePinch.landed, about: point)
+        }
+        moveZoom(pinch.scale, about: point)
       case .ended:
         endZoom(speed: speed)
       case .cancelled, .failed:
@@ -282,8 +286,10 @@
       if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)), pane.haptics() {
         pressFeel.impactOccurred()
       }
-      if shown > fit {
+      if shown > fit, !zooming.tookRoom {
         takeRoom(for: shown)
+        zooming.tookRoom = true
+        self.zooming = zooming
       }
       show(zooming)
     }
