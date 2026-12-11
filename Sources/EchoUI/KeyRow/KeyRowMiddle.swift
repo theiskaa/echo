@@ -36,7 +36,6 @@ struct KeyRowMiddle: View {
     .scrollPosition($position, anchor: .leading)
     .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
     .scrollIndicators(.hidden)
-    .scrollDisabled(holds)
     .onScrollGeometryChange(for: CGFloat.self) { geometry in
       geometry.contentOffset.x
     } action: { _, now in
@@ -179,13 +178,6 @@ struct KeyRowMiddle: View {
       view: view,
       whole: layout.whole
     )
-  }
-
-  // Whether one of its keys is down under a finger, when it doesn't scroll.
-  private var holds: Bool {
-    let held = state.caps(layout.middle)
-      .contains { $0.latch == .held }
-    return touch.holds || held
   }
 
   private var view: CGFloat {

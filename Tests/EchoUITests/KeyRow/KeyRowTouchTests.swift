@@ -28,14 +28,34 @@ struct KeyRowTouchTests {
     #expect(reveal == .paste)
   }
 
-  @Test("a finger that stays presses at the hold, keeps the middle still, and lifts at the lift")
+  @Test("a finger that stays on a modifier presses it at the hold and lifts it at the lift")
   func hold() {
     var touch = KeyRowTouch()
-    _ = touch.land(.delete, moving: false, cut: false)
-    #expect(touch.stayed(.delete) == [.press(.delete)])
-    #expect(touch.holds)
-    #expect(touch.lift(.delete, moving: false, cut: false).events == [.lift(.delete)])
-    #expect(!touch.holds)
+    _ = touch.land(.shift, moving: false, cut: false)
+    #expect(touch.stayed(.shift) == [.press(.shift)])
+    #expect(touch.lift(.shift, moving: false, cut: false).events == [.lift(.shift)])
+  }
+
+  @Test("a finger that rests on a key, then moves, scrolls: nothing is typed, and a modifier it put down comes up")
+  func restThenScroll() {
+    for key in [KeyRowKey.tab, .delete, .paste, .shortcut("a")] {
+      var touch = KeyRowTouch()
+      _ = touch.land(key, moving: false, cut: false)
+      #expect(touch.stayed(key).isEmpty)
+      #expect(touch.end(key) == [.cancel(key)])
+    }
+    var modifier = KeyRowTouch()
+    _ = modifier.land(.option, moving: false, cut: false)
+    #expect(modifier.stayed(.option) == [.press(.option)])
+    #expect(modifier.end(.option) == [.cancel(.option)])
+  }
+
+  @Test("a key that isn't a modifier taps at its lift however long the finger stayed")
+  func longTap() {
+    var touch = KeyRowTouch()
+    _ = touch.land(.tab, moving: false, cut: false)
+    #expect(touch.stayed(.tab).isEmpty)
+    #expect(touch.lift(.tab, moving: false, cut: false).events == [.press(.tab), .lift(.tab)])
   }
 
   @Test("a second finger on another key leaves the first one's hold its own, so each lift sends its own key")
@@ -45,9 +65,7 @@ struct KeyRowTouchTests {
     #expect(touch.stayed(.shift) == [.press(.shift)])
     #expect(touch.land(.tab, moving: false, cut: false) == [.landed(.tab)])
     #expect(touch.lift(.tab, moving: false, cut: false).events == [.press(.tab), .lift(.tab)])
-    #expect(touch.holds)
     #expect(touch.lift(.shift, moving: false, cut: false).events == [.lift(.shift)])
-    #expect(!touch.holds)
   }
 
   @Test("a touch the scroll takes sends a cancel, before or after the hold")
@@ -55,9 +73,9 @@ struct KeyRowTouchTests {
     var touch = KeyRowTouch()
     _ = touch.land(.tab, moving: false, cut: false)
     #expect(touch.end(.tab) == [.cancel(.tab)])
-    _ = touch.land(.tab, moving: false, cut: false)
-    _ = touch.stayed(.tab)
-    #expect(touch.end(.tab) == [.cancel(.tab)])
+    _ = touch.land(.shift, moving: false, cut: false)
+    _ = touch.stayed(.shift)
+    #expect(touch.end(.shift) == [.cancel(.shift)])
   }
 
   @Test("a touch on a middle still moving only stops it")
