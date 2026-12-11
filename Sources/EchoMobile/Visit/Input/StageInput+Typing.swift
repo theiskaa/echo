@@ -146,6 +146,7 @@ extension StageInput {
           go(text)
         }
       case .delete:
+        pressing()
         keys.row { $0.typed(KeyCode.delete, held: $1) }
       case .text(let text):
         plainly(deletes: 0, text)
@@ -164,20 +165,28 @@ extension StageInput {
   }
 
   // One character: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the
-  // Mac or logs out of it, it goes, and a once is used up. With a modifier down the Mac takes it as a key, which may
-  // type something else there or nothing, so what was sent no longer says what is there.
+  // Mac or logs out of it, it goes, and a once is used up.
   private func go(_ text: TypedText) {
     keys.row { $0.interrupt(held: $1) }
-    let down = macModifiers.union(keys.rowModifiers)
-    if !down.isDisjoint(with: .chord) {
-      forgetTail()
-    }
+    let down = pressing()
     if let cut = TextSending.cutsOff(typing: text.text, with: down) {
       events.cutOff(cut, down)
       return
     }
     send(.text(text))
     keys.row { $0.use(held: $1) }
+  }
+
+  // A key is pressed on the Mac, with the modifiers down there and the row's latches. With one of them down the Mac
+  // takes it as a shortcut, which may type something else there or nothing, so what was sent no longer says what is
+  // there.
+  @discardableResult
+  private func pressing() -> Modifiers {
+    let down = macModifiers.union(keys.rowModifiers)
+    if !down.isDisjoint(with: .chord) {
+      forgetTail()
+    }
+    return down
   }
 
   // What the strip shows, said only as it changes.

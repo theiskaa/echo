@@ -228,6 +228,16 @@ struct StageInputTypingTests {
     #expect(try sent.all == [text("teh")] + delete + delete + delete + [text("th")])
   }
 
+  @Test("Delete with ⌘ locked, after text sent with it, leaves nothing of that text for a fix to delete on the Mac")
+  func commandDeleteForgetsTail() {
+    let (input, _) = StageInput.controlling()
+    input.tapRow(.command)
+    input.tapRow(.command, at: .milliseconds(200))
+    input.type("hello")
+    input.typeDelete()
+    #expect(input.buffer.text.isEmpty)
+  }
+
   @Test("while the picture is paused what is typed waits, Send waits, and the picture coming back sends nothing")
   func pausedWaits() throws {
     let (input, sent) = StageInput.controlling()
