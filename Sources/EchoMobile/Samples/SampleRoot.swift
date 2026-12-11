@@ -37,7 +37,12 @@
           ForeignKeyboard.comesUp()
         }
         if pane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
-          pane = StageSample.pane(pointing: pointing, shape: sample.shape, device: kind)
+          pane = StageSample.pane(
+            pointing: pointing,
+            shape: sample.shape,
+            device: kind,
+            watching: sample.name.hasPrefix("watching")
+          )
         }
       }
     }

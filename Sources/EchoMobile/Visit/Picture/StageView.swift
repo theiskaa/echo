@@ -136,6 +136,7 @@
       if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
         shown = (pane.zoom, pane.shape, pane.points)
         setNeedsLayout()
+        backSwipes()
       }
       let covered = pane.covered
       if covered.bottom != cover || covered.top != coverTop {
@@ -146,7 +147,10 @@
       }
       apply(pane.input.touchMode)
       accessibilityLabel = pane.chrome?.screenLabel
-      accessibilityValue = pane.chrome?.status
+      accessibilityValue = pane.chrome.map { MobileWords.stageValue($0, zoom: pane.zoom, fit: pane.fit) }
+      if let chrome = pane.chrome, accessibilityCustomActions?.isEmpty ?? true {
+        accessibilityCustomActions = zoomActions(fit: chrome.fit, actual: chrome.actual)
+      }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
     }
@@ -410,10 +414,12 @@
     }
 
     // The back swipes of every navigation the stage is in off while the person controls the Mac on a stage in a
-    // window, so a pan or an edge reach from the left is the Mac's: one column wide the split view may nest one in
-    // another. On again as control stops, the visit ends or the stage leaves the window.
+    // window, and whenever the picture is zoomed past Fit, so a pan or an edge reach from the left is the Mac's or the
+    // picture's: one column wide the split view may nest one in another. On again at Fit as control stops, the visit
+    // ends or the stage leaves the window.
     private func backSwipes() {
-      let controlling = window != nil && pane?.input.controlling == true
+      let zoomed = pane.map { $0.zoom != .fit } ?? false
+      let controlling = window != nil && (pane?.input.controlling == true || zoomed)
       let navigations = controlling ? self.navigations : []
       guard Set(navigations) != Set(swipesOff.allObjects) else {
         return

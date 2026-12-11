@@ -5,6 +5,9 @@ import EchoUI
 nonisolated enum StageGesture: CaseIterable {
   /// One finger's tap: a click where it lands, or at the pointer in Trackpad mode; while watching, the hint.
   case tap
+  /// One finger's double tap while watching: the picture zooms to 100% about it, and from any zoom past Fit back to
+  /// Fit.
+  case doubleTap
   /// One finger's touch and hold: the button goes down, a drag follows the finger, and the lift lets it up.
   case hold
   /// One finger's swipe in from an edge of the picture, in Touch mode.
@@ -46,7 +49,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// How many fingers it takes; none for a trackpad's or mouse's.
   var fingers: Int? {
     switch self {
-    case .tap, .hold, .edgeSwipe, .pointerMove, .pictureScroll: 1
+    case .tap, .doubleTap, .hold, .edgeSwipe, .pointerMove, .pictureScroll: 1
     case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .pinch: 2
     case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
     case .pointerDevice, .system: nil

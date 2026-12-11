@@ -39,8 +39,8 @@
     private weak var primaryPress: UIGestureRecognizer?
     // When the last finger landed, on the touches' clock.
     private var landing: Duration?
-    // Whether a finger in the room around the picture reaches the fingers' gestures, as control and the mode say.
-    private var fingersBeside = false
+    // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
+    private var applied = (mode: TouchMode.touch, controlling: false)
 
     /// What a gesture does: one the stage made or knows, else the system's.
     ///
@@ -65,9 +65,10 @@
       let gesture: UIGestureRecognizer
       let count = kind.fingers ?? 1
       switch kind {
-      case .tap, .twoFingerTap, .threeFingerTap:
+      case .tap, .twoFingerTap, .threeFingerTap, .doubleTap:
         let tap = UITapGestureRecognizer(target: target, action: action)
         tap.numberOfTouchesRequired = count
+        tap.numberOfTapsRequired = kind == .doubleTap ? 2 : 1
         gesture = tap
       case .hold, .twoFingerHold:
         let hold = UILongPressGestureRecognizer(target: target, action: action)
@@ -141,7 +142,7 @@
     ///   - mode: How fingers point.
     ///   - controlling: Whether the person controls the Mac.
     func apply(_ mode: TouchMode, controlling: Bool) {
-      fingersBeside = GestureOrder.reachesBeside(controlling: controlling, mode: mode)
+      applied = (mode, controlling)
       for gesture in fingers {
         let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
         if gesture.isEnabled != on {
@@ -169,7 +170,7 @@
       _ gestureRecognizer: UIGestureRecognizer,
       shouldRequireFailureOf other: UIGestureRecognizer
     ) -> Bool {
-      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other))
+      GestureOrder.waits(kind(of: gestureRecognizer), for: kind(of: other), controlling: controlling())
     }
 
     // The scroll view's pan is its own delegate's, so the edge swipe says the pan waits for it.
@@ -177,11 +178,16 @@
       _ gestureRecognizer: UIGestureRecognizer,
       shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
-      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer))
+      GestureOrder.waits(kind(of: other), for: kind(of: gestureRecognizer), controlling: controlling())
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-      if beside(touch.location(in: gestureRecognizer.view)), !(touch.type == .direct && fingersBeside) {
+      let reaches = GestureOrder.reachesBeside(
+        kind(of: gestureRecognizer),
+        controlling: applied.controlling,
+        mode: applied.mode
+      )
+      if beside(touch.location(in: gestureRecognizer.view)), !(touch.type == .direct && reaches) {
         return false
       }
       guard touch.type == .direct else {

@@ -104,6 +104,35 @@ enum MobileWords {
     }
   }
 
+  static let zoomIn = String(localized: "Zoom In", comment: "VoiceOver: an action on the Mac's picture, a step closer")
+  static let zoomOut = String(localized: "Zoom Out", comment: "VoiceOver: an action on the Mac's picture, a step back")
+
+  static func zoomedTo(_ percent: Int) -> String {
+    String(
+      localized: "Zoomed to \(percent)%",
+      comment: "VoiceOver: how large the Mac's picture shows, between Fit and its largest, in whole percents"
+    )
+  }
+
+  /// What VoiceOver says of the stage: where the visit stands, then the zoom, "Fit", "100%" or "Zoomed to 62%".
+  ///
+  /// - Parameters:
+  ///   - chrome: The visit as its window draws it.
+  ///   - zoom: The zoom.
+  ///   - fit: The picture's Fit as a zoom, once known.
+  /// - Returns: What it says.
+  static func stageValue(_ chrome: ViewerChromeState, zoom: StageZoom, fit: CGFloat?) -> String {
+    let percent = Int(round(zoom.value(fit: fit ?? .zero) * whole))
+    let said = zoom == .fit ? chrome.fit : percent == Int(whole) ? chrome.actual : zoomedTo(percent)
+    return String(
+      localized: "\(chrome.status), \(said)",
+      comment: "VoiceOver: the Mac's picture's value, where the visit stands, then how large it shows"
+    )
+  }
+
+  // A hundred percent.
+  private static let whole: CGFloat = 100
+
   static func typingTo(_ name: String) -> String {
     String(
       localized: "Typing to \(name)",

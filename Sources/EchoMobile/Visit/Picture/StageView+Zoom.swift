@@ -135,11 +135,81 @@
       show(zooming)
     }
 
+    /// A double tap while watching: the picture zooms to 100% about `point`, or as far as it goes where Fit is past
+    /// 100%, and from any zoom past Fit back to Fit.
+    ///
+    /// - Parameter point: Where, on the stage.
+    func zoomInOrOut(about point: CGPoint) {
+      guard let pane, let fit = pane.fit else {
+        return
+      }
+      zoom(to: pane.zoom == .fit ? StageZoom(fit < 1 ? 1 : StageZoom.top(fit: fit), fit: fit) : .fit, about: point)
+    }
+
+    /// The picture zooms to `target` about `point` on the settle spring, as no finger drives it; at once with Reduce
+    /// Motion.
+    ///
+    /// - Parameters:
+    ///   - target: The zoom.
+    ///   - point: What stays where it is, on the stage.
+    func zoom(to target: StageZoom, about point: CGPoint) {
+      guard zooming == nil, let pane, let fit = pane.fit else {
+        return
+      }
+      beginZoom(1, about: point)
+      guard let zooming else {
+        return
+      }
+      if target != .fit {
+        pane.zoomLeftFit(at: target.value(fit: fit))
+      }
+      settle(zooming, to: target, speed: .zero)
+    }
+
     private func endZoom(speed: CGFloat) {
-      guard var zooming, !zooming.settling, let pane, let fit = pane.fit else {
+      guard let zooming, !zooming.settling, let fit = pane?.fit else {
         return
       }
       let landing = StageZoom.landing(zooming.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
+      settle(zooming, to: landing, speed: speed)
+    }
+
+    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and 100%, each about the middle of what shows.
+    ///
+    /// - Parameters:
+    ///   - fit: Fit's name.
+    ///   - actual: 100%'s name.
+    /// - Returns: The actions.
+    func zoomActions(fit: String, actual: String) -> [UIAccessibilityCustomAction] {
+      [
+        UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.step(in: true) ?? false },
+        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in self?.step(in: false) ?? false },
+        UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoomInMiddle(to: .fit) ?? false },
+        UIAccessibilityCustomAction(name: actual) { [weak self] _ in self?.zoomInMiddle(to: .zoomed(1)) ?? false },
+      ]
+    }
+
+    // A step in or out of the zoom's steps, about the middle of what shows.
+    private func step(in zoomingIn: Bool) -> Bool {
+      guard let pane, let fit = pane.fit else {
+        return false
+      }
+      return zoomInMiddle(to: StageZoom.step(from: pane.zoomed ?? fit, fit: fit, in: zoomingIn))
+    }
+
+    // Zooms about the middle of what shows.
+    private func zoomInMiddle(to target: StageZoom) -> Bool {
+      zoom(to: target, about: CGPoint(x: uncovered.midX, y: uncovered.midY))
+      return true
+    }
+
+    // A zoom let go, or asked for, comes to rest at `landing`: the Mac is asked at once for what will show there, and
+    // it settles there, then is laid out again in true points.
+    private func settle(_ zooming: StagePinch, to landing: StageZoom, speed: CGFloat) {
+      guard let pane, let fit = pane.fit else {
+        return
+      }
+      var zooming = zooming
       let target = landing.value(fit: fit)
       let rest = StageLayout(
         room: scroller.bounds.size,
@@ -153,8 +223,7 @@
       zooming.shown = target
       self.zooming = zooming
       let scale = zooming.scale(for: target)
-      let offset = offset(zooming, scale: scale)
-      let resting = rest.offset(offset, room: uncovered.size)
+      let resting = rest.offset(offset(zooming, scale: scale), room: uncovered.size)
       let part = shownPart(rest, at: resting)
       let middle = part.map { CGPoint(x: $0.midX, y: $0.midY) } ?? pane.middle ?? .zero
       pane.shows(part, pixels: rest.viewport, zoom: landing == .fit ? nil : target)

@@ -22,8 +22,9 @@
     ///   - pointing: How fingers point on it.
     ///   - shape: The size in pixels of Studio's display; nil for the samples' own.
     ///   - device: The kind of device it runs on.
+    ///   - watching: Whether it only watches Studio rather than controls it.
     /// - Returns: The pane.
-    static func pane(pointing: TouchMode, shape: CGSize?, device: DeviceKind) -> StagePane {
+    static func pane(pointing: TouchMode, shape: CGSize?, device: DeviceKind, watching: Bool = false) -> StagePane {
       let pixels = shape ?? studio
       let display = DisplayInfo(
         id: 1,
@@ -55,7 +56,7 @@
       )
       pane.show(display: display)
       pane.input.activeChanged(true)
-      pane.draw(chrome(showing: display, device: device))
+      pane.draw(chrome(showing: display, device: device, mode: watching ? .watching : .controlling))
       // The way fingers point is the launch's, set here rather than worked out from the room.
       pane.pick(pointing)
       return pane
@@ -87,8 +88,12 @@
       return image.cgImage
     }
 
-    // Studio's visit from this device once its picture has drawn, controlling.
-    private static func chrome(showing display: DisplayInfo, device: DeviceKind) -> ViewerChromeState {
+    // Studio's visit from this device once its picture has drawn, watching or controlling.
+    private static func chrome(
+      showing display: DisplayInfo,
+      device: DeviceKind,
+      mode: ViewerMode
+    ) -> ViewerChromeState {
       var watching = Watching(name: "Studio")
       watching.display = display
       watching.pictureShown = true
@@ -101,7 +106,7 @@
           here: device.here
         ),
         phase: .connected(watching),
-        mode: .controlling,
+        mode: mode,
         scale: .fit,
         showsStats: false,
         connectingShown: true,

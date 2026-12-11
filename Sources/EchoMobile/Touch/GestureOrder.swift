@@ -33,14 +33,16 @@ nonisolated enum GestureOrder {
     return gesture.fingers != other.fingers || pair == [.twoFingerScroll, .pinch]
   }
 
-  /// Whether a gesture waits for another to fail before it recognizes.
+  /// Whether a gesture waits for another to fail before it recognizes. While watching the tap, whose hint can afford
+  /// it, also waits for the double tap; while controlling nothing waits for it, so a double click is never delayed.
   ///
   /// - Parameters:
   ///   - gesture: The gesture that may wait.
   ///   - other: The one it may wait for.
+  ///   - controlling: Whether the person controls the Mac.
   /// - Returns: Whether it waits.
-  static func waits(_ gesture: StageGesture, for other: StageGesture) -> Bool {
-    waiting[gesture] == other
+  static func waits(_ gesture: StageGesture, for other: StageGesture, controlling: Bool = true) -> Bool {
+    waiting[gesture] == other || gesture == .tap && other == .doubleTap && !controlling
   }
 
   /// Whether a gesture is on. While watching only what acts here: the tap that shows the hint, the pinch, and the pan
@@ -56,6 +58,7 @@ nonisolated enum GestureOrder {
   static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
     switch gesture {
     case .tap, .pinch, .pointerDevice, .system: true
+    case .doubleTap: !controlling
     case .pictureScroll: !controlling || mode == .touch
     case .edgeSwipe: controlling && mode == .touch
     case .pointerMove: controlling && mode == .trackpad
@@ -63,15 +66,17 @@ nonisolated enum GestureOrder {
     }
   }
 
-  /// Whether a finger that lands in the room around the picture, beside it, reaches the stage's gestures: only while
-  /// the person controls the Mac in Trackpad mode, where a finger moves the pointer and taps at it wherever it lands.
-  /// In Touch mode, and while watching, it does nothing there.
+  /// Whether a finger that lands in the room around the picture, beside it, reaches a gesture: the zoom's, the pinch
+  /// and the double tap, and the watch of every finger, in every mode; the rest only while the person controls the
+  /// Mac in Trackpad mode, where a finger moves the pointer and taps at it wherever it lands. In Touch mode, and while
+  /// watching, a tap beside the picture does nothing.
   ///
   /// - Parameters:
+  ///   - gesture: The gesture.
   ///   - controlling: Whether the person controls the Mac.
   ///   - mode: How a finger points.
   /// - Returns: Whether it does.
-  static func reachesBeside(controlling: Bool, mode: TouchMode) -> Bool {
-    controlling && mode == .trackpad
+  static func reachesBeside(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
+    [.pinch, .doubleTap, .system].contains(gesture) || controlling && mode == .trackpad
   }
 }

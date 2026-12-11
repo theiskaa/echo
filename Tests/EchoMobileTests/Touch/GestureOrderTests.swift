@@ -86,18 +86,30 @@ struct GestureOrderTests {
     #expect(!GestureOrder.isOn(.pictureScroll, controlling: true, mode: .trackpad))
   }
 
-  @Test("while watching only the tap, the pinch, the picture's own pan, a trackpad's and the system's gestures are on")
+  @Test("while watching only the taps, the pinch, the picture's own pan, a trackpad's and the system's gestures are on")
   func watching() {
     for mode in [TouchMode.touch, .trackpad] {
       let on = all.filter { GestureOrder.isOn($0, controlling: false, mode: mode) }
-      #expect(Set(on) == [.tap, .pinch, .pictureScroll, .pointerDevice, .system])
+      #expect(Set(on) == [.tap, .doubleTap, .pinch, .pictureScroll, .pointerDevice, .system])
     }
   }
 
-  @Test("a finger in the room around the picture points only in Trackpad mode while controlling")
+  @Test("the pinch and the double tap reach beside the picture in every mode, a tap only in Trackpad mode")
   func beside() {
-    #expect(GestureOrder.reachesBeside(controlling: true, mode: .trackpad))
-    #expect(!GestureOrder.reachesBeside(controlling: true, mode: .touch))
-    #expect(!GestureOrder.reachesBeside(controlling: false, mode: .trackpad))
+    for (controlling, mode) in [(false, TouchMode.touch), (true, .touch), (true, .trackpad)] {
+      #expect(GestureOrder.reachesBeside(.pinch, controlling: controlling, mode: mode))
+      #expect(GestureOrder.reachesBeside(.doubleTap, controlling: controlling, mode: mode))
+    }
+    #expect(GestureOrder.reachesBeside(.tap, controlling: true, mode: .trackpad))
+    #expect(!GestureOrder.reachesBeside(.tap, controlling: true, mode: .touch))
+    #expect(!GestureOrder.reachesBeside(.tap, controlling: false, mode: .trackpad))
+  }
+
+  @Test("watching, the hint waits for the double tap, and controlling nothing waits for it")
+  func doubleTapWaits() {
+    #expect(GestureOrder.waits(.tap, for: .doubleTap, controlling: false))
+    #expect(!GestureOrder.waits(.tap, for: .doubleTap, controlling: true))
+    #expect(GestureOrder.isOn(.doubleTap, controlling: false, mode: .touch))
+    #expect(!GestureOrder.isOn(.doubleTap, controlling: true, mode: .touch))
   }
 }

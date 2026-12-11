@@ -1,4 +1,6 @@
+import CoreGraphics
 import EchoFront
+import EchoUI
 import Testing
 
 @testable import EchoMobile
@@ -29,5 +31,14 @@ struct MobileWordsTests {
       #expect(said == iPad)
       #expect(!said.localizedCaseInsensitiveContains("this Mac"))
     }
+  }
+
+  @Test("the stage's value says the zoom: Fit, 100% at the Mac's own size, and the percent between")
+  func stageValue() {
+    let chrome = ViewerChromeState.studio(.watching)
+    let status = chrome.status
+    #expect(MobileWords.stageValue(chrome, zoom: .fit, fit: 0.25) == "\(status), \(chrome.fit)")
+    #expect(MobileWords.stageValue(chrome, zoom: .zoomed(1), fit: 0.25) == "\(status), \(chrome.actual)")
+    #expect(MobileWords.stageValue(chrome, zoom: .zoomed(0.62), fit: 0.25) == "\(status), Zoomed to 62%")
   }
 }
