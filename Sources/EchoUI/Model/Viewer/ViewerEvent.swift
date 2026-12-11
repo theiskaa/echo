@@ -22,6 +22,8 @@ public enum ViewerEvent: Equatable, Sendable {
   case pairAgain
   /// Opens the page where Echo's update is downloaded.
   case download
+  /// Scans the Mac's code again after the visit a scan began ended: Scan Again.
+  case scanAgain
   /// The code here isn't the one the other Mac shows.
   case codesDiffer
   /// The code here matches the one the other Mac shows.

@@ -2,7 +2,7 @@ import EchoUI
 
 /// A visit as the main window shows it: which Mac it is and which visit, what it shows, whether the Mac let this one
 /// in and whether the visit ended, whether its picture has the card, how many times a click on the picture while
-/// watching asked Control to bounce, and whether it was opened by a name or address typed.
+/// watching asked Control to bounce, and whether it was opened by a name or address typed, or began with a scan.
 package struct VisitShown: Equatable {
   /// The address of the Mac visited, kept after the visit ended until it is closed.
   package let address: String
@@ -22,6 +22,8 @@ package struct VisitShown: Equatable {
   package let pulse: Int
   /// Whether it was opened by a name or address the person typed, so it shows where they typed it.
   package let typed: Bool
+  /// Whether it began with a scan of the code on the Mac's screen, so it shows where the person scanned.
+  package let scanned: Bool
   /// The Mac's icon, as the person chose it or as its name suggests.
   package let icon: MacIcon
 
@@ -36,6 +38,7 @@ package struct VisitShown: Equatable {
     onStage: Bool,
     pulse: Int,
     typed: Bool = false,
+    scanned: Bool = false,
     icon: MacIcon = .laptop
   ) {
     self.address = address
@@ -47,6 +50,7 @@ package struct VisitShown: Equatable {
     self.onStage = onStage
     self.pulse = pulse
     self.typed = typed
+    self.scanned = scanned
     self.icon = icon
   }
 }

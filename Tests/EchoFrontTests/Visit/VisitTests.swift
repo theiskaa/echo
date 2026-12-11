@@ -261,6 +261,55 @@ struct VisitTests {
     await eventually { visit.shown?.chrome.controlNote.keys == chosen.capped }
   }
 
+  @Test("a visit begun by a scan says so, and pairs by its code with nothing to compare")
+  func scanned() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
+    #expect(visit.shown?.scanned == true)
+    try #require(await mac.saysHello())
+    try await mac.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairInvite = try await mac.control.receive() else {
+      Issue.record("no proof of the code came")
+      return
+    }
+    await eventually { visit.shown?.chrome.message?.title == ViewerWords.waitingTitle("Studio") }
+    #expect(visit.shown?.chrome.message?.code == nil)
+  }
+
+  @Test("a Mac known only by its code is dialled again with it for a minute from the read, then only scanned again")
+  func codeLasts() async throws {
+    let failures = [Result<Link, LinkError>](repeating: .failure(.unreachable("Studio")), count: 2)
+    let front = try await recordedFront(dials: failures)
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
+    await eventually { visit.shown?.ended == true }
+    #expect(visit.shown?.chrome.message?.action?.event == .again)
+    clock.advance(by: Invites.lasting)
+    visit.send(.again)
+    await eventually { visit.shown?.chrome.message?.action?.event == .scanAgain }
+  }
+
+  @Test("Pair Again after a scan keeps the code, so the Mac the person chose pairs by it")
+  func pairAgainKeepsCode() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: KeyHash.sample("new Studio"))
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    let invite = Invite.sample(for: KeyHash.sample("new Studio"), host: "Studio.local")
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, invite: invite)
+    await eventually { visit.shown?.chrome.message?.secondary?.event == .pairAgain }
+    visit.send(.pairAgain)
+    try #require(await mac.saysHello())
+    try await mac.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairInvite = try await mac.control.receive() else {
+      Issue.record("no proof of the code came")
+      return
+    }
+  }
+
   @Test("They Don't Match cancels the dial before it answers no")
   func codesDifferCancels() async throws {
     let quiets = Recorder<Int>()

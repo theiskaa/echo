@@ -24,6 +24,8 @@ package enum ViewerPresenter {
   ///     there.
   ///   - typed: Whether the person typed the name or address, and no paired Mac is known there, so a dial that found
   ///     nobody asks them to check it.
+  ///   - code: The code the visit began with, scanned off the Mac's screen, if it did: its endings say to scan again
+  ///     where asking again with it can't help.
   ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
   ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
   ///   - canDownload: Whether the newer Echo a Mac asks for can be got here, so its message offers the download.
@@ -44,6 +46,7 @@ package enum ViewerPresenter {
     pairAgainFailed: String?,
     routed: Bool,
     typed: Bool = false,
+    code: ScannedCode? = nil,
     keys: String,
     keysCapped: String,
     canDownload: Bool = false,
@@ -177,6 +180,7 @@ package enum ViewerPresenter {
         pairAgainFailed: pairAgainFailed,
         routed: routed,
         typed: typed,
+        code: code,
         canDownload: canDownload,
         &state
       )
@@ -263,9 +267,13 @@ package enum ViewerPresenter {
     pairAgainFailed: String?,
     routed: Bool,
     typed: Bool,
+    code: ScannedCode?,
     canDownload: Bool,
     _ state: inout ViewerChromeState
   ) -> ViewerMessage {
+    // A Mac known only by its code is dialled again with it while the code is good; after that only a new code helps.
+    let scanAgain = next(ViewerWords.scanAgain, .scanAgain)
+    let dialAgain = code.map { $0.isNew && !$0.isGood } == true ? scanAgain : next(ViewerWords.tryAgain, .again)
     switch ending {
     case .stopped:
       state.status = ViewerWords.stoppedState
@@ -281,7 +289,9 @@ package enum ViewerPresenter {
       state.status = afterDrop ? ViewerWords.lostState : ViewerWords.cantReachState
       // Where nothing ever answered: at a name typed, the name itself may be wrong.
       let never =
-        if typed {
+        if code?.isNew == true {
+          ViewerWords.scannedCantReach(name, here: here)
+        } else if typed {
           ViewerWords.typedCantReach
         } else if routed {
           ViewerWords.cantReachRoutedBody(name)
@@ -294,7 +304,7 @@ package enum ViewerPresenter {
         title: afterDrop ? ViewerWords.lost(name) : ViewerWords.cantReach(name),
         body: afterDrop ? ViewerWords.lostBody(name) : never,
         secondary: close,
-        action: next(ViewerWords.tryAgain, .again)
+        action: dialAgain
       )
     case .tailscaleOff:
       state.status = ViewerWords.cantReachState
@@ -304,7 +314,7 @@ package enum ViewerPresenter {
         title: ViewerWords.cantReach(name),
         body: ViewerWords.tailscaleOffBody(name),
         secondary: close,
-        action: next(ViewerWords.tryAgain, .again)
+        action: dialAgain
       )
     case .notApproved:
       state.status = ViewerWords.notAllowedState
@@ -314,7 +324,8 @@ package enum ViewerPresenter {
         title: ViewerWords.notAllowed(name, here: here),
         body: ViewerWords.notAllowedBody(name),
         secondary: close,
-        action: next(ViewerWords.askAgain, .again)
+        // The Mac was asked with the code, which is used by now: asking again takes a new one.
+        action: code == nil ? next(ViewerWords.askAgain, .again) : scanAgain
       )
     case .lostPairing:
       state.status = ViewerWords.lostPairingState
@@ -327,6 +338,17 @@ package enum ViewerPresenter {
         action: next(ViewerWords.tryAgain, .again),
         help: ViewerWords.onMac(name),
         helpPath: ViewerWords.forgetPath(thisDevice)
+      )
+    case .otherKey where code?.isNew == true:
+      // The dial took only the key in the code, so whoever answered isn't the Mac whose screen was scanned.
+      state.status = ViewerWords.cantReachState
+      return ViewerMessage(
+        device: macs.other,
+        badge: grey(ViewerFigure.caution),
+        title: ViewerWords.anotherMacAnswered,
+        body: ViewerWords.anotherMacBody(name),
+        secondary: close,
+        action: scanAgain
       )
     case .otherKey:
       // Take care: Return closes, so pairing with a Mac that may not be this one's is always a choice.
@@ -380,7 +402,8 @@ package enum ViewerPresenter {
         badge: grey(ViewerFigure.notAllowed),
         title: used ? ViewerWords.codeUsed : ViewerWords.codeRanOut,
         body: used ? ViewerWords.codeUsedBody(name) : ViewerWords.codeRanOutBody(name),
-        action: next(ViewerWords.close, .close)
+        secondary: close,
+        action: scanAgain
       )
     case .codesDiffer:
       state.status = ViewerWords.codesDifferState

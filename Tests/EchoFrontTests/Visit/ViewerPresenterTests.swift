@@ -47,6 +47,7 @@ struct ViewerPresenterTests {
     note: String? = nil,
     pairAgainFailed: String? = nil,
     routed: Bool = false,
+    code: ScannedCode? = nil,
     keys: String = "⌘Esc",
     keysCapped: String = "⌘ Esc",
     here: Here = .mac,
@@ -66,6 +67,7 @@ struct ViewerPresenterTests {
       passingNote: note,
       pairAgainFailed: pairAgainFailed,
       routed: routed,
+      code: code,
       keys: keys,
       keysCapped: keysCapped,
       canDownload: here == .mac
@@ -162,9 +164,43 @@ struct ViewerPresenterTests {
     #expect(used?.body == ViewerWords.codeUsedBody("Desk"))
     // The code is good no more, so neither offers to ask again with it.
     for message in [ranOut, used] {
-      #expect(message?.action?.event == .close)
-      #expect(message?.secondary == nil)
+      #expect(message?.action == ViewerAction(title: ViewerWords.scanAgain, event: .scanAgain, isDefault: true))
+      #expect(message?.secondary?.event == .close)
     }
+  }
+
+  @Test("a scanned Mac nobody answered for names both ways there, and is tried again only while its code is good")
+  func scannedCantReach() {
+    let good = ScannedCode(isNew: true, isGood: true)
+    let over = ScannedCode(isNew: true, isGood: false)
+    let message = chrome(.ended(.cantReach(afterDrop: false)), code: good, here: .iPhone, named: "Desk").message
+    #expect(message?.body == ViewerWords.scannedCantReach("Desk", here: .iPhone))
+    #expect(message?.action?.event == .again)
+    for ending in [ViewerEnding.cantReach(afterDrop: false), .tailscaleOff] {
+      #expect(chrome(.ended(ending), code: good).message?.action?.event == .again)
+      #expect(chrome(.ended(ending), code: over).message?.action?.event == .scanAgain)
+      // A paired Mac opens without its code, so it is always tried again.
+      #expect(chrome(.ended(ending), code: ScannedCode(isNew: false, isGood: false)).message?.action?.event == .again)
+    }
+  }
+
+  @Test("a Mac asked with a code that didn't allow is scanned again, as asking again would bring a used code")
+  func scannedNotAllowed() {
+    let code = ScannedCode(isNew: true, isGood: true)
+    #expect(chrome(.ended(.notApproved), code: code).message?.action?.event == .scanAgain)
+    #expect(chrome(.ended(.notApproved)).message?.action?.event == .again)
+  }
+
+  @Test("another Mac answering where a new Mac's code said is scanned again, and only a paired Mac is paired again")
+  func scannedOtherKey() {
+    let new = chrome(.ended(.otherKey), code: ScannedCode(isNew: true, isGood: true), named: "Desk").message
+    #expect(new?.title == ViewerWords.anotherMacAnswered)
+    #expect(new?.body == ViewerWords.anotherMacBody("Desk"))
+    #expect(new?.action?.event == .scanAgain)
+    #expect(new?.secondary?.event == .close)
+    let paired = chrome(.ended(.otherKey), code: ScannedCode(isNew: false, isGood: true)).message
+    #expect(paired?.secondary?.event == .pairAgain)
+    #expect(paired?.action?.event == .close)
   }
 
   @Test("an ended visit has no toolbar button, and Esc closes it")

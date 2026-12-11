@@ -32,7 +32,7 @@ package final class Visit {
 
   private struct Opened {
     // Which visit it is, so a session's last updates never reach the next one.
-    let serial: Int
+    var serial: Int
     let address: String
     // The name and key it was opened with, until a Mac lets this device in: a visit opened with no key to expect, as
     // by an address no look saw a paired Mac answer at, is from then on that paired Mac's, under the name it gives
@@ -41,6 +41,10 @@ package final class Visit {
     var key: KeyHash?
     // Whether the person typed the name or address it was opened by.
     let typed: Bool
+    // The code scanned off the Mac's screen that the visit began with, if it did, which every dial of the visit
+    // carries, and how long ago it was read.
+    let invite: Invite?
+    let codeAge: @Sendable () -> Duration
 
     // The Mac, by what stays the same wherever a look finds it.
     var choiceID: String {
@@ -147,7 +151,15 @@ package final class Visit {
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
   ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
-  package func connect(to address: String, called name: String, expecting key: KeyHash?, typed: Bool = false) {
+  ///   - invite: The code just scanned off the Mac's screen, if the visit begins with one: every dial of the visit
+  ///     carries it, so the Mac is reached where the code says and pairs by it, with no code to compare.
+  package func connect(
+    to address: String,
+    called name: String,
+    expecting key: KeyHash?,
+    typed: Bool = false,
+    invite: Invite? = nil
+  ) {
     guard !address.isEmpty else {
       return
     }
@@ -164,7 +176,15 @@ package final class Visit {
       disconnect()
     }
     visits += 1
-    visit = Opened(serial: visits, address: address, name: name, key: key, typed: typed)
+    visit = Opened(
+      serial: visits,
+      address: address,
+      name: name,
+      key: key,
+      typed: typed,
+      invite: invite,
+      codeAge: clock.elapsed()
+    )
     visiting = address
     // A new visit starts from nothing of the last: watching, fitted and drawing.
     state = VisitState(showsStats: front.facts().showsStats)
@@ -326,7 +346,7 @@ package final class Visit {
   ///   there was nothing to pause.
   @discardableResult
   package func pause() -> Task<Void, Never>? {
-    guard let visit, task != nil, !state.isEnded else {
+    guard visit != nil, task != nil, !state.isEnded else {
       return nil
     }
     session?.stopPicture()
@@ -338,7 +358,7 @@ package final class Visit {
     session = nil
     // The visit goes on under a new serial, so nothing more of the paused session reaches it.
     visits += 1
-    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: visit.key, typed: visit.typed)
+    visit?.serial = visits
     state.pause()
     redraw()
     // A wait is counted from the return, not from leaving.
@@ -545,6 +565,9 @@ package final class Visit {
       pairAgain()
     case .download:
       front.download?()
+    case .scanAgain:
+      // The front end that scans leaves the visit and opens its scanner.
+      break
     case .cancelTransfer:
       files?.cancel()
     case .bringFiles:
@@ -556,7 +579,7 @@ package final class Visit {
   // there goes now rather than waiting out its time; a no alone would leave the link to the other Mac to end. The visit
   // goes on under a new serial, so nothing more of that connection reaches it.
   private func codesDiffer() {
-    guard case .waiting(_, matched: false) = state.phase, let visit else {
+    guard case .waiting(_, matched: false) = state.phase, visit != nil else {
       return
     }
     // Cancelled before the no is given, so the session sees it ended here.
@@ -564,7 +587,7 @@ package final class Visit {
     task = nil
     answer(false)
     visits += 1
-    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: visit.key, typed: visit.typed)
+    visit?.serial = visits
     end(.codesDiffer)
   }
 
@@ -597,7 +620,8 @@ package final class Visit {
       return
     }
     visits += 1
-    self.visit = Opened(serial: visits, address: visit.address, name: visit.name, key: nil, typed: visit.typed)
+    self.visit?.serial = visits
+    self.visit?.key = nil
     visiting = visit.address
     state.again()
     // Pairing again counts from nothing, as a visit opened anew does.
@@ -785,7 +809,13 @@ package final class Visit {
     confirm: @escaping @Sendable () async -> Bool
   ) async -> SessionEnd {
     defer { report.finish() }
-    return await session.connect(to: visit.address, called: visit.name, expecting: visit.key, over: standby) { _ in
+    return await session.connect(
+      to: visit.address,
+      called: visit.name,
+      expecting: visit.key,
+      invite: visit.invite,
+      over: standby
+    ) { _ in
       await confirm()
     }
   }
@@ -852,6 +882,7 @@ package final class Visit {
   private func end(_ ending: ViewerEnding) {
     files?.close()
     endPicture()
+    state.codeGood = visit.map { $0.invite != nil && $0.codeAge() < Invites.lasting } ?? false
     state.end(ending)
     visiting = nil
     redraw()
@@ -913,6 +944,7 @@ package final class Visit {
       onStage: state.onStage,
       pulse: pulse,
       typed: visit.typed,
+      scanned: visit.invite != nil,
       icon: macs(front.facts()).icon
     )
     if next != shown {
@@ -990,6 +1022,7 @@ package final class Visit {
       pairAgainFailed: state.pairAgainFailed,
       routed: state.routed,
       typed: visit?.typed == true && visit?.key == nil,
+      code: visit?.invite.map { _ in ScannedCode(isNew: visit?.key == nil, isGood: state.codeGood) },
       keys: facts.shortcut.shown,
       keysCapped: facts.shortcut.capped,
       canDownload: front.download != nil,

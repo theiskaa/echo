@@ -225,6 +225,38 @@ package enum ViewerWords {
     )
   }
 
+  static let scanAgain = String(
+    localized: "Scan Again",
+    comment: "Viewer on an iPad or iPhone: opens the scanner again after a visit begun by scanning a Mac's code ended"
+  )
+
+  static func scannedCantReach(_ name: String, here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "Make sure this iPad is on \(name)'s network, or that Tailscale is on here and on \(name).",
+        comment: "Viewer on an iPad: under Can't reach, for a Mac whose code was scanned"
+      )
+    case .iPhone:
+      String(
+        localized: "Make sure this iPhone is on \(name)'s network, or that Tailscale is on here and on \(name).",
+        comment: "Viewer on an iPhone: under Can't reach, for a Mac whose code was scanned"
+      )
+    }
+  }
+
+  static let anotherMacAnswered = String(
+    localized: "Another Mac answered",
+    comment: "Viewer: a Mac other than the one whose code was scanned answered where the code said"
+  )
+
+  static func anotherMacBody(_ name: String) -> String {
+    String(
+      localized: "A Mac other than the one you scanned answered at \(name)'s address. Scan its code again.",
+      comment: "Viewer: under Another Mac answered"
+    )
+  }
+
   static func lostPairing(_ name: String) -> String {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }
