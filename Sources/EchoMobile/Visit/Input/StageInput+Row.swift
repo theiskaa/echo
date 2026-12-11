@@ -3,21 +3,31 @@ import EchoUI
 
 extension StageInput {
   /// A key of the keys row: a finger landed on it, lifted, or its touch ended with no lift; or VoiceOver, Full Keyboard
-  /// Access or Switch Control pressed it. Its keys go to the Mac as the keyboard's do.
+  /// Access or Switch Control pressed it. Its keys go to the Mac as the keyboard's do. More opens or closes its tray,
+  /// the Keyboard key closes it, as the keyboard is this device's, and a system action's key asks the Mac for it as the
+  /// finger lands.
   ///
   /// - Parameters:
   ///   - event: What happened.
   ///   - time: When, on the stage's clock.
   func row(_ event: KeyRowEvent, at time: Duration) {
     switch event {
-    case .press(let key):
-      toggles(keys.row { $0.press(key, at: time, held: $1) })
+    case .press(.more), .activate(.more):
+      toggleTray()
+    case .press(.keyboard), .activate(.keyboard):
+      closeTray()
+    case .press(let key), .activate(let key):
+      if let action = KeyRowPresses.action(key) {
+        systemAction(action)
+      } else if case .press = event {
+        toggles(keys.row { $0.press(key, at: time, held: $1) })
+      } else {
+        toggles(keys.row { $0.activate(key, held: $1) })
+      }
     case .lift(let key):
       toggles(keys.row { $0.lift(key, at: time, held: $1) })
     case .cancel(let key):
       toggles(keys.row { $0.cancel(key, held: $1) })
-    case .activate(let key):
-      toggles(keys.row { $0.activate(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
     case .openSystemSettings:

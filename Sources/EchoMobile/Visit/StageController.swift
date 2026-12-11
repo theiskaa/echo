@@ -210,40 +210,28 @@ final class StageController {
     pane.input.keys.sendCommand(KeyCode.q)
   }
 
-  /// What the person does on the keys row. The keys that send nothing to the Mac themselves stop here: More opens or
-  /// closes its tray, Paste reads what was copied here as the finger first lifts and sends it, the first time showing
-  /// the tip about pasting without being asked, once ever, the mode switches how fingers point, kept for the Mac, and
-  /// the keyboard is this device's. A system action's key asks the Mac for it as the finger lands. The tip's button
-  /// takes it away.
+  /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was
+  /// copied here as the finger first lifts and sends it, the first time showing the tip about pasting without being
+  /// asked, once ever, and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Every
+  /// other key goes to the stage's input.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
-    let input = pane.input
     switch event {
-    case .press(.more), .activate(.more):
-      input.toggleTray()
-    case .press(.keyboard), .activate(.keyboard):
-      input.closeTray()
     case .press(.mode), .activate(.mode):
       switchPointing()
     case .press(.paste):
-      input.keys.armRowPaste()
+      pane.input.keys.armRowPaste()
     case .lift(.paste):
-      if input.keys.takeRowPaste() {
+      if pane.input.keys.takeRowPaste() {
         pasteFromRow()
       }
     case .activate(.paste):
       pasteFromRow()
     case .openSystemSettings:
       pane.hidePasteTip()
-    case .press(let key), .activate(let key):
-      if let action = KeyRowPresses.action(key) {
-        input.systemAction(action)
-      } else {
-        input.row(event, at: elapsed())
-      }
-    case .lift, .cancel, .slide:
-      input.row(event, at: elapsed())
+    case .press, .lift, .cancel, .activate, .slide:
+      pane.input.row(event, at: elapsed())
     }
   }
 
