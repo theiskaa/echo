@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
-enum KeyRowLayout {
+public enum KeyRowLayout {
   /// A key's cell at the default text size, across and down: the touch minimum, which no key goes under. Cells touch,
   /// with no gap between them, as the keys of the system's own keyboard bar do.
   static let key: CGFloat = 44
@@ -58,6 +58,21 @@ enum KeyRowLayout {
   static let dialScale: CGFloat = 2
   /// How far in from the dial's edge its chevrons sit.
   static let dialInset: CGFloat = 14
+  /// Between the row's cards where its keys don't fit on one, the picture showing between them.
+  static let cardGap: CGFloat = 8
+  /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
+  static let fade: CGFloat = 24
+  /// The least of a key a scrolling card shows cut at its edge, of a key's width: enough of its glyph to see a key
+  /// waits there, never so much it reads as whole. The glyphs are 13 to 16 pt wide in a 44 pt cell.
+  static let cutLeast: CGFloat = 0.4
+  /// The most of a key a scrolling card shows cut at its edge, of a key's width.
+  static let cutMost: CGFloat = 0.5
+  /// How long a touch on a key stays before it is a hold: in a card that scrolls, the key goes down then rather than
+  /// as the finger lands. On the picture, a touch held this long is a hold too, and two taps on a modifier this close
+  /// together lock it.
+  public static let hold = Duration.milliseconds(400)
+  /// A key's face beside its name in Customize Keys.
+  static let mark: CGFloat = 36
   /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.
   static let tipWidth: CGFloat = 420
   /// The paste tip's corners.
