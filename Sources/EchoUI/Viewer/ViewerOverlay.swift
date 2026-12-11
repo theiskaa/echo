@@ -4,7 +4,7 @@ import SwiftUI
 /// there, the stats card, a paused picture's dimming and, once the pause has lasted, its chip, and at the bottom the
 /// control note and a note, above the corner card when there is one, and above what covers the picture's foot, as the
 /// the keys row on iOS. It never takes a click; each part comes and goes with a short fade, and the ring and the
-/// control note with their own timing.
+/// control note with their own timing: the ring comes in softly with control and goes out quicker.
 public struct ViewerOverlay: View {
   let state: ViewerChromeState
   /// Whether the control note shows now.
@@ -13,6 +13,7 @@ public struct ViewerOverlay: View {
   let corner: CGFloat
   /// How much of the picture's foot something over it covers, which the notes stand above.
   let footInset: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Creates the overlay.
   ///
@@ -26,6 +27,14 @@ public struct ViewerOverlay: View {
     self.showsControlNote = showsControlNote
     self.corner = corner
     self.footInset = footInset
+  }
+
+  // The ring coming in softly with control, never holding it back, as control starts at once; going out quicker.
+  private var ringChange: Animation {
+    guard state.mode == .controlling else {
+      return Motion.ringOut
+    }
+    return reduceMotion ? Motion.reduced : Motion.modeChange
   }
 
   // A note's chip: a capsule while its words take one line; where they run on, as on a phone's narrow picture, it
@@ -71,7 +80,7 @@ public struct ViewerOverlay: View {
         .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
         .clipShape(ring)
         .opacity(state.mode == .controlling ? 1 : 0)
-        .animation(state.mode == .controlling ? nil : Motion.ringOut, value: state.mode)
+        .animation(ringChange, value: state.mode)
       ZStack {
         Palette.dropTint
         ring

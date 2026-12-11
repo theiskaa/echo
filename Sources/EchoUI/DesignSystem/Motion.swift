@@ -35,7 +35,7 @@ public enum Motion {
   /// A segmented choice's highlight gliding to the chosen segment, as Watch to Control or Fit to 100%: a spring with a
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
-  /// The control ring going out; it comes in at once, with the control it shows.
+  /// The control ring going out; it comes in softly with the control it shows (``modeChange``).
   static let ringOut = strong(0.12)
   /// The control note coming in.
   static let noteIn = strong(0.15)
