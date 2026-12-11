@@ -351,6 +351,15 @@ struct ViewerPresenterTests {
     #expect(chrome(.connected(watching(.watchOnly))).watchHelp == ViewerWords.watch)
   }
 
+  @Test("the one button for watch and control hints the mode it switches to with the shortcut, and greyed says why")
+  func modeHint() {
+    let watched = chrome(.connected(watching(.controlBack)), keys: "⌃⌥C")
+    #expect(watched.modeHint == ViewerWords.modeHint(to: ViewerWords.control, keys: "⌃⌥C"))
+    let controlling = chrome(.connected(watching(.controlBack)), mode: .controlling, keys: "⌃⌥C")
+    #expect(controlling.modeHint == ViewerWords.modeHint(to: ViewerWords.watch, keys: "⌃⌥C"))
+    #expect(chrome(.connected(watching(.accessibilityOff))).modeHint == ViewerWords.needsAccessibility("work"))
+  }
+
   @Test("greyed Control explains itself with the note's words")
   func greyedControlHelp() {
     #expect(chrome(.connected(watching(.watchOnly))).controlHelp == ViewerWords.watchOnly("work"))

@@ -117,6 +117,15 @@ package enum ViewerWords {
     )
   }
 
+  /// What the one button for Watch and Control tells of itself, to VoiceOver and under the pointer: the mode it
+  /// switches to, and the shortcut that switches too.
+  static func modeHint(to other: String, keys: String) -> String {
+    String(
+      localized: "Switches to \(other)  \(keys)",
+      comment: "Viewer: the hint of the one button for Watch and Control, with the mode it switches to and the shortcut"
+    )
+  }
+
   /// What VoiceOver calls a Mac's picture: "Studio's screen".
   ///
   /// - Parameter name: The Mac's name.

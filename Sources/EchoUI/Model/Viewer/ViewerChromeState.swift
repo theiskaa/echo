@@ -47,6 +47,9 @@ public struct ViewerChromeState: Equatable, Sendable {
   public var watchHelp: String
   /// What the pointer resting on Control shows.
   public var controlHelp: String
+  /// What the one button for Watch and Control tells of itself where a narrow bar shows it: the mode it switches to
+  /// and the shortcut, or why it is greyed out.
+  public var modeHint = ""
   /// What VoiceOver calls Fit · 100%.
   public var scaleLabel: String
   /// The menu the controls fold into where the bar has no room for them, named as the menu bar's menu that holds them.

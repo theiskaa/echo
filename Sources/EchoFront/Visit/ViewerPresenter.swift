@@ -184,8 +184,10 @@ package enum ViewerPresenter {
     if state.canControl {
       state.watchHelp = ViewerWords.modeHelp(state.watch, keys: keys)
       state.controlHelp = ViewerWords.modeHelp(state.control, keys: keys)
+      state.modeHint = ViewerWords.modeHint(to: state.chosen == .watching ? state.control : state.watch, keys: keys)
     } else if let note = state.note {
       state.controlHelp = note
+      state.modeHint = note
     }
     return state
   }
