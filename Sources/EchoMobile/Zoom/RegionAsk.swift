@@ -1,0 +1,100 @@
+import CoreGraphics
+import EchoWire
+
+/// What the stage asks the shared Mac for, so a zoomed picture comes sharp, at the screen's own pixels, for only the
+/// part it shows: at Fit, all of the display at the picture's pixels; zoomed, what shows with a margin of ``margin`` of
+/// its size on each side, so small pans need nothing new, or all of the display where that part would cover
+/// ``whole`` of it or more. Nothing new is asked while the zoom moves, and once it settles only as what shows comes
+/// within a quarter of the margin of the part's edge, or the zoom has moved more than ``drift`` from the one the part
+/// was asked at. Each new part costs the Mac a new picture from a coarse start, which the margin keeps rare. Pure.
+nonisolated struct RegionAsk: Equatable {
+  /// The margin round what shows, as a share of its size on each side. A starting value.
+  static let margin: CGFloat = 0.15
+  /// How much of the display a part covers, as a share of its area, from which all of it is asked. A starting value.
+  static let whole: CGFloat = 0.8
+  /// How far the zoom moves from the one a part was asked at, as a share of it, before the part is asked afresh at
+  /// the new zoom's pixels. A starting value.
+  static let drift: CGFloat = 0.15
+  // How near the part's edge, as a share of the margin, what shows comes before the part is asked afresh.
+  private static let nearing: CGFloat = 0.25
+
+  /// The part asked, as shares of the display; nil for all of it.
+  private(set) var part: CGRect?
+  /// The pixels asked for it.
+  private(set) var pixels = CGSize.zero
+  // The zoom the part was asked at; nil at Fit, or before anything was asked.
+  private var zoom: CGFloat?
+
+  /// The part as the wire carries it; nil for all of the display.
+  var region: Region? {
+    part.flatMap { part in
+      let x = Pointer.position(part.minX)
+      let y = Pointer.position(part.minY)
+      return Region(
+        x: x,
+        y: y,
+        width: min(Pointer.position(part.width), UInt16.max - x),
+        height: min(Pointer.position(part.height), UInt16.max - y)
+      )
+    }
+  }
+
+  /// Asks afresh as the stage stands now, where its rules say.
+  ///
+  /// - Parameters:
+  ///   - shown: What shows, as shares of the display; nil at Fit.
+  ///   - zoom: The zoom's size, in screen points for each of the Mac's points.
+  ///   - picture: The pixels the whole picture takes at that zoom, as the Mac is asked for all of its display.
+  ///   - settled: Whether the zoom has settled; nothing new is asked while it moves.
+  /// - Returns: Whether the ask changed.
+  @discardableResult
+  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, settled: Bool) -> Bool {
+    guard settled else {
+      return false
+    }
+    guard let shown else {
+      return set(nil, pixels: picture, zoom: nil)
+    }
+    let margin = (x: shown.width * Self.margin, y: shown.height * Self.margin)
+    let wanted = shown.insetBy(dx: -margin.x, dy: -margin.y)
+      .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    let part = wanted.width * wanted.height >= Self.whole ? nil : wanted
+    guard due(shown, margin: margin, zoom: zoom) else {
+      return false
+    }
+    let pixels = part.map { part in
+      CGSize(width: round(picture.width * part.width), height: round(picture.height * part.height))
+    }
+    return set(part, pixels: pixels ?? picture, zoom: zoom)
+  }
+
+  /// Forgets what was asked, as for another display: the next ask goes whatever it is.
+  mutating func forget() {
+    self = RegionAsk()
+  }
+
+  // Whether a new part is due: none was asked at this zoom's kind, the zoom moved past the drift, or what shows nears
+  // an edge of the part asked that isn't the display's own.
+  private func due(_ shown: CGRect, margin: (x: CGFloat, y: CGFloat), zoom: CGFloat) -> Bool {
+    guard let asked = self.zoom, abs(zoom / asked - 1) <= Self.drift else {
+      return true
+    }
+    guard let part else {
+      return false
+    }
+    let reach = (x: margin.x * Self.nearing, y: margin.y * Self.nearing)
+    let near = [
+      part.minX > 0 && shown.minX - part.minX < reach.x,
+      part.maxX < 1 && part.maxX - shown.maxX < reach.x,
+      part.minY > 0 && shown.minY - part.minY < reach.y,
+      part.maxY < 1 && part.maxY - shown.maxY < reach.y,
+    ]
+    return near.contains(true)
+  }
+
+  private mutating func set(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?) -> Bool {
+    let next = RegionAsk(part: part, pixels: pixels, zoom: zoom)
+    defer { self = next }
+    return next != self
+  }
+}
