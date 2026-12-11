@@ -7,7 +7,7 @@ nonisolated enum MobileMenuPresenter {
   /// - Parameters:
   ///   - viewer: The View menu's picture items, as the visit says they stand; nil with no visit to say.
   ///   - visit: The visit as it shows, if one does.
-  ///   - keys: The control shortcut, its recording, the remaps, and whether the keys row was asked for.
+  ///   - keys: The control shortcut, its recording, the remaps, and when the keys row shows.
   /// - Returns: What the menu bar shows: the Mac's menu and Show Keys only while a visit is under way, not once it
   ///   ended; Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
   static func state(viewer: ViewerMenuState?, visit: VisitShown?, keys: MobileKeysChoice = MobileKeysChoice())
@@ -26,7 +26,7 @@ nonisolated enum MobileMenuPresenter {
       scaleOn: pictureOn,
       showsKeys: !quiet
     )
-    state.keysTitle = keysTitle(showsKeys: keys.showsKeys)
+    state.keysTitle = keysTitle(keys.showKeys)
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state
     }
@@ -46,11 +46,12 @@ nonisolated enum MobileMenuPresenter {
     return state
   }
 
-  /// Show Keys, or Hide Keys while the person asked for the keys row: in the menu bar and in the bar's folded menu.
+  /// Show Keys, or Hide Keys while the person asked for the keys row with Always: in the menu bar and in the bar's
+  /// folded menu. Either changes Show Keys in Settings (``ShowKeys/toggled``).
   ///
-  /// - Parameter showsKeys: Whether the person asked for the row.
+  /// - Parameter showKeys: When the row shows, as the person chose.
   /// - Returns: The item's title.
-  static func keysTitle(showsKeys: Bool) -> String {
-    showsKeys ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
+  static func keysTitle(_ showKeys: ShowKeys) -> String {
+    showKeys == .always ? MobileMenuWords.hideKeys : MobileMenuWords.showKeys
   }
 }

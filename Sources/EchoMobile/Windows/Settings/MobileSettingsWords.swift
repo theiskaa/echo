@@ -43,6 +43,10 @@ enum MobileSettingsWords {
     localized: "Always",
     comment: "Settings › Keyboard: Show Keys' choice that shows the keys row whenever the person controls the Mac"
   )
+  static let never = String(
+    localized: "Never",
+    comment: "Settings › Keyboard: Show Keys' choice that never shows the keys row"
+  )
   static let haptics = String(
     localized: "Haptics",
     comment: "Settings › Keyboard: the switch for the keys row's haptics"

@@ -213,14 +213,16 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(MobileKeysChoice(keyboard: KeyboardChoice(periodEscapes: false))).keyboard.periodEscapes.isOn)
   }
 
-  @Test("Show Keys offers Automatically and Always, Automatically unless the person asked for the row")
+  @Test("Show Keys offers Always, Automatically and Never, Automatically unless the person chose another")
   func showKeys() {
     let automatic = settings().keyboard.showKeys
-    #expect(automatic.choices == ["Automatically", "Always"])
-    #expect(automatic.chosen == 0)
-    #expect(settings(MobileKeysChoice(showsKeys: true)).keyboard.showKeys.chosen == 1)
-    #expect(MobileSettingsPresenter.showsKeys(1))
-    #expect(!MobileSettingsPresenter.showsKeys(0))
+    #expect(automatic.choices == ["Always", "Automatically", "Never"])
+    #expect(automatic.chosen == 1)
+    #expect(settings(MobileKeysChoice(showKeys: .always)).keyboard.showKeys.chosen == 0)
+    #expect(settings(MobileKeysChoice(showKeys: .never)).keyboard.showKeys.chosen == 2)
+    #expect(MobileSettingsPresenter.showKeys(0) == .always)
+    #expect(MobileSettingsPresenter.showKeys(1) == .automatically)
+    #expect(MobileSettingsPresenter.showKeys(2) == .never)
   }
 
   @Test("the haptics switch shows only where the device plays haptics")

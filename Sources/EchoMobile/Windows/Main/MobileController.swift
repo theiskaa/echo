@@ -207,7 +207,7 @@ final class MobileController {
       lines: stage?.pane.lines ?? StageLines(),
       keys: keyRow,
       strip: strip,
-      keysItem: MobileMenuPresenter.keysTitle(showsKeys: preferences.showsKeys),
+      keysItem: MobileMenuPresenter.keysTitle(preferences.showKeys),
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
@@ -302,7 +302,7 @@ final class MobileController {
     case .remaps(let on):
       preferences.remaps = on
     case .showKeys(let place):
-      preferences.showsKeys = MobileSettingsPresenter.showsKeys(place)
+      preferences.showKeys = MobileSettingsPresenter.showKeys(place)
     case .haptics(let on):
       preferences.haptics = on
     case .repeatDelay(let step):
@@ -324,7 +324,7 @@ final class MobileController {
     case .quitApp:
       stage?.quitApp()
     case .toggleKeys:
-      preferences.showsKeys.toggle()
+      preferences.showKeys = preferences.showKeys.toggled
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -610,14 +610,14 @@ final class MobileController {
     return onStage != nil && columns.columns(onStage: onStage) == .both
   }
 
-  // The control shortcut, its recording, the remaps, and whether the keys row was asked for, as Settings and the menu
-  // bar show them.
+  // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
+  // them.
   private var keysChoice: MobileKeysChoice {
     MobileKeysChoice(
       keyboard: preferences.keyboard,
       recording: recorder.isRecording,
       typed: recorder.last,
-      showsKeys: preferences.showsKeys,
+      showKeys: preferences.showKeys,
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
       keyRow: preferences.keyRow,
@@ -630,13 +630,18 @@ final class MobileController {
 
   // Whether the keys row shows over the visit's picture now.
   private var rowShown: KeyRowShown {
+    rowShown(preferences.showKeys)
+  }
+
+  // Whether the keys row would show over the visit's picture now, were `keys` the person's choice.
+  private func rowShown(_ keys: ShowKeys) -> KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden
     }
     return KeyRowShown.of(
       visit?.shown?.chrome,
       covered: pictureCovered,
-      asked: preferences.showsKeys,
+      keys: keys,
       keyboardUp: input.typing || input.typed.shows,
       last: input.lastInput,
       hardwareKeyboard: input.hardwareKeyboard,
@@ -664,9 +669,10 @@ final class MobileController {
     )
   }
 
-  // The strip of typed text over the keys row, while it shows.
+  // The strip of typed text over the keys row, while it shows: wherever the row would show with Always, so text that
+  // waits stays in sight with Never too.
   private var strip: TypingStripState? {
-    guard let input = stage?.pane.input else {
+    guard let input = stage?.pane.input, rowShown(.always) != .hidden else {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""

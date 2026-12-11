@@ -665,7 +665,7 @@
         customize: "Customize Keys",
         editor: keyRowEditor,
         shortcutForm: shortcutEditor,
-        showKeys: MenuRowState(title: "Show Keys", choices: ["Automatically", "Always"], chosen: 0),
+        showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "Automatically", "Never"], chosen: 1),
         haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
         keysFootnote: """
           Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \

@@ -6,12 +6,12 @@ import Observation
 /// What this device keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
-/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, whether the
-/// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
-/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
-/// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
-/// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
-/// own shortcuts, and whether its middle has shown that it scrolls.
+/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys
+/// row shows, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how many times the tip
+/// about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with no pick,
+/// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
+/// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
+/// shortcuts, and whether its middle has shown that it scrolls.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -80,10 +80,10 @@ final class MobilePreferences {
     didSet { defaults.set(switchHints, forKey: Key.switchHints) }
   }
 
-  /// Whether the keys row shows while controlling whatever the person last used, as they asked with Show Keys, until
-  /// Hide Keys: a Magic Keyboard has no Esc.
-  var showsKeys: Bool {
-    didSet { defaults.set(showsKeys, forKey: Key.showsKeys) }
+  /// When the keys row shows while controlling, as the person chose with Show Keys: Automatically unless they chose
+  /// Always, as a Magic Keyboard has no Esc, or Never.
+  var showKeys: ShowKeys {
+    didSet { defaults.set(showKeys.rawValue, forKey: Key.showsKeys) }
   }
 
   /// Whether the keys row's keys play haptics, where the device plays them: on unless the person turned them off.
@@ -181,7 +181,8 @@ final class MobilePreferences {
       .flatMap { $0.refusal == nil ? $0 : nil } ?? .standard
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
-    showsKeys = defaults.bool(forKey: Key.showsKeys)
+    // The switch it once was reads as its number, off as Automatically and on as Always.
+    showKeys = ShowKeys(rawValue: defaults.integer(forKey: Key.showsKeys)) ?? .automatically
     haptics = defaults.bool(forKey: Key.haptics)
     let standard = KeyRepeatPace.standard
     let delay = defaults.object(forKey: Key.repeatDelay) as? Int

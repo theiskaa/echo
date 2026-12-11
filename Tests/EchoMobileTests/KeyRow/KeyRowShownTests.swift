@@ -9,7 +9,7 @@ struct KeyRowShownTests {
   private func shown(
     _ chrome: ViewerChromeState?,
     covered: Bool = false,
-    asked: Bool = false,
+    keys: ShowKeys = .automatically,
     keyboardUp: Bool = false,
     last: LastInput? = nil,
     hardwareKeyboard: Bool = true,
@@ -18,7 +18,7 @@ struct KeyRowShownTests {
     KeyRowShown.of(
       chrome,
       covered: covered,
-      asked: asked,
+      keys: keys,
       keyboardUp: keyboardUp,
       last: last,
       hardwareKeyboard: hardwareKeyboard,
@@ -50,20 +50,26 @@ struct KeyRowShownTests {
   func hardwareHides() {
     #expect(shown(controlling, last: .keyOrClick) == .hidden)
     #expect(shown(controlling) == .hidden)
-    #expect(shown(controlling, asked: true, last: .keyOrClick) == .live)
+    #expect(shown(controlling, keys: .always, last: .keyOrClick) == .live)
     #expect(shown(controlling, keyboardUp: true, last: .keyOrClick) == .live)
+  }
+
+  @Test("Never hides it whatever was last used, with the on-screen keyboard up and no hardware keyboard too")
+  func never() {
+    #expect(shown(controlling, keys: .never, keyboardUp: true, last: .touch, hardwareKeyboard: false) == .hidden)
+    #expect(shown(controlling, keys: .never, sending: false) == .hidden)
   }
 
   @Test("it never shows while watching or covered")
   func watchingOrCovered() {
-    #expect(shown(.studio(.watching), asked: true, keyboardUp: true, last: .touch) == .hidden)
-    #expect(shown(controlling, covered: true, asked: true, keyboardUp: true, last: .touch) == .hidden)
-    #expect(shown(nil, asked: true, keyboardUp: true, last: .touch) == .hidden)
+    #expect(shown(.studio(.watching), keys: .always, keyboardUp: true, last: .touch) == .hidden)
+    #expect(shown(controlling, covered: true, keys: .always, keyboardUp: true, last: .touch) == .hidden)
+    #expect(shown(nil, keys: .always, keyboardUp: true, last: .touch) == .hidden)
   }
 
   @Test("while input doesn't go to the Mac, as the window isn't key, it shows dimmed with its keys disabled")
   func notSending() {
-    #expect(shown(controlling, asked: true, sending: false) == .dimmed)
+    #expect(shown(controlling, keys: .always, sending: false) == .dimmed)
   }
 
   @Test("while paused it shows with its keys disabled")
@@ -72,8 +78,8 @@ struct KeyRowShownTests {
     chrome.mode = .watching
     chrome.controlReturns = true
     chrome.dimmed = true
-    #expect(shown(chrome, asked: true, sending: false) == .dimmed)
+    #expect(shown(chrome, keys: .always, sending: false) == .dimmed)
     chrome.controlReturns = false
-    #expect(shown(chrome, asked: true, sending: false) == .hidden)
+    #expect(shown(chrome, keys: .always, sending: false) == .hidden)
   }
 }

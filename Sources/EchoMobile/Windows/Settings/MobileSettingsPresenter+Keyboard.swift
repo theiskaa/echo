@@ -3,10 +3,10 @@ import EchoUI
 import Foundation
 
 /// Keyboard in Settings on iOS, one page for every device: the way to Customize Keys, and Customize Keys itself with
-/// the form for a shortcut of the person's own while one is open; Show Keys, Automatically or Always, and the switch
-/// for the keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row and on
-/// a keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab and
-/// ⌥Space and ⌘. as Esc. Its words name the device's own system.
+/// the form for a shortcut of the person's own while one is open; Show Keys, Always, Automatically or Never, and the
+/// switch for the keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row
+/// and on a keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab
+/// and ⌥Space and ⌘. as Esc. Its words name the device's own system.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -33,8 +33,8 @@ extension MobileSettingsPresenter {
       shortcutForm: keys.shortcut.map { ShortcutEditorPresenter.state($0, choice: keys.keyRow, mac: keys.mac) },
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,
-        choices: showsKeysChoices.map { $0 ? MobileSettingsWords.always : MobileSettingsWords.automatically },
-        chosen: showsKeysChoices.firstIndex(of: keys.showsKeys) ?? .zero
+        choices: showKeysChoices.map(showKeysWord),
+        chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: MobileSettingsWords.keysFootnote,
@@ -66,15 +66,15 @@ extension MobileSettingsPresenter {
     )
   }
 
-  // Show Keys' choices, in their order: Automatically, then Always.
-  private static let showsKeysChoices = [false, true]
+  // Show Keys' choices, in their order.
+  private static let showKeysChoices: [ShowKeys] = [.always, .automatically, .never]
 
-  /// Whether Show Keys' choice at `place` shows the keys row always.
+  /// Show Keys' choice at `place`.
   ///
   /// - Parameter place: The choice's place in the menu.
-  /// - Returns: Whether it is Always.
-  static func showsKeys(_ place: Int) -> Bool {
-    showsKeysChoices.indices.contains(place) && showsKeysChoices[place]
+  /// - Returns: The choice; Automatically for a place the menu doesn't have.
+  static func showKeys(_ place: Int) -> ShowKeys {
+    showKeysChoices.indices.contains(place) ? showKeysChoices[place] : .automatically
   }
 
   /// The pace with the delay at the stepper's `step`.
@@ -99,6 +99,15 @@ extension MobileSettingsPresenter {
     var pace = pace
     pace.interval = KeyRepeatPace.intervals[min(max(step, .zero), KeyRepeatPace.intervals.count - 1)]
     return pace
+  }
+
+  // A Show Keys choice's word.
+  private static func showKeysWord(_ choice: ShowKeys) -> String {
+    switch choice {
+    case .always: MobileSettingsWords.always
+    case .automatically: MobileSettingsWords.automatically
+    case .never: MobileSettingsWords.never
+    }
   }
 
   // The switch for the keys' haptics.

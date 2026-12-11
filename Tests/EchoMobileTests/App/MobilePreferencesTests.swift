@@ -115,6 +115,19 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults, kind: .iPad).pointingDefault == nil)
   }
 
+  @Test("Show Keys is Automatically until the person chooses, keeps Never, and reads the switch it once was")
+  func keepsShowKeys() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(first.showKeys == .automatically)
+    first.showKeys = .never
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).showKeys == .never)
+    suite.defaults.set(true, forKey: "showsKeys")
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).showKeys == .always)
+    suite.defaults.set(false, forKey: "showsKeys")
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).showKeys == .automatically)
+  }
+
   @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")
   func keepsMacLooks() throws {
     let suite = try TestDefaults()

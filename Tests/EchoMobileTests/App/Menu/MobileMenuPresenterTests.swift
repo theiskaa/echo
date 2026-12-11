@@ -93,10 +93,19 @@ struct MobileMenuPresenterTests {
     let shown = MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)))
     #expect(shown.keysOn)
     #expect(shown.keysTitle == MobileMenuWords.showKeys)
-    let asked = MobileKeysChoice(showsKeys: true)
+    let asked = MobileKeysChoice(showKeys: .always)
     let hiding = MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching)), keys: asked)
     #expect(hiding.keysTitle == MobileMenuWords.hideKeys)
     #expect(!MobileMenuPresenter.state(viewer: viewer, visit: nil).keysOn)
+  }
+
+  @Test("with Never, the menu says Show Keys, which asks for the row, and Hide Keys goes back to Automatically")
+  func showKeysFromNever() {
+    let never = MobileMenuPresenter.state(viewer: viewer, visit: nil, keys: MobileKeysChoice(showKeys: .never))
+    #expect(never.keysTitle == MobileMenuWords.showKeys)
+    #expect(ShowKeys.never.toggled == .always)
+    #expect(ShowKeys.automatically.toggled == .always)
+    #expect(ShowKeys.always.toggled == .automatically)
   }
 
   @Test("while a shortcut is recorded, nothing of Echo's takes its keys, Take Control too")
