@@ -6,19 +6,21 @@ import Testing
 
 @testable import EchoMobile
 
-struct RowKeysTests {
+struct KeyRowPressesTests {
   private func key(_ code: UInt16, _ down: Bool, _ modifiers: Modifiers = []) throws -> Key {
     try #require(Key(code: code, down: down, modifiers: modifiers))
   }
 
   // A tap on a key of the row: its down at `time`, its up a tenth of a second later.
-  private func tap(_ row: inout RowKeys, _ key: KeyRowKey, at time: Duration = .zero, held: Modifiers = []) -> [Key] {
+  private func tap(_ row: inout KeyRowPresses, _ key: KeyRowKey, at time: Duration = .zero, held: Modifiers = [])
+    -> [Key]
+  {
     row.press(key, at: time, held: held) + row.lift(key, at: time + .milliseconds(100), held: held)
   }
 
   @Test("Esc, Tab, the arrows and the F-keys send their Mac codes with the latched modifiers")
   func codes() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .command)
     _ = tap(&row, .command, at: .milliseconds(300))
     let expected: [(KeyRowKey, UInt16)] = [
@@ -34,7 +36,7 @@ struct RowKeysTests {
 
   @Test("a key goes down on touch and up on lift")
   func downAndUp() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(try row.press(.down, at: .zero, held: []) == [key(125, true)])
     #expect(row.press(.down, at: .zero, held: []).isEmpty)
     #expect(try row.lift(.down, at: .seconds(2), held: []) == [key(125, false)])
@@ -43,7 +45,7 @@ struct RowKeysTests {
 
   @Test("a press that is cancelled sends its up and stops repeating")
   func cancelled() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     var repeats = KeyRepeat()
     for sent in row.press(.down, at: .zero, held: []) {
       repeats.note(sent, at: .zero)
@@ -59,7 +61,7 @@ struct RowKeysTests {
 
   @Test("a once is used up at the next row key's up, not its down")
   func onceAtTheUp() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(try tap(&row, .command) == [key(55, true, .command)])
     #expect(try row.press(.left, at: .seconds(1), held: []) == [key(123, true, .command)])
     #expect(row.modifiers == .command)
@@ -70,7 +72,7 @@ struct RowKeysTests {
 
   @Test("a row modifier's up never carries itself")
   func upWithoutItself() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .shift)
     _ = tap(&row, .command)
     #expect(row.modifiers == [.command, .shift])
@@ -81,7 +83,7 @@ struct RowKeysTests {
 
   @Test("holding a modifier sends its down at the touch and its up at the lift")
   func holding() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(try row.press(.option, at: .zero, held: []) == [key(58, true, .option)])
     #expect(row.shown.latches[.option] == .held)
     #expect(try row.press(.escape, at: .milliseconds(100), held: []) == [key(53, true, .option)])
@@ -92,7 +94,7 @@ struct RowKeysTests {
 
   @Test("hiding the row lets up every row key still down")
   func hiding() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .control)
     _ = row.press(.pageDown, at: .zero, held: [])
     _ = row.press(.shift, at: .zero, held: [])
@@ -104,7 +106,7 @@ struct RowKeysTests {
 
   @Test("More's tray opens and closes, and a latch made on the row goes with a key from it")
   func tray() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .command)
     row.toggleTray()
     #expect(row.shown.trayOpen)
@@ -116,7 +118,7 @@ struct RowKeysTests {
 
   @Test("Paste sends ⌘V with the latched modifiers, and V's up with them alone")
   func paste() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .option)
     _ = tap(&row, .shift)
     let pasted = row.paste(held: [])
@@ -129,7 +131,7 @@ struct RowKeysTests {
 
   @Test("Switch Apps holds ⌘ while Tab is tapped again, and the next other input lets ⌘ go first")
   func switchApps() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(
       try tap(&row, .switchApps) == [key(55, true, .command), key(48, true, .command), key(48, false, .command)]
     )
@@ -141,7 +143,7 @@ struct RowKeysTests {
 
   @Test("a tap on ⌘ while switching apps lets ⌘ go and does nothing more")
   func commandEndsSwitching() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .switchApps)
     #expect(try tap(&row, .command, at: .seconds(1)) == [key(55, false)])
     #expect(row.shown.latches[.command] == .off)
@@ -149,7 +151,7 @@ struct RowKeysTests {
 
   @Test("Switch Apps with ⇧ latched steps back")
   func stepsBack() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .shift)
     _ = tap(&row, .shift, at: .milliseconds(300))
     #expect(
@@ -162,7 +164,7 @@ struct RowKeysTests {
 
   @Test("Spotlight sends ⌘ Space and leaves the other latches")
   func spotlight() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .option)
     #expect(
       try tap(&row, .spotlight, at: .seconds(1)) == [
@@ -174,7 +176,7 @@ struct RowKeysTests {
 
   @Test("the arrow pad presses the arrow it slides toward, and lets it up at the lift")
   func pad() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(row.press(.arrows, at: .zero, held: []).isEmpty)
     #expect(try row.slide(CGSize(width: 0, height: -12), held: []) == [key(126, true)])
     #expect(try row.slide(CGSize(width: 14, height: 0), held: []) == [key(126, false), key(124, true)])
@@ -183,7 +185,7 @@ struct RowKeysTests {
 
   @Test("VoiceOver's press of a key sends its down and up together, and steps a modifier")
   func activation() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     #expect(try row.activate(.tab, held: []) == [key(48, true), key(48, false)])
     #expect(try row.activate(.control, held: []) == [key(59, true, .control)])
     #expect(row.activate(.control, held: []).isEmpty)
@@ -193,7 +195,7 @@ struct RowKeysTests {
 
   @Test("one tap of Paste pastes once")
   func pasteOnce() {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     row.armPaste()
     let first = row.takePaste()
     let second = row.takePaste()
@@ -203,7 +205,7 @@ struct RowKeysTests {
 
   @Test("Paste whose touch is cancelled, let go or hidden pastes nothing as it lifts")
   func pasteDisarmed() {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     row.armPaste()
     _ = row.cancel(.paste, held: [])
     let cancelled = row.takePaste()
@@ -220,7 +222,7 @@ struct RowKeysTests {
 
   @Test("More's tray closes when told, as the row hides, and at a let go")
   func trayCloses() {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     row.toggleTray()
     row.closeTray()
     #expect(!row.shown.trayOpen)
@@ -234,7 +236,7 @@ struct RowKeysTests {
 
   @Test("an arrow going lights until its up, counted each time it goes and each time it repeats")
   func lit() {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = row.press(.left, at: .zero, held: [])
     #expect(row.beat.lit == .left)
     #expect(row.beat.count == 1)
@@ -254,18 +256,18 @@ struct RowKeysTests {
   @Test("only the arrows, ⌦, Page Up and Page Down repeat; Esc, Tab, the F-keys, Home and End go once")
   func repeating() throws {
     for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
-      let code = try #require(RowKeys.code(key))
-      #expect(RowKeys.repeats(code))
+      let code = try #require(KeyRowPresses.code(key))
+      #expect(KeyRowPresses.repeats(code))
     }
     for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
-      let code = try #require(RowKeys.code(key))
-      #expect(!RowKeys.repeats(code))
+      let code = try #require(KeyRowPresses.code(key))
+      #expect(!KeyRowPresses.repeats(code))
     }
   }
 
   @Test("a touch on a modifier that ends with no lift lets it up and counts as no tap")
   func cancelledModifier() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = row.press(.shift, at: .zero, held: [])
     #expect(try row.cancel(.shift, held: []) == [key(56, false)])
     #expect(row.shown.latches[.shift] == .off)
@@ -275,7 +277,7 @@ struct RowKeysTests {
 
   @Test("a lift repeated sends nothing")
   func repeatedLift() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = row.press(.escape, at: .zero, held: [])
     #expect(try row.lift(.escape, at: .zero, held: []) == [key(53, false)])
     #expect(row.lift(.escape, at: .zero, held: []).isEmpty)
@@ -286,7 +288,7 @@ struct RowKeysTests {
 
   @Test("Switch Apps over a finger on ⌘ only taps Tab, shows ⌘ held, and leaves nothing down")
   func switchAppsUnderAFinger() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = row.press(.command, at: .zero, held: [])
     let tabs = row.press(.switchApps, at: .milliseconds(500), held: [])
     #expect(try tabs == [key(48, true, .command), key(48, false, .command)])
@@ -299,7 +301,7 @@ struct RowKeysTests {
 
   @Test("Switch Apps over a ⌘ locked only taps Tab, and ⌘ stays locked")
   func switchAppsUnderALock() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .command)
     _ = tap(&row, .command, at: .milliseconds(300))
     #expect(try tap(&row, .switchApps, at: .seconds(1)) == [key(48, true, .command), key(48, false, .command)])
@@ -309,7 +311,7 @@ struct RowKeysTests {
 
   @Test("ending Switch Apps lets ⌘ up and leaves it off, however it ends")
   func endingSwitchApps() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .switchApps)
     #expect(try row.activate(.command, held: []) == [key(55, false)])
     #expect(row.shown.latches[.command] == .off)
@@ -321,7 +323,7 @@ struct RowKeysTests {
 
   @Test("Spotlight lets a ⌘ held once go with it")
   func spotlightUsesOnce() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .command)
     #expect(
       try tap(&row, .spotlight, at: .seconds(1)) == [
@@ -333,7 +335,7 @@ struct RowKeysTests {
 
   @Test("a hardware modifier makes a finger on the row's a hold, and goes on with Switch Apps")
   func hardwareModifierHolds() throws {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .switchApps)
     _ = row.press(.option, at: .seconds(1), held: [])
     row.holdTouches()
@@ -344,7 +346,7 @@ struct RowKeysTests {
 
   @Test("a let go clears every latch and Switch Apps")
   func letGo() {
-    var row = RowKeys()
+    var row = KeyRowPresses()
     _ = tap(&row, .control)
     _ = tap(&row, .switchApps)
     row.letGo()

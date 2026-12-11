@@ -9,10 +9,10 @@ import EchoWire
 /// own menu keys work. While controlling every press goes to the Mac as the Mac has it (``PressReader``), through the
 /// remaps (``Remaps``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only ⌘V
 /// goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the line
-/// about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``RowKeys``), through the
-/// same shortcut, remaps and repeats, and every key typed goes with the modifiers latched on the row joined to those
-/// held; the menu's items that send a key with ⌘ go with those held alone, as a latch left on the row must never turn
-/// Quit App into logging out. What the row draws from is handed up as it changes.
+/// about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``KeyRowPresses``),
+/// through the same shortcut, remaps and repeats, and every key typed goes with the modifiers latched on the row joined
+/// to those held; the menu's items that send a key with ⌘ go with those held alone, as a latch left on the row must
+/// never turn Quit App into logging out. What the row draws from is handed up as it changes.
 final class StageKeys {
   /// What a press did.
   enum Outcome: Equatable {
@@ -26,14 +26,14 @@ final class StageKeys {
 
   private let choice: () -> KeyboardChoice
   /// Receives what the keys row draws from, each time it changes.
-  var rowShown: (RowKeys.Shown) -> Void = { _ in }
+  var rowShown: (KeyRowPresses.Shown) -> Void = { _ in }
   /// Receives the arrow going and how many have gone, each time it changes.
-  var rowBeat: (RowKeys.Beat) -> Void = { _ in }
+  var rowBeat: (KeyRowPresses.Beat) -> Void = { _ in }
   /// Receives each key as it goes to the Mac.
   var sent: (InputMessage) -> Void = { _ in }
   private let repeater: KeyRepeater
   // The keys row's keys, its latches, Switch Apps, More's tray and Paste.
-  private var row = RowKeys() {
+  private var row = KeyRowPresses() {
     didSet {
       let shown = row.shown
       if shown != oldValue.shown {
@@ -261,7 +261,7 @@ final class StageKeys {
   /// - Parameter change: The change.
   /// - Returns: Whether the control shortcut went down among the keys.
   @discardableResult
-  func row(_ change: (inout RowKeys, Modifiers) -> [Key]) -> Outcome {
+  func row(_ change: (inout KeyRowPresses, Modifiers) -> [Key]) -> Outcome {
     sendRow(change(&row, reader.held))
   }
 
@@ -355,7 +355,7 @@ final class StageKeys {
           continue
         }
       }
-      send(key, repeats: RowKeys.repeats(key.code))
+      send(key, repeats: KeyRowPresses.repeats(key.code))
     }
     return .handled
   }

@@ -30,7 +30,7 @@ nonisolated enum KeyRowPresenter {
   ///   - mode: How fingers point now, which the mode key shows.
   /// - Returns: What the row draws.
   static func state(
-    _ shown: RowKeys.Shown,
+    _ shown: KeyRowPresses.Shown,
     isEnabled: Bool,
     haptics: Bool = false,
     tip: Bool = false,
@@ -48,7 +48,7 @@ nonisolated enum KeyRowPresenter {
 
   // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with
   // the mode, and a system action's key with its gesture.
-  private static func cap(_ key: KeyRowKey, _ shown: RowKeys.Shown, mode: TouchMode) -> KeyRowCap {
+  private static func cap(_ key: KeyRowKey, _ shown: KeyRowPresses.Shown, mode: TouchMode) -> KeyRowCap {
     let (face, name) = look(key)
     var cap = KeyRowCap(key: key, face: face, name: name, hint: KeyRowWords.hint(key))
     if key == .mode {

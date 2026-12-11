@@ -237,7 +237,7 @@ final class StageController {
     case .openSystemSettings:
       pane.hidePasteTip()
     case .press(let key), .activate(let key):
-      if let action = RowKeys.action(key) {
+      if let action = KeyRowPresses.action(key) {
         input.systemAction(action)
       } else {
         input.row(event, at: elapsed())

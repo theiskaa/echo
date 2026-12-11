@@ -30,7 +30,7 @@ final class StageInput {
   /// again with each repeat.
   @ObservationIgnored let beat = KeyRowBeat()
   /// What the keys row draws from: its latches, and whether More's tray is open.
-  private(set) var row = RowKeys().shown
+  private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
   /// How fingers point on the picture: where they tap, or moving Trackpad mode's pointer.

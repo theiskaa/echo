@@ -19,7 +19,7 @@ import EchoWire
 /// row's keys, only the ones that move through text repeat while held, the arrows, ⌦, Page Up and Page Down
 /// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again. What each call
 /// returns goes to the Mac in order. Pure.
-nonisolated struct RowKeys {
+nonisolated struct KeyRowPresses {
   /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether More's tray is open,
   /// and the arrow going with how many have gone.
   struct Shown: Equatable {
