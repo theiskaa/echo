@@ -21,8 +21,6 @@
     var edge: (UIPanGestureRecognizer) -> CGPoint? = { _ in nil }
     /// A finger landed: told once for each touch.
     var landed: (UITouch) -> Void = { _ in }
-    /// The one-finger hold took a touch: its first, where its ring shows, or another, which ends it.
-    var holdTouched: (UITouch, _ first: Bool) -> Void = { _, _ in }
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
     var pencilDown = false
 
@@ -187,9 +185,6 @@
       if landing != at {
         landing = at
         landed(touch)
-      }
-      if kind(of: gestureRecognizer) == .hold {
-        holdTouched(touch, gestureRecognizer.numberOfTouches == .zero)
       }
       return true
     }

@@ -7,7 +7,7 @@ public enum TouchLayout {
   public static let cursor: CGFloat = 22
   /// The light edge round the drawn pointer, as round the Mac's own, so it shows on dark and light pictures alike.
   public static let cursorEdge: CGFloat = 1.5
-  /// The ring a tap shows where it landed, and a hold fills as it waits to press: a fingertip's width.
+  /// The ring a tap shows where it landed: a fingertip's width.
   public static let ring: CGFloat = 44
   /// The ring's line.
   public static let ringLine: CGFloat = 2.5

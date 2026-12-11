@@ -4,8 +4,8 @@
   import UIKit
 
   /// What the stage draws over the picture for fingers: the pointer Trackpad mode moves, in the Mac's pointer's shape;
-  /// the system's magnifier over a hold; a tap's ring, growing as it fades; and a hold's ring, filling over the wait
-  /// before the hold presses, then fading. With less motion asked for, the rings only fade, a hold's shown filled.
+  /// the system's magnifier over a hold; and a tap's ring, growing as it fades, which with less motion asked for only
+  /// fades.
   @MainActor
   final class StageMarks {
     /// Whether the person asked for less motion.
@@ -14,8 +14,7 @@
     private let pointer = CALayer()
     private var shape: PointerShape?
     private var loupe: UITextLoupeSession?
-    private var holdRing: CAShapeLayer?
-    // The stage, which the rings and the magnifier go over.
+    // The stage, which the ring and the magnifier go over.
     private weak var stage: UIView?
 
     /// Marks over `stage`, the drawn pointer in `canvas`, the picture's own view, hidden.
@@ -103,9 +102,18 @@
     ///
     /// - Parameter point: Where, on the stage.
     func ring(at point: CGPoint) {
-      guard let ring = circle(at: point) else {
+      guard let stage else {
         return
       }
+      let ring = CAShapeLayer()
+      let radius = TouchLayout.ring / 2
+      ring.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)).cgPath
+      ring.fillColor = nil
+      ring.strokeColor = stage.tintColor.cgColor
+      ring.lineWidth = TouchLayout.ringLine
+      ring.position = point
+      ring.opacity = .zero
+      stage.layer.addSublayer(ring)
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = 1
       fade.toValue = 0
@@ -116,69 +124,9 @@
         grow.toValue = 1
         motion.append(grow)
       }
-      play(motion, on: ring, for: Motion.ring)
-    }
-
-    /// A hold's ring where a finger landed, filling over the wait before the hold presses, then fading as the hold
-    /// takes over; with less motion, shown filled and only fading.
-    ///
-    /// - Parameter point: Where, on the stage.
-    func beginHoldRing(at point: CGPoint) {
-      endHoldRing()
-      guard let ring = circle(at: point) else {
-        return
-      }
-      holdRing = ring
-      let wait = StageGesture.holdTime / .seconds(1)
-      let fill = CABasicAnimation(keyPath: "strokeEnd")
-      fill.fromValue = reduceMotion ? 1 : 0
-      fill.toValue = 1
-      fill.duration = wait
-      let fade = CABasicAnimation(keyPath: "opacity")
-      fade.fromValue = 1
-      fade.toValue = 0
-      fade.beginTime = wait
-      fade.duration = Motion.ring
-      // Shown whole while it fills, before its fade begins.
-      fade.fillMode = .backwards
-      play([fill, fade], on: ring, for: wait + Motion.ring)
-    }
-
-    /// A hold's ring goes at once: the finger lifted, moved or was joined before the hold pressed.
-    func endHoldRing() {
-      holdRing?.removeFromSuperlayer()
-      holdRing = nil
-    }
-
-    // A ring's circle at `point` of the stage, in the accent, transparent until it plays.
-    private func circle(at point: CGPoint) -> CAShapeLayer? {
-      guard let stage else {
-        return nil
-      }
-      let ring = CAShapeLayer()
-      // From the top, clockwise, so a hold's ring fills as a clock's hand goes.
-      let circle = UIBezierPath(
-        arcCenter: .zero,
-        radius: TouchLayout.ring / 2,
-        startAngle: -.pi / 2,
-        endAngle: .pi * 2 - .pi / 2,
-        clockwise: true
-      )
-      ring.path = circle.cgPath
-      ring.fillColor = nil
-      ring.strokeColor = stage.tintColor.cgColor
-      ring.lineWidth = TouchLayout.ringLine
-      ring.position = point
-      ring.opacity = .zero
-      stage.layer.addSublayer(ring)
-      return ring
-    }
-
-    // Plays `motion` on `ring` over `duration` seconds, easing out, and takes the ring away once played.
-    private func play(_ motion: [CAAnimation], on ring: CAShapeLayer, for duration: CFTimeInterval) {
       let played = CAAnimationGroup()
       played.animations = motion
-      played.duration = duration
+      played.duration = Motion.ring
       played.timingFunction = CAMediaTimingFunction(name: .easeOut)
       CATransaction.begin()
       CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }

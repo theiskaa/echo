@@ -40,6 +40,8 @@
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
+    /// The light tap one finger's hold gives as its button goes down, made ready as a finger lands.
+    private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
@@ -300,7 +302,6 @@
       glider.stop()
       gliding = EdgeGlide()
       marks.hideLoupe()
-      marks.endHoldRing()
       fingers = StageFingers()
       marks.showPointer(at: nil)
     }

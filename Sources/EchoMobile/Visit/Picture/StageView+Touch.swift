@@ -7,10 +7,10 @@
     /// Fingers on the picture: a tap, a hold and its drag, two fingers' tap, hold, scroll and pinch, three fingers' tap
     /// and swipe, a swipe in from an edge in Touch mode, and one finger moving the drawn pointer in Trackpad mode. Each
     /// takes a finger's touches alone, so a trackpad's, a mouse's and the Pencil's never reach them, and a let go cuts
-    /// short whichever is under way. A finger landing ends a coast and may arm Trackpad mode's drag, and one finger's
-    /// hold shows its ring as it lands. Every finger is watched from landing to lift (``FingerWatch``), and which
-    /// gesture acts, and what it sends, is the fingers' count's to say (``FingerGestures``): the stage only tells it
-    /// what its gestures see and carries out its steps.
+    /// short whichever is under way. A finger landing ends a coast, may arm Trackpad mode's drag and readies the light
+    /// tap one finger's hold gives as it presses. Every finger is watched from landing to lift (``FingerWatch``), and
+    /// which gesture acts, and what it sends, is the fingers' count's to say (``FingerGestures``): the stage only tells
+    /// it what its gestures see and carries out its steps.
     func addFingers() {
       let made: [(StageGesture, Selector)] = [
         (.tap, #selector(fingersTapped(_:))),
@@ -30,7 +30,6 @@
       gestures.know(picturePan: scroller.panGestureRecognizer)
       gestures.edge = { [weak self] in self?.edgePoint($0) }
       gestures.landed = { [weak self] in self?.fingerLanded($0) }
-      gestures.holdTouched = { [weak self] in self?.holdTouched($0, first: $1) }
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
@@ -45,7 +44,6 @@
       guard tap.state == .ended, fingers.gestures.taps(kind.fingers ?? 1), let input = pane?.input else {
         return
       }
-      marks.endHoldRing()
       let size = canvas.bounds.size
       let button = kind == .tap ? Click.primary : Click.secondary
       let time = Duration.seconds(CACurrentMediaTime())
@@ -60,8 +58,9 @@
       pane?.place(place.point, in: size)
     }
 
-    // A hold of one finger or two: its button goes down at the wait's end, a drag follows the finger, with the loupe
-    // over one finger's where it is, and the lift lets it up, as does another finger landing beside it.
+    // A hold of one finger or two: its button goes down at the wait's end, one finger's with a light tap felt, a drag
+    // follows the finger, with the loupe over one finger's where it is, and the lift lets it up, as does another
+    // finger landing beside it.
     @objc private func fingersHeld(_ hold: UILongPressGestureRecognizer) {
       guard let input = pane?.input else {
         return
@@ -82,6 +81,9 @@
         }
         fingers.held = button
         fingers.track.began(at: here, time: now)
+        if one {
+          pressFeel.impactOccurred(at: here)
+        }
         pane?.place(place.point, in: size)
         if case .pointer(let at) = place {
           marks.showPointer(at: at)
@@ -222,7 +224,6 @@
       for step in steps {
         switch step {
         case .pointerBegan(let travel):
-          marks.endHoldRing()
           let time = Duration.seconds(CACurrentMediaTime())
           showPointer(at: input.pointerPanBegan(by: travel, speed: speed, in: size, time: time))
         case .pointerMoved(let travel):
@@ -232,7 +233,6 @@
           followFinger(nil)
         case .edge(let edge):
           if let point = input.reachEdge(edge, in: size) {
-            marks.endHoldRing()
             pane?.place(point, in: size)
             reveal(point)
           }
@@ -258,14 +258,13 @@
       followFinger(convert(point, from: canvas))
     }
 
-    // A hold's drag ends: its button comes up where the Mac's pointer was last sent, and its ring and loupe go.
+    // A hold's drag ends: its button comes up where the Mac's pointer was last sent, and its loupe goes.
     private func endHold() {
       if let held = fingers.held {
         pane?.input.holdLifted(held, in: canvas.bounds.size)
       }
       fingers.held = nil
       fingers.track.ended()
-      marks.endHoldRing()
       marks.hideLoupe()
       followFinger(nil)
     }
@@ -281,23 +280,10 @@
       pan.isEnabled = true
     }
 
-    // A finger landed, once for each touch: a coast ends, and Trackpad mode may drag; a finger joining another's hold
-    // before it pressed ends the hold's ring.
+    // A finger landed, once for each touch: a coast ends, Trackpad mode may drag, and a hold's light tap is readied.
     private func fingerLanded(_ touch: UITouch) {
-      if fingers.held == nil {
-        marks.endHoldRing()
-      }
+      pressFeel.prepare()
       pane?.input.fingerLanded(at: .seconds(touch.timestamp))
-    }
-
-    // One finger's hold took a touch: its first shows the hold's ring where its button would go down; another ends it.
-    private func holdTouched(_ touch: UITouch, first: Bool) {
-      guard first, let input = pane?.input else {
-        marks.endHoldRing()
-        return
-      }
-      let place = input.place(touch.location(in: canvas), in: canvas.bounds.size)
-      marks.beginHoldRing(at: convert(place.point, from: canvas))
     }
 
     // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to
@@ -310,7 +296,6 @@
       let size = canvas.bounds.size
       switch step {
       case .swipeBegan:
-        marks.endHoldRing()
         input.swipeBegan(.twoFromRightEdge)
       case .swipeMoved(let travel):
         input.swipeMoved(by: travel)
