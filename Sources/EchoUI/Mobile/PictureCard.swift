@@ -1,16 +1,16 @@
 import SwiftUI
 
 /// The Mac's picture as a card on the page's ground: in the shown display's shape, as large as fits the room it is
-/// given and centred there (``PictureFit``), with a card's hairline edge, a soft shadow under it, and over it what the
-/// Mac's window draws over its picture (``ViewerOverlay``), kept inside the picture's corner. Until the display's
-/// shape is known the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its
-/// own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into, and the shadow comes
-/// from the card's ground under it. The control note shows as the state says, and the control hint plays at the
-/// picture's foot. Its room ends above the keys row while that shows (``PictureRoom``), so the row covers none of it.
-/// While a keyboard covers the room's foot, the card rises as the state says, its top going under the bar, whose
-/// ground shows then; the notes and the line stand above what covers its foot. iOS's own, as the Mac's window places
-/// its picture with an AppKit pane inside the window's card; the rule that fits it, the card's face and what is over
-/// it are the Mac's.
+/// given and at its top (``PictureFit``), so the keys row coming under it never moves it while it still fits, with a
+/// card's hairline edge, a soft shadow under it, and over it what the Mac's window draws over its picture
+/// (``ViewerOverlay``), kept inside the picture's corner. Until the display's shape is known the picture has the whole
+/// room. It is fitted again whenever its room changes. The picture rounds its own corner (``MainLayout/screenRadius``),
+/// so nothing here masks the layer it is drawn into, and the shadow comes from the card's ground under it. The control
+/// note shows as the state says, and the control hint plays at the picture's foot. Its room ends above the keys row
+/// while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card
+/// rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand above
+/// what covers its foot. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's
+/// card; the rule that fits it, the card's face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -18,7 +18,7 @@ struct PictureCard<Picture: View>: View {
 
   var body: some View {
     GeometryReader { room in
-      card(in: PictureFit.frame(display: state?.shape ?? .zero, in: room.size))
+      card(in: PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true))
     }
   }
 

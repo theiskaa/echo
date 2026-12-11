@@ -519,7 +519,7 @@ final class StagePane {
     var lift: CGFloat = 0
     var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
     if scale == .fit, let room {
-      let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting)
+      let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting, top: true)
       let place = place.map { frame.minY + $0.y * frame.height }
       lift = KeyboardLift.lift(self.lift, place: place, cover: room.cover, top: frame.minY, bottom: frame.maxY)
       covered.top = max(.zero, lift - frame.minY)

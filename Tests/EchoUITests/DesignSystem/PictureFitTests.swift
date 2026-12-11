@@ -18,4 +18,13 @@ struct PictureFitTests {
     let frame = PictureFit.frame(display: CGSize(width: 1000, height: 1000), in: CGSize(width: 1084, height: 664))
     #expect(frame.origin == CGPoint(x: 210, y: 0))
   }
+
+  @Test("a picture asked to stand at the top keeps its place as the room under it shortens, while it still fits")
+  func top() {
+    let display = CGSize(width: 3024, height: 1964)
+    let tall = PictureFit.frame(display: display, in: CGSize(width: 390, height: 700), top: true)
+    let shorter = PictureFit.frame(display: display, in: CGSize(width: 390, height: 400), top: true)
+    #expect(tall.origin == .zero)
+    #expect(shorter == tall)
+  }
 }
