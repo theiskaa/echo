@@ -33,14 +33,14 @@ nonisolated struct TwoFingerPan {
   }
 
   /// How far the fingers spread or close, as a share of their first distance, for a pinch: two fingers scrolling
-  /// together drift apart a little, which mustn't switch the scale. Unmeasured.
+  /// together drift apart a little, which mustn't zoom the picture. Unmeasured.
   private static let spread: CGFloat = 0.1
   /// How far their middle travels, in points, for a scroll. Unmeasured.
   private static let travel: CGFloat = 10
 
   /// What they make now.
   private(set) var state = State.idle
-  // Whether they pinch, which scrolls nothing, or scroll, which never switches the scale: decided once while they
+  // Whether they pinch, which scrolls nothing, or scroll, which never zooms the picture: decided once while they
   // stay down, by which comes first, the spread or the travel.
   private var pinches: Bool?
   // How far their middle has travelled since they began to move.
@@ -81,7 +81,7 @@ nonisolated struct TwoFingerPan {
     }
   }
 
-  /// The fingers spread or closed: whether the pinch switches the scale, as they spread before they moved.
+  /// The fingers spread or closed: whether the pinch zooms the picture, as they spread before they moved.
   ///
   /// - Parameter scale: How far, as a share of their first distance.
   /// - Returns: Whether it does.

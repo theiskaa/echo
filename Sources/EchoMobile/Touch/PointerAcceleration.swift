@@ -5,9 +5,9 @@ import CoreGraphics
 /// when it is fast, for crossing the screen, as a Mac's own trackpad speeds its pointer up. A phone's small picture
 /// then aims as finely as an iPad's large one. Unmeasured. Pure.
 nonisolated enum PointerAcceleration {
-  /// The Mac's points a slow finger's point of glass moves the pointer: about what it moved at Fit on an iPad Air,
-  /// where it moved one point of the picture, so an iPad's pointer goes much as before. On an upright phone at Fit,
-  /// where a point of the picture is about four of the Mac's, it went more than twice as far.
+  /// The Mac's points a slow finger's point of glass moves the pointer: about what a point of the picture is at Fit on
+  /// an iPad Air, so the pointer there goes about as far as the finger. On an upright phone at Fit, where a point of
+  /// the picture is about four of the Mac's, it goes under half as far across the picture, which aims finely.
   static let base: CGFloat = 1.5
   /// The finger's speed, in points a second, under which the pointer goes ``base`` times as far as the finger.
   private static let slow: CGFloat = 150
