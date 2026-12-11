@@ -26,6 +26,8 @@
     var zooming: StagePinch?
     /// The settle under way once a zoom is let go, which a finger landing stops where it is.
     var settler: UIViewPropertyAnimator?
+    /// Where a double tap's second touch landed, while it is down.
+    var secondTouch: CGPoint?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
     /// When a zoom plays its light tap as it moves.

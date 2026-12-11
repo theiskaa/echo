@@ -49,11 +49,10 @@
       click(button, at: tap.location(in: canvas), ring: kind == .tap ? tap.location(in: self) : nil)
     }
 
-    // A double tap while watching zooms the picture to 100% about it, and from any zoom past Fit back to Fit.
-    @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
-      if tap.state == .ended {
-        zoomInOrOut(about: tap.location(in: self))
-      }
+    // A double tap while watching zooms the picture to 100% about it, and from any zoom past Fit back to Fit; held and
+    // dragged instead, it zooms with the finger.
+    @objc private func doubleTapped(_ second: UILongPressGestureRecognizer) {
+      oneFingerZoom(second.state, at: second.location(in: self))
     }
 
     // A click of a tap: where it landed in Touch mode, with a ring there where one is asked for, or at the drawn

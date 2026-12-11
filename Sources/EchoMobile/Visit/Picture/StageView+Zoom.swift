@@ -60,6 +60,43 @@
       scroller.contentOffset = offset(zooming, scale: scale, in: scroller.frame, shown: uncovered.size)
     }
 
+    /// The second touch of a double tap while watching: lifted before it moves past ``StageGesture/tapSlack`` it is
+    /// the double tap; dragged past it, up zooms in and down zooms out about where it landed, as a scroll with ⌘ does
+    /// for each point it moves, and lifted it settles as a pinch does.
+    ///
+    /// - Parameters:
+    ///   - state: The touch's state.
+    ///   - point: Where it is, on the stage.
+    func oneFingerZoom(_ state: UIGestureRecognizer.State, at point: CGPoint) {
+      switch state {
+      case .began:
+        secondTouch = point
+      case .changed:
+        guard let landed = secondTouch else {
+          return
+        }
+        let drag = point.y - landed.y
+        if zooming == nil, abs(drag) > StageGesture.tapSlack {
+          beginZoom(1, about: landed)
+        }
+        if zooming != nil {
+          moveZoom(StageZoom.scrolled(drag), about: landed)
+        }
+      case .ended:
+        if let landed = secondTouch, zooming == nil {
+          zoomInOrOut(about: landed)
+        } else {
+          endZoom(speed: .zero)
+        }
+        secondTouch = nil
+      case .cancelled, .failed:
+        endZoom(speed: .zero)
+        secondTouch = nil
+      default:
+        break
+      }
+    }
+
     /// A double tap while watching zooms about `point` (``StageZoom/doubleTap(from:fit:)``).
     ///
     /// - Parameter point: Where, on the stage.

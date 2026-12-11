@@ -65,11 +65,18 @@
       let gesture: UIGestureRecognizer
       let count = kind.fingers ?? 1
       switch kind {
-      case .tap, .twoFingerTap, .threeFingerTap, .doubleTap:
+      case .tap, .twoFingerTap, .threeFingerTap:
         let tap = UITapGestureRecognizer(target: target, action: action)
         tap.numberOfTouchesRequired = count
-        tap.numberOfTapsRequired = kind == .doubleTap ? 2 : 1
         gesture = tap
+      case .doubleTap:
+        // A tap, then a touch held from the moment it lands, however far it moves: a quick lift is the double tap,
+        // and a drag the one-finger zoom.
+        let second = UILongPressGestureRecognizer(target: target, action: action)
+        second.numberOfTapsRequired = 1
+        second.minimumPressDuration = .zero
+        second.allowableMovement = .greatestFiniteMagnitude
+        gesture = second
       case .hold, .twoFingerHold:
         let hold = UILongPressGestureRecognizer(target: target, action: action)
         hold.numberOfTouchesRequired = count

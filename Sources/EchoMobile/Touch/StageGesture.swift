@@ -6,7 +6,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// One finger's tap: a click where it lands, or at the pointer in Trackpad mode; while watching, the hint.
   case tap
   /// One finger's double tap while watching: the picture zooms to 100% about it, and from any zoom past Fit back to
-  /// Fit.
+  /// Fit; held after the tap and dragged, up zooms in and down zooms out, about the tap.
   case doubleTap
   /// One finger's touch and hold: the button goes down, a drag follows the finger, and the lift lets it up.
   case hold
