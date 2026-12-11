@@ -1,5 +1,6 @@
-/// Where the shared Mac's focus is, for a viewer showing a part of its display: the focused window, and the caret in
-/// it, as parts of the shown display. Rectangles only, never text.
+/// Where the shared Mac's focus is, for a viewer showing a part of its display, as a phone zoomed in to read sharp,
+/// which follows the caret: the focused window, and the caret in it, as parts of the shown display. Rectangles only,
+/// never text.
 public struct Focus: WireMessage {
   static let kind: UInt8 = 22
 

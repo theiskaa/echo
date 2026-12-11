@@ -1,5 +1,6 @@
-/// A part of the shown display, as fractions of it like a pointer's position: from the top left, at 0 to 65,535 across
-/// and down, with a width and height that reach at most the far edges.
+/// A part of the shown display, which a viewer shows on its own, as a phone zoomed in to read sharp, captured at the
+/// part's own size: as fractions of the display like a pointer's position, from the top left, at 0 to 65,535 across and
+/// down, with a width and height that reach at most the far edges.
 public struct Region: Sendable, Hashable {
   /// Its left edge, across the display.
   public let x: UInt16

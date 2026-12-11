@@ -681,9 +681,10 @@ enum HostSession {
     }
   }
 
-  // The focus there is followed while the picture shows a region to a viewer that controls, with the screen unlocked,
-  // and stops being followed the moment any of these ends; following goes to the main actor only when what is
-  // followed changes, so a viewer showing a whole display never waits on it.
+  // The focus there is followed, so a phone zoomed in to read sharp can follow the caret, while the picture shows a
+  // region to a viewer that controls, with the screen unlocked, and stops being followed the moment any of these ends;
+  // following goes to the main actor only when what is followed changes, so a viewer showing a whole display never
+  // waits on it.
   private static func followFocus(_ follows: AsyncStream<Follow>, _ posting: Posting, gate: InputGate) async {
     var shown: UInt32?
     var followed: UInt32?

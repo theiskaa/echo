@@ -685,7 +685,8 @@ public actor ViewerSession {
       case .actionOff(let off):
         refused(off.action)
         continue
-      // The focus serves what no viewer here asks for yet.
+      // The focus serves a viewer showing a part of the display, as a phone zoomed in following the caret; none here
+      // shows a part.
       case .focus:
         continue
       // Pairing ends before the session starts, and what only a viewer sends was refused above.

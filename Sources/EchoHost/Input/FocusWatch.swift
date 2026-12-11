@@ -1,8 +1,9 @@
 import CoreGraphics
 import EchoWire
 
-/// The focused window and caret of the app in front, told on each change while it follows a display: observing only
-/// the app in front, and only while following. An app that refuses observers, as Chromium's do unless their whole
+/// The focused window and caret of the app in front, told on each change while it follows a display, so a viewer
+/// showing a part of it, as a phone zoomed in to read sharp, can move that part with the caret: observing only the app
+/// in front, and only while following. An app that refuses observers, as Chromium's do unless their whole
 /// accessibility tree is switched on, which Echo never does, is told as nothing known.
 @MainActor
 final class FocusWatch {
