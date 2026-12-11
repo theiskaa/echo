@@ -25,6 +25,26 @@ struct StagePinchTests {
     }
   }
 
+  @Test("a picture growing past what shows moves on from where it stood, never jumping, and keeps covering it")
+  func growsOnSmoothly() {
+    let pinch = StagePinch(anchor: CGPoint(x: 0.3, y: 0.7), from: 1, spread: 1, laidOut: 1, shown: 1, at: .zero)
+    let picture = CGSize(width: 400, height: 260)
+    let room = CGSize(width: 402, height: 700)
+    let at = CGPoint(x: 120, y: 200)
+    var last: CGPoint?
+    for step in 0...400 {
+      let scale = 2 + CGFloat(step) / 100
+      let offset = pinch.offset(scale: scale, picture: picture, room: room, at: at)
+      let size = CGSize(width: picture.width * scale, height: picture.height * scale)
+      #expect(offset.y >= 0 && offset.y <= max(.zero, size.height - room.height))
+      if let last {
+        #expect(abs(offset.x - last.x) < 6)
+        #expect(abs(offset.y - last.y) < 6)
+      }
+      last = offset
+    }
+  }
+
   @Test("a pinch let through after its fingers spread is at once where they say, counted from their landing")
   func countsFromLanding() {
     let pinch = StagePinch(anchor: .zero, from: 0.5, spread: StagePinch.landed, laidOut: 0.25, shown: 0.5, at: .zero)

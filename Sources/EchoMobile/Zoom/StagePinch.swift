@@ -35,7 +35,8 @@ nonisolated struct StagePinch {
 
   /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
   /// anchor's share of the picture under it, but a picture narrower than what shows centred across, and one shorter at
-  /// its top.
+  /// its top. A picture larger than what shows is kept covering it, so as it grows past what shows it moves on from
+  /// where it stood rather than jumping to the anchor, which it then nears as it grows.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view.
@@ -46,9 +47,15 @@ nonisolated struct StagePinch {
   func offset(scale: CGFloat, picture: CGSize, room: CGSize, at: CGPoint) -> CGPoint {
     let size = CGSize(width: picture.width * scale, height: picture.height * scale)
     return CGPoint(
-      x: size.width < room.width ? -(room.width - size.width) / 2 : anchor.x * size.width - at.x,
-      y: size.height <= room.height ? .zero : anchor.y * size.height - at.y
+      x: size.width < room.width
+        ? -(room.width - size.width) / 2 : Self.within(anchor.x * size.width - at.x, size.width - room.width),
+      y: size.height <= room.height ? .zero : Self.within(anchor.y * size.height - at.y, size.height - room.height)
     )
+  }
+
+  // An offset kept between none and `most`, so the picture covers what shows.
+  private static func within(_ offset: CGFloat, _ most: CGFloat) -> CGFloat {
+    min(max(offset, .zero), most)
   }
 
   /// How far the transform of what the picture's view holds scales it as laid out, to show `value`.
