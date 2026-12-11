@@ -422,6 +422,7 @@
       }
       let studio = MacItemsState(
         name: "Studio",
+        symbol: MacIcon.macStudio.symbol,
         switchApps: "Switch Apps on Studio",
         spotlight: "Spotlight on Studio",
         quitApp: "Quit App on Studio",

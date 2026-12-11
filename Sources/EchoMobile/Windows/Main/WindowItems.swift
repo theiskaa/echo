@@ -30,15 +30,7 @@ nonisolated enum WindowItems {
       customize: KeyRowEditorWords.menuItem,
       keyboard: keyboard,
       keyboardUp: keyboardUp,
-      mac: mac.map {
-        MacItemsState(
-          name: $0.name,
-          switchApps: $0.switchApps,
-          spotlight: $0.spotlight,
-          quitApp: $0.quitApp,
-          sends: $0.sends
-        )
-      },
+      mac: mac?.items,
       ownMenu: true
     )
   }

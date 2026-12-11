@@ -15,10 +15,12 @@ struct ViewMenuItems: View {
       }
     }
     if let mac = state.mac {
-      Menu(mac.name) {
+      Menu {
         Button(mac.switchApps) { send(.switchApps) }
         Button(mac.spotlight) { send(.spotlight) }
         Button(mac.quitApp) { send(.quitApp) }
+      } label: {
+        Label(mac.name, systemImage: mac.symbol)
       }
       .disabled(!mac.sends)
     }

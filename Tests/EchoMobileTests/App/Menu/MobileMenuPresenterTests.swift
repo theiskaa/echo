@@ -42,11 +42,12 @@ struct MobileMenuPresenterTests {
       letIn: !ended,
       ended: ended,
       onStage: !ended,
-      pulse: 0
+      pulse: 0,
+      icon: .macStudio
     )
   }
 
-  @Test("the Mac's menu shows while a visit is under way, with its displays and the way out")
+  @Test("the Mac's menu shows while a visit is under way, with its icon, its displays and the way out")
   func macMenuWhileVisiting() throws {
     var watching = Watching(name: "Studio")
     watching.pictureShown = true
@@ -54,7 +55,8 @@ struct MobileMenuPresenterTests {
     let state = MobileMenuPresenter.state(viewer: viewer, visit: shown)
     #expect(state.viewer == viewer)
     let mac = try #require(state.mac)
-    #expect(mac.name == "Studio")
+    #expect(mac.items.name == "Studio")
+    #expect(mac.items.symbol == MacIcon.macStudio.symbol)
     #expect(mac.displays == ["Built-in Retina Display", "Studio Display"])
     #expect(mac.shownDisplay == 1)
     #expect(mac.leave == shown.chrome.trailing)
@@ -126,10 +128,10 @@ struct MobileMenuPresenterTests {
     controlling.canControl = true
     controlling.controlling = true
     let mac = try #require(MobileMenuPresenter.state(viewer: controlling, visit: visit(.connected(watching))).mac)
-    #expect(mac.switchApps == "Switch Apps on Studio")
-    #expect(mac.spotlight == "Spotlight on Studio")
-    #expect(mac.quitApp == "Quit App on Studio")
-    #expect(mac.sends)
+    #expect(mac.items.switchApps == "Switch Apps on Studio")
+    #expect(mac.items.spotlight == "Spotlight on Studio")
+    #expect(mac.items.quitApp == "Quit App on Studio")
+    #expect(mac.items.sends)
     #expect(mac.remapped)
     let plain = MobileKeysChoice(keyboard: KeyboardChoice(remaps: false))
     let unmapped = try #require(
@@ -137,7 +139,7 @@ struct MobileMenuPresenterTests {
     )
     #expect(!unmapped.remapped)
     let watched = try #require(MobileMenuPresenter.state(viewer: viewer, visit: visit(.connected(watching))).mac)
-    #expect(!watched.sends)
+    #expect(!watched.items.sends)
   }
 
   @Test("View gains Show Keyboard as it is given while a visit is under way, and not once it ended")

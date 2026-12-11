@@ -22,6 +22,8 @@ package struct VisitShown: Equatable {
   package let pulse: Int
   /// Whether it was opened by a name or address the person typed, so it shows where they typed it.
   package let typed: Bool
+  /// The Mac's icon, as the person chose it or as its name suggests.
+  package let icon: MacIcon
 
   /// Creates the visit as shown.
   package init(
@@ -33,7 +35,8 @@ package struct VisitShown: Equatable {
     ended: Bool,
     onStage: Bool,
     pulse: Int,
-    typed: Bool = false
+    typed: Bool = false,
+    icon: MacIcon = .laptop
   ) {
     self.address = address
     self.choiceID = choiceID
@@ -44,5 +47,6 @@ package struct VisitShown: Equatable {
     self.onStage = onStage
     self.pulse = pulse
     self.typed = typed
+    self.icon = icon
   }
 }

@@ -898,7 +898,8 @@ package final class Visit {
       ended: state.isEnded,
       onStage: state.onStage,
       pulse: pulse,
-      typed: visit.typed
+      typed: visit.typed,
+      icon: macs(front.facts()).icon
     )
     if next != shown {
       shown = next

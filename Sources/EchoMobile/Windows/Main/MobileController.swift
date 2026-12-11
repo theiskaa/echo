@@ -220,7 +220,7 @@ final class MobileController {
   /// The scene's title: the visited Mac's name while a visit is under way, as its menu is named; nil, for the app's
   /// name, otherwise.
   var sceneTitle: String? {
-    menu.mac?.name
+    menu.mac?.items.name
   }
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.

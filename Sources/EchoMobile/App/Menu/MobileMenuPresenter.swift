@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 
 /// The menu bar on iOS, from the visit and the keys.
 nonisolated enum MobileMenuPresenter {
@@ -39,14 +40,17 @@ nonisolated enum MobileMenuPresenter {
     state.keyboardTitle = keyboard
     let chrome = visit.chrome
     state.mac = MobileMacMenu(
-      name: chrome.name,
+      items: MacItemsState(
+        name: chrome.name,
+        symbol: visit.icon.symbol,
+        switchApps: MobileMenuWords.switchApps(chrome.name),
+        spotlight: MobileMenuWords.spotlight(chrome.name),
+        quitApp: MobileMenuWords.quitApp(chrome.name),
+        sends: viewer?.controlling == true
+      ),
       displays: chrome.displays,
       shownDisplay: chrome.shownDisplay,
-      switchApps: MobileMenuWords.switchApps(chrome.name),
-      spotlight: MobileMenuWords.spotlight(chrome.name),
-      quitApp: MobileMenuWords.quitApp(chrome.name),
       remapped: keys.keyboard.remaps,
-      sends: viewer?.controlling == true,
       leave: leave
     )
     return state

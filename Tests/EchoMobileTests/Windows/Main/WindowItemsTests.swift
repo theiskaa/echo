@@ -6,14 +6,17 @@ import Testing
 @MainActor
 struct WindowItemsTests {
   private let studio = MobileMacMenu(
-    name: "Studio",
+    items: MacItemsState(
+      name: "Studio",
+      symbol: MacIcon.macStudio.symbol,
+      switchApps: "Switch Apps on Studio",
+      spotlight: "Spotlight on Studio",
+      quitApp: "Quit App on Studio",
+      sends: true
+    ),
     displays: [],
     shownDisplay: 0,
-    switchApps: "Switch Apps on Studio",
-    spotlight: "Spotlight on Studio",
-    quitApp: "Quit App on Studio",
     remapped: false,
-    sends: true,
     leave: "Disconnect"
   )
 
@@ -39,7 +42,7 @@ struct WindowItemsTests {
   @Test("with no menu bar the Mac's own items and the keyboard's are there, sending only while controlling")
   func noMenuBar() throws {
     var watching = studio
-    watching.sends = false
+    watching.items.sends = false
     let items = WindowItems.state(
       keys: "Show Keys",
       keyboard: "Show Keyboard",
@@ -48,12 +51,7 @@ struct WindowItemsTests {
       menuBar: false
     )
     #expect(items.keyboard == "Show Keyboard")
-    let mac = try #require(items.mac)
-    #expect(mac.name == "Studio")
-    #expect(mac.switchApps == "Switch Apps on Studio")
-    #expect(mac.spotlight == "Spotlight on Studio")
-    #expect(mac.quitApp == "Quit App on Studio")
-    #expect(!mac.sends)
+    #expect(items.mac == watching.items)
   }
 
   @Test("Show Keyboard shows only while the person controls, the row is hidden and no hardware keyboard is attached")

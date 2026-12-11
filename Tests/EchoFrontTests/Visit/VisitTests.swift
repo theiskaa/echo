@@ -240,7 +240,9 @@ struct VisitTests {
     #expect(visit.input !== input)
   }
 
-  @Test("a visit draws a name or control shortcut chosen meanwhile at once, and opens with the stats as chosen")
+  @Test(
+    "a visit draws a name, icon or control shortcut chosen meanwhile at once, and opens with the stats as chosen"
+  )
   func followsChoices() async throws {
     let front = try await recordedFront(dials: [.failure(.unreachable("Studio"))])
     front.facts.showsStats = true
@@ -249,9 +251,11 @@ struct VisitTests {
     await eventually { visit.visiting == nil }
     #expect(visit.shown?.chrome.showsStats == true)
     #expect(visit.menu.showsStats)
+    #expect(visit.shown?.icon == .macStudio)
     let id = try #require(visit.shown?.choiceID)
-    front.facts.looks.keep(MacLook(name: "Office"), for: id)
+    front.facts.looks.keep(MacLook(name: "Office", icon: .iMac), for: id)
     await eventually { visit.shown?.chrome.name == "Office" }
+    #expect(visit.shown?.icon == .iMac)
     let chosen = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     front.facts.shortcut = chosen
     await eventually { visit.shown?.chrome.controlNote.keys == chosen.capped }

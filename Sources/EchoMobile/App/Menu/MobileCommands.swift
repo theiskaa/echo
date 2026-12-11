@@ -61,10 +61,10 @@ struct MobileCommands: Commands {
       Divider()
     }
     if let mac = menu?.state.mac {
-      CommandMenu(mac.name) {
+      CommandMenu(mac.items.name) {
         if !mac.displays.isEmpty {
           Picker(
-            mac.name,
+            mac.items.name,
             selection: Binding(get: { mac.shownDisplay }, set: { menu?.send(.main(.viewer(.showDisplay($0)))) })
           ) {
             ForEach(Array(mac.displays.enumerated()), id: \.offset) { index, name in
@@ -76,13 +76,14 @@ struct MobileCommands: Commands {
           .labelsHidden()
           Divider()
         }
-        sendItem(mac.switchApps, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil, mac: mac) {
+        sendItem(mac.items.switchApps, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.switchApps) : nil, mac: mac)
+        {
           menu?.send(.switchApps)
         }
-        sendItem(mac.spotlight, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil, mac: mac) {
+        sendItem(mac.items.spotlight, key: mac.remapped ? KeyboardShortcut(MobileMenuKeys.spotlight) : nil, mac: mac) {
           menu?.send(.spotlight)
         }
-        sendItem(mac.quitApp, key: nil, mac: mac) {
+        sendItem(mac.items.quitApp, key: nil, mac: mac) {
           menu?.send(.quitApp)
         }
         Divider()
@@ -111,6 +112,6 @@ struct MobileCommands: Commands {
   {
     Button(title, action: send)
       .keyboardShortcut(key)
-      .disabled(!mac.sends)
+      .disabled(!mac.items.sends)
   }
 }
