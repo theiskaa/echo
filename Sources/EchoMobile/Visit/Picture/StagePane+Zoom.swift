@@ -108,26 +108,34 @@ extension StagePane {
   }
 
   /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and
-  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is.
+  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is. While fingers hold the
+  /// stage's zoom the scale asked is let go, and the visit, which took it already, is told the scale that shows, so
+  /// the two agree.
   ///
   /// - Parameter scale: Which.
   func show(scale: ViewerScale) {
     guard scale != self.scale else {
       return
     }
-    ask(scale)
+    if ask(scale) == .held {
+      events.scale(self.scale)
+    }
   }
 
   /// The person asks for Fit or 100%, from the bar, a menu or its key: the picture zooms there from any zoom, on the
   /// settle spring where a stage shows the picture.
   ///
   /// - Parameter scale: Which.
-  func ask(_ scale: ViewerScale) {
+  /// - Returns: What the stage said to it; nil where the picture is there already.
+  @discardableResult
+  func ask(_ scale: ViewerScale) -> StageZoomAnswer? {
     let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
     guard zoom != self.zoom else {
-      return
+      return nil
     }
-    answered(stage.zoom(zoom, nil, .hand), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
+    let answer = stage.zoom(zoom, nil, .hand)
+    answered(answer, zoom, middle: scale == .fit ? nil : place ?? Self.centre)
+    return answer
   }
 
   // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,

@@ -169,6 +169,17 @@ struct StagePaneZoomTests {
     #expect(pane.zoom == .fit)
   }
 
+  @Test("a scale the visit asks for while fingers hold the stage's zoom is answered with the scale that shows")
+  func heldScaleIsToldBack() {
+    let (pane, _, scales) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.stage.zoom = { _, _, _ in .held }
+    pane.show(scale: .actual)
+    #expect(scales.all == [.fit])
+    #expect(pane.zoom == .fit)
+  }
+
   @Test("the person's 100% zooms there from any zoom, while the visit's own 100% keeps a zoom past Fit")
   func actualFromAnyZoom() {
     let (pane, _, _) = pane()
