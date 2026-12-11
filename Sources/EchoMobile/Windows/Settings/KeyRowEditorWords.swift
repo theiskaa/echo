@@ -8,7 +8,7 @@ nonisolated enum KeyRowEditorWords {
   )
   static let menuItem = String(
     localized: "Customize Keys…",
-    comment: "iPad menu bar, View, and the bar's folded menu: opens Customize Keys"
+    comment: "Menu bar's View, or View in the bar: opens Customize Keys"
   )
   static let scrolls = String(
     localized: "At this width, the middle scrolls.",
