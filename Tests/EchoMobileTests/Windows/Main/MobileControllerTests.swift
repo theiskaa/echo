@@ -629,6 +629,23 @@ struct MobileControllerTests {
     #expect(stops.all.isEmpty)
   }
 
+  @Test(
+    "with Never the keys row hides while controlling, and words dictated still wait in sight with Send",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func showKeysNever() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    #expect(controller.state.keys != nil)
+    controller.send(.showKeys(2))
+    #expect(controller.state.keys == nil)
+    input.dictating(true)
+    input.type("hello")
+    #expect(controller.state.keys == nil)
+    #expect(controller.state.strip?.waiting == "hello")
+  }
+
   @Test("Pointing chosen in Settings › Touch is kept for every Mac with no pick, and shows on Touch's row")
   func pointingChosen() async throws {
     let defaults = suite.defaults

@@ -166,7 +166,7 @@ enum MobilePresenter {
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit)),
       settings: settings,
       keys: stage == .picture ? keys : nil,
-      strip: stage == .picture && keys != nil ? strip : nil,
+      strip: stage == .picture ? strip : nil,
       keysItem: visit == nil ? nil : keysItem,
       customizeItem: visit == nil ? nil : KeyRowEditorWords.menuItem,
       gestures: gestures,

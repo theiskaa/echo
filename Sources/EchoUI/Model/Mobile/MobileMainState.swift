@@ -40,7 +40,7 @@ public struct MobileMainState: Equatable, Sendable {
   public var settings: MobileSettingsState?
   /// The keys row at the foot of the picture, while it shows.
   public var keys: KeyRowState?
-  /// The strip of typed text over the keys row, while this device holds text and the row shows.
+  /// The strip of typed text over the keys row, while this device holds text and the row would show with Always.
   public var strip: TypingStripState?
   /// "Show Keys" or "Hide Keys", in the menu the bar folds the Mac's controls into, as the menu bar has it; nil with no
   /// visit.

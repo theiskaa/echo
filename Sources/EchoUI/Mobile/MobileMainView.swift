@@ -80,6 +80,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         } action: { size in
           wholeRoom = size
         }
+        .overlay(alignment: .bottom) {
+          loneStrip
+        }
         .padding(cardInsets)
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         stage
@@ -270,6 +273,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     }
   }
 
+  // The strip of typed text with no keys row to stand on, as with Never: as far above Echo's own keyboard, or the
+  // room's foot, as it stands above the row.
+  @ViewBuilder private var loneStrip: some View {
+    if !showsRow, let strip {
+      strip
+        .padding(.bottom, keyboardReach + KeyRowLayout.lift)
+    }
+  }
+
   // How much of the room over the row the strip takes while it shows, with the lift under it.
   private var stripRoom: CGFloat {
     state.strip == nil ? .zero : stripHeight + KeyRowLayout.lift
@@ -319,7 +331,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       whole: wholeRoom,
       row: showsRow ? rowHeight : nil,
       keyboard: keyboardReach,
-      strip: showsRow ? stripRoom : .zero
+      strip: stripRoom
     )
   }
 
