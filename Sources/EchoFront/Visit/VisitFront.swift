@@ -29,8 +29,8 @@ package struct VisitFront: Sendable {
   package var surface: VisitSurface
   /// Brings the window forward, where a visit shows.
   package var present: @MainActor @Sendable () -> Void
-  /// Gets the newer Echo the other Mac asked for.
-  package var download: @MainActor @Sendable () -> Void
+  /// Gets the newer Echo the other Mac asked for; nil where there is nowhere to get it from yet.
+  package var download: (@MainActor @Sendable () -> Void)?
   /// Called after a visit moves on, so the paired Macs can be read again.
   package var changed: @MainActor @Sendable () -> Void
 
@@ -48,7 +48,7 @@ package struct VisitFront: Sendable {
   ///   - arriving: Makes a folder for one visit's brought files.
   ///   - surface: Where the picture shows.
   ///   - present: Brings the window forward.
-  ///   - download: Gets the newer Echo.
+  ///   - download: Gets the newer Echo; nil where there is nowhere to get it from yet.
   ///   - changed: Called after a visit moves on.
   package init(
     identity: Identity,
@@ -62,7 +62,7 @@ package struct VisitFront: Sendable {
     arriving: @escaping @MainActor @Sendable () -> ArrivalFolder,
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
-    download: @escaping @MainActor @Sendable () -> Void,
+    download: (@MainActor @Sendable () -> Void)?,
     changed: @escaping @MainActor @Sendable () -> Void
   ) {
     self.identity = identity

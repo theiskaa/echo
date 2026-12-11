@@ -117,7 +117,7 @@ final class StageController {
         arriving: { .refusing },
         surface: .stage(pane),
         present: {},
-        download: {},
+        download: nil,
         changed: { onChange() }
       ),
       clock: clock

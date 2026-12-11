@@ -26,6 +26,7 @@ package enum ViewerPresenter {
   ///     nobody asks them to check it.
   ///   - keys: The shortcut that takes control and gives it back, as a menu or help writes it: "⌘Esc".
   ///   - keysCapped: The same shortcut as a key cap writes it: "⌘ Esc".
+  ///   - canDownload: Whether the newer Echo a Mac asks for can be got here, so its message offers the download.
   ///   - saving: What the device saves while it shows the Mac, where it saves; a Mac gives none, and shows nothing of
   ///     it.
   /// - Returns: What the window draws around and over the picture.
@@ -44,6 +45,7 @@ package enum ViewerPresenter {
     typed: Bool = false,
     keys: String,
     keysCapped: String,
+    canDownload: Bool = false,
     saving: SavingShown? = nil
   ) -> ViewerChromeState {
     // The name as the sentences below hold it; the header shows it as it is.
@@ -169,6 +171,7 @@ package enum ViewerPresenter {
         pairAgainFailed: pairAgainFailed,
         routed: routed,
         typed: typed,
+        canDownload: canDownload,
         &state
       )
       state.message?.escape = .close
@@ -252,6 +255,7 @@ package enum ViewerPresenter {
     pairAgainFailed: String?,
     routed: Bool,
     typed: Bool,
+    canDownload: Bool,
     _ state: inout ViewerChromeState
   ) -> ViewerMessage {
     switch ending {
@@ -331,15 +335,14 @@ package enum ViewerPresenter {
       )
     case .otherVersion(newer: true):
       state.status = ViewerWords.needsUpdateState
-      // Until Echo is listed in the App Store, an iPad has nowhere to download it from, so Close is its next step.
-      let downloads = here == .mac
+      // Where there is nowhere to get the newer Echo from yet, Close is the next step.
       return ViewerMessage(
         device: macs.here,
         badge: grey(ViewerFigure.download),
         title: ViewerWords.newerThere(name),
         body: ViewerWords.newerThereBody(name, here: here),
-        secondary: downloads ? close : nil,
-        action: downloads ? next(ViewerWords.downloadUpdate, .download) : next(ViewerWords.close, .close)
+        secondary: canDownload ? close : nil,
+        action: canDownload ? next(ViewerWords.downloadUpdate, .download) : next(ViewerWords.close, .close)
       )
     case .otherVersion(newer: false):
       state.status = ViewerWords.otherVersionState

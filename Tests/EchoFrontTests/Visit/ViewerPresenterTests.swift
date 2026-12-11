@@ -66,7 +66,8 @@ struct ViewerPresenterTests {
       pairAgainFailed: pairAgainFailed,
       routed: routed,
       keys: keys,
-      keysCapped: keysCapped
+      keysCapped: keysCapped,
+      canDownload: here == .mac
     )
   }
 

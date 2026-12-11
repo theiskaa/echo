@@ -515,7 +515,7 @@ package final class Visit {
     case .pairAgain:
       pairAgain()
     case .download:
-      front.download()
+      front.download?()
     case .cancelTransfer:
       files?.cancel()
     case .bringFiles:
@@ -936,6 +936,7 @@ package final class Visit {
       typed: visit?.typed == true && visit?.key == nil,
       keys: facts.shortcut.shown,
       keysCapped: facts.shortcut.capped,
+      canDownload: front.download != nil,
       saving: facts.saving
     )
   }
