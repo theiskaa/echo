@@ -2,16 +2,19 @@ import CoreGraphics
 import EchoUI
 
 /// Where the picture sits on the stage. At Fit it is as large as the stage, in the screen's own pixels
-/// (``StagePixels``), its own corner rounded; at 100% it is one of the Mac's pixels to each pixel of this screen, or as
-/// large as fits the stage when the Mac has fewer pixels than that, so it is never smaller than at Fit. At 100% it
-/// scrolls in the stage, whose corner is rounded instead, and is centred while smaller than the stage. Its size in
-/// points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one of
-/// the screen's. Pure, so it is tested without a screen.
+/// (``StagePixels``), its own corner rounded; at 100% it is the Mac at its own size, one of its points to each point of
+/// this screen, or as large as fits the stage when the Mac is smaller than that, so it is never smaller than at Fit. At
+/// 100% it scrolls in the stage, whose corner is rounded instead, and is centred while smaller than the stage. Its size
+/// in points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one
+/// of the screen's. The Mac is asked for the picture's pixels, or its display's own where those are fewer, as it never
+/// makes its picture larger. Pure, so it is tested without a screen.
 nonisolated struct StageLayout: Equatable {
   /// The picture's size, in points.
   let size: CGSize
   /// The size in pixels the picture is drawn at.
   let pixels: CGSize
+  /// The size in pixels the Mac is asked for: the picture's, or at 100% the display's where those are fewer.
+  let viewport: CGSize
   /// The room on each side of the picture while it is smaller than the stage, across and down, in points.
   let margin: CGSize
   /// Whether the picture's own corner is rounded, at Fit; at 100% the stage's is, and the picture scrolls in it.
@@ -23,20 +26,24 @@ nonisolated struct StageLayout: Equatable {
   ///   - room: The stage's size, in points.
   ///   - scale: Fit, or 100%.
   ///   - display: The shown display's size in pixels, once known.
+  ///   - points: The shown display's size in the Mac's points, once known.
   ///   - nativeScale: The screen's pixels per point as the panel draws them; nothing is laid out until it is known.
-  init(room: CGSize, scale: ViewerScale, display: CGSize?, nativeScale: CGFloat) {
+  init(room: CGSize, scale: ViewerScale, display: CGSize?, points: CGSize?, nativeScale: CGFloat) {
     let actual = scale == .actual ? display.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil } : nil
     roundsPicture = actual == nil
     guard nativeScale > 0 else {
-      (size, pixels, margin) = (.zero, .zero, .zero)
+      (size, pixels, viewport, margin) = (.zero, .zero, .zero, .zero)
       return
     }
     let fitted = StagePixels.of(
       actual.map { PictureFit.frame(display: $0, in: room).size } ?? room,
       nativeScale: nativeScale
     )
-    pixels = actual.flatMap { $0.width > fitted.width || $0.height > fitted.height ? $0 : nil } ?? fitted
-    size = CGSize(width: pixels.width / nativeScale, height: pixels.height / nativeScale)
+    let own = StagePixels.of(points ?? .zero, nativeScale: nativeScale)
+    let drawn = actual != nil && (own.width > fitted.width || own.height > fitted.height) ? own : fitted
+    pixels = drawn
+    viewport = actual.flatMap { drawn.width > $0.width || drawn.height > $0.height ? $0 : nil } ?? drawn
+    size = CGSize(width: drawn.width / nativeScale, height: drawn.height / nativeScale)
     margin = CGSize(
       width: Self.wholePixels(max(.zero, (room.width - size.width) / 2), nativeScale: nativeScale),
       height: Self.wholePixels(max(.zero, (room.height - size.height) / 2), nativeScale: nativeScale)

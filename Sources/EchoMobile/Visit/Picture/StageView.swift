@@ -45,7 +45,7 @@
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // What it last laid out for, so a change lays it out again.
-    private var shown: (scale: ViewerScale, shape: CGSize?)?
+    private var shown: (scale: ViewerScale, shape: CGSize?, points: CGSize?)?
     // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a
     // new display begins.
     private var opensAtTopLeft = false
@@ -109,8 +109,8 @@
       guard let pane else {
         return
       }
-      if shown?.scale != pane.scale || shown?.shape != pane.shape {
-        shown = (pane.scale, pane.shape)
+      if shown?.scale != pane.scale || shown?.shape != pane.shape || shown?.points != pane.points {
+        shown = (pane.scale, pane.shape, pane.points)
         opensAtTopLeft = pane.scale == .actual
         if pane.scale == .fit {
           anchor = nil
@@ -175,7 +175,13 @@
       }
       scroller.frame = bounds
       let nativeScale = window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
-      let layout = StageLayout(room: bounds.size, scale: pane.scale, display: pane.shape, nativeScale: nativeScale)
+      let layout = StageLayout(
+        room: bounds.size,
+        scale: pane.scale,
+        display: pane.shape,
+        points: pane.points,
+        nativeScale: nativeScale
+      )
       self.layout = layout
       let picture = pane.metalLayer
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
@@ -212,7 +218,7 @@
         anchor = nil
       }
       placeTyper()
-      pane.resize(layout.pixels)
+      pane.resize(layout.viewport)
     }
 
     /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls

@@ -334,9 +334,9 @@ final class StagePane {
     tell(next())
   }
 
-  /// The stage laid out, at the size it draws the picture at: a new shape waiting for it is told now.
+  /// The stage laid out, at the size it asks the Mac for: a new shape waiting for it is told now.
   ///
-  /// - Parameter pixels: The size in pixels the picture is drawn at.
+  /// - Parameter pixels: The size in pixels the Mac is asked for.
   func resize(_ pixels: CGSize) {
     self.pixels = pixels
     let resized = next()
