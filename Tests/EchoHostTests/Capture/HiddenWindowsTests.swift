@@ -22,69 +22,117 @@ struct HiddenWindowsTests {
     #expect(heard.withLock { $0 } == 2)
   }
 
-  @Test("waiting on a window is answered once every picture running has left that window out")
+  @Test("waiting on a window is answered yes once every picture running has left that window out")
   func answeredOnceLeftOut() async {
-    let hidden = HiddenWindows()
+    let hidden = HiddenWindows(pause: ManualClock.never)
     let first = hidden.watch {}
     let second = hidden.watch {}
     hidden.left(out: [], by: first)
     hidden.left(out: [], by: second)
     hidden.hide(42)
-    async let left: Void = hidden.whenLeftOut(42)
+    async let left = hidden.whenLeftOut(42)
     await eventually { hidden.waiting == 1 }
     hidden.left(out: [42], by: first)
     #expect(hidden.waiting == 1)
     hidden.left(out: [42, 7], by: second)
     #expect(hidden.waiting == 0)
-    await left
+    #expect(await left)
   }
 
   @Test("a picture that took a set which asked for the window but didn't find it doesn't answer the wait for it")
   func notFoundKeepsWaiting() async {
-    let hidden = HiddenWindows()
+    let hidden = HiddenWindows(pause: ManualClock.never)
     let picture = hidden.watch {}
     hidden.left(out: [], by: picture)
     hidden.hide(42)
-    async let left: Void = hidden.whenLeftOut(42)
+    async let left = hidden.whenLeftOut(42)
     await eventually { hidden.waiting == 1 }
     hidden.left(out: [7], by: picture)
     #expect(hidden.waiting == 1)
     hidden.left(out: [7, 42], by: picture)
-    #expect(hidden.waiting == 0)
-    await left
+    #expect(await left)
   }
 
-  @Test("waiting on a window is answered at once when no picture runs, and as the last one running stops")
+  @Test("waiting on a window is answered yes at once when no picture runs, and as the last one running stops")
   func noPicture() async {
-    let hidden = HiddenWindows()
+    let hidden = HiddenWindows(pause: ManualClock.never)
     hidden.hide(42)
-    await hidden.whenLeftOut(42)
+    #expect(await hidden.whenLeftOut(42))
     let picture = hidden.watch {}
-    await hidden.whenLeftOut(42)
+    #expect(await hidden.whenLeftOut(42))
     hidden.left(out: [], by: picture)
-    async let stopped: Void = hidden.whenLeftOut(42)
+    async let stopped = hidden.whenLeftOut(42)
     await eventually { hidden.waiting == 1 }
     hidden.left(out: nil, by: picture)
-    #expect(hidden.waiting == 0)
-    await stopped
+    #expect(await stopped)
     hidden.left(out: [], by: picture)
-    async let finished: Void = hidden.whenLeftOut(42)
+    async let finished = hidden.whenLeftOut(42)
     await eventually { hidden.waiting == 1 }
     hidden.unwatch(picture)
-    #expect(hidden.waiting == 0)
-    await finished
+    #expect(await finished)
   }
 
-  @Test("a wait whose task is cancelled ends, though the window is never left out")
-  func cancelled() async {
-    let hidden = HiddenWindows()
+  @Test("a window waited on is required of every stream until it is let back, so one that didn't find it may not run")
+  func required() async {
+    let hidden = HiddenWindows(pause: ManualClock.never)
+    hidden.hide(42)
+    hidden.hide(7)
+    #expect(hidden.allows([]))
+    #expect(await hidden.whenLeftOut(42))
+    #expect(!hidden.allows([]))
+    #expect(!hidden.allows([7]))
+    #expect(hidden.allows([7, 42]))
+    hidden.unhide(42)
+    #expect(hidden.allows([7]))
+  }
+
+  @Test("waiting on a window tells a picture that hasn't left it out to take its filter again, and no other")
+  func tellsThoseBehind() async {
+    let hidden = HiddenWindows(pause: ManualClock.never)
+    let told = Recorder<String>()
+    let behind = hidden.watch { told.record("behind") }
+    let ahead = hidden.watch { told.record("ahead") }
+    hidden.hide(42)
+    hidden.left(out: [], by: behind)
+    hidden.left(out: [42], by: ahead)
+    let heard = told.all.count
+    async let left = hidden.whenLeftOut(42)
+    await eventually { hidden.waiting == 1 }
+    #expect(told.all.dropFirst(heard) == ["behind"])
+    hidden.left(out: [42], by: behind)
+    #expect(await left)
+  }
+
+  @Test("a wait is answered no when its task is cancelled, the window is let back, or it was never left out")
+  func answeredNo() async {
+    let hidden = HiddenWindows(pause: ManualClock.never)
     let picture = hidden.watch {}
     hidden.left(out: [], by: picture)
+    #expect(await hidden.whenLeftOut(42) == false)
+    hidden.hide(42)
     // Unstructured: the wait under test, cancelled below.
-    let waiting = Task { await hidden.whenLeftOut(42) }
+    let cancelled = Task { await hidden.whenLeftOut(42) }
     await eventually { hidden.waiting == 1 }
-    waiting.cancel()
-    await waiting.value
+    cancelled.cancel()
+    #expect(await cancelled.value == false)
+    async let letBack = hidden.whenLeftOut(42)
+    await eventually { hidden.waiting == 1 }
+    hidden.unhide(42)
+    #expect(await letBack == false)
     #expect(hidden.waiting == 0)
+  }
+
+  @Test("a wait that a capture never answers ends with no once its time is up, by the clock it is given")
+  func bounded() async {
+    let clock = ManualClock()
+    let hidden = HiddenWindows(pause: { try await clock.sleep(for: $0) })
+    let picture = hidden.watch {}
+    hidden.left(out: [], by: picture)
+    hidden.hide(42)
+    async let left = hidden.whenLeftOut(42)
+    await eventually { clock.sleeping == 1 && hidden.waiting == 1 }
+    clock.advance(by: HiddenWindows.longestWait)
+    #expect(await left == false)
+    #expect(!hidden.allows([]))
   }
 }

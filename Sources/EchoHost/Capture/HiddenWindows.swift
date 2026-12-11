@@ -6,77 +6,139 @@ import Synchronization
 public final class HiddenWindows: Sendable {
   private struct State {
     var numbers: Set<UInt32> = []
+    // The windows whose leaving out was waited on: what they show must reach no viewer, so a stream that can't leave
+    // one out stops, until the window is let back.
+    var required: Set<UInt32> = []
     var watchers: [UInt64: @Sendable () -> Void] = [:]
     // What each picture whose stream runs or starts leaves out now, by its watcher's token.
     var leftOut: [UInt64: Set<UInt32>] = [:]
-    var waiting: [UInt64: (number: UInt32, wake: CheckedContinuation<Void, Never>)] = [:]
+    var waiting: [UInt64: (number: UInt32, answer: CheckedContinuation<Bool, Never>)] = [:]
     var next: UInt64 = 0
 
     // Those waiting on a window every picture now leaves out, taken off the list.
-    mutating func answered() -> [CheckedContinuation<Void, Never>] {
-      let answered = waiting.filter { waiter in leftOut.values.allSatisfy { $0.contains(waiter.value.number) } }
-      for id in answered.keys {
+    mutating func leftOutNow() -> [CheckedContinuation<Bool, Never>] {
+      let leftOut = leftOut
+      return take { number in leftOut.values.allSatisfy { $0.contains(number) } }
+    }
+
+    mutating func take(_ matches: (UInt32) -> Bool) -> [CheckedContinuation<Bool, Never>] {
+      let taken = waiting.filter { matches($0.value.number) }
+      for id in taken.keys {
         waiting[id] = nil
       }
-      return answered.values.map(\.wake)
+      return taken.values.map(\.answer)
     }
   }
 
+  /// How long a wait for a window to be left out lasts. Not measured: listing the windows and changing a stream's
+  /// filter take a fraction of a second, so this only bounds a capture that never answers.
+  static let longestWait = Duration.seconds(3)
+
   private let state = Mutex(State())
+  private let pause: @Sendable (Duration) async throws -> Void
 
   /// Creates an empty set.
-  public init() {}
+  public convenience init() {
+    self.init(pause: { try await Task.sleep(for: $0) })
+  }
+
+  init(pause: @escaping @Sendable (Duration) async throws -> Void) {
+    self.pause = pause
+  }
 
   /// Leaves a window out of the picture from now on.
   ///
   /// - Parameter number: Its window number.
   public func hide(_ number: Int) {
-    change { $0.insert(UInt32(truncatingIfNeeded: number)).inserted }
+    change { $0.numbers.insert(UInt32(truncatingIfNeeded: number)).inserted }
   }
 
-  /// Stops leaving a window out, as it closes.
+  /// Stops leaving a window out, as it closes; it is required no longer, and a wait for it is answered no.
   ///
   /// - Parameter number: Its window number.
   public func unhide(_ number: Int) {
-    change { $0.remove(UInt32(truncatingIfNeeded: number)) != nil }
+    let number = UInt32(truncatingIfNeeded: number)
+    let waiting = state.withLock { state in
+      state.required.remove(number)
+      return state.take { $0 == number }
+    }
+    for answer in waiting {
+      answer.resume(returning: false)
+    }
+    change { $0.numbers.remove(number) != nil }
   }
 
-  /// Waits until every picture running has left a window out, so what is drawn in it from then on reaches no viewer;
-  /// returns at once when no picture runs, and when the task waiting is cancelled. A picture that starts later
-  /// leaves out every window in the set before its first frame goes.
+  /// Waits until every picture running has left a window out, and says whether what is drawn in it from then on
+  /// reaches no viewer. Only on true may the window show what no viewer may see.
   ///
-  /// The window must be left out with ``hide(_:)`` first. A window the capture can't find is never left out, so the
-  /// wait for it lasts until every picture running stops.
+  /// From this call until ``unhide(_:)`` the window is required: a stream that can't leave it out stops rather than
+  /// send a frame that may hold it, and a picture that starts later never runs without leaving it out. So the answer
+  /// is true at once when no picture runs.
   ///
-  /// - Parameter number: Its window number.
-  public func whenLeftOut(_ number: Int) async {
+  /// - Parameter number: Its window number, left out with ``hide(_:)`` before.
+  /// - Returns: False when the window isn't left out, the wait took too long, or its task was cancelled.
+  public func whenLeftOut(_ number: Int) async -> Bool {
     let number = UInt32(truncatingIfNeeded: number)
-    let id = state.withLock { state in
+    let (id, behind) = state.withLock { state -> (UInt64?, [@Sendable () -> Void]) in
+      guard state.numbers.contains(number) else {
+        return (nil, [])
+      }
+      state.required.insert(number)
       state.next += 1
-      return state.next
+      // A picture that took its filter before the window was required, without finding it, takes it again.
+      let behind = state.leftOut.filter { !$0.value.contains(number) }
+      return (state.next, behind.keys.compactMap { state.watchers[$0] })
     }
+    guard let id else {
+      return false
+    }
+    for changed in behind {
+      changed()
+    }
+    let pause = pause
+    return await withTaskGroup(of: Bool.self) { group in
+      group.addTask { await self.answer(id, for: number) }
+      group.addTask {
+        try? await pause(Self.longestWait)
+        return false
+      }
+      let first = await group.next() ?? false
+      group.cancelAll()
+      return first
+    }
+  }
+
+  private func answer(_ id: UInt64, for number: UInt32) async -> Bool {
     await withTaskCancellationHandler {
-      await withCheckedContinuation { wake in
-        let wakes = state.withLock { state -> [CheckedContinuation<Void, Never>] in
-          guard !Task.isCancelled else {
-            return [wake]
+      await withCheckedContinuation { answer in
+        let now = state.withLock { state -> (answers: [CheckedContinuation<Bool, Never>], leftOut: Bool) in
+          guard !Task.isCancelled, state.numbers.contains(number) else {
+            return ([answer], false)
           }
-          state.waiting[id] = (number, wake)
-          return state.answered()
+          state.waiting[id] = (number, answer)
+          return (state.leftOutNow(), true)
         }
-        for wake in wakes {
-          wake.resume()
+        for answer in now.answers {
+          answer.resume(returning: now.leftOut)
         }
       }
     } onCancel: {
       let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
-      waiter?.wake.resume()
+      waiter?.answer.resume(returning: false)
     }
   }
 
   /// How many wait on a window now.
   var waiting: Int {
     state.withLock { $0.waiting.count }
+  }
+
+  /// Whether a stream that leaves these windows out may run: only when every window waited on is among them.
+  ///
+  /// - Parameter found: The windows the capture found among those asked for, which the stream leaves out.
+  /// - Returns: Whether nothing that must reach no viewer would show.
+  func allows(_ found: Set<UInt32>) -> Bool {
+    state.withLock { $0.required.isSubset(of: found) }
   }
 
   /// What a picture leaves out now, said by the picture as its stream takes each set: the windows the capture found
@@ -87,12 +149,12 @@ public final class HiddenWindows: Sendable {
   ///   - numbers: The windows its stream leaves out.
   ///   - token: What ``watch(_:)`` returned to the picture.
   func left(out numbers: Set<UInt32>?, by token: UInt64) {
-    let wakes = state.withLock { state in
+    let answers = state.withLock { state in
       state.leftOut[token] = numbers
-      return state.answered()
+      return state.leftOutNow()
     }
-    for wake in wakes {
-      wake.resume()
+    for answer in answers {
+      answer.resume(returning: true)
     }
   }
 
@@ -101,7 +163,8 @@ public final class HiddenWindows: Sendable {
     state.withLock { $0.numbers }
   }
 
-  /// Calls `changed` whenever the set changes, until ``unwatch(_:)``.
+  /// Calls `changed` whenever the set changes, or a window a picture hasn't left out comes to be waited on, until
+  /// ``unwatch(_:)``.
   ///
   /// - Parameter changed: Called on no particular thread.
   /// - Returns: What ``unwatch(_:)`` takes.
@@ -122,9 +185,9 @@ public final class HiddenWindows: Sendable {
   }
 
   // Watchers hear of a real change only: a window shown again, already left out, costs the picture nothing.
-  private func change(_ apply: (inout Set<UInt32>) -> Bool) {
+  private func change(_ apply: (inout State) -> Bool) {
     let watchers = state.withLock { state in
-      apply(&state.numbers) ? Array(state.watchers.values) : []
+      apply(&state) ? Array(state.watchers.values) : []
     }
     for changed in watchers {
       changed()

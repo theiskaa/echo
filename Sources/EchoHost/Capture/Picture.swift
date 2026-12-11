@@ -201,7 +201,9 @@ actor Picture {
     }
     let hiding = hidden.numbers
     let screen = try await Screen.current(hiding: hiding)
-    guard !finished, let display = screen.display(viewport.display) else {
+    // A window that must reach no viewer and wasn't found: no stream is made that might show it.
+    guard !finished, hidden.allows(Self.numbers(of: screen.hidden)), let display = screen.display(viewport.display)
+    else {
       throw .captureFailed
     }
     let size = StreamSize(
@@ -250,7 +252,7 @@ actor Picture {
       try ran.get()
       throw .captureFailed
     }
-    leftOut = Set(screen.hidden.map(\.windowID))
+    leftOut = Self.numbers(of: screen.hidden)
     tellLeftOut()
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
     guard await settled(stream, hiding: hiding), self.stream === stream else {
@@ -317,7 +319,7 @@ actor Picture {
   // A stream started or resized: a window that opened or closed meanwhile, or an update that failed while the stream
   // changed, is left out, or let back, now: false if that fails, as the stream is gone, and so is the picture.
   private func settled(_ stream: ScreenStream, hiding: Set<CGWindowID>) async -> Bool {
-    if dirty || hidden.numbers != hiding {
+    if dirty || hidden.numbers != hiding || !hidden.allows(leftOut) {
       await hiddenChanged()
       return self.stream === stream
     }
@@ -399,8 +401,8 @@ actor Picture {
     }
   }
 
-  // Tried twice; a picture that can't leave out another Mac's screen stops rather than show it. False when it
-  // stopped, or the stream changed meanwhile.
+  // Tried twice; a picture that can't leave out another Mac's screen, or a window that must reach no viewer and
+  // wasn't found, stops rather than show it. False when it stopped, or the stream changed meanwhile.
   private func applyHidden() async -> Bool {
     let number = streamNumber
     for _ in 0..<Self.filterTries {
@@ -411,10 +413,10 @@ actor Picture {
       guard number == streamNumber, self.stream === stream else {
         return false
       }
-      if let screen, await stream.hide(screen.hidden, on: display) {
+      if let screen, hidden.allows(Self.numbers(of: screen.hidden)), await stream.hide(screen.hidden, on: display) {
         // Said only for the stream still running: one replaced meanwhile says nothing for its successor.
         if number == streamNumber, self.stream === stream {
-          leftOut = Set(screen.hidden.map(\.windowID))
+          leftOut = Self.numbers(of: screen.hidden)
           tellLeftOut()
         }
         return true
@@ -423,7 +425,7 @@ actor Picture {
     guard number == streamNumber else {
       return false
     }
-    Log.picture.error("The picture couldn't leave out a window showing another Mac, so it stopped")
+    Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
     halt()
     notify(.pictureFailed)
     await stopStream()
@@ -480,6 +482,10 @@ actor Picture {
     self.stream = nil
     tellLeftOut()
     await stop(stream)
+  }
+
+  private static func numbers(of windows: [SCWindow]) -> Set<CGWindowID> {
+    Set(windows.map(\.windowID))
   }
 
   // What the picture leaves out now, for those waiting on a window: nothing of it can go while no stream runs and
