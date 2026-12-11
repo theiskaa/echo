@@ -251,20 +251,23 @@ struct AdmissionInviteTests {
     #expect(door.isGood(invite, from: KeyHash.sample("the device that scanned")))
   }
 
-  @Test("an invite for another Mac's key is left aside: no proof goes to this Mac, which pairs by the code")
-  func anotherMacsInvite() async throws {
-    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+  @Test("a Mac whose key isn't the invite's is refused before a word is said: no proof, and no pairing by the code")
+  func anotherMacsInvite() async {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let door = door()
-    async let viewerName = Admission.admit(
+    async let hostSide = try? Admission.admit(
       host,
       as: "work",
       paired: false,
       approval: door.approval(for: host),
       pause: ManualClock.never
     )
-    _ = try await enter(viewer, with: .sample(for: KeyHash.sample("another Mac")))
-    #expect(try await viewerName == "Home")
-    #expect(door.asked.last?.code != nil)
+    await #expect(throws: LinkError.otherKey("work")) {
+      try await enter(viewer, with: .sample(for: KeyHash.sample("another Mac")))
+    }
+    close()
+    #expect(await hostSide == nil)
+    #expect(door.asked.all.isEmpty)
   }
 
   @Test("a viewer that forgot a Mac which still knows it is let in when the invite's key is the link's, and only then")
@@ -288,9 +291,10 @@ struct AdmissionInviteTests {
       approval: door.approval(for: other.host),
       pause: ManualClock.never
     )
-    await #expect(throws: LinkError.forgotten("work")) {
+    await #expect(throws: LinkError.otherKey("work")) {
       try await enter(other.viewer, with: .sample(for: KeyHash.sample("another Mac")))
     }
+    other.close()
     _ = await welcomedAgain
   }
 

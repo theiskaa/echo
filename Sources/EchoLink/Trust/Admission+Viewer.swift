@@ -11,8 +11,8 @@ extension Admission {
   ///   - macName: What the person calls the shared Mac, for the sentence when it doesn't let this one in.
   ///   - name: This Mac's name.
   ///   - knowsMac: Whether the shared Mac's key, as the handshake proved it, is already paired here.
-  ///   - invite: The invite scanned off the shared Mac's screen, if any; one for another key than the link's is left
-  ///     aside.
+  ///   - invite: The invite scanned off the shared Mac's screen, if any. A link whose key isn't the invite's is
+  ///     refused before a word is said on it.
   ///   - asking: Called once the invite's proof is sent, as the person at the shared Mac is asked next.
   ///   - pause: The clock's sleep, which every deadline here waits on.
   ///   - confirm: Shows the code and returns whether the person here says it matches; cancelled when pairing ends
@@ -21,7 +21,8 @@ extension Admission {
   /// - Throws: ``LinkError/refused(_:)`` when the link ends before an answer, as when the shared Mac turns this one
   ///   away; ``LinkError/forgotten(_:)`` when the shared Mac knows this one but not the other way round;
   ///   ``LinkError/declined(_:)`` when either person doesn't confirm; ``LinkError/inviteSpent(_:used:)`` when the
-  ///   invite is good no more; ``LinkError/otherVersion(newer:)`` and ``LinkError/garbled`` when the two can't talk.
+  ///   invite is good no more; ``LinkError/otherKey(_:)`` when the link's key isn't the invite's;
+  ///   ``LinkError/otherVersion(newer:)`` and ``LinkError/garbled`` when the two can't talk.
   public static func enter(
     _ link: Link,
     calling macName: String,
@@ -32,11 +33,14 @@ extension Admission {
     pause: @escaping @Sendable (Duration) async throws -> Void,
     confirm: @escaping @Sendable (PairingCode) async -> Bool
   ) async throws(LinkError) -> String {
+    // Only the Mac that showed the code: another's link gets no proof, and never falls back to comparing a code the
+    // person didn't ask to compare.
+    guard invite.map({ $0.keyHash == link.peer }) ?? true else {
+      throw .otherKey(macName)
+    }
     let welcome = try await welcome(on: link, saying: Hello(name: name), refused: .refused(macName), pause: pause)
     // Named, as the shared Mac names a viewer that gives no name.
     let shared = named(welcome.name)
-    // Only for the Mac that showed it: the proof never goes on a link whose key isn't the invite's.
-    let invite = invite.flatMap { $0.keyHash == link.peer ? $0 : nil }
     if welcome.paired {
       // The person read that key off the Mac's own screen, which is what comparing the code stood for.
       guard knowsMac || invite != nil else {
