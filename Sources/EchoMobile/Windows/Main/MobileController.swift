@@ -277,7 +277,7 @@ final class MobileController {
     case .columns(let made):
       keepColumns(made)
     case .openSettings:
-      settings.open()
+      keepLook(settings.open())
     case .closeSettings:
       closeSettings()
     case .settingsPath(let path):
@@ -338,7 +338,7 @@ final class MobileController {
     case .saveEnergy(let on):
       preferences.saveEnergy = on
     case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
-      settings.open()
+      keepLook(settings.open())
       openPages(MobileSettingsSession.customizeKeys)
     case .keyEditor(.newShortcut):
       settings.openShortcut(ShortcutDraft(new: UUID().uuidString))

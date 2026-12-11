@@ -25,9 +25,13 @@ nonisolated struct MobileSettingsSession: Equatable {
     isOpen && path.last == .section(.keyboard)
   }
 
-  /// Opens Settings, on its first page.
-  mutating func open() {
+  /// Opens Settings, on its first page. A name being changed from the Mac's row or page under it is kept as it shows,
+  /// as anything else done in the Mac's window keeps it.
+  ///
+  /// - Returns: The draft to keep, if one was open.
+  mutating func open() -> MacEdit? {
     isOpen = true
+    return answer(.save)
   }
 
   /// Closes Settings. It opens on its first page next time, with no failure shown, and a name being changed is kept

@@ -11,7 +11,7 @@ struct MobileSettingsSessionTests {
   @Test("a shortcut's form opens over Customize Keys, and going back from it lets its draft go")
   func shortcutForm() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     session.openShortcut(ShortcutDraft(new: "a"))
     #expect(session.path == [.section(.keyboard), .customizeKeys, .shortcut])
     #expect(session.shortcut?.id == "a")
@@ -26,20 +26,20 @@ struct MobileSettingsSessionTests {
   @Test("Settings opens on its first page, also after pages were open when it closed")
   func opensOnFirstPage() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     #expect(session.isOpen)
     #expect(session.path.isEmpty)
     session.show([.section(.macs), .mac("studio")])
     _ = session.close()
     #expect(!session.isOpen)
-    session.open()
+    _ = session.open()
     #expect(session.path.isEmpty)
   }
 
   @Test("Keyboard's page is where a shortcut is recorded only while it is the page in front")
   func keyboardInFront() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     #expect(!session.showsKeyboard)
     session.show([.section(.keyboard)])
     #expect(session.showsKeyboard)
@@ -47,10 +47,21 @@ struct MobileSettingsSessionTests {
     #expect(!session.showsKeyboard)
   }
 
+  @Test("opening Settings gives back the name being changed from a Mac's row or page, to keep as it shows")
+  func openingKeepsDraft() {
+    var session = MobileSettingsSession()
+    _ = session.edit(desk)
+    _ = session.answer(.name("Garage"))
+    let kept = session.open()
+    #expect(kept?.look == MacLook(name: "Garage"))
+    #expect(session.editing == nil)
+    #expect(session.isOpen)
+  }
+
   @Test("closing Settings gives back the name being changed, to keep as it shows")
   func closingKeepsDraft() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     _ = session.edit(studio)
     _ = session.answer(.name("Garage"))
     let kept = session.close()
@@ -84,7 +95,7 @@ struct MobileSettingsSessionTests {
   @Test("a Mac's page goes as Forget is asked for it, and the pages under it stay")
   func forgettingLeavesItsPage() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     session.show([.section(.macs), .mac("studio")])
     session.forgetting("studio")
     #expect(session.path == [.section(.macs)])
@@ -93,7 +104,7 @@ struct MobileSettingsSessionTests {
   @Test("a failed Forget shows why until Settings closes or a Forget goes through")
   func failureShows() {
     var session = MobileSettingsSession()
-    session.open()
+    _ = session.open()
     session.show([.section(.macs)])
     session.couldNotForget("The Macs couldn't be saved.")
     #expect(session.forgetFailed == "The Macs couldn't be saved.")
