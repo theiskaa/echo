@@ -7,9 +7,9 @@ import SwiftUI
 /// visit is open, a menu named for the Mac with its displays, Switch Apps, Spotlight and Quit App there, and the way
 /// out. What Echo has no use for, new items, saving, importing, printing, Find and the text styles, is taken away, so
 /// none of their keys is the system's while the person controls the Mac. While the keys go to the Mac, Echo's own items
-/// with keys are off, so their keys go there too; Take Control, which gives control back, Show Keys, which has no key,
-/// and the Mac's items, stay on. Help has Gestures, the gestures on the Mac's picture, which has no key either. Each
-/// item applies only while the window in front says so.
+/// drop their keys, so those keys go there too, and stay a click away; while a shortcut is recorded they are off. Help
+/// has Gestures, the gestures on the Mac's picture, which has no key. Each item applies only while the window in front
+/// says so.
 struct MobileCommands: Commands {
   @FocusedValue(\.mobileMenu) private var menu
 

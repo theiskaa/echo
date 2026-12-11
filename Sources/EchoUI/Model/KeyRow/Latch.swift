@@ -1,5 +1,4 @@
-/// Where a modifier on the keys row stands, as iOS's own Shift latches: one value the row draws and the modifier's
-/// latch keeps, so the two never drift.
+/// Where a modifier on the keys row stands, as iOS's own Shift latches, as the row draws it.
 public enum Latch: Equatable, Sendable {
   /// Up.
   case off

@@ -9,7 +9,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - visit: The visit as it shows, if one does.
   ///   - keys: The control shortcut, its recording, the remaps, and whether the keys row was asked for.
   /// - Returns: What the menu bar shows: the Mac's menu and Show Keys only while a visit is under way, not once it
-  ///   ended; Echo's own items with keys off while the keys go to the Mac or to the recorder, which would take them.
+  ///   ended; Echo's own items without their keys while the keys go to the Mac, and off while a shortcut is recorded.
   static func state(viewer: ViewerMenuState?, visit: VisitShown?, keys: MobileKeysChoice = MobileKeysChoice())
     -> MobileMenuState
   {

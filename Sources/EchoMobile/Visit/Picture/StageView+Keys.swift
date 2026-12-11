@@ -46,9 +46,9 @@
       return super.canPerformAction(action, withSender: sender)
     }
 
-    // While controlling, every action but the paste stops here, so nothing above the stage, the hosting controller, the
-    // scene or the app, performs the system's Quit, Copy or Undo for a key meant for the Mac, and the key reaches the
-    // stage. While watching, the search goes on as ever.
+    // While controlling, every one of the system's actions but the paste stops here, so nothing above the stage, the
+    // hosting controller, the scene or the app, performs the system's Quit, Copy or Undo for a key meant for the Mac,
+    // and the key reaches the stage. While watching, the search goes on as ever.
     override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
       let controlling = pane?.input.controlling == true
       guard !ResponderActions.stops(action: NSStringFromSelector(action), controlling: controlling) else {

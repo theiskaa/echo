@@ -5,12 +5,11 @@ import SwiftUI
 /// its ink, not its line, at the cell's middle (``KeyInk``), and locked, with the bar under it, the two centred as one.
 /// Its press is a gesture state: the gesture's end, which a press and lift in one moment leave as the only sign, sends
 /// the lift, and the state's reset, which comes after it and also as the system takes the touch, sends a cancel, which
-/// lets the key up and never counts as a tap, and after a lift finds nothing down. A key
-/// whose view goes while pressed, as the row narrows or More's tray closes, sends a cancel as it goes, which lets it up
-/// and never counts as a tap. Where the device plays haptics and the person keeps them on, a light tap goes with each
-/// press and a firmer one as a modifier locks. VoiceOver, Full Keyboard Access and Switch Control press it as a button,
-/// down and up together, and the Large Content Viewer shows its face big. A button can't be one: it tells only a tap,
-/// not the finger landing.
+/// lets the key up and never counts as a tap, and after a lift finds nothing down. A key whose view goes while pressed,
+/// as the row narrows or More's tray closes, sends a cancel as it goes, which lets it up and never counts as a tap.
+/// Where the device plays haptics and the person keeps them on, a light tap goes with each press and a firmer one as a
+/// modifier locks. VoiceOver, Full Keyboard Access and Switch Control press it as a button, down and up together, and
+/// the Large Content Viewer shows its face big. A button can't be one: it tells only a tap, not the finger landing.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap

@@ -259,7 +259,7 @@ final class StageKeys {
   /// row is let go as control stops.
   ///
   /// - Parameter change: The change.
-  /// - Returns: Whether the control shortcut went down among the keys.
+  /// - Returns: What the keys did: ``Outcome/toggle`` when the control shortcut went down among them.
   @discardableResult
   func row(_ change: (inout KeyRowPresses, Modifiers) -> [Key]) -> Outcome {
     sendRow(change(&row, reader.held))

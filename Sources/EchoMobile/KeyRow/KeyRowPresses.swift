@@ -20,8 +20,8 @@ import EchoWire
 /// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again. What each call
 /// returns goes to the Mac in order. Pure.
 nonisolated struct KeyRowPresses {
-  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, whether More's tray is open,
-  /// and the arrow going with how many have gone.
+  /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, and whether More's tray is
+  /// open.
   struct Shown: Equatable {
     /// Each modifier's latch, by its key.
     var latches: [KeyRowKey: Latch] = [:]

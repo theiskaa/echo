@@ -5,10 +5,10 @@
   /// The stage's gestures and their order. It makes each for what it does (``StageGesture``), taking a finger's touches
   /// alone for the fingers', a trackpad's or mouse's alone for theirs, and scrolls alone for the scrolls; keeps them,
   /// turns the fingers' on and off as control and how fingers point say, and answers for every one as its delegate, in
-  /// the order ``GestureOrder`` gives: the scroll view's pan by what it does too, and any other, as the system's, as
-  /// the system's. The scrolls begin only while the person controls the Mac, the pinch only as two fingers and the edge
-  /// swipe only from its band. A finger's landing is told once for each touch, and a let go cuts every one short. The
-  /// watch of every finger runs beside them all, as the system's do.
+  /// the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture is the system's. The scrolls
+  /// begin only while the person controls the Mac, the pinch only as two fingers and the edge swipe only from its band.
+  /// A finger's landing is told once for each touch, and a let go cuts every one short. The watch of every finger runs
+  /// beside them all, as the system's do.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.

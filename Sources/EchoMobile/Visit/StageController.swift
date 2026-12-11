@@ -146,7 +146,6 @@ final class StageController {
       system.keepsScreenLit(lit)
       self?.logScreen(lit)
     }
-    // The first time ever control is had by touch, the tip about the Mac trackpad's gestures shows.
     // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch; it
     // counts as shown only once it has shown.
     follow { [weak pane] in
