@@ -5,7 +5,7 @@ import EchoWire
 /// Spotlight. From the remap until ⌥ comes up the Mac holds ⌘ in ⌥'s place, as a person's ⌘ held there would be: more
 /// Tabs step through its switcher, ⇧Tab steps back, Q quits the app picked, and letting go of ⌥ picks it. A key other
 /// than Tab or Space pressed with ⌥ before a remap goes as it is.
-nonisolated struct Remaps: Equatable {
+nonisolated struct SwitcherRemap: Equatable {
   private static let starters: Set<UInt16> = [KeyCode.tab, KeyCode.space]
   private static let optionKeys: Set<UInt16> = [KeyCode.leftOption, KeyCode.rightOption]
 
@@ -17,7 +17,7 @@ nonisolated struct Remaps: Equatable {
   private var options: Set<UInt16> = []
   private var remapping = false
 
-  /// Creates the remaps.
+  /// Creates the remap.
   ///
   /// - Parameter isOn: Whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
   init(isOn: Bool) {

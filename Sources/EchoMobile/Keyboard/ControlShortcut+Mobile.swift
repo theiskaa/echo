@@ -6,7 +6,7 @@ nonisolated extension ControlShortcut {
   /// keyboard, a Magic Keyboard for iPad included, and iPadOS hands it to Echo. While controlling it takes and gives
   /// back control instead of reaching the Mac, where code editors comment a line with it and Finder and Safari show
   /// their status bar; ⌃⌘` stays an ordinary choice.
-  static let mobileStandard = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
+  static let standard = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
 
   /// The shortcuts iOS keeps as it ships, which never reach Echo or never reach it whole: switching apps, Spotlight,
   /// screenshots, Home, quitting, which closes the app's windows, Find and Bold, and ⌘., which arrives as a bare
@@ -23,7 +23,7 @@ nonisolated extension ControlShortcut {
 
   /// Why the shortcut can't take control on iOS, or nil when it can: also when it is one of the keys of the menu items
   /// only iOS has.
-  var mobileRefusal: Refusal? {
+  var refusal: Refusal? {
     refusal(kept: Self.iOSKept, ownKeys: MobileMenuKeys.chords)
   }
 }

@@ -13,34 +13,34 @@ struct MobileShortcutTests {
     ]
     for (code, modifiers) in kept {
       let shortcut = ControlShortcut(keyCode: code, character: code == KeyCode.tab ? "\t" : " ", modifiers: modifiers)
-      #expect(shortcut.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
+      #expect(shortcut.refusal == ControlShortcut.Refusal.systemKeeps)
     }
     let screenshot = ControlShortcut(keyCode: KeyCode.screenshots[0], character: "3", modifiers: [.shift, .command])
-    #expect(screenshot.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
+    #expect(screenshot.refusal == ControlShortcut.Refusal.systemKeeps)
   }
 
   @Test("⌘. is never accepted on iOS")
   func commandPeriodRefused() {
     let shortcut = ControlShortcut(keyCode: KeyCode.period, character: ".", modifiers: .command)
-    #expect(shortcut.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
+    #expect(shortcut.refusal == ControlShortcut.Refusal.systemKeeps)
   }
 
   @Test("⌘F, ⌘B and ⌘H are refused on iOS")
   func findBoldHomeRefused() {
     for (code, character) in [(KeyCode.f, "f"), (KeyCode.b, "b"), (KeyCode.h, "h")] {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: .command)
-      #expect(shortcut.mobileRefusal != nil)
+      #expect(shortcut.refusal != nil)
     }
   }
 
   @Test("the iOS default is ⌘/ and the Mac's stays ⌘Esc, and iOS's list and Echo's menu keys refuse neither")
   func standard() {
     let slash = ControlShortcut(keyCode: KeyCode.slash, character: "/", modifiers: .command)
-    #expect(ControlShortcut.mobileStandard == slash)
-    #expect(ControlShortcut.mobileStandard.shown == "⌘/")
-    #expect(ControlShortcut.mobileStandard.mobileRefusal == nil)
+    #expect(ControlShortcut.standard == slash)
+    #expect(ControlShortcut.standard.shown == "⌘/")
+    #expect(ControlShortcut.standard.refusal == nil)
     let grave = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
-    #expect(grave.mobileRefusal == nil)
+    #expect(grave.refusal == nil)
   }
 
   @Test("⌥Tab, ⇧⌥Tab and ⌥Space are Echo's own keys on iOS, whatever the remap switch says")
@@ -50,7 +50,7 @@ struct MobileShortcutTests {
     ]
     for (code, character, modifiers) in own {
       let shortcut = ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
-      #expect(shortcut.mobileRefusal == ControlShortcut.Refusal.echoUses)
+      #expect(shortcut.refusal == ControlShortcut.Refusal.echoUses)
       let typed = ShortcutTyped.of(
         keyCode: code,
         character: character,
@@ -65,6 +65,6 @@ struct MobileShortcutTests {
   @Test("⌘Q is refused on iOS as the system's own, which closes the app's windows")
   func quitKept() {
     let quit = ControlShortcut(keyCode: KeyCode.q, character: "q", modifiers: .command)
-    #expect(quit.mobileRefusal == ControlShortcut.Refusal.systemKeeps)
+    #expect(quit.refusal == ControlShortcut.Refusal.systemKeeps)
   }
 }

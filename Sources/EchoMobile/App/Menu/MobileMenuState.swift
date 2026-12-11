@@ -10,7 +10,7 @@ nonisolated struct MobileMenuState: Equatable {
   /// The Mac's own menu, named for it, while a visit is open; nil otherwise.
   var mac: MobileMacMenu?
   /// The control shortcut, Take Control's key.
-  var shortcut = ControlShortcut.mobileStandard
+  var shortcut = ControlShortcut.standard
   /// Whether Take Control applies: while control may be taken or given back, and no shortcut is being recorded, which
   /// may be this one.
   var toggles = false

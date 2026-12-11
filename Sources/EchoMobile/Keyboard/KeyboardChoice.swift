@@ -4,7 +4,7 @@ import EchoFront
 /// and ⌥Space go as ⌘Tab and ⌘Space, how a held key repeats, and whether ⌘. goes as Esc.
 nonisolated struct KeyboardChoice: Equatable, Sendable {
   /// The control shortcut.
-  var shortcut = ControlShortcut.mobileStandard
+  var shortcut = ControlShortcut.standard
   /// Whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space.
   var remaps = true
   /// How a held key repeats.

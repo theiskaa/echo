@@ -27,7 +27,7 @@ struct MobilePreferencesTests {
     let suite = try TestDefaults()
     let defaults = suite.defaults
     let first = MobilePreferences(defaults)
-    #expect(first.controlShortcut == .mobileStandard)
+    #expect(first.controlShortcut == .standard)
     #expect(first.remaps)
     let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     first.controlShortcut = picked
@@ -126,6 +126,6 @@ struct MobilePreferencesTests {
       character: "\t",
       modifiers: .command
     )
-    #expect(MobilePreferences(defaults).controlShortcut == .mobileStandard)
+    #expect(MobilePreferences(defaults).controlShortcut == .standard)
   }
 }

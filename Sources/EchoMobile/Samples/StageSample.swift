@@ -73,8 +73,8 @@
         passingNote: nil,
         pairAgainFailed: nil,
         routed: false,
-        keys: ControlShortcut.mobileStandard.capped,
-        keysCapped: ControlShortcut.mobileStandard.capped
+        keys: ControlShortcut.standard.capped,
+        keysCapped: ControlShortcut.standard.capped
       )
     }
 

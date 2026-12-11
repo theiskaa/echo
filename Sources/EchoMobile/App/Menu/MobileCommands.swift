@@ -33,7 +33,7 @@ struct MobileCommands: Commands {
       Button(viewer?.controlTitle ?? MenuBarWords.takeControl) {
         menu?.send(.toggleControl)
       }
-      .keyboardShortcut(KeyboardShortcut(menu?.state.shortcut ?? .mobileStandard))
+      .keyboardShortcut(KeyboardShortcut(menu?.state.shortcut ?? .standard))
       .disabled(menu?.state.toggles != true)
       Button(menu?.state.keysTitle ?? MobileMenuWords.showKeys) {
         menu?.send(.toggleKeys)

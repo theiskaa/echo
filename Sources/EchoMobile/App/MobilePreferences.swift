@@ -160,7 +160,7 @@ final class MobilePreferences {
     controlShortcut =
       defaults.data(forKey: Key.controlShortcut)
       .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
-      .flatMap { $0.mobileRefusal == nil ? $0 : nil } ?? .mobileStandard
+      .flatMap { $0.refusal == nil ? $0 : nil } ?? .standard
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
     showsKeys = defaults.bool(forKey: Key.showsKeys)

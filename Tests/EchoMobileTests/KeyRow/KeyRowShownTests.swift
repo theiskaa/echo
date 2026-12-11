@@ -3,7 +3,7 @@ import Testing
 
 @testable import EchoMobile
 
-struct KeyRowShowsTests {
+struct KeyRowShownTests {
   private let controlling = ViewerChromeState.studio(.controlling)
 
   private func shown(
@@ -14,8 +14,8 @@ struct KeyRowShowsTests {
     last: LastInput? = nil,
     hardwareKeyboard: Bool = true,
     sending: Bool = true
-  ) -> KeyRowShows.Shown {
-    KeyRowShows.shown(
+  ) -> KeyRowShown {
+    KeyRowShown.of(
       chrome,
       covered: covered,
       asked: asked,

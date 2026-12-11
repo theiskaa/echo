@@ -71,7 +71,7 @@ struct MobileMenuPresenterTests {
     #expect(state.scaleOn)
     #expect(!state.showsKeys)
     #expect(state.toggles)
-    #expect(state.shortcut == .mobileStandard)
+    #expect(state.shortcut == .standard)
     #expect(controlling.controlTitle == MenuBarWords.giveBack)
     let watching = MobileMenuPresenter.state(viewer: viewer, visit: nil)
     #expect(watching.settingsOn)

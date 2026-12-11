@@ -4,7 +4,7 @@ import Testing
 
 @testable import EchoMobile
 
-struct RemapsTests {
+struct SwitcherRemapTests {
   private let tab = KeyCode.tab
   private let space = KeyCode.space
   private let q = KeyCode.q
@@ -21,7 +21,7 @@ struct RemapsTests {
 
   @Test("⌥Tab sends ⌘Tab, and ⌥ held keeps the Mac's switcher open until ⌥ comes up")
   func optionTab() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     #expect(remaps.key(try key(leftOption, true, .option)) == [try key(leftOption, true, .option)])
     let switched = remaps.key(try key(tab, true, .option))
     let command = try key(leftCommand, true, .command)
@@ -35,7 +35,7 @@ struct RemapsTests {
 
   @Test("⇧⌥Tab steps back")
   func shiftOptionTab() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftShift, true, .shift))
     _ = remaps.key(try key(leftOption, true, [.shift, .option]))
     let switched = remaps.key(try key(tab, true, [.shift, .option]))
@@ -46,7 +46,7 @@ struct RemapsTests {
 
   @Test("while remapped, every key goes with ⌘ in ⌥'s place, after ⌥Space as after ⌥Tab")
   func commandInPlace() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     let spotlight = remaps.key(try key(space, true, .option))
     let command = try key(leftCommand, true, .command)
@@ -58,7 +58,7 @@ struct RemapsTests {
 
   @Test("⌥ with any other key before a remap goes as it is, and so does ⌃⌥Tab")
   func otherKeysUnchanged() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     #expect(remaps.key(try key(a, true, .option)) == [try key(a, true, .option)])
     #expect(remaps.key(try key(a, false, .option)) == [try key(a, false, .option)])
@@ -67,7 +67,7 @@ struct RemapsTests {
 
   @Test("with the remap off, ⌥Tab is ⌥Tab and ⌥Space is ⌥Space")
   func off() throws {
-    var remaps = Remaps(isOn: false)
+    var remaps = SwitcherRemap(isOn: false)
     _ = remaps.key(try key(leftOption, true, .option))
     #expect(remaps.key(try key(tab, true, .option)) == [try key(tab, true, .option)])
     #expect(remaps.key(try key(space, true, .option)) == [try key(space, true, .option)])
@@ -76,7 +76,7 @@ struct RemapsTests {
 
   @Test("with both ⌥ keys held, each goes up before ⌘ goes down, and ⌘ comes up with the last of them")
   func bothOptions() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     _ = remaps.key(try key(rightOption, true, .option))
     let switched = remaps.key(try key(tab, true, .option))
@@ -88,7 +88,7 @@ struct RemapsTests {
 
   @Test("a left ⌘ or another ⌥ pressed during a remap isn't sent, as the Mac already holds the ⌘ in their place")
   func heldCommandKept() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     _ = remaps.key(try key(tab, true, .option))
     #expect(remaps.key(try key(leftCommand, true, [.option, .command])) == [])
@@ -100,7 +100,7 @@ struct RemapsTests {
 
   @Test("a let go ends a remap, and ⌥Tab after it starts afresh with no ⌥ to lift")
   func letGoResets() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     _ = remaps.key(try key(tab, true, .option))
     remaps.letGo()
@@ -111,7 +111,7 @@ struct RemapsTests {
 
   @Test("turning the remaps off during one still lets the Mac's ⌘ go as ⌥ comes up")
   func offDuringRemap() throws {
-    var remaps = Remaps(isOn: true)
+    var remaps = SwitcherRemap(isOn: true)
     _ = remaps.key(try key(leftOption, true, .option))
     _ = remaps.key(try key(tab, true, .option))
     remaps.isOn = false

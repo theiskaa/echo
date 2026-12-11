@@ -53,7 +53,7 @@ enum MobileSettingsPresenter {
     let macs = paired.map { remembered($0, looks: looks) }
     let shortcut = ShortcutCardPresenter.card(
       keys.keyboard.shortcut,
-      standard: .mobileStandard,
+      standard: .standard,
       recording: keys.recording,
       typed: keys.typed,
       here: here

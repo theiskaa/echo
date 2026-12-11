@@ -44,7 +44,7 @@ final class MobileShortcutRecorder {
   /// Gives the control shortcut back to the one iOS starts with.
   func reset() {
     stop()
-    preferences.controlShortcut = .mobileStandard
+    preferences.controlShortcut = .standard
   }
 
   /// Stops waiting, as Settings closes.

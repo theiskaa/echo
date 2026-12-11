@@ -12,7 +12,7 @@ import SwiftUI
 /// a Forget that fails from there opens Settings on Macs, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. The list of Macs or Settings over a visit's
-/// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShows``); so does Help ›
+/// picture covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help ›
 /// Gestures. The card of the bar's saving mark opens over the picture, which goes on showing under it, and closes by
 /// itself once the device saves nothing; while it is open nothing goes to the Mac either, no key among it, and the
 /// keys row stays in its place, dimmed.
@@ -569,11 +569,11 @@ final class MobileController {
 
   // Whether the keys row shows over the visit's picture now. The soft keyboard comes up with typing, which isn't here
   // yet.
-  private var rowShown: KeyRowShows.Shown {
+  private var rowShown: KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden
     }
-    return KeyRowShows.shown(
+    return KeyRowShown.of(
       visit?.shown?.chrome,
       covered: pictureCovered,
       asked: preferences.showsKeys,

@@ -44,7 +44,7 @@ struct MobileShortcutRecorderTests {
     let kept = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
     #expect(recorder.last == .refused(kept, .systemKeeps))
     #expect(recorder.isRecording)
-    #expect(preferences.controlShortcut == .mobileStandard)
+    #expect(preferences.controlShortcut == .standard)
   }
 
   @Test("while ⌘. goes as Esc, ⌘. stops recording as Esc alone does, the shortcut as it was")
@@ -56,7 +56,7 @@ struct MobileShortcutRecorderTests {
     #expect(recorder.began(press(period, 0, MobileKeyCharacters.escape)))
     #expect(!recorder.isRecording)
     #expect(recorder.last == nil)
-    #expect(preferences.controlShortcut == .mobileStandard)
+    #expect(preferences.controlShortcut == .standard)
   }
 
   @Test("with ⌘. as Esc off, ⌘., which iPadOS gives as a bare Escape, is refused as ⌘., and it waits on")
@@ -77,7 +77,7 @@ struct MobileShortcutRecorderTests {
     recorder.toggle()
     _ = recorder.began(press(escape, 0, MobileKeyCharacters.escape))
     #expect(!recorder.isRecording)
-    #expect(preferences.controlShortcut == .mobileStandard)
+    #expect(preferences.controlShortcut == .standard)
   }
 
   @Test("while it doesn't record it takes no press, and the way back gives ⌃⌘` again")
@@ -86,7 +86,7 @@ struct MobileShortcutRecorderTests {
     #expect(!recorder.began(press(c, control | option, "c")))
     preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     recorder.reset()
-    #expect(preferences.controlShortcut == .mobileStandard)
+    #expect(preferences.controlShortcut == .standard)
   }
 
   private func made() -> (MobileShortcutRecorder, MobilePreferences) {

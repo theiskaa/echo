@@ -7,9 +7,9 @@ import EchoWire
 /// ones held go down on the Mac, as it never saw them go down. The control shortcut is caught here before anything is
 /// sent, watching or controlling (``ShortcutCatch``). While watching every other press goes on to the system, so Echo's
 /// own menu keys work. While controlling every press goes to the Mac as the Mac has it (``PressReader``), through the
-/// remaps (``Remaps``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only ⌘V
-/// goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the line
-/// about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``KeyRowPresses``),
+/// remaps (``SwitcherRemap``), with the newest key repeating as a Mac's own keyboard repeats it (``KeyRepeater``); only
+/// ⌘V goes on to the system, which makes it the paste that reads what was copied here. ⌘'s own press is kept, so the
+/// line about ⌘Tab can be told on coming back (``SwitchHint``). The keys row's keys come here too (``KeyRowPresses``),
 /// through the same shortcut, remaps and repeats, and every key typed goes with the modifiers latched on the row joined
 /// to those held; the menu's items that send a key with ⌘ go with those held alone, as a latch left on the row must
 /// never turn Quit App into logging out. What the row draws from is handed up as it changes.
@@ -46,7 +46,7 @@ final class StageKeys {
     }
   }
   private var reader = PressReader()
-  private var remaps = Remaps(isOn: true)
+  private var remaps = SwitcherRemap(isOn: true)
   private var shortcutCatch = ShortcutCatch()
   // The keys a menu item took and sent itself, whose own ups, if they come, are swallowed.
   private var taken: Set<UInt16> = []
@@ -208,7 +208,7 @@ final class StageKeys {
     repeater.stop()
     sendRow(row.endSwitch(held: reader.held))
     let modifiers = reader.held
-    if remaps.isOn, modifiers.contains(.option), Remaps.remaps(code) {
+    if remaps.isOn, modifiers.contains(.option), SwitcherRemap.remaps(code) {
       taken.insert(code)
       for down in [true, false] {
         if let key = Key(code: code, down: down, modifiers: modifiers) {
