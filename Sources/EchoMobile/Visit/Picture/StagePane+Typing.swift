@@ -13,11 +13,15 @@ extension StagePane {
   }
 
   /// The person moved the view by hand, zooming to a zoom or panning: the caret isn't followed until they type, and
-  /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:)``).
+  /// the zoom to type takes it in (``TypingZoom/personMoved(to:fit:typing:)``). A zoom asked while their fingers
+  /// zoomed is let go, so nothing zooms over what they came to.
   ///
   /// - Parameter value: The zoom they came to; nil for a pan.
   func movedByHand(to value: CGFloat?) {
     caretFollow.handMoved()
+    if value != nil {
+      zoomStopped()
+    }
     guard let fit else {
       return
     }

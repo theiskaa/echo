@@ -67,6 +67,22 @@ struct StagePaneTypingTests {
     #expect(pane.zoom == .fit)
   }
 
+  @Test("a pinch let go while the zoom to type waits for it is the person's, and nothing zooms over it at rest")
+  func pinchKeepsItsZoom() {
+    let (pane, _) = pane()
+    let asked = Recorder<StageZoom>()
+    pane.zoomToType = { zoom, _ in
+      asked.record(zoom)
+      return .busy
+    }
+    pane.input.typing = true
+    pane.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
+    pane.movedByHand(to: 1.5)
+    pane.zoomRested()
+    #expect(asked.all == [.zoomed(1)])
+    #expect(pane.zoom == .zoomed(1.5))
+  }
+
   @Test("hiding the keyboard goes back to Fit, and focus taking it away keeps the zoom")
   func hideGoesBack() {
     let (byFocus, _) = pane()
