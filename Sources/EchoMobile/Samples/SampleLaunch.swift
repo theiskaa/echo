@@ -9,7 +9,8 @@
   /// `-screen black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's
   /// screen that shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the
   /// sample's picture, controlling a Mac that isn't there, fingers pointing so, or only watching it with `-watch YES`;
-  /// with `-frames YES` pictures keep landing on it as from a stream. A narrower window is
+  /// with `-frames YES` pictures keep landing on it as from a stream, and with `-caret YES` focus goes into a stand-in
+  /// text field on it whose caret moves as the person types. A narrower window is
   /// approximate: the sample is narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
@@ -30,6 +31,8 @@
     let watch: Bool
     /// Whether pictures keep landing on the live stage.
     let frames: Bool
+    /// Whether focus goes into a stand-in text field on the live stage, whose caret moves as the person types.
+    let caret: Bool
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -51,7 +54,8 @@
         shape: shape,
         stage: arguments["stage"] as? String,
         watch: arguments["watch"] as? String == "YES",
-        frames: arguments["frames"] as? String == "YES"
+        frames: arguments["frames"] as? String == "YES",
+        caret: arguments["caret"] as? String == "YES"
       )
     }()
 

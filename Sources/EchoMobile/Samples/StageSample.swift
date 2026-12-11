@@ -24,8 +24,15 @@
     ///   - shape: The size in pixels of Studio's display; nil for the samples' own.
     ///   - device: The kind of device it runs on.
     ///   - watching: Whether it only watches Studio rather than controls it.
+    ///   - caret: Whether focus goes into a stand-in text field whose caret moves as the person types.
     /// - Returns: The pane.
-    static func pane(pointing: TouchMode, shape: CGSize?, device: DeviceKind, watching: Bool = false) -> StagePane {
+    static func pane(
+      pointing: TouchMode,
+      shape: CGSize?,
+      device: DeviceKind,
+      watching: Bool = false,
+      caret: Bool = false
+    ) -> StagePane {
       let pixels = shape ?? studio
       let display = DisplayInfo(
         id: 1,
@@ -52,11 +59,11 @@
         uncover: {},
         cutOff: { _, _ in }
       )
-      let caret = SampleCaret(pane: pane) { stream.mark = $0 }
+      let typing = SampleCaret(pane: pane) { stream.mark = $0 }
       pane.begin(
         VisitInput(clipboard: clipboard.reader()) { message in
           Log.stage.notice("Would send \(kind(of: message), privacy: .public)")
-          caret.sent(message)
+          typing.sent(message)
         }
       )
       pane.show(display: display)
@@ -64,8 +71,8 @@
       pane.draw(chrome(showing: display, device: device, mode: watching ? .watching : .controlling))
       // The way fingers point is the launch's, set here rather than worked out from the room.
       pane.pick(pointing)
-      if !watching {
-        caret.begin()
+      if caret, !watching {
+        typing.begin()
       }
       return pane
     }

@@ -44,7 +44,8 @@
             pointing: pointing,
             shape: sample.shape,
             device: kind,
-            watching: sample.watch
+            watching: sample.watch,
+            caret: sample.caret
           )
           pane = made
           if sample.frames {
