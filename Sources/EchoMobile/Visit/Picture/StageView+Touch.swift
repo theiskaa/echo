@@ -241,7 +241,7 @@
           let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
           showPointer(at: input.pointerMoved(finger, in: size))
         case .pointerTapped:
-          click(Click.primary, at: .zero, ring: nil)
+          click(Click.primary, at: input.pointerPoint(in: size), ring: nil)
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
