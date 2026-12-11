@@ -112,7 +112,7 @@
           ),
           KeyRowCap(
             key: .more,
-            face: .word("more"),
+            face: .more,
             name: "More Keys",
             value: trayOpen ? "Shown" : "Hidden",
             isOn: trayOpen

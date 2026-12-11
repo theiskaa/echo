@@ -183,7 +183,7 @@ nonisolated enum KeyRowPresenter {
     case .arrows: (.arrows, KeyRowWords.arrows)
     case .mode: (.symbol(KeyRowSymbols.mode), KeyRowWords.pointing)
     case .paste: (.symbol(KeyRowSymbols.paste), KeyRowWords.paste)
-    case .more: (.word(KeyRowWords.moreFace), KeyRowWords.more)
+    case .more: (.more, KeyRowWords.more)
     case .keyboard: (.symbol(KeyRowSymbols.keyboard), KeyRowWords.showKeyboard)
     case .function(let number): (.word(KeyRowWords.function(number)), KeyRowWords.function(number))
     case .forwardDelete: (.glyph(KeyRowSymbols.forwardDelete), KeyRowWords.forwardDelete)

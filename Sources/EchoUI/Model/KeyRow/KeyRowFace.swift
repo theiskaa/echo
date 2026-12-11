@@ -10,4 +10,6 @@ public enum KeyRowFace: Equatable, Sendable {
   case pageArrow(up: Bool)
   /// The arrows' joystick: one key with a ring, a dot and four arrowheads, pressed by sliding.
   case arrows
+  /// More's ellipsis, light, as the joystick beside it is.
+  case more
 }

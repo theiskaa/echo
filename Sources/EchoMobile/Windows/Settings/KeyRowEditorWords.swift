@@ -35,8 +35,8 @@ nonisolated enum KeyRowEditorWords {
     comment: "Customize Keys: under the right card's keys"
   )
   static let moreFootnote = String(
-    localized: "One tap away, under more.",
-    comment: "Customize Keys: under More's keys; \"more\" is the key's face"
+    localized: "One tap away, under More.",
+    comment: "Customize Keys: under More's keys; More is the key, drawn as an ellipsis, that opens their tray"
   )
   static let arrows = String(localized: "Arrows", comment: "Customize Keys: the switch that shows the arrow keys")
   static let addKeys = String(localized: "Add Keys", comment: "Customize Keys: the keys on no part, to add")

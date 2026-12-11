@@ -40,15 +40,12 @@ public struct KeyRowCap: Equatable, Sendable {
     self.isOn = isOn
   }
 
-  /// The name its callout shows beside its face: none where the face already says it, as "tab" or "F5" or "more" for
-  /// More Keys.
+  /// The name its callout shows beside its face: none where the face already says it, as "tab" or "F5".
   var calloutName: String? {
     guard case .word(let word) = face else {
       return name
     }
-    let named = name.lowercased()
-    let said = word.lowercased()
-    return named == said || named.hasPrefix(said + " ") ? nil : name
+    return name.lowercased() == word.lowercased() ? nil : name
   }
 
   /// Whether VoiceOver reads it as a switch: a modifier, which latches.

@@ -50,7 +50,7 @@
           KeyRowEditorState.Part(
             part: .more,
             title: "More",
-            footnote: "One tap away, under more.",
+            footnote: "One tap away, under More.",
             rows: more.map { place($0, .more) }
           ),
         ],

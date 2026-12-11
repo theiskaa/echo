@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a key of the keys row shows on its face: a word set small on one line, as a Mac's keyboard prints "esc" or
 /// "F5", made smaller where it is too long for its key; a glyph, a symbol, ⇞ or ⇟ set larger; the arrows' joystick at
-/// rest.
+/// rest, and More's ellipsis, light as it is.
 struct KeyRowGlyph: View {
   let face: KeyRowFace
 
@@ -24,6 +24,9 @@ struct KeyRowGlyph: View {
       KeyRowPageArrow(up: up)
     case .arrows:
       ArrowJoystick(lit: nil)
+    case .more:
+      Image(systemName: KeyRowSymbols.more)
+        .font(Typography.rowKeyLight)
     }
   }
 }

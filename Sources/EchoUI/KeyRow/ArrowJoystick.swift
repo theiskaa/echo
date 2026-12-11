@@ -25,7 +25,7 @@ struct ArrowJoystick: View {
         .mask { dot }
         .offset(leaning)
     }
-    .font(Typography.rowJoystick)
+    .font(Typography.rowKeyLight)
     .animation(Motion.strong(lit == nil ? Motion.lightOut : Motion.lightIn), value: lit)
   }
 

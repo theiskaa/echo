@@ -26,6 +26,8 @@ public enum KeyRowSymbols {
   public static let down = "arrow.down"
   /// A solid square, cut to the bars that make ⇞ and ⇟ of an arrow.
   static let solid = "square.fill"
+  /// More, which opens More's tray.
+  static let more = "ellipsis"
   /// The arrows' joystick: a ring, a dot at its middle and an arrowhead toward each edge.
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
   /// Paste.

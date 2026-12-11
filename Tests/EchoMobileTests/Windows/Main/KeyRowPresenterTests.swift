@@ -16,11 +16,11 @@ struct KeyRowPresenterTests {
     return shown
   }
 
-  @Test("More is the word more, filled while its tray shows, and reads whether it does")
+  @Test("More is an ellipsis, filled while its tray shows, and reads whether it does")
   func moreTray() throws {
     let closed = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(try cap(.more, in: closed).value == "Hidden")
-    #expect(try cap(.more, in: closed).face == .word("more"))
+    #expect(try cap(.more, in: closed).face == .more)
     #expect(try !cap(.more, in: closed).isOn)
     let open = KeyRowPresenter.state(KeyRowPresses.Shown(trayOpen: true), isEnabled: true)
     #expect(try cap(.more, in: open).name == "More Keys")

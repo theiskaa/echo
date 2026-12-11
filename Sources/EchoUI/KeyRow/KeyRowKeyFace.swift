@@ -49,12 +49,12 @@ struct KeyRowKeyFace: View {
   }
 
   // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word, a glyph or
-  // a symbol, and a drawn face as its name beside the plain arrow it is drawn on.
+  // a symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
   @ViewBuilder private var largeContent: some View {
-    if case .pageArrow(let up) = cap.face {
-      Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
-    } else {
-      KeyRowGlyph(face: cap.face)
+    switch cap.face {
+    case .more: Label(cap.name, systemImage: KeyRowSymbols.more)
+    case .pageArrow(let up): Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
+    case .word, .glyph, .symbol, .arrows: KeyRowGlyph(face: cap.face)
     }
   }
 
@@ -124,7 +124,7 @@ struct KeyRowKeyFace: View {
     switch cap.face {
     case .word(let word): keyInk(word, wordSize)
     case .glyph(let glyph): keyInk(glyph, glyphSize)
-    case .symbol, .pageArrow, .arrows: KeyInk(offset: .zero, height: glyphSize)
+    case .symbol, .pageArrow, .arrows, .more: KeyInk(offset: .zero, height: glyphSize)
     }
   }
 
