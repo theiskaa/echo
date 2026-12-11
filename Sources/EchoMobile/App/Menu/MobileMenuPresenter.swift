@@ -47,7 +47,7 @@ nonisolated enum MobileMenuPresenter {
       state.pointing =
         pointing == .touch
         ? PointingItemState(title: MobileMenuWords.useTrackpad, symbol: KeyRowSymbols.trackpadMode)
-        : PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.mode)
+        : PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.touchMode)
     }
     let chrome = visit.chrome
     state.mac = MobileMacMenu(

@@ -436,14 +436,13 @@
       keyboardUp: Bool = false,
       sends: Bool
     ) -> WindowItemsState {
-      // While controlling, the way to point switches to the other of the device's own: an iPad points by touch.
-      let iPad = SampleDevice.current.menuBar
+      // While controlling, the way to point switches to the other of the device's own.
       let other =
-        iPad
-        ? PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
-        : PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.mode)
+        SampleDevice.current.trackpad
+        ? PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.touchMode)
+        : PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
       let pointing = sends ? other : nil
-      guard !iPad else {
+      guard !SampleDevice.current.menuBar else {
         return WindowItemsState(keys: keys, customize: customizeKeys, pointing: pointing)
       }
       let studio = MacItemsState(
@@ -885,7 +884,7 @@
             chosen: 0
           ),
           pointingFootnote: """
-            Automatically: \(SampleDevice.current.menuBar ? "Touch" : "Trackpad") on this \(SampleDevice.current.name).
+            Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
             Touch: tap what you want to click.
             Trackpad: slide to move a pointer, tap to click.
             Use Touch or Use Trackpad in the View menu sets it for one Mac.

@@ -33,7 +33,7 @@ public enum KeyRowSymbols {
   /// Paste.
   public static let paste = "doc.on.clipboard"
   /// Touch, how fingers point: where they tap.
-  public static let mode = "hand.point.up.left"
+  public static let touchMode = "hand.point.up.left"
   /// Trackpad, how fingers point: moving a pointer.
   public static let trackpadMode = "rectangle.and.hand.point.up.left"
   /// The soft keyboard.

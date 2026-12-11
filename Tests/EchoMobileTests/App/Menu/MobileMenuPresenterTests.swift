@@ -188,7 +188,7 @@ struct MobileMenuPresenterTests {
     )
     #expect(
       menu(viewer: controlling, visit: shown, pointing: .trackpad).pointing
-        == PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.mode)
+        == PointingItemState(title: MobileMenuWords.useTouch, symbol: KeyRowSymbols.touchMode)
     )
     #expect(menu(viewer: viewer, visit: shown, pointing: .touch).pointing == nil)
     #expect(menu(viewer: controlling, visit: visit(.ended(.stopped), ended: true), pointing: .touch).pointing == nil)
