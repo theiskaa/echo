@@ -16,24 +16,24 @@ struct MobilePreferencesTests {
       scale: .actual,
       at: Date(timeIntervalSinceReferenceDate: 786_000_000)
     )
-    MobilePreferences(defaults).left = visit
-    #expect(MobilePreferences(defaults).left == visit)
-    MobilePreferences(defaults).left = nil
-    #expect(MobilePreferences(defaults).left == nil)
+    MobilePreferences(defaults, kind: .iPad).left = visit
+    #expect(MobilePreferences(defaults, kind: .iPad).left == visit)
+    MobilePreferences(defaults, kind: .iPad).left = nil
+    #expect(MobilePreferences(defaults, kind: .iPad).left == nil)
   }
 
   @Test("the control shortcut is ⌘/ and ⌥Tab is remapped until the person changes them, and both are kept")
   func keepsKeys() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults
-    let first = MobilePreferences(defaults)
+    let first = MobilePreferences(defaults, kind: .iPad)
     #expect(first.controlShortcut == .standard)
     #expect(first.remaps)
     let picked = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     first.controlShortcut = picked
     first.remaps = false
     first.switchHints = 2
-    let again = MobilePreferences(defaults)
+    let again = MobilePreferences(defaults, kind: .iPad)
     #expect(again.controlShortcut == picked)
     #expect(!again.remaps)
     #expect(again.switchHints == 2)
@@ -42,17 +42,17 @@ struct MobilePreferencesTests {
   @Test("Save Energy is on until the person turns it off, and is kept")
   func keepsSaveEnergy() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(first.saveEnergy)
     first.saveEnergy = false
-    #expect(!MobilePreferences(suite.defaults).saveEnergy)
+    #expect(!MobilePreferences(suite.defaults, kind: .iPad).saveEnergy)
   }
 
   @Test("haptics and ⌘. as Esc are on and keys repeat at macOS's pace until the person changes them, all kept")
   func keepsKeyboard() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults
-    let first = MobilePreferences(defaults)
+    let first = MobilePreferences(defaults, kind: .iPad)
     #expect(first.haptics)
     #expect(first.periodEscapes)
     #expect(first.keyRepeat == .standard)
@@ -60,7 +60,7 @@ struct MobilePreferencesTests {
     first.haptics = false
     first.periodEscapes = false
     first.keyRepeat = pace
-    let again = MobilePreferences(defaults)
+    let again = MobilePreferences(defaults, kind: .iPad)
     #expect(!again.haptics)
     #expect(!again.periodEscapes)
     #expect(again.keyRepeat == pace)
@@ -71,39 +71,39 @@ struct MobilePreferencesTests {
   @Test("the tip about pasting from the keys row has shown no times until it does, and that is kept")
   func keepsPasteTips() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(first.pasteTips == 0)
     first.pasteTips = 1
-    #expect(MobilePreferences(suite.defaults).pasteTips == 1)
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).pasteTips == 1)
   }
 
   @Test("how fingers point is kept for each Mac the person picked it on")
   func keepsPointing() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(first.pointing.isEmpty)
     first.pointing["studio"] = .trackpad
-    #expect(MobilePreferences(suite.defaults).pointing == ["studio": .trackpad])
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).pointing == ["studio": .trackpad])
   }
 
   @Test("fingers point on a Mac with no pick as the room says until the person chooses a way, which is kept")
   func keepsPointingDefault() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(first.pointingDefault == nil)
     first.pointingDefault = .trackpad
-    #expect(MobilePreferences(suite.defaults).pointingDefault == .trackpad)
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).pointingDefault == .trackpad)
     first.pointingDefault = nil
-    #expect(MobilePreferences(suite.defaults).pointingDefault == nil)
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).pointingDefault == nil)
   }
 
   @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")
   func keepsMacLooks() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     first.name = "Maya's iPad"
     first.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: "key AAAA")
-    let again = MobilePreferences(suite.defaults)
+    let again = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(again.looks.look("key AAAA") == MacLook(name: "Desk", icon: .iMac))
     #expect(again.looks.thisDevice == MacLook(name: "Maya's iPad", icon: .iPad))
   }
@@ -111,21 +111,21 @@ struct MobilePreferencesTests {
   @Test("the gesture tip is kept as shown once it has shown")
   func keepsGestureTip() throws {
     let suite = try TestDefaults()
-    let first = MobilePreferences(suite.defaults)
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(!first.gestureTipShown)
     first.gestureTipShown = true
-    #expect(MobilePreferences(suite.defaults).gestureTipShown)
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).gestureTipShown)
   }
 
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults
-    MobilePreferences(defaults).controlShortcut = ControlShortcut(
+    MobilePreferences(defaults, kind: .iPad).controlShortcut = ControlShortcut(
       keyCode: KeyCode.tab,
       character: "\t",
       modifiers: .command
     )
-    #expect(MobilePreferences(defaults).controlShortcut == .standard)
+    #expect(MobilePreferences(defaults, kind: .iPad).controlShortcut == .standard)
   }
 }

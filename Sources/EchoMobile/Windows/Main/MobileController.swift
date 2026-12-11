@@ -177,12 +177,14 @@ final class MobileController {
       visit: visit?.shown,
       shape: stage?.pane.shape,
       name: preferences.name,
+      ownName: kind.defaultName,
       typed: typed,
       front: front,
       columns: columns,
       settings: settings.isOpen
         ? MobileSettingsPresenter.state(
           name: preferences.name,
+          ownName: kind.defaultName,
           paired: paired,
           looks: looks,
           editing: settings.editing,

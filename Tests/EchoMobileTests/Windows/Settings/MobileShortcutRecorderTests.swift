@@ -90,7 +90,7 @@ struct MobileShortcutRecorderTests {
   }
 
   private func made() -> (MobileShortcutRecorder, MobilePreferences) {
-    let preferences = MobilePreferences(suite.defaults)
+    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
     return (MobileShortcutRecorder(preferences: preferences), preferences)
   }
 

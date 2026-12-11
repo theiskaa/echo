@@ -35,8 +35,9 @@ final class MobilePreferences {
   }
 
   @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let kind: DeviceKind
 
-  /// This iPad's name as the person typed it; nil, or nothing but spaces, keeps "iPad".
+  /// This device's name as the person typed it; nil, or nothing but spaces, keeps its kind's own name.
   var name: String? {
     didSet { defaults.set(name, forKey: Key.name) }
   }
@@ -142,9 +143,12 @@ final class MobilePreferences {
 
   /// Reads the choices.
   ///
-  /// - Parameter defaults: Where they are kept.
-  init(_ defaults: UserDefaults) {
+  /// - Parameters:
+  ///   - defaults: Where they are kept.
+  ///   - kind: The kind of device, whose name and icon the Macs see until the person names it.
+  init(_ defaults: UserDefaults, kind: DeviceKind) {
     self.defaults = defaults
+    self.kind = kind
     defaults.register(
       defaults: [Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true]
     )
@@ -196,16 +200,16 @@ final class MobilePreferences {
     KeyboardChoice(shortcut: controlShortcut, remaps: remaps, pace: keyRepeat, periodEscapes: periodEscapes)
   }
 
-  /// This iPad's name and icon, and the Macs' as shown here: the iPad's as chosen, and each Mac's as chosen here, else
-  /// its own.
+  /// This device's name and icon, and the Macs' as shown here: the device's as chosen, and each Mac's as chosen here,
+  /// else its own.
   var looks: MacLooks {
     var looks = macLooks
-    looks.thisDevice = MacLook(name: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) }, icon: .iPad)
+    looks.thisDevice = MacLook(name: name.flatMap { MacName.chosen($0, own: kind.defaultName) }, icon: kind.icon)
     return looks
   }
 
-  /// The name the Macs see this iPad by.
+  /// The name the Macs see this device by.
   var shownName: String {
-    looks.thisDevice.shownName(own: MobileWords.iPad)
+    looks.thisDevice.shownName(own: kind.defaultName)
   }
 }

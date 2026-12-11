@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 
 /// The kind of device Echo runs on, as it names it, keeps its screen and acts on its heat: given once by the app, so
 /// nothing after asks which device it is on.
@@ -7,6 +8,8 @@ public struct DeviceKind: Sendable {
   let here: Here
   /// What the Macs call it until the person names it.
   let defaultName: String
+  /// The icon the Macs show it with.
+  let icon: MacIcon
   /// How long the screen stays lit for a picture after its last frame came: a Mac screen still for that long is one
   /// nobody is watching change, so the screen sleeps by its own idle timer, as it would for a person who stopped
   /// touching it.
@@ -34,6 +37,7 @@ public struct DeviceKind: Sendable {
   public static let iPad = DeviceKind(
     here: .iPad,
     defaultName: MobileWords.iPad,
+    icon: .iPad,
     quietAfter: iPadQuietAfter,
     lowPowerQuietAfter: iPadLowPowerQuietAfter,
     heatAhead: 0

@@ -35,7 +35,7 @@ struct MobileControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(defaults ?? suite.defaults)
+    let preferences = MobilePreferences(defaults ?? suite.defaults, kind: .iPad)
     if let choice {
       preferences.choice = choice
     }
@@ -390,9 +390,9 @@ struct MobileControllerTests {
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.main(.select(.mac("Studio.local"))))
     let studio = Chosen.mac(choiceID: ListedMac.choiceID(key: KeyHash.sample("Studio")))
-    #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .page))
+    #expect(MobilePreferences(defaults, kind: .iPad).choice == MobileChoice(chosen: studio, front: .page))
     controller.send(.goBack)
-    #expect(MobilePreferences(defaults).choice == MobileChoice(chosen: studio, front: .list))
+    #expect(MobilePreferences(defaults, kind: .iPad).choice == MobileChoice(chosen: studio, front: .list))
   }
 
   @Test("choosing the page for adding a Mac puts it in front")
@@ -527,7 +527,7 @@ struct MobileControllerTests {
     controller.send(.openSettings)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == true)
     controller.send(.saveEnergy(false))
-    #expect(!MobilePreferences(defaults).saveEnergy)
+    #expect(!MobilePreferences(defaults, kind: .iPad).saveEnergy)
     #expect(controller.state.settings?.picture.saveEnergy?.isOn == false)
     let picture = controller.state.settings?.sections
       .joined()
@@ -607,7 +607,7 @@ struct MobileControllerTests {
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     controller.send(.pointing(2))
-    #expect(MobilePreferences(defaults).pointingDefault == .trackpad)
+    #expect(MobilePreferences(defaults, kind: .iPad).pointingDefault == .trackpad)
     let touch = controller.state.settings?.sections
       .joined()
       .first { $0.section == .touch }
@@ -622,12 +622,12 @@ struct MobileControllerTests {
     let studio = try #require(controller.state.settings?.macs.list.macs.first { $0.name == "Studio" })
     controller.send(.macPointing(studio.id, 2))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 2)
-    let picked = MobilePreferences(defaults)
+    let picked = MobilePreferences(defaults, kind: .iPad)
     #expect(picked.pointing == [studio.id: .trackpad])
     #expect(picked.pointingDefault == nil)
     controller.send(.macPointing(studio.id, 0))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 0)
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.pointing.isEmpty)
   }
 
@@ -647,7 +647,7 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.mac(studio.id)?.symbol == MacIcon.iMac.symbol)
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.macs.editor == nil)
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk", icon: .iMac))
   }
 
@@ -674,7 +674,7 @@ struct MobileControllerTests {
     #expect(controller.state.macs.map(\.name) == ["Work", "Desk"])
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.editor == nil)
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(ListedMac.choiceID(key: KeyHash.sample("Studio"))) == MacLook(name: "Desk"))
   }
 
@@ -706,7 +706,7 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.closeSettings)
     #expect(controller.state.settings == nil)
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
     #expect(controller.state.macs.map(\.name) == ["Work", "Desk"])
   }
@@ -722,7 +722,7 @@ struct MobileControllerTests {
     controller.send(.editMac(studio.id))
     controller.send(.settings(.editor(.name("Desk"))))
     controller.send(.editMac(work.id))
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook(name: "Desk"))
     #expect(controller.state.settings?.macs.editor?.shows(.mac(work.id), at: .onPage) == true)
   }
@@ -753,7 +753,7 @@ struct MobileControllerTests {
     controller.send(.settings(.editor(.save)))
     controller.send(.settings(.forgetOpened(studio.id)))
     await eventually { controller.state.settings?.macs.list.macs.count == 1 }
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.macLooks.look(studio.id) == MacLook())
   }
 
@@ -762,12 +762,12 @@ struct MobileControllerTests {
     let defaults = suite.defaults
     let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
     let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
-    let picked = MobilePreferences(defaults)
+    let picked = MobilePreferences(defaults, kind: .iPad)
     picked.pointing = [studio: .trackpad, "Studio.local": .trackpad, work: .touch]
     let controller = try await twoPaired(defaults: defaults)
     controller.send(.settings(.forgetOpened(studio)))
     await eventually { controller.state.macs.count == 1 }
-    let kept = MobilePreferences(defaults)
+    let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.pointing == [work: .touch])
   }
 

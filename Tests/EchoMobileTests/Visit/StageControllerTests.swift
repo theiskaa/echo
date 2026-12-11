@@ -321,6 +321,7 @@ struct StageControllerTests {
     let kind = DeviceKind(
       here: .iPad,
       defaultName: "iPad",
+      icon: .iPad,
       quietAfter: .seconds(300),
       lowPowerQuietAfter: .seconds(30),
       heatAhead: 0
@@ -494,7 +495,7 @@ struct StageControllerTests {
     for mac in paired {
       try await store.remember(mac)
     }
-    let preferences = MobilePreferences(suite.defaults)
+    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
     let stage = StageController(
       device: ThisDevice(identity: identity, store: store),
       kind: kind,

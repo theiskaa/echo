@@ -94,7 +94,7 @@ struct MobileRoot: View {
   // there is none.
   private static func controller(kind: DeviceKind) -> MobileController? {
     #if os(iOS)
-      let preferences = MobilePreferences(.standard)
+      let preferences = MobilePreferences(.standard, kind: kind)
       var seams = MobileSeams.live
       #if DEBUG
         // A launch that pins a saving step holds it whatever the device says (``SavingPin``).

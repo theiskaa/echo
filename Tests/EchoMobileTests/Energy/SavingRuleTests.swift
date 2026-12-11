@@ -10,6 +10,7 @@ struct SavingRuleTests {
   private let kind = DeviceKind(
     here: .iPad,
     defaultName: "iPad",
+    icon: .iPad,
     quietAfter: .seconds(300),
     lowPowerQuietAfter: .seconds(30),
     heatAhead: 0

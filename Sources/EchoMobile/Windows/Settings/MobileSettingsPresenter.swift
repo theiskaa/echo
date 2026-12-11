@@ -20,6 +20,7 @@ enum MobileSettingsPresenter {
   ///
   /// - Parameters:
   ///   - name: This device's name as typed, if it was.
+  ///   - ownName: What the Macs call this device until the person names it.
   ///   - paired: The Macs this device is paired with.
   ///   - looks: The names and icons shown, a Mac's being changed among them as its editor has it.
   ///   - editing: A Mac's name and icon while they are changed on its page, if they are.
@@ -36,6 +37,7 @@ enum MobileSettingsPresenter {
   /// - Returns: What Settings draws.
   static func state(
     name: String?,
+    ownName: String,
     paired: [PairedMac],
     looks: MacLooks,
     editing: MacEdit? = nil,
@@ -68,6 +70,7 @@ enum MobileSettingsPresenter {
           row(
             section,
             name: name,
+            ownName: ownName,
             paired: macs.count,
             keys: keys.keyboard.shortcut,
             pointing: pointing,
@@ -78,7 +81,7 @@ enum MobileSettingsPresenter {
       },
       general: MobileGeneralSettingsState(
         thisDevice: MobileSettingsWords.thisDevice,
-        name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: MobileWords.iPad),
+        name: NameFieldState(label: MobileSettingsWords.name, text: name ?? "", placeholder: ownName),
         footnote: MobileSettingsWords.nameFootnote
       ),
       macs: MobileMacsSettingsState(
@@ -139,6 +142,7 @@ enum MobileSettingsPresenter {
   private static func row(
     _ section: SettingsSection,
     name: String?,
+    ownName: String,
     paired: Int,
     keys shortcut: ControlShortcut,
     pointing: TouchMode?,
@@ -150,7 +154,7 @@ enum MobileSettingsPresenter {
       SettingsSectionRow(
         section: section,
         title: section.title,
-        value: name.flatMap { MacName.chosen($0, own: MobileWords.iPad) } ?? MobileWords.iPad
+        value: name.flatMap { MacName.chosen($0, own: ownName) } ?? ownName
       )
     case .macs:
       SettingsSectionRow(section: section, title: section.title, badge: paired > .zero ? paired.formatted() : nil)

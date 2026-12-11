@@ -317,6 +317,7 @@ struct MobileSettingsPresenterTests {
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
       name: name,
+      ownName: DeviceKind.iPad.defaultName,
       paired: paired,
       looks: looks,
       editing: editing,

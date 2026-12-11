@@ -69,6 +69,7 @@ struct MobilePresenterTests {
       visit: visit,
       shape: shape,
       name: name,
+      ownName: DeviceKind.iPad.defaultName,
       typed: "",
       front: .list,
       columns: columns,

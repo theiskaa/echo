@@ -38,7 +38,8 @@ enum MobilePresenter {
   ///   - visit: The visit as it shows, until it is left.
   ///   - shape: The size in pixels of the display the visit's picture shows, once known; at 100% the picture has its
   ///     whole room whatever it is, and scrolls in it.
-  ///   - name: This iPad's name as typed, if it was; its field shows until this iPad first pairs.
+  ///   - name: This device's name as typed, if it was; its field shows until this device first pairs.
+  ///   - ownName: What the Macs call this device until the person names it, which its field shows while empty.
   ///   - typed: A Mac's Tailscale name or address as typed on the page for adding a Mac.
   ///   - front: Which is in front while the window is one column wide, the list of Macs or the page.
   ///   - columns: What the system's sidebar button, or the system laying the two out, last made of the list and the
@@ -67,6 +68,7 @@ enum MobilePresenter {
     visit: VisitShown?,
     shape: CGSize?,
     name: String?,
+    ownName: String,
     typed: String,
     front: MobileFront,
     columns: MobileColumnsChoice,
@@ -114,7 +116,7 @@ enum MobilePresenter {
     } else if case .mac(let id) = selected, let mac = macs.first(where: { $0.id == id }),
       let row = rows.first(where: { $0.id == id })
     {
-      let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0) }
+      let field = naming.map { nameField(MobileWords.seesAs(row.name), text: $0, placeholder: ownName) }
       var shown = MacPagePresenter.page(mac, row: row, facts: facts, opening: opening, visiting: visiting, edit: nil)
       var away: AwayNoteState?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
@@ -124,7 +126,7 @@ enum MobilePresenter {
       stage = .mac(shown, naming: field, away: away)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
-      let field = naming.map { nameField(MobileWords.yourMacSees, text: $0) }
+      let field = naming.map { nameField(MobileWords.yourMacSees, text: $0, placeholder: ownName) }
       let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
       let noNew = !looking && foundNearby == true && unpaired.isEmpty ? MobileWords.noNewMacs : nil
       stage = .add(
@@ -183,9 +185,9 @@ enum MobilePresenter {
     return rows
   }
 
-  // The field for this iPad's name, under what it is for.
-  private static func nameField(_ label: String, text: String) -> NameFieldState {
-    NameFieldState(label: label, text: text, placeholder: MobileWords.iPad)
+  // The field for this device's name, under what it is for.
+  private static func nameField(_ label: String, text: String, placeholder: String) -> NameFieldState {
+    NameFieldState(label: label, text: text, placeholder: placeholder)
   }
 
   // The visit's bar and stage as iOS draws them. The bar names the visit and is the one place that leaves it:
