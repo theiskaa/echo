@@ -313,4 +313,18 @@ struct StageInputTypingTests {
     #expect(try sent.all == [text("hello "), text("にほんご")])
   }
 
+  @Test("dictation never fixes text already sent, so Clear after its fix deletes nothing on the Mac")
+  func dictationLeavesSentText() throws {
+    let delete = try InputMessage.key(KeyCode.delete, true)
+    let (input, sent) = StageInput.controlling()
+    input.type("hello ")
+    input.dictating(true)
+    input.typeReplacing(0..<6, with: "Hello ")
+    input.clearTyped()
+    input.type("one ")
+    input.sendTyped(returning: false)
+    input.typeReplacing(0..<4, with: "One ")
+    input.clearTyped()
+    #expect(!sent.all.contains(delete))
+  }
 }

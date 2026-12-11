@@ -57,11 +57,14 @@ extension StageInput {
     buffer.select(range)
   }
 
-  /// Whether the person dictates, whose words wait in the strip until Send.
+  /// Whether the person dictates, whose words wait in the strip until Send and never fix what was sent.
   ///
   /// - Parameter dictating: Whether they do.
   func dictating(_ dictating: Bool) {
     hold.dictating = dictating
+    if dictating {
+      forgetTail()
+    }
   }
 
   /// The strip's Send: what waits goes with nothing held, Return too with `returning`, unless the picture is paused,
