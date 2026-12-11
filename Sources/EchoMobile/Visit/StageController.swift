@@ -69,7 +69,12 @@ final class StageController {
   ) {
     let clock = seams.clock
     let clipboard = MobileClipboard(seams.pasteboard)
-    let pane = StagePane(clipboard: clipboard, choice: { preferences.keyboard }, clock: clock)
+    let pane = StagePane(
+      clipboard: clipboard,
+      choice: { preferences.keyboard },
+      clock: clock,
+      hardwareKeyboard: seams.hardwareKeyboard()
+    )
     self.pane = pane
     self.preferences = preferences
     system = seams.system

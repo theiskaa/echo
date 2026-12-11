@@ -80,20 +80,6 @@ struct FieldKeyboardTests {
     #expect(next == .show)
   }
 
-  @Test("a hardware keyboard takes away only a keyboard focus brought")
-  func hardwareKeyboard() {
-    var rule = standing(.notText)
-    _ = rule.heard(focus(.text, turn: 1), at: .zero)
-    _ = rule.due(at: .seconds(1), up: false, busy: false)
-    let brought = rule.hardwareKeyboardAttached()
-    _ = rule.heard(focus(.text, turn: 2), at: .seconds(1))
-    _ = rule.due(at: .seconds(2), up: false, busy: false)
-    rule.personChose()
-    let persons = rule.hardwareKeyboardAttached()
-    #expect(brought)
-    #expect(!persons)
-  }
-
   @Test("starting over makes the next focus only say where things stand")
   func startOver() {
     var rule = standing(.notText)

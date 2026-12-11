@@ -19,8 +19,6 @@ nonisolated struct FieldKeyboard {
   /// back keeps it. A starting value, not measured.
   static let hideAfter = Duration.milliseconds(400)
 
-  /// Whether the keyboard up now came by focus, not by the person, so a hardware keyboard takes only it away.
-  private var brought = false
   // The turn and field last heard; nil before the first.
   private var last: (turn: UInt8, field: Focus.Field)?
   // What waits for the focus to settle, and when it is due.
@@ -62,33 +60,17 @@ nonisolated struct FieldKeyboard {
       return nil
     }
     self.waiting = nil
-    switch waiting.change {
-    case .show:
-      brought = brought || !up
-      return waiting.change
-    case .hide:
-      guard up, !busy else {
-        return nil
-      }
-      brought = false
-      return .hide
+    guard waiting.change == .show || (up && !busy) else {
+      return nil
     }
+    return waiting.change
   }
 
-  /// The person brought the keyboard, or hid it: a keyboard waiting to come doesn't, and whichever is up is theirs.
+  /// The person brought the keyboard, or hid it: a keyboard waiting to come doesn't.
   mutating func personChose() {
-    brought = false
     if waiting?.change == .show {
       waiting = nil
     }
-  }
-
-  /// A hardware keyboard was attached, which the person will type on.
-  ///
-  /// - Returns: Whether the keyboard goes: only one focus brought does.
-  mutating func hardwareKeyboardAttached() -> Bool {
-    defer { brought = false }
-    return brought
   }
 
   /// A new session began: its first focus only says where things stand.

@@ -99,13 +99,15 @@ final class StagePane {
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What the control note, the switch line, the Mac's focus settling and key repeats are timed on.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   init(
     clipboard: MobileClipboard,
     choice: @escaping () -> KeyboardChoice,
-    clock: any Clock<Duration>
+    clock: any Clock<Duration>,
+    hardwareKeyboard: Bool = false
   ) {
     self.clock = clock
-    input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
+    input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)
     PictureLayer.setUp(metalLayer)
   }
 

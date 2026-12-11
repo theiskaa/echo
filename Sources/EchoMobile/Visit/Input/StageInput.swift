@@ -48,15 +48,17 @@ final class StageInput {
       }
     }
   }
-  /// Whether a hardware keyboard is attached, which the person types on: the on-screen keyboard follows no focus then,
-  /// and one focus brought goes.
-  @ObservationIgnored var hardwareKeyboard = false {
+  /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus.
+  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, and the keys row gives way
+  /// at once, as after a key typed on it. With none attached, the row shows by itself.
+  var hardwareKeyboard: Bool {
     didSet {
       guard hardwareKeyboard != oldValue else {
         return
       }
-      if hardwareKeyboard, fieldKeyboard.hardwareKeyboardAttached() {
+      if hardwareKeyboard {
         typing = false
+        note(.keyOrClick)
       }
       askForFocus()
     }
@@ -120,8 +122,15 @@ final class StageInput {
   ///   - clipboard: This device's clipboard, read inside the stage's paste.
   ///   - choice: Reads the person's choices for the keys.
   ///   - clock: What key repeats are timed on.
-  init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
+  init(
+    clipboard: MobileClipboard,
+    choice: @escaping () -> KeyboardChoice,
+    clock: any Clock<Duration>,
+    hardwareKeyboard: Bool = false
+  ) {
     self.clipboard = clipboard
+    self.hardwareKeyboard = hardwareKeyboard
     elapsed = clock.elapsed()
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
@@ -462,12 +471,6 @@ final class StageInput {
       }
     }
     askForFocus()
-  }
-
-  /// A hardware keyboard was attached: it is what the person is about to type on, so the keys row gives way at once,
-  /// as after a key typed on it. A keyboard going changes nothing here: with none attached, the row shows by itself.
-  func keyboardAttached() {
-    note(.keyOrClick)
   }
 
   /// Where Trackpad mode's pointer is on the picture: where the Mac's pointer was last sent.

@@ -58,8 +58,6 @@ final class MobileController {
   @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
   // The app's version and build, which Settings › About shows.
   @ObservationIgnored private let version: (number: String, build: String)
-  // Whether a hardware keyboard is attached, which the keys row follows while it shows automatically.
-  private var hardwareKeyboard: Bool
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
   // Whether the scene is active, as a look that nobody asked for starts only then.
@@ -92,7 +90,6 @@ final class MobileController {
     playsHaptics = seams.playsHaptics()
     openSettings = seams.openSettings
     version = seams.version
-    hardwareKeyboard = seams.hardwareKeyboard()
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisDevice) = device else {
       stage = nil
@@ -115,7 +112,6 @@ final class MobileController {
       }
     }
     owner = self
-    stage?.pane.input.hardwareKeyboard = hardwareKeyboard
     follow { [weak self] in
       self.map { $0.pictureCovered || $0.savingOpen } ?? false
     } apply: { [weak self] in
@@ -158,19 +154,13 @@ final class MobileController {
     keyboards?.cancel()
   }
 
-  /// A hardware keyboard was attached, or the last one went. One newly attached is what the person is about to type
-  /// on, so the keys row gives way at once, and the on-screen keyboard follows no focus while one is; with none, the
-  /// row shows by itself. Only a change counts: told a keyboard is attached while one already was, the row stays as
-  /// the person last had it.
+  /// A hardware keyboard was attached, or the last one went, which the stage's input follows
+  /// (``StageInput/hardwareKeyboard``). Only a change counts: told a keyboard is attached while one already was, the
+  /// row stays as the person last had it.
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
-    let wasAttached = hardwareKeyboard
-    hardwareKeyboard = attached
     stage?.pane.input.hardwareKeyboard = attached
-    if attached, !wasAttached {
-      stage?.pane.input.keyboardAttached()
-    }
   }
 
   /// What the window draws.
@@ -639,7 +629,7 @@ final class MobileController {
       asked: preferences.showsKeys,
       keyboardUp: input.typing || input.typed.shows,
       last: input.lastInput,
-      hardwareKeyboard: hardwareKeyboard,
+      hardwareKeyboard: input.hardwareKeyboard,
       sending: input.controlling
     )
   }
@@ -660,7 +650,7 @@ final class MobileController {
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
-      hardwareKeyboard: hardwareKeyboard
+      hardwareKeyboard: pane.input.hardwareKeyboard
     )
   }
 

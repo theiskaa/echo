@@ -22,4 +22,12 @@ struct StageInputFocusTests {
     input.draw(.studio(.watching))
     #expect(wanted.all == [true, false, true, false])
   }
+
+  @Test("a hardware keyboard attached takes the on-screen keyboard away, even one the person brought")
+  func hardwareKeyboard() {
+    let (input, _) = controlling()
+    input.toggleKeyboard()
+    input.hardwareKeyboard = true
+    #expect(!input.typing)
+  }
 }

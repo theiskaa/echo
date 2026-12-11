@@ -239,7 +239,7 @@ struct StageInputTouchTests {
   @Test("the Pencil's hover moves the Mac's pointer as touch, and a squeeze clicks the secondary button there")
   func pencilSqueeze() throws {
     let (input, sent) = StageInput.controlling()
-    input.keyboardAttached()
+    input.hardwareKeyboard = true
     input.move(to: landed, in: picture, by: .touch)
     input.move(to: CGPoint(x: -40, y: 100), in: picture, by: .touch)
     #expect(input.lastInput == .touch)
