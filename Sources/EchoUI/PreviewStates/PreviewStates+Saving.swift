@@ -82,11 +82,15 @@
       return state
     }
 
-    /// Studio's picture with the stats over it, their last line saying why the device saves.
+    /// Studio's picture with the stats over it, their last lines saying why the device saves and how much data the
+    /// visit has used.
     static var mobileSavingStats: MobileMainState {
       var chrome = mobileWatched
       chrome.showsStats = true
-      chrome.statsLines = controlling.statsLines + [StatsLine(label: "Saving", value: "Low Power Mode is on")]
+      chrome.statsLines =
+        controlling.statsLines + [
+          StatsLine(label: "Saving", value: "Low Power Mode is on"), StatsLine(label: "This visit", value: "38 MB"),
+        ]
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
       state.bar?.saving = savingMarks[0].state
       return state

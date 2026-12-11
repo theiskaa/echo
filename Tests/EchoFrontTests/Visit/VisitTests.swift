@@ -139,6 +139,29 @@ struct VisitTests {
     )
   }
 
+  @Test("a visit's data adds up its sessions, across a reconnect and a pause")
+  func carried() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (third, macLast, closeThird) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeSecond()
+      closeThird()
+    }
+    first.tally.sent(10_000)
+    second.tally.sent(20_000)
+    third.tally.received(40_000)
+    let (_, visit) = try await studioOpen(mac, dials: [.success(first), .success(second), .success(third)])
+    #expect(visit.carried == first.tally.carried)
+    closeFirst()
+    try await macAgain.letIn()
+    await eventually { visit.carried == first.tally.carried + second.tally.carried }
+    await pause(visit)
+    visit.resume()
+    try await macLast.letIn()
+    await eventually { visit.carried == first.tally.carried + second.tally.carried + third.tally.carried }
+  }
+
   @Test("a visit opened again after it ended sends on files and input of its own, not the closed ones it ended with")
   func openAgain() async throws {
     let front = try await recordedFront(dials: [.failure(.unreachable("work")), .failure(.unreachable("work"))])

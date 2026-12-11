@@ -29,6 +29,7 @@ package enum ViewerPresenter {
   ///   - canDownload: Whether the newer Echo a Mac asks for can be got here, so its message offers the download.
   ///   - saving: What the device saves while it shows the Mac, where it saves; a Mac gives none, and shows nothing of
   ///     it.
+  ///   - carried: What the visit's links have carried, which the stats card shows where the device saves.
   /// - Returns: What the window draws around and over the picture.
   package static func chrome(
     macs: VisitMacs,
@@ -46,7 +47,8 @@ package enum ViewerPresenter {
     keys: String,
     keysCapped: String,
     canDownload: Bool = false,
-    saving: SavingShown? = nil
+    saving: SavingShown? = nil,
+    carried: DataCount = .none
   ) -> ViewerChromeState {
     // The name as the sentences below hold it; the header shows it as it is.
     let name = macs.name.inSentence
@@ -114,7 +116,8 @@ package enum ViewerPresenter {
         passingNote: passingNote,
         connectingShown: connectingShown,
         stillWaiting: stillWaiting,
-        saving: saving
+        saving: saving,
+        carried: carried
       )
       // Silent: paused as while reconnecting, as a standby link may take over at any moment.
       if watching.silent {
@@ -149,7 +152,8 @@ package enum ViewerPresenter {
         passingNote: nil,
         connectingShown: connectingShown,
         stillWaiting: false,
-        saving: saving
+        saving: saving,
+        carried: carried
       )
       pause(
         &state,
@@ -387,7 +391,8 @@ package enum ViewerPresenter {
     passingNote: String?,
     connectingShown: Bool,
     stillWaiting: Bool,
-    saving: SavingShown?
+    saving: SavingShown?,
+    carried: DataCount
   ) {
     if watching.displays.count > 1 {
       state.displays = watching.displays.enumerated()
@@ -456,7 +461,8 @@ package enum ViewerPresenter {
       return
     }
     state.hasPicture = true
-    state.statsLines = state.showsStats ? stats(watching, saving: saving.map { savingLine($0, here: here) }) : []
+    let saved = saving.map { savingLines($0, carried: carried, here: here) } ?? []
+    state.statsLines = state.showsStats ? stats(watching, saving: saved) : []
     state.canControl = watching.control == .allowed
     state.mode = state.canControl ? mode : .watching
     state.status =
@@ -531,8 +537,8 @@ package enum ViewerPresenter {
 
   /// The stats card: how long a picture takes from screen to screen (the median, and the slowest twentieth), how
   /// often and how large it comes, the round trip, where the time goes, how sharp it is, and how many are late; and
-  /// last, where the device saves while it shows a Mac, the line that says why.
-  static func stats(_ watching: Watching, saving: StatsLine? = nil) -> [StatsLine] {
+  /// last, where the device saves while it shows a Mac, the lines that say why and how much data the visit has used.
+  static func stats(_ watching: Watching, saving: [StatsLine] = []) -> [StatsLine] {
     let summary = watching.stats
     let lines = [
       StatsLine(label: ViewerWords.delay, value: delay(summary)),
@@ -550,7 +556,7 @@ package enum ViewerPresenter {
       StatsLine(label: ViewerWords.quality, value: summary.map { ViewerWords.qp($0.qp) } ?? none),
       StatsLine(label: ViewerWords.late, value: summary.map { ViewerWords.lateFrames($0.late) } ?? none),
     ]
-    return lines + [saving].compactMap { $0 }
+    return lines + saving
   }
 
   private static func delay(_ summary: StatsSummary?) -> String {

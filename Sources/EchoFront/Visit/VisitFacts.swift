@@ -11,7 +11,8 @@ package struct VisitFacts {
   package var showsStats: Bool
   /// The shortcut that takes control and gives it back.
   package var shortcut: ControlShortcut
-  /// What the device saves while it shows a Mac, where it saves; nil on a Mac, which shows nothing of it.
+  /// What the device saves while it shows a Mac, where it saves; nil on a Mac, which shows nothing of it, nor the data
+  /// the visit has used.
   package var saving: SavingShown?
 
   /// Creates the facts.

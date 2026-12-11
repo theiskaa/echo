@@ -2,8 +2,8 @@ import EchoWire
 import Foundation
 
 /// The viewer's words for what a device saves while it shows a Mac: the mark beside the visit's state, its card, the
-/// note at the picture's foot and the stats card's line. `name` is the other Mac's name. Only a device that saves shows
-/// them, so each sentence that names the device names that one: a Mac saves nothing.
+/// note at the picture's foot and the stats card's lines. `name` is the other Mac's name. Only a device that saves
+/// shows them, so each sentence that names the device names that one: a Mac saves nothing.
 extension ViewerWords {
   static let savingLabel = String(
     localized: "Saving energy",
@@ -14,6 +14,10 @@ extension ViewerWords {
     comment: "Viewer: VoiceOver's hint for the mark beside the visit's state while this device saves"
   )
   static let saving = String(localized: "Saving", comment: "Stats: why this device saves, or nothing")
+  static let thisVisit = String(
+    localized: "This visit",
+    comment: "Stats: the data this visit has used both ways, in bytes, estimated"
+  )
   static let saveEnergy = String(
     localized: "Save Energy",
     comment: "Viewer: the switch on the card the saving mark opens, named as in Settings › Picture"

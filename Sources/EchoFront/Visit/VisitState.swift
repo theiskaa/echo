@@ -1,3 +1,4 @@
+import EchoLink
 import EchoUI
 import EchoViewer
 import EchoWire
@@ -42,6 +43,9 @@ struct VisitState {
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
   var onStage = false
+  /// What the visit's sessions before the one now carried, so the count goes on across a reconnect, a pause and an
+  /// ended visit opened again.
+  var carriedBefore = DataCount.none
 
   /// A fresh visit's state.
   ///

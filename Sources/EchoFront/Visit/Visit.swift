@@ -175,6 +175,12 @@ package final class Visit {
     start()
   }
 
+  /// What the visit's links have carried both ways, as IP bytes and packets: its sessions' before the one now, and that
+  /// one's so far. An estimate.
+  package var carried: DataCount {
+    state.carriedBefore + (session?.carried ?? .none)
+  }
+
   /// What the View menu shows of this visit.
   package var menu: ViewerMenuState {
     guard visit != nil else {
@@ -310,6 +316,7 @@ package final class Visit {
     session?.showPicture(false)
     gate?.shut()
     gate = nil
+    state.carriedBefore = carried
     session = nil
     // The visit goes on under a new serial, so nothing more of the paused session reaches it.
     visits += 1
@@ -664,6 +671,8 @@ package final class Visit {
     )
     // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches.
     let fetches = files?.fetches
+    // The session before, which a drop or a standby ended, counts with the visit's.
+    state.carriedBefore = carried
     self.session = session
     session.showStats(state.showsStats)
     session.showPicture(state.pictureVisible)
@@ -941,7 +950,8 @@ package final class Visit {
       keys: facts.shortcut.shown,
       keysCapped: facts.shortcut.capped,
       canDownload: front.download != nil,
-      saving: facts.saving
+      saving: facts.saving,
+      carried: carried
     )
   }
 }
