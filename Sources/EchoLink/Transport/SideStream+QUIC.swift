@@ -86,11 +86,15 @@ extension SideStream {
     endOfStream: Bool = false
   ) async throws(LinkError) {
     try await ShieldedSend.send {
-      await hold.lending { stream in
-        (try? await stream.send(data, endOfStream: endOfStream)) != nil
-      } ?? false
+      let sent =
+        await hold.lending { stream in
+          (try? await stream.send(data, endOfStream: endOfStream)) != nil
+        } ?? false
+      if sent {
+        tally.sent(data.count)
+      }
+      return sent
     }
-    tally.sent(data.count)
   }
 
   // Exactly `count` bytes, or nil when the other Mac ended its direction before the first of them.

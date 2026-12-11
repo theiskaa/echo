@@ -243,8 +243,7 @@ public enum LinkDialer {
     } catch {
       throw .closed
     }
-    try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream)
-    tally.sent(1)
+    try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream, counting: tally)
     return LaneStream(stream: stream, counting: tally)
   }
 }

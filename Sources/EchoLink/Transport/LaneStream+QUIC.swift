@@ -7,8 +7,7 @@ extension LaneStream {
   init(stream: QUIC.Stream<QUICStream>, counting tally: LinkTally) {
     self.init(
       send: { (message: Data) async throws(LinkError) in
-        try await ShieldedSend.send(message, on: stream)
-        tally.sent(message.count)
+        try await ShieldedSend.send(message, on: stream, counting: tally)
       },
       receive: { (longest: Int) async throws(LinkError) -> (kind: UInt8, body: Data) in
         let header = try await Self.read(Framing.headerSize, from: stream)
