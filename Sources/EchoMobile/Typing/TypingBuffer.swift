@@ -1,0 +1,333 @@
+/// The text the on-screen keyboard reads and writes through the stage's text input, counted in UTF-16 units as UIKit
+/// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
+/// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
+/// marked text, and text held in the strip. Committed text goes at once unless text waits or the buffer holds; a fix
+/// that reaches the tail goes as one Delete for each character it takes there, then the new text. Pure.
+nonisolated struct TypingBuffer: Equatable {
+  /// What goes to the Mac, in order.
+  enum Sent: Equatable {
+    /// Committed text, line breaks and tabs among it.
+    case text(String)
+    /// Presses of Delete, each deleting one character there.
+    case deletes(Int)
+  }
+
+  /// The most characters of what was sent kept to read back: about a sentence.
+  static let tailLimit = 64
+
+  /// What was sent and may still be read back, with the Mac's caret at its end.
+  private(set) var tail = ""
+  /// What waits here, after the tail: marked text and text held in the strip.
+  private(set) var held = ""
+  /// The marked text, in units of the whole text; nil while nothing is marked.
+  private(set) var marked: Range<Int>?
+  /// The selection, in units of the whole text.
+  private(set) var selection = 0..<0
+  /// Whether committed text waits here instead of going, as while the picture is paused.
+  var holds = false
+  /// Whether the text changed by itself in the last call, as the tail was cut or emptied, which the keyboard must be
+  /// told of once that call has returned.
+  private(set) var changedItself = false
+
+  /// The whole text.
+  var text: String {
+    tail + held
+  }
+
+  /// How long it is.
+  var length: Int {
+    tail.utf16.count + held.utf16.count
+  }
+
+  /// What waits here that isn't marked: the text the strip can send.
+  var waiting: String {
+    guard let marked else {
+      return held
+    }
+    let units = Array(held.utf16)
+    let start = marked.lowerBound - tailLength
+    let end = marked.upperBound - tailLength
+    return String(decoding: Array(units[..<start]) + Array(units[end...]), as: UTF16.self)
+  }
+
+  private var tailLength: Int {
+    tail.utf16.count
+  }
+
+  /// The text in `range`, clamped to the text.
+  func text(in range: Range<Int>) -> String {
+    let units = Array(text.utf16)
+    let clamped = range.clamped(to: 0..<units.count)
+    return String(decoding: units[clamped], as: UTF16.self)
+  }
+
+  /// Committed text from the keyboard, at the selection, or in place of the marked text.
+  ///
+  /// - Parameter string: The text.
+  /// - Returns: What goes to the Mac.
+  mutating func insert(_ string: String) -> [Sent] {
+    changedItself = false
+    if let marked {
+      return commit(replacing: marked, with: string)
+    }
+    guard keepsHere else {
+      return send(string)
+    }
+    put(string, at: caretInHeld)
+    return []
+  }
+
+  /// Delete from the keyboard: the character before the caret here, else one Delete on the Mac.
+  ///
+  /// - Returns: What goes to the Mac.
+  mutating func deleteBackward() -> [Sent] {
+    changedItself = false
+    if !selection.isEmpty, selection.lowerBound >= tailLength {
+      remove(selection)
+      return []
+    }
+    if selection.lowerBound > tailLength {
+      remove(characterBefore(selection.lowerBound))
+      return []
+    }
+    if let last = tail.popLast() {
+      shift(by: -last.utf16.count)
+      settle()
+    }
+    return [.deletes(1)]
+  }
+
+  /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, one
+  /// Delete goes for each character from the range's start to the tail's end, then the new text and the rest of the
+  /// tail after the range, as the Mac's caret is at the tail's end.
+  ///
+  /// - Parameters:
+  ///   - range: The range, in units of the whole text.
+  ///   - string: The new text.
+  /// - Returns: What goes to the Mac.
+  mutating func replace(_ range: Range<Int>, with string: String) -> [Sent] {
+    changedItself = false
+    let range = range.clamped(to: 0..<length)
+    if range.lowerBound >= tailLength {
+      if range.isEmpty, range.lowerBound == length, !keepsHere {
+        return send(string)
+      }
+      if let marked, marked.overlaps(range) || marked.contains(range.lowerBound) {
+        self.marked = nil
+      }
+      put(string, replacing: range)
+      return []
+    }
+    let start = characterStart(at: range.lowerBound, in: tail)
+    let end = min(range.upperBound, tailLength)
+    let units = Array(tail.utf16)
+    let taken = String(decoding: units[start...], as: UTF16.self)
+    let after = String(decoding: units[end...], as: UTF16.self)
+    if range.upperBound > tailLength {
+      var heldUnits = Array(held.utf16)
+      heldUnits.removeSubrange(0..<(range.upperBound - tailLength))
+      held = String(decoding: heldUnits, as: UTF16.self)
+      marked = nil
+    }
+    tail = String(decoding: units[..<start], as: UTF16.self)
+    selection = length..<length
+    return [.deletes(taken.count)] + send(string + after)
+  }
+
+  /// An input method's composition: it replaces the marked text, or goes in at the caret, and stays here, marked, with
+  /// its own selection inside it. Empty, it ends with nothing written.
+  ///
+  /// - Parameters:
+  ///   - string: The composition.
+  ///   - selected: The selection inside it.
+  mutating func mark(_ string: String, selected: Range<Int>) {
+    changedItself = false
+    let start: Int
+    if let marked {
+      start = marked.lowerBound
+      put(string, replacing: marked)
+    } else {
+      start = caretInHeld
+      put(string, at: start)
+    }
+    let count = string.utf16.count
+    marked = count > 0 ? start..<(start + count) : nil
+    let inside = selected.clamped(to: 0..<count)
+    selection = (start + inside.lowerBound)..<(start + inside.upperBound)
+  }
+
+  /// The composition is committed as it stands.
+  ///
+  /// - Returns: What goes to the Mac.
+  mutating func unmark() -> [Sent] {
+    changedItself = false
+    guard let marked else {
+      return []
+    }
+    return commit(replacing: marked, with: text(in: marked))
+  }
+
+  /// The keyboard moved the selection: it stays inside what waits here, or at the end while nothing does, as the Mac's
+  /// caret can't be moved from here.
+  ///
+  /// - Parameter range: The selection asked for.
+  mutating func select(_ range: Range<Int>) {
+    let least = held.isEmpty ? length : tailLength
+    selection = range.clamped(to: least..<max(least, length))
+  }
+
+  /// The tail empties, as the Mac's caret may have moved: after a click, a row key, a hardware key, a let go or a
+  /// pause. Nothing already sent is deleted from here after it.
+  ///
+  /// - Returns: Whether the text changed.
+  mutating func forgetTail() -> Bool {
+    guard !tail.isEmpty else {
+      return false
+    }
+    shift(by: -tailLength)
+    tail = ""
+    return true
+  }
+
+  /// What waits here goes, as Send asks: the composition committed into it first. It joins the tail, as sent.
+  ///
+  /// - Returns: The text to send; empty when nothing waits.
+  mutating func take() -> String {
+    changedItself = false
+    marked = nil
+    let taken = held
+    held = ""
+    tail += taken
+    trimTail()
+    selection = length..<length
+    return taken
+  }
+
+  /// What waits here goes, as Clear asks, or the visit ends.
+  mutating func clear() {
+    held = ""
+    marked = nil
+    selection = length..<length
+  }
+
+  /// Text that may not have reached the Mac comes back to wait here, ahead of what waits already.
+  ///
+  /// - Parameter string: The text.
+  mutating func putBack(_ string: String) {
+    put(string, at: tailLength)
+    selection = length..<length
+  }
+
+  // Whether committed text stays here: while it holds, or while text waits that it would join.
+  private var keepsHere: Bool {
+    holds || !held.isEmpty
+  }
+
+  // The caret, kept inside what waits here.
+  private var caretInHeld: Int {
+    max(selection.lowerBound, tailLength)
+  }
+
+  // Marked text, replaced and committed: it goes when nothing else waits and nothing holds, else it stays.
+  private mutating func commit(replacing range: Range<Int>, with string: String) -> [Sent] {
+    let others = held.utf16.count - range.count
+    put(string, replacing: range)
+    marked = nil
+    guard !holds, others == 0 else {
+      return []
+    }
+    let committed = held
+    held = ""
+    selection = tailLength..<tailLength
+    return send(committed)
+  }
+
+  // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a
+  // new one, and the last characters only.
+  private mutating func send(_ string: String) -> [Sent] {
+    guard !string.isEmpty else {
+      return []
+    }
+    if let last = string.lastIndex(where: { $0 == "\n" || $0 == "\r" || $0 == "\t" || $0 == "\r\n" }) {
+      changedItself = true
+      tail = String(string[string.index(after: last)...])
+    } else {
+      tail += string
+    }
+    trimTail()
+    selection = length..<length
+    return [.text(string)]
+  }
+
+  private mutating func trimTail() {
+    let over = tail.count - Self.tailLimit
+    if over > 0 {
+      tail.removeFirst(over)
+      changedItself = true
+    }
+  }
+
+  // Puts text into what waits here, at a place in the whole text.
+  private mutating func put(_ string: String, at place: Int) {
+    put(string, replacing: place..<place)
+  }
+
+  private mutating func put(_ string: String, replacing range: Range<Int>) {
+    var units = Array(held.utf16)
+    let local = (range.lowerBound - tailLength)..<(range.upperBound - tailLength)
+    units.replaceSubrange(local.clamped(to: 0..<units.count), with: Array(string.utf16))
+    held = String(decoding: units, as: UTF16.self)
+    let grown = string.utf16.count - range.count
+    if let marked, marked.lowerBound >= range.upperBound {
+      self.marked = (marked.lowerBound + grown)..<(marked.upperBound + grown)
+    }
+    let caret = range.lowerBound + string.utf16.count
+    selection = caret..<caret
+  }
+
+  // Takes `range` out of what waits here; the marked text keeps what is left of it.
+  private mutating func remove(_ range: Range<Int>) {
+    let kept = marked.map { marked in
+      let overlap = marked.clamped(to: range)
+      let before = max(0, min(range.upperBound, marked.lowerBound) - range.lowerBound)
+      let start = marked.lowerBound - before
+      return start..<(start + marked.count - overlap.count)
+    }
+    put("", replacing: range)
+    marked = kept.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  // The tail changed at its end: what follows it moves by `units`.
+  private mutating func shift(by units: Int) {
+    if let marked {
+      self.marked = (marked.lowerBound + units)..<(marked.upperBound + units)
+    }
+    selection = max(0, selection.lowerBound + units)..<max(0, selection.upperBound + units)
+  }
+
+  private mutating func settle() {
+    selection = selection.clamped(to: 0..<length)
+    if held.isEmpty {
+      selection = length..<length
+    }
+  }
+
+  // The whole character before `place`, in units of the whole text.
+  private func characterBefore(_ place: Int) -> Range<Int> {
+    let start = max(tailLength, characterStart(at: place - 1, in: text))
+    return start..<place
+  }
+
+  // Where the character holding the unit at `place` starts, in units.
+  private func characterStart(at place: Int, in string: String) -> Int {
+    var start = 0
+    for character in string {
+      let next = start + character.utf16.count
+      if next > place {
+        return start
+      }
+      start = next
+    }
+    return start
+  }
+}

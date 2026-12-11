@@ -1,0 +1,186 @@
+import Testing
+
+@testable import EchoMobile
+
+struct TypingBufferTests {
+  @Test("committed text goes at once and leaves nothing waiting")
+  func commits() {
+    var buffer = TypingBuffer()
+    let result = buffer.insert("hello")
+    #expect(result == [.text("hello")])
+    #expect(buffer.held.isEmpty)
+    #expect(buffer.text == "hello")
+    #expect(buffer.selection == 5..<5)
+  }
+
+  @Test("committed text joins the tail, which keeps at most 64 characters")
+  func tailLimit() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert(String(repeating: "a", count: 60))
+    #expect(!buffer.changedItself)
+    _ = buffer.insert("bcdefg")
+    #expect(buffer.tail == String(repeating: "a", count: 58) + "bcdefg")
+    #expect(buffer.changedItself)
+  }
+
+  @Test("marked text stays until it is committed, then goes")
+  func marked() {
+    var buffer = TypingBuffer()
+    buffer.mark("に", selected: 1..<1)
+    buffer.mark("にほ", selected: 2..<2)
+    #expect(buffer.marked == 0..<2)
+    #expect(buffer.held == "にほ")
+    let result = buffer.insert("日本")
+    #expect(result == [.text("日本")])
+    #expect(buffer.marked == nil)
+    #expect(buffer.tail == "日本")
+    buffer.mark("ご", selected: 1..<1)
+    let result2 = buffer.unmark()
+    #expect(result2 == [.text("ご")])
+    #expect(buffer.text == "日本ご")
+  }
+
+  @Test("Delete with nothing held sends Delete and shortens the tail")
+  func deleteSends() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("ab")
+    let result = buffer.deleteBackward()
+    #expect(result == [.deletes(1)])
+    #expect(buffer.text == "a")
+    #expect(buffer.selection == 1..<1)
+  }
+
+  @Test("Delete with text held deletes it here")
+  func deleteHeld() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("ab")
+    let result = buffer.deleteBackward()
+    #expect(result.isEmpty)
+    #expect(buffer.held == "a")
+    buffer.mark("か", selected: 1..<1)
+    let result2 = buffer.deleteBackward()
+    #expect(result2.isEmpty)
+    #expect(buffer.held == "a")
+    #expect(buffer.marked == nil)
+  }
+
+  @Test("a replacement that reaches the tail sends one Delete per character it takes, then the new text")
+  func replaceTail() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("their car")
+    let result = buffer.replace(0..<5, with: "there")
+    #expect(result == [.deletes(9), .text("there car")])
+    #expect(buffer.text == "there car")
+    #expect(buffer.selection == 9..<9)
+  }
+
+  @Test("the double space's period replaces the space before the caret")
+  func doubleSpace() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("word ")
+    let result = buffer.replace(4..<5, with: ". ")
+    #expect(result == [.deletes(1), .text(". ")])
+    #expect(buffer.text == "word. ")
+  }
+
+  @Test("a replacement of an emoji sends one Delete for it")
+  func replaceEmoji() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("ok 👍🏽")
+    let result = buffer.replace(3..<7, with: "")
+    #expect(result == [.deletes(1)])
+    #expect(buffer.text == "ok ")
+    _ = buffer.insert("🇬🇪")
+    let result2 = buffer.deleteBackward()
+    #expect(result2 == [.deletes(1)])
+    #expect(buffer.text == "ok ")
+  }
+
+  @Test("a click, a row key, Return or a let go empties the tail")
+  func forgets() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("ls")
+    let result = buffer.forgetTail()
+    #expect(result)
+    #expect(buffer.text.isEmpty)
+    let result2 = buffer.forgetTail()
+    #expect(!result2)
+    _ = buffer.insert("cd docs\n")
+    #expect(buffer.tail.isEmpty)
+    #expect(buffer.changedItself)
+    _ = buffer.insert("a\tb")
+    #expect(buffer.tail == "b")
+  }
+
+  @Test("with an empty tail Delete is a plain Delete")
+  func plainDelete() {
+    var buffer = TypingBuffer()
+    let result = buffer.deleteBackward()
+    #expect(result == [.deletes(1)])
+    let result2 = buffer.deleteBackward()
+    #expect(result2 == [.deletes(1)])
+    #expect(buffer.text.isEmpty)
+  }
+
+  @Test("while text waits, typing joins it")
+  func joins() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("hello")
+    buffer.holds = false
+    let result = buffer.insert(" there")
+    #expect(result.isEmpty)
+    #expect(buffer.waiting == "hello there")
+    let result2 = buffer.take()
+    #expect(result2 == "hello there")
+    #expect(buffer.held.isEmpty)
+    let result3 = buffer.insert("!")
+    #expect(result3 == [.text("!")])
+  }
+
+  @Test("a replacement inside held text changes it here")
+  func replaceHeld() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("sent ")
+    buffer.holds = true
+    _ = buffer.insert("their car")
+    let result = buffer.replace(5..<10, with: "there")
+    #expect(result.isEmpty)
+    #expect(buffer.waiting == "there car")
+    #expect(buffer.tail == "sent ")
+  }
+
+  @Test("positions count UTF-16 units, so an emoji takes two")
+  func units() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("😀a")
+    #expect(buffer.length == 3)
+    #expect(buffer.text(in: 0..<2) == "😀")
+    #expect(buffer.text(in: 2..<3) == "a")
+  }
+
+  @Test("the selection never leaves the text, and stays at its end while nothing waits")
+  func selection() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("abc")
+    buffer.select(0..<1)
+    #expect(buffer.selection == 3..<3)
+    buffer.holds = true
+    _ = buffer.insert("de")
+    buffer.select(0..<9)
+    #expect(buffer.selection == 3..<5)
+    #expect(buffer.text(in: 2..<99) == "cde")
+  }
+
+  @Test("text that may not have reached the Mac comes back ahead of what waits")
+  func putsBack() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert(" later")
+    buffer.putBack("sent")
+    #expect(buffer.waiting == "sent later")
+    buffer.clear()
+    #expect(buffer.waiting.isEmpty)
+  }
+}
