@@ -215,7 +215,11 @@ final class StageInput {
   /// - Parameters:
   ///   - point: Where it is, in the picture's own points from its top left.
   ///   - picture: The picture's size.
-  func move(to point: CGPoint, in picture: CGSize) {
+  ///   - input: What moved it, when that is what the person last used: the Pencil's hover is touch.
+  func move(to point: CGPoint, in picture: CGSize, by input: LastInput? = nil) {
+    if let input {
+      note(input)
+    }
     send(pointer.move(to: point, in: picture))
   }
 
@@ -706,10 +710,8 @@ final class StageInput {
     return point
   }
 
-  /// What the person last used on the picture.
-  ///
-  /// - Parameter input: What it was.
-  func note(_ input: LastInput) {
+  // What the person last used on the picture.
+  private func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input
     }

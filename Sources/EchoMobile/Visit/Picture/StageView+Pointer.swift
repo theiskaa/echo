@@ -98,7 +98,7 @@
       case .began:
         let button = PointerButton.wire(press.buttonMask.rawValue)
         heldButton = button
-        click(button, at: point, in: size)
+        click(button, at: point, in: size, by: .keyOrClick)
       case .changed:
         input.move(to: point, in: size)
         followPointer(press.location(in: self))
@@ -122,7 +122,7 @@
       let button = PointerButton.wire(tap.buttonMaskRequired.rawValue)
       let point = tap.location(in: canvas)
       let size = canvas.bounds.size
-      click(button, at: point, in: size)
+      click(button, at: point, in: size, by: .keyOrClick)
       input.release(button, at: point, in: size)
     }
 
@@ -135,11 +135,18 @@
       }
     }
 
-    // A trackpad's or mouse's button went down at `point` of the picture: the press goes to the input, and the point is
-    // where the person works, which the picture keeps clear of what covers it.
-    private func click(_ button: UInt8, at point: CGPoint, in size: CGSize) {
+    /// A trackpad's or mouse's button, or the Pencil's tip, went down at `point` of the picture: the press goes to the
+    /// input, counted with a pointer's reach, and the point is where the person works, which the picture keeps clear of
+    /// what covers it.
+    ///
+    /// - Parameters:
+    ///   - button: The button's number for the wire.
+    ///   - point: Where it went down, in the picture's own points.
+    ///   - size: The picture's size.
+    ///   - input: What pressed it.
+    func click(_ button: UInt8, at point: CGPoint, in size: CGSize, by input: LastInput) {
       let time = Duration.seconds(CACurrentMediaTime())
-      pane?.input.press(button, at: point, in: size, time: time, by: .keyOrClick, reach: ClickCount.pointerReach)
+      pane?.input.press(button, at: point, in: size, time: time, by: input, reach: ClickCount.pointerReach)
       pane?.place(point, in: size)
     }
 

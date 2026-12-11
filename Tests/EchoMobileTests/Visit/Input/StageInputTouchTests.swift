@@ -236,6 +236,51 @@ struct StageInputTouchTests {
     #expect(sent.all == [try move(x, UInt16.max)])
   }
 
+  @Test("the Pencil's hover moves the Mac's pointer as touch, and a squeeze clicks the secondary button there")
+  func pencilSqueeze() throws {
+    let (input, sent) = StageInput.controlling()
+    input.keyboardAttached()
+    input.move(to: landed, in: picture, by: .touch)
+    input.move(to: CGPoint(x: -40, y: 100), in: picture, by: .touch)
+    #expect(input.lastInput == .touch)
+    input.tap(Click.secondary, at: input.pointerPoint(in: picture), in: picture, time: .zero)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    let down = try #require(Click(button: Click.secondary, down: true, count: 1, x: x, y: y))
+    let up = try #require(Click(button: Click.secondary, down: false, count: 1, x: x, y: y))
+    #expect(sent.all.suffix(2) == [.click(down), .click(up)])
+  }
+
+  @Test("two taps of the Pencil within a trackpad's reach count one, then two")
+  func pencilTaps() {
+    let (input, sent) = StageInput.controlling()
+    let reach = ClickCount.pointerReach
+    input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: reach)
+    input.release(Click.primary, at: landed, in: picture)
+    let near = CGPoint(x: 103, y: 100)
+    input.press(Click.primary, at: near, in: picture, time: .milliseconds(300), by: .touch, reach: reach)
+    let counts = sent.all.compactMap { message -> UInt8? in
+      guard case .click(let click) = message, click.down else {
+        return nil
+      }
+      return click.count
+    }
+    #expect(counts == [1, 2])
+  }
+
+  @Test("a press of the Pencil while watching sends nothing and bounces Control")
+  func pencilWhileWatching() {
+    let (input, sent) = StageInput.kept()
+    let bounces = Recorder<Int>()
+    var events = StageEvents.none
+    events.watchingInput = { bounces.record(bounces.all.count) }
+    input.events = events
+    input.show(.watching)
+    let reach = ClickCount.pointerReach
+    #expect(input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: reach) == .watching)
+    #expect(sent.all.isEmpty)
+    #expect(bounces.all.count == 1)
+  }
+
   // Three fingers swiping as far as `travel`, then lifting.
   private func swipe(_ input: StageInput, _ travel: CGPoint) {
     input.swipeBegan(.three)

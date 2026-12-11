@@ -40,9 +40,6 @@
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
-    /// Where the Pencil's tip last touched, as a share of the picture across and down, where a squeeze clicks when it
-    /// doesn't hover.
-    var pencilTip: CGPoint?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // What it last laid out for, so a change lays it out again.
