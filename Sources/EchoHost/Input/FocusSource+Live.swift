@@ -141,21 +141,19 @@ extension FocusSource {
     var settable = DarwinBoolean(false)
     // Unsafe: the answer is written through a pointer to a local that outlives the call.
     let asked = unsafe AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
-    var facts = FocusField(
+    return Focus.Field(
       role: attribute(of: element, kAXRoleAttribute) as? String ?? "",
       subrole: attribute(of: element, kAXSubroleAttribute) as? String ?? "",
       settable: asked == .success && settable.boolValue,
-      selects: selects
+      selects: selects,
+      editableAncestor: attribute(of: element, "AXEditableAncestor") != nil
     )
-    if facts.field == .notText {
-      facts.editableAncestor = attribute(of: element, "AXEditableAncestor") != nil
-    }
-    return facts.field
   }
 
-  private static func frame(of window: AXUIElement) -> CGRect? {
-    guard let position = attribute(of: window, kAXPositionAttribute),
-      let size = attribute(of: window, kAXSizeAttribute),
+  // Where an element is, a window among them: its position and size only.
+  private static func frame(of element: AXUIElement) -> CGRect? {
+    guard let position = attribute(of: element, kAXPositionAttribute),
+      let size = attribute(of: element, kAXSizeAttribute),
       let origin = value(position, .cgPoint, CGPoint.zero),
       let extent = value(size, .cgSize, CGSize.zero)
     else {
