@@ -840,7 +840,9 @@ package final class Visit {
       front.surface.newSession()
     }
     front.surface.display(ask.display)
-    if ask.actualSize {
+    // 100% again only while the visit still shows it: a surface that keeps a zoom for each display may have taken Fit
+    // for this one as it was shown.
+    if ask.actualSize, state.scale == .actual {
       front.surface.scale(.actual)
     }
   }

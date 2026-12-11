@@ -95,9 +95,10 @@ nonisolated struct RegionAsk: Equatable {
     isAhead ? ahead : isBehind ? behind : 1
   }
 
-  /// Forgets what was asked, as for another display: the next ask goes whatever it is.
+  /// Forgets the part asked, as for another display: the next ask goes whatever it is, and until then all of the
+  /// display is asked at the pixels last asked.
   mutating func forget() {
-    self = RegionAsk()
+    self = RegionAsk(part: nil, pixels: pixels, zoom: nil)
   }
 
   // Whether a new part is due: none was asked at this zoom's kind, the zoom moved past the drift, or what shows nears

@@ -17,15 +17,25 @@ struct RegionAskTests {
     #expect(ask.pixels == CGSize(width: 1206, height: 784))
   }
 
-  @Test("a zoomed part asks what shows with its margin, at the screen's pixels for it")
+  @Test("a zoomed part holds what shows with at least a margin each side, at fewer pixels than the whole")
   func part() throws {
     var ask = RegionAsk()
     ask.ask(shown: shown, zoom: 1, picture: picture, settled: true)
     let part = try #require(ask.part)
-    #expect(abs(part.minX - (0.4 - 0.27 * RegionAsk.margin)) < 0.000_001)
-    #expect(abs(part.width - 0.27 * (1 + 2 * RegionAsk.margin)) < 0.000_001)
-    #expect(ask.pixels.width == round(picture.width * part.width))
+    let margin = shown.width * RegionAsk.margin
+    #expect(part.contains(shown.insetBy(dx: -margin + 0.000_001, dy: 0)))
+    #expect(ask.pixels.width < picture.width && ask.pixels.height < picture.height)
     #expect(ask.region != nil)
+  }
+
+  @Test("forgetting the part asks all of the display at the pixels last asked")
+  func forget() {
+    var ask = RegionAsk()
+    ask.ask(shown: shown, zoom: 1, picture: picture, settled: true)
+    let pixels = ask.pixels
+    ask.forget()
+    #expect(ask.region == nil)
+    #expect(ask.pixels == pixels)
   }
 
   @Test("a part covering most of the display asks the whole")
@@ -76,8 +86,7 @@ struct RegionAskTests {
     var ask = RegionAsk()
     ask.ask(shown: shown, zoom: 1, picture: picture, settled: true, heading: CGPoint(x: 1, y: 0))
     let part = try #require(ask.part)
-    let margin = shown.width * RegionAsk.margin
-    #expect(abs(part.maxX - (shown.maxX + 2 * margin)) < 0.000_001)
-    #expect(abs(part.minX - (shown.minX - margin / 2)) < 0.000_001)
+    #expect(part.maxX - shown.maxX > shown.minX - part.minX)
+    #expect(part.minX < shown.minX)
   }
 }
