@@ -106,15 +106,15 @@ public struct ViewerOverlay: View {
       }
       .padding(.bottom, footInset)
       if !state.statsLines.isEmpty {
-        // At the picture's top right, inside it on every side however small it is: where it is short, as on an upright
-        // phone, as near its top as its side.
+        // At the picture's top right, inside it however short it is, and in two columns where even its rows closed up
+        // don't fit in one, as over a wide Mac's picture on an upright phone.
         ViewThatFits(in: .vertical) {
-          stats
-            .padding(.top, ViewerLayout.statsTop)
-            .frame(maxHeight: .infinity, alignment: .top)
-          stats
-            .padding(.vertical, ViewerLayout.statsTrailing)
-            .frame(maxHeight: .infinity, alignment: .top)
+          StatsPlacement {
+            stats(columns: 1)
+          }
+          StatsPlacement {
+            stats(columns: 2)
+          }
         }
         .transition(.opacity)
       }
@@ -130,11 +130,8 @@ public struct ViewerOverlay: View {
     .allowsHitTesting(false)
   }
 
-  // The stats card against the picture's right side, inset from both sides.
-  private var stats: some View {
-    StatsView(state: StatsState(lines: state.statsLines))
-      .padding(.horizontal, ViewerLayout.statsTrailing)
-      .frame(maxWidth: .infinity, alignment: .trailing)
+  private func stats(columns: Int) -> some View {
+    StatsView(state: StatsState(lines: state.statsLines), columns: columns)
   }
 
   // Reconnecting's chip, and the line under it once there is one.
