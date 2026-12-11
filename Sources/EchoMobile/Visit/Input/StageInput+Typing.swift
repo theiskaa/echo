@@ -6,11 +6,16 @@ extension StageInput {
   /// The keys row's Keyboard key: the on-screen keyboard comes while controlling, or while paused with control to come
   /// back, or goes.
   func toggleKeyboard() {
+    fieldKeyboard.personChose()
     typing = !typing && (controlling || chrome?.controlReturns == true)
   }
 
-  /// The on-screen keyboard went by its own key, or its text input stopped taking the keys.
+  /// The on-screen keyboard went by its own key, or its text input stopped taking the keys: the person's own hide
+  /// only while it was still asked for.
   func keyboardHidden() {
+    if typing {
+      fieldKeyboard.personChose()
+    }
     typing = false
   }
 
@@ -119,6 +124,7 @@ extension StageInput {
   /// The visit ended: nothing typed waits for it.
   func endTyping() {
     typing = false
+    secret = false
     hold = HeldText()
     buffer = TypingBuffer()
     tellTyped()

@@ -115,6 +115,7 @@ final class MobileController {
       }
     }
     owner = self
+    stage?.pane.input.hardwareKeyboard = hardwareKeyboard
     follow { [weak self] in
       self.map { $0.pictureCovered || $0.savingOpen } ?? false
     } apply: { [weak self] in
@@ -158,13 +159,15 @@ final class MobileController {
   }
 
   /// A hardware keyboard was attached, or the last one went. One newly attached is what the person is about to type
-  /// on, so the keys row gives way at once; with none, the row shows by itself. Only a change counts: told a keyboard
-  /// is attached while one already was, the row stays as the person last had it.
+  /// on, so the keys row gives way at once, and the on-screen keyboard follows no focus while one is; with none, the
+  /// row shows by itself. Only a change counts: told a keyboard is attached while one already was, the row stays as
+  /// the person last had it.
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
     let wasAttached = hardwareKeyboard
     hardwareKeyboard = attached
+    stage?.pane.input.hardwareKeyboard = attached
     if attached, !wasAttached {
       stage?.pane.input.keyboardAttached()
     }

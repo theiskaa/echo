@@ -102,6 +102,10 @@ final class StagePane {
     self.clock = clock
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock)
     PictureLayer.setUp(metalLayer)
+    input.caretPlaced = { [weak self] in
+      self?.place = $0
+      self?.restand()
+    }
   }
 
   isolated deinit {
@@ -234,9 +238,10 @@ final class StagePane {
     restand()
   }
 
-  /// A new session began, which knows no size yet.
+  /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
+    input.newFocusSession()
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the

@@ -22,7 +22,8 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
-  /// Whether the person asked for the on-screen keyboard, with the keys row's Keyboard key, while controlling.
+  /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
+  /// focus on the Mac entered a field.
   var typing = false {
     didSet {
       guard typing != oldValue else {
@@ -31,6 +32,33 @@ final class StageInput {
       for follower in followers.values {
         follower.typingChanged()
       }
+    }
+  }
+  /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
+  /// nothing, and nothing typed is kept here.
+  @ObservationIgnored var secret = false {
+    didSet {
+      guard secret != oldValue else {
+        return
+      }
+      buffer.secret = secret
+      forgetTail()
+      for follower in followers.values {
+        follower.typingChanged()
+      }
+    }
+  }
+  /// Whether a hardware keyboard is attached, which the person types on: the on-screen keyboard follows no focus then,
+  /// and one focus brought goes.
+  @ObservationIgnored var hardwareKeyboard = false {
+    didSet {
+      guard hardwareKeyboard != oldValue else {
+        return
+      }
+      if hardwareKeyboard, fieldKeyboard.hardwareKeyboardAttached() {
+        typing = false
+      }
+      askForFocus()
     }
   }
   /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
@@ -59,6 +87,19 @@ final class StageInput {
   }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
+  /// Where the place the picture keeps clear of the keyboard moves to, as a share of the picture's width and height:
+  /// the caret, as the keyboard comes by focus.
+  @ObservationIgnored var caretPlaced: (CGPoint) -> Void = { _ in }
+  /// When the on-screen keyboard follows the Mac's focus.
+  @ObservationIgnored var fieldKeyboard = FieldKeyboard()
+  /// Whether the visit was told the stage wants the Mac's focus.
+  @ObservationIgnored var focusWanted = false
+  /// The caret of the focus last heard, which the keyboard coming by focus keeps clear.
+  @ObservationIgnored var focusCaret: Region?
+  /// The wait for the focus to settle; cancelled as a newer focus comes or focus stops being wanted.
+  @ObservationIgnored var focusWait: Task<Void, Never>?
+  /// What the waits for the focus to settle are timed on.
+  @ObservationIgnored let clock: any Clock<Duration>
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// This device's clipboard, read inside a paste.
@@ -90,6 +131,7 @@ final class StageInput {
   ///   - clock: What key repeats are timed on.
   init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
     self.clipboard = clipboard
+    self.clock = clock
     elapsed = clock.elapsed()
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
@@ -102,6 +144,10 @@ final class StageInput {
     keys.sent = { [weak self] in
       self?.noted($0)
     }
+  }
+
+  isolated deinit {
+    focusWait?.cancel()
   }
 
   /// Follows the input for `owner`, in place of what was following it for that object before.
@@ -429,6 +475,7 @@ final class StageInput {
         follower.keysChanged(taking)
       }
     }
+    askForFocus()
   }
 
   /// A hardware keyboard was attached: it is what the person is about to type on, so the keys row gives way at once,

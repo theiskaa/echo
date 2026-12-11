@@ -22,7 +22,19 @@
           return
         }
         keysAsked = false
+        secure(pane?.input.secret == true)
         takeKeys(pane?.input.takesKeys == true)
+      }
+    }
+
+    // The keyboard is for a password field, or no longer: one already up is laid out again with the new setting.
+    private func secure(_ secret: Bool) {
+      guard typer.isSecureTextEntry != secret else {
+        return
+      }
+      typer.isSecureTextEntry = secret
+      if typer.isFirstResponder {
+        typer.reloadInputViews()
       }
     }
 

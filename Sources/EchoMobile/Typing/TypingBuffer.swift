@@ -2,7 +2,8 @@
 /// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
 /// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
 /// marked text, and text held in the strip. Committed text goes at once unless text waits or the buffer holds; a fix
-/// that reaches the tail goes as one Delete for each character it takes there, then the new text. Pure.
+/// that reaches the tail goes as one Delete for each character it takes there, then the new text. For a password field
+/// nothing is kept: no tail, and nothing waits, so what is typed while it holds goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.
   enum Sent: Equatable {
@@ -30,6 +31,8 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var selection = 0..<0
   /// Whether committed text waits here instead of going, as while the picture is paused.
   var holds = false
+  /// Whether the Mac's field is a password field, of which nothing is kept here.
+  var secret = false
   /// Whether the text changed by itself in the last call, as the tail was cut or emptied, which the keyboard must be
   /// told of once that call has returned.
   private(set) var changedItself = false
@@ -75,6 +78,9 @@ nonisolated struct TypingBuffer: Equatable {
     if let marked {
       return commit(replacing: marked, with: string)
     }
+    if secret {
+      return holds ? [] : send(string)
+    }
     guard keepsHere else {
       return send(string)
     }
@@ -117,6 +123,10 @@ nonisolated struct TypingBuffer: Equatable {
   /// - Returns: What goes to the Mac.
   mutating func replace(_ range: Range<Int>, with string: String) -> [Sent] {
     changedItself = false
+    // A password field keeps no tail to fix, so a replacement is the keyboard typing.
+    if secret {
+      return holds ? [] : send(string)
+    }
     let range = range.clamped(to: 0..<length)
     if range.lowerBound >= tailLength {
       if range.isEmpty, range.lowerBound == length, !keepsHere {
@@ -263,7 +273,9 @@ nonisolated struct TypingBuffer: Equatable {
     guard !string.isEmpty else {
       return []
     }
-    if let last = string.lastIndex(where: { TextSending.key($0) != nil }) {
+    if secret {
+      tail = ""
+    } else if let last = string.lastIndex(where: { TextSending.key($0) != nil }) {
       changedItself = true
       tail = String(string[string.index(after: last)...])
     } else {

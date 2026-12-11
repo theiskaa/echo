@@ -2,12 +2,13 @@
   import UIKit
 
   /// The text input the on-screen keyboard types into, beside the stage. It takes the keys in the stage's place only
-  /// while the person asks for the keyboard with the keys row's Keyboard key, and the keyboard comes; it hands them
-  /// back as the keyboard goes, by that key or its own. It answers the keyboard from ``TypingBuffer``, the input's, and
-  /// keeps nothing of its own. Its settings keep the keyboard from changing what is typed: no corrections, no capitals,
-  /// no smart quotes or dashes, no predictions or Writing Tools. It draws nothing and takes no touch; it stands at the
-  /// place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's presses go to
-  /// the Mac as keys, as on the stage, never as text.
+  /// while the person asks for the keyboard with the keys row's Keyboard key, or focus on the Mac enters a field, and
+  /// the keyboard comes; it hands them back as the keyboard goes, by that key, its own, or focus leaving the field. It
+  /// answers the keyboard from ``TypingBuffer``, the input's, and keeps nothing of its own. Its settings keep the
+  /// keyboard from changing what is typed: no corrections, no capitals, no smart quotes or dashes, no predictions or
+  /// Writing Tools; for a password field, the keyboard's own secure entry. It draws nothing and takes no touch; it
+  /// stands at the place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's
+  /// presses go to the Mac as keys, as on the stage, never as text.
   final class StageTyping: StageResponder {
     weak var inputDelegate: (any UITextInputDelegate)?
     var markedTextStyle: [NSAttributedString.Key: Any]?
@@ -22,6 +23,8 @@
     var inlinePredictionType = UITextInlinePredictionType.no
     var mathExpressionCompletionType = UITextMathExpressionCompletionType.no
     var writingToolsBehavior = UIWritingToolsBehavior.none
+    /// For a password field on the Mac: no dictation, predictions or key previews, and the keyboard learns nothing.
+    var isSecureTextEntry = false
     /// Genmoji and stickers are pictures, which text can't carry.
     var supportsAdaptiveImageGlyph = false
 
@@ -42,7 +45,7 @@
       )
     }
 
-    /// Only while the person asked for the on-screen keyboard.
+    /// Only while the on-screen keyboard is asked for.
     override var canBecomeFirstResponder: Bool {
       pane?.input.takesKeys == true && pane?.input.typing == true
     }

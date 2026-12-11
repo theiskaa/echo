@@ -5,7 +5,8 @@ extension VisitSurface {
   /// The stage's pane, which every visit uses in turn. What covers the picture, the list of Macs or Settings, is told
   /// to the visit, so nothing goes to the Mac meanwhile. The modifiers held are those of the modifier keys the stage
   /// saw go down. The Mac's pointer's shape reaches the pointer Trackpad mode draws, as fingers leave no pointer of
-  /// the iPad's own. Nothing is dragged out of it.
+  /// the iPad's own. The Mac's focus reaches the input, whose on-screen keyboard follows the Mac's text fields. Nothing
+  /// is dragged out of it.
   ///
   /// - Returns: The surface over it.
   static func stage(_ pane: StagePane) -> VisitSurface {
@@ -22,7 +23,8 @@ extension VisitSurface {
       draw: { pane.draw($0) },
       endDrag: {},
       dragOut: { _, _ in },
-      pointerShape: { pane.showPointer($0) }
+      pointerShape: { pane.showPointer($0) },
+      focus: { pane.input.heard($0) }
     )
   }
 }

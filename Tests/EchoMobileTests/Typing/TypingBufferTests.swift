@@ -13,6 +13,19 @@ struct TypingBufferTests {
     #expect(buffer.selection == 5..<5)
   }
 
+  @Test("a password field keeps no tail, so Delete is a plain Delete, and nothing typed while it holds waits")
+  func secret() {
+    var buffer = TypingBuffer()
+    buffer.secret = true
+    #expect(buffer.insert("pw") == [.text("pw")])
+    #expect(buffer.text.isEmpty)
+    #expect(buffer.deleteBackward() == [.delete])
+    #expect(buffer.replace(0..<0, with: "x") == [.typed("x")])
+    buffer.holds = true
+    #expect(buffer.insert("secret").isEmpty)
+    #expect(buffer.text.isEmpty)
+  }
+
   @Test("committed text joins the tail, which keeps at most 64 characters")
   func tailLimit() {
     var buffer = TypingBuffer()
