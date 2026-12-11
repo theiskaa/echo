@@ -34,10 +34,7 @@ nonisolated enum KeyboardLift {
     }
     let least = max(.zero, min(top, bottom - cover))
       .rounded(.down)
-    guard let place else {
-      return least
-    }
-    let wanted = max(place - cover + margin, min(lift, place - margin))
+    let wanted = place.map { max($0 - cover + margin, min(lift, $0 - margin)) } ?? least
     let most = max(.zero, bottom - cover)
       .rounded(.down)
     return max(least, min(max(.zero, wanted.rounded(.up)), most))

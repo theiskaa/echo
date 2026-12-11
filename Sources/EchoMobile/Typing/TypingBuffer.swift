@@ -79,7 +79,7 @@ nonisolated struct TypingBuffer: Equatable {
       return commit(replacing: marked, with: string)
     }
     if secret {
-      return holds ? [] : send(string)
+      return typeSecret(string)
     }
     guard keepsHere else {
       return send(string)
@@ -125,7 +125,7 @@ nonisolated struct TypingBuffer: Equatable {
     changedItself = false
     // A password field keeps no tail to fix, so a replacement is the keyboard typing.
     if secret {
-      return holds ? [] : send(string)
+      return typeSecret(string)
     }
     let range = range.clamped(to: 0..<length)
     if range.lowerBound >= tailLength {
@@ -265,6 +265,11 @@ nonisolated struct TypingBuffer: Equatable {
     unsent = ""
     selection = tailLength..<tailLength
     return send(committed)
+  }
+
+  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless it holds.
+  private mutating func typeSecret(_ string: String) -> [Sent] {
+    holds ? [] : send(string)
   }
 
   // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a
