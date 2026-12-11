@@ -62,10 +62,12 @@
       super.init(pane: pane)
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.panGestureRecognizer.allowedScrollTypesMask = .all
+      // The stage, not the Metal layer, rounds the picture's corner, at Fit and at 100%, so the picture has the card's
+      // shape however it lies in the stage.
       scroller.clipsToBounds = true
+      scroller.layer.cornerRadius = MainLayout.screenRadius
       scroller.layer.cornerCurve = .continuous
       if let picture = pane?.metalLayer {
-        picture.cornerCurve = .continuous
         canvas.layer.addSublayer(picture)
       }
       scroller.addSubview(canvas)
@@ -193,15 +195,12 @@
       picture.frame = canvas.bounds
       picture.contentsScale = nativeScale
       picture.drawableSize = layout.pixels
-      picture.cornerRadius = layout.roundsPicture ? MainLayout.screenRadius : .zero
-      picture.masksToBounds = layout.roundsPicture
-      scroller.layer.cornerRadius = layout.roundsPicture ? .zero : MainLayout.screenRadius
       CATransaction.commit()
       scroller.contentSize = layout.size
       let margin = layout.margin
       // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the row covers none of the picture,
       // and the card rises clear of a keyboard instead.
-      let covered = layout.roundsPicture ? .zero : cover
+      let covered = layout.fits ? .zero : cover
       scroller.contentInset = UIEdgeInsets(
         top: margin.height,
         left: margin.width,
@@ -210,11 +209,11 @@
       )
       scrollsItself()
       // As the row goes at 100%, the part shown comes back inside the picture rather than leaving a band past its foot.
-      if coverChanged, !layout.roundsPicture {
+      if coverChanged, !layout.fits {
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
       coverChanged = false
-      if opensAtTopLeft, !layout.roundsPicture {
+      if opensAtTopLeft, !layout.fits {
         opensAtTopLeft = false
         scroller.contentOffset = opening(layout)
         anchor = nil

@@ -24,7 +24,7 @@ struct StageLayoutTests {
     #expect(abs(layout.size.width * moreSpace - 2360) < 0.000_001)
     #expect(abs(layout.size.height * moreSpace - 1640) < 0.000_001)
     #expect(layout.margin == .zero)
-    #expect(layout.roundsPicture)
+    #expect(layout.fits)
   }
 
   @Test("at 100% a Mac smaller than the stage fits it, centred on whole pixels")
@@ -39,7 +39,7 @@ struct StageLayoutTests {
     #expect(layout.pixels == CGSize(width: 2360, height: 1476))
     #expect(layout.size == CGSize(width: 1180, height: 738))
     #expect(layout.margin == CGSize(width: 0, height: 41))
-    #expect(!layout.roundsPicture)
+    #expect(!layout.fits)
     let odd = StageLayout(
       room: CGSize(width: 1373, height: 954),
       scale: .actual,
@@ -129,7 +129,7 @@ struct StageLayoutTests {
   @Test("100% before the display is known fits the stage, and a screen with no scale yet lays out nothing")
   func unknowns() {
     let room = CGSize(width: 1180, height: 820)
-    #expect(StageLayout(room: room, scale: .actual, display: nil, points: nil, nativeScale: 2).roundsPicture)
+    #expect(StageLayout(room: room, scale: .actual, display: nil, points: nil, nativeScale: 2).fits)
     let none = StageLayout(room: room, scale: .fit, display: nil, points: nil, nativeScale: .zero)
     #expect(none.pixels == .zero)
     #expect(none.size == .zero)

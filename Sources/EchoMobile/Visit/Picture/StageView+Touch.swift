@@ -334,7 +334,7 @@
 
     // At 100% the picture scrolls to the edge a swipe reached, so what the Mac shows there is in sight.
     private func reveal(_ point: CGPoint) {
-      guard let layout, !layout.roundsPicture else {
+      guard let layout, !layout.fits else {
         return
       }
       let size = canvas.bounds.size

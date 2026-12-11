@@ -2,9 +2,9 @@ import CoreGraphics
 import EchoUI
 
 /// Where the picture sits on the stage. At Fit it is as large as the stage, in the screen's own pixels
-/// (``StagePixels``), its own corner rounded; at 100% it is the Mac at its own size, one of its points to each point of
-/// this screen, or as large as fits the stage when the Mac is smaller than that, so it is never smaller than at Fit. At
-/// 100% it scrolls in the stage, whose corner is rounded instead, and is centred while smaller than the stage. Its size
+/// (``StagePixels``); at 100% it is the Mac at its own size, one of its points to each point of this screen, or as
+/// large as fits the stage when the Mac is smaller than that, so it is never smaller than at Fit. At 100% it scrolls in
+/// the stage, and is centred while smaller than the stage. The stage rounds its corner at both. Its size
 /// in points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one
 /// of the screen's. The Mac is asked for the picture's pixels, or its display's own where those are fewer, as it never
 /// makes its picture larger. Pure, so it is tested without a screen.
@@ -17,8 +17,8 @@ nonisolated struct StageLayout: Equatable {
   let viewport: CGSize
   /// The room on each side of the picture while it is smaller than the stage, across and down, in points.
   let margin: CGSize
-  /// Whether the picture's own corner is rounded, at Fit; at 100% the stage's is, and the picture scrolls in it.
-  let roundsPicture: Bool
+  /// Whether the picture fits the stage, at Fit; at 100% it scrolls in it.
+  let fits: Bool
 
   /// Lays the picture out.
   ///
@@ -30,7 +30,7 @@ nonisolated struct StageLayout: Equatable {
   ///   - nativeScale: The screen's pixels per point as the panel draws them; nothing is laid out until it is known.
   init(room: CGSize, scale: ViewerScale, display: CGSize?, points: CGSize?, nativeScale: CGFloat) {
     let actual = scale == .actual ? display.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil } : nil
-    roundsPicture = actual == nil
+    fits = actual == nil
     guard nativeScale > 0 else {
       (size, pixels, viewport, margin) = (.zero, .zero, .zero, .zero)
       return
