@@ -302,7 +302,8 @@
         return
       }
       // While a zoom moves, what the picture's view holds is transformed where the scroll view stands for it; while it
-      // settles, the settle moves the picture's view to where it comes to rest.
+      // settles, the settle moves the picture's view to where it comes to rest. Nothing is laid out meanwhile, so the
+      // Mac is asked for nothing new until the zoom is let go, which asks for where it will rest.
       switch zooming {
       case .idle:
         break

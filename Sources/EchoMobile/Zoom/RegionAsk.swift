@@ -4,11 +4,10 @@ import EchoWire
 /// What the stage asks the shared Mac for, so a zoomed picture comes sharp, at the screen's own pixels, for only the
 /// part it shows: at Fit, all of the display at the picture's pixels; zoomed, what shows with a margin of ``margin`` of
 /// its size on each side, so small pans need nothing new, or all of the display where that part would cover
-/// ``whole`` of it or more. The stage asks nothing while a zoom moves, and once it is let go, or settles, a new part
-/// is asked only as what shows comes within a quarter of the margin of the part's edge, or the zoom has moved more
-/// than ``drift`` from the one the part was asked at. While the view is pushed or glides one way, the part reaches
-/// twice the margin ahead and half behind, so a steady push asks less often. Each new part costs the Mac a new picture
-/// from a coarse start, which the margin keeps rare. Pure.
+/// ``whole`` of it or more. A new part is asked only as what shows comes within a quarter of the margin of the
+/// part's edge, or the zoom has moved more than ``drift`` from the one the part was asked at. While the view is
+/// pushed or glides one way, the part reaches twice the margin ahead and half behind, so a steady push asks less
+/// often. Each new part costs the Mac a new picture from a coarse start, which the margin keeps rare. Pure.
 nonisolated struct RegionAsk: Equatable {
   /// The margin round what shows, as a share of its size on each side. A starting value.
   static let margin: CGFloat = 0.15
