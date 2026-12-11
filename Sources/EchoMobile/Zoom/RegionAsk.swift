@@ -4,11 +4,11 @@ import EchoWire
 /// What the stage asks the shared Mac for, so a zoomed picture comes sharp, at the screen's own pixels, for only the
 /// part it shows: at Fit, all of the display at the picture's pixels; zoomed, what shows with a margin of ``margin`` of
 /// its size on each side, so small pans need nothing new, or all of the display where that part would cover
-/// ``whole`` of it or more. Nothing new is asked while the zoom moves, and once it settles only as what shows comes
-/// within a quarter of the margin of the part's edge, or the zoom has moved more than ``drift`` from the one the part
-/// was asked at. While the view is pushed or glides one way, the part reaches twice the margin ahead and half behind,
-/// so a steady push asks less often. Each new part costs the Mac a new picture from a coarse start, which the margin
-/// keeps rare. Pure.
+/// ``whole`` of it or more. The stage asks nothing while a zoom moves, and once it is let go, or settles, a new part
+/// is asked only as what shows comes within a quarter of the margin of the part's edge, or the zoom has moved more
+/// than ``drift`` from the one the part was asked at. While the view is pushed or glides one way, the part reaches
+/// twice the margin ahead and half behind, so a steady push asks less often. Each new part costs the Mac a new picture
+/// from a coarse start, which the margin keeps rare. Pure.
 nonisolated struct RegionAsk: Equatable {
   /// The margin round what shows, as a share of its size on each side. A starting value.
   static let margin: CGFloat = 0.15
@@ -50,8 +50,6 @@ nonisolated struct RegionAsk: Equatable {
   ///   - shown: What shows, as shares of the display; nil at Fit.
   ///   - zoom: The zoom's size, in screen points for each of the Mac's points.
   ///   - picture: The pixels the whole picture takes at that zoom, as the Mac is asked for all of its display.
-  ///   - settled: Whether the zoom has settled, or is let go for where it comes to rest, or a finger rests; nothing new
-  ///     is asked while it moves.
   ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   /// - Returns: Whether the ask changed.
   @discardableResult
@@ -59,12 +57,8 @@ nonisolated struct RegionAsk: Equatable {
     shown: CGRect?,
     zoom: CGFloat,
     picture: CGSize,
-    settled: Bool,
     heading: CGPoint = .zero
   ) -> Bool {
-    guard settled else {
-      return false
-    }
     guard let shown else {
       return set(nil, pixels: picture, zoom: nil)
     }

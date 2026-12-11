@@ -40,6 +40,24 @@ nonisolated struct ZoomSettle {
     )
   }
 
+  /// How fast the scale grows `elapsed` seconds after it began, as a share of itself a second, as a pinch tells its
+  /// speed: what a settle sent on to another target is let go at.
+  ///
+  /// - Parameter elapsed: The time since it began, in seconds.
+  /// - Returns: The speed; less than zero while the scale shrinks.
+  func speed(at elapsed: CGFloat) -> CGFloat {
+    let scale = step(at: elapsed).scale
+    guard response > 0, scale > 0 else {
+      return .zero
+    }
+    let time = max(elapsed, .zero)
+    let pace = 2 * .pi / response
+    let lead = pace - min(speed, pace)
+    // The share of the way done grows by `(ω(1 + kt) − k)·e^(−ωt)` a second, with `k` as `ω − v`.
+    let rate = (pace * (1 + lead * time) - lead) * exp(-pace * time)
+    return (toScale - fromScale) * rate / scale
+  }
+
   // The share of the way left: a critically damped spring's, `(1 + (ω - v)t)·e^(−ωt)`.
   private func remaining(at elapsed: CGFloat) -> CGFloat {
     guard response > 0 else {

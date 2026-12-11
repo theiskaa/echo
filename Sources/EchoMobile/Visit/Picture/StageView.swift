@@ -43,11 +43,9 @@
     let coaster = StageTicker()
     /// The refreshes that step a glide.
     let glider = StageTicker()
-    /// The zoom under way, by fingers or a trackpad, and its settle once let go; nil while none is.
-    var zooming: StagePinch?
-    /// The settle under way once a zoom is let go, stepped each refresh, when it began, and what it does at rest; a
-    /// finger landing stops it where it is.
-    var settling: (motion: ZoomSettle, began: CFTimeInterval, rests: () -> Void)?
+    /// The zoom under way: one that fingers or a trackpad move, or its settle once let go or asked for, stepped each
+    /// refresh, which a finger landing stops where it is.
+    var zooming = ZoomPhase.idle
     /// Where a double tap's second touch landed, and whether it has moved past the tap's slack, while it is down.
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
@@ -185,16 +183,11 @@
         }
       }
       pane?.zoomAsked = { [weak self] zoom in
-        guard let self else {
-          return .noStage
-        }
-        return answer(zoomAsked(to: zoom))
+        self?.zoom(to: zoom) ?? .noStage
       }
       pane?.zoomToType = { [weak self] zoom, middle in
-        guard let self else {
-          return .noStage
-        }
-        return answer(zoomToType(zoom, middle: middle))
+        // The keyboard says why it zooms, so no zoom hint shows.
+        self?.zoom(to: zoom, middle: middle, by: .typing) ?? .noStage
       }
       pane?.followCaret = { [weak self] in
         self?.follow(caret: $0)
@@ -326,10 +319,13 @@
       }
       // While a zoom moves, what the picture's view holds is transformed where the scroll view stands for it; while it
       // settles, the settle moves the picture's view to where it comes to rest.
-      if let zooming {
-        if !zooming.settling {
-          show(zooming)
-        }
+      switch zooming {
+      case .idle:
+        break
+      case .following(let pinch):
+        show(pinch)
+        return
+      case .settling:
         return
       }
       scroller.frame = pictureFrame ?? bounds

@@ -165,11 +165,8 @@ final class StagePane {
   @ObservationIgnored private var tipWaits = false
   @ObservationIgnored private var gestureTipTimer: Task<Void, Never>?
   @ObservationIgnored private var tipPlayed: (() -> Void)?
-  // What is asked of the Mac for the picture, and whether a zoom moves, which asks nothing new until it settles.
+  // What is asked of the Mac for the picture.
   @ObservationIgnored private var ask = RegionAsk()
-  @ObservationIgnored private var zooming = false
-  // A zoom asked while the stage's own moved, asked again once that one rests.
-  @ObservationIgnored private var waitingZoom: ((StagePane) -> Void)?
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
   @ObservationIgnored private var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
@@ -245,19 +242,12 @@ final class StagePane {
     zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
   }
 
-  /// A zoom began, by fingers, a trackpad, a key, a menu or VoiceOver: nothing new is asked of the Mac until it
-  /// settles.
-  func zoomBegan() {
-    zooming = true
-  }
-
   /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
   ///
   /// - Parameters:
   ///   - zoom: The zoom.
   ///   - middle: The middle of what shows there, as shares of the display.
   func zoomed(to zoom: StageZoom, middle: CGPoint) {
-    zooming = false
     take(zoom, middle: middle)
   }
 
@@ -273,7 +263,7 @@ final class StagePane {
     }
     let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
     if zoom != self.zoom {
-      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre) { $0.step(in: zoomingIn) }
+      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre)
     }
     return true
   }
@@ -283,41 +273,15 @@ final class StagePane {
     zoom != .fit && zoom != .zoomed(1)
   }
 
-  /// A zoom under way stopped before it settled, or a finger caught its settle: nothing waits for it, and a zoom asked
-  /// meanwhile is let go.
-  func zoomStopped() {
-    zooming = false
-    waitingZoom = nil
-  }
-
-  /// The stage's zoom came to rest: a zoom asked while it moved is asked again.
-  func zoomRested() {
-    let waiting = waitingZoom
-    waitingZoom = nil
-    waiting?(self)
-  }
-
-  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once, and
-  /// while the stage's own zoom moves `again` asks once it rests.
+  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
+  /// Where the stage zooms, it tells the zoom as it settles; where fingers hold its zoom, the zoom asked is let go.
   ///
   /// - Parameters:
   ///   - answer: What the stage said.
   ///   - zoom: The zoom asked.
   ///   - middle: The middle of what shows there, as shares of the display.
-  ///   - again: Asks again.
-  func answered(
-    _ answer: StageZoomAnswer,
-    _ zoom: StageZoom,
-    middle: CGPoint?,
-    again: @escaping (StagePane) -> Void
-  ) {
-    waitingZoom = nil
-    switch answer {
-    case .zooms:
-      break
-    case .busy:
-      waitingZoom = again
-    case .noStage:
+  func answered(_ answer: StageZoomAnswer, _ zoom: StageZoom, middle: CGPoint?) {
+    if answer == .noStage {
       take(zoom, middle: middle)
     }
   }
@@ -347,7 +311,7 @@ final class StagePane {
   ///   - zoom: The zoom's size; nil at Fit.
   ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   func shows(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?, heading: CGPoint = .zero) {
-    if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, settled: true, heading: heading) {
+    if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, heading: heading) {
       tell(next())
     }
   }
@@ -516,8 +480,6 @@ final class StagePane {
     drawn.forget()
     stillsGone()
     ask.forget()
-    zooming = false
-    waitingZoom = nil
     place = nil
     points = nil
     pointing = TouchModeDefault()
@@ -609,7 +571,7 @@ final class StagePane {
     guard zoom != self.zoom else {
       return
     }
-    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre) { $0.ask(scale) }
+    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
   }
 
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture
@@ -696,7 +658,7 @@ final class StagePane {
   func resize(_ pixels: CGSize, window: CGSize, shown: CGRect? = nil) {
     let resized = pixels != self.pixels
     self.pixels = pixels
-    ask.ask(shown: shown, zoom: zoomed ?? .zero, picture: pixels, settled: !zooming)
+    ask.ask(shown: shown, zoom: zoomed ?? .zero, picture: pixels)
     let turning = Self.turned(from: self.window, to: window) || (turnTimer != nil && resized)
     if turning, !report.holds(.resizing) {
       turn()

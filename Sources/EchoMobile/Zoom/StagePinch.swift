@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// A zoom of the picture under way on the stage, by fingers or a trackpad, and its settle once let go: the share of the
+/// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the
 /// picture held under the anchor, the size it began at and how far the fingers had spread then, the size the picture's
 /// view is laid out at, which a transform of what it holds scales from while it moves, and the size shown and where
 /// the anchor stands now. Pure.
@@ -17,8 +17,6 @@ nonisolated struct StagePinch {
   var shown: CGFloat
   /// Where the anchor stands on the stage now.
   var at: CGPoint
-  /// Whether it was let go and settles.
-  var settling = false
 
   /// How far a pinch's fingers had spread as it began, as its gesture measures it: none, as they landed. A pinch the
   /// stage lets through only once the fingers have spread a little counts from their landing all the same, so the

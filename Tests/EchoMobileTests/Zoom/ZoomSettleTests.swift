@@ -47,6 +47,19 @@ struct ZoomSettleTests {
     }
   }
 
+  @Test("a settle tells how fast its scale grows at any moment, as a share of itself a second")
+  func tellsItsSpeed() {
+    let motion = settle(speed: 5)
+    let moment: CGFloat = 0.0001
+    for time in [0.02, 0.1, 0.3] as [CGFloat] {
+      let before = motion.step(at: time - moment).scale
+      let after = motion.step(at: time + moment).scale
+      let grows = (after - before) / (2 * moment) / motion.step(at: time).scale
+      #expect(abs(motion.speed(at: time) - grows) < 0.001)
+    }
+    #expect(abs(motion.speed(at: 2)) < 0.000_001)
+  }
+
   @Test("a settle handed a speed is farther along early than one handed none")
   func speedCarries() {
     let quick = settle(speed: 10)

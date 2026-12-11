@@ -48,37 +48,20 @@ struct StagePaneTypingTests {
     #expect(abs(middle.x - (Pointer.share(shown.x) + Pointer.share(shown.width) / 2)) < 0.0001)
   }
 
-  @Test("the keyboard coming during a pinch zooms to type only once the pinch rests")
-  func zoomToTypeWaitsForPinch() {
-    let (pane, _) = pane()
-    let asked = Recorder<StageZoom>()
-    var answer = StageZoomAnswer.busy
-    pane.zoomToType = { zoom, _ in
-      asked.record(zoom)
-      return answer
-    }
-    pane.heard(Focus(window: nil, caret: caret, field: .notText, turn: 0))
-    pane.input.typing = true
-    #expect(asked.all == [.zoomed(1)])
-    #expect(pane.zoom == .fit)
-    answer = .zooms
-    pane.zoomRested()
-    #expect(asked.all == [.zoomed(1), .zoomed(1)])
-    #expect(pane.zoom == .fit)
-  }
-
-  @Test("a pinch let go while the zoom to type waits for it is the person's, and nothing zooms over it at rest")
+  @Test("the keyboard coming or going during a pinch leaves the zoom to the fingers, and what they came to stays")
   func pinchKeepsItsZoom() {
     let (pane, _) = pane()
     let asked = Recorder<StageZoom>()
     pane.zoomToType = { zoom, _ in
       asked.record(zoom)
-      return .busy
+      return .held
     }
     pane.input.typing = true
+    #expect(asked.all == [.zoomed(1)])
+    #expect(pane.zoom == .fit)
     pane.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
     pane.movedByHand(to: 1.5)
-    pane.zoomRested()
+    pane.input.keyboardHidden()
     #expect(asked.all == [.zoomed(1)])
     #expect(pane.zoom == .zoomed(1.5))
   }

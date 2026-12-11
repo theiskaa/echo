@@ -51,15 +51,12 @@ struct StagePaneZoomTests {
     #expect(scales.all.isEmpty)
   }
 
-  @Test("the viewport carries the part that shows once the zoom is let go, and none while it moves")
+  @Test("the viewport carries the part that shows once a zoom is let go")
   func askedOnceLetGo() throws {
     let (pane, told, _) = pane()
     pane.room(room)
     pane.show(display: builtIn)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
-    pane.zoomBegan()
-    let shown = CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.6)
-    pane.resize(CGSize(width: 2722, height: 1768), window: window, shown: shown)
     #expect(told.all.last?.region == nil)
     pane.shows(CGRect(x: 0.3, y: 0.2, width: 0.27, height: 0.6), pixels: CGSize(width: 4536, height: 2946), zoom: 1)
     let asked = try #require(told.all.last)
@@ -132,7 +129,6 @@ struct StagePaneZoomTests {
     pane.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
     pane.room(room)
     pane.show(display: builtIn)
-    pane.zoomBegan()
     pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
     pane.show(display: second)
     pane.end()
@@ -157,40 +153,19 @@ struct StagePaneZoomTests {
     #expect(pane.zoom == .zoomed(1))
   }
 
-  @Test("Fit or 100% asked while the stage's own zoom moves waits for it to rest, never taken under the fingers")
-  func askWaitsForRest() {
+  @Test("Fit or 100% asked while fingers hold the stage's zoom is let go, never taken under them nor once they lift")
+  func askLetGoUnderFingers() {
     let (pane, _, _) = pane()
     pane.room(room)
     pane.show(display: builtIn)
     let asked = Recorder<StageZoom>()
-    var answer = StageZoomAnswer.busy
     pane.zoomAsked = {
       asked.record($0)
-      return answer
+      return .held
     }
     pane.ask(.actual)
-    #expect(pane.zoom == .fit)
-    answer = .zooms
-    pane.zoomRested()
-    #expect(asked.all == [.zoomed(1), .zoomed(1)])
-    pane.zoomRested()
-    #expect(asked.all.count == 2)
-  }
-
-  @Test("a finger catching the stage's settle lets a zoom waiting for it go")
-  func caughtLetsWaitingGo() {
-    let (pane, _, _) = pane()
-    pane.room(room)
-    pane.show(display: builtIn)
-    let asked = Recorder<StageZoom>()
-    pane.zoomAsked = {
-      asked.record($0)
-      return .busy
-    }
     pane.step(in: true)
-    pane.zoomStopped()
-    pane.zoomRested()
-    #expect(asked.all.count == 1)
+    #expect(asked.all == [.zoomed(1), .zoomed(0.5)])
     #expect(pane.zoom == .fit)
   }
 
@@ -227,7 +202,6 @@ struct StagePaneZoomTests {
     pane.keptZoom = { _ in nil }
     pane.room(room)
     pane.show(display: builtIn)
-    pane.zoomBegan()
     pane.zoomed(to: .zoomed(1.5), middle: kept.middle)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: builtIn)
@@ -241,7 +215,6 @@ struct StagePaneZoomTests {
     pane.room(room)
     pane.show(display: builtIn)
     #expect(pane.zoom == .fit)
-    pane.zoomBegan()
     pane.zoomed(to: .zoomed(0.3), middle: kept.middle)
     pane.room(PictureRoom(whole: CGSize(width: 874, height: 360)))
     #expect(pane.zoom == .fit)

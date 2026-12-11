@@ -6,7 +6,7 @@
     /// The picture scrolled: the ring follows what shows, the zoom hint follows a move by hand, and the pane keeps the
     /// middle of what shows, while no zoom moves it.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard zooming == nil else {
+      guard zooming.isIdle else {
         return
       }
       placeShown()
@@ -48,7 +48,7 @@
     /// - Parameter pointer: Where the pointer is, on the stage.
     /// - Returns: Whether the view follows the pointer this way, rather than gliding.
     func push(toward pointer: CGPoint) -> Bool {
-      guard zooming == nil, let pane, pane.input.controlling, let layout, !layout.fits else {
+      guard zooming.isIdle, let pane, pane.input.controlling, let layout, !layout.fits else {
         return false
       }
       let push = PointerPush.push(pointer, in: uncovered)
@@ -93,7 +93,7 @@
     ///
     /// - Parameter offset: Where the scroll view rests.
     func rests(at offset: CGPoint) {
-      guard zooming == nil, let pane, let layout else {
+      guard zooming.isIdle, let pane, let layout else {
         return
       }
       pane.shows(shownPart(layout, at: offset), pixels: layout.viewport, zoom: pane.zoomed)
