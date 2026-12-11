@@ -200,6 +200,8 @@
         room(measured)
       case .closeGestures:
         state?.gestures = nil
+      case .trackpadTipDone:
+        state?.picture?.trackpadTip = nil
       case .openSaving:
         state?.savingCard = savingCard
       case .closeSaving:

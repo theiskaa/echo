@@ -45,7 +45,7 @@ struct PictureCard<Picture: View>: View {
             TrackpadTipCard(tip: tip, done: tipDone)
               .frame(width: space.width, height: space.height)
               .offset(x: space.minX, y: space.minY)
-              .transition(.opacity)
+              .transition(tipFade)
           }
         }
     }
@@ -90,7 +90,7 @@ struct PictureCard<Picture: View>: View {
         if let tip = state?.trackpadTip, tipPlace(frame, room: room) == .note {
           TrackpadTipNote(tip: tip, done: tipDone)
             .padding(.bottom, MainLayout.hintBottom + footCover)
-            .transition(.opacity)
+            .transition(tipFade)
         } else if let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)
@@ -103,6 +103,13 @@ struct PictureCard<Picture: View>: View {
   // The card's face, edge and shadow, unless the stage draws them round what it shows.
   private var face: PictureCardFace {
     PictureCardFace(drawn: state?.cardOnStage != true)
+  }
+
+  // The trackpad's card and its note fade as they come and go, on an animation of their own, as nothing else animates
+  // the state that shows them: Got It would put them away at once.
+  private var tipFade: some Transition {
+    OpacityTransition()
+      .animation(Motion.strong(Motion.crossFade))
   }
 
   private var lift: CGFloat {
