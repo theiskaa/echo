@@ -190,16 +190,14 @@
     // A pinch of two fingers that spread before they moved zooms the picture, about their middle, or about Trackpad
     // mode's pointer, from the moment it is told a pinch.
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
-      let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
       switch pinch.state {
       case .began, .changed:
-        guard fingers.gestures.pinched(pinch.scale) else {
-          return
+        if fingers.gestures.pinched(pinch.scale) {
+          zoom(pinch, about: pinch.location(in: self))
         }
-        zoom(.changed, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
       case .ended, .cancelled, .failed:
         fingers.gestures.pinchEnded()
-        zoom(pinch.state, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
+        zoom(pinch, about: pinch.location(in: self))
       default:
         break
       }
@@ -308,8 +306,10 @@
       pan.isEnabled = true
     }
 
-    // A finger landed, once for each touch: a coast ends, Trackpad mode may drag, and a hold's light tap is readied.
+    // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,
+    // and a hold's light tap is readied.
     private func fingerLanded(_ touch: UITouch) {
+      catchZoom()
       pressFeel.prepare()
       pane?.input.fingerLanded(at: .seconds(touch.timestamp))
     }

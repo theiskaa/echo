@@ -24,6 +24,8 @@
     let glider = StageTicker()
     /// The zoom under way, by fingers or a trackpad, and its settle once let go; nil while none is.
     var zooming: StagePinch?
+    /// The settle under way once a zoom is let go, which a finger landing stops where it is.
+    var settler: UIViewPropertyAnimator?
     /// When a zoom plays its light tap as it moves.
     var tick = ZoomTick()
     /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.
@@ -54,8 +56,8 @@
     private var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
-    // What it last laid out for, so a change lays it out again.
-    private var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
+    /// What it last laid out for, so a change lays it out again.
+    var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
@@ -119,6 +121,11 @@
       pane?.placed = { [weak self] in
         self?.placeLayer()
       }
+      pane?.rested = { [weak self] in
+        if self?.scroller.isDragging == true {
+          self?.fingerRests()
+        }
+      }
       pane?.zoomAsked = { [weak self] zoom in
         self?.zoomInMiddle(to: zoom) ?? false
       }
@@ -137,6 +144,9 @@
     func update() {
       guard let pane else {
         return
+      }
+      if shown?.shape != pane.shape {
+        stopZoom()
       }
       if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
         shown = (pane.zoom, pane.shape, pane.points)
@@ -224,14 +234,16 @@
       guard let pane else {
         return
       }
-      scroller.frame = pictureFrame ?? bounds
-      // While a zoom moves, the scroll view's zoom scales the picture's view as it was laid out.
+      // While a zoom moves, the scroll view's zoom scales the picture's view as it was laid out; while it settles, the
+      // settle moves the picture's view to where it comes to rest.
       if let zooming {
         if !zooming.settling {
+          scroller.frame = pictureFrame ?? bounds
           show(zooming)
         }
         return
       }
+      scroller.frame = pictureFrame ?? bounds
       // The middle kept before the picture's view changes size, which scrolls it as it goes.
       let middle = pane.middle
       let layout = StageLayout(

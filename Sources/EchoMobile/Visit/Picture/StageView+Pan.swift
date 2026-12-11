@@ -1,0 +1,89 @@
+#if os(iOS)
+  import EchoUI
+  import UIKit
+
+  extension StageView: UIScrollViewDelegate {
+    /// The scroll view zooms the picture's own view, as a zoom under way scales it.
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+      canvas
+    }
+
+    /// The picture scrolled: the pane keeps the middle of what shows, while no zoom moves it.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      guard zooming == nil, let layout, let part = shownPart(layout) else {
+        return
+      }
+      pane?.scrolled(to: CGPoint(x: part.midX, y: part.midY))
+      if scroller.isDragging {
+        pane?.panMoved()
+      }
+    }
+
+    /// A pan is let go: the Mac is asked at once for what will show where its coast comes to rest.
+    func scrollViewWillEndDragging(
+      _ scrollView: UIScrollView,
+      withVelocity velocity: CGPoint,
+      targetContentOffset: UnsafeMutablePointer<CGPoint>
+    ) {
+      // Unsafe: the scroll view hands the pointer for this call alone, and it is only read here, within it.
+      rests(at: unsafe targetContentOffset.pointee)
+    }
+
+    /// A pan's coast came to rest.
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+      rests(at: scroller.contentOffset)
+    }
+
+    /// A move of the picture the stage made itself, as an edge's reach, came to rest.
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+      rests(at: scroller.contentOffset)
+    }
+
+    /// Trackpad mode's pointer, moved by a finger while the person controls a zoomed picture, moves the view along once
+    /// it nears an edge of what shows, by as far as it went past the margin (``PointerPush``), so it never leaves the
+    /// screen; at the display's edge the view stops and the pointer goes on.
+    ///
+    /// - Parameter pointer: Where the pointer is, on the stage.
+    /// - Returns: Whether the view follows the pointer this way, rather than gliding.
+    func push(toward pointer: CGPoint) -> Bool {
+      guard zooming == nil, let pane, pane.input.controlling, let layout, !layout.fits else {
+        return false
+      }
+      let push = PointerPush.push(pointer, in: uncovered)
+      if push != .zero {
+        let now = scroller.contentOffset
+        scroller.contentOffset = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
+        pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
+      }
+      return true
+    }
+
+    /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the
+    /// view was last pushed.
+    func pushEnded() {
+      guard pushed != .zero, let pane, let layout else {
+        return
+      }
+      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
+      pushed = .zero
+    }
+
+    /// A finger rests during a pan, as if lifted: the Mac is asked for what shows, so a slow read sharpens as it goes.
+    func fingerRests() {
+      rests(at: scroller.contentOffset)
+    }
+
+    // Which way a move goes, by sign: none for none.
+    private static func way(_ move: CGFloat) -> CGFloat {
+      move == .zero ? .zero : move < .zero ? -1 : 1
+    }
+
+    // A pan rests at `offset`, or is let go to rest there: the Mac is asked for what shows there.
+    private func rests(at offset: CGPoint) {
+      guard zooming == nil, let pane, let layout else {
+        return
+      }
+      pane.shows(shownPart(layout, at: offset), pixels: layout.viewport, zoom: pane.zoomed)
+    }
+  }
+#endif

@@ -112,8 +112,7 @@
 
     // A trackpad's pinch zooms the picture about the pointer, whatever the mode.
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
-      let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
-      zoom(pinch.state, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
+      zoom(pinch, about: pinch.location(in: self))
     }
 
     /// A trackpad's or mouse's button, or the Pencil's tip, went down at `point` of the picture: the press goes to the

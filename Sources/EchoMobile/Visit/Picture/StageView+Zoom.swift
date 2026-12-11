@@ -2,62 +2,22 @@
   import EchoUI
   import UIKit
 
-  extension StageView: UIScrollViewDelegate {
-    /// The scroll view zooms the picture's own view, as a zoom under way scales it.
-    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
-      canvas
-    }
-
-    /// The picture scrolled: the pane keeps the middle of what shows, while no zoom moves it.
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard zooming == nil, let layout, let part = shownPart(layout) else {
-        return
-      }
-      pane?.scrolled(to: CGPoint(x: part.midX, y: part.midY))
-    }
-
-    /// A pan is let go: the Mac is asked at once for what will show where its coast comes to rest.
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-      guard let layout else {
-        return
-      }
-      let speed = scroller.panGestureRecognizer.velocity(in: scroller)
-      let now = scroller.contentOffset
-      let coast = decelerate ? Self.coast : .zero
-      let rest = layout.offset(CGPoint(x: now.x - speed.x * coast, y: now.y - speed.y * coast), room: uncovered.size)
-      rests(at: rest)
-    }
-
-    /// A pan's coast came to rest.
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-      rests(at: scroller.contentOffset)
-    }
-
-    /// A move of the picture the stage made itself, as an edge's reach, came to rest.
-    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-      rests(at: scroller.contentOffset)
-    }
-
-    /// A pinch of fingers or of a trackpad zooms the picture about `point`, which moves with the fingers, or stays
-    /// still at Trackpad mode's pointer. While it moves it follows the fingers each frame, the scroll view's zoom
-    /// scaling the picture's view as laid out, so it stays smooth whatever the link does, giving a little past either
-    /// end. Let go, it is carried on by its speed onto where it comes to rest (``StageZoom/landing(_:speed:fit:)``),
-    /// the Mac is asked at once for what will show there, and it settles there on a spring with no bounce, then is laid
-    /// out again in true points.
+  extension StageView {
+    /// A pinch of fingers or of a trackpad zooms the picture about the fingers' middle, which moves with them, or
+    /// about Trackpad mode's pointer, which stays still. While it moves it follows the fingers each frame, the scroll
+    /// view's zoom scaling the picture's view as laid out, so it stays smooth whatever the link does, giving a little
+    /// past either end. Let go, it is carried on by its speed onto where it comes to rest
+    /// (``StageZoom/landing(_:speed:fit:)``), the Mac is asked at once for what will show there, and it settles there
+    /// on a spring with no bounce, then is laid out again in true points.
     ///
     /// - Parameters:
-    ///   - state: The gesture's state.
-    ///   - spread: How far the fingers have spread, as the gesture measures it.
-    ///   - speed: How fast, in log zoom a second.
+    ///   - pinch: The pinch.
     ///   - point: Where the fingers' middle or the pointer is, on the stage.
-    func zoom(_ state: UIGestureRecognizer.State, spread: CGFloat, speed: CGFloat, about point: CGPoint) {
-      switch state {
-      case .began:
-        beginZoom(spread, about: point)
-      case .changed where zooming == nil:
-        beginZoom(spread, about: point)
-      case .changed:
-        moveZoom(spread, about: point)
+    func zoom(_ pinch: UIPinchGestureRecognizer, about point: CGPoint) {
+      let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
+      switch pinch.state {
+      case .began, .changed:
+        zooming == nil ? beginZoom(pinch.scale, about: point) : moveZoom(pinch.scale, about: point)
       case .ended:
         endZoom(speed: speed)
       case .cancelled, .failed:
@@ -67,61 +27,119 @@
       }
     }
 
-    /// Shows a zoom under way: the scroll view's zoom scales the picture's view about the anchor, the picture keeping
-    /// its top while shorter than what shows, and centred across while narrower; the drawn pointer keeps its size.
+    /// Shows a zoom under way: the scroll view's zoom scales the picture's view about the anchor; the drawn pointer
+    /// keeps its size.
     ///
     /// - Parameter zooming: The zoom.
     func show(_ zooming: StagePinch) {
       let scale = zooming.scale(for: zooming.shown)
       scroller.zoomScale = scale
       marks.keepSize(under: scale)
-      scroller.contentOffset = offset(zooming, scale: scale)
+      scroller.contentOffset = offset(zooming, scale: scale, in: scroller.frame, shown: uncovered.size)
     }
 
-    /// Trackpad mode's pointer, moved by a finger while the person controls a zoomed picture, moves the view along once
-    /// it nears an edge of what shows, by as far as it went past the margin (``PointerPush``), so it never leaves the
-    /// screen; at the display's edge the view stops and the pointer goes on.
+    /// A double tap while watching zooms about `point` (``StageZoom/doubleTap(from:fit:)``).
     ///
-    /// - Parameter pointer: Where the pointer is, on the stage.
-    /// - Returns: Whether the view follows the pointer this way, rather than gliding.
-    func push(toward pointer: CGPoint) -> Bool {
-      guard zooming == nil, let pane, pane.input.controlling, let layout, !layout.fits else {
+    /// - Parameter point: Where, on the stage.
+    func zoomInOrOut(about point: CGPoint) {
+      guard let pane, let fit = pane.fit else {
+        return
+      }
+      zoom(to: StageZoom.doubleTap(from: pane.zoom, fit: fit), about: point)
+    }
+
+    /// The picture zooms to `target` about `point` on the settle spring, as no finger drives it; with Reduce Motion it
+    /// cross-fades there instead.
+    ///
+    /// - Parameters:
+    ///   - target: The zoom.
+    ///   - point: What stays where it is, on the stage.
+    func zoom(to target: StageZoom, about point: CGPoint) {
+      guard zooming == nil, let pane, let fit = pane.fit else {
+        return
+      }
+      beginZoom(1, about: point)
+      guard let zooming else {
+        return
+      }
+      if target != .fit {
+        pane.zoomLeftFit(at: target.value(fit: fit))
+      }
+      settle(zooming, to: target, speed: .zero, fades: marks.reduceMotion)
+    }
+
+    /// A step in or out of the zoom's steps, about the middle of what shows.
+    ///
+    /// - Parameter zoomingIn: Whether in, else out.
+    /// - Returns: Whether it zooms.
+    @discardableResult
+    func step(in zoomingIn: Bool) -> Bool {
+      guard let pane, let fit = pane.fit else {
         return false
       }
-      let push = PointerPush.push(pointer, in: uncovered)
-      if push != .zero {
-        let now = scroller.contentOffset
-        scroller.contentOffset = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
-        pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
+      return zoomInMiddle(to: StageZoom.step(from: pane.zoomed ?? fit, fit: fit, in: zoomingIn))
+    }
+
+    /// Zooms on the settle spring about the middle of what shows, while the stage is in a window and laid out at a
+    /// known display.
+    ///
+    /// - Parameter target: The zoom.
+    /// - Returns: Whether it zooms.
+    @discardableResult
+    func zoomInMiddle(to target: StageZoom) -> Bool {
+      guard window != nil, zooming == nil, layout != nil, pane?.fit != nil, pane?.shape != nil else {
+        return false
       }
+      zoom(to: target, about: CGPoint(x: uncovered.midX, y: uncovered.midY))
       return true
     }
 
-    /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the
-    /// view was last pushed.
-    func pushEnded() {
-      guard pushed != .zero, let pane, let layout else {
-        return
-      }
-      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
-      pushed = .zero
+    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and 100%, each about the middle of what shows.
+    ///
+    /// - Parameters:
+    ///   - fit: Fit's name.
+    ///   - actual: 100%'s name.
+    /// - Returns: The actions.
+    func zoomActions(fit: String, actual: String) -> [UIAccessibilityCustomAction] {
+      [
+        UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.step(in: true) ?? false },
+        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in self?.step(in: false) ?? false },
+        UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoomInMiddle(to: .fit) ?? false },
+        UIAccessibilityCustomAction(name: actual) { [weak self] _ in self?.zoomInMiddle(to: .zoomed(1)) ?? false },
+      ]
     }
 
-    // Which way a move goes, by sign: none for none.
-    private static func way(_ move: CGFloat) -> CGFloat {
-      move == .zero ? .zero : move < .zero ? -1 : 1
-    }
-
-    // How long a pan's coast carries on after the lift, as its speed projects: a scroll view's normal deceleration,
-    // 0.998 a millisecond, to rest.
-    private static let coast: CGFloat = 0.499
-
-    // A pan rests at `offset`, or is let go to rest there: the Mac is asked for what shows there.
-    private func rests(at offset: CGPoint) {
-      guard zooming == nil, let pane, let layout else {
+    /// A finger landed: a settle under way stops where it is, and is the zoom from there, so what the finger does
+    /// next starts from what shows.
+    func catchZoom() {
+      guard let zooming, zooming.settling, let settler, let pane, let fit = pane.fit else {
         return
       }
-      pane.shows(shownPart(layout, at: offset), pixels: layout.viewport, zoom: pane.zoomed)
+      settler.stopAnimation(true)
+      self.settler = nil
+      let scale = canvas.transform.a
+      let picture = canvas.frame.size
+      let now = scroller.contentOffset
+      let part = ShownPart(offset: CGPoint(x: now.x, y: now.y + coverTop), room: uncovered.size, picture: picture)
+      self.zooming = nil
+      pane.zoomed(to: StageZoom(zooming.laidOut * scale, fit: fit), middle: part.middle)
+      shown = (pane.zoom, pane.shape, pane.points)
+      setNeedsLayout()
+      layoutIfNeeded()
+    }
+
+    /// Stops any zoom under way at once and forgets it, as the visit ends or another display shows; nothing it was to
+    /// do at its end is done.
+    func stopZoom() {
+      guard zooming != nil else {
+        return
+      }
+      settler?.stopAnimation(true)
+      settler = nil
+      zooming = nil
+      pane?.zoomStopped()
+      marks.keepSize(under: 1)
+      setNeedsLayout()
     }
 
     private func beginZoom(_ spread: CGFloat, about point: CGPoint) {
@@ -169,155 +187,92 @@
       show(zooming)
     }
 
-    /// A double tap while watching: the picture zooms to 100% about `point`, or as far as it goes where Fit is past
-    /// 100%, and from any zoom past Fit back to Fit.
-    ///
-    /// - Parameter point: Where, on the stage.
-    func zoomInOrOut(about point: CGPoint) {
-      guard let pane, let fit = pane.fit else {
-        return
-      }
-      zoom(to: pane.zoom == .fit ? StageZoom(fit < 1 ? 1 : StageZoom.top(fit: fit), fit: fit) : .fit, about: point)
-    }
-
-    /// The picture zooms to `target` about `point` on the settle spring, as no finger drives it; at once with Reduce
-    /// Motion.
-    ///
-    /// - Parameters:
-    ///   - target: The zoom.
-    ///   - point: What stays where it is, on the stage.
-    func zoom(to target: StageZoom, about point: CGPoint) {
-      guard zooming == nil, let pane, let fit = pane.fit else {
-        return
-      }
-      beginZoom(1, about: point)
-      guard let zooming else {
-        return
-      }
-      if target != .fit {
-        pane.zoomLeftFit(at: target.value(fit: fit))
-      }
-      settle(zooming, to: target, speed: .zero)
-    }
-
     private func endZoom(speed: CGFloat) {
-      guard let zooming, !zooming.settling, let fit = pane?.fit else {
+      guard let zooming, !zooming.settling else {
+        return
+      }
+      guard let fit = pane?.fit else {
+        stopZoom()
         return
       }
       let landing = StageZoom.landing(zooming.shown, speed: marks.reduceMotion ? .zero : speed, fit: fit)
-      settle(zooming, to: landing, speed: speed)
+      settle(zooming, to: landing, speed: speed, fades: false)
     }
 
-    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and 100%, each about the middle of what shows.
-    ///
-    /// - Parameters:
-    ///   - fit: Fit's name.
-    ///   - actual: 100%'s name.
-    /// - Returns: The actions.
-    func zoomActions(fit: String, actual: String) -> [UIAccessibilityCustomAction] {
-      [
-        UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.step(in: true) ?? false },
-        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in self?.step(in: false) ?? false },
-        UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoomInMiddle(to: .fit) ?? false },
-        UIAccessibilityCustomAction(name: actual) { [weak self] _ in self?.zoomInMiddle(to: .zoomed(1)) ?? false },
-      ]
-    }
-
-    // A step in or out of the zoom's steps, about the middle of what shows.
-    private func step(in zoomingIn: Bool) -> Bool {
+    // A zoom let go, or asked for, comes to rest at `landing`, in the room that zoom will have: the Mac is asked at
+    // once for what will show there, and it settles there on the spring, or cross-fades, then is laid out again in
+    // true points.
+    private func settle(_ zooming: StagePinch, to landing: StageZoom, speed: CGFloat, fades: Bool) {
       guard let pane, let fit = pane.fit else {
-        return false
-      }
-      return zoomInMiddle(to: StageZoom.step(from: pane.zoomed ?? fit, fit: fit, in: zoomingIn))
-    }
-
-    /// Zooms on the settle spring about the middle of what shows, while the stage is in a window and laid out at a
-    /// known display.
-    ///
-    /// - Parameter target: The zoom.
-    /// - Returns: Whether it zooms.
-    func zoomInMiddle(to target: StageZoom) -> Bool {
-      guard window != nil, zooming == nil, layout != nil, pane?.fit != nil, pane?.shape != nil else {
-        return false
-      }
-      zoom(to: target, about: CGPoint(x: uncovered.midX, y: uncovered.midY))
-      return true
-    }
-
-    // A zoom let go, or asked for, comes to rest at `landing`: the Mac is asked at once for what will show there, and
-    // it settles there, then is laid out again in true points.
-    private func settle(_ zooming: StagePinch, to landing: StageZoom, speed: CGFloat) {
-      guard let pane, let fit = pane.fit else {
+        stopZoom()
         return
       }
-      var zooming = zooming
       let target = landing.value(fit: fit)
+      let stands = pane.stands(at: landing) ?? (scroller.frame, uncovered.size)
       let rest = StageLayout(
-        room: scroller.bounds.size,
+        room: stands.frame.size,
         zoom: landing == .fit ? nil : target,
         display: pane.shape,
         points: pane.points,
         nativeScale: nativeScale
       )
+      var zooming = zooming
       zooming.settling = true
       let from = zooming.shown
       zooming.shown = target
       self.zooming = zooming
       let scale = zooming.scale(for: target)
-      let resting = rest.offset(offset(zooming, scale: scale), room: uncovered.size)
-      let part = shownPart(rest, at: resting)
-      let middle = part.map { CGPoint(x: $0.midX, y: $0.midY) } ?? pane.middle ?? .zero
-      pane.shows(part, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
-      settle(from: from, to: target, speed: speed, scale: scale, offset: resting) { [weak self] in
-        self?.zooming = nil
-        self?.pane?.zoomed(to: landing, middle: middle)
-        self?.setNeedsLayout()
-        self?.layoutIfNeeded()
+      let anchored = offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
+      let resting = rest.offset(anchored, room: stands.shown)
+      let part = ShownPart(offset: resting, room: stands.shown, picture: rest.size)
+      pane.shows(landing == .fit ? nil : part.rect, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
+      let moves = { [weak self] in
+        self?.scroller.frame = stands.frame
+        self?.scroller.zoomScale = scale
+        self?.scroller.contentOffset = resting
       }
-    }
-
-    // The settle: a spring with no bounce from the fingers' own speed, held so it never overshoots; at once with
-    // Reduce Motion.
-    private func settle(
-      from: CGFloat,
-      to target: CGFloat,
-      speed: CGFloat,
-      scale: CGFloat,
-      offset: CGPoint,
-      then done: @escaping () -> Void
-    ) {
-      let moves = {
-        self.scroller.zoomScale = scale
-        self.scroller.contentOffset = offset
+      let done = { [weak self] in
+        guard let self else {
+          return
+        }
+        settler = nil
+        self.zooming = nil
+        self.pane?.zoomed(to: landing, middle: part.middle)
+        self.stand(at: stands.frame)
+        if let pane = self.pane {
+          shown = (pane.zoom, pane.shape, pane.points)
+        }
+        setNeedsLayout()
+        layoutIfNeeded()
       }
-      guard !marks.reduceMotion, from > 0, target > 0, from != target else {
+      guard !fades, from > 0, target > 0, from != target else {
         moves()
         done()
         return
       }
-      let distance = log(target) - log(from)
       let start = SpringSpeed.start(speed, from: log(from), to: log(target), response: Motion.zoomSettle)
-      let timing = UISpringTimingParameters(dampingRatio: 1, initialVelocity: CGVector(dx: start / distance, dy: .zero))
-      let settle = UIViewPropertyAnimator(duration: Motion.zoomSettle, timingParameters: timing)
-      settle.addAnimations(moves)
-      settle.addCompletion { _ in done() }
-      settle.startAnimation()
+      let timing = UISpringTimingParameters(
+        duration: Motion.zoomSettle,
+        bounce: .zero,
+        initialVelocity: CGVector(dx: start / (log(target) - log(from)), dy: .zero)
+      )
+      let settler = UIViewPropertyAnimator(duration: Motion.zoomSettle, timingParameters: timing)
+      settler.addAnimations(moves)
+      settler.addCompletion { position in
+        if position == .end {
+          done()
+        }
+      }
+      self.settler = settler
+      settler.startAnimation()
     }
 
-    // Where the scroll view scrolls to show a zoom about its anchor at `scale`: the anchor's share of the picture
-    // under where it stands; a picture shorter than what shows at its top, and one narrower centred across.
-    private func offset(_ zooming: StagePinch, scale: CGFloat) -> CGPoint {
-      let size = CGSize(width: canvas.bounds.width * scale, height: canvas.bounds.height * scale)
-      let room = uncovered.size
-      let at = CGPoint(x: zooming.at.x - scroller.frame.minX, y: zooming.at.y - scroller.frame.minY - coverTop)
-      var offset = CGPoint(x: zooming.anchor.x * size.width - at.x, y: zooming.anchor.y * size.height - at.y)
-      if size.width < room.width {
-        offset.x = -(room.width - size.width) / 2
-      }
-      if size.height <= room.height {
-        offset.y = -coverTop
-      }
-      return offset
+    // Where the scroll view scrolls to show a zoom at `scale`, standing at `frame` on the stage with `shown` of it
+    // uncovered (``StagePinch/offset(scale:picture:room:at:)``).
+    private func offset(_ zooming: StagePinch, scale: CGFloat, in frame: CGRect, shown: CGSize) -> CGPoint {
+      let at = CGPoint(x: zooming.at.x - frame.minX, y: zooming.at.y - frame.minY - coverTop)
+      let offset = zooming.offset(scale: scale, picture: canvas.bounds.size, room: shown, at: at)
+      return CGPoint(x: offset.x, y: offset.y - coverTop)
     }
 
     // Where Trackpad mode's drawn pointer is on the stage while it shows and the person controls the Mac, which a

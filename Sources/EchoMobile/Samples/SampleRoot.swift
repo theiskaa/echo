@@ -41,7 +41,7 @@
             pointing: pointing,
             shape: sample.shape,
             device: kind,
-            watching: sample.name.hasPrefix("watching")
+            watching: sample.watch
           )
         }
       }
