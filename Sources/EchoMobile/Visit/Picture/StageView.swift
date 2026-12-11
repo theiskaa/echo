@@ -6,8 +6,9 @@
 
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
   /// outlives it. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are the Mac's, and
-  /// the pointer resting near an edge glides it instead. To VoiceOver it is one element: the Mac's screen, valued by
-  /// where the visit stands, which takes touches directly.
+  /// the pointer resting near an edge glides it instead. While they control the Mac the system's back swipe is off, so
+  /// a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver it is one
+  /// element: the Mac's screen, valued by where the visit stands, which takes touches directly.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
@@ -53,6 +54,8 @@
     private var opensAtTopLeft = false
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
     private var applied: (mode: TouchMode, controlling: Bool)?
+    // The navigation whose back swipes the stage turned off while the person controls the Mac.
+    private weak var swipesOff: UINavigationController?
 
     /// Creates the stage over its pane.
     ///
@@ -104,6 +107,7 @@
     isolated deinit {
       coaster.stop()
       glider.stop()
+      Self.backSwipes(of: swipesOff, on: true)
       pane?.input.unfollow(for: self)
     }
 
@@ -169,6 +173,7 @@
         )
       }
       keyChanged()
+      backSwipes()
       setNeedsLayout()
     }
 
@@ -317,6 +322,34 @@
         marks.showPointer(at: nil)
       }
       scrollsItself()
+      backSwipes()
+    }
+
+    // The navigation's back swipes off while the person controls the Mac on a stage in a window, so a pan or an edge
+    // reach from the left is the Mac's, and on again as control stops or the stage leaves the window.
+    private func backSwipes() {
+      let controlling = window != nil && pane?.input.controlling == true
+      let navigation = controlling ? self.navigation : nil
+      guard navigation !== swipesOff else {
+        return
+      }
+      Self.backSwipes(of: swipesOff, on: true)
+      Self.backSwipes(of: navigation, on: false)
+      swipesOff = navigation
+    }
+
+    // The navigation the stage is pushed in, one column wide, as its view controller's.
+    private var navigation: UINavigationController? {
+      sequence(first: self as UIResponder) { $0.next }
+        .lazy
+        .compactMap { $0 as? UIViewController }
+        .first?
+        .navigationController
+    }
+
+    private static func backSwipes(of navigation: UINavigationController?, on: Bool) {
+      navigation?.interactivePopGestureRecognizer?.isEnabled = on
+      navigation?.interactiveContentPopGestureRecognizer?.isEnabled = on
     }
 
     @objc private func keyChanged() {
