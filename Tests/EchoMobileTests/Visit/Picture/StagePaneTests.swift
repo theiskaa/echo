@@ -330,8 +330,9 @@ struct StagePaneTests {
     pane.show(display: studio)
     pane.room(room)
     let frame = PictureFit.frame(display: CGSize(width: 1920, height: 1200), in: room.fitting)
+    #expect(pane.lift == frame.minY.rounded(.down))
     #expect(pane.covered.top == .zero)
-    #expect(pane.covered.bottom == frame.maxY - (700 - 100 - 48))
+    #expect(pane.covered.bottom == frame.maxY - pane.lift - (700 - 100 - 48))
     pane.show(scale: .actual)
     #expect(pane.covered.bottom == 148)
   }

@@ -1,12 +1,14 @@
 import CoreGraphics
 
-/// How far the picture's card rises at Fit so the place the person works at stays clear of what the picture's room
-/// can't make way for (``PictureRoom``): Echo's own keyboard, with the keys row on it. A place the cover would hide
-/// raises the card just enough to show it ``margin`` above the cover; a place the bar would hide lowers it again, as
-/// far; anywhere else the card stays where it is, so it doesn't jump with every tap. Where the place can't be clear of
-/// both, the cover wins, the same on every call, so the card never swings between the two. It never rises further than
-/// the picture's own bottom edge needs, and in whole points, so the picture's pixels stay on the screen's. Without a
-/// place, or with nothing covering, as with the keys row alone, nothing lifts. Pure.
+/// How far the picture's card rises at Fit to stay clear of what the picture's room can't make way for
+/// (``PictureRoom``): Echo's own keyboard, with the keys row on it. A picture that fits whole between the room's top
+/// and the cover, as in a narrow window, rises to stand centred there. A taller one rises at least until it meets the
+/// room's top, so no room above it stands empty while the cover hides its foot, and further only for the place the
+/// person works at: a place the cover would hide raises the card just enough to show it ``margin`` above the cover; a
+/// place the bar would hide lowers it again, as far; anywhere else the card stays where it is, so it doesn't jump with
+/// every tap. Where the place can't be clear of both, the cover wins, the same on every call, so the card never swings
+/// between the two. It never rises further than the picture's own bottom edge needs. With nothing covering, as with the
+/// keys row alone, nothing lifts. Always in whole points, so the picture's pixels stay on the screen's. Pure.
 nonisolated enum KeyboardLift {
   /// How far above what covers the room, or below the bar, the place the person works at shows once the card moves it
   /// clear.
@@ -19,15 +21,25 @@ nonisolated enum KeyboardLift {
   ///   - place: Where the person works, as a height in the picture's room with the card where it stands unlifted; nil
   ///     while there is none.
   ///   - cover: The top of what covers the room's foot, as a height in the room; nil while nothing covers it.
+  ///   - top: The picture's top edge, as a height in the room, unlifted.
   ///   - bottom: The picture's bottom edge, as a height in the room, unlifted.
   /// - Returns: How far it rises, in points.
-  static func lift(_ lift: CGFloat, place: CGFloat?, cover: CGFloat?, bottom: CGFloat) -> CGFloat {
-    guard let place, let cover else {
+  static func lift(_ lift: CGFloat, place: CGFloat?, cover: CGFloat?, top: CGFloat, bottom: CGFloat) -> CGFloat {
+    guard let cover else {
       return .zero
+    }
+    guard bottom - top > cover else {
+      let centred = (top + bottom - cover) / 2
+      return max(.zero, centred.rounded(.up))
+    }
+    let least = max(.zero, min(top, bottom - cover))
+      .rounded(.down)
+    guard let place else {
+      return least
     }
     let wanted = max(place - cover + margin, min(lift, place - margin))
     let most = max(.zero, bottom - cover)
       .rounded(.down)
-    return min(max(.zero, wanted.rounded(.up)), most)
+    return max(least, min(max(.zero, wanted.rounded(.up)), most))
   }
 }
