@@ -12,12 +12,10 @@
 
     func insertText(_ text: String) {
       pane?.input.type(text)
-      told()
     }
 
     func deleteBackward() {
       pane?.input.typeDelete()
-      told()
     }
 
     func text(in range: UITextRange) -> String? {
@@ -32,7 +30,6 @@
         return
       }
       pane?.input.typeReplacing(range.range, with: text)
-      told()
     }
 
     var selectedTextRange: UITextRange? {
@@ -53,12 +50,10 @@
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
       let selected = selectedRange.location..<(selectedRange.location + selectedRange.length)
       pane?.input.compose(markedText ?? "", selected: selected)
-      told()
     }
 
     func unmarkText() {
       pane?.input.commitComposing()
-      told()
     }
 
     var beginningOfDocument: UITextPosition {

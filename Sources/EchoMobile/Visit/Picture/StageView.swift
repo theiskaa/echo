@@ -266,7 +266,13 @@
         },
         keysChanged: { [weak self] in self?.takeKeys($0) },
         letGo: { [weak self] in self?.stopAll() },
-        typedChanged: { [weak self] in self?.typer.reread() }
+        typedChanged: { [weak self] in
+          // Unstructured: the keyboard is told once the call it may be in has returned, never inside it; it reads the
+          // text as it stands then.
+          Task {
+            self?.typer.reread()
+          }
+        }
       )
       input?.follow(for: self, follower)
     }

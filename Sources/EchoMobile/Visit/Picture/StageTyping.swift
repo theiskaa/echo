@@ -70,25 +70,13 @@
       false
     }
 
-    /// The text changed outside the keyboard's own calls: the keyboard reads it again, so it never fixes text that
-    /// is no longer there.
+    /// The text changed by itself, outside what the keyboard asked: the keyboard reads it again, so it never fixes
+    /// text that is no longer there.
     func reread() {
       inputDelegate?.selectionWillChange(self)
       inputDelegate?.textWillChange(self)
       inputDelegate?.textDidChange(self)
       inputDelegate?.selectionDidChange(self)
-    }
-
-    /// The text changed by itself in the keyboard's call, as the tail was cut: the keyboard is told once its call has
-    /// returned, never inside it.
-    func told() {
-      guard pane?.input.buffer.changedItself == true else {
-        return
-      }
-      // Unstructured: the keyboard is told after its own call returns; it reads the text as it stands then.
-      Task { [weak self] in
-        self?.reread()
-      }
     }
 
     // Dictation begins as the input mode becomes dictation's, and ends as it becomes another; what it writes waits in

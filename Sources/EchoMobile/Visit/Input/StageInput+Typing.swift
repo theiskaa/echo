@@ -132,7 +132,11 @@ extension StageInput {
   // checked first against the chords that would cut the person off; Return, Tab and Delete as keys, with the row's
   // latches, each using up a once.
   private func go(_ sent: [TypingBuffer.Sent]) {
-    showTyped()
+    if buffer.changedItself {
+      tellTyped()
+    } else {
+      showTyped()
+    }
     guard controlling else {
       return
     }
@@ -178,7 +182,7 @@ extension StageInput {
     }
   }
 
-  // The text changed outside the keyboard's calls: the keyboard reads it again, and the strip shows it.
+  // The text changed by itself: the keyboard reads it again once its call has returned, and the strip shows it.
   private func tellTyped() {
     showTyped()
     for follower in followers.values {
