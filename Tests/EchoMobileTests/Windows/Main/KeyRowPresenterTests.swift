@@ -162,9 +162,9 @@ struct KeyRowPresenterTests {
 
   @Test("the strip shows only while text is held, and not while More's tray stands in its place")
   func shows() {
-    #expect(KeyRowPresenter.strip(TypingShown(), mac: "Studio", trayOpen: false) == nil)
-    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: true) == nil)
-    let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", trayOpen: false)
+    #expect(KeyRowPresenter.strip(TypingShown(), mac: "Studio", trayOpen: false, sending: true) == nil)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: true, sending: true) == nil)
+    let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", trayOpen: false, sending: true)
     #expect(strip?.waiting == "hi")
     #expect(strip?.composing == "かな")
     #expect(strip?.canSend == true)
@@ -173,17 +173,28 @@ struct KeyRowPresenterTests {
 
   @Test("while paused what is typed waits and Send waits; after, the strip says it may not have reached the Mac")
   func notes() {
-    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", trayOpen: false)
+    let paused = KeyRowPresenter.strip(shown("hi", note: .paused), mac: "Studio", trayOpen: false, sending: true)
     #expect(paused?.note == "The picture is paused. What you type waits here.")
     #expect(paused?.canSend == false)
-    let back = KeyRowPresenter.strip(shown("hi", note: .mayNotHaveReached), mac: "Studio", trayOpen: false)
+    let back = KeyRowPresenter.strip(
+      shown("hi", note: .mayNotHaveReached),
+      mac: "Studio",
+      trayOpen: false,
+      sending: true
+    )
     #expect(back?.note == "This may not have reached Studio.")
     #expect(back?.canSend == true)
   }
 
   @Test("an input method's composition alone shows the strip, with nothing to send")
   func composingAlone() {
-    let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", trayOpen: false)
+    let strip = KeyRowPresenter.strip(shown("", composing: "한"), mac: "Studio", trayOpen: false, sending: true)
+    #expect(strip?.canSend == false)
+  }
+
+  @Test("Send waits while what is typed can't go to the Mac, as the window isn't key")
+  func sendWaitsWhileNotSending() {
+    let strip = KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: false)
     #expect(strip?.canSend == false)
   }
 }

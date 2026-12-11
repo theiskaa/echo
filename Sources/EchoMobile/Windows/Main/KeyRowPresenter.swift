@@ -88,14 +88,16 @@ nonisolated enum KeyRowPresenter {
   }
 
   /// The strip of typed text over the row: what waits, an input method's composition, and the note, in the Mac's
-  /// name; only while text is held, and not while More's tray stands in its place.
+  /// name; only while text is held, and not while More's tray stands in its place. Send sends only while input goes to
+  /// the Mac.
   ///
   /// - Parameters:
   ///   - typed: What the strip shows of what is typed.
   ///   - mac: The Mac's name.
   ///   - trayOpen: Whether More's tray is open.
+  ///   - sending: Whether input goes to the Mac now.
   /// - Returns: The strip; nil while it doesn't show.
-  static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool) -> TypingStripState? {
+  static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool, sending: Bool) -> TypingStripState? {
     guard typed.shows, !trayOpen else {
       return nil
     }
@@ -112,7 +114,7 @@ nonisolated enum KeyRowPresenter {
       send: KeyRowWords.send,
       sendAndReturn: KeyRowWords.sendAndReturn,
       clear: KeyRowWords.clear,
-      canSend: typed.sends
+      canSend: typed.sends && sending
     )
   }
 
