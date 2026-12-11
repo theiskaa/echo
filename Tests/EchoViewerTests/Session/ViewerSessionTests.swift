@@ -578,9 +578,7 @@ struct ViewerSessionTests {
         }
       }
       group.addTask {
-        for _ in 0..<100_000 {
-          await Task.yield()
-        }
+        await settle(turns: 100_000)
         return nil
       }
       defer { group.cancelAll() }

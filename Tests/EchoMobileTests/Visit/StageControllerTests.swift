@@ -187,14 +187,14 @@ struct StageControllerTests {
     }
     try await open(stage, at: host)
     stage.enter(.inactive)
-    await settle()
+    await settle(turns: 100)
     clock.advance(by: .seconds(59))
     stage.enter(.active)
     clock.advance(by: .seconds(1))
-    await settle()
+    await settle(turns: 100)
     #expect(system.log.all.isEmpty)
     stage.enter(.inactive)
-    await settle()
+    await settle(turns: 100)
     clock.advance(by: .seconds(60))
     await eventually { preferences.left != nil }
     #expect(system.log.all == ["begin"])
@@ -270,7 +270,7 @@ struct StageControllerTests {
     await eventually { !stage.pane.lines.gestureTip }
     input.draw(.studio(.watching))
     input.draw(.studio(.controlling))
-    await settle()
+    await settle(turns: 100)
     #expect(!stage.pane.lines.gestureTip)
   }
 
@@ -304,11 +304,11 @@ struct StageControllerTests {
     script.say { $0.heat = .cool }
     await eventually { clock.sleeping > sleeping }
     clock.advance(by: HeatSteps.stepDown - .seconds(1))
-    await settle()
+    await settle(turns: 100)
     #expect(caps.all == [.fifteen])
     clock.advance(by: .seconds(1))
     await eventually { caps.all == [.fifteen, .thirty] }
-    await settle()
+    await settle(turns: 100)
     clock.advance(by: HeatSteps.stepDown)
     await eventually { caps.all == [.fifteen, .thirty, .sixty] }
   }
@@ -356,7 +356,7 @@ struct StageControllerTests {
       return dials.all.count == 1 ? first : second
     }
     stage.enter(.active)
-    await settle()
+    await settle(turns: 100)
     #expect(script.follows == 0)
     try await open(stage, at: host)
     await eventually { script.isFollowed }
@@ -394,13 +394,13 @@ struct StageControllerTests {
     stage.enter(.background)
     await eventually { !script.isFollowed }
     clock.advance(by: HeatSteps.stepDown + .seconds(30))
-    await settle()
+    await settle(turns: 100)
     #expect(stage.visit.frameCap == .fifteen)
     preferences.saveEnergy = false
     preferences.saveEnergy = true
-    await settle()
+    await settle(turns: 100)
     clock.advance(by: .seconds(1))
-    await settle()
+    await settle(turns: 100)
     #expect(stage.visit.frameCap == .fifteen)
   }
 
@@ -454,7 +454,7 @@ struct StageControllerTests {
     try await hostAgain.letIn(caps: caps)
     await eventually { stage.visit.frameCap == .sixty }
     await eventually { stage.visit.shown?.letIn == true }
-    await settle()
+    await settle(turns: 100)
     #expect(stage.visit.shown?.chrome.saving == nil)
     #expect(caps.all.isEmpty)
   }
@@ -481,13 +481,6 @@ struct StageControllerTests {
     input.keyChanged(true)
     input.activeChanged(true)
     return sent
-  }
-
-  // Lets what was started run as far as it goes.
-  private func settle() async {
-    for _ in 0..<100 {
-      await Task.yield()
-    }
   }
 
   // A stage paired with `paired`, whose dials find what `dial` gives, timed on the test's clock.

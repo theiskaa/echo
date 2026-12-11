@@ -22,9 +22,7 @@ struct UntilTests {
       }
     }
     await eventually { flag.reads == 1 }
-    for _ in 0..<10 {
-      await Task.yield()
-    }
+    await settle(turns: 10)
     #expect(flag.reads == 1)
     flag.on = true
     await waiting.value

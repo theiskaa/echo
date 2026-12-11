@@ -20,3 +20,12 @@ public func eventually(
   }
   Issue.record("the condition never held", sourceLocation: sourceLocation)
 }
+
+/// Lets what was started run as far as it goes, by letting other tasks run. It counts turns, not time.
+///
+/// - Parameter turns: How many times other tasks may run.
+public func settle(turns: Int = 1_000) async {
+  for _ in 0..<turns {
+    await Task.yield()
+  }
+}

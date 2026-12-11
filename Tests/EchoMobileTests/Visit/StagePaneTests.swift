@@ -203,7 +203,7 @@ struct StagePaneTests {
     await eventually { clock.sleeping == 1 }
     clock.advance(by: Motion.roomSettle)
     await eventually { clock.sleeping == 0 }
-    await settle()
+    await settle(turns: 100)
     #expect(told.all == [Viewport(display: 2, width: 1608, height: 1005)])
   }
 
@@ -224,11 +224,11 @@ struct StagePaneTests {
     pane.resize(CGSize(width: 2328, height: 1456))
     await eventually { clock.sleeping == 1 }
     clock.advance(by: half)
-    await settle()
+    await settle(turns: 100)
     #expect(clock.sleeping == 1)
     clock.advance(by: half)
     await eventually { clock.sleeping == 0 }
-    await settle()
+    await settle(turns: 100)
     #expect(told.all == [Viewport(display: 2, width: 2328, height: 1456)])
   }
 
@@ -307,7 +307,7 @@ struct StagePaneTests {
     pane.showGestureTip { shown.record(()) }
     pane.draw(.studio(.watching))
     clock.advance(by: Motion.noteHold + Motion.noteGap)
-    await settle()
+    await settle(turns: 100)
     #expect(!pane.lines.gestureTip)
     #expect(shown.all.isEmpty)
   }
@@ -346,13 +346,6 @@ struct StagePaneTests {
     pane.place(CGPoint(x: 500, y: frame.height - 10), in: frame.size)
     try #require(pane.lift > frame.minY)
     #expect(pane.covered.top == pane.lift - frame.minY)
-  }
-
-  // Lets what was started run as far as it goes.
-  private func settle() async {
-    for _ in 0..<100 {
-      await Task.yield()
-    }
   }
 
   private func quietPane(clock: ManualClock) -> StagePane {

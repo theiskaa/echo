@@ -134,9 +134,7 @@ struct MacSearchTests {
     search.paired(paired(addresses))
     search.look(as: Identity.sample("home"))
     await eventually { asked.all.count == 4 }
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(asked.all.count == 4)
     gates[asked.all[0]]?.continuation.finish()
     await eventually { asked.all.count == 5 }

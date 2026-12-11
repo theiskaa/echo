@@ -98,9 +98,7 @@ struct MobileControllerTests {
     controller.enter(.inactive)
     controller.enter(.active)
     controller.send(.main(.lookAgain))
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.count == 1)
     ends.finish()
     await eventually { !controller.state.isLooking }
@@ -117,9 +115,7 @@ struct MobileControllerTests {
     }
     controller.enter(.background)
     controller.enter(.inactive)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.isEmpty)
   }
 
@@ -142,9 +138,7 @@ struct MobileControllerTests {
     try #require(await host.saysHello())
     controller.enter(.inactive)
     controller.enter(.active)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.isEmpty)
   }
 
@@ -167,9 +161,7 @@ struct MobileControllerTests {
     try #require(await host.saysHello())
     controller.enter(.active)
     controller.send(.main(.viewer(.toggleStats)))
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.isEmpty)
     controller.send(.main(.viewer(.leave)))
     #expect(controller.stage?.visit.shown == nil)
@@ -185,16 +177,12 @@ struct MobileControllerTests {
     }
     controller.enter(.active)
     controller.enter(.background)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     controller.enter(.active)
     controller.send(.main(.viewer(.leave)))
     controller.enter(.background)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.isEmpty)
   }
 
@@ -207,14 +195,10 @@ struct MobileControllerTests {
     }
     controller.enter(.active)
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     controller.send(.main(.viewer(.leave)))
     controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(looks.all.isEmpty)
   }
 
@@ -621,9 +605,7 @@ struct MobileControllerTests {
     let stops = Recorder<Bool>()
     input.follow(for: stops, StageFollower(controlChanged: { stops.record($0) }))
     controller.send(.openSaving)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(controller.state.savingCard == nil)
     #expect(stops.all.isEmpty)
   }

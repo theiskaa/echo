@@ -195,9 +195,7 @@ struct VisitTests {
     await #expect(throws: LinkError.self) {
       try await mac.control.receive()
     }
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(quiets.all.isEmpty)
     #expect(visit.shown?.ended == true)
   }
@@ -217,9 +215,7 @@ struct VisitTests {
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
     async let leftBehind = visit.confirm(1)
-    for _ in 0..<1_000 {
-      await Task.yield()
-    }
+    await settle()
     #expect(visit.shown?.chrome.message?.action?.event == .codesMatch)
     visit.send(.codesMatch)
     #expect(await leftBehind == false)
@@ -385,9 +381,7 @@ struct VisitTests {
         answered = reply.id == 7
       }
     }
-    for _ in 0..<100 {
-      await Task.yield()
-    }
+    await settle(turns: 100)
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: .seconds(1))
