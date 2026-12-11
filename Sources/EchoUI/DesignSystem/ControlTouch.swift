@@ -16,6 +16,12 @@ enum ControlTouch {
       .inset(by: -ViewerLayout.controlTouchRoom)
   }
 
+  /// A button in words smaller than a finger, such as the trackpad card's Got It: a capsule a finger's target about
+  /// its middle, so a thumb finds it and the card around it takes no more room.
+  static var words: some Shape {
+    LeastCapsule(least: TouchLayout.target)
+  }
+
   /// A round button's, such as the stats button's.
   static var circle: some Shape {
     Circle()

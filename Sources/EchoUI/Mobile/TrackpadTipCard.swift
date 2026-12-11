@@ -19,10 +19,13 @@ struct TrackpadTipCard: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       .allowsHitTesting(false)
-      Button(tip.done, action: done)
-        .font(Typography.small.weight(.semibold))
-        .buttonStyle(.borderless)
-        .frame(maxWidth: .infinity, alignment: .trailing)
+      Button(action: done) {
+        Text(tip.done)
+          .contentShape(ControlTouch.words)
+      }
+      .font(Typography.small.weight(.semibold))
+      .buttonStyle(.borderless)
+      .frame(maxWidth: .infinity, alignment: .trailing)
     }
     .padding(TrackpadTipLayout.padding)
     .frame(maxWidth: TrackpadTipLayout.width, alignment: .leading)

@@ -12,11 +12,14 @@ struct TrackpadTipNote: View {
         .font(Typography.small)
         .fixedSize(horizontal: false, vertical: true)
         .allowsHitTesting(false)
-      Button(tip.done, action: done)
-        .font(Typography.small.weight(.semibold))
-        .foregroundStyle(Color.accentColor)
-        .buttonStyle(.plain)
-        .fixedSize()
+      Button(action: done) {
+        Text(tip.done)
+          .contentShape(ControlTouch.words)
+      }
+      .font(Typography.small.weight(.semibold))
+      .foregroundStyle(Color.accentColor)
+      .buttonStyle(.plain)
+      .fixedSize()
     }
     .frame(maxWidth: TrackpadTipLayout.width)
     .fixedSize(horizontal: false, vertical: true)
