@@ -17,13 +17,7 @@ struct HostServiceTests {
     let (service, store, _, states) = try make()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = Admission.enter(
-      viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) { _ in true }
+    async let entered = Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
     await service.decide(true, code: code, control: false, remember: true)
     #expect(try await entered == "work")
@@ -41,13 +35,7 @@ struct HostServiceTests {
     let (service, store, _, states) = try make()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = Admission.enter(
-      viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) { _ in true }
+    async let entered = Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
     await service.decide(true, code: code, control: true, remember: false)
     #expect(try await entered == "work")
@@ -61,15 +49,7 @@ struct HostServiceTests {
     let (service, _, _, states) = try make()
     let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedFirst: Void = service.serve(first.host)
-    async let enteredFirst = Admission.enter(
-      first.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) {
-      _ in true
-    }
+    async let enteredFirst = Self.enter(first.viewer, knowsMac: false)
     await service.decide(true, code: try await waitForRequest(states), control: true, remember: false)
     _ = try await enteredFirst
     await eventually { states.last?.viewer != nil }
@@ -78,15 +58,7 @@ struct HostServiceTests {
     await servedFirst
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedAgain: Void = service.serve(again.host)
-    async let enteredAgain = Admission.enter(
-      again.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) {
-      _ in true
-    }
+    async let enteredAgain = Self.enter(again.viewer, knowsMac: false)
     await service.decide(true, code: try await waitForRequest(states), control: true, remember: false)
     _ = try await enteredAgain
     await eventually { states.last?.viewer == "Home" }
@@ -100,13 +72,7 @@ struct HostServiceTests {
     let (service, store, _, states) = try make()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = try? Admission.enter(
-      viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) { _ in true }
+    async let entered = try? Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
     await service.decide(true, code: code == "000000" ? "111111" : "000000", control: true, remember: true)
     #expect(states.last?.request?.code.digits == code)
@@ -123,25 +89,11 @@ struct HostServiceTests {
     let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let second = Link.memoryPair(viewer: KeyHash(bytes: Data(repeating: 7, count: 32)), host: hostKey)
     async let servedFirst: Void = service.serve(first.host)
-    async let enteredFirst = try? Admission.enter(
-      first.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) {
-      _ in true
-    }
+    async let enteredFirst = try? Self.enter(first.viewer, knowsMac: false)
     let code = try await waitForRequest(states)
     async let servedSecond: Void = service.serve(second.host)
     await #expect(throws: LinkError.declined("work")) {
-      try await Admission.enter(
-        second.viewer,
-        calling: "work",
-        as: "stranger",
-        knowsMac: false,
-        pause: ManualClock.never
-      ) { _ in true }
+      try await Self.enter(second.viewer, as: "stranger", knowsMac: false)
     }
     #expect(states.last?.request?.code.digits == code)
     await service.decide(false, code: code, control: false, remember: false)
@@ -159,26 +111,13 @@ struct HostServiceTests {
       let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
       async let served: Void = service.serve(host)
       if attempt < 3 {
-        async let entered = try? Admission.enter(
-          viewer,
-          calling: "work",
-          as: "Home",
-          knowsMac: false,
-          pause: ManualClock.never
-        ) { _ in true
-        }
+        async let entered = try? Self.enter(viewer, knowsMac: false)
         let code = try await waitForRequest(states)
         await service.decide(false, code: code, control: false, remember: false)
         _ = await entered
       } else {
         await #expect(throws: LinkError.declined("work")) {
-          try await Admission.enter(
-            viewer,
-            calling: "work",
-            as: "Home",
-            knowsMac: false,
-            pause: ManualClock.never
-          ) { _ in true }
+          try await Self.enter(viewer, knowsMac: false)
         }
       }
       close()
@@ -188,13 +127,7 @@ struct HostServiceTests {
     clock.advance(by: .seconds(60))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = try? Admission.enter(
-      viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) { _ in true }
+    async let entered = try? Self.enter(viewer, knowsMac: false)
     let code = try await waitForRequest(states)
     await service.decide(false, code: code, control: false, remember: false)
     _ = await entered
@@ -207,13 +140,7 @@ struct HostServiceTests {
     let (service, _, clock, states) = try make()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    async let entered = try? Admission.enter(
-      viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: false,
-      pause: ManualClock.never
-    ) { _ in true }
+    async let entered = try? Self.enter(viewer, knowsMac: false)
     _ = try await waitForRequest(states)
     await eventually { clock.sleeping >= 1 }
     clock.advance(by: Admission.decisionWindow)
@@ -229,9 +156,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     await service.endSession()
     var told = false
@@ -252,9 +177,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) { _ in
-      true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
     close()
@@ -266,10 +189,7 @@ struct HostServiceTests {
     let lettings = states.all.filter { $0.viewer != nil }.count
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedAgain: Void = service.serve(again.host)
-    _ = try? await Admission.enter(again.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never)
-    {
-      _ in true
-    }
+    _ = try? await Self.enter(again.viewer)
     again.close()
     await servedAgain
     #expect(states.all.filter { $0.viewer != nil }.count == lettings)
@@ -281,9 +201,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     async let stopped: Void = service.stop()
     var told = false
@@ -307,16 +225,11 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Studio", address: nil, key: otherKey, mayConnectHere: true))
     let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedOlder: Void = service.serve(older.host)
-    _ = try await Admission.enter(older.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(older.viewer)
     await eventually { states.last?.viewer != nil }
     let newer = Link.memoryPair(viewer: otherKey, host: hostKey)
     async let servedNewer: Void = service.serve(newer.host)
-    _ = try await Admission.enter(newer.viewer, calling: "work", as: "Studio", knowsMac: true, pause: ManualClock.never)
-    {
-      _ in true
-    }
+    _ = try await Self.enter(newer.viewer, as: "Studio")
     var told = false
     while !told {
       guard case .notice(let notice) = try await older.viewer.control.receive() else {
@@ -338,15 +251,11 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedOlder: Void = service.serve(older.host)
-    _ = try await Admission.enter(older.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(older.viewer)
     await eventually { states.last?.viewer != nil }
     let newer = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedNewer: Void = service.serve(newer.host)
-    _ = try await Admission.enter(newer.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(newer.viewer)
     await servedOlder
     await eventually { screen.handedOver.withLock { $0 } == 1 }
     #expect(screen.kept.withLock { $0 } == 1)
@@ -363,9 +272,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     close()
     await served
@@ -403,15 +310,11 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let older = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedOlder: Void = service.serve(older.host)
-    _ = try await Admission.enter(older.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(older.viewer)
     await eventually { states.last?.viewer != nil }
     let newer = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedNewer: Void = service.serve(newer.host)
-    _ = try await Admission.enter(newer.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(newer.viewer)
     // The old session began letting go as the new one ended it, so the new one is the session running, and waits.
     await eventually { hands.finishing.withLock { $0 } == 1 }
     await service.stopSession()
@@ -437,9 +340,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     close()
     await served
@@ -455,9 +356,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     try await service.stopAllowing(viewerKey)
     close()
@@ -471,13 +370,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedFirst: Void = service.serve(first.host)
-    _ = try await Admission.enter(
-      first.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in true }
+    _ = try await Self.enter(first.viewer)
     await eventually { states.last?.viewer != nil }
     await service.stopSession()
     // The link drops before the notice gets through.
@@ -485,13 +378,7 @@ struct HostServiceTests {
     await servedFirst
     let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedAgain: Void = service.serve(again.host)
-    _ = try await Admission.enter(
-      again.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in true }
+    _ = try await Self.enter(again.viewer)
     var told = false
     while !told {
       guard case .notice(let notice) = try await again.viewer.control.receive() else {
@@ -505,13 +392,7 @@ struct HostServiceTests {
     clock.advance(by: .seconds(121))
     let later = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let servedLater: Void = service.serve(later.host)
-    _ = try await Admission.enter(
-      later.viewer,
-      calling: "work",
-      as: "Home",
-      knowsMac: true,
-      pause: ManualClock.never
-    ) { _ in true }
+    _ = try await Self.enter(later.viewer)
     await eventually { states.last?.viewer == "Home" }
     #expect(states.last?.viewer == "Home")
     later.close()
@@ -525,9 +406,7 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.viewer != nil }
     await service.endSession()
     #expect(states.last?.viewer == nil)
@@ -553,9 +432,7 @@ struct HostServiceTests {
     await service.stop()
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     var told = false
     while !told {
       guard case .notice(let notice) = try await viewer.control.receive() else {
@@ -578,9 +455,7 @@ struct HostServiceTests {
     )
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     await eventually { states.last?.controlBlocked == true }
     #expect(states.last?.pictureBlocked == false)
     screen.stop(with: .screenRecordingOff)
@@ -607,9 +482,7 @@ struct HostServiceTests {
     )
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     // The probes wait on the clock, and the next look at Accessibility a second on.
     await eventually { clock.sleeping >= 2 }
     clock.advance(by: .milliseconds(600))
@@ -672,9 +545,7 @@ struct HostServiceTests {
       clock.advance(by: wait)
       let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
       async let served: Void = service.serve(host)
-      _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-        _ in true
-      }
+      _ = try await Self.enter(viewer)
       var told: Routes?
       while told == nil {
         if case .routes(let routes) = try await viewer.control.receive() {
@@ -706,17 +577,13 @@ struct HostServiceTests {
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
     let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let firstServed: Void = service.serve(first.host)
-    _ = try await Admission.enter(first.viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(first.viewer)
     await eventually { asked.withLock { $0 } == 1 }
     first.close()
     await firstServed
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
-    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: true, pause: ManualClock.never) {
-      _ in true
-    }
+    _ = try await Self.enter(viewer)
     answer.finish()
     var told: Routes?
     while told == nil {
@@ -728,6 +595,17 @@ struct HostServiceTests {
     #expect(asked.withLock { $0 } == 1)
     close()
     await served
+  }
+
+  // The viewer's side of getting in on `viewer`, as a Mac named `name` whose person says the codes match.
+  private static func enter(
+    _ viewer: Link,
+    as name: String = "Home",
+    knowsMac: Bool = true
+  ) async throws(LinkError) -> String {
+    try await Admission.enter(viewer, calling: "work", as: name, knowsMac: knowsMac, pause: ManualClock.never) { _ in
+      true
+    }
   }
 
   private func waitForRequest(_ states: Recorder<HostState>) async throws -> String {
