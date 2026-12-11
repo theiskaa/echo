@@ -1,20 +1,20 @@
 import SwiftUI
 
 /// The Mac's picture as a card on the page's ground: in the shown display's shape, as large as fits the room it is
-/// given and at its top (``PictureFit``), so the keys row coming under it never moves it while it still fits, with a
-/// card's hairline edge, a soft shadow under it, and over it what the Mac's window draws over its picture
-/// (``ViewerOverlay``), kept inside the picture's corner. Until the display's shape is known the picture has the whole
-/// room. It is fitted again whenever its room changes. The picture rounds its own corner (``MainLayout/screenRadius``),
-/// so nothing here masks the layer it is drawn into, and the shadow comes from the card's ground under it. The control
-/// note shows as the state says, and the control hint plays at the picture's foot. Its room ends above the keys row
-/// while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card
-/// rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand above
-/// what covers its foot. A stage that draws the card's face itself (``MobilePictureState/cardOnStage``) has none here.
-/// While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field the
-/// trackpad's first-use card stands on, which ends above what a keyboard brings to the room's foot and is gone once a
-/// zoom gives the picture the whole room.
+/// given and at its top (``PictureFit``), so the keys row coming under it never moves it while it still fits, and over
+/// it what the Mac's window draws over its picture (``ViewerOverlay``) but the control ring, kept inside the picture's
+/// corner. The card's face, edge and shadow (``StageCardLook``) and the control ring are the stage's, drawn round what
+/// it shows of the picture, so they follow a zoom as it moves; none is drawn here. Until the display's shape is known
+/// the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its own corner
+/// (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into. The control note shows as the state
+/// says, and the control hint plays at the picture's foot. Its room ends above the keys row while that shows
+/// (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card rises as the
+/// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
+/// foot. While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field
+/// the trackpad's first-use card stands on, which ends above what a keyboard brings to the room's foot and is gone once
+/// a zoom gives the picture the whole room.
 /// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
-/// it, the card's face and what is over it are the Mac's.
+/// it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -80,8 +80,7 @@ struct PictureCard<Picture: View>: View {
             showsControlNote: state.showsControlNote,
             corner: MainLayout.screenRadius,
             footInset: state.footCover,
-            drawsRing: !state.ringOnStage,
-            softRing: true
+            drawsRing: false
           )
           .clipShape(shape)
         }
@@ -96,13 +95,7 @@ struct PictureCard<Picture: View>: View {
             .padding(.bottom, MainLayout.hintBottom + footCover)
         }
       }
-      .modifier(face)
       .position(x: frame.midX, y: frame.midY - lift)
-  }
-
-  // The card's face, edge and shadow, unless the stage draws them round what it shows.
-  private var face: PictureCardFace {
-    PictureCardFace(drawn: state?.cardOnStage != true)
   }
 
   // The trackpad's card and its note fade as they come and go, on an animation of their own, as nothing else animates

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The picture's card as a front end's stage draws it itself, round what shows of the picture as a zoom moves it: the
-/// card's face, edge and shadow as ``PictureCard`` has them, for a stage that draws without SwiftUI.
+/// The picture's card as a front end's stage draws it itself, round what shows of the picture as a zoom moves it: a
+/// card's face and edge, and its shadow on the page's ground, for a stage that draws without SwiftUI.
 public enum StageCardLook {
   /// The card's face under the picture.
   public static let ground = Palette.card

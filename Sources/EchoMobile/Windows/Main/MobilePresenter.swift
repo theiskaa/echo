@@ -267,9 +267,6 @@ enum MobilePresenter {
       lift: lift,
       footCover: cover
     )
-    // The stage draws the control ring and the card round what it shows, so both follow a zoom as it moves.
-    picture.ringOnStage = true
-    picture.cardOnStage = true
     picture.trackpadRoom = trackpadRoom
     if trackpadTip {
       picture.trackpadTip = TrackpadTipState(
