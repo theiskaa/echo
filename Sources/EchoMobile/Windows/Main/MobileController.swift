@@ -264,6 +264,9 @@ final class MobileController {
       lookForMacs(asked: true)
     case .main(.open(let id)):
       open(id)
+    case .main(.viewer(.scale(let scale))) where stage != nil:
+      // Fit or 100% from any zoom: the stage zooms there, and tells the visit as the window's controls name it.
+      stage?.pane.ask(scale)
     case .main(.viewer(let event)):
       if event == .again, visit?.shown?.ended == true {
         columns.visitStartsAgain()
