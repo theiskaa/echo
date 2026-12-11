@@ -41,8 +41,12 @@ final class StagePane {
   @ObservationIgnored var zoomAsked: (StageZoom) -> Bool = { _ in false }
   /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.
   @ObservationIgnored var rested: () -> Void = {}
-  // The wait for a panning finger to rest, which its next move starts over.
+  // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored private var restTimer: Task<Void, Never>?
+  // When a panning finger last moved, as time since the pane was made on its clock.
+  @ObservationIgnored private var lastMove = Duration.zero
+  // The time since the pane was made, on its clock.
+  @ObservationIgnored private let elapsed: () -> Duration
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
@@ -145,6 +149,7 @@ final class StagePane {
     hardwareKeyboard: Bool = false
   ) {
     self.clock = clock
+    elapsed = Self.stopwatch(clock)
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)
     PictureLayer.setUp(metalLayer)
   }
@@ -241,11 +246,13 @@ final class StagePane {
     zooming = false
   }
 
-  /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told.
+  /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told. A move only notes
+  /// when it was; one wait is under way at a time, so no move of a pan starts one of its own.
   func panMoved() {
-    restTimer?.cancel()
-    // The wait ends as the finger moves again, or the pane goes.
-    restTimer = after(Motion.fingerRest) { $0.rested() }
+    lastMove = elapsed()
+    if restTimer == nil {
+      waitForRest(Motion.fingerRest)
+    }
   }
 
   /// The picture scrolled: what shows has its middle there now.
@@ -669,6 +676,28 @@ final class StagePane {
         return
       }
       then(self)
+    }
+  }
+
+  // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,
+  // and waiting on for the rest of that otherwise. The wait ends with the pane.
+  private func waitForRest(_ wait: Duration) {
+    restTimer = after(wait) { pane in
+      let still = pane.elapsed() - pane.lastMove
+      guard still >= Motion.fingerRest else {
+        pane.waitForRest(Motion.fingerRest - still)
+        return
+      }
+      pane.restTimer = nil
+      pane.rested()
+    }
+  }
+
+  // A stopwatch on `clock`, started now.
+  private static func stopwatch<Kept: Clock<Duration>>(_ clock: Kept) -> () -> Duration {
+    let start = clock.now
+    return {
+      start.duration(to: clock.now)
     }
   }
 

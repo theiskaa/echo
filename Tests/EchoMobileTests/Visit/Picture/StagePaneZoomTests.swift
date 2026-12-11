@@ -188,6 +188,25 @@ struct StagePaneZoomTests {
     #expect(rests.all.count == 1)
   }
 
+  @Test("a finger that moves on during the wait is told once it has rested a whole moment since its last move")
+  func fingerRestsSinceLastMove() async {
+    let clock = ManualClock()
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+    let rests = Recorder<Int>()
+    pane.rested = { rests.record(1) }
+    let half = Motion.fingerRest / 2
+    pane.panMoved()
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: half)
+    pane.panMoved()
+    clock.advance(by: half)
+    await eventually { clock.sleeping == 1 }
+    #expect(rests.all.isEmpty)
+    clock.advance(by: half)
+    await eventually { rests.all.count == 1 }
+    #expect(rests.all.count == 1)
+  }
+
   @Test("zoom in steps from Fit, and neither Fit nor 100% is chosen between them")
   func steps() {
     let (pane, _, _) = pane()
