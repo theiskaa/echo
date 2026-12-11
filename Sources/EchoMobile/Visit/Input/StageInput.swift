@@ -416,7 +416,7 @@ final class StageInput {
   ///
   /// - Parameter picture: The picture's size.
   /// - Returns: The point, in the picture's own points.
-  func cursorPoint(in picture: CGSize) -> CGPoint {
+  func pointerPoint(in picture: CGSize) -> CGPoint {
     touch.cursor.point(in: picture)
   }
 

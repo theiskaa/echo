@@ -16,7 +16,7 @@
         (.tap, #selector(fingersTapped(_:))),
         (.hold, #selector(fingersHeld(_:))),
         (.edgeSwipe, #selector(edgeSwiped(_:))),
-        (.pointerMove, #selector(cursorPanned(_:))),
+        (.pointerMove, #selector(pointerPanned(_:))),
         (.twoFingerTap, #selector(fingersTapped(_:))),
         (.twoFingerHold, #selector(fingersHeld(_:))),
         (.twoFingerScroll, #selector(twoFingersMoved(_:))),
@@ -113,7 +113,7 @@
     }
 
     // One finger in Trackpad mode moves the drawn pointer, farther when fast; landing soon after a tap, it drags.
-    @objc private func cursorPanned(_ pan: UIPanGestureRecognizer) {
+    @objc private func pointerPanned(_ pan: UIPanGestureRecognizer) {
       let travel = pan.translation(in: self)
       pan.setTranslation(.zero, in: self)
       switch pan.state {
@@ -224,9 +224,9 @@
         case .pointerBegan(let travel):
           marks.endHoldRing()
           let time = Duration.seconds(CACurrentMediaTime())
-          showCursor(at: input.pointerPanBegan(by: travel, speed: speed, in: size, time: time))
+          showPointer(at: input.pointerPanBegan(by: travel, speed: speed, in: size, time: time))
         case .pointerMoved(let travel):
-          showCursor(at: input.pointerMoved(by: travel, speed: speed, in: size))
+          showPointer(at: input.pointerMoved(by: travel, speed: speed, in: size))
         case .pointerEnded:
           input.pointerPanEnded(in: size)
           followFinger(nil)
@@ -237,7 +237,7 @@
             reveal(point)
           }
         case .two(let step):
-          go(step, pan)
+          carryTwo(step, pan)
         case .swipeBegan:
           input.swipeBegan(.three)
         case .swipeMoved(let travel):
@@ -253,7 +253,7 @@
     }
 
     // Trackpad mode's pointer shows where a finger moved it, and the picture follows it at 100%.
-    private func showCursor(at point: CGPoint) {
+    private func showPointer(at point: CGPoint) {
       marks.showPointer(at: point)
       followFinger(convert(point, from: canvas))
     }
@@ -303,7 +303,7 @@
     // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to
     // their middle as it begins; a scroll its fingers lifted from after a flick coasts, and one another finger ended
     // doesn't.
-    private func go(_ step: TwoFingerPan.Step, _ pan: UIPanGestureRecognizer?) {
+    private func carryTwo(_ step: TwoFingerPan.Step, _ pan: UIPanGestureRecognizer?) {
       guard let input = pane?.input else {
         return
       }

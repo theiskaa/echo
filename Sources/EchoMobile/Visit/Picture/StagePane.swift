@@ -74,7 +74,8 @@ final class StagePane {
   @ObservationIgnored private var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
-  @ObservationIgnored private var tipTimer: Task<Void, Never>?
+  // The wait before the paste tip goes.
+  @ObservationIgnored private var pasteTipTimer: Task<Void, Never>?
   // The picture's room and what stands at its foot, as the window last measured them.
   @ObservationIgnored private var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
@@ -105,18 +106,19 @@ final class StagePane {
     PictureLayer.setUp(metalLayer)
   }
 
-  /// Fit or 100%, as a pinch asks: the visit is asked for it.
-  ///
-  /// - Parameter scale: The scale.
-  func pick(_ scale: ViewerScale) {
-    events.scale(scale)
-  }
-
   isolated deinit {
     noteTimer?.cancel()
     lineTimer?.cancel()
+    pasteTipTimer?.cancel()
     gestureTipTimer?.cancel()
     settleTimer?.cancel()
+  }
+
+  /// Fit or 100%, as a pinch asks: the visit is asked for it.
+  ///
+  /// - Parameter scale: The scale.
+  func ask(_ scale: ViewerScale) {
+    events.scale(scale)
   }
 
   /// The Mac's pointer is in this shape now.
@@ -172,15 +174,15 @@ final class StagePane {
   /// Shows the tip about pasting without being asked over the keys row, for as long as it takes to read.
   func showPasteTip() {
     pasteTip = true
-    tipTimer?.cancel()
+    pasteTipTimer?.cancel()
     // The tip goes once it has been read; showing it again, its button or the visit ending cancel the wait.
-    tipTimer = after(Motion.tipLength) { $0.pasteTip = false }
+    pasteTipTimer = after(Motion.tipLength) { $0.pasteTip = false }
   }
 
   /// The tip about pasting goes, as its button took the person to Settings or the visit ended.
   func hidePasteTip() {
-    tipTimer?.cancel()
-    tipTimer = nil
+    pasteTipTimer?.cancel()
+    pasteTipTimer = nil
     pasteTip = false
   }
 

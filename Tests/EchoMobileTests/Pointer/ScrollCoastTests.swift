@@ -5,13 +5,13 @@ import Testing
 
 @testable import EchoMobile
 
-struct MomentumRuleTests {
+struct ScrollCoastTests {
   // A display's refreshes, 60 and 120 a second.
   private let sixtieth = Duration.seconds(1) / 60
   private let hundredTwentieth = Duration.seconds(1) / 120
 
   // Every scroll a coast lifted at zero sends over `refreshes` refreshes, or until it ends.
-  private func coast(_ rule: inout MomentumRule, every refresh: Duration, refreshes: Int) -> [Scroll] {
+  private func coast(_ rule: inout ScrollCoast, every refresh: Duration, refreshes: Int) -> [Scroll] {
     var sent: [Scroll] = []
     for count in 1...refreshes where rule.isCoasting {
       if let scroll = rule.step(at: refresh * count) {
@@ -23,7 +23,7 @@ struct MomentumRuleTests {
 
   @Test("a fast lift coasts and slows to a stop, as far as a scroll view's coast goes")
   func coastsAndStops() throws {
-    var rule = MomentumRule()
+    var rule = ScrollCoast()
     let coasts = rule.lift(CGPoint(x: 0, y: 2_000), at: .zero)
     #expect(coasts)
     let sent = coast(&rule, every: sixtieth, refreshes: 600)
@@ -50,7 +50,7 @@ struct MomentumRuleTests {
 
   @Test("a slow lift doesn't coast")
   func slowLift() {
-    var rule = MomentumRule()
+    var rule = ScrollCoast()
     let coasts = rule.lift(CGPoint(x: 6, y: -6), at: .zero)
     #expect(!coasts)
     #expect(!rule.isCoasting)
@@ -59,7 +59,7 @@ struct MomentumRuleTests {
 
   @Test("a new scroll ends the coast first, and nothing coasts after it")
   func newScrollEnds() throws {
-    var rule = MomentumRule()
+    var rule = ScrollCoast()
     let next = ScrollMapping.trackpad(CGPoint(x: 0, y: 3), phase: .began)
     #expect(rule.scroll(next) == [next])
     _ = rule.lift(CGPoint(x: 0, y: -1_500), at: .zero)
@@ -72,7 +72,7 @@ struct MomentumRuleTests {
 
   @Test("the coast never sends at more than 60 a second, even on a screen that refreshes 120 times")
   func atMostSixty() {
-    var rule = MomentumRule()
+    var rule = ScrollCoast()
     _ = rule.lift(CGPoint(x: 5_000, y: 0), at: .zero)
     let sent = coast(&rule, every: hundredTwentieth, refreshes: 120)
     #expect(rule.isCoasting)

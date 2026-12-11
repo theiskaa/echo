@@ -4,13 +4,13 @@ import EchoWire
 /// The Mac's one pointer as the stage moves it, from a trackpad, a mouse or fingers, as the wire's messages: where it
 /// is as a fraction of the picture, from its top left as UIKit's coordinates are, its far edges the display's, with
 /// the buttons held; each press counted as a Mac counts clicks (``ClickCount``), with the reach of the input that made
-/// it; scrolls in their gesture's phases, and the coast after a lift (``MomentumRule``), which a new scroll ends first.
+/// it; scrolls in their gesture's phases, and the coast after a lift (``ScrollCoast``), which a new scroll ends first.
 /// A move outside the picture isn't the Mac's, but a drag may leave it, and a press outside it never goes. Pure, so
 /// the stage's pointer is tested without UIKit.
 nonisolated struct StagePointer {
   private var buttons = PointerButtons()
   private var clicks = ClickCount()
-  private var momentum = MomentumRule()
+  private var momentum = ScrollCoast()
   // Where the row of taps being counted began: a counted tap clicks there.
   private var rowStart = CGPoint.zero
 

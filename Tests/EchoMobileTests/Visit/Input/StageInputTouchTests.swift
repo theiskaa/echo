@@ -91,7 +91,7 @@ struct StageInputTouchTests {
     input.fingerLanded(at: .milliseconds(200))
     input.pointerPanBegan(by: .zero, speed: 50, in: picture, time: .milliseconds(250))
     input.pointerMoved(by: CGPoint(x: 40, y: 20), speed: 50, in: picture)
-    let (x, y) = StagePointer.position(input.cursorPoint(in: picture), in: picture)
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
     input.touchMode = .touch
     input.pointerPanEnded(in: picture)
     #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
@@ -114,7 +114,7 @@ struct StageInputTouchTests {
     #expect(input.holdPressed(Click.primary, at: landed, in: picture, time: .zero) == .finger(landed))
     input.holdLifted(Click.primary, in: picture)
     input.touchMode = .trackpad
-    let pointer = input.cursorPoint(in: picture)
+    let pointer = input.pointerPoint(in: picture)
     #expect(input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(1)) == .pointer(pointer))
   }
 
@@ -137,7 +137,7 @@ struct StageInputTouchTests {
     let (input, _) = controlling()
     input.tap(Click.primary, at: CGPoint(x: 250, y: 400), in: picture, time: .zero)
     input.touchMode = .trackpad
-    let point = input.cursorPoint(in: picture)
+    let point = input.pointerPoint(in: picture)
     #expect(abs(point.x - 250) < 0.1 && abs(point.y - 400) < 0.1)
   }
 

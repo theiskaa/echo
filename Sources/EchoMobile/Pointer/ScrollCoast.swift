@@ -5,7 +5,7 @@ import Foundation
 /// The coasting after a two-finger scroll's lift, which UIKit doesn't make: it ends the pan as the fingers lift, with
 /// the speed they had. The lift's speed decays as a scroll view's coast does, and goes to the Mac as momentum, as a Mac
 /// trackpad's coasting does; a new scroll ends it first, as fingers touching a Mac's trackpad do.
-nonisolated struct MomentumRule: Equatable {
+nonisolated struct ScrollCoast: Equatable {
   // `UIScrollView.DecelerationRate.normal`: the share of its speed a scroll view's coast keeps each millisecond.
   static let decay = 0.998
   // At most one step in each sixtieth of a second, so a 120 Hz screen's refreshes don't double the messages: most Macs'

@@ -10,5 +10,5 @@ nonisolated struct StageFingers {
   /// The holding finger's way across the glass.
   var track = FingerTrack()
   /// Whether a glide at 100% moves Trackpad mode's pointer, which a finger moves, rather than the Mac's.
-  var cursorGlides = false
+  var pointerGlides = false
 }

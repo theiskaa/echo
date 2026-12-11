@@ -46,7 +46,7 @@
         let point = convert(centre, to: canvas)
         anchor = (CGPoint(x: point.x / size.width, y: point.y / size.height), centre)
       }
-      pane.pick(scale)
+      pane.ask(scale)
     }
 
     // A refresh while gliding: the part shown moves by the glide's step, kept inside the picture, and the pointer,
@@ -65,7 +65,7 @@
         return
       }
       let point = convert(pointerAt, to: canvas)
-      if fingers.cursorGlides {
+      if fingers.pointerGlides {
         pane?.input.pointerGlided(to: point, in: canvas.bounds.size)
         marks.showPointer(at: point)
       } else {
@@ -147,7 +147,7 @@
     ///
     /// - Parameter point: Where it is, on the stage; nil once it lifts.
     func followFinger(_ point: CGPoint?) {
-      fingers.cursorGlides = point != nil && marks.showsPointer
+      fingers.pointerGlides = point != nil && marks.showsPointer
       followPointer(point)
     }
 
