@@ -65,17 +65,12 @@ extension StageInput {
     buffer.holds = held.holds
   }
 
-  /// The strip's Send: what waits goes, then Return with `returning`, unless the picture is paused, or it would lock
-  /// the Mac or log out of it, when it waits.
+  /// The strip's Send: what waits goes, as text with nothing held, then Return with `returning`, unless the picture is
+  /// paused, when it waits.
   ///
   /// - Parameter returning: Whether Return follows it.
   func sendTyped(returning: Bool) {
     guard controlling, typed.sends else {
-      return
-    }
-    let down = macModifiers.union(keys.rowModifiers)
-    if let cut = RowShortcutRules.cutsOff(typing: typed.waiting, with: down) {
-      events.cutOff(cut, down)
       return
     }
     let text = buffer.take()
@@ -128,9 +123,10 @@ extension StageInput {
     tellTyped()
   }
 
-  // What the keyboard's call sends goes to the Mac, as typed: text through the shared Mac's own layout, each text
-  // checked first against the chords that would cut the person off; Return, Tab and Delete as keys, with the row's
-  // latches, each using up a once.
+  // What the keyboard's call sends goes to the Mac. A character typed by itself goes through the shared Mac's own
+  // layout, checked first against the chords that would cut the person off; Return, Tab and Delete pressed by
+  // themselves go as keys with the row's latches; each uses up a once. Longer text and a fix of what was sent go with
+  // nothing held there, so no piece of them becomes a shortcut, and leave the latches as they were.
   private func go(_ sent: [TypingBuffer.Sent]) {
     if buffer.changedItself {
       tellTyped()
@@ -142,25 +138,32 @@ extension StageInput {
     }
     for item in sent {
       switch item {
-      case .deletes(let count):
-        for _ in 0..<count {
-          keys.row { $0.typed(KeyCode.delete, held: $1) }
+      case .typed(let character):
+        if let code = TextSending.key(character) {
+          keys.row { $0.typed(code, held: $1) }
+        } else if let text = TypedText(String(character)) {
+          go(text)
         }
+      case .delete:
+        keys.row { $0.typed(KeyCode.delete, held: $1) }
       case .text(let text):
-        for part in TextSending.parts(text) {
-          switch part {
-          case .key(let code):
-            keys.row { $0.typed(code, held: $1) }
-          case .text(let typed):
-            go(typed)
-          }
-        }
+        plainly(deletes: 0, text)
+      case .fix(let deletes, let text):
+        plainly(deletes: deletes, text)
       }
     }
   }
 
-  // One text: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the Mac
-  // or logs out of it, it goes, and a once is used up.
+  // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
+  private func plainly(deletes: Int, _ text: String) {
+    keys.row { $0.interrupt(held: $1) }
+    for message in TextSending.plainly(deletes: deletes, text, holding: macModifiers) {
+      send(message)
+    }
+  }
+
+  // One character: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the
+  // Mac or logs out of it, it goes, and a once is used up.
   private func go(_ text: TypedText) {
     keys.row { $0.interrupt(held: $1) }
     let down = macModifiers.union(keys.rowModifiers)
@@ -168,9 +171,7 @@ extension StageInput {
       events.cutOff(cut, down)
       return
     }
-    let message = InputMessage.text(text)
-    noted(message)
-    visit?.input(message)
+    send(.text(text))
     keys.row { $0.use(held: $1) }
   }
 

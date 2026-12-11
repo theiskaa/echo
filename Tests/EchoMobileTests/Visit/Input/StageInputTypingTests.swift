@@ -126,8 +126,8 @@ struct StageInputTypingTests {
     #expect(cut.all == [.logsOut])
   }
 
-  @Test("a q waiting in the strip stays there when Send would lock the Mac with it")
-  func refusedSendWaits() {
+  @Test("Send types what waits with nothing held, so a q waiting goes as a q even with ⌃⌘ on")
+  func sendGoesPlainly() throws {
     let (input, sent) = controlling()
     input.dictating(true)
     input.type("q")
@@ -135,8 +135,63 @@ struct StageInputTypingTests {
     tap(input, .command)
     let before = sent.all.count
     input.sendTyped(returning: false)
-    #expect(sent.all.count == before)
-    #expect(input.typed.waiting == "q")
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        key(KeyCode.leftControl, false, .command), key(KeyCode.leftCommand, false), text("q"),
+        key(KeyCode.leftControl, true, .control), key(KeyCode.leftCommand, true, [.control, .command]),
+      ]
+    )
+  }
+
+  @Test("longer text never becomes shortcuts: ⌘ locked comes up around it, so the q in \"ok\", Return, \"q\" types q")
+  func longerTextWithLockedCommand() throws {
+    let (input, sent) = controlling()
+    tap(input, .command)
+    tap(input, .command, at: .milliseconds(200))
+    let before = sent.all.count
+    input.type("ok\nq")
+    #expect(try Array(sent.all.dropFirst(before)) == plainOkQ())
+    #expect(input.row.latches[.command] == .locked)
+  }
+
+  @Test("longer text never becomes shortcuts: ⌘ held on a hardware keyboard comes up around it on the Mac")
+  func longerTextWithHeldCommand() throws {
+    let (input, sent) = controlling()
+    _ = input.began(.test(0xE3, 1 << 20))
+    let before = sent.all.count
+    input.type("ok\nq")
+    #expect(try Array(sent.all.dropFirst(before)) == plainOkQ())
+  }
+
+  @Test("a fix's Deletes go with nothing held on the Mac, so with ⌥⇧⌘ locked none empties the Trash")
+  func fixDeletesWithNothingHeld() throws {
+    let (input, sent) = controlling()
+    for modifier in [KeyRowKey.option, .shift, .command] {
+      tap(input, modifier)
+      tap(input, modifier, at: .milliseconds(200))
+    }
+    input.type("teh")
+    let before = sent.all.count
+    input.typeReplacing(1..<3, with: "he")
+    let delete = try [key(KeyCode.delete, true), key(KeyCode.delete, false)]
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        key(KeyCode.leftOption, false, [.shift, .command]), key(KeyCode.leftShift, false, .command),
+        key(KeyCode.leftCommand, false),
+      ] + delete + delete + [
+        text("he"), key(KeyCode.leftOption, true, .option), key(KeyCode.leftShift, true, [.option, .shift]),
+        key(KeyCode.leftCommand, true, [.option, .shift, .command]),
+      ]
+    )
+    #expect(input.row.latches[.command] == .locked)
+  }
+
+  // "ok", Return and "q" as typed with ⌘ held on the Mac: ⌘ comes up first and goes down again after.
+  private func plainOkQ() throws -> [InputMessage] {
+    try [
+      key(KeyCode.leftCommand, false), text("ok"), key(KeyCode.returnKey, true), key(KeyCode.returnKey, false),
+      text("q"), key(KeyCode.leftCommand, true, .command),
+    ]
   }
 
   @Test("Delete goes as one Delete, and a fix reaching what was sent deletes it there and types it again")

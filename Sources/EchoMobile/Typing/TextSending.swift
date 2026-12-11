@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 import EchoWire
 
 /// Committed text as it goes to the Mac: a line break as Return between two texts, a carriage return with or without a
@@ -48,12 +49,57 @@ nonisolated enum TextSending {
     return parts
   }
 
-  // The key a character is pressed as, if it is one.
-  private static func key(_ character: Character) -> UInt16? {
+  /// Text that goes with nothing held on the Mac, a fix of what was sent or longer text, as the messages that type it:
+  /// the modifiers held there come up first, each with those left after it, then each Delete and each part with none,
+  /// then the modifiers go down again as they were. So no piece of it becomes a shortcut, and each Delete deletes one
+  /// character.
+  ///
+  /// - Parameters:
+  ///   - deletes: How many Deletes go first.
+  ///   - text: The text after them.
+  ///   - held: The modifiers the Mac holds.
+  /// - Returns: The messages, in order.
+  static func plainly(deletes: Int, _ text: String, holding held: Modifiers) -> [InputMessage] {
+    let modifiers = RowShortcutRules.modifiers.filter { held.contains($0.modifier) }
+    var left = held
+    var ups: [InputMessage] = []
+    for modifier in modifiers {
+      left.remove(modifier.modifier)
+      ups += press(modifier.key, down: false, left)
+    }
+    let none = left
+    var downs: [InputMessage] = []
+    for modifier in modifiers {
+      left.insert(modifier.modifier)
+      downs += press(modifier.key, down: true, left)
+    }
+    let typed = (Array(repeating: Part.key(KeyCode.delete), count: deletes) + parts(text))
+      .flatMap { part -> [InputMessage] in
+        switch part {
+        case .key(let code):
+          [true, false].compactMap { Key(code: code, down: $0, modifiers: none) }
+            .map(InputMessage.key)
+        case .text(let piece):
+          [.text(piece)]
+        }
+      }
+    return ups + typed + downs
+  }
+
+  /// The key a character is pressed as, if it is one: Return or Tab.
+  static func key(_ character: Character) -> UInt16? {
     switch character {
     case "\n", "\r", "\r\n": KeyCode.returnKey
     case "\t": KeyCode.tab
     default: nil
     }
+  }
+
+  // A modifier of the keys row going down or up, with the modifiers down after it.
+  private static func press(_ key: KeyRowKey, down: Bool, _ modifiers: Modifiers) -> [InputMessage] {
+    guard let code = KeyRowPresses.code(key), let press = Key(code: code, down: down, modifiers: modifiers) else {
+      return []
+    }
+    return [.key(press)]
   }
 }

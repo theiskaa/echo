@@ -709,8 +709,8 @@ final class StageInput {
     }
   }
 
-  // A message goes to the Mac, while controlling.
-  private func send(_ message: InputMessage?) {
+  /// A message goes to the Mac, while controlling.
+  func send(_ message: InputMessage?) {
     guard controlling, let message else {
       return
     }

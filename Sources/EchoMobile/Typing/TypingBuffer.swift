@@ -6,10 +6,15 @@
 nonisolated struct TypingBuffer: Equatable {
   /// What goes to the Mac, in order.
   enum Sent: Equatable {
-    /// Committed text, line breaks and tabs among it.
+    /// One character typed by itself, Return and Tab among them, which the Mac may take with the modifiers held.
+    case typed(Character)
+    /// Committed text longer than a character, line breaks and tabs among it, which goes with nothing held.
     case text(String)
-    /// Presses of Delete, each deleting one character there.
-    case deletes(Int)
+    /// Delete, pressed by the person.
+    case delete
+    /// A fix of what was sent: one Delete for each character it takes there, then the text in its place, with nothing
+    /// held.
+    case fix(deletes: Int, text: String)
   }
 
   /// The most characters of what was sent kept to read back: about a sentence.
@@ -98,7 +103,7 @@ nonisolated struct TypingBuffer: Equatable {
       shift(by: -last.utf16.count)
       settle()
     }
-    return [.deletes(1)]
+    return [.delete]
   }
 
   /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, one
@@ -135,10 +140,11 @@ nonisolated struct TypingBuffer: Equatable {
     shift(by: start - units.count)
     guard !keeps else {
       put(fixed, at: tailLength)
-      return [.deletes(deletes)]
+      return [.fix(deletes: deletes, text: "")]
     }
     selection = length..<length
-    return [.deletes(deletes)] + send(fixed)
+    _ = send(fixed)
+    return [.fix(deletes: deletes, text: fixed)]
   }
 
   /// An input method's composition: it replaces the marked text, or goes in at the caret, and stays here, marked, with
@@ -263,7 +269,10 @@ nonisolated struct TypingBuffer: Equatable {
     }
     trimTail()
     selection = length..<length
-    return [.text(string)]
+    guard string.count == 1, let character = string.first else {
+      return [.text(string)]
+    }
+    return [.typed(character)]
   }
 
   private mutating func trimTail() {
