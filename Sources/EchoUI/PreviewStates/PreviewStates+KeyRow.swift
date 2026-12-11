@@ -22,23 +22,24 @@
       return row
     }
 
-    /// The person's own arrangement, with a shortcut of theirs in the middle and the arrows hidden: two cards' worth of
-    /// keys on a phone.
+    /// The person's own arrangement, with a shortcut of theirs in the middle and the arrows hidden.
     static var keyRowArranged: KeyRowState {
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
       row.left = [.escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste, .mode]
-      row.right = [.more]
+      row.right = [.more, .keyboard]
       return row
     }
 
-    /// The row with Echo's keyboard up and no hardware keyboard: the Keyboard key at the right card's end puts it away.
+    /// The row with Echo's keyboard up: the Keyboard key at the right card's end puts it away.
     static func keyRowTyping(_ row: KeyRowState) -> KeyRowState {
       var row = row
-      row.caps.append(KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.hideKeyboard), name: "Hide Keyboard"))
-      row.right.append(.keyboard)
+      if let keyboard = row.caps.firstIndex(where: { $0.key == .keyboard }) {
+        row.caps[keyboard].face = .symbol(KeyRowSymbols.hideKeyboard)
+        row.caps[keyboard].name = "Hide Keyboard"
+      }
       return row
     }
 
@@ -125,6 +126,7 @@
             value: trayOpen ? "Shown" : "Hidden",
             isOn: trayOpen
           ),
+          KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
@@ -153,7 +155,7 @@
         caps: first + functions + more,
         left: [.escape, .command],
         middle: [.shift, .option, .control, .tab, .paste, .mode],
-        right: [.more, .arrows],
+        right: [.more, .arrows, .keyboard],
         tray: tray,
         trayOpen: trayOpen
       )
