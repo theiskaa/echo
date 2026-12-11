@@ -28,6 +28,8 @@
     private let compact: Bool
     // The Mac's screen as one colour; nil for the sample's own picture.
     private let screen: Color?
+    // The device it is drawn for.
+    private let device: SampleDevice
     // The live stage's scale: at 100% the picture has the whole room.
     private let scale: ViewerScale
     // The shape the sample's picture takes at Fit.
@@ -75,6 +77,7 @@
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
+      self.device = device
       self.stage = stage
       self.scale = scale
       self.room = room
@@ -188,6 +191,10 @@
       case .toggleKeys:
         state?.keys = state?.keys == nil ? keys : nil
         state?.windowItems?.keys = state?.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+      case .main(.viewer(.control)):
+        switchMode { PreviewStates.mobileControlling }
+      case .main(.viewer(.watch)):
+        switchMode { PreviewStates.mobileWatching }
       case .pictureRoom(let measured):
         room(measured)
       case .closeGestures:
@@ -202,6 +209,19 @@
       default:
         break
       }
+    }
+
+    // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a
+    // visit's do, so the switch can be watched.
+    private func switchMode(to other: () -> MobileMainState) {
+      let made = SampleDevice.$current.withValue(device, operation: other)
+      guard state?.picture != nil, let picture = made.picture else {
+        return
+      }
+      state?.bar = made.bar
+      state?.picture?.chrome = picture.chrome
+      state?.picture?.showsControlNote = picture.showsControlNote
+      state?.keys = made.keys
     }
 
     // The sample's Mac page with the editor on it for its Mac, or with none.
