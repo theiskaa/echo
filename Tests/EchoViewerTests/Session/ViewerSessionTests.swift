@@ -432,6 +432,22 @@ struct ViewerSessionTests {
     close()
   }
 
+  @Test("a session's data is what its link carried, from the Mac letting it in to after the link has gone")
+  func carried() async throws {
+    let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    viewer.tally.sent(10_000)
+    viewer.tally.received(120)
+    let session = try makeSession { _ in }
+    #expect(session.carried == .none)
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    await eventually { session.carried != .none }
+    #expect(session.carried == viewer.tally.carried)
+    close()
+    _ = await run
+    viewer.tally.received(120)
+    #expect(session.carried == viewer.tally.carried)
+  }
+
   @Test("the routes the shared Mac tells are kept with it, each telling in place of the last")
   func keepsRoutes() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

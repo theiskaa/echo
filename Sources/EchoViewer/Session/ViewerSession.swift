@@ -75,6 +75,8 @@ public actor ViewerSession {
   private let routeLists: AsyncStream<Routes>
   private let heardRoutes: AsyncStream<Routes>.Continuation
   private let outbox = InputOutbox()
+  // What counts the link the session runs on, once in: read from the app without waiting, and kept once the link goes.
+  private let tally = Mutex(LinkTally?.none)
   private var watching: Watching?
   private var published: Watching?
   private var clocks = ClockAlignment()
@@ -392,6 +394,12 @@ public actor ViewerSession {
     showing.withLock { $0.decodes = false }
   }
 
+  /// What the link the session runs on has carried each way, from its dial to now or to its end, as IP bytes and
+  /// packets: an estimate. Nothing until the Mac lets this one in.
+  public nonisolated var carried: DataCount {
+    tally.withLock { $0 }?.carried ?? .none
+  }
+
   /// The session once let in.
   ///
   /// - Parameters:
@@ -408,6 +416,7 @@ public actor ViewerSession {
     admittedAt = elapsed()
     lastReply = elapsed()
     watching = Watching(name: name, key: link.peer)
+    tally.withLock { $0 = link.tally }
     publish()
     let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
