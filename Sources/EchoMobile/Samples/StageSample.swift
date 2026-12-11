@@ -39,8 +39,8 @@
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
-      let stream = SampleStream(pane: pane) { size, part in
-        grid(size, of: part)
+      let stream = SampleStream(pane: pane) { size, part, mark in
+        grid(size, of: part, mark: mark)
       }
       pane.events = StageEvents(
         resized: { stream.asked($0) },
@@ -52,9 +52,11 @@
         uncover: {},
         cutOff: { _, _ in }
       )
+      let caret = SampleCaret(pane: pane) { stream.mark = $0 }
       pane.begin(
         VisitInput(clipboard: clipboard.reader()) { message in
           Log.stage.notice("Would send \(kind(of: message), privacy: .public)")
+          caret.sent(message)
         }
       )
       pane.show(display: display)
@@ -62,12 +64,16 @@
       pane.draw(chrome(showing: display, device: device, mode: watching ? .watching : .controlling))
       // The way fingers point is the launch's, set here rather than worked out from the room.
       pane.pick(pointing)
+      if !watching {
+        caret.begin()
+      }
       return pane
     }
 
     // A grid of numbered squares over a wash, twelve across, in the display's shape, drawn for a part of the display,
-    // as shares of it, at a size in pixels: what a zoom and a pan show of it can be read.
-    private static func grid(_ size: CGSize, of part: CGRect) -> CGImage? {
+    // as shares of it, at a size in pixels, with a mark in red, as shares of the display: what a zoom and a pan show of
+    // it can be read, and where a caret is.
+    private static func grid(_ size: CGSize, of part: CGRect, mark: CGRect?) -> CGImage? {
       guard size.width >= 1, size.height >= 1, part.width > 0, part.height > 0 else {
         return nil
       }
@@ -93,6 +99,17 @@
             let number = NSString(string: "\(row * 12 + column)")
             number.draw(at: square.origin, withAttributes: words)
           }
+        }
+        if let mark {
+          UIColor.systemRed.setFill()
+          context.fill(
+            CGRect(
+              x: mark.minX * whole.width,
+              y: mark.minY * whole.height,
+              width: max(mark.width * whole.width, 2),
+              height: mark.height * whole.height
+            )
+          )
         }
       }
       return image.cgImage

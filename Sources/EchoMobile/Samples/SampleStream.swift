@@ -12,9 +12,21 @@
   @MainActor
   final class SampleStream {
     private weak var pane: StagePane?
-    private let draw: (CGSize, CGRect) -> CGImage?
+    private let draw: (CGSize, CGRect, CGRect?) -> CGImage?
     private var generation: UInt32 = 0
     private var serving: Task<Void, Never>?
+    // The last generation's size and part, once its pictures have sharpened.
+    private var sharp: (size: CGSize, part: CGRect, generation: UInt32)?
+
+    /// A mark drawn on the pictures, as the Mac's caret, as shares of the display; nil for none. Each change draws the
+    /// picture again.
+    var mark: CGRect? {
+      didSet {
+        if let sharp {
+          show(draw(sharp.size, sharp.part, mark), of: sharp.generation)
+        }
+      }
+    }
 
     // How long the Mac takes to answer a viewport, its first picture to land after that, and each next to sharpen it.
     private static let answer = Duration.milliseconds(250)
@@ -28,8 +40,8 @@
     ///
     /// - Parameters:
     ///   - pane: The pane, whose layer shows the pictures.
-    ///   - draw: Draws the picture of a part of the display, as shares of it, at a size in pixels.
-    init(pane: StagePane, draw: @escaping (CGSize, CGRect) -> CGImage?) {
+    ///   - draw: Draws the picture of a part of the display, as shares of it, at a size in pixels, with a mark on it.
+    init(pane: StagePane, draw: @escaping (CGSize, CGRect, CGRect?) -> CGImage?) {
       self.pane = pane
       self.draw = draw
     }
@@ -72,14 +84,16 @@
         region: viewport.region
       )
       await pane.started(started)
+      sharp = nil
       var wait = Self.firstPicture
       for coarse in Self.coarseness {
         guard (try? await Task.sleep(for: wait)) != nil, !Task.isCancelled else {
           return
         }
-        show(draw(CGSize(width: size.width / coarse, height: size.height / coarse), part), of: generation)
+        show(draw(CGSize(width: size.width / coarse, height: size.height / coarse), part, mark), of: generation)
         wait = Self.sharpen
       }
+      sharp = (size, part, generation)
     }
 
     // A picture of `generation` lands in the layer, and is kept as a stream's is.
