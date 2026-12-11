@@ -352,6 +352,9 @@
         mode: mode,
         pencilDown: gestures.pencilDown
       )
+      // Turning scrolls on turns the scroll view's own pinch on with them, which would zoom the picture beside the
+      // stage's own pinch: it stays off.
+      scroller.pinchGestureRecognizer?.isEnabled = false
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
