@@ -27,7 +27,7 @@ struct StatsViewTests {
       .sizeThatFits(in: room)
     let two = NSHostingController(rootView: StatsView(state: StatsState(lines: lines), columns: 2))
       .sizeThatFits(in: room)
-    let least = picture.height - ViewerLayout.statsTrailing
+    let least = picture.height - ViewerLayout.statsTrailing * 2
     #expect(one.height > least)
     #expect(two.height <= least)
     #expect(two.width <= room.width)

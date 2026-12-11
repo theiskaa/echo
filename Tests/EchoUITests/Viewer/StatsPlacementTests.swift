@@ -4,16 +4,17 @@ import Testing
 @testable import EchoUI
 
 struct StatsPlacementTests {
-  @Test("the stats card stands where it always has wherever it fits whole there")
+  @Test("the stats card stands where it always has wherever it fits whole there with its inset free below")
   func standsAsEver() {
+    let fits = ViewerLayout.statsTop + 218 + ViewerLayout.statsTrailing
     #expect(StatsPlacement.stand(ideal: 218, in: 600) == (ViewerLayout.statsTop, 218))
-    #expect(StatsPlacement.stand(ideal: 218, in: ViewerLayout.statsTop + 218) == (ViewerLayout.statsTop, 218))
+    #expect(StatsPlacement.stand(ideal: 218, in: fits) == (ViewerLayout.statsTop, 218))
   }
 
-  @Test("in a shorter picture the card rises before its rows close up")
+  @Test("in a shorter picture the card rises before its rows close up, its inset always free below it")
   func risesFirst() {
-    #expect(StatsPlacement.stand(ideal: 218, in: 240) == (22, 218))
-    #expect(StatsPlacement.stand(ideal: 218, in: 200) == (ViewerLayout.statsTrailing, 188))
+    #expect(StatsPlacement.stand(ideal: 218, in: 260) == (30, 218))
+    #expect(StatsPlacement.stand(ideal: 218, in: 200) == (ViewerLayout.statsTrailing, 176))
   }
 
   @Test("as a picture gets shorter the card never jumps")
