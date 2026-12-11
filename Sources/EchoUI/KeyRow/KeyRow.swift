@@ -81,7 +81,9 @@ struct KeyRow: View {
     let marked = state.marksMore
     if !layout.scrolls, layout.apart {
       HStack(spacing: .zero) {
-        card([layout.left, layout.middle], marked: marked)
+        if !layout.left.isEmpty || !layout.middle.isEmpty {
+          card([layout.left, layout.middle], marked: marked)
+        }
         Spacer(minLength: .zero)
         card([layout.right], marked: marked)
       }

@@ -123,6 +123,7 @@ struct KeyRowMiddle: View {
         .font(Typography.rowKeyWord)
         .foregroundStyle(.secondary)
         .frame(width: room)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
   }
@@ -205,11 +206,12 @@ struct KeyRowMiddle: View {
     }
   }
 
-  // Back where it rested, and, the first time it scrolls, its slide one key toward the keys waiting and back, or the
-  // tip in its place with Reduce Motion; nothing while VoiceOver runs.
+  // Back where it rested; or, at its start, the first time it scrolls, its slide one key toward the keys waiting and
+  // back, or the tip in its place with Reduce Motion; nothing while VoiceOver runs.
   private func appear() {
     if let start = state.middleStart {
       position.scrollTo(id: start, anchor: .leading)
+      return
     }
     guard state.nudges, !voiceOver else {
       return
@@ -218,12 +220,11 @@ struct KeyRowMiddle: View {
       send(.nudged(slid: false))
       return
     }
-    let rest = offset
     withAnimation(Motion.nudge.delay(Motion.nudgeDelay)) {
-      position.scrollTo(x: rest + side)
+      position.scrollTo(x: side)
     } completion: {
       withAnimation(Motion.nudge) {
-        position.scrollTo(x: rest)
+        position.scrollTo(x: .zero)
       } completion: {
         send(.nudged(slid: true))
       }
