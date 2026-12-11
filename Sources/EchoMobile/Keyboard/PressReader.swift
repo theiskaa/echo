@@ -2,8 +2,8 @@ import EchoFront
 import EchoWire
 
 /// A view's key presses read as the Mac's keys: where each key is on a Mac's keyboard (``HIDKeyCodes``), the modifiers
-/// it goes with as iPadOS left them (``PressRules``) and the character it types, with the modifier keys held followed
-/// from their own presses (``ModifierKeys``); ⌘. goes as Esc where the person asks. Pure.
+/// it goes with as iPadOS left them (``CommandPeriod``) and the character it types, with the modifier keys held
+/// followed from their own presses (``ModifierKeys``); ⌘. goes as Esc where the person asks. Pure.
 nonisolated struct PressReader: Equatable {
   /// A press as the Mac has it.
   struct Read: Equatable {
@@ -51,7 +51,7 @@ nonisolated struct PressReader: Equatable {
     }
     let goesAsEscape =
       down
-      ? periodEscapes && PressRules.isCommandPeriod(usage: press.usage, isEscape: press.isEscape)
+      ? periodEscapes && CommandPeriod.isCommandPeriod(usage: press.usage, isEscape: press.isEscape)
       : escapes.contains(press.usage)
     if down, goesAsEscape {
       escapes.insert(press.usage)
@@ -64,9 +64,9 @@ nonisolated struct PressReader: Equatable {
     }
     return Read(
       code: code,
-      modifiers: PressRules.modifiers(usage: press.usage, isEscape: press.isEscape, flags: flags, held: held),
+      modifiers: CommandPeriod.modifiers(usage: press.usage, isEscape: press.isEscape, flags: flags, held: held),
       isModifier: false,
-      character: PressRules.character(press.characters, usage: press.usage)
+      character: CommandPeriod.character(press.characters, usage: press.usage)
     )
   }
 

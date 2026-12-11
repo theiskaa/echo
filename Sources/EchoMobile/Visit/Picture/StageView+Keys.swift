@@ -40,7 +40,7 @@
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
       let controlling = pane?.input.controlling == true
       let isPaste = action == #selector(UIResponderStandardEditActions.paste(_:))
-      guard !PressRules.refuses(isPaste: isPaste, controlling: controlling) else {
+      guard !ResponderActions.refuses(isPaste: isPaste, controlling: controlling) else {
         return false
       }
       return super.canPerformAction(action, withSender: sender)
@@ -51,7 +51,7 @@
     // stage. While watching, the search goes on as ever.
     override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
       let controlling = pane?.input.controlling == true
-      guard !PressRules.stops(action: NSStringFromSelector(action), controlling: controlling) else {
+      guard !ResponderActions.stops(action: NSStringFromSelector(action), controlling: controlling) else {
         return nil
       }
       return super.target(forAction: action, withSender: sender)
