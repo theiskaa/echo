@@ -70,8 +70,6 @@ final class StagePane {
   @ObservationIgnored var followCaret: (CGRect) -> Void = { _ in }
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
-  /// Whether the keyboard goes now because focus left a field, rather than by the person.
-  @ObservationIgnored var focusHides = false
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored private var swapTimer: Task<Void, Never>?
   // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
@@ -774,7 +772,7 @@ final class StagePane {
       }
       input.typing = true
     case .hide:
-      focusHides = true
+      keyboardWent(byPerson: false)
       input.typing = false
     case nil:
       break

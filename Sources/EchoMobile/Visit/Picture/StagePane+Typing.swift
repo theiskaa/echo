@@ -67,25 +67,36 @@ extension StagePane {
     followCaret(caret)
   }
 
-  // Echo's keyboard came over the picture while controlling, or went: the zoom to type begins, or ends.
-  private func keyboardChanged() {
-    let up = input.typing && input.controlling
-    guard up != keyboardUp else {
+  /// Echo's keyboard goes from over the picture: put away by the person, or as they took Watch or left, the zoom to
+  /// type ends; as focus left a field, which says so here before it puts the keyboard away, it holds.
+  ///
+  /// - Parameter byPerson: Whether the person put it away, rather than focus leaving a field.
+  func keyboardWent(byPerson: Bool) {
+    guard keyboardUp else {
       return
     }
-    keyboardUp = up
-    let byFocus = focusHides
-    focusHides = false
+    keyboardUp = false
+    if fit != nil, let back = typingZoom.keyboardWent(byPerson: byPerson) {
+      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
+    }
+  }
+
+  // Echo's keyboard came over the picture while controlling, and the zoom to type begins, or went by the person.
+  private func keyboardChanged() {
+    guard input.typing, input.controlling else {
+      keyboardWent(byPerson: true)
+      return
+    }
+    guard !keyboardUp else {
+      return
+    }
+    keyboardUp = true
     guard let fit else {
       return
     }
-    if up {
-      let anchor = TypingZoom.anchor(caret: caret, click: place, pointer: input.pointerPoint(in: Self.unit))
-      if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit) {
-        zoomTyping(target, about: anchor, middle: anchor)
-      }
-    } else if let back = typingZoom.keyboardWent(byPerson: !byFocus) {
-      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
+    let anchor = TypingZoom.anchor(caret: caret, click: place, pointer: input.pointerPoint(in: Self.unit))
+    if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit) {
+      zoomTyping(target, about: anchor, middle: anchor)
     }
   }
 

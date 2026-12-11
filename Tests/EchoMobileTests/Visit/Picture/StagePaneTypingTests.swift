@@ -71,7 +71,7 @@ struct StagePaneTypingTests {
     let (byFocus, _) = pane()
     byFocus.input.typing = true
     byFocus.heard(Focus(window: nil, caret: caret, field: .notText, turn: 0))
-    byFocus.focusHides = true
+    byFocus.keyboardWent(byPerson: false)
     byFocus.input.typing = false
     #expect(byFocus.zoom == .zoomed(1))
     let (byPerson, _) = pane()
@@ -84,7 +84,7 @@ struct StagePaneTypingTests {
   func leavingEndsTheZoomToType() {
     let (pane, asked) = pane()
     pane.input.typing = true
-    pane.focusHides = true
+    pane.keyboardWent(byPerson: false)
     pane.input.typing = false
     pane.end()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
