@@ -1,0 +1,41 @@
+import EchoWire
+import Testing
+
+@testable import EchoApp
+@testable import EchoFront
+
+struct ControlShortcutMacTests {
+  private func shortcut(_ code: UInt16, _ character: String, _ modifiers: Modifiers) -> ControlShortcut {
+    ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
+  }
+
+  private func refusal(_ shortcut: ControlShortcut, macOSKeeps: Set<KeyChord> = []) -> ControlShortcut.Refusal? {
+    shortcut.refusal(kept: macOSKeeps.union(ControlShortcut.macOSFallback), ownKeys: MenuKeys.chords)
+  }
+
+  @Test("a shortcut macOS has on now is refused by its key's place and modifiers")
+  func macOSHasOn() {
+    let chosen = shortcut(KeyCode.c, "c", [.control, .option])
+    #expect(refusal(chosen, macOSKeeps: [chosen.keyChord]) == .systemKeeps)
+    #expect(refusal(chosen, macOSKeeps: [KeyChord(keyCode: KeyCode.c, modifiers: .control)]) == nil)
+  }
+
+  @Test("the shortcuts macOS ships with are refused when the ones it has on can't be read")
+  func macOSShipsWith() {
+    #expect(refusal(shortcut(KeyCode.tab, "\t", .command)) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.space, " ", .command)) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.escape, KeyCharacters.escape, [.option, .command])) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.f5, "\u{F708}", .command)) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.f5, "\u{F708}", [.option, .command])) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.f1, "\u{F704}", .control)) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.d, "d", [.control, .command])) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.slash, "/", [.shift, .command])) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.f, "f", [.function, .control])) == .systemKeeps)
+  }
+
+  @Test("⌘Esc and ⌘/, the control shortcuts the Mac and iOS start with, are ones macOS keeps neither")
+  func standardsFree() {
+    #expect(refusal(.standard) == nil)
+    #expect(refusal(shortcut(KeyCode.slash, "/", .command)) == nil)
+  }
+}

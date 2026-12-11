@@ -1,7 +1,6 @@
 import EchoWire
 import Testing
 
-@testable import EchoApp
 @testable import EchoFront
 
 struct ControlShortcutTests {
@@ -9,8 +8,8 @@ struct ControlShortcutTests {
     ControlShortcut(keyCode: code, character: character, modifiers: modifiers)
   }
 
-  private func refusal(_ shortcut: ControlShortcut, macOSKeeps: Set<KeyChord> = []) -> ControlShortcut.Refusal? {
-    shortcut.refusal(kept: macOSKeeps.union(ControlShortcut.macOSFallback), ownKeys: MenuKeys.chords)
+  private func refusal(_ shortcut: ControlShortcut) -> ControlShortcut.Refusal? {
+    shortcut.refusal(kept: [], ownKeys: MenuKeys.chords)
   }
 
   @Test("a shortcut needs ⌘, ⌃ or ⌥: a bare key, or one with Shift or Fn alone, must reach the other Mac")
@@ -19,27 +18,7 @@ struct ControlShortcutTests {
     #expect(refusal(shortcut(KeyCode.c, "c", .shift)) == .needsModifier)
     #expect(refusal(shortcut(KeyCode.c, "c", .function)) == .needsModifier)
     #expect(refusal(shortcut(KeyCode.c, "c", [.control, .option])) == nil)
-    #expect(refusal(.standard) == nil)
-  }
-
-  @Test("a shortcut macOS has on now is refused by its key's place and modifiers")
-  func macOSHasOn() {
-    let chosen = shortcut(KeyCode.c, "c", [.control, .option])
-    #expect(refusal(chosen, macOSKeeps: [chosen.keyChord]) == .systemKeeps)
-    #expect(refusal(chosen, macOSKeeps: [KeyChord(keyCode: KeyCode.c, modifiers: .control)]) == nil)
-  }
-
-  @Test("the shortcuts macOS ships with are refused when the ones it has on can't be read")
-  func macOSShipsWith() {
-    #expect(refusal(shortcut(KeyCode.tab, "\t", .command)) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.space, " ", .command)) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.escape, KeyCharacters.escape, [.option, .command])) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.f5, "\u{F708}", .command)) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.f5, "\u{F708}", [.option, .command])) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.f1, "\u{F704}", .control)) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.d, "d", [.control, .command])) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.slash, "/", [.shift, .command])) == .systemKeeps)
-    #expect(refusal(shortcut(KeyCode.f, "f", [.function, .control])) == .systemKeeps)
+    #expect(refusal(shortcut(KeyCode.escape, KeyCharacters.escape, .command)) == nil)
   }
 
   @Test("a shortcut one of Echo's menus answers is refused, by its character as the menu matches it")
@@ -63,8 +42,9 @@ struct ControlShortcutTests {
 
   @Test("the shortcut is written as macOS writes it, a keypad key apart from the number row's")
   func written() {
-    #expect(ControlShortcut.standard.shown == "⌘Esc")
-    #expect(ControlShortcut.standard.capped == "⌘ Esc")
+    let commandEscape = shortcut(KeyCode.escape, KeyCharacters.escape, .command)
+    #expect(commandEscape.shown == "⌘Esc")
+    #expect(commandEscape.capped == "⌘ Esc")
     #expect(shortcut(KeyCode.c, "c", [.command, .option, .control]).shown == "⌃⌥⌘C")
     #expect(shortcut(KeyCode.f5, "\u{F708}", [.control, .shift]).shown == "⌃⇧F5")
     #expect(shortcut(KeyCode.space, " ", .option).shown == "⌥Space")
@@ -82,10 +62,5 @@ struct ControlShortcutTests {
     #expect(!chosen.matches(KeyCode.c, [.control, .option, .command]))
     #expect(!chosen.matches(KeyCode.c, .control))
     #expect(!chosen.matches(9, [.control, .option]))
-  }
-
-  @Test("⌘/, the control shortcut iOS starts with, is one macOS keeps neither")
-  func iOSStandardFree() {
-    #expect(refusal(shortcut(KeyCode.slash, "/", .command)) == nil)
   }
 }
