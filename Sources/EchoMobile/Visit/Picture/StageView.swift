@@ -22,9 +22,10 @@
     let coaster = StageTicker()
     /// The refreshes that step a glide.
     let glider = StageTicker()
-    /// Where the picture's point under a pinch lands as 100% begins: the point as a share of the picture, and where on
-    /// the stage it was.
-    var anchor: (share: CGPoint, at: CGPoint)?
+    /// The zoom under way, by fingers or a trackpad, and its settle once let go; nil while none is.
+    var zooming: StagePinch?
+    /// When a zoom plays its light tap as it moves.
+    var tick = ZoomTick()
     /// Where the pointer is on the stage, hovering or dragging, while it is.
     var pointerAt: CGPoint?
     /// The stage as it was last laid out.
@@ -37,8 +38,8 @@
     var keysAsked = false
     /// How much of the stage's foot the keys row or a keyboard covers.
     private(set) var cover: CGFloat = 0
-    // How much of the stage's top the bar covers, as the picture rises under it at Fit.
-    private var coverTop: CGFloat = 0
+    /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
+    private(set) var coverTop: CGFloat = 0
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
@@ -52,10 +53,9 @@
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     // What it last laid out for, so a change lays it out again.
-    private var shown: (scale: ViewerScale, shape: CGSize?, points: CGSize?)?
-    // Whether the next layout scrolls to the picture's top left, or to the pinch's anchor, as it does once 100% or a
-    // new display begins.
-    private var opensAtTopLeft = false
+    private var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
+    // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
+    private var laidRoom = CGSize.zero
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them.
     private var applied: (mode: TouchMode, controlling: Bool)?
     // The navigations whose back swipes the stage turned off while the person controls the Mac, held weakly.
@@ -69,6 +69,12 @@
       super.init(pane: pane)
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.panGestureRecognizer.allowedScrollTypesMask = .all
+      // The stage's own pinch sets the scroll view's zoom, as it alone can anchor at the pointer and let two fingers'
+      // scroll be told from a pinch; the scroll view's own pinch stays off.
+      scroller.delegate = self
+      scroller.minimumZoomScale = .leastNonzeroMagnitude
+      scroller.maximumZoomScale = .greatestFiniteMagnitude
+      scroller.pinchGestureRecognizer?.isEnabled = false
       // The stage, not the Metal layer, rounds the picture's corner, at Fit and at 100%, so the picture has the card's
       // shape however it lies in the stage.
       scroller.clipsToBounds = true
@@ -108,6 +114,9 @@
       pane?.shapes = { [weak self] in
         self?.marks.look($0)
       }
+      pane?.placed = { [weak self] in
+        self?.placeLayer()
+      }
       follow(pane?.input)
     }
 
@@ -124,12 +133,8 @@
       guard let pane else {
         return
       }
-      if shown?.scale != pane.scale || shown?.shape != pane.shape || shown?.points != pane.points {
-        shown = (pane.scale, pane.shape, pane.points)
-        opensAtTopLeft = pane.scale == .actual
-        if pane.scale == .fit {
-          anchor = nil
-        }
+      if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
+        shown = (pane.zoom, pane.shape, pane.points)
         setNeedsLayout()
       }
       let covered = pane.covered
@@ -211,24 +216,36 @@
         return
       }
       scroller.frame = pictureFrame ?? bounds
-      let nativeScale = window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
+      // While a zoom moves, the scroll view's zoom scales the picture's view as it was laid out.
+      if let zooming {
+        if !zooming.settling {
+          show(zooming)
+        }
+        return
+      }
+      // The middle kept before the picture's view changes size, which scrolls it as it goes.
+      let middle = pane.middle
       let layout = StageLayout(
         room: scroller.bounds.size,
-        scale: pane.scale,
+        zoom: pane.zoomed,
         display: pane.shape,
         points: pane.points,
         nativeScale: nativeScale
       )
+      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom
       self.layout = layout
-      let picture = pane.metalLayer
+      laidRoom = scroller.bounds.size
+      if scroller.zoomScale != 1 {
+        scroller.zoomScale = 1
+      }
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       canvas.frame = CGRect(origin: .zero, size: layout.size)
-      picture.frame = canvas.bounds
-      picture.contentsScale = nativeScale
-      picture.drawableSize = layout.pixels
+      pane.metalLayer.contentsScale = nativeScale
       CATransaction.commit()
+      placeLayer()
+      marks.keepSize(under: 1)
       scroller.contentSize = layout.size
       let margin = layout.margin
       // At 100% the Mac's bottom can be scrolled up above the keys row; at Fit the row covers none of the picture,
@@ -241,29 +258,68 @@
         right: margin.width
       )
       scrollsItself()
-      // As the row goes at 100%, the part shown comes back inside the picture rather than leaving a band past its foot.
-      if coverChanged, !layout.fits {
+      // Zoomed, a new size or room shows the same middle as before, and the picture's top left with none; as the row
+      // goes, the part shown comes back inside the picture rather than leaving a band past its foot.
+      if !layout.fits, moved {
+        scroller.contentOffset = layout.offset(opening(layout, about: middle), room: uncovered.size)
+      } else if !layout.fits, coverChanged {
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
       coverChanged = false
-      if opensAtTopLeft, !layout.fits {
-        opensAtTopLeft = false
-        scroller.contentOffset = opening(layout)
-        anchor = nil
-      }
       placeTyper()
-      pane.resize(layout.viewport, window: window?.bounds.size ?? .zero)
+      placePointer()
+      pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
+    }
+
+    /// The screen's pixels per point as the panel draws them.
+    var nativeScale: CGFloat {
+      window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
+    }
+
+    /// Stands the layer over the part of the display the pictures drawn now show, on whole pixels, at once.
+    func placeLayer() {
+      guard let pane, let layout else {
+        return
+      }
+      let layer = layout.layer(for: pane.region)
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      pane.metalLayer.frame = layer.frame
+      pane.metalLayer.drawableSize = layer.pixels
+      CATransaction.commit()
+    }
+
+    /// What of the display shows with the picture scrolled to `offset`, as shares of it; nil at Fit.
+    ///
+    /// - Parameters:
+    ///   - layout: The picture as laid out.
+    ///   - offset: Where it scrolled to; where it is unless said.
+    /// - Returns: The part.
+    func shownPart(_ layout: StageLayout, at offset: CGPoint? = nil) -> CGRect? {
+      guard !layout.fits else {
+        return nil
+      }
+      let from = offset ?? scroller.contentOffset
+      return ShownPart(offset: CGPoint(x: from.x, y: from.y + coverTop), room: uncovered.size, picture: layout.size)
+        .rect
+    }
+
+    // The drawn pointer stands where the Mac's pointer is in the picture as laid out now.
+    private func placePointer() {
+      if marks.showsPointer, let input = pane?.input {
+        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
+      }
     }
 
     /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls
     /// the pointer's and two fingers' are then, only to one finger in Touch mode, and not while the Pencil is down.
     /// While controlling it takes a finger alone, so a trackpad's or wheel's scroll goes to the Mac.
     func scrollsItself() {
-      let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
+      let zoomed = pane.map { StageRules.zoomed($0.zoom, shape: $0.shape) } ?? false
       let controlling = pane?.input.controlling == true
       let mode = pane?.input.touchMode ?? .touch
       scroller.isScrollEnabled = StageRules.scrollsItself(
-        actual: actual,
+        zoomed: zoomed,
         controlling: controlling,
         mode: mode,
         pencilDown: gestures.pencilDown
@@ -296,15 +352,12 @@
       return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
     }
 
-    // Where 100% opens: with the point a pinch was over still under it, else at the picture's top left.
-    private func opening(_ layout: StageLayout) -> CGPoint {
-      guard let anchor else {
+    // Where a zoom opens: about the middle the pane kept, else at the picture's top left.
+    private func opening(_ layout: StageLayout, about middle: CGPoint?) -> CGPoint {
+      guard let middle else {
         return CGPoint(x: -layout.margin.width, y: -layout.margin.height)
       }
-      let size = layout.size
-      let at = CGPoint(x: anchor.at.x - scroller.frame.minX, y: anchor.at.y - scroller.frame.minY)
-      let wanted = CGPoint(x: anchor.share.x * size.width - at.x, y: anchor.share.y * size.height - at.y)
-      return layout.offset(wanted, room: scroller.bounds.size)
+      return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
     }
 
     // The input's changes the stage follows: control starting or stopping, the keys taken or not, the on-screen

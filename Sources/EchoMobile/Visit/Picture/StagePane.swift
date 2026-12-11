@@ -10,14 +10,32 @@ import QuartzCore
 /// visit, what the stage's view (``StageView``) reads, and when the Mac is told the stage's size. It tells the size
 /// once per size, and nothing while held: as the keys row comes or goes the picture fits its room afresh, and as the
 /// device turns the stage is laid out afresh, and the size the stage ends at is told once the room has stayed as it is
-/// for ``Motion/roomSettle``.
+/// for ``Motion/roomSettle``. It keeps the zoom and the middle of what shows, asks the Mac for only the part that shows
+/// once a zoom settles (``RegionAsk``), stands the layer over the part each generation shows, and keeps the zoom for
+/// each of the Mac's displays as the visit leaves it, opening there the next time.
 @Observable
 final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
-  /// Fit, or 100%.
-  private(set) var scale = ViewerScale.fit
+  /// How large the picture shows: Fit, or zoomed between Fit and the most.
+  private(set) var zoom = StageZoom.fit
+  /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
+  var scale: ViewerScale {
+    zoom.scale
+  }
+  /// The middle of what shows while zoomed, as shares of the display, kept as the picture scrolls; nil for the
+  /// picture's top left.
+  @ObservationIgnored private(set) var middle: CGPoint?
+  /// The part of the display the pictures drawn now show, as the Mac said as their generation started; nil for all of
+  /// it.
+  @ObservationIgnored private(set) var region: Region?
+  /// Stands the layer over the part the pictures drawn now show, at once, while a stage shows the pane.
+  @ObservationIgnored var placed: () -> Void = {}
+  /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
+  @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
+  /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
+  @ObservationIgnored var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
@@ -97,6 +115,13 @@ final class StagePane {
   @ObservationIgnored private var tipWaits = false
   @ObservationIgnored private var gestureTipTimer: Task<Void, Never>?
   @ObservationIgnored private var tipPlayed: (() -> Void)?
+  // What is asked of the Mac for the picture, and whether a zoom moves, which asks nothing new until it settles.
+  @ObservationIgnored private var ask = RegionAsk()
+  @ObservationIgnored private var zooming = false
+  // Whether the visit is being told the scale the pane itself took, which changes nothing here.
+  @ObservationIgnored private var echoing = false
+  // The middle of the display, where a zoom no place asks about goes.
+  private static let centre = CGPoint(x: 0.5, y: 0.5)
 
   /// Creates the pane, its layer set as the Mac's is.
   ///
@@ -126,9 +151,72 @@ final class StagePane {
     focusTimer?.cancel()
   }
 
-  /// Fit or 100%, as a pinch asks: the visit is asked for it.
-  func ask(_ scale: ViewerScale) {
-    events.scale(scale)
+  /// The picture's Fit as a zoom, in screen points for each of the Mac's points, in the room it fits at Fit; nil until
+  /// the room and the display's points are known.
+  var fit: CGFloat? {
+    guard let room, let points, points.width > 0 else {
+      return nil
+    }
+    let frame = PictureFit.frame(display: points, in: room.fitting, top: true)
+    return frame.width > 0 ? frame.width / points.width : nil
+  }
+
+  /// The zoom's size past Fit, in screen points for each of the Mac's points; nil at Fit.
+  var zoomed: CGFloat? {
+    zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
+  }
+
+  /// A zoom by the fingers began: nothing new is asked of the Mac until it settles.
+  func zoomBegan() {
+    zooming = true
+  }
+
+  /// A zoom by the fingers went past Fit: the picture takes its whole room at once, as at any zoom past Fit.
+  ///
+  /// - Parameter value: Its size now.
+  func zoomLeftFit(at value: CGFloat) {
+    if zoom == .fit {
+      take(.zoomed(value), middle: middle)
+    }
+  }
+
+  /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom.
+  ///   - middle: The middle of what shows there, as shares of the display.
+  func zoomed(to zoom: StageZoom, middle: CGPoint) {
+    zooming = false
+    take(zoom, middle: middle)
+  }
+
+  /// The picture scrolled: what shows has its middle there now.
+  ///
+  /// - Parameter middle: The middle of what shows, as shares of the display.
+  func scrolled(to middle: CGPoint) {
+    self.middle = middle
+  }
+
+  /// What of the display the stage shows, or will once it comes to rest, as a pan's coast or a zoom's settle is let
+  /// go, or a finger rests: the Mac is asked for it, as ``RegionAsk`` says.
+  ///
+  /// - Parameters:
+  ///   - part: The part, as shares of the display; nil at Fit.
+  ///   - pixels: The pixels all of the display takes at that zoom.
+  ///   - zoom: The zoom's size; nil at Fit.
+  ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
+  func shows(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?, heading: CGPoint = .zero) {
+    if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, settled: true, heading: heading) {
+      tell(next())
+    }
+  }
+
+  /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw.
+  ///
+  /// - Parameter started: The generation.
+  func started(_ started: StreamStarted) {
+    region = started.region
+    placed()
   }
 
   /// The Mac's pointer is in this shape now.
@@ -225,10 +313,11 @@ final class StagePane {
     newVisit()
   }
 
-  /// The visit ended: the picture has its whole room again, at Fit, and nothing is told until a display of the next.
+  /// The visit ended: the zoom is kept for the display shown, the picture has its whole room again, at Fit, and nothing
+  /// is told until a display of the next.
   func end() {
+    keep()
     shape = nil
-    scale = .fit
     chrome = nil
     input.end()
     hideNote()
@@ -240,6 +329,11 @@ final class StagePane {
     _ = endReshaping()
     _ = endSettling()
     newVisit()
+    zoom = .fit
+    middle = nil
+    region = nil
+    ask.forget()
+    zooming = false
     place = nil
     points = nil
     pointing = TouchModeDefault()
@@ -275,8 +369,16 @@ final class StagePane {
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
-  /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit.
+  /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
+  /// display other than the one shown keeps the zoom of the one before, and opens at its own kept zoom, else at Fit.
   func show(display: DisplayInfo) {
+    if display.id != self.display {
+      keep()
+      ask.forget()
+      region = nil
+      let kept = keptZoom(display.id)
+      take(kept.map { .zoomed($0.zoom) } ?? .fit, middle: kept?.middle)
+    }
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     if points != self.points {
@@ -294,14 +396,15 @@ final class StagePane {
     tell(next())
   }
 
-  /// Fit, or 100%.
+  /// Fit, or 100%, as the person or the visit asks: Fit at once, and 100% from Fit about the place the person last
+  /// worked; a zoom already past Fit stays as it is.
   ///
   /// - Parameter scale: Which.
   func show(scale: ViewerScale) {
-    if scale != self.scale {
-      self.scale = scale
-      restand()
+    guard !echoing, scale != self.scale else {
+      return
     }
+    take(scale == .fit ? .fit : .zoomed(1), middle: scale == .fit ? nil : place ?? Self.centre)
   }
 
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture
@@ -376,11 +479,14 @@ final class StagePane {
   /// resizes by hand past square is no turn: its size is told as the resizing ends.
   ///
   /// - Parameters:
-  ///   - pixels: The size in pixels the Mac is asked for.
+  ///   - pixels: The size in pixels the Mac is asked for all of its display.
   ///   - window: The size of the window the stage is in, in points.
-  func resize(_ pixels: CGSize, window: CGSize) {
+  ///   - shown: What of the display shows, as shares of it; nil at Fit. The Mac is asked for that part as
+  ///     ``RegionAsk`` says.
+  func resize(_ pixels: CGSize, window: CGSize, shown: CGRect? = nil) {
     let resized = pixels != self.pixels
     self.pixels = pixels
+    ask.ask(shown: shown, zoom: zoomed ?? .zero, picture: pixels, settled: !zooming)
     let turning = Self.turned(from: self.window, to: window) || (turnTimer != nil && resized)
     if turning, !report.holds(.resizing) {
       turn()
@@ -518,7 +624,7 @@ final class StagePane {
   private func restand() {
     var lift: CGFloat = 0
     var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
-    if scale == .fit, let room {
+    if zoom == .fit, let room {
       let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting, top: true)
       let place = place.map { frame.minY + $0.y * frame.height }
       lift = KeyboardLift.lift(self.lift, place: place, cover: room.cover, top: frame.minY, bottom: frame.maxY)
@@ -590,12 +696,39 @@ final class StagePane {
     return next()
   }
 
-  // The stage's pixels on the display shown, unless told already or held.
+  // What is asked of the Mac on the display shown, unless told already or held.
   private func next() -> Viewport? {
     guard let display else {
       return nil
     }
-    return report.next(Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height)))
+    let pixels = ask.pixels
+    return report.next(
+      Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height), region: ask.region)
+    )
+  }
+
+  // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
+  private func take(_ zoom: StageZoom, middle: CGPoint?) {
+    self.middle = middle
+    guard zoom != self.zoom else {
+      return
+    }
+    let scale = self.zoom.scale
+    self.zoom = zoom
+    restand()
+    if zoom.scale != scale {
+      echoing = true
+      events.scale(zoom.scale)
+      echoing = false
+    }
+  }
+
+  // Keeps the zoom for the display shown, or forgets it at Fit.
+  private func keep() {
+    guard let display else {
+      return
+    }
+    keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
   }
 
   // Tells the visit a viewport, when there is one to tell, with a line in the log for each: every size told may start
@@ -604,7 +737,10 @@ final class StagePane {
     guard let viewport else {
       return
     }
-    Log.stage.notice("Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)")
+    let part = viewport.region.map { " of a part \($0.width) × \($0.height) wide" } ?? ""
+    Log.stage.notice(
+      "Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)\(part, privacy: .public)"
+    )
     events.resized(viewport)
   }
 }

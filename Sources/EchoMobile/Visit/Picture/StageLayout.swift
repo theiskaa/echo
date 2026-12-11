@@ -1,56 +1,59 @@
 import CoreGraphics
 import EchoUI
+import EchoWire
 
-/// Where the picture sits on the stage. At Fit it is as large as the stage, in the screen's own pixels
-/// (``StagePixels``); at 100% it is the Mac at its own size, one of its points to each point of this screen, or as
-/// large as fits the stage when the Mac is smaller than that, so it is never smaller than at Fit. At 100% it scrolls in
-/// the stage, and is centred while smaller than the stage. The stage rounds its corner at both. Its size
-/// in points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one
-/// of the screen's. The Mac is asked for the picture's pixels, or its display's own where those are fewer, as it never
-/// makes its picture larger. Pure, so it is tested without a screen.
+/// Where the picture sits on the stage. At Fit it is as large as fits the stage, at its top, in the screen's own pixels
+/// (``StagePixels``); zoomed it is the Mac's display at the zoom, its points times the zoom in this screen's points,
+/// scrolling in the stage, at the stage's top and centred across while smaller than it. The stage rounds its corner at
+/// both. Its size in points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of
+/// it lands on one of the screen's. The Mac is asked for the picture's pixels, or its display's own where those are
+/// fewer, as it never makes its picture larger. The layer the picture is drawn into stands over the part of the display
+/// its pictures show, on whole pixels too. Pure, so it is tested without a screen.
 nonisolated struct StageLayout: Equatable {
   /// The picture's size, in points.
   let size: CGSize
   /// The size in pixels the picture is drawn at.
   let pixels: CGSize
-  /// The size in pixels the Mac is asked for: the picture's, or at 100% the display's where those are fewer.
+  /// The size in pixels the Mac is asked for all of its display: the picture's, or zoomed the display's where those
+  /// are fewer.
   let viewport: CGSize
-  /// The room on each side of the picture while it is smaller than the stage, across and down, in points.
+  /// The room on each side of the picture while it is smaller than the stage, across and down, in points: none down,
+  /// as the picture stands at the stage's top.
   let margin: CGSize
-  /// Whether the picture fits the stage, at Fit; at 100% it scrolls in it.
+  /// Whether the picture fits the stage, at Fit; zoomed it scrolls in it.
   let fits: Bool
+  // The screen's pixels per point as the panel draws them.
+  private let nativeScale: CGFloat
 
   /// Lays the picture out.
   ///
   /// - Parameters:
   ///   - room: The stage's size, in points.
-  ///   - scale: Fit, or 100%.
+  ///   - zoom: The zoom, in screen points for each of the Mac's points; nil at Fit.
   ///   - display: The shown display's size in pixels, once known.
   ///   - points: The shown display's size in the Mac's points, once known.
   ///   - nativeScale: The screen's pixels per point as the panel draws them; nothing is laid out until it is known.
-  init(room: CGSize, scale: ViewerScale, display: CGSize?, points: CGSize?, nativeScale: CGFloat) {
-    let actual = scale == .actual ? display.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil } : nil
+  init(room: CGSize, zoom: CGFloat?, display: CGSize?, points: CGSize?, nativeScale: CGFloat) {
+    let known = display.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
+    let zoomed = zoom.flatMap { zoom in points.map { CGSize(width: $0.width * zoom, height: $0.height * zoom) } }
+    let actual = known.flatMap { known in zoomed.map { (display: known, picture: $0) } }
     fits = actual == nil
+    self.nativeScale = nativeScale
     guard nativeScale > 0 else {
       (size, pixels, viewport, margin) = (.zero, .zero, .zero, .zero)
       return
     }
-    let fitted = StagePixels.of(
-      actual.map { PictureFit.frame(display: $0, in: room).size } ?? room,
-      nativeScale: nativeScale
-    )
-    let own = StagePixels.of(points ?? .zero, nativeScale: nativeScale)
-    let drawn = actual != nil && (own.width > fitted.width || own.height > fitted.height) ? own : fitted
+    let fitted = known.map { PictureFit.frame(display: $0, in: room, top: true).size } ?? room
+    let drawn = StagePixels.of(actual?.picture ?? fitted, nativeScale: nativeScale)
     pixels = drawn
-    viewport = actual.flatMap { drawn.width > $0.width || drawn.height > $0.height ? $0 : nil } ?? drawn
+    let larger = actual.flatMap { drawn.width > $0.display.width || drawn.height > $0.display.height ? $0 : nil }
+    viewport = larger?.display ?? drawn
     size = CGSize(width: drawn.width / nativeScale, height: drawn.height / nativeScale)
-    margin = CGSize(
-      width: Self.wholePixels(max(.zero, (room.width - size.width) / 2), nativeScale: nativeScale),
-      height: Self.wholePixels(max(.zero, (room.height - size.height) / 2), nativeScale: nativeScale)
-    )
+    let across = Self.wholePixels(max(.zero, (room.width - size.width) / 2), nativeScale: nativeScale)
+    margin = CGSize(width: across, height: .zero)
   }
 
-  /// The scroll view's offset nearest to `wanted` that keeps the picture in the stage: at 100% no farther than its
+  /// The scroll view's offset nearest to `wanted` that keeps the picture in the stage: zoomed no farther than its
   /// edges, with the margins either side while it is smaller than the stage.
   ///
   /// - Parameters:
@@ -64,6 +67,29 @@ nonisolated struct StageLayout: Equatable {
       y: max(low.y, size.height - room.height + margin.height)
     )
     return CGPoint(x: min(max(wanted.x, low.x), high.x), y: min(max(wanted.y, low.y), high.y))
+  }
+
+  /// Where the layer stands in the picture, and its pixels, for pictures of a part of the display: over that part, on
+  /// whole pixels; over all of the picture for all of the display.
+  ///
+  /// - Parameter region: The part the pictures show; nil for all of the display.
+  /// - Returns: The layer's frame in the picture's points, and its pixels.
+  func layer(for region: Region?) -> (frame: CGRect, pixels: CGSize) {
+    guard let region, nativeScale > 0 else {
+      return (CGRect(origin: .zero, size: size), pixels)
+    }
+    let left = round(Pointer.share(region.x) * pixels.width)
+    let top = round(Pointer.share(region.y) * pixels.height)
+    let right = round(Pointer.share(region.x + region.width) * pixels.width)
+    let bottom = round(Pointer.share(region.y + region.height) * pixels.height)
+    let part = CGSize(width: right - left, height: bottom - top)
+    let frame = CGRect(
+      x: left / nativeScale,
+      y: top / nativeScale,
+      width: part.width / nativeScale,
+      height: part.height / nativeScale
+    )
+    return (frame, part)
   }
 
   private static func wholePixels(_ points: CGFloat, nativeScale: CGFloat) -> CGFloat {

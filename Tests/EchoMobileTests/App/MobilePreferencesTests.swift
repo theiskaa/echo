@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import Foundation
@@ -137,6 +138,17 @@ struct MobilePreferencesTests {
     let again = MobilePreferences(suite.defaults, kind: .iPad)
     #expect(again.looks.look("key AAAA") == MacLook(name: "Desk", icon: .iMac))
     #expect(again.looks.thisDevice == MacLook(name: "Maya's iPad", icon: .iPad))
+  }
+
+  @Test("a kept zoom is read back per Mac and display")
+  func keepsZooms() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults, kind: .iPhone)
+    let kept = KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75))
+    first.zooms["key AAAA", default: [:]]["2"] = kept
+    let again = MobilePreferences(suite.defaults, kind: .iPhone)
+    #expect(again.zooms["key AAAA"]?["2"] == kept)
+    #expect(again.zooms["key AAAA"]?["1"] == nil)
   }
 
   @Test("the gesture tip is kept as shown once it has shown")

@@ -1,0 +1,120 @@
+import CoreGraphics
+import EchoFront
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StagePaneZoomTests {
+  private let builtIn = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 3024,
+    pixelHeight: 1964,
+    pointWidth: 1512,
+    pointHeight: 982
+  )
+  private let second = DisplayInfo(
+    id: 2,
+    name: "",
+    pixelWidth: 1920,
+    pixelHeight: 1080,
+    pointWidth: 1920,
+    pointHeight: 1080
+  )
+  // An upright phone's window and room.
+  private let window = CGSize(width: 402, height: 874)
+  private let room = PictureRoom(whole: CGSize(width: 386, height: 700))
+  private let kept = KeptZoom(zoom: 1, middle: CGPoint(x: 0.25, y: 0.5))
+
+  @Test("a visit opens laid out at the zoom kept for the display the Mac shows, telling the visit 100% once")
+  func opensAtKeptZoom() {
+    let (pane, _, scales) = pane()
+    pane.keptZoom = { $0 == 1 ? kept : nil }
+    pane.room(room)
+    pane.show(display: builtIn)
+    #expect(pane.zoom == .zoomed(1))
+    #expect(pane.middle == kept.middle)
+    #expect(scales.all == [.actual])
+  }
+
+  @Test("a kept zoom for a display the Mac didn't list opens at Fit")
+  func goneDisplayOpensAtFit() {
+    let (pane, _, scales) = pane()
+    pane.keptZoom = { $0 == 2 ? kept : nil }
+    pane.room(room)
+    pane.show(display: builtIn)
+    #expect(pane.zoom == .fit)
+    #expect(scales.all.isEmpty)
+  }
+
+  @Test("the viewport carries the part that shows once the zoom is let go, and none while it moves")
+  func askedOnceLetGo() throws {
+    let (pane, told, _) = pane()
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: window)
+    pane.zoomBegan()
+    pane.zoomLeftFit(at: 0.6)
+    let shown = CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.6)
+    pane.resize(CGSize(width: 2722, height: 1768), window: window, shown: shown)
+    #expect(told.all.last?.region == nil)
+    pane.shows(CGRect(x: 0.3, y: 0.2, width: 0.27, height: 0.6), pixels: CGSize(width: 4536, height: 2946), zoom: 1)
+    let asked = try #require(told.all.last)
+    #expect(asked.region != nil)
+    #expect(asked.width < 4536)
+  }
+
+  @Test("taking control at a zoom changes nothing that shows")
+  func controlKeepsTheZoom() {
+    let (pane, _, _) = pane()
+    pane.keptZoom = { _ in kept }
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.draw(.studio(.watching))
+    pane.draw(.studio(.controlling))
+    #expect(pane.zoom == .zoomed(1))
+    #expect(pane.middle == kept.middle)
+  }
+
+  @Test("a new generation stands the layer over its part before it draws")
+  func generationPlaced() {
+    let (pane, _, _) = pane()
+    let placed = Recorder<Region?>()
+    pane.placed = { placed.record(pane.region) }
+    let part = Region(x: 100, y: 100, width: 9000, height: 9000)
+    pane.started(StreamStarted(generation: 2, display: 1, width: 900, height: 600, region: part))
+    #expect(placed.all == [part])
+  }
+
+  @Test("leaving keeps the zoom for the display shown, a display switched from keeps its own, and Fit forgets it")
+  func keptAsItLeaves() {
+    let (pane, _, _) = pane()
+    let keeps = Recorder<String>()
+    pane.keepZoom = { display, zoom in keeps.record("\(display) \(zoom.map { "\($0.zoom)" } ?? "Fit")") }
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.zoomBegan()
+    pane.zoomed(to: .zoomed(1.5), middle: CGPoint(x: 0.5, y: 0.5))
+    pane.show(display: second)
+    pane.end()
+    #expect(keeps.all == ["1 1.5", "2 Fit"])
+  }
+
+  // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.
+  private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+    let told = Recorder<Viewport>()
+    let scales = Recorder<ViewerScale>()
+    var events = StageEvents.none
+    events.resized = { told.record($0) }
+    events.scale = { scales.record($0) }
+    pane.events = events
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.newSession()
+    return (pane, told, scales)
+  }
+}

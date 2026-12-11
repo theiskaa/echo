@@ -7,7 +7,8 @@
   extension StageView: UIPointerInteractionDelegate {
     /// The pointer's own look over the stage, and its gestures: hovering, the primary button's press held from down to
     /// up, a click of the secondary or middle button, which UIKit tells only to a tap that asks for its button, and a
-    /// trackpad's pinch. Only a trackpad's or mouse's pointer: fingers have gestures of their own.
+    /// trackpad's pinch, which zooms the picture. Only a trackpad's or mouse's pointer: fingers have gestures of their
+    /// own.
     func addPointer() {
       addInteraction(UIPointerInteraction(delegate: self))
       let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
@@ -29,24 +30,6 @@
       -> UIPointerStyle?
     {
       .system()
-    }
-
-    /// Switches between Fit and 100% about a point: at 100% the picture's point under it stays there. A trackpad's
-    /// pinch switches about the pointer.
-    ///
-    /// - Parameters:
-    ///   - scale: Fit or 100%.
-    ///   - centre: The point, on the stage.
-    func switchScale(to scale: ViewerScale, about centre: CGPoint) {
-      guard let pane, pane.scale != scale else {
-        return
-      }
-      let size = canvas.bounds.size
-      if scale == .actual, size.width > 0, size.height > 0 {
-        let point = convert(centre, to: canvas)
-        anchor = (CGPoint(x: point.x / size.width, y: point.y / size.height), centre)
-      }
-      pane.ask(scale)
     }
 
     // A refresh while gliding: the part shown moves by the glide's step, kept inside the picture, and the pointer,
@@ -127,13 +110,10 @@
       input.release(button, at: point, in: size)
     }
 
+    // A trackpad's pinch zooms the picture about the pointer, whatever the mode.
     @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
-      guard pinch.state == .changed else {
-        return
-      }
-      if let scale = StageRules.scale(pinched: pinch.scale) {
-        switchScale(to: scale, about: pinch.location(in: self))
-      }
+      let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
+      zoom(pinch.state, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
     }
 
     /// A trackpad's or mouse's button, or the Pencil's tip, went down at `point` of the picture: the press goes to the
@@ -164,8 +144,8 @@
     // controlling; the refreshes step it while it glides.
     private func followPointer(_ point: CGPoint?) {
       pointerAt = point
-      let actual = pane.map { StageRules.atActualSize($0.scale, shape: $0.shape) } ?? false
-      let glides = StageRules.glides(actual: actual, controlling: pane?.input.controlling == true)
+      let zoomed = pane.map { StageRules.zoomed($0.zoom, shape: $0.shape) } ?? false
+      let glides = StageRules.glides(zoomed: zoomed, controlling: pane?.input.controlling == true)
       gliding = point.flatMap { glides ? EdgeGlide(pointer: $0, shown: shownRect) : nil } ?? EdgeGlide()
       if gliding.isGliding {
         glider.start(in: window?.windowScene)

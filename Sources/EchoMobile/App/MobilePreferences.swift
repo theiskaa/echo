@@ -11,7 +11,7 @@ import Observation
 /// about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with no pick,
 /// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
 /// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
-/// shortcuts, and whether its middle has shown that it scrolls.
+/// shortcuts, whether its middle has shown that it scrolls, and the zoom each Mac's displays were last left at.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -35,6 +35,7 @@ final class MobilePreferences {
     static let macLooks = "macLooks"
     static let keyRow = "keyRow"
     static let keyRowNudged = "keyRowNudged"
+    static let zooms = "zooms"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -155,6 +156,18 @@ final class MobilePreferences {
     didSet { defaults.set(keyRowNudged, forKey: Key.keyRowNudged) }
   }
 
+  /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
+  /// number there; a display with none opens at Fit. Forget clears a Mac's.
+  var zooms: [String: [String: KeptZoom]] {
+    didSet {
+      // Zooms that can't be written leave the ones last kept for the next launch.
+      let encoder = JSONEncoder()
+      if let written = try? encoder.encode(zooms) {
+        defaults.set(written, forKey: Key.zooms)
+      }
+    }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameters:
@@ -206,6 +219,10 @@ final class MobilePreferences {
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
+    // Zooms from another version that no longer read are dropped: each display opens at Fit.
+    zooms =
+      defaults.data(forKey: Key.zooms)
+      .flatMap { try? decoder.decode([String: [String: KeptZoom]].self, from: $0) } ?? [:]
     // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
     macLooks =
       defaults.data(forKey: Key.macLooks)

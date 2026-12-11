@@ -4,12 +4,13 @@
   import EchoUI
   import EchoViewer
   import EchoWire
+  import UIKit
 
   /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
-  /// its pane controls a Studio that isn't there, its layer clear, so the stand-in shows through it, and fingers on it
-  /// point as asked. What kind of message it would send, never what it carries, and the scale a pinch would pick go to
-  /// the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer and the loupe can then be
-  /// looked at on a device or a simulator with no Mac to open.
+  /// its pane controls a Studio that isn't there, its layer showing a grid in Studio's shape, so a zoom and a pan show
+  /// on it, and fingers on it point as asked. What kind of message it would send, never what it carries, and the scale
+  /// a pinch would pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer
+  /// and the loupe can then be looked at on a device or a simulator with no Mac to open.
   @MainActor
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
@@ -36,6 +37,7 @@
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
+      pane.metalLayer.contents = grid(CGSize(width: pixels.width / 2, height: pixels.height / 2))
       pane.events = StageEvents(
         resized: { _ in },
         scale: { scale in
@@ -57,6 +59,32 @@
       // The way fingers point is the launch's, set here rather than worked out from the room.
       pane.pick(pointing)
       return pane
+    }
+
+    // A grid of numbered squares over a wash, twelve across, in the display's shape: what a zoom and a pan show of it
+    // can be read.
+    private static func grid(_ size: CGSize) -> CGImage? {
+      let side = size.width / 12
+      let renderer = UIGraphicsImageRenderer(size: size)
+      let image = renderer.image { context in
+        UIColor.systemIndigo.setFill()
+        context.fill(CGRect(origin: .zero, size: size))
+        let words: [NSAttributedString.Key: Any] = [
+          .font: UIFont.systemFont(ofSize: side / 4),
+          .foregroundColor: UIColor.white,
+        ]
+        let line = UIColor.white.withAlphaComponent(0.5)
+        line.setStroke()
+        for column in 0..<12 {
+          for row in 0..<Int(size.height / side) + 1 {
+            let square = CGRect(x: CGFloat(column) * side, y: CGFloat(row) * side, width: side, height: side)
+            context.stroke(square)
+            let number = NSString(string: "\(row * 12 + column)")
+            number.draw(at: square.origin, withAttributes: words)
+          }
+        }
+      }
+      return image.cgImage
     }
 
     // Studio's visit from this device once its picture has drawn, controlling.

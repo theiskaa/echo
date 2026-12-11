@@ -179,16 +179,19 @@
       }
     }
 
-    // A pinch of two fingers that spread before they moved switches Fit and 100% about their middle.
+    // A pinch of two fingers that spread before they moved zooms the picture, about their middle, or about Trackpad
+    // mode's pointer, from the moment it is told a pinch.
     @objc private func fingersPinched(_ pinch: UIPinchGestureRecognizer) {
+      let speed = pinch.scale > 0 ? pinch.velocity / pinch.scale : .zero
       switch pinch.state {
       case .began, .changed:
-        guard fingers.gestures.pinched(pinch.scale), let scale = StageRules.scale(pinched: pinch.scale) else {
+        guard fingers.gestures.pinched(pinch.scale) else {
           return
         }
-        switchScale(to: scale, about: pinch.location(in: self))
+        zoom(.changed, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
       case .ended, .cancelled, .failed:
         fingers.gestures.pinchEnded()
+        zoom(pinch.state, spread: pinch.scale, speed: speed, about: pinch.location(in: self))
       default:
         break
       }

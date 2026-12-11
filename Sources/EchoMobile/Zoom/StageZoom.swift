@@ -122,8 +122,12 @@ nonisolated enum StageZoom: Equatable {
     return [fit, 1].first { abs(log(value / $0)) <= window }
   }
 
-  // The most in a room whose Fit is already more, as for a small Mac on a large screen: Fit.
-  private static func top(fit: CGFloat) -> CGFloat {
+  /// The most in a room whose Fit is `fit`: the most, or Fit where Fit is already more, as for a small Mac on a large
+  /// screen.
+  ///
+  /// - Parameter fit: The room's Fit, as a size.
+  /// - Returns: The most size.
+  static func top(fit: CGFloat) -> CGFloat {
     max(fit, most)
   }
 }

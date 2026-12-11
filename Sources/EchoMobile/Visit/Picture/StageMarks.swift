@@ -74,6 +74,15 @@
       }
     }
 
+    /// The drawn pointer keeps its size while the picture's view is scaled by `scale`, as a pinch scales it.
+    ///
+    /// - Parameter scale: How far the picture's view is scaled; 1 for none.
+    func keepSize(under scale: CGFloat) {
+      at {
+        pointer.setAffineTransform(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+      }
+    }
+
     /// The system's magnifier shows over a hold that pressed where the finger is, so the end of a drag is aimed at the
     /// Mac's pixels under it.
     ///

@@ -16,6 +16,9 @@ extension Motion {
   /// of 0.35 s having less than a hundredth of a point left of the 56 pt the row moves it; and a row that a key hides
   /// and the next touch brings back within it tells the Mac nothing, as every size told starts its picture afresh.
   public static let roomSettle = Duration.seconds(slideDuration * 2)
+  /// How long the picture's zoom takes to come to rest on iOS, once let go or asked for, on a spring with no bounce, in
+  /// seconds: a pinch's settle onto a stop, back from past an end or on to where its flick lands.
+  public static let zoomSettle = 0.4
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: 0.2)
   /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.

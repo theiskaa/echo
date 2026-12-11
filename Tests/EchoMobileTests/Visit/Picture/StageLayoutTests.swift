@@ -1,5 +1,5 @@
 import CoreGraphics
-import EchoUI
+import EchoWire
 import Testing
 
 @testable import EchoMobile
@@ -7,14 +7,14 @@ import Testing
 struct StageLayoutTests {
   // Display Zoom's More Space on an iPad Air.
   private let moreSpace = 1.719077568134172
-  // The 13-inch iPad's stage at 100%, in points.
+  // The 13-inch iPad's stage zoomed, in points.
   private let largeRoom = CGSize(width: 1366, height: 854)
 
   @Test("at Fit under More Space the picture is the panel's pixels, its size in points exactly those pixels")
   func fitIsPixelExact() {
     let layout = StageLayout(
       room: CGSize(width: 1373, height: 954),
-      scale: .fit,
+      zoom: nil,
       display: nil,
       points: nil,
       nativeScale: moreSpace
@@ -27,35 +27,34 @@ struct StageLayoutTests {
     #expect(layout.fits)
   }
 
-  @Test("at 100% a Mac smaller than the stage fits it, centred on whole pixels")
-  func actualCentred() {
+  @Test("a picture narrower than the stage stands at its top, centred across on whole pixels")
+  func narrowCentredAcross() {
     let layout = StageLayout(
       room: CGSize(width: 1180, height: 820),
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 1920, height: 1200),
       points: CGSize(width: 960, height: 600),
       nativeScale: 2
     )
-    #expect(layout.pixels == CGSize(width: 2360, height: 1476))
-    #expect(layout.size == CGSize(width: 1180, height: 738))
-    #expect(layout.margin == CGSize(width: 0, height: 41))
+    #expect(layout.size == CGSize(width: 960, height: 600))
+    #expect(layout.margin == CGSize(width: 110, height: 0))
     #expect(!layout.fits)
     let odd = StageLayout(
       room: CGSize(width: 1373, height: 954),
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 1920, height: 1200),
       points: CGSize(width: 960, height: 600),
       nativeScale: moreSpace
     )
-    let down = odd.margin.height * moreSpace
-    #expect(down.rounded() == down)
+    let across = odd.margin.width * moreSpace
+    #expect(across.rounded() == across)
   }
 
   @Test("a Mac at 1x at 100% shows at its own size in points, drawn from all of its pixels")
   func lowResolutionMacZooms() {
     let layout = StageLayout(
       room: largeRoom,
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 1920, height: 1200),
       points: CGSize(width: 1920, height: 1200),
       nativeScale: 2
@@ -70,7 +69,7 @@ struct StageLayoutTests {
   func retinaMacPixelExact() {
     let layout = StageLayout(
       room: largeRoom,
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 3024, height: 1964),
       points: CGSize(width: 1512, height: 982),
       nativeScale: 2
@@ -81,41 +80,25 @@ struct StageLayoutTests {
     #expect(layout.margin == .zero)
   }
 
-  @Test("a Retina mode with larger text at 100% fits the stage in its own shape rather than shrinking below Fit")
-  func largerTextFits() {
+  @Test("at a zoom the picture is the display's points times the zoom")
+  func anyZoom() {
     let layout = StageLayout(
       room: largeRoom,
-      scale: .actual,
+      zoom: 1.5,
       display: CGSize(width: 2048, height: 1330),
       points: CGSize(width: 1024, height: 665),
       nativeScale: 2
     )
-    #expect(layout.pixels == CGSize(width: 2630, height: 1708))
-    #expect(layout.size == CGSize(width: 1315, height: 854))
+    #expect(layout.size == CGSize(width: 1536, height: 997.5))
+    #expect(layout.pixels == CGSize(width: 3072, height: 1995))
     #expect(layout.viewport == CGSize(width: 2048, height: 1330))
-    #expect(layout.margin == CGSize(width: 25.5, height: 0))
-  }
-
-  @Test("a big Mac at 100% stays one to one and scrolls from the stage's edge, with no margin")
-  func bigMacUnchanged() {
-    let layout = StageLayout(
-      room: largeRoom,
-      scale: .actual,
-      display: CGSize(width: 3456, height: 2234),
-      points: CGSize(width: 1728, height: 1117),
-      nativeScale: 2
-    )
-    #expect(layout.pixels == CGSize(width: 3456, height: 2234))
-    #expect(layout.size == CGSize(width: 1728, height: 1117))
-    #expect(layout.viewport == layout.pixels)
-    #expect(layout.margin == .zero)
   }
 
   @Test("on an iPhone's stage a Retina Mac at 100% is at its own size in points, asking for no more than its pixels")
   func phoneStage() {
     let layout = StageLayout(
       room: CGSize(width: 874, height: 360),
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 3024, height: 1964),
       points: CGSize(width: 1512, height: 982),
       nativeScale: 3
@@ -126,23 +109,21 @@ struct StageLayoutTests {
     #expect(layout.margin == .zero)
   }
 
-  @Test("100% before the display is known fits the stage, and a screen with no scale yet lays out nothing")
+  @Test("a zoom before the display is known fits the stage, and a screen with no scale yet lays out nothing")
   func unknowns() {
     let room = CGSize(width: 1180, height: 820)
-    #expect(StageLayout(room: room, scale: .actual, display: nil, points: nil, nativeScale: 2).fits)
-    let none = StageLayout(room: room, scale: .fit, display: nil, points: nil, nativeScale: .zero)
+    #expect(StageLayout(room: room, zoom: 1, display: nil, points: nil, nativeScale: 2).fits)
+    let none = StageLayout(room: room, zoom: nil, display: nil, points: nil, nativeScale: .zero)
     #expect(none.pixels == .zero)
     #expect(none.size == .zero)
   }
 
-  @Test(
-    "an offset past the picture's edge at 100% is held at it, and a picture smaller than the stage keeps its margins"
-  )
+  @Test("an offset past the zoomed picture's edge is held at it, and a picture smaller than the stage keeps its margin")
   func offsetHeldInside() {
     let room = CGSize(width: 1180, height: 820)
     let large = StageLayout(
       room: room,
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 3456, height: 2234),
       points: CGSize(width: 1728, height: 1117),
       nativeScale: 2
@@ -152,11 +133,27 @@ struct StageLayoutTests {
     #expect(large.offset(CGPoint(x: 100, y: 100), room: room) == CGPoint(x: 100, y: 100))
     let small = StageLayout(
       room: room,
-      scale: .actual,
+      zoom: 1,
       display: CGSize(width: 1920, height: 1200),
       points: CGSize(width: 960, height: 600),
       nativeScale: 2
     )
-    #expect(small.offset(CGPoint(x: 300, y: 300), room: room) == CGPoint(x: 0, y: -41))
+    #expect(small.offset(CGPoint(x: 300, y: 300), room: room) == CGPoint(x: -110, y: 0))
+  }
+
+  @Test("the layer stands over its generation's part of the display, on whole pixels, and over all of it for none")
+  func layerOverItsPart() throws {
+    let layout = StageLayout(
+      room: CGSize(width: 402, height: 600),
+      zoom: 1,
+      display: CGSize(width: 3024, height: 1964),
+      points: CGSize(width: 1512, height: 982),
+      nativeScale: 3
+    )
+    let part = try #require(Region(x: 32_768, y: 0, width: 16_384, height: 32_768))
+    let layer = layout.layer(for: part)
+    #expect(layer.pixels == CGSize(width: 1134, height: 1473))
+    #expect(layer.frame == CGRect(x: 756, y: 0, width: 378, height: 491))
+    #expect(layout.layer(for: nil).frame == CGRect(origin: .zero, size: layout.size))
   }
 }

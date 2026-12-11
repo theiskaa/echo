@@ -546,14 +546,17 @@ final class MobileController {
     }
   }
 
-  // What goes with a Mac's key once it is forgotten: the name and icon chosen for it, the way fingers point on it,
-  // both also as kept at its address before it was paired, and the visit to it, left as Disconnect leaves it.
+  // What goes with a Mac's key once it is forgotten: the name and icon chosen for it, the way fingers point on it, the
+  // zooms kept for its displays, all also as kept at its address before it was paired, and the visit to it, left as
+  // Disconnect leaves it.
   private func forgot(_ mac: PairedMac, id: String) {
     settings.forgot(id)
     preferences.macLooks.forget(id, at: mac.address)
     preferences.pointing[id] = nil
+    preferences.zooms[id] = nil
     if let address = mac.address {
       preferences.pointing[address] = nil
+      preferences.zooms[address] = nil
     }
     if visit?.shown?.choiceID == id {
       send(.main(.viewer(.leave)))

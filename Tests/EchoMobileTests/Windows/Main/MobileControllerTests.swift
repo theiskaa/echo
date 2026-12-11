@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -857,6 +858,20 @@ struct MobileControllerTests {
     await eventually { controller.state.macs.count == 1 }
     let kept = MobilePreferences(defaults, kind: .iPad)
     #expect(kept.pointing == [work: .touch])
+  }
+
+  @Test("Forget clears a Mac's kept zooms, and leaves another Mac's")
+  func forgetForgetsZooms() async throws {
+    let defaults = suite.defaults
+    let studio = ListedMac.choiceID(key: KeyHash.sample("Studio"))
+    let work = ListedMac.choiceID(key: KeyHash.sample("Work"))
+    let kept = KeptZoom(zoom: 1, middle: CGPoint(x: 0.5, y: 0.5))
+    let picked = MobilePreferences(defaults, kind: .iPad)
+    picked.zooms = [studio: ["1": kept], "Studio.local": ["1": kept], work: ["1": kept]]
+    let controller = try await twoPaired(defaults: defaults)
+    controller.send(.settings(.forgetOpened(studio)))
+    await eventually { controller.state.macs.count == 1 }
+    #expect(MobilePreferences(defaults, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
   @Test("forgetting the Mac being visited ends the visit, and forgetting another leaves it")

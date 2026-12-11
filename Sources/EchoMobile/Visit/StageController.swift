@@ -125,6 +125,14 @@ final class StageController {
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
     pane.preferred = { preferences.pointingDefault }
+    pane.keptZoom = { [weak visit] display in
+      visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
+    }
+    pane.keepZoom = { [weak visit] display, kept in
+      if let mac = visit?.shown?.choiceID {
+        preferences.zooms[mac, default: [:]][String(display)] = kept
+      }
+    }
     pane.haptics = { [playsHaptics = seams.playsHaptics()] in playsHaptics && preferences.haptics }
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
