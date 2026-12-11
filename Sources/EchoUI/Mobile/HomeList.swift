@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// The home on iOS, in the split view's list: "Echo" large in the system's bar beside two round buttons, the plus that
+/// adds a Mac and the gear that opens Settings; the Mac a visit is open to under "Open now"; the other Macs, under
+/// "All" only then; and one line that says what holding a Mac does. One column wide the rows share a card, a tap on a
+/// row does what its end shows, and the home stands on the ground of a page of lists. With room for the list and the
+/// page each row stands alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's
+/// row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details
+/// shows its page, and Forget asks first, as in Settings. Pulling the list down looks for the Macs again.
+struct HomeList: View {
+  let home: HomeState
+  /// The row drawn chosen, whose page shows beside the list.
+  let chosen: SidebarItem?
+  /// Whether the window is one column wide, the list alone in front of the pages.
+  let oneColumn: Bool
+  let send: (MobileEvent) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
+  // The Mac whose Forget was tapped in its menu, while its question is up.
+  @State private var forgetting: RememberedMac?
+
+  var body: some View {
+    GeometryReader { room in
+      ScrollView {
+        VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
+          if let open = home.openNow {
+            section(open.heading) {
+              OpenNowCard(card: open) { send(.main(.select(.mac(open.id)))) }
+                .contextMenu { menu(for: open.id, details: false) }
+                .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
+                  send(.settings(.editor($0)))
+                }
+            }
+            .transition(entrance)
+          }
+          if !home.macs.isEmpty {
+            section(home.heading) {
+              rows
+            }
+          }
+          if let looking = home.looking {
+            LookingRow(title: looking)
+          }
+          if let empty = home.empty {
+            HomeEmpty(empty: empty, add: oneColumn ? { send(.main(.select(.add))) } : nil)
+              .frame(maxWidth: .infinity)
+          }
+          if oneColumn, let hint = home.hint {
+            Text(hint)
+              .font(Typography.caption)
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, HomeLayout.headingInset)
+          }
+        }
+        .frame(maxWidth: SheetLayout.column)
+        .padding(.horizontal, HomeLayout.inset)
+        .padding(.vertical, Spacing.s)
+        .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
+      }
+      .refreshable { send(.main(.lookAgain)) }
+    }
+    .background {
+      if oneColumn {
+        Palette.listGround
+          .ignoresSafeArea()
+      }
+    }
+    .forgetQuestion($forgetting, forget: home.menu.forget) { send(.settings($0)) }
+    .navigationTitle(home.title)
+    .toolbarTitleDisplayMode(.inlineLarge)
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
+      }
+      ToolbarSpacer(.fixed, placement: .primaryAction)
+      ToolbarItem(placement: .primaryAction) {
+        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+      }
+    }
+  }
+
+  // The Macs: one column wide in one card with a thin line between them, each row's end saying what its tap does;
+  // with room for the list and the page each alone, the chosen one lit.
+  private var rows: some View {
+    VStack(spacing: oneColumn ? 0 : MainLayout.rowGap) {
+      ForEach(home.macs) { mac in
+        HomeMacRow(
+          mac: mac,
+          action: oneColumn ? mac.action : nil,
+          isChosen: chosen == .mac(mac.id),
+          corner: oneColumn ? 0 : HomeLayout.rowCorner
+        ) {
+          send(.main(oneColumn ? mac.action.event(for: mac.id) : .select(.mac(mac.id))))
+        }
+        .contextMenu { menu(for: mac.id, details: true) }
+        .macEditor(home.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
+          send(.settings(.editor($0)))
+        }
+        .overlay(alignment: .top) {
+          if oneColumn, mac.id != home.macs.first?.id {
+            Divider()
+              .padding(.leading, HomeLayout.lineInset(tileScale: tileScale))
+          }
+        }
+        .transition(.opacity)
+      }
+    }
+    .background(oneColumn ? Palette.listCard : .clear, in: RoundedRectangle(cornerRadius: Radius.group))
+    .clipShape(RoundedRectangle(cornerRadius: oneColumn ? Radius.group : 0))
+  }
+
+  // A part of the home under its heading, if it has one.
+  private func section(_ heading: String?, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: HomeLayout.headingGap) {
+      if let heading {
+        Text(heading)
+          .font(Typography.section)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, HomeLayout.headingInset)
+          .accessibilityAddTraits(.isHeader)
+          .transition(.opacity)
+      }
+      content()
+    }
+  }
+
+  // A paired Mac's menu; a Mac not paired has none.
+  @ViewBuilder private func menu(for id: String, details: Bool) -> some View {
+    if let paired = home.menu.macs[id] {
+      Button(home.menu.rename) { send(.main(.edit(.mac(id), .onRow))) }
+      if details {
+        Button(home.menu.details) { send(.main(.select(.mac(id)))) }
+      }
+      Button(home.menu.forget, role: .destructive) { forgetting = paired }
+    }
+  }
+
+  // The open Mac's card coming in from a little above as it fades in; with Reduce Motion it only fades.
+  private var entrance: RowEntrance {
+    RowEntrance(travel: reduceMotion ? 0 : HomeLayout.cardEntrance)
+  }
+}
+
+#if DEBUG
+  #Preview("A Mac open, one column wide, light and dark") {
+    LightAndDark {
+      NavigationStack {
+        HomeList(home: PreviewStates.homeOpen, chosen: nil, oneColumn: true) { _ in }
+      }
+      .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
+    }
+  }
+
+  #Preview("A few Macs beside their page") {
+    NavigationStack {
+      HomeList(home: PreviewStates.home(PreviewStates.homeMacs), chosen: .mac("isswork"), oneColumn: false) { _ in }
+    }
+    .frame(width: MainLayout.sidebarWidth, height: PreviewStates.iPadSize.height)
+  }
+#endif

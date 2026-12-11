@@ -4,10 +4,11 @@
   /// One of the window's sample states on iOS by its name, drawn as the window draws it, with a stand-in for the Mac's
   /// picture. A debug build launched to show a state draws this in place of the app, so every state can be looked at on
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
-  /// Choosing a row puts the sample's page in front and going back puts the list there, as in a window one column wide.
-  /// The system's sidebar button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose
-  /// Rename… opens the sample's editor beside the row, and the pencil on a Mac's page opens it there. Scan opens the
-  /// scan sheet over the page for adding a Mac, and Cancel puts it away. The gear shows
+  /// Choosing a row, or the plus, puts the sample's page in front and going back puts the list there, as in a window
+  /// one column wide; a row that opens its Mac puts the page that connects to it there instead. The system's sidebar
+  /// button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose Rename… opens the sample's
+  /// editor by the row, and the pencil on a Mac's page opens it there. Scan opens the scan sheet over the page for
+  /// adding a Mac, and Cancel puts it away. The gear shows
   /// Settings, its rows open their pages, an editor's Save and Cancel put it away, and its close button takes it away.
   /// More on the keys row opens or closes its tray, and the paste tip's button takes the tip away. Hide Keys and Show
   /// Keys, in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. The saving
@@ -164,6 +165,8 @@
       switch event {
       case .main(.select):
         state?.front = .page
+      case .main(.open):
+        opens()
       case .goBack:
         state?.front = .list
       case .columns(let columns):
@@ -245,6 +248,16 @@
       state?.picture?.chrome = picture.chrome
       state?.picture?.showsControlNote = picture.showsControlNote
       state?.keys = made.keys
+    }
+
+    // A Mac opened from its row or its page: the page that connects to it comes in front, under the visit's bar.
+    private func opens() {
+      let connecting = SampleDevice.$current.withValue(device) {
+        PreviewStates.mobileConnecting(PreviewStates.connecting)
+      }
+      state?.stage = connecting.stage
+      state?.bar = connecting.bar
+      state?.front = .page
     }
 
     // The sample's Mac page with the editor on it for its Mac, or with none.

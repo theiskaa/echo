@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// The home on iOS: its sections down the list, the card of the Mac open here, and a Mac's row. One value serves every
+/// room where the rooms' own differ by a point or two.
+enum HomeLayout {
+  /// From the list's sides to its sections.
+  static let inset = Spacing.l
+  /// Between the home's sections.
+  static let sectionGap = Spacing.xl
+  /// Between a section's heading and what stands under it.
+  static let headingGap = Spacing.s
+  /// How far a heading and the hint stand in from their section's sides.
+  static let headingInset = Spacing.l
+  /// From the open card's and a row's sides to what they hold.
+  static let cardInset = Spacing.m
+  /// Above and below what the open card holds.
+  static let cardRise: CGFloat = 10
+  /// Between a tile or the picture, the words, and what stands at the end.
+  static let gap = Spacing.m
+  /// The least a row takes down.
+  static let row: CGFloat = 68
+  /// A row's tile, its corner and its symbol.
+  static let tile: CGFloat = 44
+  static let tileCorner: CGFloat = 12
+  static let tileIcon: CGFloat = 22
+  /// The corner of a row that stands alone, each chosen by itself, with room for the list and the page.
+  static let rowCorner: CGFloat = 18
+  /// The picture's place in the open card, in a card at least ``wideCard`` wide and in a narrower one.
+  static let picture = CGSize(width: 96, height: 60)
+  static let pictureNarrow = CGSize(width: 84, height: 52)
+  static let wideCard: CGFloat = 340
+  /// The Mac's symbol in the picture's place.
+  static let pictureIcon: CGFloat = 26
+  /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
+  static let dimmed = 0.5
+
+  /// How far above its place the open card starts as it comes in.
+  static let cardEntrance: CGFloat = -8
+
+  /// The size of the picture's place in the open card.
+  ///
+  /// - Parameter card: The card's width.
+  /// - Returns: The size.
+  static func picture(in card: CGFloat) -> CGSize {
+    card >= wideCard ? picture : pictureNarrow
+  }
+
+  /// Where the line between two rows that share a card starts: past the tile, under the words.
+  ///
+  /// - Parameter tileScale: How much the tile has grown with text.
+  /// - Returns: The line's inset from the card's leading side.
+  static func lineInset(tileScale: CGFloat) -> CGFloat {
+    cardInset + tile * tileScale + gap
+  }
+}

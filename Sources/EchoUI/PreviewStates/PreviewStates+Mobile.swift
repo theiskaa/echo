@@ -307,13 +307,6 @@
       )
     }
 
-    /// isswork chosen with the list in front, as at launch: a window one column wide shows the list alone.
-    static var mobileList: MobileMainState {
-      var state = mobileHome
-      state.front = .list
-      return state
-    }
-
     static var mobilePage: MacPageState {
       var page = sharingPage
       page.note = "Not opened from this \(SampleDevice.current.name) yet"
@@ -855,8 +848,7 @@
 
     /// Every state of the window on iOS, each under the short name a debug build shows it by.
     static var mobileMains: [PreviewSample<MobileMainState>] {
-      [
-        PreviewSample(name: "list", state: mobileList),
+      mobileHomes + [
         PreviewSample(name: "mac", state: mobileHome),
         PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
         PreviewSample(name: "mac-page-editing", state: mobilePageEditing),

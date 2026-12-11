@@ -26,7 +26,7 @@ struct MobileMainStateTests {
 
   @Test("one column wide no row is drawn chosen, as choosing one pushes its page; beside the page the chosen one is")
   func chosenRow() throws {
-    let list = try #require(PreviewStates.mobileMains.first { $0.name == "list" }?.state)
+    let list = try #require(PreviewStates.mobileMains.first { $0.name == "home-few" }?.state)
     #expect(list.chosenRow(oneColumn: true) == nil)
     #expect(list.chosenRow(oneColumn: false) == .mac("isswork"))
   }

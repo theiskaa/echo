@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The window on iOS: the system's split view, with the Macs in its sidebar and the chosen page or a visit beside them.
+/// The window on iOS: the system's split view, with the home in its list and the chosen page or a visit beside it.
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
 /// picture comes and doesn't change as the bar shows. In a window that fills its screen a visit has the screen; in a
 /// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
@@ -64,7 +64,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
       ),
       preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
     ) {
-      MobileSidebar(state: state, oneColumn: oneColumn, send: send)
+      HomeList(home: state.home, chosen: state.chosenRow(oneColumn: oneColumn), oneColumn: oneColumn, send: send)
     } detail: {
       ZStack {
         // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar
@@ -104,7 +104,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
       }
       .background {
         // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
-        Palette.page
+        ground
           .ignoresSafeArea()
       }
       .onGeometryChange(for: CGFloat.self) { proxy in
@@ -268,6 +268,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
         }
       }
     )
+  }
+
+  // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.
+  private var ground: Color {
+    state.stage.isListPage ? Palette.listGround : Palette.page
   }
 
   // The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more.

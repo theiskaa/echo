@@ -14,6 +14,8 @@ struct Tile: View {
   var side = ControlLayout.tile
   var iconSize = ControlLayout.tileIcon
   var shape = Shape.circle
+  /// A square's corner.
+  var corner = Radius.tile
   var background = Palette.fill
   var foreground = Palette.label
 
@@ -24,7 +26,7 @@ struct Tile: View {
         .font(.system(size: iconSize))
         .foregroundStyle(foreground)
         .frame(width: side, height: side)
-        .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : Radius.tile))
+        .background(background, in: RoundedRectangle(cornerRadius: shape == .circle ? side / 2 : corner))
         .accessibilityHidden(true)
     case .icon:
       icon

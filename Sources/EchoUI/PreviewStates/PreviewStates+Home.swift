@@ -33,6 +33,19 @@
       )
     }
 
+    /// `mac` saying `line`, with what a tap on it does.
+    static func homeMac(_ mac: HomeMacState, line: String? = nil, action: HomeRowAction) -> HomeMacState {
+      homeMac(
+        mac.id,
+        mac.name,
+        mac.symbol,
+        line: line ?? mac.line,
+        dot: line == nil ? mac.dot : nil,
+        isDimmed: line == nil && mac.isDimmed,
+        action: action
+      )
+    }
+
     /// A line as VoiceOver hears it: a comma where it shows a dot, and how the Mac is reached in whole words.
     static func spoken(_ line: String) -> String {
       line.replacing(" · Tailscale", with: ", over Tailscale")
@@ -122,9 +135,142 @@
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
       var home = home
       home.openNow = card
-      home.macs.removeAll { $0.id == card.id }
+      home.macs = home.macs.filter { $0.id != card.id }
+        .map { mac in
+          mac.action == .open("Open") ? homeMac(mac, action: .open("Switch")) : mac
+        }
       home.heading = home.macs.isEmpty ? nil : "All"
       return home
+    }
+
+    /// An iPhone's width, in points.
+    static let phoneWidth: CGFloat = 402
+
+    static let homeDesk = homeMac(
+      "desk",
+      "Desk",
+      "macmini",
+      line: "Sharing · this network",
+      dot: .live,
+      action: .open("Open")
+    )
+    static let homeConnecting = homeMac(homeWork, line: "Connecting…", action: .busy)
+    static let homeOffline = homeMac(
+      "air",
+      "Old MacBook Air",
+      "laptopcomputer",
+      line: "Offline · opened yesterday",
+      isDimmed: true,
+      action: .page
+    )
+    static let homeLong = [
+      homeMac(
+        "isswork",
+        "Maya's MacBook Pro in the upstairs studio",
+        "laptopcomputer",
+        line: "Sharing · this network",
+        dot: .live,
+        action: .open("Switch")
+      ),
+      homeMac(
+        "air",
+        "The old MacBook Air from the kitchen shelf",
+        "laptopcomputer",
+        line: "Can't reach · opened Wednesday",
+        isDimmed: true,
+        action: .page
+      ),
+      homeMac(
+        "work",
+        "Work MacBook that answers with another key",
+        "laptopcomputer",
+        line: "Not the Mac you paired",
+        dot: .caution,
+        action: .open("Check…")
+      ),
+    ]
+
+    static var homeEmpty: HomeEmptyState {
+      HomeEmptyState(
+        title: "No Macs yet",
+        detail: "Add a Mac to see and use it from this \(SampleDevice.current.name).",
+        add: "Add a Mac"
+      )
+    }
+
+    /// The home with Studio open and watched, and three Macs under "All".
+    static var homeOpen: HomeState {
+      home(home([homeWork, homeStudio, homeDesk, homeAir]), open: openNow("Watching · this network"))
+    }
+
+    /// `state` as its home shows it: the list in front one column wide, and beside the page, or over a visit's
+    /// picture, with room for both.
+    static func atHome(_ state: MobileMainState, macs: [HomeMacState]? = nil) -> MobileMainState {
+      var state = state
+      state.front = .list
+      state.columns = .both
+      if let macs {
+        let open = state.home.openNow
+        state.home.macs = macs
+        state.home = open.map { home(state.home, open: $0) } ?? state.home
+      }
+      return state
+    }
+
+    /// The home before the Macs this device knows are read: its title and its two buttons.
+    static var mobileHomeReading: MobileMainState {
+      atHome(mobileOpening)
+    }
+
+    /// The home with no Mac yet, while a look is under way or once it ended.
+    static func mobileHomeNone(looking: Bool) -> MobileMainState {
+      var state = atHome(mobileAdd(looking ? addMacLooking : addMacNoneNearby))
+      state.home.looking = looking ? "Looking for your Macs…" : nil
+      state.home.empty = looking ? nil : homeEmpty
+      return state
+    }
+
+    /// The home with a Mac found on this network that this device never paired with: before its first pairing, when
+    /// a tap shows the Mac's page, and after, when it pairs.
+    static func mobileHomeFound(paired: Bool) -> MobileMainState {
+      let found = homeMac(homeStudio, action: paired ? .open("Pair") : .page)
+      var state = atHome(mobileUnpaired, macs: paired ? [homeWork, found] : [found])
+      state.home.hint = paired ? state.home.hint : nil
+      state.home.menu.macs["studio"] = nil
+      return state
+    }
+
+    /// The home's samples: every state of the list, and of the card of the Mac open here.
+    static var mobileHomes: [PreviewSample<MobileMainState>] {
+      [
+        PreviewSample(name: "home-reading", state: mobileHomeReading),
+        PreviewSample(name: "home-looking", state: mobileHomeNone(looking: true)),
+        PreviewSample(name: "home-empty", state: mobileHomeNone(looking: false)),
+        PreviewSample(name: "home-one", state: atHome(mobileHome, macs: [homeWork])),
+        PreviewSample(name: "home-few", state: atHome(mobileHome, macs: withWork(homeNotSharing))),
+        PreviewSample(
+          name: "home-open",
+          state: atHome(mobileWatching, macs: [homeWork, homeStudio, homeDesk, homeAir])
+        ),
+        PreviewSample(name: "home-open-controlling", state: atHome(mobileControlling)),
+        PreviewSample(name: "home-open-reconnecting", state: atHome(mobileShowing(mobilePaused))),
+        PreviewSample(name: "home-open-locked", state: atHome(mobileMidVisit(locked, "Locked", dot: .waiting))),
+        PreviewSample(name: "home-open-only", state: atHome(mobileWatching, macs: [homeStudio])),
+        PreviewSample(name: "home-connecting", state: atHome(mobileConnecting(connecting))),
+        PreviewSample(name: "home-waiting", state: atHome(mobilePairing(matched))),
+        PreviewSample(
+          name: "home-ended",
+          state: atHome(choosing("studio", saying: "Connection lost", in: mobileEnded(lost, "Connection lost")))
+        ),
+        PreviewSample(
+          name: "home-offline",
+          state: atHome(mobileMac(offlinePage, in: [homeWork, homeStudio, homeOffline]))
+        ),
+        PreviewSample(name: "home-other-key", state: atHome(mobileMac(notPairedPage, in: withWork(homeOtherKey)))),
+        PreviewSample(name: "home-found-first", state: mobileHomeFound(paired: false)),
+        PreviewSample(name: "home-found", state: mobileHomeFound(paired: true)),
+        PreviewSample(name: "home-long", state: atHome(mobileWatching, macs: [homeStudio] + homeLong)),
+      ]
     }
   }
 #endif
