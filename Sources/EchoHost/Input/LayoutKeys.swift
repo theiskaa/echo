@@ -57,21 +57,28 @@ final class LayoutKeys: NSObject {
   }
 
   private static func maps(_ copied: Unmanaged<TISInputSource>?) -> LayoutMaps {
-    // Unsafe: the source is handed over retained by the copy, and its layout data is a `CFData` it keeps alive.
-    guard let source = unsafe copied?.takeRetainedValue(),
-      let property = unsafe TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
-    else {
+    // Unsafe: the source is handed over retained by the copy.
+    guard let source = unsafe copied?.takeRetainedValue(), let data = layoutData(source) else {
       return LayoutMaps()
     }
-    let data =
-      unsafe Unmanaged<CFData>.fromOpaque(property)
-      .takeUnretainedValue() as Data
     return LayoutMaps(
       plain: typed(data, modifiers: 0),
       shift: typed(data, modifiers: shift),
       command: typed(data, modifiers: command),
       commandShift: typed(data, modifiers: command | shift)
     )
+  }
+
+  // A source's layout data, a `CFData` the source owns, held here.
+  private static func layoutData(_ source: TISInputSource) -> Data? {
+    withExtendedLifetime(source) {
+      // Unsafe: the property is the source's own, which lives on with the source until it is held here.
+      guard let property = unsafe TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else {
+        return nil
+      }
+      return unsafe Unmanaged<CFData>.fromOpaque(property)
+        .takeUnretainedValue() as Data
+    }
   }
 
   // What each key types with these modifiers, dead keys giving their own character.
