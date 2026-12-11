@@ -59,8 +59,9 @@
     ///
     /// - Parameter link: The refresh.
     func stepFollow(_ link: CADisplayLink) {
-      guard var following else {
-        followTicks.stop()
+      // A zoom under way, as a trackpad's pinch, which lands no finger, moves the view alone.
+      guard var following, zooming == nil else {
+        stopFollowing()
         return
       }
       let elapsed = link.targetTimestamp - (following.last ?? link.timestamp)

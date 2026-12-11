@@ -280,6 +280,8 @@
       else {
         return
       }
+      // The view kept on the caret stops: a trackpad's pinch or a scroll with ⌘ lands no finger that would stop it.
+      stopFollowing()
       let size = canvas.bounds.size
       let anchor = trackpadPointer ?? point
       let under = convert(anchor, to: canvas)
