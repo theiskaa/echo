@@ -30,7 +30,7 @@ final class StageInput {
         return
       }
       for follower in followers.values {
-        follower.typingChanged()
+        follower.keysChanged()
       }
     }
   }
@@ -44,7 +44,7 @@ final class StageInput {
       buffer.secret = secret
       forgetTail()
       for follower in followers.values {
-        follower.typingChanged()
+        follower.keysChanged()
       }
     }
   }
@@ -472,7 +472,7 @@ final class StageInput {
     if taking != takesKeys {
       takesKeys = taking
       for follower in followers.values {
-        follower.keysChanged(taking)
+        follower.keysChanged()
       }
     }
     askForFocus()

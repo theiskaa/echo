@@ -278,8 +278,7 @@
         controlChanged: { [weak self] _ in
           self?.apply(self?.pane?.input.touchMode ?? .touch)
         },
-        keysChanged: { [weak self] _ in self?.askForKeys() },
-        typingChanged: { [weak self] in self?.askForKeys() },
+        keysChanged: { [weak self] in self?.askForKeys() },
         letGo: { [weak self] in self?.stopAll() },
         typedChanged: { [weak self] in
           // Unstructured: the keyboard is told once the call it may be in has returned, never inside it; it reads the

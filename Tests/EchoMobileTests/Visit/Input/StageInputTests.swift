@@ -57,7 +57,7 @@ struct StageInputTests {
   func takesKeys() {
     let (input, _) = made()
     let taking = Recorder<Bool>()
-    input.follow(for: taking, StageFollower(keysChanged: { taking.record($0) }))
+    input.follow(for: taking, StageFollower(keysChanged: { taking.record(input.takesKeys) }))
     input.show(.watching)
     #expect(input.takesKeys)
     input.cover(true)

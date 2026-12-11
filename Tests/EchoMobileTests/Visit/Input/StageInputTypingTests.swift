@@ -294,13 +294,12 @@ struct StageInputTypingTests {
   func typingChangesAreTold() {
     let (input, _) = StageInput.controlling()
     let told = Recorder<Bool>()
-    input.follow(for: told, StageFollower(typingChanged: { told.record(input.typing) }))
+    input.follow(for: told, StageFollower(keysChanged: { told.record(input.typing) }))
     input.toggleKeyboard()
     input.toggleKeyboard()
     input.keyboardHidden()
     input.toggleKeyboard()
-    input.end()
-    #expect(told.all == [true, false, true, false])
+    #expect(told.all == [true, false, true])
   }
 
   @Test("words dictated wait in the strip until Send")

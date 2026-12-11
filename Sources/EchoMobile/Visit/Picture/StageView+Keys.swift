@@ -22,13 +22,14 @@
           return
         }
         keysAsked = false
-        secure(pane?.input.secret == true)
-        takeKeys(pane?.input.takesKeys == true)
+        secure()
+        takeKeys()
       }
     }
 
     // The keyboard is for a password field, or no longer: one already up is laid out again with the new setting.
-    private func secure(_ secret: Bool) {
+    private func secure() {
+      let secret = pane?.input.secret == true
       guard typer.isSecureTextEntry != secret else {
         return
       }
@@ -41,7 +42,8 @@
     // Takes the keys, or stops taking them: only while the window is key, so another window's field keeps them. While
     // the person types with the on-screen keyboard its text input (``StageTyping``) takes them in the stage's place,
     // and the keyboard comes; once they stop, the stage takes them back.
-    private func takeKeys(_ taking: Bool) {
+    private func takeKeys() {
+      let taking = pane?.input.takesKeys == true
       let typing = taking && pane?.input.typing == true
       let taker: UIResponder = typing ? typer : self
       if taking, !taker.isFirstResponder, window?.isKeyWindow == true {
