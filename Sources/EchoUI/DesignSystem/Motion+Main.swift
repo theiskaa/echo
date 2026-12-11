@@ -21,6 +21,12 @@ extension Motion {
   public static let zoomSettle = 0.4
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
+  /// A visit switching between watching and controlling: the bar's button morphing to the other symbol, where the Mac
+  /// stands under its name, and the control ring, on a soft spring with no bounce. Nothing the person waits on waits
+  /// for it: control starts or stops at once.
+  static let modeChange = Animation.spring(duration: modeChangeDuration, bounce: 0)
+  /// How long a switch between watching and controlling shows.
+  static let modeChangeDuration = 0.3
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: 0.2)
   /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.

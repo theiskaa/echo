@@ -11,6 +11,8 @@ enum Typography {
   static let headline = Platform.pick(mac: Font.system(size: 13, weight: .semibold), mobile: Font.headline)
   /// Row text.
   static let body = Platform.pick(mac: Font.system(size: 13), mobile: Font.body)
+  /// A symbol on one of the buttons a narrow bar ends with, as large as the system draws a bar button's.
+  static let barGlyph = Font.body.weight(.medium)
   /// A Mac's or a row's name.
   static let name = Platform.pick(mac: Font.system(size: 13, weight: .medium), mobile: Font.callout.weight(.medium))
   /// Buttons and the header's controls.

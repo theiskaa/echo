@@ -95,7 +95,7 @@ struct HeaderControls<More: View>: View {
   }
 
   private var menu: some View {
-    ViewMenu(title: state.controlsMenu) {
+    ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
       if let shown = state.shownDisplayName {
         displays(shown)
       }

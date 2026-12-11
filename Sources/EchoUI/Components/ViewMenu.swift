@@ -6,14 +6,26 @@ import SwiftUI
 struct ViewMenu<Content: View>: View {
   /// "View".
   let title: String
+  /// Whether it stands in the group a narrow bar ends with, its ellipsis drawn as that group's buttons are
+  /// (``SwiftUI/View/barGlyph()``), rather than as the bar draws a button of its own.
+  var grouped = false
   @ViewBuilder let content: Content
 
   var body: some View {
     Menu {
       content
     } label: {
-      Label(title, systemImage: "ellipsis")
+      if grouped {
+        Image(systemName: Self.symbol)
+          .barGlyph()
+      } else {
+        Label(title, systemImage: Self.symbol)
+      }
     }
     .accessibilityLabel(title)
+  }
+
+  private static var symbol: String {
+    "ellipsis"
   }
 }
