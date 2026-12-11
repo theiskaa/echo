@@ -834,6 +834,11 @@ final class MobileController {
       if !pairedRead {
         letGoUnpaired(paired)
         pairedRead = true
+        if paired.isEmpty {
+          // With no Mac to list, the first thing in front is how to add one; going back shows the home.
+          chosen = .add
+          front = .page
+        }
         openLeft()
       }
       guard asked || isActive && visit?.shown == nil else {

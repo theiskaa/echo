@@ -577,6 +577,37 @@ struct MobileControllerTests {
     #expect(controller.state.front == .list)
   }
 
+  @Test("Cancel on a pairing begun in Add a Mac comes back to Add a Mac")
+  func cancelFromAddLandsOnAdd() async throws {
+    let (viewer, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
+    defer { close() }
+    let controller = try await controller(
+      nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
+      ask: { _, _, _ in KeyHash.sample("Studio") },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 1 }
+    #expect(controller.state.selected == .add)
+    controller.send(.main(.open(id: "Studio.local")))
+    #expect(controller.state.selected == .mac("Studio.local"))
+    controller.send(.main(.viewer(.leave)))
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+  }
+
+  @Test("with no paired Macs, once the list is read, Add a Mac is in front, and going back shows the home")
+  func addInFrontWithNoMacs() async throws {
+    let controller = try await controller(nearby: { [] })
+    #expect(controller.state.front == .list)
+    controller.enter(.active)
+    await eventually { controller.state.home.empty != nil }
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+    controller.send(.goBack)
+    #expect(controller.state.front == .list)
+  }
+
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
   func settingsPages() async throws {
     let controller = try await controller(nearby: { [] })
