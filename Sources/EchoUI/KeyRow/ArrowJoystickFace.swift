@@ -43,7 +43,7 @@ struct ArrowJoystickFace: View {
         }
       }
       .accessibilityShowsLargeContentViewer {
-        KeyRowGlyph(face: cap.face)
+        Label(cap.name, systemImage: KeyRowSymbols.arrows)
       }
   }
 

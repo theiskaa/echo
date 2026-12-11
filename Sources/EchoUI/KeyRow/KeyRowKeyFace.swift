@@ -44,8 +44,18 @@ struct KeyRowKeyFace: View {
       .accessibilityAddTraits(cap.isToggle ? [.isButton, .isToggle] : .isButton)
       .accessibilityAction { send(.activate(cap.key)) }
       .accessibilityShowsLargeContentViewer {
-        KeyRowGlyph(face: cap.face)
+        largeContent
       }
+  }
+
+  // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word, a glyph or
+  // a symbol, and a drawn face as its name beside the plain arrow it is drawn on.
+  @ViewBuilder private var largeContent: some View {
+    if case .pageArrow(let up) = cap.face {
+      Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
+    } else {
+      KeyRowGlyph(face: cap.face)
+    }
   }
 
   // The key with its fill, pressed as the finger lands, or, in a middle that scrolls, as a button telling its touch.
