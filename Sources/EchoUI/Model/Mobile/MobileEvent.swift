@@ -37,6 +37,12 @@ public enum MobileEvent: Equatable, Sendable {
   case showKeys(Int)
   /// Whether the keys row's keys play haptics.
   case haptics(Bool)
+  /// Opens Customize Keys, from a menu.
+  case customizeKeys
+  /// What the person does in Customize Keys.
+  case keyEditor(KeyRowEditorEvent)
+  /// What the person does in the form for a shortcut of their own.
+  case shortcutEditor(ShortcutEditorEvent)
   /// How long a key is held before it repeats: the step of its stepper.
   case repeatDelay(Int)
   /// How fast a held key repeats: the step of its stepper.

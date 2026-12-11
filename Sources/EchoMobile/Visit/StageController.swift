@@ -202,8 +202,9 @@ final class StageController {
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was
   /// copied here as the finger first lifts and sends it, the first time showing the tip about pasting without being
-  /// asked, once ever, and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Every
-  /// other key goes to the stage's input.
+  /// asked, once ever, and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where
+  /// the middle rests and how the row laid out are kept for the visit, and the middle's showing that it scrolls is
+  /// counted, once ever, with the tip that says so where it didn't slide. Every other key goes to the stage's input.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
@@ -219,8 +220,20 @@ final class StageController {
     case .activate(.paste):
       pasteFromRow()
     case .openSystemSettings:
-      pane.hidePasteTip()
-    case .press, .lift, .cancel, .activate, .slide:
+      pane.hideRowTip()
+    case .rest(let key):
+      pane.rowRests(at: key)
+      if pane.rowTip == KeyRowPresenter.scrollTip {
+        pane.hideRowTip()
+      }
+    case .laidOut(let mode, let width):
+      pane.rowLaidOut(mode, width: width)
+    case .nudged(let slid):
+      showedScrolling(slid: slid)
+    case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize):
+      // The window's own: it opens where the row's keys are arranged.
+      break
+    case .press, .lift, .cancel, .activate, .slide, .landed:
       pane.input.row(event, at: elapsed())
     }
   }
@@ -241,7 +254,19 @@ final class StageController {
       return
     }
     preferences.pasteTips += 1
-    pane.showPasteTip()
+    pane.showRowTip(KeyRowPresenter.pasteTip)
+  }
+
+  // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,
+  // when it waits for the next time.
+  private func showedScrolling(slid: Bool) {
+    if !slid {
+      guard pane.rowTip == nil else {
+        return
+      }
+      pane.showRowTip(KeyRowPresenter.scrollTip)
+    }
+    preferences.keyRowNudged = true
   }
 
   /// Whether the keys row shows: as it hides, every key it holds comes up.

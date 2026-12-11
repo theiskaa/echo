@@ -222,11 +222,11 @@ struct StageControllerTests {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     stage.keys(.press(.paste))
     stage.keys(.lift(.paste))
-    #expect(stage.pane.pasteTip)
+    #expect(stage.pane.rowTip == KeyRowPresenter.pasteTip)
     stage.keys(.openSystemSettings)
-    #expect(!stage.pane.pasteTip)
+    #expect(stage.pane.rowTip == nil)
     stage.keys(.activate(.paste))
-    #expect(!stage.pane.pasteTip)
+    #expect(stage.pane.rowTip == nil)
   }
 
   @Test("the mode key switches how fingers point, and the pick is kept for the visit's Mac")

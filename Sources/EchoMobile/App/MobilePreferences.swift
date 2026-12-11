@@ -10,7 +10,8 @@ import Observation
 /// person asked for the keys row, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how
 /// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
 /// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
-/// Mode and Low Data Mode, and the names and icons chosen for the Macs.
+/// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
+/// own shortcuts, and whether its middle has shown that it scrolls.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -32,6 +33,8 @@ final class MobilePreferences {
     static let gestureTip = "gestureTip"
     static let saveEnergy = "saveEnergy"
     static let macLooks = "macLooks"
+    static let keyRow = "keyRow"
+    static let keyRowNudged = "keyRowNudged"
   }
 
   @ObservationIgnored private let defaults: UserDefaults
@@ -141,6 +144,17 @@ final class MobilePreferences {
     }
   }
 
+  /// The keys row as the person arranged it and their own shortcuts, kept as one value; the standard row until they
+  /// change it. A row read and mended is never written back by reading alone.
+  var keyRow: KeyRowChoice {
+    didSet { defaults.set(keyRow.data, forKey: Key.keyRow) }
+  }
+
+  /// Whether the keys row's middle has shown that it scrolls, by sliding once or by its tip, as it does once ever.
+  var keyRowNudged: Bool {
+    didSet { defaults.set(keyRowNudged, forKey: Key.keyRowNudged) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameters:
@@ -189,6 +203,8 @@ final class MobilePreferences {
       .flatMap(TouchMode.init(rawValue:))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)
+    keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
+    keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
     macLooks =
       defaults.data(forKey: Key.macLooks)
@@ -197,7 +213,13 @@ final class MobilePreferences {
 
   /// The choices for the keys that go to the Mac.
   var keyboard: KeyboardChoice {
-    KeyboardChoice(shortcut: controlShortcut, remaps: remaps, pace: keyRepeat, periodEscapes: periodEscapes)
+    KeyboardChoice(
+      shortcut: controlShortcut,
+      remaps: remaps,
+      pace: keyRepeat,
+      periodEscapes: periodEscapes,
+      shortcuts: Dictionary(keyRow.shortcuts.map { ($0.id, $0) }) { first, _ in first }
+    )
   }
 
   /// This device's name and icon, and the Macs' as shown here: the device's as chosen, and each Mac's as chosen here,

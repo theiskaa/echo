@@ -22,6 +22,24 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(defaults, kind: .iPad).left == nil)
   }
 
+  @Test("the keys row is the standard one until the person arranges it, and their row and shortcuts are kept")
+  func keepsKeyRow() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    let first = MobilePreferences(defaults, kind: .iPad)
+    #expect(first.keyRow.row == KeyRowCatalog.standard)
+    #expect(!first.keyRowNudged)
+    let shortcut = RowShortcut(id: "a", name: "Word Left", modifiers: .option, key: .left)
+    let row = KeyRowArrangement(left: [.escape], middle: [.shortcut("a"), .mode], more: [.tab], arrows: false)
+    first.keyRow = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
+    first.keyRowNudged = true
+    let again = MobilePreferences(defaults, kind: .iPad)
+    #expect(again.keyRow.row == row)
+    #expect(again.keyRow.shortcuts == [shortcut])
+    #expect(again.keyRowNudged)
+    #expect(again.keyboard.shortcuts["a"] == shortcut)
+  }
+
   @Test("the control shortcut is ⌘/ and ⌥Tab is remapped until the person changes them, and both are kept")
   func keepsKeys() throws {
     let suite = try TestDefaults()

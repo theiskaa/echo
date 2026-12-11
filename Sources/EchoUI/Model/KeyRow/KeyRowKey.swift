@@ -4,6 +4,12 @@ public enum KeyRowKey: Hashable, Sendable {
   case escape
   /// Tab.
   case tab
+  /// Space.
+  case space
+  /// Return.
+  case returnKey
+  /// Delete, which deletes back.
+  case delete
   /// Control, which latches.
   case control
   /// Option, which latches.
@@ -30,7 +36,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case more
   /// Shows or hides the on-screen keyboard; on no row until typing with it is built, which comes next.
   case keyboard
-  /// F1 to F12, by number.
+  /// F1 to F19, by number.
   case function(Int)
   /// Forward Delete.
   case forwardDelete
@@ -56,6 +62,16 @@ public enum KeyRowKey: Hashable, Sendable {
   case apps
   /// The Mac's Notification Center, as two fingers in from the right edge.
   case notificationCenter
+  /// The Mac's desktop on the left, as three fingers to the right.
+  case desktopLeft
+  /// The Mac's desktop on the right, as three fingers to the left.
+  case desktopRight
+  /// Looks up the word under the Mac's pointer, as a three-finger tap.
+  case lookUp
+  /// One of the person's own Mac shortcuts, by the id it is kept by.
+  case shortcut(String)
+  /// Opens the editor where the person arranges the row's keys.
+  case customize
 
   /// Whether it is a modifier, which latches.
   public var isModifier: Bool {

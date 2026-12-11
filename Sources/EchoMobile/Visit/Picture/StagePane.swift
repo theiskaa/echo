@@ -22,8 +22,14 @@ final class StagePane {
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
   /// about how the scene last left while it plays at the picture's foot.
   private(set) var lines = StageLines()
-  /// Whether the tip about pasting without being asked shows over the keys row.
-  private(set) var pasteTip = false
+  /// The tip over the keys row, about pasting without being asked or about the middle's keys scrolling, while it shows.
+  private(set) var rowTip: KeyRowTip?
+  /// The key first in view where the keys row's middle rests, kept for the visit; nil for its start.
+  private(set) var rowRest: KeyRowKey?
+  /// How the keys row last laid out at its width.
+  private(set) var rowMode: KeyRowMode?
+  /// How wide the keys row last laid out, which Customize Keys shows it at; nil before it first showed.
+  private(set) var rowWidth: CGFloat?
   /// How far the picture's card rises at Fit, in points, clear of a keyboard; none with the keys row alone, which the
   /// picture's room ends above, and none at 100%, where the picture already fills its room.
   private(set) var lift: CGFloat = 0
@@ -66,7 +72,7 @@ final class StagePane {
   // The wait before the switch line is let go, once it has played.
   @ObservationIgnored private var lineTimer: Task<Void, Never>?
   // The wait before the paste tip goes.
-  @ObservationIgnored private var pasteTipTimer: Task<Void, Never>?
+  @ObservationIgnored private var rowTipTimer: Task<Void, Never>?
   // The picture's room and what stands at its foot, as the window last measured them.
   @ObservationIgnored private var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
@@ -100,7 +106,7 @@ final class StagePane {
   isolated deinit {
     noteTimer?.cancel()
     lineTimer?.cancel()
-    pasteTipTimer?.cancel()
+    rowTipTimer?.cancel()
     gestureTipTimer?.cancel()
     settleTimer?.cancel()
   }
@@ -158,19 +164,42 @@ final class StagePane {
     lines.plays += 1
   }
 
-  /// Shows the tip about pasting without being asked over the keys row, for as long as it takes to read.
-  func showPasteTip() {
-    pasteTip = true
-    pasteTipTimer?.cancel()
+  /// Shows a tip over the keys row, for as long as it takes to read.
+  ///
+  /// - Parameter tip: The tip.
+  func showRowTip(_ tip: KeyRowTip) {
+    rowTip = tip
+    rowTipTimer?.cancel()
     // The tip goes once it has been read; showing it again, its button or the visit ending cancel the wait.
-    pasteTipTimer = after(Motion.tipLength) { $0.pasteTip = false }
+    rowTipTimer = after(Motion.tipLength) { $0.rowTip = nil }
   }
 
-  /// The tip about pasting goes, as its button took the person to Settings or the visit ended.
-  func hidePasteTip() {
-    pasteTipTimer?.cancel()
-    pasteTipTimer = nil
-    pasteTip = false
+  /// The tip over the keys row goes, as its button took the person to Settings or the visit ended.
+  func hideRowTip() {
+    rowTipTimer?.cancel()
+    rowTipTimer = nil
+    rowTip = nil
+  }
+
+  /// The keys row's middle came to rest with `key` first in view, kept for the visit.
+  ///
+  /// - Parameter key: The key; nil for its start.
+  func rowRests(at key: KeyRowKey?) {
+    rowRest = key
+  }
+
+  /// The keys row laid out anew at its width: where it changes between fitting and scrolling, or the left card joins
+  /// the middle or leaves it, the middle goes back to its start.
+  ///
+  /// - Parameters:
+  ///   - mode: How it laid out.
+  ///   - width: How wide.
+  func rowLaidOut(_ mode: KeyRowMode, width: CGFloat) {
+    rowWidth = width
+    if mode != rowMode {
+      rowMode = mode
+      rowRest = nil
+    }
   }
 
   /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
@@ -191,7 +220,8 @@ final class StagePane {
     noteRule.newVisit()
     lineTimer?.cancel()
     lines.switchLine = nil
-    hidePasteTip()
+    hideRowTip()
+    rowRest = nil
     _ = endReshaping()
     _ = endSettling()
     newVisit()

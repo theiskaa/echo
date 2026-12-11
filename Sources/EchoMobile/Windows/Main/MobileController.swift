@@ -328,6 +328,20 @@ final class MobileController {
       savingOpen = false
     case .saveEnergy(let on):
       preferences.saveEnergy = on
+    case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
+      settings.open()
+      openPages(MobileSettingsSession.customizeKeys)
+    case .keyEditor(.newShortcut):
+      settings.openShortcut(ShortcutDraft(new: UUID().uuidString))
+    case .keyEditor(.editShortcut(let id)):
+      if let shortcut = preferences.keyRow.shortcut(id) {
+        settings.openShortcut(ShortcutDraft(editing: shortcut))
+      }
+    case .keyEditor(let change):
+      preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
+      stage?.pane.rowRests(at: nil)
+    case .shortcutEditor(let change):
+      answerShortcut(change)
     case .keys(let event):
       if event == .openSystemSettings {
         openSettings()
@@ -348,6 +362,29 @@ final class MobileController {
   private func closeSettings() {
     keepLook(settings.close())
     recorder.stop()
+  }
+
+  // What the person did in the form for a shortcut of their own: Save keeps it, a new one at the middle's end; Delete
+  // takes it off the row too; both and Cancel go back to Customize Keys.
+  private func answerShortcut(_ event: ShortcutEditorEvent) {
+    guard let draft = settings.shortcut else {
+      return
+    }
+    switch event {
+    case .save:
+      guard let shortcut = draft.shortcut else {
+        return
+      }
+      preferences.keyRow = KeyRowEditing.save(shortcut, in: preferences.keyRow)
+      settings.closeShortcut()
+    case .delete:
+      preferences.keyRow = KeyRowEditing.delete(draft.id, in: preferences.keyRow)
+      settings.closeShortcut()
+    case .cancel:
+      settings.closeShortcut()
+    case .name, .modifier, .key:
+      settings.change(ShortcutEditorPresenter.answer(event, to: draft))
+    }
   }
 
   // The pages open in Settings now. Leaving Keyboard lets go of a shortcut being recorded there, so the keys typed
@@ -565,7 +602,12 @@ final class MobileController {
       typed: recorder.last,
       showsKeys: preferences.showsKeys,
       haptics: preferences.haptics,
-      playsHaptics: playsHaptics
+      playsHaptics: playsHaptics,
+      row: preferences.keyRow,
+      rowWidth: stage?.pane.rowWidth,
+      mode: stage?.pane.input.touchMode ?? .touch,
+      shortcut: settings.shortcut,
+      mac: visit?.shown?.chrome.name
     )
   }
 
@@ -594,10 +636,14 @@ final class MobileController {
     }
     return KeyRowPresenter.state(
       pane.input.row,
+      row: preferences.keyRow.row,
+      shortcuts: preferences.keyRow.shortcuts,
       isEnabled: shown == .live,
       haptics: playsHaptics && preferences.haptics,
-      tip: pane.pasteTip,
-      mode: pane.input.touchMode
+      tip: pane.rowTip,
+      mode: pane.input.touchMode,
+      middleStart: pane.rowRest,
+      nudges: !preferences.keyRowNudged
     )
   }
 

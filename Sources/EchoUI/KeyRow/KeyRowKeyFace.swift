@@ -4,7 +4,10 @@ import SwiftUI
 /// a held arrow repeats. Its press is a gesture state: the gesture's end, which a press and lift in one moment leave as
 /// the only sign, sends the lift, and the state's reset, which comes after it and also as the system takes the touch,
 /// sends a cancel, which never counts as a tap. A key whose view goes while pressed sends a cancel as it goes. A button
-/// can't be one: it tells only a tap, not the finger landing.
+/// can't be one: it tells only a tap, not the finger landing. In a middle that scrolls it is one: there a key can't go
+/// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
+/// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
+/// the lift as its action.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -12,27 +15,23 @@ struct KeyRowKeyFace: View {
   let side: CGFloat
   /// Whether its presses and locks play haptics.
   let haptics: Bool
+  /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
+  var waiting: KeyRowWaiting?
   let send: (KeyRowEvent) -> Void
   @GestureState private var pressed = false
+  // Whether a finger is on it, as its button says, in a middle that scrolls.
+  @State private var waitPressed = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: Typography.rowKeyWordStyle) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
 
   var body: some View {
-    face
-      .frame(width: side, height: side)
-      .keyRowFill(latch: cap.latch, pressed: pressed || cap.isOn)
-      .gesture(press)
-      .onChange(of: pressed) { _, pressed in
-        if !pressed {
-          send(.cancel(cap.key))
-        }
-      }
+    pressable
       .onDisappear { send(.cancel(cap.key)) }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
-        pressed ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
+        touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
-      .sensoryFeedback(.impact(weight: .light), trigger: pressed) { _, pressed in
+      .sensoryFeedback(.impact(weight: .light), trigger: touched) { _, pressed in
         haptics && pressed && !cap.key.isArrow
       }
       .sensoryFeedback(.impact(weight: .medium), trigger: cap.latch) { _, latch in
@@ -47,6 +46,48 @@ struct KeyRowKeyFace: View {
       .accessibilityShowsLargeContentViewer {
         KeyRowGlyph(face: cap.face)
       }
+  }
+
+  // The key with its fill, pressed as the finger lands, or, in a middle that scrolls, as a button telling its touch.
+  @ViewBuilder private var pressable: some View {
+    if let waiting {
+      Button(action: waiting.lift) {
+        filled
+      }
+      .buttonStyle(KeyRowWaitStyle(pressed: $waitPressed))
+      .onChange(of: waitPressed) { _, pressed in
+        if pressed {
+          waiting.land(cap.key)
+        } else {
+          waiting.end()
+        }
+      }
+      .task(id: waitPressed) {
+        guard waitPressed, (try? await Task.sleep(for: KeyRowLayout.hold)) != nil else {
+          return
+        }
+        waiting.stay()
+      }
+    } else {
+      filled
+        .gesture(press)
+        .onChange(of: pressed) { _, pressed in
+          if !pressed {
+            send(.cancel(cap.key))
+          }
+        }
+    }
+  }
+
+  private var filled: some View {
+    face
+      .frame(width: side, height: side)
+      .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn)
+  }
+
+  // Whether a finger is on it now.
+  private var touched: Bool {
+    pressed || waitPressed
   }
 
   // The glyph with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's

@@ -127,6 +127,9 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
                 if let keysItem = state.keysItem {
                   Button(keysItem, systemImage: KeyRowSymbols.keyboard) { send(.toggleKeys) }
                 }
+                if let customizeItem = state.customizeItem {
+                  Button(customizeItem, systemImage: KeyRowSymbols.customize) { send(.customizeKeys) }
+                }
               }
             }
           } else if let controls = bar.controls {

@@ -165,6 +165,7 @@ enum MobilePresenter {
       settings: settings,
       keys: stage == .picture ? keys : nil,
       keysItem: visit == nil ? nil : keysItem,
+      customizeItem: visit == nil ? nil : KeyRowEditorWords.menuItem,
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil
     )

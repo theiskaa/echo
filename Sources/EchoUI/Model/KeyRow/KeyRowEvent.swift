@@ -2,8 +2,12 @@ import SwiftUI
 
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
-  /// A finger landed on a key: it goes down, or, for More, its tray opens or closes.
+  /// A finger landed on a key: it goes down, or, for More, its tray opens or closes. In a middle that scrolls, the
+  /// key goes down at the lift or once the finger has stayed (``landed(_:)``).
   case press(KeyRowKey)
+  /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
+  /// there goes down at once if another input comes, as a hold.
+  case landed(KeyRowKey)
   /// The finger lifted: the key comes up, and a modifier's tap moves its latch on.
   case lift(KeyRowKey)
   /// The touch on a key ended with no lift, as when the system took it or the key went away: the key comes up, and a
@@ -13,6 +17,13 @@ public enum KeyRowEvent: Equatable, Sendable {
   case slide(CGSize)
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)
+  /// The middle came to rest with this key first in view; nil at its start.
+  case rest(KeyRowKey?)
+  /// The row laid out anew at a width: every key fitting, or a middle that scrolls.
+  case laidOut(KeyRowMode, width: CGFloat)
+  /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,
+  /// with Reduce Motion, it didn't slide, for a tip to say so instead.
+  case nudged(slid: Bool)
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
   case openSystemSettings
 }

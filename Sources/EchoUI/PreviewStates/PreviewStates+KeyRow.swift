@@ -10,20 +10,28 @@
       keyRow(latches: [.command: .once, .shift: .locked], trayOpen: false)
     }
 
-    /// More's tray open: the keys that didn't fit, then the F-keys, the keys that move through a document and the
-    /// system's.
+    /// More's tray open: the F-keys, the keys that move through a document and the system's, then Customize.
     static var keyRowMore: KeyRowState {
       keyRow(latches: [:], trayOpen: true)
     }
 
-    /// More's tray open with ⌥ held for the next key and ⇧ locked, which a phone's row puts in the tray.
-    static var keyRowMoreLatched: KeyRowState {
-      keyRow(latches: [.option: .once, .shift: .locked], trayOpen: true)
+    /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
+    static var keyRowPinned: KeyRowState {
+      var row = keyRow(latches: [.control: .once], trayOpen: false)
+      row.middleStart = .tab
+      return row
     }
 
-    /// ⌥ held for the next key and ⇧ locked, More's tray closed: where the row is too narrow for ⌥, More wears a dot.
-    static var keyRowOptionOnce: KeyRowState {
-      keyRow(latches: [.option: .once, .shift: .locked], trayOpen: false)
+    /// The person's own arrangement, with a shortcut of theirs in the middle and the arrows hidden: two cards' worth of
+    /// keys on a phone.
+    static var keyRowArranged: KeyRowState {
+      var row = keyRow
+      let shortcut = KeyRowKey.shortcut("preview")
+      row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
+      row.left = [.escape]
+      row.middle = [.command, .shift, shortcut, .tab, .paste, .mode]
+      row.right = [.more]
+      return row
     }
 
     /// The tip over the row the first time its Paste is used.
@@ -67,6 +75,7 @@
       PreviewSample(name: "tray closed", state: keyRow),
       PreviewSample(name: "⌘ once, ⇧ locked", state: keyRowLatched),
       PreviewSample(name: "More's tray", state: keyRowMore),
+      PreviewSample(name: "⌃ pinned", state: keyRowPinned),
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
@@ -90,6 +99,7 @@
       let first =
         [
           KeyRowCap(key: .escape, face: .word("esc"), name: "Escape"),
+          KeyRowCap(key: .customize, face: .symbol(KeyRowSymbols.customize), name: "Customize Keys"),
           KeyRowCap(key: .tab, face: .word("tab"), name: "Tab"),
         ] + latched + arrows + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
@@ -128,7 +138,17 @@
           name: "Notification Center"
         ),
       ]
-      return KeyRowState(caps: first, more: functions + more, trayOpen: trayOpen)
+      let tray =
+        (functions + more)
+        .map(\.key) + [.customize]
+      return KeyRowState(
+        caps: first + functions + more,
+        left: [.escape, .command],
+        middle: [.shift, .option, .control, .tab, .paste, .mode],
+        right: [.more, .arrows],
+        tray: tray,
+        trayOpen: trayOpen
+      )
     }
 
     private static func latchWords(_ latch: Latch) -> String {

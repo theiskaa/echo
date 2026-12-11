@@ -43,6 +43,8 @@ public struct MobileMainState: Equatable, Sendable {
   /// "Show Keys" or "Hide Keys", in the menu the bar folds the Mac's controls into, as the menu bar has it; nil with no
   /// visit.
   public var keysItem: String?
+  /// "Customize Keys…", after Show Keys in the bar's folded menu, while there is a visit.
+  public var customizeItem: String?
   /// Help › Gestures, while open.
   public var gestures: GestureListState?
   /// The card the bar's saving mark opens, while open.
@@ -68,6 +70,7 @@ public struct MobileMainState: Equatable, Sendable {
     settings: MobileSettingsState?,
     keys: KeyRowState? = nil,
     keysItem: String? = nil,
+    customizeItem: String? = nil,
     gestures: GestureListState? = nil,
     savingCard: SavingCardState? = nil
   ) {
@@ -89,6 +92,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.settings = settings
     self.keys = keys
     self.keysItem = keysItem
+    self.customizeItem = customizeItem
     self.gestures = gestures
     self.savingCard = savingCard
   }

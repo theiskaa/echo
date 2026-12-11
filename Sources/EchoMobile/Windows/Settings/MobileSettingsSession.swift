@@ -2,8 +2,8 @@ import EchoFront
 import EchoUI
 
 /// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, why the last Forget
-/// failed, and a paired Mac's name and icon while the person changes them, on the Mac's page in Settings or from its
-/// row in the sidebar. Pure.
+/// failed, a paired Mac's name and icon while the person changes them, on the Mac's page in Settings or from its row
+/// in the sidebar, and a shortcut of the person's own while its form is open. Pure.
 nonisolated struct MobileSettingsSession: Equatable {
   /// Whether Settings is open.
   private(set) var isOpen = false
@@ -14,6 +14,11 @@ nonisolated struct MobileSettingsSession: Equatable {
   /// A Mac's name and icon while they are changed; every place the Mac shows follows the draft until it is saved or
   /// put back.
   private(set) var editing: MacEdit?
+  /// A shortcut of the person's own as its form stands, while the form is open.
+  private(set) var shortcut: ShortcutDraft?
+
+  /// The pages Customize Keys opens at, from More's tray or the menus.
+  static let customizeKeys: [MobileSettingsPage] = [.section(.keyboard), .customizeKeys]
 
   /// Whether Keyboard's page is in front, where the control shortcut is recorded.
   var showsKeyboard: Bool {
@@ -40,6 +45,29 @@ nonisolated struct MobileSettingsSession: Equatable {
   /// - Parameter pages: The pages open over the first, as they stand now.
   mutating func show(_ pages: [MobileSettingsPage]) {
     path = pages
+    if !pages.contains(.shortcut) {
+      shortcut = nil
+    }
+  }
+
+  /// Opens the form for a shortcut of the person's own over Customize Keys.
+  ///
+  /// - Parameter draft: The shortcut as it starts.
+  mutating func openShortcut(_ draft: ShortcutDraft) {
+    shortcut = draft
+    path = Self.customizeKeys + [.shortcut]
+  }
+
+  /// The form's shortcut as it changed.
+  ///
+  /// - Parameter draft: The shortcut now.
+  mutating func change(_ draft: ShortcutDraft) {
+    shortcut = draft
+  }
+
+  /// Closes the form for a shortcut, back on Customize Keys.
+  mutating func closeShortcut() {
+    show(path.filter { $0 != .shortcut })
   }
 
   /// Starts changing a Mac's name and icon, keeping any other change still open.

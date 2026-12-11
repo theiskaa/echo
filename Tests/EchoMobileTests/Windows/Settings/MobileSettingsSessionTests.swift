@@ -8,6 +8,21 @@ struct MobileSettingsSessionTests {
   private let studio = MacEdit(.other(id: "studio"), place: .onPage, own: "Studio", look: MacLook())
   private let desk = MacEdit(.other(id: "desk"), place: .onRow, own: "Desk", look: MacLook())
 
+  @Test("a shortcut's form opens over Customize Keys, and going back from it lets its draft go")
+  func shortcutForm() {
+    var session = MobileSettingsSession()
+    session.open()
+    session.openShortcut(ShortcutDraft(new: "a"))
+    #expect(session.path == [.section(.keyboard), .customizeKeys, .shortcut])
+    #expect(session.shortcut?.id == "a")
+    session.show([.section(.keyboard), .customizeKeys])
+    #expect(session.shortcut == nil)
+    session.openShortcut(ShortcutDraft(new: "b"))
+    session.closeShortcut()
+    #expect(session.path == MobileSettingsSession.customizeKeys)
+    #expect(session.shortcut == nil)
+  }
+
   @Test("Settings opens on its first page, also after pages were open when it closed")
   func opensOnFirstPage() {
     var session = MobileSettingsSession()

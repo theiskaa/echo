@@ -9,6 +9,9 @@ package enum KeyCode {
   package static let up: UInt16 = 126
   package static let down: UInt16 = 125
   package static let space: UInt16 = 49
+  package static let returnKey: UInt16 = 36
+  /// Delete, ⌫, which deletes back.
+  package static let delete: UInt16 = 51
   /// The modifier keys, each by its side, as macOS numbers them.
   package static let leftShift: UInt16 = 56
   package static let rightShift: UInt16 = 60
@@ -44,6 +47,8 @@ package enum KeyCode {
   static let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121]
   /// F1 to F12, in order.
   package static let functionRow: [UInt16] = functionKeys + [101, 109, 103, 111]
+  /// F13 to F19, in order, as `kVK_F13` to `kVK_F19` number them.
+  package static let laterFunctionRow: [UInt16] = [105, 107, 113, 106, 64, 79, 80]
   /// ← and →, beside ↑ and ↓.
   package static let left: UInt16 = 123
   package static let right: UInt16 = 124

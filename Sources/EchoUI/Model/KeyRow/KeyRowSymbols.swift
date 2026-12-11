@@ -10,6 +10,8 @@ public enum KeyRowSymbols {
   public static let shift = "⇧"
   /// ⌦.
   public static let forwardDelete = "⌦"
+  /// ⌫.
+  public static let delete = "⌫"
   /// The left arrow.
   public static let left = "arrow.left"
   /// The right arrow.
@@ -48,4 +50,20 @@ public enum KeyRowSymbols {
   public static let apps = "square.grid.3x3"
   /// Notification Center.
   public static let notificationCenter = "bell.badge"
+  /// The desktop on the left.
+  public static let desktopLeft = "rectangle.lefthalf.inset.filled.arrow.left"
+  /// The desktop on the right.
+  public static let desktopRight = "rectangle.righthalf.inset.filled.arrow.right"
+  /// Look Up.
+  public static let lookUp = "character.book.closed"
+  /// Customize, which opens where the row's keys are arranged.
+  public static let customize = "slider.horizontal.3"
+  /// A placed key's menu in Customize Keys, which moves or removes it.
+  static let moveMenu = "ellipsis.circle"
+  /// A key's menu under Add Keys, which adds it to a part.
+  static let addMenu = "plus.circle.fill"
+  /// The mark in the cut's room at a scrolling middle's trailing edge, where Increase Contrast leaves out the fade.
+  static let moreAfter = "chevron.compact.right"
+  /// The mark at its leading edge.
+  static let moreBefore = "chevron.compact.left"
 }

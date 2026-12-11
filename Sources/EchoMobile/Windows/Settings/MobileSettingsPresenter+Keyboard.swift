@@ -2,9 +2,10 @@ import EchoFront
 import EchoUI
 import Foundation
 
-/// Keyboard in Settings on iOS, one page for every device: Show Keys, Automatically or Always, and the switch for the
-/// keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row and on a
-/// keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab and
+/// Keyboard in Settings on iOS, one page for every device: the way to Customize Keys, and Customize Keys itself with
+/// the form for a shortcut of the person's own while one is open; Show Keys, Automatically or Always, and the switch
+/// for the keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row and on
+/// a keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab and
 /// ⌥Space and ⌘. as Esc. Its words name the device's own system.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
@@ -25,8 +26,18 @@ extension MobileSettingsPresenter {
       perSecond: .seconds(1) / KeyRepeatPace.intervals[rate],
       locale: locale
     )
+    let preview = KeyRowPresenter.state(
+      KeyRowPresses.Shown(),
+      row: keys.row.row,
+      shortcuts: keys.row.shortcuts,
+      isEnabled: true,
+      mode: keys.mode
+    )
     return MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
+      customize: KeyRowEditorWords.title,
+      editor: KeyRowEditorPresenter.state(keys.row, preview: preview, previewWidth: keys.rowWidth),
+      shortcutForm: keys.shortcut.map { ShortcutEditorPresenter.state($0, choice: keys.row, mac: keys.mac) },
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,
         choices: showsKeysChoices.map { $0 ? MobileSettingsWords.always : MobileSettingsWords.automatically },

@@ -39,6 +39,10 @@ struct MobileCommands: Commands {
         menu?.send(.toggleKeys)
       }
       .disabled(menu?.state.keysOn != true)
+      Button(KeyRowEditorWords.menuItem) {
+        menu?.send(.customizeKeys)
+      }
+      .disabled(menu?.state.settingsOn != true)
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))

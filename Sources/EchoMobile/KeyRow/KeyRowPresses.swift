@@ -17,8 +17,13 @@ import EchoWire
 /// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
 /// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
 /// row's keys, only the ones that move through text repeat while held, the arrows, ⌦, Page Up and Page Down
-/// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again. What each call
-/// returns goes to the Mac in order. Pure.
+/// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
+///
+/// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
+/// modifier waiting there goes down at once when another input comes, ahead of it, as a hold, and its press counts from
+/// the landing. The person's own shortcuts press their modifiers not already down with their key and let them up after
+/// it, whatever ends the key, each with the modifiers left after it. What each call returns goes to the Mac in order.
+/// Pure.
 nonisolated struct KeyRowPresses {
   /// What the row draws from: each modifier's latch, ⌘ locked while Switch Apps holds it, and whether More's tray is
   /// open.
@@ -42,9 +47,16 @@ nonisolated struct KeyRowPresses {
     (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
   ]
 
+  /// The person's own shortcuts, by their ids.
+  var shortcuts: [String: RowShortcut] = [:]
+
   private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
   // The row's other keys down on the Mac, by key.
   private var down: [KeyRowKey: UInt16] = [:]
+  // The modifiers each of the person's shortcuts down pressed with its key, which come up after it.
+  private var pressedWith: [KeyRowKey: Modifiers] = [:]
+  // The key in a scrolling middle whose press waits, when its finger landed, and whether another input has put it down.
+  private var waiting: (key: KeyRowKey, time: Duration, isDown: Bool)?
   private var pad = ArrowPad()
   /// Whether Switch Apps holds ⌘, which it pressed, while the Mac's switcher shows.
   private(set) var isSwitching = false
@@ -56,7 +68,7 @@ nonisolated struct KeyRowPresses {
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
-    Self.rowModifiers.reduce(into: Modifiers()) { held, modifier in
+    Self.rowModifiers.reduce(into: pressedWith.values.reduce(Modifiers()) { $0.union($1) }) { held, modifier in
       if isDown(modifier.key) {
         held.insert(modifier.modifier)
       }
@@ -86,6 +98,14 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func press(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
+    var time = time
+    if let waiting, waiting.key == key {
+      self.waiting = nil
+      if waiting.isDown {
+        return []
+      }
+      time = waiting.time
+    }
     switch key {
     case .control, .option, .command, .shift:
       return press(modifier: key, at: time, held: held)
@@ -96,6 +116,8 @@ nonisolated struct KeyRowPresses {
     case .arrows:
       // A touch on the pad starts afresh: an arrow a lost touch left down comes up.
       return cancel(.arrows, held: held)
+    case .shortcut(let id):
+      return interrupt(held: held) + press(shortcuts[id], as: key, held: held)
     default:
       return interrupt(held: held) + goDown(key, held: held)
     }
@@ -130,6 +152,9 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func cancel(_ key: KeyRowKey, held: Modifiers) -> [Key] {
+    if waiting?.key == key {
+      waiting = nil
+    }
     if key == .paste {
       pasteArmed = false
     }
@@ -201,8 +226,25 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func interrupt(held: Modifiers) -> [Key] {
+    var keys: [Key] = []
+    if let waiting, waiting.key.isModifier, !waiting.isDown {
+      let before = modifiers
+      latches[waiting.key]?.press(at: waiting.time)
+      self.waiting?.isDown = true
+      keys = downs(from: before, held: held)
+    }
     holdTouches()
-    return endSwitch(held: held)
+    return keys + endSwitch(held: held)
+  }
+
+  /// A finger landed on a key in a middle that scrolls: its press waits for the lift or the hold, counted from now,
+  /// and nothing goes yet.
+  ///
+  /// - Parameters:
+  ///   - key: The key.
+  ///   - time: When.
+  mutating func landed(_ key: KeyRowKey, at time: Duration) {
+    waiting = (key, time, false)
   }
 
   /// A modifier went down on a hardware keyboard: a touch held on one of the row's is a hold. Switch Apps goes on, so a
@@ -287,6 +329,7 @@ nonisolated struct KeyRowPresses {
     }
     trayOpen = false
     pasteArmed = false
+    waiting = nil
     return ups + self.ups(from: before, held: held)
   }
 
@@ -296,6 +339,8 @@ nonisolated struct KeyRowPresses {
       latches[key]?.letGo()
     }
     down = [:]
+    pressedWith = [:]
+    waiting = nil
     pad = ArrowPad()
     isSwitching = false
     trayOpen = false
@@ -310,8 +355,11 @@ nonisolated struct KeyRowPresses {
   /// - Parameter code: The key's code.
   /// - Returns: Whether it repeats.
   static func repeats(_ code: UInt16) -> Bool {
-    [KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.forwardDelete, KeyCode.pageUp, KeyCode.pageDown]
-      .contains(code)
+    [
+      KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.delete, KeyCode.forwardDelete, KeyCode.pageUp,
+      KeyCode.pageDown,
+    ]
+    .contains(code)
   }
 
   /// A key's code on the Mac; nil for a key that sends none itself.
@@ -321,6 +369,9 @@ nonisolated struct KeyRowPresses {
     switch key {
     case .escape: KeyCode.escape
     case .tab: KeyCode.tab
+    case .space: KeyCode.space
+    case .returnKey: KeyCode.returnKey
+    case .delete: KeyCode.delete
     case .control: KeyCode.leftControl
     case .option: KeyCode.leftOption
     case .command: KeyCode.leftCommand
@@ -336,7 +387,7 @@ nonisolated struct KeyRowPresses {
     case .pageUp: KeyCode.pageUp
     case .pageDown: KeyCode.pageDown
     case .arrows, .mode, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
-      .apps, .notificationCenter:
+      .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .customize:
       nil
     }
   }
@@ -351,14 +402,41 @@ nonisolated struct KeyRowPresses {
     case .showDesktop: .showDesktop
     case .apps: .apps
     case .notificationCenter: .notificationCenter
+    case .desktopLeft: .desktopLeft
+    case .desktopRight: .desktopRight
+    case .lookUp: .lookUp
     default: nil
     }
   }
 
-  // F1 to F12's codes, by number.
+  // F1 to F19's codes, by number.
   private static func function(_ number: Int) -> UInt16? {
-    let row = KeyCode.functionRow
+    let row = KeyCode.functionRow + KeyCode.laterFunctionRow
     return row.indices.contains(number - 1) ? row[number - 1] : nil
+  }
+
+  // One of the person's shortcuts: its modifiers not already down go down, then its key, held with them until it comes
+  // up. One no longer kept, or whose key is down, sends nothing.
+  private mutating func press(_ shortcut: RowShortcut?, as key: KeyRowKey, held: Modifiers) -> [Key] {
+    guard let shortcut, down[key] == nil, let code = Self.code(shortcut.key) else {
+      return []
+    }
+    let before = modifiers.union(held)
+    let pressing = shortcut.modifiers.subtracting(before)
+    var keys: [Key] = []
+    var now = before
+    for modifier in Self.rowModifiers where pressing.contains(modifier.modifier) {
+      now.insert(modifier.modifier)
+      if let code = Self.code(modifier.key), let sent = Key(code: code, down: true, modifiers: now) {
+        keys.append(sent)
+      }
+    }
+    pressedWith[key] = pressing
+    guard let sent = Key(code: code, down: true, modifiers: now) else {
+      return keys
+    }
+    down[key] = code
+    return keys + [sent]
   }
 
   // Whether a modifier's key is down on the Mac.
@@ -446,7 +524,9 @@ nonisolated struct KeyRowPresses {
     if key == lit {
       lit = nil
     }
-    return [sent] + (usesOnce ? use(held: held) : [])
+    let before = modifiers
+    pressedWith[key] = nil
+    return [sent] + ups(from: before, held: held) + (usesOnce ? use(held: held) : [])
   }
 
   // The arrows' own keys, which light as they go.

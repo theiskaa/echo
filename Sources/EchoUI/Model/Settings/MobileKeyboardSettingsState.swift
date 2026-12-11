@@ -1,8 +1,15 @@
-/// Keyboard in Settings on iOS: when the keys row shows and whether its keys play haptics, how held keys repeat, and
-/// the hardware keyboard's control shortcut and switches.
+/// Keyboard in Settings on iOS: the way to Customize Keys, when the keys row shows and whether its keys play haptics,
+/// how held keys repeat, and the hardware keyboard's control shortcut and switches; and Customize Keys' page itself,
+/// with the form for a shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
+  /// "Customize Keys", the row that opens its page.
+  public var customize: String
+  /// Customize Keys' page.
+  public var editor: KeyRowEditorState
+  /// The form for a shortcut of the person's own, while one is open.
+  public var shortcutForm: ShortcutEditorState?
   /// Show Keys: "Automatically" or "Always".
   public var showKeys: MenuRowState
   /// The switch for the keys' haptics; nil where the device plays none.
@@ -31,6 +38,9 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// Creates the page.
   public init(
     keys: String,
+    customize: String,
+    editor: KeyRowEditorState,
+    shortcutForm: ShortcutEditorState?,
     showKeys: MenuRowState,
     haptics: SwitchRowState?,
     keysFootnote: String,
@@ -45,6 +55,9 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     hardwareFootnote: String
   ) {
     self.keys = keys
+    self.customize = customize
+    self.editor = editor
+    self.shortcutForm = shortcutForm
     self.showKeys = showKeys
     self.haptics = haptics
     self.keysFootnote = keysFootnote

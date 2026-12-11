@@ -1,5 +1,5 @@
-/// A page of Settings on iOS, as the sheet holds them over its first page: a section's, a paired Mac's, or the list of
-/// gestures.
+/// A page of Settings on iOS, as the sheet holds them over its first page: a section's, a paired Mac's, the list of
+/// gestures, Customize Keys, or the form for a shortcut.
 public enum MobileSettingsPage: Hashable, Sendable {
   /// A section's page, from its row on the first page.
   case section(SettingsSection)
@@ -7,4 +7,8 @@ public enum MobileSettingsPage: Hashable, Sendable {
   case mac(String)
   /// The gestures on the Mac's picture, from Touch's page.
   case gestures
+  /// Customize Keys, from Keyboard's page, More's tray or the menus.
+  case customizeKeys
+  /// The form for a shortcut of the person's own, from Customize Keys.
+  case shortcut
 }

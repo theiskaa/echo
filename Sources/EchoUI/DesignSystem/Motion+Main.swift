@@ -43,6 +43,11 @@ extension Motion {
   static let hintOut = 0.84
   /// How long the control hint plays, from coming in to gone.
   public static let hintLength = Duration.seconds(hintIn + hintHold + hintOut)
+  /// The keys row's scrolling middle showing once that it scrolls: a short ease one key toward the keys waiting, after
+  /// a moment for the row to settle in, and the same back.
+  static let nudge = Animation.easeInOut(duration: 0.35)
+  /// How long the row stands still before the middle shows it scrolls.
+  static let nudgeDelay = 0.6
   /// How long the tip over the keys row stays, long enough to read its two lines and reach its button.
   public static let tipLength = Duration.seconds(12)
   /// A tap's ring growing and fading where the finger landed, in seconds: quick, as it answers the tap.

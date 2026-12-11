@@ -58,6 +58,8 @@ struct MobileSettingsView<Recorder: View>: View {
     case .gestures:
       GestureList(state: state.gestures, look: .sheet, close: nil)
         .sheetPageTitle(state.gestures.title)
+    case .customizeKeys, .shortcut:
+      EmptyView()
     }
   }
 }

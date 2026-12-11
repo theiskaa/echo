@@ -31,7 +31,7 @@ struct KeyRowPresenterTests {
   @Test("the tip about pasting stands over the row while the stage shows it")
   func pasteTip() {
     #expect(KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true).tip == nil)
-    let tip = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, tip: true).tip
+    let tip = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, tip: KeyRowPresenter.pasteTip).tip
     #expect(tip?.words == "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.")
     #expect(tip?.open == "Open Settings")
   }
@@ -61,15 +61,50 @@ struct KeyRowPresenterTests {
     #expect(pad.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
   }
 
-  @Test("More holds the F-keys, then the keys above the arrows, Switch Apps, Spotlight and the Mac's system keys")
+  @Test("More holds the F-keys, then the keys above the arrows, Switch Apps, Spotlight, the Mac's keys and Customize")
   func moreKeys() {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: false)
     let functions = (1...12)
       .map(KeyRowKey.function)
     let others: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight]
     let system: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
-    #expect(state.more.map(\.key) == functions + others + system)
+    #expect(state.tray == functions + others + system + [.customize])
     #expect(!state.isEnabled)
+  }
+
+  @Test("the standard row has esc and ⌘ on the left, the other modifiers, tab, Paste and Pointing in the middle")
+  func standardParts() {
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
+    #expect(state.left == [.escape, .command])
+    #expect(state.middle == [.shift, .option, .control, .tab, .paste, .mode])
+    #expect(state.right == [.more, .arrows])
+  }
+
+  @Test("with the arrows hidden the right card is More alone, and More stays with an empty tray")
+  func arrowsHidden() {
+    let row = KeyRowArrangement(left: [.escape], middle: [.mode], more: [], arrows: false)
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), row: row, isEnabled: true)
+    #expect(state.right == [.more])
+    #expect(state.tray == [.customize])
+    #expect(state.caps([.up]).isEmpty)
+  }
+
+  @Test("a shortcut of the person's shows its keys on its face and reads its name with them")
+  func shortcutCap() throws {
+    let shortcut = RowShortcut(id: "a", name: "Undo Word", modifiers: .option, key: .delete)
+    let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .mode], more: [], arrows: true)
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), row: row, shortcuts: [shortcut], isEnabled: true)
+    let cap = try cap(.shortcut("a"), in: state)
+    #expect(cap.face == .word("⌥⌫"))
+    #expect(cap.name == "Undo Word")
+    #expect(cap.value == "⌥⌫")
+  }
+
+  @Test("where the middle rests and whether it slides once go to the row as they are")
+  func restAndNudge() {
+    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, middleStart: .tab, nudges: true)
+    #expect(state.middleStart == .tab)
+    #expect(state.nudges)
   }
 
   @Test("the mode key shows how fingers point now, in its face and as Pointing's value")

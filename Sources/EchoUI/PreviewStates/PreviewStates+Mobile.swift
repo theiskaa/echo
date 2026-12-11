@@ -519,9 +519,9 @@
       PreviewSample(name: "keys", state: mobileKeys(keyRow)),
       PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
       PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
-      PreviewSample(name: "keys-more-latched", state: mobileKeys(keyRowMoreLatched)),
+      PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
+      PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
       PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
-      PreviewSample(name: "keys-option-once", state: mobileKeys(keyRowOptionOnce)),
       PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
       PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
       PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
@@ -654,6 +654,9 @@
       ),
       keyboard: MobileKeyboardSettingsState(
         keys: "Keys",
+        customize: "Customize Keys",
+        editor: keyRowEditor,
+        shortcutForm: shortcutEditor,
         showKeys: MenuRowState(title: "Show Keys", choices: ["Automatically", "Always"], chosen: 0),
         haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
         keysFootnote: """

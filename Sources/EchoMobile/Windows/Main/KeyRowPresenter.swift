@@ -1,54 +1,92 @@
 import EchoUI
 
-/// The keys row as it shows: the keys it can hold and those More's tray holds, each with its face, what VoiceOver reads
-/// for it and, for a modifier, its latch; whether the tray is open, which More reads out and shows filled; the arrow
-/// going, with how many have gone; whether its keys play haptics; the tip about pasting, while it shows; and whether
-/// its keys send. Esc, Tab and More show as words, as a Mac prints its keys' names, the modifiers and ⌦ as their
-/// glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system actions as symbols. The mode key
-/// shows how fingers point now, Touch or Trackpad, and the system actions' keys say the gesture that does the same. No
-/// key for the on-screen keyboard until typing with it is built, which comes next. Pure.
+/// The keys row as it shows: the person's keys where they placed them, More and the arrows in the right card, and
+/// More's tray with Customize last, each with its face, what VoiceOver reads for it and, for a modifier, its latch;
+/// whether the tray is open, which More reads out and shows filled; whether its keys play haptics; the tip over it,
+/// while one shows; where the middle rests and whether it slides once to show it scrolls; and whether its keys send.
+/// More always stands, its tray ending in Customize. Esc, Tab and More show as words, as a Mac prints its keys' names,
+/// the modifiers and ⌦ as their glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system
+/// actions as symbols. The mode key shows how fingers point now, Touch or Trackpad, and the system actions' keys say
+/// the gesture that does the same. A shortcut of the person's shows its keys as macOS writes them and reads its name
+/// with them as its value. No key for the on-screen keyboard until typing with it is built, which comes next. Pure.
 nonisolated enum KeyRowPresenter {
-  // The keys the row can hold.
-  private static let first: [KeyRowKey] = [
-    .escape, .tab, .control, .option, .command, .shift, .left, .right, .up, .down, .arrows, .paste, .mode, .more,
-  ]
-  // The keys More's tray holds after the row's that didn't fit: F1 to F12, ⌦, Home, End, Page Up and Page Down, Switch
-  // Apps and Spotlight, then the Mac's system actions, for the gestures glass can't make and anyone who can't swipe.
-  private static let more: [KeyRowKey] =
-    functionKeys + [.forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight] + systemKeys
-  private static let systemKeys: [KeyRowKey] = [.missionControl, .appWindows, .showDesktop, .apps, .notificationCenter]
-  private static let functionKeys = (1...12)
-    .map(KeyRowKey.function)
-
   /// The row's state.
   ///
   /// - Parameters:
   ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
+  ///   - row: Where the person's keys stand.
+  ///   - shortcuts: The person's own shortcuts.
   ///   - isEnabled: Whether its keys send.
   ///   - haptics: Whether its keys play haptics.
-  ///   - tip: Whether the tip about pasting without being asked shows over it.
+  ///   - tip: The tip over it, if one shows.
   ///   - mode: How fingers point now, which the mode key shows.
+  ///   - middleStart: The key first in view where the middle rests.
+  ///   - nudges: Whether the middle slides once and back as it first scrolls.
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
+    row: KeyRowArrangement = KeyRowCatalog.standard,
+    shortcuts: [RowShortcut] = [],
     isEnabled: Bool,
     haptics: Bool = false,
-    tip: Bool = false,
-    mode: TouchMode = .touch
+    tip: KeyRowTip? = nil,
+    mode: TouchMode = .touch,
+    middleStart: KeyRowKey? = nil,
+    nudges: Bool = false
   ) -> KeyRowState {
-    KeyRowState(
-      caps: first.map { cap($0, shown, mode: mode) },
-      more: more.map { cap($0, shown, mode: mode) },
+    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : [])
+    let tray = row.more + [.customize]
+    let arrows: [KeyRowKey] = row.arrows ? [.left, .up, .down, .right] : []
+    let byID = Dictionary(shortcuts.map { ($0.id, $0) }) { first, _ in first }
+    return KeyRowState(
+      caps: (row.left + row.middle + right + arrows + tray)
+        .map { cap($0, shown, mode: mode, shortcuts: byID) },
+      left: row.left,
+      middle: row.middle,
+      right: right,
+      tray: tray,
       trayOpen: shown.trayOpen,
       haptics: haptics,
-      tip: tip ? KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings) : nil,
-      isEnabled: isEnabled
+      tip: tip,
+      isEnabled: isEnabled,
+      middleStart: middleStart,
+      nudges: nudges
     )
   }
 
+  /// A key as it shows at rest, nothing latched, as Customize Keys lists it.
+  ///
+  /// - Parameters:
+  ///   - key: The key.
+  ///   - shortcuts: The person's own shortcuts, one of which it may be.
+  /// - Returns: Its face and name.
+  static func cap(_ key: KeyRowKey, shortcuts: [RowShortcut]) -> KeyRowCap {
+    let byID = Dictionary(shortcuts.map { ($0.id, $0) }) { first, _ in first }
+    return cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: byID)
+  }
+
+  /// The tip about pasting without being asked.
+  static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
+  /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
+  static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
+
   // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with
   // the mode, and a system action's key with its gesture.
-  private static func cap(_ key: KeyRowKey, _ shown: KeyRowPresses.Shown, mode: TouchMode) -> KeyRowCap {
+  private static func cap(
+    _ key: KeyRowKey,
+    _ shown: KeyRowPresses.Shown,
+    mode: TouchMode,
+    shortcuts: [String: RowShortcut]
+  ) -> KeyRowCap {
+    if case .shortcut(let id) = key {
+      let shortcut = shortcuts[id]
+      return KeyRowCap(
+        key: key,
+        face: .word(shortcut.map(RowShortcutRules.keys) ?? ""),
+        name: shortcut.map(RowShortcutRules.name) ?? "",
+        value: shortcut.map(RowShortcutRules.keys)
+      )
+    }
     let (face, name) = look(key)
     var cap = KeyRowCap(key: key, face: face, name: name, hint: KeyRowWords.hint(key))
     if key == .mode {
@@ -66,7 +104,7 @@ nonisolated enum KeyRowPresenter {
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
-        .map { Self.cap($0, shown, mode: mode) }
+        .map { Self.cap($0, shown, mode: mode, shortcuts: shortcuts) }
     }
     return cap
   }
@@ -76,6 +114,9 @@ nonisolated enum KeyRowPresenter {
     switch key {
     case .escape: (.word(KeyRowWords.escFace), KeyRowWords.escape)
     case .tab: (.word(KeyRowWords.tabFace), KeyRowWords.tab)
+    case .space: (.word(KeyRowWords.spaceFace), KeyRowWords.space)
+    case .returnKey: (.word(KeyRowWords.returnFace), KeyRowWords.returnKey)
+    case .delete: (.glyph(KeyRowSymbols.delete), KeyRowWords.delete)
     case .control: (.glyph(KeyRowSymbols.control), KeyRowWords.control)
     case .option: (.glyph(KeyRowSymbols.option), KeyRowWords.option)
     case .command: (.glyph(KeyRowSymbols.command), KeyRowWords.command)
@@ -102,6 +143,11 @@ nonisolated enum KeyRowPresenter {
     case .showDesktop: (.symbol(KeyRowSymbols.showDesktop), KeyRowWords.showDesktop)
     case .apps: (.symbol(KeyRowSymbols.apps), KeyRowWords.apps)
     case .notificationCenter: (.symbol(KeyRowSymbols.notificationCenter), KeyRowWords.notificationCenter)
+    case .desktopLeft: (.symbol(KeyRowSymbols.desktopLeft), KeyRowWords.desktopLeft)
+    case .desktopRight: (.symbol(KeyRowSymbols.desktopRight), KeyRowWords.desktopRight)
+    case .lookUp: (.symbol(KeyRowSymbols.lookUp), KeyRowWords.lookUp)
+    case .customize: (.symbol(KeyRowSymbols.customize), KeyRowWords.customize)
+    case .shortcut: (.word(""), "")
     }
   }
 

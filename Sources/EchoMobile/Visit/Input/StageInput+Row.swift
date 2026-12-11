@@ -3,7 +3,8 @@ import EchoUI
 
 extension StageInput {
   /// A key of the keys row: a finger landed on it, lifted, or its touch ended with no lift; or VoiceOver, Full Keyboard
-  /// Access or Switch Control pressed it. Its keys go to the Mac as the keyboard's do. More opens or closes its tray,
+  /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
+  /// keys go to the Mac as the keyboard's do. More opens or closes its tray,
   /// the Keyboard key closes it, as the keyboard is this device's, and a system action's key asks the Mac for it as the
   /// finger lands.
   ///
@@ -30,8 +31,13 @@ extension StageInput {
       toggles(keys.row { $0.cancel(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
-    case .openSystemSettings:
-      // Echo's page in the system's Settings opens through the window; nothing goes to the Mac.
+    case .landed(let key):
+      keys.row { row, _ in
+        row.landed(key, at: time)
+        return []
+      }
+    case .openSystemSettings, .rest, .laidOut, .nudged:
+      // The window's own: nothing goes to the Mac.
       break
     }
   }

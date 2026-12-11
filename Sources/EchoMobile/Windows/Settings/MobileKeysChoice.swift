@@ -1,8 +1,10 @@
+import CoreGraphics
 import EchoFront
 
 /// The keyboard's part of Settings as it stands: the control shortcut, whether it is being recorded and what the last
 /// key typed meanwhile did, whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space, whether the keys row was asked for, whether
-/// its keys play haptics and whether the device plays any, how held keys repeat, and whether ⌘. goes as Esc.
+/// its keys play haptics and whether the device plays any, how held keys repeat, and whether ⌘. goes as Esc; the keys
+/// row as the person arranged it, the width it last laid out at, and a shortcut of theirs while its form is open.
 nonisolated struct MobileKeysChoice: Equatable {
   /// The choices for the keys that go to the Mac: the control shortcut, the remaps, the repeat's pace and ⌘. as Esc.
   var keyboard = KeyboardChoice()
@@ -16,4 +18,14 @@ nonisolated struct MobileKeysChoice: Equatable {
   var haptics = true
   /// Whether the device plays haptics.
   var playsHaptics = false
+  /// The keys row as the person arranged it, and their own shortcuts.
+  var row = KeyRowChoice()
+  /// How wide the keys row last laid out; nil before it first showed.
+  var rowWidth: CGFloat?
+  /// How fingers point now, which the row's Pointing key shows.
+  var mode = TouchMode.touch
+  /// A shortcut of the person's own as its form stands, while the form is open.
+  var shortcut: ShortcutDraft?
+  /// The visited Mac's name, which a shortcut's warning names; nil with no visit.
+  var mac: String?
 }

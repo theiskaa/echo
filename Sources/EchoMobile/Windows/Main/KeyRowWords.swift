@@ -11,6 +11,31 @@ nonisolated enum KeyRowWords {
     localized: "tab",
     comment: "Keys row: the face of the Tab key, as a Mac prints it"
   )
+  static let spaceFace = String(localized: "space", comment: "Keys row: the face of the Space key")
+  static let returnFace = String(localized: "return", comment: "Keys row: the face of the Return key")
+  static let space = String(localized: "Space", comment: "Keys row, VoiceOver: the Space key")
+  static let returnKey = String(localized: "Return", comment: "Keys row, VoiceOver: the Return key")
+  static let delete = String(localized: "Delete", comment: "Keys row, VoiceOver: the ⌫ key, which deletes back")
+  static let desktopLeft = String(
+    localized: "Desktop on the Left",
+    comment: "Keys row: the key that moves the Mac to its desktop on the left"
+  )
+  static let desktopRight = String(
+    localized: "Desktop on the Right",
+    comment: "Keys row: the key that moves the Mac to its desktop on the right"
+  )
+  static let lookUp = String(
+    localized: "Look Up",
+    comment: "Keys row: the key that looks up the word under the Mac's pointer; macOS's own name"
+  )
+  static let customize = String(
+    localized: "Customize Keys",
+    comment: "Keys row: the last key of More's tray, which opens the page where the person arranges the row's keys"
+  )
+  static let scrollTip = String(
+    localized: "Swipe these keys for more.",
+    comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
+  )
   static let homeFace = String(localized: "home", comment: "Keys row: the face of the Home key")
   static let endFace = String(localized: "end", comment: "Keys row: the face of the End key")
   static let pageUpFace = String(localized: "page up", comment: "Keys row: the face of the Page Up key")
@@ -76,7 +101,7 @@ nonisolated enum KeyRowWords {
   static let held = String(localized: "Held", comment: "Keys row, VoiceOver: a modifier a finger holds down")
 
   static func function(_ number: Int) -> String {
-    String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F12, on its face and to VoiceOver")
+    String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F19, on its face and to VoiceOver")
   }
 
   static let touch = String(
