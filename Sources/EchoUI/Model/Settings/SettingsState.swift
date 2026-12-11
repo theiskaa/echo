@@ -13,6 +13,10 @@ public struct SettingsState: Equatable, Sendable {
   /// Where the window buttons end, which the toggle and the title band's words keep clear of
   /// (``MainLayout/windowButtons``).
   public var windowButtons: CGPoint
+  /// The sheet that pairs an iPhone or iPad, while it is up or going away; nil otherwise.
+  public var pairCode: PairCodeState?
+  /// Whether that sheet is up: false as it goes away, which it does still drawn.
+  public var showsPairCode: Bool
 
   /// Creates the state.
   public init(
@@ -20,8 +24,12 @@ public struct SettingsState: Equatable, Sendable {
     title: String,
     sectionTitle: String,
     pages: [SettingsPage],
-    windowButtons: CGPoint
+    windowButtons: CGPoint,
+    pairCode: PairCodeState? = nil,
+    showsPairCode: Bool = false
   ) {
+    self.pairCode = pairCode
+    self.showsPairCode = showsPairCode
     self.sidebar = sidebar
     self.title = title
     self.sectionTitle = sectionTitle

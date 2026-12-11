@@ -36,6 +36,14 @@ public enum SettingsEvent: Equatable, Sendable {
   case showInFinder
   /// Opens Login Items in System Settings, where Open at login waits for approval.
   case openLoginItems
+  /// Shows the code an iPhone or iPad scans to pair, on its sheet, or a new one after it stopped.
+  case showPairCode
+  /// Closes that sheet, which ends its codes.
+  case closePairCode
+  /// Allows the device that scanned the code.
+  case allowScan
+  /// Doesn't allow it.
+  case denyScan
   /// Opens the editor of this Mac's name and icon.
   case editThisMac
   /// Something the person does in that editor.

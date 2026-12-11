@@ -25,6 +25,12 @@ struct SharingPage: View {
             selected: state.newMacs.control
           ) { send(.newMacsControl($0)) }
         }
+        if let pair = state.pairCode {
+          FormRow(symbol: pair.symbol, title: pair.title, detail: pair.detail) {
+            Button(pair.show) { send(.showPairCode) }
+              .buttonStyle(.capsule(.quiet, .small))
+          }
+        }
         SwitchRow(row: state.openAtLogin) { send(.openAtLogin($0)) }
         if let problem = state.openAtLoginProblem {
           WarningRow(row: problem, send: send)
@@ -69,6 +75,15 @@ struct SharingPage: View {
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
       .background(Palette.card)
+  }
+
+  #Preview("With the row that pairs an iPhone or iPad, light and dark") {
+    LightAndDark(alignment: .top) {
+      SharingPage(state: PreviewStates.settingsSharingPairs) { _ in }
+        .padding(SettingsLayout.columnInset)
+        .frame(width: SettingsLayout.column)
+        .background(Palette.card)
+    }
   }
 
   #Preview("Permissions off, asked for, and reopening") {

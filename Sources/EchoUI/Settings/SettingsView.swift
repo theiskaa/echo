@@ -31,6 +31,16 @@ public struct SettingsView: View {
     }
     .background(Palette.groundRecessed)
     .ignoresSafeArea()
+    .sheet(isPresented: pairCodeShown) {
+      if let pairCode = state.pairCode {
+        PairCodeSheet(state: pairCode, send: send)
+      }
+    }
+  }
+
+  // The sheet goes away only when the window says so: Esc and Done ask, and what they end is the window's to end.
+  private var pairCodeShown: Binding<Bool> {
+    Binding(get: { state.showsPairCode }, set: { if !$0 { send(.closePairCode) } })
   }
 }
 

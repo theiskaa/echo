@@ -28,6 +28,8 @@ public struct PanelState: Equatable, Sendable {
   public var emptyDetail: String
   /// "Open Setup".
   public var openSetup: String
+  /// "Pair iPhone or iPad…", above Settings while this Mac is shared; nil otherwise.
+  public var pairCode: String?
   /// "Settings…".
   public var settings: String
   /// Settings' shortcut, as written.
@@ -69,8 +71,10 @@ public struct PanelState: Equatable, Sendable {
     checkUpdates: String,
     quit: String,
     quitKeys: String,
-    quitKey: KeyEquivalent
+    quitKey: KeyEquivalent,
+    pairCode: String? = nil
   ) {
+    self.pairCode = pairCode
     self.shareTitle = shareTitle
     self.shareDetail = shareDetail
     self.isSharing = isSharing

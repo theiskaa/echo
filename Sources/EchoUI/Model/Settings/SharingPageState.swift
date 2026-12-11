@@ -18,6 +18,8 @@ public struct SharingPageState: Equatable, Sendable {
   public var shareProblem: WarningRowState?
   /// What a new Mac may do.
   public var newMacs: NewMacsRowState
+  /// The row that shows the code an iPhone or iPad scans to pair, where there is one.
+  public var pairCode: PairCodeRowState?
   /// The switch that opens Echo at login.
   public var openAtLogin: SwitchRowState
   /// Why Open at login didn't change, under its switch; nil while nothing is wrong.
@@ -41,8 +43,10 @@ public struct SharingPageState: Equatable, Sendable {
     openAtLogin: SwitchRowState,
     openAtLoginProblem: WarningRowState?,
     permissionsTitle: String,
-    permissions: [PermissionRowState]
+    permissions: [PermissionRowState],
+    pairCode: PairCodeRowState? = nil
   ) {
+    self.pairCode = pairCode
     self.name = name
     self.symbol = symbol
     self.nameDetail = nameDetail
