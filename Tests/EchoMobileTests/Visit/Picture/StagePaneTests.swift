@@ -267,6 +267,39 @@ struct StagePaneTests {
     #expect(told.all == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
+  @Test("a fold to the outer display tells one viewport once the fold and the stage have stayed, none while it moves")
+  func foldSettles() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
+    pane.folded(.closed)
+    pane.folded(.closed)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    #expect(told.all.last == Viewport(display: 2, width: 1146, height: 716))
+  }
+
+  @Test("a fold that comes back where it began, its size as it was, tells none")
+  func hesitantFold() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 951, height: 669))
+    pane.folded(.half)
+    pane.folded(.open)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: FoldHold.still)
+    await eventually { clock.sleeping == 0 }
+    await settle(turns: 100)
+    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
+  }
+
   @Test("a window resized by hand past square tells its size as the resizing ends, not a turn later")
   func resizedPastSquare() async {
     let clock = ManualClock()

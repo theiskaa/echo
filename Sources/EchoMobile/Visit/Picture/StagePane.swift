@@ -150,6 +150,9 @@ final class StagePane {
   @ObservationIgnored private var window = CGSize.zero
   // The wait for the stage to stay at one size, once the device turned.
   @ObservationIgnored private var turnTimer: Task<Void, Never>?
+  // When a fold of the device's hinge holds the viewport, and the wait for it to end.
+  @ObservationIgnored private var foldHold = FoldHold()
+  @ObservationIgnored private var foldTimer: Task<Void, Never>?
   // The wait for the Mac's focus to settle, which a newer focus or a new session cancels.
   @ObservationIgnored private var focusTimer: Task<Void, Never>?
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
@@ -202,6 +205,7 @@ final class StagePane {
     gestureTipTimer?.cancel()
     settleTimer?.cancel()
     turnTimer?.cancel()
+    foldTimer?.cancel()
     focusTimer?.cancel()
     restTimer?.cancel()
     swapTimer?.cancel()
@@ -695,9 +699,22 @@ final class StagePane {
     if turning, !report.holds(.resizing) {
       turn()
     }
+    if resized {
+      foldHold.roomChanged(at: elapsed())
+    }
     self.window = window
     let viewport = next()
     tell(reshaping ? endReshaping() : viewport)
+  }
+
+  /// The device's hinge, as the stage reads it while it shows: a fold that changes holds the viewport until the fold
+  /// has stayed as it is, and the stage's size too if it changed meanwhile (``FoldHold``), then tells the size it ended
+  /// at, only if it changed.
+  ///
+  /// - Parameter fold: How the hinge is folded; nil once there is none.
+  func folded(_ fold: FoldHold.Fold?) {
+    foldHold.hinge(fold, at: elapsed())
+    holdForFold()
   }
 
   /// Whether the person is resizing the window by hand: nothing is told meanwhile, and the size it ends at once done.
@@ -889,6 +906,24 @@ final class StagePane {
     turnTimer = after(Motion.roomSettle) { pane in
       pane.turnTimer = nil
       pane.tell(pane.release(.turning))
+    }
+  }
+
+  // While a fold holds, the viewport waits until the hold's end, which a later fold or a new size may have moved on
+  // meanwhile, so it looks again then. A wait under way stands, as it looks again as it ends.
+  private func holdForFold() {
+    let now = elapsed()
+    guard foldTimer == nil, foldHold.holds(at: now), let until = foldHold.until else {
+      return
+    }
+    report.hold(.folding)
+    foldTimer = after(until - now) { pane in
+      pane.foldTimer = nil
+      if pane.foldHold.holds(at: pane.elapsed()) {
+        pane.holdForFold()
+      } else {
+        pane.tell(pane.release(.folding))
+      }
     }
   }
 

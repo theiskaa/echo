@@ -148,6 +148,7 @@
       addScrolls()
       addFingers()
       addPencil()
+      followHinge()
       gestures.controlling = { [weak self] in
         self?.pane?.input.controlling == true
       }
