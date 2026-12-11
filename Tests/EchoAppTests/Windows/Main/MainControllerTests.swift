@@ -1,6 +1,7 @@
 import EchoFront
 import EchoHost
 import EchoLink
+import EchoTestSupport
 import Foundation
 import Testing
 
@@ -45,10 +46,8 @@ struct MainControllerTests {
 
   @Test("the sidebar the person hid stays hidden in the next window, and showing it over the card changes nothing")
   func toggleRemembered() throws {
-    let suite = "echo-tests-sidebar"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defaults.removePersistentDomain(forName: suite)
-    defer { defaults.removePersistentDomain(forName: suite) }
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     let first = controller(Preferences(defaults))
     first.toggleSidebar()
     #expect(controller(Preferences(defaults)).session.sidebar.hidden)
@@ -61,10 +60,8 @@ struct MainControllerTests {
 
   @Test("a name typed shows at once; Esc puts it back, Save keeps it, and nothing after either counts")
   func editingThisMac() throws {
-    let suite = "echo-tests-editing"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defaults.removePersistentDomain(forName: suite)
-    defer { defaults.removePersistentDomain(forName: suite) }
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     let preferences = Preferences(defaults)
     let main = controller(preferences)
     main.send(.edit(.thisMac, .onRow))
@@ -83,10 +80,8 @@ struct MainControllerTests {
 
   @Test("anything else done in the window keeps the name being changed, and none is changed in place under a question")
   func editingEnds() throws {
-    let suite = "echo-tests-editing-ends"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defaults.removePersistentDomain(forName: suite)
-    defer { defaults.removePersistentDomain(forName: suite) }
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     let preferences = Preferences(defaults)
     let main = controller(preferences)
     main.send(.edit(.thisMac, .onRow))

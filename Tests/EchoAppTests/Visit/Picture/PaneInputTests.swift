@@ -13,9 +13,9 @@ struct PaneInputTests {
 
   @Test("a key the tap caught goes nowhere while control doesn't reach the other Mac")
   func caughtNotControlling() throws {
-    let defaults = try #require(UserDefaults(suiteName: "echo-tests-pane-input"))
+    let suite = try TestDefaults()
     let recorder = Recorder<InputMessage>()
-    let routing = PaneInput(picture: PictureView(), preferences: Preferences(defaults)) {}
+    let routing = PaneInput(picture: PictureView(), preferences: Preferences(suite.defaults)) {}
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     let key = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
     routing.caught(key, isPaste: false)

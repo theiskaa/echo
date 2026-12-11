@@ -1,4 +1,5 @@
 import EchoFront
+import EchoTestSupport
 import EchoUI
 import Foundation
 import Testing
@@ -90,10 +91,8 @@ struct PreferencesTests {
 
   @Test("names and icons kept by another version that no longer read are dropped, and each Mac shows its own")
   func unreadableLooks() throws {
-    let suite = "echo-tests-looks"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defaults.removePersistentDomain(forName: suite)
-    defer { defaults.removePersistentDomain(forName: suite) }
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
     defaults.set(Data("[1, 2]".utf8), forKey: "macLooks")
     #expect(Preferences(defaults).looks == MacLooks())
   }
