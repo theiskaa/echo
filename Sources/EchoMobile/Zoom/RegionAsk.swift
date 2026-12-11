@@ -6,7 +6,9 @@ import EchoWire
 /// its size on each side, so small pans need nothing new, or all of the display where that part would cover
 /// ``whole`` of it or more. Nothing new is asked while the zoom moves, and once it settles only as what shows comes
 /// within a quarter of the margin of the part's edge, or the zoom has moved more than ``drift`` from the one the part
-/// was asked at. Each new part costs the Mac a new picture from a coarse start, which the margin keeps rare. Pure.
+/// was asked at. While the view is pushed or glides one way, the part reaches twice the margin ahead and half behind,
+/// so a steady push asks less often. Each new part costs the Mac a new picture from a coarse start, which the margin
+/// keeps rare. Pure.
 nonisolated struct RegionAsk: Equatable {
   /// The margin round what shows, as a share of its size on each side. A starting value.
   static let margin: CGFloat = 0.15
@@ -17,6 +19,9 @@ nonisolated struct RegionAsk: Equatable {
   static let drift: CGFloat = 0.15
   // How near the part's edge, as a share of the margin, what shows comes before the part is asked afresh.
   private static let nearing: CGFloat = 0.25
+  // The margin ahead of a view pushed one way, and behind it, as shares of the margin.
+  private static let ahead: CGFloat = 2
+  private static let behind: CGFloat = 0.5
 
   /// The part asked, as shares of the display; nil for all of it.
   private(set) var part: CGRect?
@@ -45,10 +50,18 @@ nonisolated struct RegionAsk: Equatable {
   ///   - shown: What shows, as shares of the display; nil at Fit.
   ///   - zoom: The zoom's size, in screen points for each of the Mac's points.
   ///   - picture: The pixels the whole picture takes at that zoom, as the Mac is asked for all of its display.
-  ///   - settled: Whether the zoom has settled; nothing new is asked while it moves.
+  ///   - settled: Whether the zoom has settled, or is let go for where it comes to rest, or a finger rests; nothing new
+  ///     is asked while it moves.
+  ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   /// - Returns: Whether the ask changed.
   @discardableResult
-  mutating func ask(shown: CGRect?, zoom: CGFloat, picture: CGSize, settled: Bool) -> Bool {
+  mutating func ask(
+    shown: CGRect?,
+    zoom: CGFloat,
+    picture: CGSize,
+    settled: Bool,
+    heading: CGPoint = .zero
+  ) -> Bool {
     guard settled else {
       return false
     }
@@ -56,8 +69,17 @@ nonisolated struct RegionAsk: Equatable {
       return set(nil, pixels: picture, zoom: nil)
     }
     let margin = (x: shown.width * Self.margin, y: shown.height * Self.margin)
-    let wanted = shown.insetBy(dx: -margin.x, dy: -margin.y)
-      .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    let left = margin.x * Self.reach(heading.x < 0, heading.x > 0)
+    let right = margin.x * Self.reach(heading.x > 0, heading.x < 0)
+    let top = margin.y * Self.reach(heading.y < 0, heading.y > 0)
+    let bottom = margin.y * Self.reach(heading.y > 0, heading.y < 0)
+    let wanted = CGRect(
+      x: shown.minX - left,
+      y: shown.minY - top,
+      width: shown.width + left + right,
+      height: shown.height + top + bottom
+    )
+    .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     let part = wanted.width * wanted.height >= Self.whole ? nil : wanted
     guard due(shown, margin: margin, zoom: zoom) else {
       return false
@@ -66,6 +88,11 @@ nonisolated struct RegionAsk: Equatable {
       CGSize(width: round(picture.width * part.width), height: round(picture.height * part.height))
     }
     return set(part, pixels: pixels ?? picture, zoom: zoom)
+  }
+
+  // How far a side's margin reaches, as a share of the margin: farther ahead, less behind.
+  private static func reach(_ isAhead: Bool, _ isBehind: Bool) -> CGFloat {
+    isAhead ? ahead : isBehind ? behind : 1
   }
 
   /// Forgets what was asked, as for another display: the next ask goes whatever it is.

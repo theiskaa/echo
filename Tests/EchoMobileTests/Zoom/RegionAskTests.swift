@@ -70,4 +70,14 @@ struct RegionAskTests {
     #expect(!asked)
     #expect(ask.region == nil)
   }
+
+  @Test("a push reaches twice the margin ahead and half behind")
+  func push() throws {
+    var ask = RegionAsk()
+    ask.ask(shown: shown, zoom: 1, picture: picture, settled: true, heading: CGPoint(x: 1, y: 0))
+    let part = try #require(ask.part)
+    let margin = shown.width * RegionAsk.margin
+    #expect(abs(part.maxX - (shown.maxX + 2 * margin)) < 0.000_001)
+    #expect(abs(part.minX - (shown.minX - margin / 2)) < 0.000_001)
+  }
 }
