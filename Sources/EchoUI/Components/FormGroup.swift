@@ -10,11 +10,8 @@ struct FormGroup<Content: View>: View {
   var look = FormLook.window
   /// The words at the trailing end of the title's line that do something, if any; drawn with a title.
   var action: FormAction?
-  /// Whether its rows lead with a tile, which the lines between them start past; where none does, the lines start where
-  /// the rows' words do.
-  var tiles = true
-  /// Whether those tiles are icons in colours of their own (``FormRow``), which are smaller than the look's tile.
-  var icons = false
+  /// What its rows lead with, which the lines between them start past.
+  var rowsLead = RowLead.tile
   @ViewBuilder let content: Content
   // How much the rows' tiles have grown with text, which the lines between the rows start past.
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
@@ -72,7 +69,13 @@ struct FormGroup<Content: View>: View {
   }
 
   private var separator: EdgeInsets {
-    look.separator(tile: tiles ? (icons ? IconLayout.icon : look.tile) * tileScale : nil)
+    let tile: CGFloat? =
+      switch rowsLead {
+      case .tile: look.tile
+      case .icon: IconLayout.icon
+      case .nothing: nil
+      }
+    return look.separator(tile: tile.map { $0 * tileScale })
   }
 
   // The title with the words that act at its trailing end, if any. Where text grows and the two don't fit on one line,

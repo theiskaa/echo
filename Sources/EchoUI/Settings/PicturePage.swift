@@ -18,7 +18,7 @@ struct PicturePage: View {
       }
     }
     if let row = state.saveEnergy {
-      FormGroup(footnote: state.saveEnergyNote, look: look, tiles: row.symbol != nil) {
+      FormGroup(footnote: state.saveEnergyNote, look: look, rowsLead: row.symbol != nil ? .tile : .nothing) {
         SwitchRow(row: row, set: saveEnergy)
       }
     }

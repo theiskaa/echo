@@ -12,13 +12,13 @@ struct MobileKeyboardPage<Recorder: View>: View {
 
   var body: some View {
     SheetPage(title: title) {
-      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, tiles: false) {
+      FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, rowsLead: .nothing) {
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
         if let haptics = state.haptics {
           SwitchRow(row: haptics) { send(.haptics($0)) }
         }
       }
-      FormGroup(title: state.keyRepeat, footnote: state.repeatFootnote, look: .sheet, tiles: false) {
+      FormGroup(title: state.keyRepeat, footnote: state.repeatFootnote, look: .sheet, rowsLead: .nothing) {
         StepperRow(row: state.repeatDelay) { send(.repeatDelay($0)) }
         StepperRow(row: state.repeatRate) { send(.repeatRate($0)) }
       }
@@ -30,7 +30,7 @@ struct MobileKeyboardPage<Recorder: View>: View {
             recorder
           }
         }
-        FormGroup(footnote: state.hardwareFootnote, look: .sheet, tiles: false) {
+        FormGroup(footnote: state.hardwareFootnote, look: .sheet, rowsLead: .nothing) {
           SwitchRow(row: state.remaps) { send(.remaps($0)) }
           SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
         }

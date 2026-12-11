@@ -9,7 +9,7 @@ struct MobileSettingsHome: View {
   var body: some View {
     SheetPage(title: state.title) {
       ForEach(state.sections, id: \.first?.section) { group in
-        FormGroup(look: .sheet, icons: true) {
+        FormGroup(look: .sheet, rowsLead: .icon) {
           ForEach(group) { row in
             PageLink(
               page: MobileSettingsPage.section(row.section),

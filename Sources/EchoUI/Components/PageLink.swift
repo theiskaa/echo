@@ -49,7 +49,7 @@ struct PageLink<Page: Hashable>: View {
   #Preview("A section's rows, light and dark") {
     LightAndDark(alignment: .top) {
       NavigationStack {
-        FormGroup(look: .sheet, icons: true) {
+        FormGroup(look: .sheet, rowsLead: .icon) {
           ForEach(Array(PreviewStates.mobileSettings.sections.joined())) { row in
             PageLink(
               page: row.section,

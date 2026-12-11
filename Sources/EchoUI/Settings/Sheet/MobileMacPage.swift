@@ -30,7 +30,7 @@ struct MobileMacPage: View {
         }
       }
       if let pointing = state.pointing[mac.id] {
-        FormGroup(footnote: state.pointingFootnote, look: .sheet, tiles: false) {
+        FormGroup(footnote: state.pointingFootnote, look: .sheet, rowsLead: .nothing) {
           MenuRow(row: pointing) { send(.macPointing(mac.id, $0)) }
         }
       }
