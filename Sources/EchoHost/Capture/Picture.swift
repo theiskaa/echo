@@ -53,6 +53,11 @@ actor Picture {
   private let hidden: HiddenWindows
   private let showingPointer: Bool
   private var watching: UInt64?
+  // The windows the running stream's filter leaves out, as the capture found them: none until a new stream has taken
+  // its first filter. Told to `hidden` with each change, for those waiting on a window to be left out.
+  private var leftOut: Set<CGWindowID> = []
+  // Starts under way: a stream that is being made counts as running, with nothing left out yet.
+  private var starts = 0
   // Once finished, for good: a viewport that comes in after Stop never starts the picture again.
   private var finished = false
   // While `start` waits for its stream: a filter change then is applied by `start`, once the stream runs.
@@ -173,14 +178,27 @@ actor Picture {
     if let resized = await resize(for: viewport) {
       return resized
     }
-    // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
-    halt()
-    await stopStream()
-    // Finished while waiting, at this or any later wait: nothing starts, and no watcher outlives the picture.
+    // Finished while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
     guard !finished else {
       throw .captureFailed
     }
     watchHidden()
+    // A stream being made counts as running with nothing left out, from before the old one stops until this start
+    // ends: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept waiting on one that
+    // never ran.
+    starts += 1
+    leftOut = []
+    tellLeftOut()
+    defer {
+      starts -= 1
+      tellLeftOut()
+    }
+    // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
+    halt()
+    await stopStream()
+    guard !finished else {
+      throw .captureFailed
+    }
     let hiding = hidden.numbers
     let screen = try await Screen.current(hiding: hiding)
     guard !finished, let display = screen.display(viewport.display) else {
@@ -232,6 +250,8 @@ actor Picture {
       try ran.get()
       throw .captureFailed
     }
+    leftOut = Set(screen.hidden.map(\.windowID))
+    tellLeftOut()
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
     guard await settled(stream, hiding: hiding), self.stream === stream else {
       throw .captureFailed
@@ -392,6 +412,11 @@ actor Picture {
         return false
       }
       if let screen, await stream.hide(screen.hidden, on: display) {
+        // Said only for the stream still running: one replaced meanwhile says nothing for its successor.
+        if number == streamNumber, self.stream === stream {
+          leftOut = Set(screen.hidden.map(\.windowID))
+          tellLeftOut()
+        }
         return true
       }
     }
@@ -453,7 +478,17 @@ actor Picture {
   private func stopStream() async {
     let stream = stream
     self.stream = nil
+    tellLeftOut()
     await stop(stream)
+  }
+
+  // What the picture leaves out now, for those waiting on a window: nothing of it can go while no stream runs and
+  // none starts. Every caller that takes the stream away has halted the picture first.
+  private func tellLeftOut() {
+    guard let watching else {
+      return
+    }
+    hidden.left(out: stream == nil && starts == 0 ? nil : leftOut, by: watching)
   }
 
   private func stop(_ stream: ScreenStream?) async {
@@ -717,6 +752,7 @@ actor Picture {
       // Taken now, so a start that is under way keeps the stream it is making.
       let stream = stream
       self.stream = nil
+      tellLeftOut()
       // Unstructured: this runs inside an encode's callback, which can't wait; the stop follows on this actor.
       Task { await self.stop(stream) }
       return
