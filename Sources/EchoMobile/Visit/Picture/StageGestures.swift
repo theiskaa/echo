@@ -71,7 +71,7 @@
       case .hold, .twoFingerHold:
         let hold = UILongPressGestureRecognizer(target: target, action: action)
         hold.numberOfTouchesRequired = count
-        hold.minimumPressDuration = KeyRowLayout.hold / .seconds(1)
+        hold.minimumPressDuration = StageGesture.holdTime / .seconds(1)
         hold.allowableMovement = StageGesture.holdSlack
         gesture = hold
       case .pinch:

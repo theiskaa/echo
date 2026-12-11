@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import EchoUI
+@testable import EchoMobile
 
 struct KeyboardLiftTests {
   // A picture from the room's top to 800 points down, under a row whose top is at 760.

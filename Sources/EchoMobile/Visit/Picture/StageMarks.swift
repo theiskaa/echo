@@ -131,7 +131,7 @@
         return
       }
       holdRing = ring
-      let wait = KeyRowLayout.hold / .seconds(1)
+      let wait = StageGesture.holdTime / .seconds(1)
       let fill = CABasicAnimation(keyPath: "strokeEnd")
       fill.fromValue = reduceMotion ? 1 : 0
       fill.toValue = 1

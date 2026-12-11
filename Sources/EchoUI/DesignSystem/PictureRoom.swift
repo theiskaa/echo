@@ -4,7 +4,7 @@ import SwiftUI
 /// the picture's room ends ``gap`` above the row, so the picture fits and centres above the row with nothing of it
 /// covered or cut, whatever the display's shape, and has the whole room again once the row goes. A keyboard takes none
 /// of the room: it comes and goes with every field, and each new fit starts the Mac's picture afresh, so the picture
-/// keeps the fit it has and rises clear of the keyboard instead (``KeyboardLift``). At 100% the picture has the whole
+/// keeps the fit it has and rises clear of the keyboard instead. At 100% the picture has the whole
 /// room and scrolls clear of what stands at its foot. Pure.
 public struct PictureRoom: Equatable, Sendable {
   /// Between the picture's card and the keys row under it: the card's inset from the window's edges, so the card

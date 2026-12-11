@@ -2,9 +2,9 @@ import EchoUI
 
 /// One modifier on the keys row, latched as iOS's own Shift is. A tap holds it for the next key, click or scroll; a
 /// second tap soon after locks it until it is tapped again; a tap later lets it go. A touch that stays on the key past
-/// ``KeyRowLayout/hold``, or while another input comes, is a hold: the modifier is down while the finger stays, and the
-/// latch is left as it was; so is a touch that ends with no lift. Its key is down on the Mac from the moment a finger
-/// lands, so a click there meanwhile is a ⌘-click and menus show their ⌥ items. Pure.
+/// ``StageGesture/holdTime``, or while another input comes, is a hold: the modifier is down while the finger stays,
+/// and the latch is left as it was; so is a touch that ends with no lift. Its key is down on the Mac from the moment a
+/// finger lands, so a click there meanwhile is a ⌘-click and menus show their ⌥ items. Pure.
 nonisolated struct ModifierLatch {
   // Where taps and uses left it.
   private enum Settled {
@@ -55,7 +55,7 @@ nonisolated struct ModifierLatch {
       return
     }
     self.touched = nil
-    guard !holds, time - touched <= KeyRowLayout.hold else {
+    guard !holds, time - touched <= StageGesture.holdTime else {
       return
     }
     switch settled {
@@ -63,7 +63,7 @@ nonisolated struct ModifierLatch {
       settled = .once
       tapped = time
     case .once:
-      let soon = tapped.map { touched - $0 <= KeyRowLayout.hold } ?? false
+      let soon = tapped.map { touched - $0 <= StageGesture.holdTime } ?? false
       settled = soon ? .locked : .off
     case .locked:
       settled = .off

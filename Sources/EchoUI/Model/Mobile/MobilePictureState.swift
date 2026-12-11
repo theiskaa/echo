@@ -15,8 +15,8 @@ public struct MobilePictureState: Equatable, Sendable {
   /// The line at the picture's foot, played as it comes: the control shortcut as a visit's picture first arrives, or
   /// how to switch the Mac's apps; nil while none applies.
   public var hint: ControlHintState?
-  /// How far the picture's card rises at Fit, in whole points, so the place the person works at shows above a keyboard
-  /// (``KeyboardLift``); none with the keys row alone, which the picture's room ends above.
+  /// How far the picture's card rises at Fit, in whole points, so the place the person works at shows above a
+  /// keyboard; none with the keys row alone, which the picture's room ends above.
   public var lift: CGFloat
   /// How much of the picture's foot is covered, which the notes and the line stand above: by a keyboard that reaches
   /// it at Fit, and by the keys row too at 100%.
