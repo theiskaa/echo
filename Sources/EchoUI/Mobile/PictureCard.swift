@@ -123,7 +123,7 @@ struct PictureCard<Picture: View>: View {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.mobilePictures, id: \.name) { sample in
         PictureCard(state: sample.state) {
-          PreviewStates.mobileStandIn
+          PreviewStates.mobileStandIn(for: sample.state)
         }
         .frame(width: 320, height: 240)
       }
@@ -134,7 +134,7 @@ struct PictureCard<Picture: View>: View {
 
   #Preview("Paused, dark") {
     PictureCard(state: PreviewStates.mobilePaused) {
-      PreviewStates.mobileStandIn
+      PreviewStates.mobileStandIn(for: PreviewStates.mobilePaused)
     }
     .frame(width: 640, height: 480)
     .padding(Spacing.l)

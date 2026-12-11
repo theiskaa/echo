@@ -317,7 +317,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
           MobileMainView(state: sample.state) { _ in
           } picture: {
-            PreviewStates.mobileStandIn
+            PreviewStates.mobileStandIn(for: sample.state.picture)
           } recorder: {
             EmptyView()
           }
@@ -334,7 +334,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         ForEach(PreviewStates.mobileMains, id: \.name) { sample in
           MobileMainView(state: sample.state) { _ in
           } picture: {
-            PreviewStates.mobileStandIn
+            PreviewStates.mobileStandIn(for: sample.state.picture)
           } recorder: {
             EmptyView()
           }

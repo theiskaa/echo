@@ -136,12 +136,14 @@
       if let state {
         MobileMainView(state: scaled(state), send: answer) {
           ZStack {
-            if let screen {
-              screen.clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
-                .modifier(AtPictureFrame())
-            } else {
-              PreviewStates.mobileStandIn
+            Group {
+              if let screen {
+                screen
+              } else {
+                PreviewStates.wallpaper
+              }
             }
+            .modifier(SampleStandIn(onStage: stage != nil, controlling: state.picture?.chrome.mode == .controlling))
             stage
           }
         } recorder: {

@@ -350,12 +350,15 @@
     static let wideDisplayShape = CGSize(width: 3440, height: 1440)
     static let uprightDisplayShape = CGSize(width: 1440, height: 2560)
 
-    /// A stand-in for the Mac's picture on iOS, with the corner the stage rounds its own layer by, where the picture
-    /// stands in its card's room.
-    @MainActor static var mobileStandIn: some View {
+    /// A stand-in for the Mac's picture on iOS with no live stage over it, where the picture stands in its card's
+    /// room, drawn as the stage draws the picture in the product (``SampleStandIn``).
+    ///
+    /// - Parameter picture: The sample's picture, which says whether its visit controls the Mac.
+    /// - Returns: The stand-in.
+    @MainActor
+    static func mobileStandIn(for picture: MobilePictureState?) -> some View {
       wallpaper
-        .clipShape(RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous))
-        .modifier(AtPictureFrame())
+        .modifier(SampleStandIn(onStage: false, controlling: picture?.chrome.mode == .controlling))
     }
 
     /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its

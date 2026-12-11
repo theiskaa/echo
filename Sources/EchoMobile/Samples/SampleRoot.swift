@@ -25,7 +25,7 @@
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
         shape: sample.shape,
         typing: sample.keyboard == "YES",
-        stage: stage,
+        stage: pane.map { StagePicture(pane: $0) },
         scale: pane?.scale ?? .fit,
         ask: { pane?.ask($0) }
       ) { room in
@@ -65,10 +65,5 @@
       }
     }
 
-    @ViewBuilder private var stage: some View {
-      if let pane {
-        StagePicture(pane: pane)
-      }
-    }
   }
 #endif
