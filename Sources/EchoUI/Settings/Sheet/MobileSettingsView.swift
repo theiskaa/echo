@@ -3,12 +3,12 @@ import SwiftUI
 /// Settings on iOS, in a sheet over the window, organised as iOS's own Settings is: a first page with a row for each
 /// section, where it stands at the row's end, in groups; and a page for each, opened over the first in the sheet, with
 /// the way back in its bar. A paired Mac's page opens from Macs, and the gestures from Touch, as Help › Gestures lists
-/// them. The pages open are the state's, so Settings opens on its first page each time, and a sample can show any
-/// page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a sidebar and a page for each
-/// section. Its sections, their symbols and names, its rows, Picture's page, the shortcut's card, About and Forget's
-/// question are the Mac's; the card's recorder is the view given, which takes the next key typed while the card waits.
-/// Esc on a keyboard closes Settings from whichever page is in front, as it closes a sheet on iOS, while the state says
-/// it does; a page back is the bar's own button.
+/// them. The pages open are the state's, so Settings opens on its first page each time, and a sample can show any page.
+/// It is iOS's own because it is a sheet: the Mac's Settings is a window with a sidebar and a page for each section.
+/// Its sections, their symbols and names, its rows, Picture's page, the shortcut's card, About and Forget's question
+/// are the Mac's; Customize Keys and the form for a shortcut open from Keyboard; the card's recorder is the view given,
+/// which takes the next key typed while the card waits. Esc on a keyboard closes Settings from whichever page is in
+/// front, as it closes a sheet on iOS, while the state says it does; a page back is the bar's own button.
 struct MobileSettingsView<Recorder: View>: View {
   let state: MobileSettingsState
   let send: (MobileEvent) -> Void
@@ -58,8 +58,12 @@ struct MobileSettingsView<Recorder: View>: View {
     case .gestures:
       GestureList(state: state.gestures, look: .sheet, close: nil)
         .sheetPageTitle(state.gestures.title)
-    case .customizeKeys, .shortcut:
-      EmptyView()
+    case .customizeKeys:
+      KeyRowEditorPage(state: state.keyboard.editor) { send(.keyEditor($0)) }
+    case .shortcut:
+      if let form = state.keyboard.shortcutForm {
+        ShortcutEditorPage(state: form) { send(.shortcutEditor($0)) }
+      }
     }
   }
 }

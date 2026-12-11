@@ -569,6 +569,14 @@
       ),
       PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
       PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
+      PreviewSample(
+        name: "settings-customize-keys",
+        state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
+      ),
+      PreviewSample(
+        name: "settings-shortcut",
+        state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
+      ),
       PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
       PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
       PreviewSample(
