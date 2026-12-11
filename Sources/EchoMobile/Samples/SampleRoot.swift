@@ -17,7 +17,7 @@
     var body: some View {
       MobileGallery(
         name: sample.name,
-        device: kind.here == .iPhone ? .iPhone : .iPad,
+        device: device,
         width: sample.width,
         compact: sample.compact,
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
@@ -38,6 +38,14 @@
         if pane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
           pane = StageSample.pane(pointing: pointing, shape: sample.shape, device: kind)
         }
+      }
+    }
+
+    // The device the samples are drawn for: the one it runs on.
+    private var device: SampleDevice {
+      switch kind.here {
+      case .iPhone: .iPhone
+      case .iPad, .mac: .iPad
       }
     }
 

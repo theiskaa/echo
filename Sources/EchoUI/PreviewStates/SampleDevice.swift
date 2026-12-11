@@ -13,9 +13,14 @@
     let menuBar: Bool
 
     /// An iPad.
-    public static let iPad = SampleDevice(name: "iPad", system: "iPadOS", symbol: "ipad.landscape", menuBar: true)
+    public static let iPad = SampleDevice(name: "iPad", system: "iPadOS", symbol: MacIcon.iPad.symbol, menuBar: true)
     /// An iPhone.
-    public static let iPhone = SampleDevice(name: "iPhone", system: "iOS", symbol: "iphone", menuBar: false)
+    public static let iPhone = SampleDevice(
+      name: "iPhone",
+      system: "iOS",
+      symbol: MacIcon.iPhone.symbol,
+      menuBar: false
+    )
 
     /// The device the samples being made are for.
     @TaskLocal static var current = SampleDevice.iPad
