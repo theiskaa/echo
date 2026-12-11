@@ -36,6 +36,8 @@ public enum KeyRowSymbols {
   public static let trackpadMode = "rectangle.and.hand.point.up.left"
   /// The soft keyboard.
   public static let keyboard = "keyboard"
+  /// The soft keyboard, put away.
+  public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps.
   public static let switchApps = "square.on.square"
   /// Spotlight.

@@ -218,6 +218,18 @@ nonisolated struct KeyRowPresses {
     return (before, down, up)
   }
 
+  /// A key from the on-screen keyboard, Return, Tab or Delete: Switch Apps' ⌘ goes up first, then the key down and up
+  /// with the latched modifiers, which a once uses up.
+  ///
+  /// - Parameters:
+  ///   - code: The key's code.
+  ///   - held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func typed(_ code: UInt16, held: Modifiers) -> [Key] {
+    let before = interrupt(held: held)
+    return before + tap(code, modifiers.union(held)) + use(held: held)
+  }
+
   /// Another input began, as a key from a hardware keyboard, a click or a scroll: Switch Apps' ⌘ goes up first, which
   /// picks the app there, and a touch held on a modifier is a hold.
   ///

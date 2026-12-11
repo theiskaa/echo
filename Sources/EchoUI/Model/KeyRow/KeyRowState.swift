@@ -9,7 +9,7 @@ public struct KeyRowState: Equatable, Sendable {
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
   /// The right card's keys, which stay at the row's trailing end: More while its tray holds a key, the arrows as
-  /// their pad unless hidden, and the on-screen keyboard's key where typing with it is built.
+  /// their pad unless hidden, and the on-screen keyboard's key.
   public var right: [KeyRowKey]
   /// More's keys, in the person's order, then Customize.
   public var tray: [KeyRowKey]

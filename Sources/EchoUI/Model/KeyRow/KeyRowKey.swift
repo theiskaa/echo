@@ -34,7 +34,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case paste
   /// Opens More's tray of keys above the row, or closes it.
   case more
-  /// Shows or hides the on-screen keyboard; on no row until typing with it is built, which comes next.
+  /// Shows or hides the on-screen keyboard.
   case keyboard
   /// F1 to F19, by number.
   case function(Int)

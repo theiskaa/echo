@@ -1,7 +1,10 @@
+import EchoFront
 import EchoUI
+import EchoWire
 
-/// The keys row as it shows: the person's keys where they placed them, More and the arrows in the right card, More's
-/// tray ending in Customize, and each key's face, its VoiceOver words and, for a modifier, its latch. Pure.
+/// The keys row as it shows: the person's keys where they placed them, More, the arrows and the Keyboard key in the
+/// right card, More's tray ending in Customize, and each key's face, its VoiceOver words and, for a modifier, its
+/// latch. Pure.
 nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///
@@ -14,6 +17,7 @@ nonisolated enum KeyRowPresenter {
   ///   - mode: How fingers point now, which the mode key shows.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
+  ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
@@ -23,15 +27,16 @@ nonisolated enum KeyRowPresenter {
     tip: KeyRowTip? = nil,
     mode: TouchMode = .touch,
     middleStart: KeyRowKey? = nil,
-    nudges: Bool = false
+    nudges: Bool = false,
+    typing: Bool = false
   ) -> KeyRowState {
     let row = choice.row
-    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : [])
+    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + [.keyboard]
     let tray = row.more + [.customize]
     let arrows: [KeyRowKey] = row.arrows ? [.left, .up, .down, .right] : []
     return KeyRowState(
       caps: (row.left + row.middle + right + arrows + tray)
-        .map { cap($0, shown, mode: mode, shortcuts: choice.shortcuts) },
+        .map { cap($0, shown, mode: mode, shortcuts: choice.shortcuts, typing: typing) },
       left: row.left,
       middle: row.middle,
       right: right,
@@ -70,13 +75,27 @@ nonisolated enum KeyRowPresenter {
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
 
+  /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
+  ///
+  /// - Parameters:
+  ///   - cut: What it would have done.
+  ///   - modifiers: The modifiers on.
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip.
+  static func cutOffTip(_ cut: RowShortcutRules.CutOff, modifiers: Modifiers, mac: String) -> KeyRowTip {
+    let keys = KeyCharacters.symbolList(modifiers.intersection([.control, .option, .shift, .command]))
+      .joined()
+    return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
+  }
+
   // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with
   // the mode, and a system action's key with its gesture.
   private static func cap(
     _ key: KeyRowKey,
     _ shown: KeyRowPresses.Shown,
     mode: TouchMode,
-    shortcuts: [RowShortcut]
+    shortcuts: [RowShortcut],
+    typing: Bool = false
   ) -> KeyRowCap {
     if case .shortcut(let id) = key {
       let shortcut = shortcuts.first { $0.id == id }
@@ -97,6 +116,10 @@ nonisolated enum KeyRowPresenter {
       let latch = shown.latches[key] ?? .off
       cap.latch = latch
       cap.value = value(latch)
+    }
+    if key == .keyboard, typing {
+      cap.face = .symbol(KeyRowSymbols.hideKeyboard)
+      cap.name = KeyRowWords.hideKeyboard
     }
     if key == .more {
       cap.value = shown.trayOpen ? KeyRowWords.trayShown : KeyRowWords.trayHidden

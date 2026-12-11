@@ -22,6 +22,16 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
+  /// Whether the person asked for the on-screen keyboard, with the keys row's Keyboard key, while controlling.
+  var typing = false
+  /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
+  var typed = TypingShown()
+  /// The text the on-screen keyboard reads and writes.
+  @ObservationIgnored var buffer = TypingBuffer()
+  /// When typed text waits rather than going.
+  @ObservationIgnored var held = HeldText()
+  /// Time since the input was made, which text sent from the strip is timed by.
+  @ObservationIgnored let elapsed: () -> Duration
   /// How fingers point on the picture: where they tap, or moving Trackpad mode's pointer.
   var touchMode: TouchMode {
     get {
@@ -47,14 +57,14 @@ final class StageInput {
   @ObservationIgnored private var pointer = StagePointer()
   // How fingers point, Trackpad mode's pointer and drag, and what the system swipes left open.
   @ObservationIgnored private var touch = TouchInput()
-  @ObservationIgnored private var chrome: ViewerChromeState?
+  @ObservationIgnored private(set) var chrome: ViewerChromeState?
   @ObservationIgnored private var covered = false
   @ObservationIgnored private var isKey = false
   @ObservationIgnored private var isActive = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored private var picking: Set<UInt8> = []
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
-  @ObservationIgnored private var followers: [ObjectIdentifier: StageFollower] = [:]
+  @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
   /// Creates the stage's input, with no visit.
   ///
@@ -64,6 +74,7 @@ final class StageInput {
   ///   - clock: What key repeats are timed on.
   init(clipboard: MobileClipboard, choice: @escaping () -> KeyboardChoice, clock: any Clock<Duration>) {
     self.clipboard = clipboard
+    elapsed = clock.elapsed()
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
       self?.row = $0
@@ -98,6 +109,7 @@ final class StageInput {
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     note(.keyOrClick)
+    forgetTail()
     let outcome = keys.began(press)
     if outcome == .toggle {
       events.toggle()
@@ -134,11 +146,12 @@ final class StageInput {
     route()
   }
 
-  /// The visit ended: nothing goes to the Mac.
+  /// The visit ended: nothing goes to the Mac, and nothing typed waits for it.
   func end() {
     chrome = nil
     route()
     visit = nil
+    endTyping()
   }
 
   /// The visit as its window draws it now, which says whether the person controls.
@@ -147,6 +160,7 @@ final class StageInput {
   func draw(_ chrome: ViewerChromeState) {
     self.chrome = chrome
     route()
+    pause(chrome.dimmed)
   }
 
   /// Whether something is over the picture, as the list of Macs, Settings or the saving mark's card.
@@ -174,8 +188,11 @@ final class StageInput {
   }
 
   /// Everything held on the Mac goes up, and everything under way here stops: keys, repeats, remaps, buttons, a coast,
-  /// and whatever those following the input have under way, as the views' gestures and glides.
+  /// and whatever those following the input have under way, as the views' gestures and glides. The on-screen keyboard
+  /// goes too, but for a pause control comes back from, through which what is typed waits.
   func letGo() {
+    typing = typing && chrome?.controlReturns == true
+    forgetTail()
     keys.stop()
     pointer.letGo()
     picking = []
@@ -253,6 +270,7 @@ final class StageInput {
       events.watchingInput()
       return .watching
     }
+    forgetTail()
     closeTray()
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))
@@ -697,9 +715,10 @@ final class StageInput {
     visit?.input(message)
   }
 
-  // Everything that goes to the Mac comes here as it goes, from the pointer, the keys and the pastes, and the let go:
-  // Trackpad mode's pointer stays where the Mac's was sent, and the system swipes forget what they left open.
-  private func noted(_ message: InputMessage) {
+  /// Everything that goes to the Mac comes here as it goes, from the pointer, the keys, the pastes and the typing, and
+  /// the let go: Trackpad mode's pointer stays where the Mac's was sent, and the system swipes forget what they left
+  /// open.
+  func noted(_ message: InputMessage) {
     touch.noted(message)
   }
 }

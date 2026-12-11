@@ -2,7 +2,7 @@ import EchoUI
 import EchoWire
 
 /// What the stage tells whoever runs its visits: the viewport to ask the picture at, the scale a pinch asks for, the
-/// control shortcut, and a click while only watching.
+/// control shortcut, a click while only watching, and typing that would have cut the person off.
 struct StageEvents {
   /// The picture's viewport, whenever the stage's size for it changes.
   var resized: (Viewport) -> Void
@@ -12,6 +12,8 @@ struct StageEvents {
   var toggle: () -> Void
   /// A click on the picture while only watching, so Control bounces.
   var watchingInput: () -> Void
+  /// A character typed that wasn't sent, as with the modifiers down it would lock the Mac or log out of it.
+  var cutOff: (RowShortcutRules.CutOff, Modifiers) -> Void = { _, _ in }
 
   /// Nothing to tell, before a visit's runner is attached.
   static let none = StageEvents(resized: { _ in }, scale: { _ in }, toggle: {}, watchingInput: {})

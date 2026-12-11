@@ -72,19 +72,19 @@ struct KeyRowPresenterTests {
     #expect(!state.isEnabled)
   }
 
-  @Test("the standard row has esc and ⌘ on the left, the other modifiers, tab, Paste and Pointing in the middle")
+  @Test("the standard row has esc and ⌘ on the left, modifiers, tab, Paste and Pointing in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(state.left == [.escape, .command])
     #expect(state.middle == [.shift, .option, .control, .tab, .paste, .mode])
-    #expect(state.right == [.more, .arrows])
+    #expect(state.right == [.more, .arrows, .keyboard])
   }
 
-  @Test("with the arrows hidden the right card is More alone, and More stays with an empty tray")
+  @Test("with the arrows hidden the right card is More and the Keyboard, and More stays with an empty tray")
   func arrowsHidden() {
     let row = KeyRowArrangement(left: [.escape], middle: [.mode], more: [], arrows: false)
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: KeyRowChoice(arrangement: row), isEnabled: true)
-    #expect(state.right == [.more])
+    #expect(state.right == [.more, .keyboard])
     #expect(state.tray == [.customize])
     #expect(state.caps([.up]).isEmpty)
   }
@@ -132,5 +132,23 @@ struct KeyRowPresenterTests {
       "Or swipe in from the right edge with two fingers",
     ]
     #expect(hinted == gestures)
+  }
+
+  @Test("the Keyboard key shows the keyboard and reads Show Keyboard, and while it shows, the keyboard put away")
+  func keyboardKey() throws {
+    let hidden = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
+    #expect(try cap(.keyboard, in: hidden).face == .symbol(KeyRowSymbols.keyboard))
+    #expect(try cap(.keyboard, in: hidden).name == "Show Keyboard")
+    let shown = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, typing: true)
+    #expect(try cap(.keyboard, in: shown).face == .symbol(KeyRowSymbols.hideKeyboard))
+    #expect(try cap(.keyboard, in: shown).name == "Hide Keyboard")
+  }
+
+  @Test("the tip for a refused q names the modifiers on, as macOS writes them, and the Mac")
+  func cutOffTip() {
+    let lock = KeyRowPresenter.cutOffTip(.locks, modifiers: [.command, .control, .capsLock], mac: "Studio")
+    #expect(lock.words == "With ⌃⌘ on, this would lock Studio's screen.")
+    let out = KeyRowPresenter.cutOffTip(.logsOut, modifiers: [.shift, .command], mac: "Studio")
+    #expect(out.words == "With ⇧⌘ on, this would log out of Studio.")
   }
 }

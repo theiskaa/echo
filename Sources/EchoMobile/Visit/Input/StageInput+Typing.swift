@@ -1,0 +1,182 @@
+import EchoFront
+import EchoUI
+import EchoWire
+
+extension StageInput {
+  /// The keys row's Keyboard key: the on-screen keyboard comes while controlling, or while paused with control to come
+  /// back, or goes.
+  func toggleKeyboard() {
+    typing = !typing && (controlling || chrome?.controlReturns == true)
+  }
+
+  /// The on-screen keyboard went by its own key, or its text input stopped taking the keys.
+  func keyboardHidden() {
+    typing = false
+  }
+
+  /// Committed text from the keyboard, at its selection or in place of what an input method composed.
+  ///
+  /// - Parameter text: The text.
+  func type(_ text: String) {
+    go(buffer.insert(text))
+  }
+
+  /// Delete from the keyboard.
+  func typeDelete() {
+    go(buffer.deleteBackward())
+  }
+
+  /// The keyboard replaced `range` of its text with `text`.
+  ///
+  /// - Parameters:
+  ///   - range: The range, in UTF-16 units of the keyboard's text.
+  ///   - text: The new text.
+  func typeReplacing(_ range: Range<Int>, with text: String) {
+    go(buffer.replace(range, with: text))
+  }
+
+  /// An input method composes `text`, with its own selection inside it.
+  ///
+  /// - Parameters:
+  ///   - text: The composition; empty when it ends with nothing written.
+  ///   - selected: The selection inside it.
+  func compose(_ text: String, selected: Range<Int>) {
+    buffer.mark(text, selected: selected)
+    showTyped()
+  }
+
+  /// The composition is committed as it stands.
+  func commitComposing() {
+    go(buffer.unmark())
+  }
+
+  /// The keyboard moved its selection.
+  ///
+  /// - Parameter range: The selection, in UTF-16 units of its text.
+  func selectTyped(_ range: Range<Int>) {
+    buffer.select(range)
+  }
+
+  /// Whether the person dictates, whose words wait in the strip until Send.
+  ///
+  /// - Parameter dictating: Whether they do.
+  func dictating(_ dictating: Bool) {
+    held.dictation(dictating)
+    buffer.holds = held.holds
+  }
+
+  /// The strip's Send: what waits goes, then Return with `returning`, unless the picture is paused, when it waits.
+  ///
+  /// - Parameter returning: Whether Return follows it.
+  func sendTyped(returning: Bool) {
+    guard controlling, typed.sends else {
+      return
+    }
+    let text = buffer.take()
+    held.sent(text, at: elapsed())
+    go([.text(text)])
+    if returning {
+      keys.row { $0.typed(KeyCode.returnKey, held: $1) }
+      forgetTail()
+    }
+  }
+
+  /// The strip's Clear: what waits goes, sent nowhere.
+  func clearTyped() {
+    buffer.clear()
+    held.cleared()
+    tellTyped()
+  }
+
+  /// The tail empties, as the Mac's caret may have moved, and the keyboard is told.
+  func forgetTail() {
+    if buffer.forgetTail() {
+      tellTyped()
+    }
+  }
+
+  /// The picture paused or came back: while paused committed text waits, and what the strip sent just before comes
+  /// back; nothing waiting goes by itself after.
+  func pause(_ paused: Bool) {
+    guard paused != held.paused else {
+      return
+    }
+    if paused {
+      let back = held.pause(at: elapsed())
+      _ = buffer.forgetTail()
+      if !back.isEmpty {
+        buffer.putBack(back)
+      }
+    } else {
+      held.resume()
+    }
+    buffer.holds = held.holds
+    tellTyped()
+  }
+
+  /// The visit ended: nothing typed waits for it.
+  func endTyping() {
+    typing = false
+    held.ended()
+    buffer = TypingBuffer()
+    tellTyped()
+  }
+
+  // What the keyboard's call sends goes to the Mac, as typed: text through the shared Mac's own layout, each text
+  // checked first against the chords that would cut the person off; Return, Tab and Delete as keys, with the row's
+  // latches, each using up a once.
+  private func go(_ sent: [TypingBuffer.Sent]) {
+    showTyped()
+    guard controlling else {
+      return
+    }
+    for item in sent {
+      switch item {
+      case .deletes(let count):
+        for _ in 0..<count {
+          keys.row { $0.typed(KeyCode.delete, held: $1) }
+        }
+      case .text(let text):
+        for part in TextSending.parts(text) {
+          switch part {
+          case .key(let code):
+            keys.row { $0.typed(code, held: $1) }
+          case .text(let typed):
+            go(typed)
+          }
+        }
+      }
+    }
+  }
+
+  // One text: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the Mac
+  // or logs out of it, it goes, and a once is used up.
+  private func go(_ text: TypedText) {
+    keys.row { $0.interrupt(held: $1) }
+    let down = keys.modifiersDown
+    if let cut = RowShortcutRules.cutsOff(typing: text.text, with: down) {
+      events.cutOff(cut, down)
+      return
+    }
+    let message = InputMessage.text(text)
+    noted(message)
+    visit?.input(message)
+    keys.row { $0.use(held: $1) }
+  }
+
+  // What the strip shows, said only as it changes.
+  private func showTyped() {
+    let shown = TypingShown(buffer, held)
+    if shown != typed {
+      typed = shown
+    }
+  }
+
+  // The text changed outside the keyboard's calls: the keyboard reads it again, and the strip shows it.
+  private func tellTyped() {
+    showTyped()
+    for follower in followers.values {
+      follower.typedChanged()
+    }
+  }
+}

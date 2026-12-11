@@ -611,8 +611,7 @@ final class MobileController {
     )
   }
 
-  // Whether the keys row shows over the visit's picture now. The on-screen keyboard is never up until typing with it
-  // is built, which comes next.
+  // Whether the keys row shows over the visit's picture now.
   private var rowShown: KeyRowShown {
     guard let input = stage?.pane.input else {
       return .hidden
@@ -621,7 +620,7 @@ final class MobileController {
       visit?.shown?.chrome,
       covered: pictureCovered,
       asked: preferences.showsKeys,
-      keyboardUp: false,
+      keyboardUp: input.typing,
       last: input.lastInput,
       hardwareKeyboard: hardwareKeyboard,
       sending: input.controlling
@@ -642,7 +641,8 @@ final class MobileController {
       tip: pane.rowTip,
       mode: pane.input.touchMode,
       middleStart: pane.middleStart,
-      nudges: !preferences.keyRowNudged
+      nudges: !preferences.keyRowNudged,
+      typing: pane.input.typing
     )
   }
 

@@ -22,7 +22,7 @@ nonisolated enum KeyRowShown: Equatable {
   ///   - chrome: What the visit shows round its picture; nil with no visit.
   ///   - covered: Whether the list of Macs, Settings or Help › Gestures is over the picture.
   ///   - asked: Whether the person asked for the row with Show Keys.
-  ///   - keyboardUp: Whether the on-screen keyboard is up; never until typing with it is built, which comes next.
+  ///   - keyboardUp: Whether the on-screen keyboard is up.
   ///   - last: What the person last used on the picture, if anything yet.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached.
   ///   - sending: Whether input goes to the Mac now.

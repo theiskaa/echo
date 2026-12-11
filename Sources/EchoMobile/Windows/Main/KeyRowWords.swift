@@ -62,6 +62,10 @@ nonisolated enum KeyRowWords {
     localized: "Show Keyboard",
     comment: "Keys row, VoiceOver: the key that brings up the soft keyboard"
   )
+  static let hideKeyboard = String(
+    localized: "Hide Keyboard",
+    comment: "Keys row, VoiceOver: the key that puts the soft keyboard away while it shows"
+  )
   static let more = String(localized: "More Keys", comment: "Keys row, VoiceOver: opens the tray of more keys")
   static let moreFace = String(
     localized: "more",
@@ -99,6 +103,28 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: a modifier held until it is tapped again"
   )
   static let held = String(localized: "Held", comment: "Keys row, VoiceOver: a modifier a finger holds down")
+
+  /// The tip when a character typed wasn't sent, as with the modifiers on it would lock the Mac or log out of it.
+  ///
+  /// - Parameters:
+  ///   - cut: What it would have done.
+  ///   - keys: The modifiers on, as macOS writes them: "⌃⌘".
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip's words.
+  static func cutOff(_ cut: RowShortcutRules.CutOff, keys: String, mac: String) -> String {
+    switch cut {
+    case .locks:
+      String(
+        localized: "With \(keys) on, this would lock \(mac)'s screen.",
+        comment: "Keys row: the tip when a letter typed wasn't sent, as with these modifiers on it locks the Mac"
+      )
+    case .logsOut:
+      String(
+        localized: "With \(keys) on, this would log out of \(mac).",
+        comment: "Keys row: the tip when a letter typed wasn't sent, as with these modifiers on it logs out of the Mac"
+      )
+    }
+  }
 
   static func function(_ number: Int) -> String {
     String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F19, on its face and to VoiceOver")

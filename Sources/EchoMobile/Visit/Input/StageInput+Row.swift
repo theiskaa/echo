@@ -4,9 +4,9 @@ import EchoUI
 extension StageInput {
   /// A key of the keys row: a finger landed on it, lifted, or its touch ended with no lift; or VoiceOver, Full Keyboard
   /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
-  /// keys go to the Mac as the keyboard's do. More opens or closes its tray,
-  /// the Keyboard key closes it, as the keyboard is this device's, and a system action's key asks the Mac for it as the
-  /// finger lands.
+  /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
+  /// opens or closes its tray, the Keyboard key closes it and shows or hides the on-screen keyboard, and a system
+  /// action's key asks the Mac for it as the finger lands.
   ///
   /// - Parameters:
   ///   - event: What happened.
@@ -17,7 +17,9 @@ extension StageInput {
       toggleTray()
     case .press(.keyboard), .activate(.keyboard):
       closeTray()
+      toggleKeyboard()
     case .press(let key), .activate(let key):
+      forgetTail()
       if let action = KeyRowPresses.action(key) {
         systemAction(action)
       } else if case .press = event {
