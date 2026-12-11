@@ -21,6 +21,10 @@ struct MobilePresenterTests {
   )
 
   private let studioKey = KeyHash(bytes: Data("Studio".utf8))
+  // Studio's row, chosen.
+  private var chosen: Chosen {
+    .mac(choiceID: studio.choiceID)
+  }
 
   private let display = DisplayInfo(
     id: 1,
@@ -135,7 +139,7 @@ struct MobilePresenterTests {
 
   // Studio's visit in `phase` with Studio chosen: its bar, and its page.
   private func visiting(_ phase: ViewerPhase) -> (bar: HeaderState?, stage: MobileStageState) {
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(phase))
+    let shown = state([studio], chosen: chosen, visit: visit(phase))
     return (shown.bar, shown.stage)
   }
 
@@ -173,7 +177,6 @@ struct MobilePresenterTests {
   @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
   func savingCard() {
     let lowPower = SavingShown(reason: .lowPowerMode, cap: .thirty, sleepsSooner: false, saveEnergy: true)
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let saves = visit(.connected(watching), saving: lowPower)
     let shut = state([studio], chosen: chosen, visit: saves)
     #expect(shut.bar?.saving?.symbol == "leaf.fill")
@@ -401,7 +404,6 @@ struct MobilePresenterTests {
 
   @Test("the picture takes the shown display's shape")
   func pictureTakesDisplayShape() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), shape: shape)
     #expect(shown.stage == .picture)
@@ -414,7 +416,6 @@ struct MobilePresenterTests {
 
   @Test("the keys row shows only over the picture, which rises as the stage says")
   func keysOverThePicture() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let row = KeyRowPresenter.state(RowKeys.Shown(), isEnabled: true)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), keys: row, lift: 24)
     #expect(shown.keys == row)
@@ -425,7 +426,6 @@ struct MobilePresenterTests {
 
   @Test("Show Keys stands in the bar's folded menu only while there is a visit")
   func keysItem() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let visiting = state([studio], chosen: chosen, visit: visit(.connected(watching)), keysItem: "Show Keys")
     #expect(visiting.keysItem == "Show Keys")
     #expect(state([studio], chosen: chosen, keysItem: "Show Keys").keysItem == nil)
@@ -433,7 +433,6 @@ struct MobilePresenterTests {
 
   @Test("at 100% the picture has its whole room, and scrolls in it")
   func actualSizeHasWholeRoom() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let actual = state([studio], chosen: chosen, visit: visit(.connected(watching), scale: .actual), shape: shape)
     #expect(actual.stage == .picture)
@@ -443,7 +442,6 @@ struct MobilePresenterTests {
 
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
   func pausedPictureDimmed() throws {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let paused = state([studio], chosen: chosen, visit: visit(.reconnecting(watching)))
     #expect(paused.stage == .picture)
     let overlay = try #require(paused.picture?.chrome)
@@ -460,7 +458,6 @@ struct MobilePresenterTests {
 
   @Test("the list of Macs is away while a picture shows and beside the page while none does")
   func pictureHasTheWindow() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     #expect(state([studio], chosen: chosen, visit: visit(.connected(watching))).columns == .page)
     #expect(state([studio], chosen: chosen, visit: visit(.reconnecting(watching))).columns == .page)
     #expect(state([studio], chosen: chosen, visit: visit(.ended(.stopped))).columns == .both)
@@ -469,7 +466,6 @@ struct MobilePresenterTests {
 
   @Test("a message in the picture's place keeps the list away while the visit goes on")
   func messageInPicturesPlaceKeepsListAway() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     var locked = watching
     locked.locked = true
     var stopped = watching
@@ -484,7 +480,6 @@ struct MobilePresenterTests {
 
   @Test("the list brought back over one visit's picture is away again for the next visit's picture")
   func listBroughtBackGoesWithItsVisit() {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let broughtBack = MobileColumnsChoice(made: .both, onStage: 1)
     let first = state([studio], chosen: chosen, visit: visit(.connected(watching), serial: 1), columns: broughtBack)
     #expect(first.columns == .both)
@@ -496,7 +491,6 @@ struct MobilePresenterTests {
   func overlayKeepsControlNote() throws {
     var watchOnly = watching
     watchOnly.control = .watchOnly
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
     #expect(shown.stage == .picture)
     #expect(try #require(shown.picture).chrome.note == ViewerWords.watchOnly("Studio"))
@@ -506,7 +500,6 @@ struct MobilePresenterTests {
 
   @Test("the control note shows over the picture only while the stage says it does")
   func controlNoteAsTheStageSays() throws {
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let quiet = state([studio], chosen: chosen, visit: visit(.connected(watching)))
     #expect(try #require(quiet.picture).showsControlNote == false)
     let noted = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: StageLines(noteShown: true))
@@ -516,7 +509,7 @@ struct MobilePresenterTests {
   @Test("as the picture arrives, the line at its foot names the control shortcut in use")
   func hintNamesTheShortcut() throws {
     let visit = visit(.connected(watching), keys: "⌃ ⌘ `")
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit)
+    let shown = state([studio], chosen: chosen, visit: visit)
     let hint = ControlHintState(keys: "⌃ ⌘ `", words: ViewerWords.takesControl, visit: 1)
     #expect(try #require(shown.picture).hint == hint)
   }
@@ -526,7 +519,7 @@ struct MobilePresenterTests {
     let lines = StageLines(switchLine: .appSwitcher, plays: 1)
     let shown = state(
       [studio],
-      chosen: .mac(choiceID: studio.choiceID),
+      chosen: chosen,
       visit: visit(.connected(watching)),
       lines: lines
     )
@@ -538,19 +531,18 @@ struct MobilePresenterTests {
   func touchWords() throws {
     let visit = visit(.connected(watching), keys: "⌘ /")
     let lines = StageLines(noteShown: true)
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, lines: lines, last: .touch)
+    let shown = state([studio], chosen: chosen, visit: visit, lines: lines, last: .touch)
     let picture = try #require(shown.picture)
     #expect(picture.hint == ControlHintState(keys: nil, words: MobileWords.tapControl("Studio"), visit: 1))
     let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
     #expect(picture.chrome.controlNote == note)
-    let clicked = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit, last: .keyOrClick)
+    let clicked = state([studio], chosen: chosen, visit: visit, last: .keyOrClick)
     #expect(try #require(clicked.picture).hint?.keys == "⌘ /")
   }
 
   @Test("the gesture tip shows in the control note's place, with no key")
   func gestureTip() throws {
     let lines = StageLines(gestureTip: true)
-    let chosen = Chosen.mac(choiceID: studio.choiceID)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), lines: lines)
     let picture = try #require(shown.picture)
     #expect(picture.showsControlNote)
@@ -561,7 +553,7 @@ struct MobilePresenterTests {
   func noHintWhileWatchOnly() throws {
     var watchOnly = watching
     watchOnly.control = .watchOnly
-    let shown = state([studio], chosen: .mac(choiceID: studio.choiceID), visit: visit(.connected(watchOnly)))
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
     #expect(try #require(shown.picture).hint == nil)
   }
 }
