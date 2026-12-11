@@ -43,7 +43,9 @@
         glider.stop()
         return
       }
+      mover = .hand
       scroller.contentOffset = next
+      mover = nil
       guard let pointerAt else {
         return
       }

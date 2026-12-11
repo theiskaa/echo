@@ -3,13 +3,15 @@
   import UIKit
 
   extension StageView: UIScrollViewDelegate {
-    /// The picture scrolled: the ring follows what shows, and the pane keeps the middle of what shows, while no zoom
-    /// moves it.
+    /// The picture scrolled: the ring follows what shows, the zoom hint follows a move by hand, and the pane keeps the
+    /// middle of what shows, while no zoom moves it.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
       guard zooming == nil else {
         return
       }
       placeShown()
+      let byHand = scroller.isTracking || scroller.isDragging || scroller.isDecelerating
+      hintFollows(scale: 1, offset: scroller.contentOffset, by: byHand ? .hand : mover)
       guard let layout, let part = shownPart(layout) else {
         return
       }
@@ -52,7 +54,9 @@
       let push = PointerPush.push(pointer, in: uncovered)
       if push != .zero {
         let now = scroller.contentOffset
+        mover = .hand
         scroller.contentOffset = layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size)
+        mover = nil
         pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
       }
       return true

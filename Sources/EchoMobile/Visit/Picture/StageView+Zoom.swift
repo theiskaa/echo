@@ -66,7 +66,8 @@
     }
 
     /// Shows the picture's view at `scale` as if scrolled to `offset`: on what it holds, so neither the view nor the
-    /// scroll view sees it change; the drawn pointer keeps its size, and the ring and the card stand round what shows.
+    /// scroll view sees it change; the drawn pointer keeps its size, the ring and the card stand round what shows, and
+    /// the zoom hint follows a zoom by hand.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -81,6 +82,7 @@
       canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
       standShown(shownFrame(scale: scale, offset: offset, in: scroller.frame))
+      hintFollows(scale: scale, offset: offset, by: mover)
     }
 
     /// Where the ring and the card stand for the picture at `scale` scrolled to `offset` in a scroll view standing at
@@ -229,6 +231,7 @@
       let picture = CGSize(width: size.width * scale, height: size.height * scale)
       let part = ShownPart(offset: CGPoint(x: now.x, y: now.y + coverTop), room: uncovered.size, picture: picture)
       self.zooming = nil
+      mover = nil
       zoomFrames.stop()
       pane.zoomed(to: StageZoom(zooming.laidOut * scale, fit: fit), middle: part.middle)
       noteShown()
@@ -245,6 +248,7 @@
       endZoomMark()
       settling = nil
       zooming = nil
+      mover = nil
       zoomFrames.stop()
       pane?.zoomStopped()
       marks.keepSize(under: 1)
@@ -276,6 +280,7 @@
         at: anchor
       )
       tick = ZoomTick()
+      mover = mover ?? .hand
       zoomMark = Log.signposter.beginInterval("Zoom")
       zoomFrames.start(in: window?.windowScene)
       pane.zoomBegan()
@@ -385,6 +390,7 @@
         // Laid out again in true points at the zoom it rests at, scrolled to where the settle left it.
         settling = nil
         self.zooming = nil
+        mover = nil
         zoomFrames.stop()
         stand(at: stands.frame)
         noteShown()

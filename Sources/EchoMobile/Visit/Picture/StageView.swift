@@ -23,6 +23,15 @@
     let ring = StageRing()
     /// The picture's card round what shows of the picture: its face and shadow under it, its edge over it.
     let card = StageCard()
+    /// The zoom hint, under the bar while the person moves the view by hand.
+    let hint = StageZoomHint()
+    /// When the zoom hint shows.
+    var hintRule = ZoomHint()
+    /// The wait before the zoom hint goes, while it shows.
+    var hintTimer: Task<Void, Never>?
+    /// What moves the view as the stage moves it itself, a zoom, a push or a glide, for the zoom hint; nil while
+    /// nothing does.
+    var mover: ZoomHint.Mover?
     /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
     private(set) lazy var stills = StageStills(in: canvas.layer)
     /// The refreshes that step a coast after a scroll's lift.
@@ -108,6 +117,7 @@
       addSubview(scroller)
       addSubview(card.edge)
       addSubview(ring)
+      addSubview(hint)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -176,6 +186,7 @@
       coaster.stop()
       glider.stop()
       zoomFrames.stop()
+      hintTimer?.cancel()
       Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
     }

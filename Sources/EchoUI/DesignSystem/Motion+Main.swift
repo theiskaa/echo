@@ -19,6 +19,10 @@ extension Motion {
   /// How long the picture's zoom takes to come to rest on iOS, once let go or asked for, on a spring with no bounce, in
   /// seconds: a pinch's settle onto a stop, back from past an end or on to where its flick lands.
   public static let zoomSettle = 0.4
+  /// How long the zoom hint on iOS holds after the view last moved by hand, before it fades.
+  public static let zoomHintHold = Duration.seconds(1)
+  /// How long the zoom hint takes to fade out, as the control note does.
+  public static let zoomHintOut = 0.3
   /// The most a new part of the Mac's picture on iOS waits for the pictures that sharpen its key frame before it takes
   /// the place of the sharp picture before it, once its first picture is drawn.
   public static let sharpenWait = Duration.milliseconds(400)
