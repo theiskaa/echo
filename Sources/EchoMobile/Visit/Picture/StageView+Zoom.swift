@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoUI
+  import SwiftUI
   import UIKit
   import os
 
@@ -71,16 +72,27 @@
       )
       canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
-      // The ring hugs what shows: the picture where it is smaller than where the scroll view stands, and that edge
-      // where the picture fills it.
+      ring.frame = ringFrame(scale: scale, offset: offset, in: scroller.frame)
+    }
+
+    /// Where the ring stands for the picture at `scale` scrolled to `offset` in a scroll view standing at `frame`:
+    /// round what shows of the picture, which is the picture where it is smaller than the scroll view, and the scroll
+    /// view's edge where the picture fills it.
+    ///
+    /// - Parameters:
+    ///   - scale: The scale of the picture's view as laid out.
+    ///   - offset: Where the scroll view is scrolled to.
+    ///   - frame: Where the scroll view stands on the stage.
+    /// - Returns: The ring's frame, on the stage.
+    func ringFrame(scale: CGFloat, offset: CGPoint, in frame: CGRect) -> CGRect {
       let size = canvas.bounds.size
       let picture = CGRect(
-        x: scroller.frame.minX - offset.x,
-        y: scroller.frame.minY - offset.y,
+        x: frame.minX - offset.x,
+        y: frame.minY - offset.y,
         width: size.width * scale,
         height: size.height * scale
       )
-      ring.frame = picture.intersection(scroller.frame)
+      return picture.intersection(frame)
     }
 
     /// The second touch of a double tap while watching: lifted before it moves past ``StageGesture/tapSlack`` it is
@@ -208,11 +220,11 @@
     /// A finger landed: a settle under way stops where it is, and is the zoom from there, so what the finger does
     /// next starts from what shows.
     func catchZoom() {
-      guard let zooming, zooming.settling, let settler, let pane, let fit = pane.fit else {
+      guard let zooming, zooming.settling, settling != nil, let pane, let fit = pane.fit else {
         return
       }
-      settler.stopAnimation(true)
-      self.settler = nil
+      settling = nil
+      takeOver()
       let scale = canvas.transform.a
       let picture = canvas.frame.size
       let now = scroller.contentOffset
@@ -232,8 +244,7 @@
         return
       }
       endZoomMark()
-      settler?.stopAnimation(true)
-      settler = nil
+      settling = nil
       zooming = nil
       zoomFrames.stop()
       pane?.zoomStopped()
@@ -304,8 +315,8 @@
       scroller.layoutIfNeeded()
     }
 
-    // The zoom the fingers moved becomes the scroll view's own, as it shows now: its zoom and scroll take over from
-    // the transform of what the picture's view holds, so the settle moves them from where the fingers left it.
+    // The zoom as a transform shows it becomes the scroll view's own, as it shows now: its zoom and scroll take over
+    // from the transform of what the picture's view holds, as a finger lands on a settle and catches it there.
     private func takeOver() {
       let transform = CATransform3DGetAffineTransform(canvas.layer.sublayerTransform)
       guard transform != .identity else {
@@ -332,8 +343,10 @@
     }
 
     // A zoom let go, or asked for, comes to rest at `landing`, in the room that zoom will have: the Mac is asked at
-    // once for what will show there, and it settles there on the spring, or cross-fades, then is laid out again in
-    // true points.
+    // once for what will show there, and the window takes the zoom on the settle's own spring, so the card and what it
+    // draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
+    // fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
+    // cross-fades, then is laid out again in true points.
     private func settle(_ zooming: StagePinch, to landing: StageZoom, speed: CGFloat, fades: Bool) {
       guard let pane, let fit = pane.fit else {
         stopZoom()
@@ -349,32 +362,52 @@
         nativeScale: nativeScale
       )
       endZoomMark()
+      // Where the picture shows now, on the stage, before the scroll view takes the room it will rest in.
+      let size = canvas.bounds.size
+      let now = CATransform3DGetAffineTransform(canvas.layer.sublayerTransform)
+      let nowOffset = PinchTransform.offset(of: now, scrolled: scroller.bounds.origin, size: size)
+      let shows = CGPoint(x: scroller.frame.minX - nowOffset.x, y: scroller.frame.minY - nowOffset.y)
       var zooming = zooming
       zooming.settling = true
       let from = zooming.shown
       zooming.shown = target
       self.zooming = zooming
-      takeOver()
+      if landing != .fit {
+        takeRoom(for: target)
+      }
       let scale = zooming.scale(for: target)
       let anchored = offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
       let resting = rest.offset(anchored, room: stands.shown)
       let part = ShownPart(offset: resting, room: stands.shown, picture: rest.size)
       pane.shows(landing == .fit ? nil : part.rect, pixels: rest.viewport, zoom: landing == .fit ? nil : target)
-      let moves = { [weak self] in
-        self?.scroller.frame = stands.frame
-        self?.ring.frame = stands.frame
-        self?.scroller.zoomScale = scale
-        self?.scroller.contentOffset = resting
+      withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
+        pane.zoomed(to: landing, middle: part.middle)
       }
-      let done = { [weak self] in
+      let frame = scroller.frame
+      let motion = ZoomSettle(
+        fromScale: now.a,
+        toScale: scale,
+        fromOffset: CGPoint(x: frame.minX - shows.x, y: frame.minY - shows.y),
+        toOffset: CGPoint(
+          x: resting.x + frame.minX - stands.frame.minX,
+          y: resting.y + frame.minY - stands.frame.minY
+        ),
+        speed: Self.settleSpeed(speed, from: from, to: target),
+        response: Motion.zoomSettle
+      )
+      let rests = { [weak self] in
         guard let self else {
           return
         }
-        settler = nil
+        settling = nil
+        scroller.frame = stands.frame
+        canvas.layer.sublayerTransform = CATransform3DIdentity
+        scroller.zoomScale = scale
+        scroller.contentOffset = resting
+        ring.frame = ringFrame(scale: scale, offset: resting, in: stands.frame)
         self.zooming = nil
         zoomFrames.stop()
-        self.pane?.zoomed(to: landing, middle: part.middle)
-        self.stand(at: stands.frame)
+        stand(at: stands.frame)
         if let pane = self.pane {
           shown = (pane.zoom, pane.shape, pane.points)
         }
@@ -382,34 +415,58 @@
         layoutIfNeeded()
       }
       guard from > 0, target > 0, from != target else {
-        moves()
-        done()
+        rests()
         return
       }
       // With Reduce Motion the picture fades to its new place rather than growing there.
       guard !fades else {
         UIView.transition(with: self, duration: Motion.crossFade, options: .transitionCrossDissolve) {
-          moves()
-        } completion: { _ in
-          done()
+          rests()
         }
         return
       }
-      let start = SpringSpeed.start(speed, from: log(from), to: log(target), response: Motion.zoomSettle)
-      let timing = UISpringTimingParameters(
-        duration: Motion.zoomSettle,
-        bounce: .zero,
-        initialVelocity: CGVector(dx: start / (log(target) - log(from)), dy: .zero)
-      )
-      let settler = UIViewPropertyAnimator(duration: Motion.zoomSettle, timingParameters: timing)
-      settler.addAnimations(moves)
-      settler.addCompletion { position in
-        if position == .end {
-          done()
-        }
+      show(motion.step(at: .zero))
+      settling = (motion, CACurrentMediaTime(), rests)
+    }
+
+    /// Steps the settle under way to a refresh: the picture shows where the spring has carried it then, and once it is
+    /// at rest the zoom ends there.
+    ///
+    /// - Parameter link: The refresh.
+    func stepSettle(_ link: CADisplayLink) {
+      guard let settling else {
+        return
       }
-      self.settler = settler
-      settler.startAnimation()
+      let step = settling.motion.step(at: link.targetTimestamp - settling.began)
+      guard !step.rests else {
+        settling.rests()
+        return
+      }
+      show(step)
+    }
+
+    // Shows a settle's step: what the picture's view holds transformed, and the ring round what shows.
+    private func show(_ step: (scale: CGFloat, offset: CGPoint, rests: Bool)) {
+      canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(
+        PinchTransform.transform(
+          scale: step.scale,
+          offset: step.offset,
+          scrolled: scroller.bounds.origin,
+          size: canvas.bounds.size
+        )
+      )
+      marks.keepSize(under: step.scale)
+      ring.frame = ringFrame(scale: step.scale, offset: step.offset, in: scroller.frame)
+    }
+
+    // How fast a settle starts, as a share of its way a second: the speed it is let go at, in the log of the zoom,
+    // held as a spring with no bounce takes it (``SpringSpeed``).
+    private static func settleSpeed(_ speed: CGFloat, from: CGFloat, to: CGFloat) -> CGFloat {
+      guard from > 0, to > 0, from != to else {
+        return .zero
+      }
+      let start = SpringSpeed.start(speed, from: log(from), to: log(to), response: Motion.zoomSettle)
+      return start / (log(to) - log(from))
     }
 
     // The trace's mark of the zoom's moves ends, at its let go or as it stops.

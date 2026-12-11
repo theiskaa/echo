@@ -27,8 +27,9 @@
     let glider = StageTicker()
     /// The zoom under way, by fingers or a trackpad, and its settle once let go; nil while none is.
     var zooming: StagePinch?
-    /// The settle under way once a zoom is let go, which a finger landing stops where it is.
-    var settler: UIViewPropertyAnimator?
+    /// The settle under way once a zoom is let go, stepped each refresh, when it began, and what it does at rest; a
+    /// finger landing stops it where it is.
+    var settling: (motion: ZoomSettle, began: CFTimeInterval, rests: () -> Void)?
     /// Where a double tap's second touch landed, while it is down.
     var secondTouch: CGPoint?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
@@ -115,6 +116,9 @@
       }
       glider.tick = { [weak self] in
         self?.glide($0)
+      }
+      zoomFrames.tick = { [weak self] in
+        self?.stepSettle($0)
       }
       addPointer()
       addScrolls()
@@ -255,7 +259,6 @@
         return
       }
       scroller.frame = pictureFrame ?? bounds
-      ring.frame = scroller.frame
       // The middle kept before the picture's view changes size, which scrolls it as it goes.
       let middle = pane.middle
       let layout = StageLayout(
@@ -303,9 +306,15 @@
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
       coverChanged = false
+      placeRing()
       placeTyper()
       placePointer()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
+    }
+
+    /// Stands the ring round what shows of the picture as it rests or scrolls.
+    func placeRing() {
+      ring.frame = ringFrame(scale: scroller.zoomScale, offset: scroller.contentOffset, in: scroller.frame)
     }
 
     /// The screen's pixels per point as the panel draws them.

@@ -8,9 +8,14 @@
       canvas
     }
 
-    /// The picture scrolled: the pane keeps the middle of what shows, while no zoom moves it.
+    /// The picture scrolled: the ring follows what shows, and the pane keeps the middle of what shows, while no zoom
+    /// moves it.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard zooming == nil, let layout, let part = shownPart(layout) else {
+      guard zooming == nil else {
+        return
+      }
+      placeRing()
+      guard let layout, let part = shownPart(layout) else {
         return
       }
       pane?.scrolled(to: CGPoint(x: part.midX, y: part.midY))

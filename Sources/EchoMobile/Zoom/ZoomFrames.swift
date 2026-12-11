@@ -1,11 +1,13 @@
 #if os(iOS)
   import QuartzCore
 
-  /// The screen's refreshes while a zoom is under way, from its start until it comes to rest or stops: the zoom asks
-  /// for the display's top rate meanwhile, so on a ProMotion screen the picture follows the fingers at up to 120 frames
-  /// a second however few the stream's pictures are. A debug build also counts the frames that came late and logs them
-  /// once the zoom ends, so a run on a device says how smooth it was.
+  /// The screen's refreshes while a zoom is under way, from its start until it comes to rest or stops, which its settle
+  /// steps on: the zoom asks for the display's top rate meanwhile, so on a ProMotion screen the picture follows the
+  /// fingers at up to 120 frames a second however few the stream's pictures are. A debug build also counts the frames
+  /// that came late and logs them once the zoom ends, so a run on a device says how smooth it was.
   final class ZoomFrames {
+    /// Called on each refresh while the zoom is under way, as its settle steps on them.
+    var tick: (CADisplayLink) -> Void = { _ in }
     private var link: CADisplayLink?
     #if DEBUG
       private var last: CFTimeInterval?
@@ -55,6 +57,7 @@
     }
 
     @objc private func refreshed(_ link: CADisplayLink) {
+      tick(link)
       #if DEBUG
         if let last {
           let took = link.timestamp - last

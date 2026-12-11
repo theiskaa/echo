@@ -1,0 +1,56 @@
+import CoreGraphics
+import Testing
+
+@testable import EchoMobile
+
+struct ZoomSettleTests {
+  private func settle(speed: CGFloat = 0) -> ZoomSettle {
+    ZoomSettle(
+      fromScale: 2,
+      toScale: 1,
+      fromOffset: CGPoint(x: 100, y: 40),
+      toOffset: CGPoint(x: 20, y: 0),
+      speed: speed,
+      response: 0.4
+    )
+  }
+
+  @Test("a settle starts where the zoom was let go")
+  func startsWhereLetGo() {
+    let motion = settle()
+    let start = motion.step(at: 0)
+    #expect(start.scale == 2)
+    #expect(start.offset == CGPoint(x: 100, y: 40))
+    #expect(!start.rests)
+  }
+
+  @Test("a settle comes to rest exactly where it rests, and says so")
+  func restsAtTarget() {
+    let motion = settle()
+    let end = motion.step(at: 2)
+    #expect(end.rests)
+    #expect(end.scale == 1)
+    #expect(end.offset == CGPoint(x: 20, y: 0))
+  }
+
+  @Test("a settle never passes its target on the way, at any speed it is handed")
+  func neverPasses() {
+    for speed in [0, 5, 40] as [CGFloat] {
+      var last: CGFloat = 2
+      for step in 0...30 {
+        let motion = settle(speed: speed)
+        let scale = motion.step(at: CGFloat(step) / 30).scale
+        #expect(scale >= 1)
+        #expect(scale <= last)
+        last = scale
+      }
+    }
+  }
+
+  @Test("a settle handed a speed is farther along early than one handed none")
+  func speedCarries() {
+    let quick = settle(speed: 10)
+    let still = settle()
+    #expect(quick.step(at: 0.05).scale < still.step(at: 0.05).scale)
+  }
+}
