@@ -93,6 +93,11 @@ final class StageInput {
       }
     }
   }
+  /// Whether the picture's room is a trackpad now: while the person controls the Mac in Trackpad mode, when a finger
+  /// anywhere in it moves the pointer.
+  var roomIsTrackpad: Bool {
+    controlling && touchMode == .trackpad
+  }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
   /// When the on-screen keyboard follows the Mac's focus.

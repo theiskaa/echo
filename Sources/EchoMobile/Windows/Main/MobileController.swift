@@ -222,7 +222,8 @@ final class MobileController {
       gestures: gesturesOpen ? GestureListPresenter.state : nil,
       savingOpen: savingOpen,
       between: stage?.pane.between ?? false,
-      trackpadTip: showsTrackpadTip
+      trackpadTip: showsTrackpadTip,
+      deck: stage?.pane.input.roomIsTrackpad ?? false
     )
   }
 
@@ -715,7 +716,7 @@ final class MobileController {
     guard let pane = stage?.pane, !preferences.trackpadTipDone else {
       return false
     }
-    return pane.input.controlling && pane.input.touchMode == .trackpad && !pane.input.learnedTrackpad
+    return pane.input.roomIsTrackpad && !pane.input.learnedTrackpad
   }
 
   // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none.

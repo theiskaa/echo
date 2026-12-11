@@ -10,6 +10,8 @@ import SwiftUI
 /// while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card
 /// rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand above
 /// what covers its foot. A stage that draws the card's face itself (``MobilePictureState/cardOnStage``) has none here.
+/// While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field the
+/// trackpad's first-use card stands on, gone once a zoom gives the picture the whole room.
 /// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
 /// it, the card's face and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
@@ -23,6 +25,16 @@ struct PictureCard<Picture: View>: View {
     GeometryReader { room in
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
       card(in: frame, room: room.size)
+        .background(alignment: .topLeading) {
+          if state?.deck == true, let deck = DeckRule.frame(in: room.size, picture: lifted(frame)) {
+            RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
+              .fill(Palette.deck)
+              .frame(width: deck.width, height: deck.height)
+              .offset(x: deck.minX, y: deck.minY)
+              .accessibilityHidden(true)
+              .transition(.opacity)
+          }
+        }
         .overlay(alignment: .topLeading) {
           if let tip = state?.trackpadTip, case .room(let space) = tipPlace(frame, room: room.size) {
             TrackpadTipCard(tip: tip, done: tipDone)
@@ -36,7 +48,12 @@ struct PictureCard<Picture: View>: View {
 
   // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard.
   private func tipPlace(_ frame: CGRect, room: CGSize) -> TrackpadTipLayout.Place {
-    TrackpadTipLayout.place(in: room, picture: frame.offsetBy(dx: .zero, dy: -lift))
+    TrackpadTipLayout.place(in: room, picture: lifted(frame))
+  }
+
+  // The picture's frame as it stands now, risen clear of a keyboard.
+  private func lifted(_ frame: CGRect) -> CGRect {
+    frame.offsetBy(dx: .zero, dy: -lift)
   }
 
   // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
@@ -48,7 +65,7 @@ struct PictureCard<Picture: View>: View {
         picture
           .frame(width: room.width, height: room.height)
           .offset(x: -frame.minX, y: lift - frame.minY)
-          .environment(\.pictureFrame, frame.offsetBy(dx: .zero, dy: -lift))
+          .environment(\.pictureFrame, lifted(frame))
       }
       .overlay {
         if let state {

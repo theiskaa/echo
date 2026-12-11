@@ -86,6 +86,18 @@ struct StageInputTouchTests {
     #expect(!touch.learnedTrackpad)
   }
 
+  @Test("the room is a trackpad only while the person controls in Trackpad mode")
+  func roomIsTrackpad() {
+    let (input, _) = StageInput.controlling()
+    for mode in [TouchMode.touch, .trackpad] {
+      input.touchMode = mode
+      for watching in [false, true] {
+        input.show(watching ? .watching : .controlling)
+        #expect(input.roomIsTrackpad == (mode == .trackpad && !watching))
+      }
+    }
+  }
+
   @Test("a two-finger tap in Trackpad mode, a right click, arms no drag")
   func rightClickArmsNothing() {
     let (input, sent) = StageInput.controlling()

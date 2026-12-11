@@ -422,6 +422,8 @@
         pulse: 0
       )
       state.picture = picture
+      // While controlling, a phone points as a trackpad, so the room under its picture is the deck; an iPad by touch.
+      state.picture?.deck = picture.chrome.mode == .controlling && !SampleDevice.current.menuBar
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       return choosing("studio", saying: "Open here", dot: .open, in: state)
     }
