@@ -241,11 +241,10 @@
       guard let pane else {
         return
       }
-      // While a zoom moves, the scroll view's zoom scales the picture's view as it was laid out; while it settles, the
-      // settle moves the picture's view to where it comes to rest.
+      // While a zoom moves, what the picture's view holds is transformed where the scroll view stands for it; while it
+      // settles, the settle moves the picture's view to where it comes to rest.
       if let zooming {
         if !zooming.settling {
-          scroller.frame = pictureFrame ?? bounds
           show(zooming)
         }
         return
@@ -265,6 +264,10 @@
       laidRoom = scroller.bounds.size
       if scroller.zoomScale != 1 {
         scroller.zoomScale = 1
+      }
+      // A zoom stopped as the fingers moved leaves its transform, which goes as the stage lays out again.
+      if !CATransform3DIsIdentity(canvas.layer.sublayerTransform) {
+        canvas.layer.sublayerTransform = CATransform3DIdentity
       }
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
       CATransaction.begin()

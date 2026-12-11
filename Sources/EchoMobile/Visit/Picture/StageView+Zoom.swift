@@ -50,15 +50,23 @@
       }
     }
 
-    /// Shows a zoom under way: the scroll view's zoom scales the picture's view about the anchor; the drawn pointer
-    /// keeps its size.
+    /// Shows a zoom under way as the fingers move: what the picture's view holds, as already drawn, is only transformed
+    /// about the anchor (``PinchTransform``), so nothing is laid out, scrolled or drawn afresh each frame; the drawn
+    /// pointer keeps its size.
     ///
     /// - Parameter zooming: The zoom.
     func show(_ zooming: StagePinch) {
       let scale = zooming.scale(for: zooming.shown)
-      scroller.zoomScale = scale
+      let offset = offset(zooming, scale: scale, in: scroller.frame, shown: uncovered.size)
+      // On what the picture's view holds, so neither the view nor the scroll view sees it change.
+      let transform = PinchTransform.transform(
+        scale: scale,
+        offset: offset,
+        scrolled: scroller.bounds.origin,
+        size: canvas.bounds.size
+      )
+      canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
-      scroller.contentOffset = offset(zooming, scale: scale, in: scroller.frame, shown: uncovered.size)
     }
 
     /// The second touch of a double tap while watching: lifted before it moves past ``StageGesture/tapSlack`` it is
@@ -262,9 +270,34 @@
         pressFeel.impactOccurred()
       }
       if shown > fit {
-        pane.zoomLeftFit(at: shown)
+        takeRoom(for: shown)
       }
       show(zooming)
+    }
+
+    // A zoom by the fingers went past Fit: the picture shows in the whole room at once, as at any zoom past Fit, the
+    // scroll view standing there once, without the window laying anything out; the window follows as it settles.
+    private func takeRoom(for shown: CGFloat) {
+      guard let room = pane?.stands(at: .zoomed(shown))?.frame, scroller.frame != room else {
+        return
+      }
+      scroller.frame = room
+      scroller.layoutIfNeeded()
+    }
+
+    // The zoom the fingers moved becomes the scroll view's own, as it shows now: its zoom and scroll take over from
+    // the transform of what the picture's view holds, so the settle moves them from where the fingers left it.
+    private func takeOver() {
+      let transform = CATransform3DGetAffineTransform(canvas.layer.sublayerTransform)
+      guard transform != .identity else {
+        return
+      }
+      let offset = PinchTransform.offset(of: transform, scrolled: scroller.bounds.origin, size: canvas.bounds.size)
+      UIView.performWithoutAnimation {
+        canvas.layer.sublayerTransform = CATransform3DIdentity
+        scroller.zoomScale = transform.a
+        scroller.contentOffset = offset
+      }
     }
 
     private func endZoom(speed: CGFloat) {
@@ -302,6 +335,7 @@
       let from = zooming.shown
       zooming.shown = target
       self.zooming = zooming
+      takeOver()
       let scale = zooming.scale(for: target)
       let anchored = offset(zooming, scale: scale, in: stands.frame, shown: stands.shown)
       let resting = rest.offset(anchored, room: stands.shown)
