@@ -1,6 +1,5 @@
 import AppKit
 import EchoFront
-import EchoLink
 import EchoUI
 import SwiftUI
 
@@ -24,7 +23,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   init(handler: SettingsHandler) {
     self.handler = handler
-    let state = Self.state(handler, session: SettingsSession(), pairCode: nil)
+    let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
     hosting = NSHostingView(rootView: SettingsView(state: state) { _ in })
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: SettingsLayout.size),
@@ -78,7 +77,12 @@ final class SettingsController: NSObject, NSWindowDelegate {
     }
     if following == nil {
       following = follow { [weak self, handler] in
-        Self.state(handler, session: self?.session ?? SettingsSession(), pairCode: self?.pairCode?.session)
+        Self.state(
+          handler,
+          session: self?.session ?? SettingsSession(),
+          pairCode: self?.pairCode?.session,
+          left: self?.pairCode?.left ?? .zero
+        )
       } apply: { [weak self] in
         self?.draw($0)
       }
@@ -128,7 +132,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
   }
 
   private func redraw() {
-    draw(Self.state(handler, session: session, pairCode: pairCode?.session))
+    draw(Self.state(handler, session: session, pairCode: pairCode?.session, left: pairCode?.left ?? .zero))
   }
 
   // Leaving a section ends what was under way in it: a name being changed is kept as it shows, as a click away from
@@ -228,10 +232,10 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private static func state(
     _ handler: SettingsHandler,
     session: SettingsSession,
-    pairCode: PairCodeSession?
+    pairCode: PairCodeSession?,
+    left: Duration
   ) -> SettingsState {
     let echo = handler.echo
-    let asked = Duration.seconds(Date.now.timeIntervalSince(echo.requestSince ?? .now))
     return SettingsPresenter.state(
       session: session,
       sharing: echo.sharing,
@@ -253,7 +257,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       macOS: handler.configuration.macOS,
       pairCode: pairCode,
       request: echo.host.request,
-      left: Admission.decisionWindow - asked
+      left: left
     )
   }
 }

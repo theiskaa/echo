@@ -27,6 +27,14 @@ final class AllowPress {
     shownAt.map { $0.at.duration(to: .now) } ?? .zero
   }
 
+  /// How long a request has been up here; no time when it isn't the one shown.
+  ///
+  /// - Parameter request: The request asked about.
+  /// - Returns: The time since it came up.
+  func upFor(_ request: PairingRequest) -> Duration {
+    shownAt?.id == request.id ? upFor : .zero
+  }
+
   /// A request shows. One that wasn't showing is seen before it can be allowed, also when it replaced another in the
   /// same place, and inherits nothing from the last.
   ///

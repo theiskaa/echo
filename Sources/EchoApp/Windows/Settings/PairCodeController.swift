@@ -37,6 +37,8 @@ final class PairCodeController {
   // The sheet's window while it is left out of the picture.
   private var leftOut: Int?
   private var asking: String?
+  // Whether the sheet was asked for while the last one still went away: it comes up once that has ended.
+  private var wanted = false
 
   /// Creates the controller, with no sheet up.
   ///
@@ -62,7 +64,7 @@ final class PairCodeController {
   func handle(_ event: SettingsEvent) {
     switch event {
     case .showPairCode:
-      show()
+      show(fromSheet: session?.isShown == true)
     case .closePairCode:
       close()
     case .allowScan:
@@ -80,21 +82,36 @@ final class PairCodeController {
     }
   }
 
-  /// Brings the sheet up, or, on a sheet that stopped or couldn't show a code, asks for a code again.
-  func show() {
-    guard var session, session.isShown else {
+  /// The time left to answer the device that scanned a code, counted on the clock Allow is judged by, from when the
+  /// sheet began to ask.
+  var left: Duration {
+    let scan = SettingsPresenter.scan(echo.host.request)
+    let asked = scan.map { press.upFor($0) } ?? .zero
+    return Admission.decisionWindow - asked
+  }
+
+  /// Brings the sheet up. One already up stays as it is, and only its own button starts it over, once it stopped or
+  /// couldn't show a code.
+  ///
+  /// - Parameter fromSheet: Whether the sheet's own button asked.
+  func show(fromSheet: Bool = false) {
+    switch PairCodeRule.ask(session, fromSheet: fromSheet) {
+    case .open:
       open()
-      return
-    }
-    session.stopped = false
-    session.trouble = nil
-    session.shown = 0
-    self.session = session
-    changed()
-    if session.leftOut {
-      advance(due: true)
-    } else {
-      leaveOut()
+    case .openOnceGone:
+      wanted = true
+    case .again:
+      session?.stopped = false
+      session?.trouble = nil
+      session?.shown = 0
+      changed()
+      if session?.leftOut == true {
+        advance(due: true)
+      } else {
+        leaveOut()
+      }
+    case .nothing:
+      break
     }
   }
 
@@ -131,14 +148,18 @@ final class PairCodeController {
     }
   }
 
-  /// Settings' window closes: the sheet goes with it, at once.
+  /// Settings' window closes: the sheet goes with it, and its window comes back into the picture only once it has
+  /// gone from the screen.
   func windowClosed() {
+    wanted = false
     close()
-    gone()
   }
 
+  // Only with no sheet on the window: the one found next is then this one's own, never the last one's still going.
   private func open() {
-    gone()
+    guard session == nil, window.attachedSheet == nil else {
+      return
+    }
     session = PairCodeSession()
     changed()
     following = follow { [echo, presence] in
@@ -146,7 +167,19 @@ final class PairCodeController {
     } apply: { [weak self] _, request, away in
       self?.factsChanged(asking: request, away: away)
     }
+    // Closed as it began to follow, as with the person away: that following is stopped here, where it is first held.
+    guard session?.isShown == true else {
+      following?.stop()
+      following = nil
+      return
+    }
     leaveOut()
+  }
+
+  // Whether the sheet up now is the one whose window was left out: only in it may a code draw.
+  private var isLeftOut: Bool {
+    session?.leftOut == true
+      && PairCodeRule.mayDraw(leftOut: leftOut, attached: window.attachedSheet?.windowNumber)
   }
 
   // The sheet's window is left out of the picture, and only once every picture running has left it out may a code
@@ -161,6 +194,9 @@ final class PairCodeController {
       }
       // For capture paths that still honour it; Echo's own picture is what the wait below is for.
       sheet.sharingType = .none
+      if let last = self.leftOut, last != sheet.windowNumber {
+        self.hidden.unhide(last)
+      }
       self.leftOut = sheet.windowNumber
       self.hidden.hide(sheet.windowNumber)
       guard await self.hidden.whenLeftOut(sheet.windowNumber), !Task.isCancelled else {
@@ -199,6 +235,12 @@ final class PairCodeController {
     guard let session, session.isShown, session.trouble == nil else {
       return
     }
+    // The sheet up is no longer the one that was left out: nothing draws in it until it is waited out itself.
+    guard !session.leftOut || isLeftOut else {
+      self.session?.leftOut = false
+      fail(.inPicture)
+      return
+    }
     let step = PairCodeRule.next(
       leftOut: session.leftOut,
       sharing: echo.sharing,
@@ -226,6 +268,11 @@ final class PairCodeController {
     showing = Task { [weak self, echo] in
       let invite = await echo.newInvite()
       guard let self, !Task.isCancelled, self.session?.isShown == true else {
+        return
+      }
+      guard self.isLeftOut else {
+        self.session?.leftOut = false
+        self.fail(.inPicture)
         return
       }
       guard let invite, let code = QRModules.make(invite.text) else {
@@ -312,5 +359,10 @@ final class PairCodeController {
     }
     self.session = nil
     changed()
+    // Asked for while this one went away: it comes up now, unless a sheet is somehow still on the window.
+    if wanted {
+      wanted = false
+      open()
+    }
   }
 }

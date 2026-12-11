@@ -14,12 +14,52 @@ enum PairCodeRule {
     case stop
   }
 
+  /// What asking for the code does.
+  enum Ask: Equatable {
+    /// The sheet comes up.
+    case open
+    /// The sheet comes up once the one going away has ended, never before.
+    case openOnceGone
+    /// A sheet that stopped, or couldn't show a code, starts over.
+    case again
+    /// The sheet is up and stays as it is.
+    case nothing
+  }
+
   /// How long a code shows before a new one takes its place. A code is good for a minute, so at most two are at
   /// once, and none for more than half a minute after it left the screen.
   static let every = Duration.seconds(30)
   /// How many codes show before the sheet stops, five minutes of them, so a sheet left open on an empty desk doesn't
   /// keep a good code on screen for hours.
   static let most = 10
+
+  /// What asking for the code does. From the panel or Sharing's row, a sheet already up is left as it is: only its
+  /// own button starts it over, and only once it stopped or couldn't show a code, so asking again never makes a
+  /// code beside the one showing.
+  ///
+  /// - Parameters:
+  ///   - session: What the sheet keeps while it is up or going away; nil when there is none.
+  ///   - fromSheet: Whether the sheet's own button asked.
+  /// - Returns: What it does.
+  static func ask(_ session: PairCodeSession?, fromSheet: Bool) -> Ask {
+    guard let session else {
+      return .open
+    }
+    guard session.isShown else {
+      return .openOnceGone
+    }
+    return fromSheet && (session.stopped || session.trouble != nil) ? .again : .nothing
+  }
+
+  /// Whether a code may draw: only in the sheet whose own window was waited out of the picture this Mac shares.
+  ///
+  /// - Parameters:
+  ///   - leftOut: The window that was left out, if one was.
+  ///   - attached: The window of the sheet up now, if one is.
+  /// - Returns: Whether they are the same window.
+  static func mayDraw(leftOut: Int?, attached: Int?) -> Bool {
+    leftOut != nil && leftOut == attached
+  }
 
   /// What the sheet does next.
   ///
