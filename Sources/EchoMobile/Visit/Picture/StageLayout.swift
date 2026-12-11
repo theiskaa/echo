@@ -2,8 +2,9 @@ import CoreGraphics
 import EchoUI
 
 /// Where the picture sits on the stage. At Fit it is as large as the stage, in the screen's own pixels
-/// (``StagePixels``), its own corner rounded; at 100% it is one of the Mac's pixels to each pixel of this screen,
-/// scrolling in the stage, whose corner is rounded instead, and centred while smaller than the stage. Its size in
+/// (``StagePixels``), its own corner rounded; at 100% it is one of the Mac's pixels to each pixel of this screen, or as
+/// large as fits the stage when the Mac has fewer pixels than that, so it is never smaller than at Fit. At 100% it
+/// scrolls in the stage, whose corner is rounded instead, and is centred while smaller than the stage. Its size in
 /// points is its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one of
 /// the screen's. Pure, so it is tested without a screen.
 nonisolated struct StageLayout: Equatable {
@@ -30,7 +31,11 @@ nonisolated struct StageLayout: Equatable {
       (size, pixels, margin) = (.zero, .zero, .zero)
       return
     }
-    pixels = actual ?? StagePixels.of(room, nativeScale: nativeScale)
+    let fitted = StagePixels.of(
+      actual.map { PictureFit.frame(display: $0, in: room).size } ?? room,
+      nativeScale: nativeScale
+    )
+    pixels = actual.flatMap { $0.width > fitted.width || $0.height > fitted.height ? $0 : nil } ?? fitted
     size = CGSize(width: pixels.width / nativeScale, height: pixels.height / nativeScale)
     margin = CGSize(
       width: Self.wholePixels(max(.zero, (room.width - size.width) / 2), nativeScale: nativeScale),
