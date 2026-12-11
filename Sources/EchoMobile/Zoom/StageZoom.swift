@@ -1,20 +1,37 @@
 import CoreGraphics
 import EchoUI
+import Foundation
 
 /// How large the picture shows on the stage: at Fit, or zoomed to any size from Fit to the most, in screen points for
 /// each of the Mac's points, so 1 is 100%. Fit follows the picture's room, so a turn fits it afresh, and a zoom at or
-/// under the room's Fit is Fit. Pure.
+/// under the room's Fit is Fit. Every rule here is worked in log zoom, so halving and doubling are the same distance at
+/// every zoom. Fit and 100% are stops a zoom that comes to rest near settles on; the most is an end, not a stop; past
+/// either end a pinch gives a little at a falling rate; a pinch carries on after its lift by its speed, and a quick one
+/// in lands on Fit. Pure.
 nonisolated enum StageZoom: Equatable {
   /// As large as fits the room.
   case fit
   /// This many screen points for each of the Mac's points.
   case zoomed(CGFloat)
 
-  /// The most the picture zooms to: three screen points for each of the Mac's points, where past 100% the Mac's pixels
-  /// are only enlarged. A starting value.
-  static let most: CGFloat = 3
-  /// How near Fit, as a share of it, a zoom that ends lands on Fit. A starting value.
-  static let fitReach: CGFloat = 0.08
+  /// The most the picture zooms to: twice the Mac's own size, past which its pixels would only be enlarged further.
+  static let most: CGFloat = 2
+  /// The steps of Zoom In and Zoom Out, those above the room's Fit.
+  static let steps: [CGFloat] = [0.5, 0.75, 1, 1.5, 2]
+  // How far past an end a pinch can ever show, in log zoom: a fifth.
+  private static let give: CGFloat = log(1.2)
+  // The rubber band's constant, as iOS's scroll views have it.
+  private static let band: CGFloat = 0.55
+  // How near a stop, in log zoom, a zoom that comes to rest settles on it.
+  private static let window: CGFloat = log(1.08)
+  // How far a pinch's speed carries the zoom on after the lift, in seconds: a scroll view's fast deceleration, 0.99 a
+  // millisecond, projected to its rest.
+  private static let carry: CGFloat = 0.099
+  // The most a flick carries the zoom, in log zoom: doubling or halving.
+  private static let flickMost: CGFloat = log(2)
+  // A pinch in faster than this, in log zoom a second, lands on Fit whatever its projection says: the zoom closing to
+  // a third in about a quarter second. A starting value.
+  private static let quickIn: CGFloat = -4
 
   /// The zoom at a size, in a room whose Fit is `fit`: Fit at or under it, and never past the most.
   ///
@@ -23,17 +40,6 @@ nonisolated enum StageZoom: Equatable {
   ///   - fit: The room's Fit, as a size.
   init(_ value: CGFloat, fit: CGFloat) {
     self = value <= fit ? .fit : .zoomed(min(value, Self.top(fit: fit)))
-  }
-
-  /// Where a zoom that ends at a size settles: on Fit within ``fitReach`` of it, else where it ended, kept between Fit
-  /// and the most.
-  ///
-  /// - Parameters:
-  ///   - value: Where it ended, in screen points for each of the Mac's points.
-  ///   - fit: The room's Fit, as a size.
-  /// - Returns: The zoom.
-  static func settled(_ value: CGFloat, fit: CGFloat) -> StageZoom {
-    StageZoom(value <= fit * (1 + fitReach) ? fit : value, fit: fit)
   }
 
   /// Its size in a room whose Fit is `fit`, between Fit and the most.
@@ -47,9 +53,73 @@ nonisolated enum StageZoom: Equatable {
     }
   }
 
-  /// Fit, or 100% for any zoom past Fit, where the picture has its whole room and scrolls in it.
+  /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
   var scale: ViewerScale {
     self == .fit ? .fit : .actual
+  }
+
+  /// What a pinch that asks for `asked` shows: that, between Fit and the most; past either, a little past it at a
+  /// falling rate, never more than a fifth.
+  ///
+  /// - Parameters:
+  ///   - asked: The size the fingers ask for.
+  ///   - fit: The room's Fit, as a size.
+  ///   - gives: Whether it gives past the ends; with Reduce Motion it stops at them.
+  /// - Returns: The size shown.
+  static func shown(_ asked: CGFloat, fit: CGFloat, gives: Bool = true) -> CGFloat {
+    let limit = min(max(asked, fit), top(fit: fit))
+    guard gives, asked != limit, asked > 0, limit > 0 else {
+      return limit
+    }
+    let past = abs(log(asked / limit))
+    let shown = (1 - 1 / (band * past / give + 1)) * give
+    return limit * exp(asked > limit ? shown : -shown)
+  }
+
+  /// Where a zoom that is let go at a size, moving at a speed, comes to rest: carried on by its speed, held between Fit
+  /// and the most, then onto a stop within its window; a quick pinch in lands on Fit.
+  ///
+  /// - Parameters:
+  ///   - value: Where it was let go.
+  ///   - speed: Its speed in log zoom a second, as a pinch's velocity over its scale; zero for none.
+  ///   - fit: The room's Fit, as a size.
+  /// - Returns: The zoom it comes to rest at.
+  static func landing(_ value: CGFloat, speed: CGFloat = .zero, fit: CGFloat) -> StageZoom {
+    guard speed > quickIn, value > 0 else {
+      return .fit
+    }
+    let carried = min(max(speed * carry, -flickMost), flickMost)
+    let rest = min(max(value * exp(carried), fit), top(fit: fit))
+    return StageZoom(stop(rest, fit: fit) ?? rest, fit: fit)
+  }
+
+  /// The next step in or out from a size: the first of ``steps`` past it, above the room's Fit; out from the lowest,
+  /// Fit; in from the most, the most.
+  ///
+  /// - Parameters:
+  ///   - value: The size now.
+  ///   - fit: The room's Fit, as a size.
+  ///   - zoomingIn: Whether in, else out.
+  /// - Returns: The zoom.
+  static func step(from value: CGFloat, fit: CGFloat, in zoomingIn: Bool) -> StageZoom {
+    let steps = Self.steps.filter { $0 > fit }
+    let next = zoomingIn ? steps.first { $0 > value * (1 + nudge) } : steps.last { $0 < value * (1 - nudge) }
+    return StageZoom(next ?? (zoomingIn ? top(fit: fit) : fit), fit: fit)
+  }
+
+  // A step this near a size, as a share of it, counts as where the zoom already is.
+  private static let nudge: CGFloat = 0.01
+
+  // The stop a size settles on, if any: Fit and 100%, each within its window; where their windows would overlap, the
+  // nearer of the two, split at their geometric middle; Fit alone where it is past 100%.
+  private static func stop(_ value: CGFloat, fit: CGFloat) -> CGFloat? {
+    guard fit < 1 else {
+      return abs(log(value / fit)) <= window ? fit : nil
+    }
+    if log(1 / fit) < 2 * window {
+      return value < sqrt(fit) ? fit : 1
+    }
+    return [fit, 1].first { abs(log(value / $0)) <= window }
   }
 
   // The most in a room whose Fit is already more, as for a small Mac on a large screen: Fit.

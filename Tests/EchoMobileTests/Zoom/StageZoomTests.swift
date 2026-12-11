@@ -1,42 +1,94 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import EchoMobile
 
 struct StageZoomTests {
-  // An upright phone's Fit for a 14-inch MacBook Pro: about a quarter of a screen point for each of its points.
-  private let fit: CGFloat = 0.25
+  // An upright phone's Fit for a 14-inch MacBook Pro, and an iPad Air's sideways.
+  private let phone: CGFloat = 0.25
+  private let iPad: CGFloat = 0.78
 
-  @Test("a zoom at or under Fit is Fit")
-  func underFit() {
-    #expect(StageZoom(0.2, fit: fit) == .fit)
-    #expect(StageZoom(fit, fit: fit) == .fit)
-    #expect(StageZoom(0.6, fit: fit) == .zoomed(0.6))
-  }
-
-  @Test("a zoom never passes the most")
-  func most() {
+  @Test("a zoom at or under Fit is Fit, and a zoom never passes the most")
+  func limits() {
     let far = StageZoom.zoomed(9)
-    #expect(StageZoom(9, fit: fit) == .zoomed(StageZoom.most))
-    #expect(far.value(fit: fit) == StageZoom.most)
+    #expect(StageZoom(0.2, fit: phone) == .fit)
+    #expect(StageZoom(phone, fit: phone) == .fit)
+    #expect(StageZoom(9, fit: phone) == .zoomed(StageZoom.most))
+    #expect(far.value(fit: phone) == StageZoom.most)
   }
 
-  @Test("a zoom that ends near Fit lands on it, and one farther stays where it ended")
-  func endsNearFit() {
-    #expect(StageZoom.settled(0.26, fit: fit) == .fit)
-    #expect(StageZoom.settled(1.6, fit: fit) == .zoomed(1.6))
+  @Test("a pinch past 200% gives at a falling rate and never more than a fifth")
+  func givePastMost() {
+    let little = StageZoom.shown(2.2, fit: phone)
+    let more = StageZoom.shown(3, fit: phone)
+    let most = StageZoom.shown(1000, fit: phone)
+    #expect(little > 2 && little < 2.2)
+    #expect(more > little)
+    #expect((more - little) / (3 - 2.2) < (little - 2) / (2.2 - 2))
+    #expect(most < 2 * 1.2)
+    #expect(StageZoom.shown(3, fit: phone, gives: false) == 2)
   }
 
-  @Test("Fit follows a turned room, and a zoom under the turned room's Fit shows at it")
-  func turnedRoom() {
+  @Test("below Fit it gives the same way")
+  func giveBelowFit() {
+    let shown = StageZoom.shown(phone / 1.1, fit: phone)
+    #expect(shown < phone && shown > phone / 1.1)
+    #expect(abs(log(shown / phone)) - abs(log(StageZoom.shown(2.2, fit: phone) / 2)) < 0.000_001)
+  }
+
+  @Test("a pinch resting within 8% of 100% lands on it, and one farther rests where it is")
+  func stops() {
+    #expect(StageZoom.landing(0.95, fit: phone) == .zoomed(1))
+    #expect(StageZoom.landing(1.07, fit: phone) == .zoomed(1))
+    #expect(StageZoom.landing(1.3, fit: phone) == .zoomed(1.3))
+    #expect(StageZoom.landing(0.26, fit: phone) == .fit)
+  }
+
+  @Test("stops whose windows would overlap split the gap at its geometric middle")
+  func overlappingStops() {
+    let fit: CGFloat = 0.9
+    #expect(StageZoom.landing(0.94, fit: fit) == .fit)
+    #expect(StageZoom.landing(0.96, fit: fit) == .zoomed(1))
+  }
+
+  @Test("where Fit is past 100% Fit is the only stop")
+  func fitPastActual() {
+    let fit: CGFloat = 1.3
+    #expect(StageZoom.landing(1.35, fit: fit) == .fit)
+    #expect(StageZoom.landing(1.6, fit: fit) == .zoomed(1.6))
+  }
+
+  @Test("a pinch in faster than the set speed lands on Fit from 150% on a phone")
+  func quickIn() {
+    #expect(StageZoom.landing(1.5, speed: -5, fit: phone) == .fit)
+    #expect(StageZoom.landing(1.5, speed: -3, fit: phone) == .zoomed(1.5 * exp(-3 * 0.099)))
+  }
+
+  @Test("the flick never more than doubles, and a quick spread heading for 100% lands on it")
+  func flick() {
+    #expect(StageZoom.landing(0.6, speed: 50, fit: phone) == .zoomed(1.2))
+    #expect(StageZoom.landing(0.8, speed: 2.3, fit: phone) == .zoomed(1))
+  }
+
+  @Test("⌘+ from Fit on a phone goes to 50%, and on an iPad sideways to 100%")
+  func stepIn() {
+    #expect(StageZoom.step(from: phone, fit: phone, in: true) == .zoomed(0.5))
+    #expect(StageZoom.step(from: iPad, fit: iPad, in: true) == .zoomed(1))
+    #expect(StageZoom.step(from: 2, fit: phone, in: true) == .zoomed(2))
+  }
+
+  @Test("⌘− from between two steps goes to the lower, and from the lowest to Fit")
+  func stepOut() {
+    #expect(StageZoom.step(from: 1.2, fit: phone, in: false) == .zoomed(1))
+    #expect(StageZoom.step(from: 0.5, fit: phone, in: false) == .fit)
+  }
+
+  @Test("Fit stays Fit through a turn, and a zoom under the new Fit becomes Fit")
+  func turned() {
     let under = StageZoom.zoomed(0.3)
     #expect(StageZoom.fit.value(fit: 0.33) == 0.33)
     #expect(under.value(fit: 0.33) == 0.33)
-  }
-
-  @Test("any zoom past Fit has the whole room, as 100% does")
-  func scale() {
-    #expect(StageZoom.fit.scale == .fit)
-    #expect(StageZoom.zoomed(0.6).scale == .actual)
+    #expect(StageZoom(under.value(fit: 0.33), fit: 0.33) == .fit)
   }
 }
