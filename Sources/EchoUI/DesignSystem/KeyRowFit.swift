@@ -5,8 +5,20 @@ import SwiftUI
 enum KeyRowFit {
   /// The row as it lays out.
   struct Layout: Equatable {
-    /// Whether every key shows, or the middle scrolls in three cards or two.
-    var mode: KeyRowMode
+    /// How its keys stand.
+    enum Stand: Equatable {
+      /// Every key on one glass.
+      case glass
+      /// Every key on two glasses apart, with the picture between: when they fit with a cell to spare.
+      case apart
+      /// The keys packed closer in cards a gap apart, as where they don't all fit at a key's width, every one showing.
+      case packed
+      /// Packed, with the middle scrolling, as its keys still don't all show.
+      case scrolling
+    }
+
+    /// How its keys stand.
+    var stand: Stand
     /// The left card's keys: where it fits, the keys before the line at the leading end.
     var left: [KeyRowKey]
     /// The middle's keys, in order.
@@ -17,10 +29,6 @@ enum KeyRowFit {
     var key: CGFloat
     /// A packed key's width: a key's where the keys don't pack.
     var pitch: CGFloat
-    /// Whether the keys pack closer in cards a gap apart, as where they don't all fit at a key's width.
-    var packed = false
-    /// Whether the row stands as two glasses apart, with the picture between: when it fits with a cell to spare.
-    var apart = false
     /// How many of the middle's keys show whole.
     var whole = 0
     /// How much of the next key shows, cut at the middle's edge, of its width.
@@ -28,7 +36,15 @@ enum KeyRowFit {
 
     /// Whether the middle scrolls.
     var scrolls: Bool {
-      mode != .fits
+      stand == .scrolling
+    }
+
+    /// The layout as the row tells it: every key showing, or the middle scrolling in three cards or two.
+    var mode: KeyRowMode {
+      guard scrolls else {
+        return .fits
+      }
+      return left.isEmpty ? .twoCards : .threeCards
     }
 
     /// Every key on the row, across.
@@ -102,7 +118,8 @@ enum KeyRowFit {
     let slots = slots(width: width, key: key)
     let count = left.count + middle.count + right.count
     if count <= slots {
-      return Layout(mode: .fits, left: left, middle: middle, right: right, key: key, pitch: key, apart: slots > count)
+      let stand: Layout.Stand = slots > count ? .apart : .glass
+      return Layout(stand: stand, left: left, middle: middle, right: right, key: key, pitch: key)
     }
     let lead = Array(left.suffix(1))
     let three = packed(width: width, key: key, left: lead, middle: Array(left.dropLast()) + middle, right: right)
@@ -158,7 +175,7 @@ enum KeyRowFit {
     middle: [KeyRowKey],
     right: [KeyRowKey]
   ) -> Layout {
-    var row = Layout(mode: .fits, left: left, middle: middle, right: right, key: key, pitch: key, packed: true)
+    var row = Layout(stand: .packed, left: left, middle: middle, right: right, key: key, pitch: key)
     let sides = (left + right)
       .filter { !row.keepsWidth($0) }
       .count
@@ -169,7 +186,7 @@ enum KeyRowFit {
     let shown = max(room / (key * KeyRowLayout.packedKey) - CGFloat(sides), .zero)
     row.whole = middle.count
     if shown < CGFloat(flowing) {
-      row.mode = left.isEmpty ? .twoCards : .threeCards
+      row.stand = .scrolling
       row.whole = whole(shown)
       row.cut = min(shown - CGFloat(row.whole), KeyRowLayout.cutMost)
     }

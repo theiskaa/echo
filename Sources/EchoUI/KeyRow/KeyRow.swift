@@ -90,7 +90,8 @@ struct KeyRow<Strip: View>: View {
   // Every key on one glass or two apart where they fit; else the cards packed, the middle between them.
   @ViewBuilder private func cards(_ layout: KeyRowFit.Layout) -> some View {
     let marked = state.marksMore
-    if !layout.packed, layout.apart {
+    switch layout.stand {
+    case .apart:
       HStack(spacing: .zero) {
         if !layout.left.isEmpty || !layout.middle.isEmpty {
           card([layout.left, layout.middle], layout: layout, marked: marked)
@@ -98,7 +99,7 @@ struct KeyRow<Strip: View>: View {
         Spacer(minLength: .zero)
         card([layout.right], layout: layout, marked: marked)
       }
-    } else if !layout.packed {
+    case .glass:
       HStack(spacing: .zero) {
         blocks([layout.left, layout.middle], layout: layout, marked: marked)
         Spacer(minLength: .zero)
@@ -106,7 +107,7 @@ struct KeyRow<Strip: View>: View {
       }
       .padding(KeyRowLayout.padding)
       .glassCard(radius: corner)
-    } else {
+    case .packed, .scrolling:
       HStack(spacing: .zero) {
         if !layout.left.isEmpty {
           card([layout.left], layout: layout, marked: marked)
