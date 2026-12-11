@@ -3,7 +3,7 @@ import Network
 /// How long a look listens on the local network: a moment once its browse is under way, and while the browse waits on
 /// Local Network, as the first one does until the person answers the system's alert, until it is under way again, up
 /// to a bound. A moment counted from the start would end before the person had read the alert.
-struct NearbyListening: Equatable, Sendable {
+struct NearbyListening: Sendable {
   // Bonjour answers within a moment on a local network; what hasn't answered by then isn't listed this time.
   static let moment = Duration.milliseconds(1500)
   // The person answered the alert about 10 s after it showed, on an iPad: twice that, so a browse Local Network keeps
