@@ -21,28 +21,29 @@ struct StageKeysTests {
   private let leftShift = 0xE1
   private let leftOption = 0xE2
   private let leftCommand = 0xE3
+  private let period = 0x37
 
   @Test("the control shortcut takes control while watching, and its up is swallowed")
   func shortcutWhileWatching() {
     let (keys, sent) = stage()
-    #expect(keys.began(press(grave, control | command, "`")) == .toggle)
-    #expect(keys.ended(press(grave, control | command, "`")) == .handled)
+    #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
+    #expect(keys.ended(.test(grave, control | command, "`")) == .handled)
     #expect(sent.all.isEmpty)
   }
 
   @Test("while watching every other press goes on to the system, and nothing reaches the Mac")
   func watchingPassesOn() {
     let (keys, sent) = stage()
-    #expect(keys.began(press(a)) == .passOn)
-    #expect(keys.ended(press(a)) == .passOn)
-    #expect(keys.began(press(leftCommand, command)) == .passOn)
+    #expect(keys.began(.test(a)) == .passOn)
+    #expect(keys.ended(.test(a)) == .passOn)
+    #expect(keys.began(.test(leftCommand, command)) == .passOn)
     #expect(sent.all.isEmpty)
   }
 
   @Test("the modifier keys held as control begins go down on the Mac first")
   func heldGoDownFirst() throws {
     let (keys, sent) = stage()
-    #expect(keys.began(press(leftShift, shift)) == .passOn)
+    #expect(keys.began(.test(leftShift, shift)) == .passOn)
     keys.start(input(sent))
     #expect(try sent.all == [key(KeyCode.leftShift, down: true, .shift)])
     #expect(keys.heldModifiers == .shift)
@@ -52,22 +53,22 @@ struct StageKeysTests {
   func controllingSends() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    #expect(keys.began(press(a)) == .handled)
-    #expect(keys.ended(press(a)) == .handled)
+    #expect(keys.began(.test(a)) == .handled)
+    #expect(keys.ended(.test(a)) == .handled)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: false)])
-    #expect(keys.began(press(grave, control | command, "`")) == .toggle)
+    #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
   }
 
   @Test("while controlling only ⌘V goes on to the system, and its paste sends the V with ⌘, its up after")
   func pastePassesOn() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    #expect(keys.began(press(leftCommand, command)) == .handled)
-    #expect(keys.began(press(v, command, "v")) == .passOn)
+    #expect(keys.began(.test(leftCommand, command)) == .handled)
+    #expect(keys.began(.test(v, command, "v")) == .passOn)
     let paste = try #require(keys.paste())
     #expect(try InputMessage.key(paste.down) == key(0x09, down: true, .command))
     #expect(paste.up == nil)
-    #expect(keys.ended(press(v, command, "v")) == .passOn)
+    #expect(keys.ended(.test(v, command, "v")) == .passOn)
     #expect(try sent.all.last == key(0x09, down: false, .command))
   }
 
@@ -76,12 +77,12 @@ struct StageKeysTests {
     let (keys, sent) = stage()
     #expect(keys.paste() == nil)
     keys.start(input(sent))
-    _ = keys.began(press(leftCommand, command))
+    _ = keys.began(.test(leftCommand, command))
     let paste = try #require(keys.paste())
     #expect(try InputMessage.key(paste.down) == key(0x09, down: true, .command))
     #expect(try paste.up.map(InputMessage.key) == key(0x09, down: false, .command))
     let before = sent.all.count
-    #expect(keys.ended(press(v, command, "v")) == .handled)
+    #expect(keys.ended(.test(v, command, "v")) == .handled)
     #expect(sent.all.count == before)
   }
 
@@ -90,12 +91,12 @@ struct StageKeysTests {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(press(a))
+    _ = keys.began(.test(a))
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
     #expect(try sent.all.last == key(0x00, down: true))
-    _ = keys.ended(press(a))
+    _ = keys.ended(.test(a))
     await eventually { clock.sleeping == 0 }
     clock.advance(by: KeyRepeatPace.standard.delay)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
@@ -106,12 +107,12 @@ struct StageKeysTests {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(press(a))
+    _ = keys.began(.test(a))
     await eventually { clock.sleeping == 1 }
-    _ = keys.began(press(leftControl, control))
-    _ = keys.began(press(leftCommand, control | command))
+    _ = keys.began(.test(leftControl, control))
+    _ = keys.began(.test(leftCommand, control | command))
     await eventually { clock.sleeping == 1 }
-    #expect(keys.began(press(grave, control | command, "`")) == .toggle)
+    #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
     await eventually { clock.sleeping == 0 }
   }
 
@@ -120,10 +121,10 @@ struct StageKeysTests {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(press(grave, 0, "`"))
-    _ = keys.began(press(leftControl, control))
-    _ = keys.began(press(leftCommand, control | command))
-    #expect(keys.ended(press(grave, control | command, "`")) == .handled)
+    _ = keys.began(.test(grave, 0, "`"))
+    _ = keys.began(.test(leftControl, control))
+    _ = keys.began(.test(leftCommand, control | command))
+    #expect(keys.ended(.test(grave, control | command, "`")) == .handled)
     #expect(try sent.all.last == key(KeyCode.grave, down: false, [.control, .command]))
     await eventually { clock.sleeping == 0 }
     let before = sent.all.count
@@ -134,11 +135,11 @@ struct StageKeysTests {
   @Test("⌥ held as control begins comes up on the Mac after ⌥Tab as keys")
   func heldOptionThroughRemapByKeys() throws {
     let (keys, sent) = stage()
-    _ = keys.began(press(leftOption, option))
+    _ = keys.began(.test(leftOption, option))
     keys.start(input(sent))
-    _ = keys.began(press(tab, option, "\t"))
-    _ = keys.ended(press(tab, option, "\t"))
-    _ = keys.ended(press(leftOption))
+    _ = keys.began(.test(tab, option, "\t"))
+    _ = keys.ended(.test(tab, option, "\t"))
+    _ = keys.ended(.test(leftOption))
     #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
     #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
   }
@@ -146,10 +147,10 @@ struct StageKeysTests {
   @Test("⌥ held as control begins comes up on the Mac after Switch Apps chosen by ⌥Tab")
   func heldOptionThroughRemapByMenu() throws {
     let (keys, sent) = stage()
-    _ = keys.began(press(leftOption, option))
+    _ = keys.began(.test(leftOption, option))
     keys.start(input(sent))
     keys.sendCommand(KeyCode.tab)
-    _ = keys.ended(press(leftOption))
+    _ = keys.ended(.test(leftOption))
     #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
     #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
   }
@@ -159,11 +160,11 @@ struct StageKeysTests {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(press(a))
+    _ = keys.began(.test(a))
     await eventually { clock.sleeping == 1 }
     keys.stop()
     await eventually { clock.sleeping == 0 }
-    #expect(keys.began(press(a)) == .passOn)
+    #expect(keys.began(.test(a)) == .passOn)
     #expect(try sent.all == [key(0x00, down: true)])
   }
 
@@ -184,7 +185,7 @@ struct StageKeysTests {
   func switchAppsByKeys() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    _ = keys.began(press(leftOption, option))
+    _ = keys.began(.test(leftOption, option))
     keys.sendCommand(KeyCode.tab)
     #expect(
       try sent.all == [
@@ -193,7 +194,7 @@ struct StageKeysTests {
         key(KeyCode.tab, down: false, .command),
       ]
     )
-    #expect(keys.ended(press(tab, option)) == .handled)
+    #expect(keys.ended(.test(tab, option)) == .handled)
     #expect(sent.all.count == 5)
   }
 
@@ -201,7 +202,7 @@ struct StageKeysTests {
   func quitAppSendsCommandQ() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    _ = keys.began(press(leftOption, option))
+    _ = keys.began(.test(leftOption, option))
     keys.sendCommand(KeyCode.q)
     #expect(
       try sent.all == [
@@ -216,8 +217,8 @@ struct StageKeysTests {
   @Test("⌘ let go just before the scene resigned tells the switch line, once a leaving")
   func switchLineFromCommand() {
     let (keys, _) = stage()
-    _ = keys.began(press(leftCommand, command, at: .milliseconds(1_000)))
-    _ = keys.ended(press(leftCommand, 0, at: .milliseconds(1_488)))
+    _ = keys.began(.test(leftCommand, command, at: .milliseconds(1_000)))
+    _ = keys.ended(.test(leftCommand, 0, at: .milliseconds(1_488)))
     keys.resigned(at: .milliseconds(1_500))
     #expect(keys.switchLine(shown: 0) == .appSwitcher)
     #expect(keys.switchLine(shown: 0) == nil)
@@ -226,7 +227,7 @@ struct StageKeysTests {
   @Test("once the view stops taking the keys, no modifier key held before goes down as control begins")
   func forgetsHeld() {
     let (keys, sent) = stage()
-    _ = keys.began(press(leftShift, shift))
+    _ = keys.began(.test(leftShift, shift))
     keys.forgetHeld()
     keys.start(input(sent))
     #expect(sent.all.isEmpty)
@@ -236,10 +237,10 @@ struct StageKeysTests {
   func periodUpMatchesDown() throws {
     let (keys, sent) = stage()
     keys.start(input(sent))
-    _ = keys.began(press(0xE3, 1 << 20))
-    _ = keys.began(press(0x37, 0, MobileKeyCharacters.escape))
-    _ = keys.ended(press(0xE3))
-    _ = keys.ended(press(0x37, 0, "."))
+    _ = keys.began(.test(leftCommand, command))
+    _ = keys.began(.test(period, 0, MobileKeyCharacters.escape))
+    _ = keys.ended(.test(leftCommand))
+    _ = keys.ended(.test(period, 0, "."))
     let escapeUp = InputMessage.key(try #require(Key(code: KeyCode.escape, down: false, modifiers: [])))
     #expect(sent.all.contains(escapeUp))
   }
@@ -258,10 +259,6 @@ struct StageKeysTests {
 
   private func input(_ sent: Recorder<InputMessage>) -> VisitInput {
     VisitInput(clipboard: .empty, send: { sent.record($0) })
-  }
-
-  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "", at time: Duration = .zero) -> KeyPress {
-    KeyPress(usage: usage, flags: flags, characters: characters, time: time)
   }
 
   private func key(_ code: UInt16, down: Bool, _ modifiers: Modifiers = []) throws -> InputMessage {

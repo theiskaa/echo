@@ -69,7 +69,7 @@ struct StageInputTests {
   func coverForgetsHeld() throws {
     let (input, sent) = made()
     input.show(.watching)
-    _ = input.began(press(leftCommand, command))
+    _ = input.began(.test(leftCommand, command))
     input.cover(true)
     input.cover(false)
     input.draw(.studio(.controlling))
@@ -81,7 +81,7 @@ struct StageInputTests {
   func keyLossForgetsHeld() throws {
     let (input, sent) = made()
     input.show(.watching)
-    _ = input.began(press(leftCommand, command))
+    _ = input.began(.test(leftCommand, command))
     input.keyChanged(false)
     input.keyChanged(true)
     input.draw(.studio(.controlling))
@@ -93,7 +93,7 @@ struct StageInputTests {
   func activeLossForgetsHeld() throws {
     let (input, sent) = made()
     input.show(.watching)
-    _ = input.began(press(leftCommand, command))
+    _ = input.began(.test(leftCommand, command))
     input.activeChanged(false)
     input.activeChanged(true)
     input.draw(.studio(.controlling))
@@ -104,10 +104,6 @@ struct StageInputTests {
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
   private let leftCommand = 0xE3
   private let command = 1 << 20
-
-  private func press(_ usage: Int, _ flags: Int) -> KeyPress {
-    KeyPress(usage: usage, flags: flags, characters: "", time: .zero)
-  }
 
   private func commandDown() throws -> InputMessage {
     .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)))

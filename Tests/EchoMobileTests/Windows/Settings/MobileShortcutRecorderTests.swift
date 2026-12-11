@@ -28,7 +28,7 @@ struct MobileShortcutRecorderTests {
   func keeps() throws {
     let (recorder, preferences) = made()
     recorder.toggle()
-    #expect(recorder.began(press(c, control | option, "c")))
+    #expect(recorder.began(.test(c, control | option, "c")))
     #expect(!recorder.isRecording)
     #expect(
       preferences.controlShortcut
@@ -40,7 +40,7 @@ struct MobileShortcutRecorderTests {
   func refuses() throws {
     let (recorder, preferences) = made()
     recorder.toggle()
-    _ = recorder.began(press(tab, command, "\t"))
+    _ = recorder.began(.test(tab, command, "\t"))
     let kept = ControlShortcut(keyCode: KeyCode.tab, character: "\t", modifiers: .command)
     #expect(recorder.last == .refused(kept, .systemKeeps))
     #expect(recorder.isRecording)
@@ -52,8 +52,8 @@ struct MobileShortcutRecorderTests {
     let (recorder, preferences) = made()
     #expect(preferences.periodEscapes)
     recorder.toggle()
-    _ = recorder.began(press(leftCommand, command))
-    #expect(recorder.began(press(period, 0, MobileKeyCharacters.escape)))
+    _ = recorder.began(.test(leftCommand, command))
+    #expect(recorder.began(.test(period, 0, MobileKeyCharacters.escape)))
     #expect(!recorder.isRecording)
     #expect(recorder.last == nil)
     #expect(preferences.controlShortcut == .standard)
@@ -64,8 +64,8 @@ struct MobileShortcutRecorderTests {
     let (recorder, preferences) = made()
     preferences.periodEscapes = false
     recorder.toggle()
-    _ = recorder.began(press(leftCommand, command))
-    _ = recorder.began(press(period, 0, MobileKeyCharacters.escape))
+    _ = recorder.began(.test(leftCommand, command))
+    _ = recorder.began(.test(period, 0, MobileKeyCharacters.escape))
     let typed = ControlShortcut(keyCode: KeyCode.period, character: ".", modifiers: .command)
     #expect(recorder.last == .refused(typed, .systemKeeps))
     #expect(recorder.isRecording)
@@ -75,7 +75,7 @@ struct MobileShortcutRecorderTests {
   func escapeStops() throws {
     let (recorder, preferences) = made()
     recorder.toggle()
-    _ = recorder.began(press(escape, 0, MobileKeyCharacters.escape))
+    _ = recorder.began(.test(escape, 0, MobileKeyCharacters.escape))
     #expect(!recorder.isRecording)
     #expect(preferences.controlShortcut == .standard)
   }
@@ -83,7 +83,7 @@ struct MobileShortcutRecorderTests {
   @Test("while it doesn't record it takes no press, and the way back gives ⌃⌘` again")
   func idleAndReset() throws {
     let (recorder, preferences) = made()
-    #expect(!recorder.began(press(c, control | option, "c")))
+    #expect(!recorder.began(.test(c, control | option, "c")))
     preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.c, character: "c", modifiers: [.control, .option])
     recorder.reset()
     #expect(preferences.controlShortcut == .standard)
@@ -94,7 +94,4 @@ struct MobileShortcutRecorderTests {
     return (MobileShortcutRecorder(preferences: preferences), preferences)
   }
 
-  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> KeyPress {
-    KeyPress(usage: usage, flags: flags, characters: characters, time: .zero)
-  }
 }

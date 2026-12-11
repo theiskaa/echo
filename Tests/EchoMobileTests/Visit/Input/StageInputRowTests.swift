@@ -29,10 +29,6 @@ struct StageInputRowTests {
     input.row(.lift(rowKey), at: time + .milliseconds(100))
   }
 
-  private func press(_ usage: Int, _ flags: Int = 0, _ characters: String = "") -> KeyPress {
-    KeyPress(usage: usage, flags: flags, characters: characters, time: .zero)
-  }
-
   // Input over a visit Studio lets this device control, whose messages are kept, with `text` copied here; the reads of
   // it, which iOS may ask the person to allow, are counted, and come back with nothing where the person refused.
   private func controlling(
@@ -138,9 +134,9 @@ struct StageInputRowTests {
   func rowCommandWithHardwareV() throws {
     let (input, sent) = controlling()
     tap(input, .command)
-    #expect(!input.began(press(usageV, 0, "v")))
+    #expect(!input.began(.test(usageV, 0, "v")))
     #expect(try sent.all.last == key(KeyCode.v, true, .command))
-    #expect(!input.ended(press(usageV, 0, "v")))
+    #expect(!input.ended(.test(usageV, 0, "v")))
     #expect(try Array(sent.all.suffix(2)) == [key(KeyCode.v, false, .command), key(KeyCode.leftCommand, false)])
   }
 
@@ -148,10 +144,10 @@ struct StageInputRowTests {
   func hardwareKeysJoinTheRow() throws {
     let (input, sent) = controlling()
     tap(input, .command)
-    _ = input.began(press(usageA, 0, "a"))
+    _ = input.began(.test(usageA, 0, "a"))
     #expect(try sent.all.last == key(0x00, true, .command))
     #expect(input.row.latches[.command] == .once)
-    _ = input.ended(press(usageA, 0, "a"))
+    _ = input.ended(.test(usageA, 0, "a"))
     #expect(try Array(sent.all.suffix(2)) == [key(0x00, false, .command), key(KeyCode.leftCommand, false)])
     #expect(input.row.latches[.command] == .off)
   }
@@ -161,7 +157,7 @@ struct StageInputRowTests {
     let (input, sent) = controlling()
     tap(input, .switchApps)
     let before = sent.all.count
-    _ = input.began(press(leftShift, shiftFlag))
+    _ = input.began(.test(leftShift, shiftFlag))
     tap(input, .switchApps, at: .seconds(1))
     let both: Modifiers = [.command, .shift]
     #expect(
@@ -175,9 +171,9 @@ struct StageInputRowTests {
   @Test("with a hardware ⌘ held, Switch Apps only taps Tab, and ⌘ comes up with the hardware key")
   func switchAppsUnderHardwareCommand() throws {
     let (input, sent) = controlling()
-    _ = input.began(press(leftCommand, commandFlag))
+    _ = input.began(.test(leftCommand, commandFlag))
     tap(input, .switchApps, at: .seconds(1))
-    _ = input.ended(press(leftCommand, commandFlag))
+    _ = input.ended(.test(leftCommand, commandFlag))
     #expect(
       try sent.all == [
         key(KeyCode.leftCommand, true, .command), key(KeyCode.tab, true, .command), key(KeyCode.tab, false, .command),

@@ -13,6 +13,8 @@ struct StageInputTouchTests {
   private let landed = CGPoint(x: 100, y: 100)
   // The middle of the picture on the wire, where Trackpad mode's pointer starts.
   private let half: UInt16 = 32_768
+  // Escape's HID usage, as `UIKey.keyCode` gives it.
+  private let escape = 0x29
 
   @Test("a tap in Touch mode moves the pointer there and clicks at once, a counted tap where its row began")
   func touchTap() throws {
@@ -164,7 +166,7 @@ struct StageInputTouchTests {
   func keyForgetsMissionControl() {
     let (input, sent) = controlling()
     swipe(input, CGPoint(x: 0, y: -90))
-    _ = input.began(KeyPress(usage: 0x29, flags: 0, characters: "", time: .zero))
+    _ = input.began(.test(escape))
     swipe(input, CGPoint(x: 0, y: 90))
     #expect(sent.all.last == action(.appWindows))
   }
