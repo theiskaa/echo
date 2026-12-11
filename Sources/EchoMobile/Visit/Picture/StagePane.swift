@@ -165,6 +165,8 @@ final class StagePane {
   // What is asked of the Mac for the picture, and whether a zoom moves, which asks nothing new until it settles.
   @ObservationIgnored private var ask = RegionAsk()
   @ObservationIgnored private var zooming = false
+  // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
+  @ObservationIgnored private var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
   // again.
   @ObservationIgnored private var zoomDisplay: UInt32?
@@ -319,7 +321,12 @@ final class StagePane {
   ///
   /// - Parameter started: The generation.
   func started(_ started: StreamStarted) async {
+    let visit = visits
     let fetched = await drawn.still()
+    // The visit ended, or another began, while the still was fetched: its generation stands on nothing.
+    guard visit == visits else {
+      return
+    }
     // Only a still whose generation's part is known stands, where that generation showed it.
     let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
     let still = part == nil ? nil : fetched
@@ -871,6 +878,7 @@ final class StagePane {
 
   // A visit begins, or begins again: it knows no display yet, and tells its size afresh.
   private func newVisit() {
+    visits &+= 1
     report.newVisit()
     display = nil
   }
