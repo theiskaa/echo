@@ -19,6 +19,9 @@ extension Motion {
   /// How long the picture's zoom takes to come to rest on iOS, once let go or asked for, on a spring with no bounce, in
   /// seconds: a pinch's settle onto a stop, back from past an end or on to where its flick lands.
   public static let zoomSettle = 0.4
+  /// The most a new part of the Mac's picture on iOS waits for the pictures that sharpen its key frame before it takes
+  /// the place of the sharp picture before it, once its first picture is drawn.
+  public static let sharpenWait = Duration.milliseconds(400)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
   /// A visit switching between watching and controlling: the bar's button morphing to the other symbol, where the Mac

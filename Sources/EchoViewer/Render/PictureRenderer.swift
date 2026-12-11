@@ -25,6 +25,9 @@ public struct PictureRenderer: @unchecked Sendable {
   private let textures: CVMetalTextureCache
   private let nearest: MTLSamplerState
   private let smooth: MTLSamplerState
+  /// Told of each picture once it is sent to the screen, with its generation, on the render queue: for a front end that
+  /// keeps the picture last drawn. Nil, as on a Mac, for none.
+  public var drew: (@Sendable (CVPixelBuffer, UInt32) -> Void)?
 
   /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
   ///

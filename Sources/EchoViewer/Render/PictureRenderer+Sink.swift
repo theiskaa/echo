@@ -8,7 +8,11 @@ extension PictureRenderer {
     through gate: @escaping @Sendable (_ generation: UInt32, _ present: () -> Void) -> Bool
   ) -> PictureSink {
     PictureSink { picture, generation, presented in
-      draw(picture, through: { gate(generation, $0) }, presented: presented)
+      let drawn = draw(picture, through: { gate(generation, $0) }, presented: presented)
+      if drawn {
+        drew?(picture, generation)
+      }
+      return drawn
     }
   }
 }

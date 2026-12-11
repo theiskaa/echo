@@ -23,6 +23,8 @@
     let ring = StageRing()
     /// The picture's card round what shows of the picture: its face and shadow under it, its edge over it.
     let card = StageCard()
+    /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
+    private(set) lazy var stills = StageStills(in: canvas.layer)
     /// The refreshes that step a coast after a scroll's lift.
     let coaster = StageTicker()
     /// The refreshes that step a glide.
@@ -100,6 +102,7 @@
       if let picture = pane?.metalLayer {
         canvas.layer.addSublayer(picture)
       }
+      _ = stills
       scroller.addSubview(canvas)
       addSubview(card.ground)
       addSubview(scroller)
@@ -139,6 +142,24 @@
       }
       pane?.placed = { [weak self] in
         self?.placeLayer()
+      }
+      pane?.standStill = { [weak self] image, region in
+        guard let self, let picture = self.pane?.metalLayer else {
+          return .zero
+        }
+        stills.stand(image, region: region, over: picture)
+        placeLayer()
+        return spans(region)
+      }
+      pane?.firstDrawn = { [weak self] in
+        if let picture = self?.pane?.metalLayer {
+          self?.stills.firstDrawn(in: picture)
+        }
+      }
+      pane?.stillsGone = { [weak self] in
+        if let picture = self?.pane?.metalLayer {
+          self?.stills.forget(over: picture)
+        }
       }
       pane?.rested = { [weak self] in
         if self?.scroller.isDragging == true {
@@ -342,7 +363,8 @@
       window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
     }
 
-    /// Stands the layer over the part of the display the pictures drawn now show, on whole pixels, at once.
+    /// Stands the layer over the part of the display the pictures drawn now show, on whole pixels, at once, drawing
+    /// them at their own pixels, and the stills where theirs show.
     func placeLayer() {
       guard let pane, let layout else {
         return
@@ -351,8 +373,22 @@
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       pane.metalLayer.frame = layer.frame
-      pane.metalLayer.drawableSize = layer.pixels
+      pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
       CATransaction.commit()
+      stills.place({ layout.layer(for: $0).frame }, region: pane.region)
+    }
+
+    /// How many of the screen's pixels across a part of the display spans at the zoom shown, or the one a zoom under
+    /// way comes to rest at.
+    ///
+    /// - Parameter region: The part; nil for all of the display.
+    /// - Returns: The pixels.
+    func spans(_ region: Region?) -> CGFloat {
+      guard let pane, let points = pane.points, let zoom = pane.zoomed ?? pane.fit else {
+        return .zero
+      }
+      let share = region.map { CGFloat(Pointer.share($0.width)) } ?? 1
+      return share * points.width * zoom * nativeScale
     }
 
     /// What of the display shows with the picture scrolled to `offset`, as shares of it; nil at Fit.

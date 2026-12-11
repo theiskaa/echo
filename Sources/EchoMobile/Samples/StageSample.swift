@@ -8,8 +8,9 @@
 
   /// A debug build's live stage over a sample's stand-in picture, launched with `-stage touch` or `-stage trackpad`:
   /// its pane controls a Studio that isn't there, its layer showing a grid in Studio's shape, so a zoom and a pan show
-  /// on it, and fingers on it point as asked. What kind of message it would send, never what it carries, and the scale
-  /// a pinch would pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer
+  /// on it, and fingers on it point as asked. The Mac's answers to what the stage asks of it come from a stand-in
+  /// stream (``SampleStream``). What kind of message it would send, never what it carries, and the scale a pinch would
+  /// pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer
   /// and the loupe can then be looked at on a device or a simulator with no Mac to open.
   @MainActor
   enum StageSample {
@@ -38,9 +39,11 @@
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
-      pane.metalLayer.contents = grid(CGSize(width: pixels.width / 2, height: pixels.height / 2))
+      let stream = SampleStream(pane: pane) { size, part in
+        grid(size, of: part)
+      }
       pane.events = StageEvents(
-        resized: { _ in },
+        resized: { stream.asked($0) },
         scale: { scale in
           Log.stage.notice("Would show the picture at \(String(describing: scale), privacy: .public)")
         },
@@ -62,14 +65,21 @@
       return pane
     }
 
-    // A grid of numbered squares over a wash, twelve across, in the display's shape: what a zoom and a pan show of it
-    // can be read.
-    private static func grid(_ size: CGSize) -> CGImage? {
-      let side = size.width / 12
-      let renderer = UIGraphicsImageRenderer(size: size)
+    // A grid of numbered squares over a wash, twelve across, in the display's shape, drawn for a part of the display,
+    // as shares of it, at a size in pixels: what a zoom and a pan show of it can be read.
+    private static func grid(_ size: CGSize, of part: CGRect) -> CGImage? {
+      guard size.width >= 1, size.height >= 1, part.width > 0, part.height > 0 else {
+        return nil
+      }
+      let whole = CGSize(width: size.width / part.width, height: size.height / part.height)
+      let side = whole.width / 12
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      let renderer = UIGraphicsImageRenderer(size: size, format: format)
       let image = renderer.image { context in
         UIColor.systemIndigo.setFill()
         context.fill(CGRect(origin: .zero, size: size))
+        context.cgContext.translateBy(x: -part.minX * whole.width, y: -part.minY * whole.height)
         let words: [NSAttributedString.Key: Any] = [
           .font: UIFont.systemFont(ofSize: side / 4),
           .foregroundColor: UIColor.white,
@@ -77,7 +87,7 @@
         let line = UIColor.white.withAlphaComponent(0.5)
         line.setStroke()
         for column in 0..<12 {
-          for row in 0..<Int(size.height / side) + 1 {
+          for row in 0..<Int(whole.height / side) + 1 {
             let square = CGRect(x: CGFloat(column) * side, y: CGFloat(row) * side, width: side, height: side)
             context.stroke(square)
             let number = NSString(string: "\(row * 12 + column)")

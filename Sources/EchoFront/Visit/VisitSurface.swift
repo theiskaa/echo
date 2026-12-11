@@ -38,8 +38,9 @@ package struct VisitSurface: Sendable {
   package var focus: (@MainActor @Sendable (Focus) -> Void)?
   /// A new generation of the picture started, for a front end that stands its layer over the part of the display each
   /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
-  /// show. Nil where the layer always shows the whole display, as on a Mac, and every generation goes as it comes.
-  package var started: (@MainActor @Sendable (StreamStarted) -> Void)?
+  /// show, which may first take a still of the picture before it. Nil where the layer always shows the whole display,
+  /// as on a Mac, and every generation goes as it comes.
+  package var started: (@MainActor @Sendable (StreamStarted) async -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -74,7 +75,7 @@ package struct VisitSurface: Sendable {
     dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
     focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
-    started: (@MainActor @Sendable (StreamStarted) -> Void)? = nil
+    started: (@MainActor @Sendable (StreamStarted) async -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin

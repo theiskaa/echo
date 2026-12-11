@@ -32,6 +32,18 @@ final class StagePane {
   @ObservationIgnored private(set) var region: Region?
   /// Stands the layer over the part the pictures drawn now show, at once, while a stage shows the pane.
   @ObservationIgnored var placed: () -> Void = {}
+  /// The size in pixels of the pictures drawn now, which the layer draws them at; nil until a generation started.
+  @ObservationIgnored private(set) var pictures: CGSize?
+  /// The picture last drawn on the layer, which a new generation stands a still of where it showed.
+  @ObservationIgnored let drawn = DrawnPicture()
+  /// Stands a still of the picture drawn until now where it showed, if there is one, the part of the display it shows
+  /// given, and hides the layer behind it until the new generation's pictures take its place, while a stage shows the
+  /// pane: how many of the screen's pixels across the still spans at the zoom shown, none without a stage.
+  @ObservationIgnored var standStill: (CGImage?, Region?) -> CGFloat = { _, _ in .zero }
+  /// The new generation's pictures take the still's place: the layer comes back over it.
+  @ObservationIgnored var firstDrawn: () -> Void = {}
+  /// Lets go of every still, as the display or the visit they were of goes.
+  @ObservationIgnored var stillsGone: () -> Void = {}
   /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
   @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
@@ -43,6 +55,13 @@ final class StagePane {
   @ObservationIgnored var rested: () -> Void = {}
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored private var restTimer: Task<Void, Never>?
+  // The longest a new generation waits for the pictures that sharpen its key frame.
+  @ObservationIgnored private var swapTimer: Task<Void, Never>?
+  // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
+  // its own generation showed it.
+  @ObservationIgnored private var parts: [(generation: UInt32, region: Region?)] = []
+  // How many generations' parts are kept.
+  private static let partsKept = 4
   // When a panning finger last moved, as time since the pane was made on its clock.
   @ObservationIgnored private var lastMove = Duration.zero
   // The time since the pane was made, on its clock.
@@ -163,6 +182,7 @@ final class StagePane {
     turnTimer?.cancel()
     focusTimer?.cancel()
     restTimer?.cancel()
+    swapTimer?.cancel()
   }
 
   /// The picture's Fit as a zoom, in screen points for each of the Mac's points, in the room it fits at Fit; nil until
@@ -272,12 +292,43 @@ final class StagePane {
     }
   }
 
-  /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw.
+  /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
+  /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
+  /// take its place, a still of the last picture before stands where that showed, and the layer waits behind it, so
+  /// it never shows the picture before at the new place: its first picture takes the place of a still magnified past
+  /// its pixels, and the pictures that sharpen its key frame that of a sharp one, for at most ``Motion/sharpenWait``
+  /// after the first (``StillSwap``).
   ///
   /// - Parameter started: The generation.
-  func started(_ started: StreamStarted) {
+  func started(_ started: StreamStarted) async {
+    let fetched = await drawn.still()
+    // Only a still whose generation's part is known stands, where that generation showed it.
+    let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
+    let still = part == nil ? nil : fetched
+    let spans = standStill(still?.image, part?.region)
+    parts.append((started.generation, started.region))
+    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
     region = started.region
+    pictures = CGSize(width: Int(started.width), height: Int(started.height))
+    let generation = started.generation
+    let wanted = still.map { StillSwap.pictures(still: CGFloat($0.image.width), spans: spans) } ?? 1
+    swapTimer?.cancel()
+    drawn.await(generation, pictures: wanted) { [weak self] in
+      self?.waitForSharpening(generation)
+    } drawn: { [weak self] in
+      self?.swapTimer?.cancel()
+      self?.firstDrawn()
+    }
     placed()
+  }
+
+  // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
+  // ``Motion/sharpenWait`` more.
+  private func waitForSharpening(_ generation: UInt32) {
+    swapTimer?.cancel()
+    swapTimer = after(Motion.sharpenWait) { pane in
+      pane.drawn.enough(generation)?()
+    }
   }
 
   /// The Mac's pointer is in this shape now.
@@ -394,6 +445,10 @@ final class StagePane {
     zoom = .fit
     middle = nil
     region = nil
+    pictures = nil
+    parts = []
+    drawn.forget()
+    stillsGone()
     ask.forget()
     zooming = false
     place = nil
@@ -440,6 +495,8 @@ final class StagePane {
       ask.forget()
       region = nil
       zoomDisplay = display.id
+      drawn.forget()
+      stillsGone()
     }
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))

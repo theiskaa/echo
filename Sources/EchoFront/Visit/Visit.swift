@@ -732,7 +732,7 @@ package final class Visit {
           let started = front.surface.started
         {
           placed = stream
-          started(stream)
+          await started(stream)
           sessionGate.letThrough(stream.generation)
           await session.redraw()
         }

@@ -79,14 +79,50 @@ struct StagePaneZoomTests {
     #expect(pane.middle == kept.middle)
   }
 
-  @Test("a new generation stands the layer over its part before it draws")
-  func generationPlaced() {
+  @Test("a new generation stands the layer over its part before it draws, at its own pixels")
+  func generationPlaced() async {
     let (pane, _, _) = pane()
     let placed = Recorder<Region?>()
     pane.placed = { placed.record(pane.region) }
     let part = Region(x: 100, y: 100, width: 9000, height: 9000)
-    pane.started(StreamStarted(generation: 2, display: 1, width: 900, height: 600, region: part))
+    await pane.started(StreamStarted(generation: 2, display: 1, width: 900, height: 600, region: part))
     #expect(placed.all == [part])
+    #expect(pane.pictures == CGSize(width: 900, height: 600))
+  }
+
+  @Test("a still of the last picture stands where its own generation showed it, and none of an unknown generation")
+  func stillStandsWhereItShowed() async throws {
+    let (pane, _, _) = pane()
+    let stood = Recorder<Region?>()
+    pane.standStill = { image, region in
+      if image != nil {
+        stood.record(region)
+      }
+      return .zero
+    }
+    let image = try #require(Self.image())
+    let first = Region(x: 100, y: 100, width: 9000, height: 9000)
+    let second = Region(x: 2000, y: 100, width: 9000, height: 9000)
+    pane.drawn.drew(image, of: 7)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: first))
+    #expect(stood.all.isEmpty)
+    pane.drawn.drew(image, of: 8)
+    await pane.started(StreamStarted(generation: 9, display: 1, width: 900, height: 600, region: second))
+    #expect(stood.all == [first])
+  }
+
+  // A picture of one pixel.
+  private static func image() -> CGImage? {
+    CGContext(
+      data: nil,
+      width: 1,
+      height: 1,
+      bitsPerComponent: 8,
+      bytesPerRow: 4,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )?
+    .makeImage()
   }
 
   @Test("leaving keeps the zoom for the display shown, a display switched from keeps its own, and Fit forgets it")
