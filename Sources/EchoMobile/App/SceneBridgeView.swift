@@ -133,8 +133,12 @@
     private func tellKeyboard(duration: Double) {
       var room = CGFloat.zero
       if let lastKeyboard, let window, let screen = window.windowScene?.screen {
-        let frame = window.convert(lastKeyboard.frame, from: screen.coordinateSpace)
-        room = KeyboardRoom.height(keyboard: frame, isLocal: lastKeyboard.isLocal, window: window.bounds)
+        room = KeyboardRoom.height(
+          keyboard: window.convert(lastKeyboard.frame, from: screen.coordinateSpace),
+          isLocal: lastKeyboard.isLocal,
+          window: window.bounds,
+          screen: window.convert(screen.bounds, from: screen.coordinateSpace)
+        )
       }
       guard room != saidKeyboard else {
         return
