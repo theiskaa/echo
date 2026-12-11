@@ -14,15 +14,4 @@ public enum FileFailure: UInt8, WireMessage {
   case badEntry = 5
 
   static let kind: UInt8 = 8
-
-  init(from reader: inout ByteReader) throws(WireError) {
-    guard let failure = FileFailure(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = failure
-  }
-
-  func write(to writer: inout ByteWriter) {
-    writer.u8(rawValue)
-  }
 }
