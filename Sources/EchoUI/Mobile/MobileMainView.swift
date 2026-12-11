@@ -152,7 +152,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
           }
           if let leave = bar.leave {
             ToolbarItem(placement: .primaryAction) {
-              Button(leave) { send(.main(.viewer(.leave))) }
+              leaveButton(leave)
             }
           }
         }
@@ -189,6 +189,20 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         }
         .presentationSizing(.form)
       }
+    }
+  }
+
+  // Disconnect, or Cancel before the Mac let this device in: in words where the bar has room, and as the system's close
+  // symbol in its round button where it hasn't, still named, shown large and told in words.
+  @ViewBuilder private func leaveButton(_ leave: String) -> some View {
+    if pageWidth >= ViewerLayout.leaveInWords {
+      Button(leave) { send(.main(.viewer(.leave))) }
+    } else {
+      Button(leave, systemImage: "xmark") { send(.main(.viewer(.leave))) }
+        .labelStyle(.iconOnly)
+        .help(leave)
+        .accessibilityLabel(leave)
+        .accessibilityShowsLargeContentViewer()
     }
   }
 
