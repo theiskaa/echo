@@ -500,8 +500,10 @@ struct StageControllerTests {
       device: ThisDevice(identity: identity, store: store),
       kind: kind,
       preferences: preferences,
-      seams: .test(system: system.system, clock: clock, dial: dial, signals: signals)
-    ) {}
+      seams: .test(system: system.system, clock: clock, dial: dial, signals: signals),
+      uncover: {},
+      onChange: {}
+    )
     return (stage, preferences)
   }
 }

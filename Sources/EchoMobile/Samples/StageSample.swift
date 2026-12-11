@@ -42,6 +42,7 @@
         },
         toggle: {},
         watchingInput: {},
+        uncover: {},
         cutOff: { _, _ in }
       )
       pane.begin(

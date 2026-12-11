@@ -443,8 +443,8 @@ final class MobileController {
     columns = choice
   }
 
-  // A tap on the picture while the list of Macs covers it puts the list away, as a tap beside a sidebar over a page
-  // does, and goes no further.
+  // A press on the picture while the list of Macs covers it puts the list away, as a click beside a sidebar over a
+  // page does, and goes no further.
   private func uncover() {
     if listCoversPicture {
       keepColumns(.page)
