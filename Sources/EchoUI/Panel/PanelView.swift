@@ -79,6 +79,15 @@ public struct PanelView: View {
         .transition(entrance)
       }
       separator
+      if let pairCode = state.pairCode {
+        PanelMenuRow(
+          title: pairCode,
+          keys: "",
+          shortcut: nil,
+          isLit: highlighted == .pairCode,
+          hover: light(.pairCode)
+        ) { send(.pairCode) }
+      }
       PanelMenuRow(
         title: state.settings,
         keys: state.settingsKeys,
@@ -124,9 +133,8 @@ public struct PanelView: View {
       return .handled
     }
     .onAppear { focused = true }
-    // A lit Mac that can no longer be opened, as when its check says it isn't sharing, goes dark.
-    .onChange(of: state.macs) {
-      let rows = PanelSelection.rows(state.macs)
+    // A lit row that goes, as a Mac whose check says it isn't sharing, goes dark.
+    .onChange(of: rows) {
       if let highlighted, !rows.contains(highlighted) {
         self.highlighted = nil
       }
@@ -137,6 +145,11 @@ public struct PanelView: View {
       focused = true
     }
     .topOfWindow()
+  }
+
+  // The rows the keyboard lands on.
+  private var rows: [PanelRow] {
+    PanelSelection.rows(state.macs, pairs: state.pairCode != nil)
   }
 
   private var separator: some View {
@@ -150,7 +163,7 @@ public struct PanelView: View {
   }
 
   private func move(by step: Int) -> KeyPress.Result {
-    guard let next = PanelSelection.next(after: highlighted, step: step, in: PanelSelection.rows(state.macs)) else {
+    guard let next = PanelSelection.next(after: highlighted, step: step, in: rows) else {
       return .ignored
     }
     // The arrows move the light at once, both ways, as in a menu: a soft let-go would trail behind a held key.
@@ -198,6 +211,11 @@ public struct PanelView: View {
     PanelView(state: PreviewStates.panelInUse, opening: 0) { _ in }
       .padding()
       .preferredColorScheme(.dark)
+  }
+
+  #Preview("A shared Mac, with the row that pairs an iPhone or iPad") {
+    PanelView(state: PreviewStates.panelPairs, opening: 0) { _ in }
+      .padding()
   }
 
   #Preview("Opening a Mac") {

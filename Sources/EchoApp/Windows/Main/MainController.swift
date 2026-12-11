@@ -40,6 +40,7 @@ final class MainController {
   ///   - checkUpdates: Opens the update card in the main window.
   ///   - openSettings: Opens Settings, at a section if one is given.
   ///   - openSetup: Opens Setup.
+  ///   - openPairCode: Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   ///   - toggleFullScreen: Enters or leaves full screen, which is the window's own.
   init(
     echo: EchoController,
@@ -49,6 +50,7 @@ final class MainController {
     checkUpdates: @escaping () -> Void,
     openSettings: @escaping (SettingsSection?) -> Void,
     openSetup: @escaping () -> Void,
+    openPairCode: @escaping () -> Void,
     toggleFullScreen: @escaping () -> Void
   ) {
     self.echo = echo
@@ -60,7 +62,8 @@ final class MainController {
       checkUpdates: checkUpdates,
       open: { [echo] in echo.open($0) },
       openSettings: openSettings,
-      openSetup: openSetup
+      openSetup: openSetup,
+      openPairCode: openPairCode
     )
     self.openSettings = openSettings
     self.toggleFullScreen = toggleFullScreen

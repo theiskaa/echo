@@ -6,6 +6,8 @@ public enum PanelEvent: Equatable, Sendable {
   case stop
   /// Opens a Mac on the main window's card, brings the window forward, or switches to it from the Mac open now.
   case open(id: String)
+  /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
+  case pairCode
   /// Opens Settings.
   case settings
   /// Opens Settings at the Macs.

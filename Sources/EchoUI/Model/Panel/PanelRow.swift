@@ -3,6 +3,8 @@
 public enum PanelRow: Hashable, Sendable {
   /// A Mac, by its id.
   case mac(String)
+  /// Pair iPhone or iPad….
+  case pairCode
   /// Settings….
   case settings
   /// Checks for a newer Echo.

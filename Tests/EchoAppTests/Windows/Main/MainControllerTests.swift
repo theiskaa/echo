@@ -40,6 +40,7 @@ struct MainControllerTests {
       checkUpdates: {},
       openSettings: { _ in },
       openSetup: {},
+      openPairCode: {},
       toggleFullScreen: {}
     )
   }

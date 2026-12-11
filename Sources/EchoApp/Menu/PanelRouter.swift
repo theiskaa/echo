@@ -12,6 +12,8 @@ struct PanelRouter {
   let openSettings: (SettingsSection?) -> Void
   /// Opens Setup.
   let openSetup: () -> Void
+  /// Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
+  let openPairCode: () -> Void
 
   /// Does what `event` asks; closing is the panel's own, and does nothing here.
   ///
@@ -26,6 +28,8 @@ struct PanelRouter {
       open(id)
     case .checkUpdates:
       checkUpdates()
+    case .pairCode:
+      openPairCode()
     case .settings:
       openSettings(nil)
     case .showMacs:
@@ -47,7 +51,7 @@ struct PanelRouter {
   /// - Returns: Whether the panel closes.
   static func closesPanel(_ event: PanelEvent) -> Bool {
     switch event {
-    case .open, .checkUpdates, .settings, .showMacs, .openSetup, .close:
+    case .open, .checkUpdates, .pairCode, .settings, .showMacs, .openSetup, .close:
       true
     case .share, .stop, .pairAgainSeen, .quit:
       false

@@ -32,12 +32,14 @@ final class MenuBarController: NSObject {
   ///   - open: Opens a Mac on the main window's card, by its row's address.
   ///   - openSettings: Opens Settings, at a section if one is given.
   ///   - openSetup: Opens Setup.
+  ///   - openPairCode: Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
   init(
     echo: EchoController,
     checkUpdates: @escaping () -> Void,
     open: @escaping (String) -> Void,
     openSettings: @escaping (SettingsSection?) -> Void,
-    openSetup: @escaping () -> Void
+    openSetup: @escaping () -> Void,
+    openPairCode: @escaping () -> Void
   ) {
     self.echo = echo
     router = PanelRouter(
@@ -45,7 +47,8 @@ final class MenuBarController: NSObject {
       checkUpdates: checkUpdates,
       open: open,
       openSettings: openSettings,
-      openSetup: openSetup
+      openSetup: openSetup,
+      openPairCode: openPairCode
     )
     hosting = CardHostingView(rootView: PanelView(state: echo.panel, opening: 0) { _ in })
     hosting.sizingOptions = [.intrinsicContentSize]

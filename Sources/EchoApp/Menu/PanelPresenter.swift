@@ -55,7 +55,9 @@ enum PanelPresenter {
       checkUpdates: MenuWords.checkUpdates,
       quit: MenuWords.quit,
       quitKeys: MenuKeys.quit.shown,
-      quitKey: KeyEquivalent(MenuKeys.quit.key)
+      quitKey: KeyEquivalent(MenuKeys.quit.key),
+      // Only a shared Mac can be paired with, so only then is there a code to show.
+      pairCode: sharing ? PairCodeWords.menu : nil
     )
   }
 

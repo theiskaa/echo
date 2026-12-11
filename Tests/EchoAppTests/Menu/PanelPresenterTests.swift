@@ -32,6 +32,21 @@ struct PanelPresenterTests {
     )
   }
 
+  @Test("the row that pairs an iPhone or iPad shows only while this Mac is shared, as only then is there a code")
+  func pairsWhileShared() {
+    #expect(panel().pairCode == PairCodeWords.menu)
+    let notShared = PanelPresenter.state(
+      sharing: false,
+      host: HostState(),
+      since: nil,
+      macs: [],
+      connection: .idle,
+      problem: nil,
+      now: .now
+    )
+    #expect(notShared.pairCode == nil)
+  }
+
   private func listed(
     _ name: String,
     at address: String,

@@ -8,13 +8,22 @@ struct PanelSelectionTests {
 
   @Test("the keyboard lands on Macs that can be opened, then the menu commands, one at a time, wrapping round")
   func rows() {
-    let rows = PanelSelection.rows([mac("a", .open), mac("b", .closed), mac("c", .opening), mac("d", .open)])
+    let macs = [mac("a", .open), mac("b", .closed), mac("c", .opening), mac("d", .open)]
+    let rows = PanelSelection.rows(macs, pairs: false)
     #expect(rows == [.mac("a"), .mac("d"), .settings, .checkUpdates, .quit])
     #expect(PanelSelection.next(after: nil, step: 1, in: rows) == .mac("a"))
     #expect(PanelSelection.next(after: .mac("d"), step: 1, in: rows) == .settings)
     #expect(PanelSelection.next(after: .quit, step: 1, in: rows) == .mac("a"))
     #expect(PanelSelection.next(after: nil, step: -1, in: rows) == .quit)
     #expect(PanelSelection.next(after: nil, step: 1, in: []) == nil)
+  }
+
+  @Test("the row that pairs an iPhone or iPad is landed on above Settings, only where it shows, and Return opens it")
+  func pairs() {
+    let rows = PanelSelection.rows([mac("a", .open)], pairs: true)
+    #expect(rows == [.mac("a"), .pairCode, .settings, .checkUpdates, .quit])
+    #expect(PanelSelection.next(after: .mac("a"), step: 1, in: rows) == .pairCode)
+    #expect(PanelSelection.event(for: .pairCode, in: []) == .pairCode)
   }
 
   @Test(

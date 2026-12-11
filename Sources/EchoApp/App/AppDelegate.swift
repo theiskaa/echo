@@ -124,6 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       settings.show(section: $0)
     } openSetup: {
       setup.show()
+    } openPairCode: {
+      settings.showPairCode()
     } toggleFullScreen: { [weak self] in
       self?.main?.toggleFullScreen(nil)
     }
@@ -172,6 +174,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       settings.show(section: $0)
     } openSetup: {
       setup.show()
+    } openPairCode: {
+      settings.showPairCode()
     }
     open(container.preferences)
     if let handoff, !UpdateLaunch.confirm(handoff) {
