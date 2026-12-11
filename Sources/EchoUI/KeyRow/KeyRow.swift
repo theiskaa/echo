@@ -4,16 +4,17 @@ import SwiftUI
 /// it, as the person arranged them (``KeyRowFit``). Where every key fits, the left card's and the middle's keys stand
 /// at the leading end and the right card's at the trailing end, on one glass or, with a cell to spare, on two apart;
 /// where they don't, the row is three cards a gap apart, or two, with the picture between them, and the middle scrolls
-/// (``KeyRowMiddle``). More's tray opens above the row. Its keys are pressed as real keys (``KeyRowKeyFace``). While
-/// input doesn't go to the Mac its keys are dimmed and take no touch. A phone's or a folded Duo's row is this one at
-/// their width.
-struct KeyRow: View {
+/// (``KeyRowMiddle``). More's tray opens above the row, and `strip`, while there is one, right over it, under the tray
+/// and the tip. Its keys are pressed as real keys (``KeyRowKeyFace``). While input doesn't go to the Mac its keys, tray
+/// and tip are dimmed and take no touch; the strip stays as it is. A phone's or a folded Duo's row is this one at their
+/// width.
+struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
+  let strip: Strip?
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
-  @Environment(\.keyRowRaise) private var raise
 
   var body: some View {
     GeometryReader { room in
@@ -34,38 +35,47 @@ struct KeyRow: View {
       state.haptics
     }
     .dynamicTypeSize(...KeyRowLayout.largestText)
-    .disabled(!state.isEnabled)
-    .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
+    .animation(Motion.strong(Motion.crossFade), value: strip == nil)
   }
 
   private func layout(_ width: CGFloat) -> KeyRowFit.Layout {
     KeyRowFit.layout(width: width, key: scaled, left: state.left, middle: state.middle, right: state.right)
   }
 
-  // The row's cards; More's tray and the tip above it while they show. Its mode is told as it changes.
+  // The row's cards; the tip, More's tray and the strip above it while they show. Its mode is told as it changes.
   private func row(_ layout: KeyRowFit.Layout, width: CGFloat) -> some View {
     cards(layout)
+      .disabled(!state.isEnabled)
+      .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
       .overlay(alignment: .top) {
         // On nothing as tall, so they stand above the row whatever their own height, and add none to the row's.
         Color.clear
           .frame(height: .zero)
           .overlay(alignment: .bottom) {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
-              if let tip = state.tip {
-                KeyRowTipView(tip: tip) { send(.openSystemSettings) }
-                  .transition(AnyTransition(OpacityTransition()))
-              }
-              if state.trayOpen {
-                let cells = KeyRowFit.slots(width: width, key: scaled)
-                KeyRowTray(lines: KeyRowFit.tray(state.tray, cells: cells), side: side) {
-                  key($0, marked: false)
+              Group {
+                if let tip = state.tip {
+                  KeyRowTipView(tip: tip) { send(.openSystemSettings) }
+                    .transition(AnyTransition(OpacityTransition()))
                 }
-                .transition(trayMotion)
+                if state.trayOpen {
+                  let cells = KeyRowFit.slots(width: width, key: scaled)
+                  KeyRowTray(lines: KeyRowFit.tray(state.tray, cells: cells), side: side) {
+                    key($0, marked: false)
+                  }
+                  .transition(trayMotion)
+                }
+              }
+              .disabled(!state.isEnabled)
+              .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+              if let strip {
+                strip
+                  .transition(trayMotion)
               }
             }
-            .padding(.bottom, KeyRowLayout.lift + raise)
+            .padding(.bottom, KeyRowLayout.lift)
             .frame(maxWidth: .infinity, alignment: .trailing)
           }
       }
@@ -191,6 +201,17 @@ struct KeyRow: View {
   // The glass's corner: a capsule's, at the row's height.
   private var corner: CGFloat {
     KeyRowFit.height(key: scaled) / 2
+  }
+}
+
+extension KeyRow where Strip == EmptyView {
+  /// A row with no strip over it.
+  ///
+  /// - Parameters:
+  ///   - state: What it draws.
+  ///   - send: Receives what the person does.
+  init(state: KeyRowState, send: @escaping (KeyRowEvent) -> Void) {
+    self.init(state: state, send: send, strip: nil)
   }
 }
 

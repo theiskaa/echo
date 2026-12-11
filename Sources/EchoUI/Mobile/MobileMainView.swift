@@ -248,11 +248,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   // text above it, under the row's tip and More's tray. Its height is its own, measured as it lays out.
   @ViewBuilder private var keyRow: some View {
     if let keys = state.keys {
-      KeyRow(state: keys) { send(.keys($0)) }
-        .environment(\.keyRowRaise, stripRoom)
-        .overlay(alignment: .top) {
-          strip
-        }
+      KeyRow(state: keys, send: { send(.keys($0)) }, strip: strip)
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
@@ -262,30 +258,16 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     }
   }
 
-  // The strip, on nothing as tall, so it stands above the row whatever its own height and adds none to the row's. It
-  // fades in and out, and with motion it grows from the row as More's tray does.
-  private var strip: some View {
-    Color.clear
-      .frame(height: .zero)
-      .overlay(alignment: .bottom) {
-        if let strip = state.strip {
-          TypingStrip(state: strip) { send(.strip($0)) }
-            .onGeometryChange(for: CGFloat.self) { proxy in
-              proxy.size.height
-            } action: { height in
-              stripHeight = height
-            }
-            .padding(.bottom, KeyRowLayout.lift)
-            .transition(stripMotion)
+  // The strip of typed text while it shows, measured for the picture's room.
+  private var strip: (some View)? {
+    state.strip.map { strip in
+      TypingStrip(state: strip) { send(.strip($0)) }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { height in
+          stripHeight = height
         }
-      }
-      .animation(Motion.strong(Motion.crossFade), value: state.strip == nil)
-  }
-
-  private var stripMotion: AnyTransition {
-    let fade = AnyTransition(OpacityTransition())
-    return reduceMotion
-      ? fade : fade.combined(with: AnyTransition(ScaleTransition(KeyRowLayout.trayScale, anchor: .bottom)))
+    }
   }
 
   // How much of the room over the row the strip takes while it shows, with the lift under it.
