@@ -122,7 +122,7 @@ struct StageInputTouchTests {
 
   @Test("a tap while watching sends nothing, bounces Control, and leaves touch as what the person last used")
   func tapWhileWatching() {
-    let (input, sent) = made()
+    let (input, sent) = StageInput.kept()
     let bounces = Recorder<Int>()
     var events = StageEvents.none
     events.watchingInput = { bounces.record(bounces.all.count) }
@@ -255,18 +255,9 @@ struct StageInputTouchTests {
     .click(try #require(Click(button: Click.primary, down: down, count: count, x: x, y: y)))
   }
 
-  // Input over a visit whose messages are kept, with a clipboard that holds nothing.
-  private func made() -> (StageInput, Recorder<InputMessage>) {
-    let clipboard = MobileClipboard(.empty)
-    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
-    let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
-    return (input, sent)
-  }
-
-  // The same, controlling Studio.
+  // Input over a visit controlling Studio, whose messages are kept.
   private func controlling() -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = made()
+    let (input, sent) = StageInput.kept()
     input.show(.controlling)
     return (input, sent)
   }

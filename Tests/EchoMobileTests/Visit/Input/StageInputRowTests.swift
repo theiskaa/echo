@@ -48,10 +48,7 @@ struct StageInputRowTests {
       },
       put: { _ in }
     )
-    let clipboard = MobileClipboard(pasteboard)
-    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
-    let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
+    let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard), clock: clock)
     input.show(.controlling)
     return (input, sent)
   }

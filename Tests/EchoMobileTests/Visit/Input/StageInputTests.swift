@@ -101,24 +101,6 @@ struct StageInputTests {
     #expect(try !sent.all.contains(commandDown()))
   }
 
-  // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
-  private let leftCommand = 0xE3
-  private let command = 1 << 20
-
-  private func commandDown() throws -> InputMessage {
-    .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)))
-  }
-
-  // Input over a visit whose messages are kept, with a clipboard that holds nothing.
-  private func made() -> (StageInput, Recorder<InputMessage>) {
-    let clipboard = MobileClipboard(.empty)
-    let grave = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
-    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice(shortcut: grave) }, clock: ManualClock())
-    let sent = Recorder<InputMessage>()
-    input.begin(VisitInput(clipboard: clipboard.reader(), send: { sent.record($0) }))
-    return (input, sent)
-  }
-
   @Test("the control shortcut typed on the stage takes control, as the stage's events tell")
   func shortcutToggles() {
     let (input, _) = made()
@@ -127,7 +109,21 @@ struct StageInputTests {
     events.toggle = { toggles.record(toggles.all.count) }
     input.events = events
     input.show(.watching)
-    #expect(!input.began(KeyPress(usage: 0x35, flags: 1 << 18 | command, characters: "`", time: .zero)))
+    #expect(!input.began(.test(0x35, 1 << 18 | command, "`")))
     #expect(toggles.all.count == 1)
+  }
+
+  // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
+  private let leftCommand = 0xE3
+  private let command = 1 << 20
+
+  private func commandDown() throws -> InputMessage {
+    .key(try #require(Key(code: KeyCode.leftCommand, down: true, modifiers: .command)))
+  }
+
+  // Input over a visit whose messages are kept, with ⌃⌘` as the control shortcut.
+  private func made() -> (StageInput, Recorder<InputMessage>) {
+    let grave = ControlShortcut(keyCode: KeyCode.grave, character: "`", modifiers: [.control, .command])
+    return StageInput.kept(choice: KeyboardChoice(shortcut: grave))
   }
 }
