@@ -46,7 +46,7 @@ extension Nearby {
       await NearbyListening.wait(
         end: { now in listening.withLock { $0.end(at: now) } },
         now: { start.duration(to: .now) },
-        sleep: { try await Task.sleep(until: start + $0, clock: .continuous) }
+        pause: { try await Task.sleep(until: start + $0, clock: .continuous) }
       )
       looked.store(true, ordering: .relaxed)
       browsing.cancel()

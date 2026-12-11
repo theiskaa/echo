@@ -72,11 +72,11 @@ struct NearbyListening: Sendable {
   /// - Parameters:
   ///   - end: The look's end as the browse is now, given how long since the look began.
   ///   - now: How long since the look began.
-  ///   - sleep: Sleeps until that long after the look began; throws once the look is stopped.
+  ///   - pause: Waits until that long after the look began; throws once the look is stopped.
   static func wait(
     end: (Duration) -> Duration,
     now: () -> Duration,
-    sleep: (Duration) async throws -> Void
+    pause: (Duration) async throws -> Void
   ) async {
     while true {
       let time = now()
@@ -85,7 +85,7 @@ struct NearbyListening: Sendable {
         return
       }
       do {
-        try await sleep(ending)
+        try await pause(ending)
       } catch {
         return
       }

@@ -42,23 +42,31 @@ struct NearbyListeningTests {
     var listening = NearbyListening(isFirst: true)
     listening.browse(waits: true, at: .milliseconds(900))
     var now = Duration.seconds(1)
-    await NearbyListening.wait(end: { listening.end(at: $0) }, now: { now }) { wake in
-      if now < .seconds(3), wake > .seconds(3) {
-        listening.browse(waits: false, at: .seconds(3))
+    await NearbyListening.wait(
+      end: { listening.end(at: $0) },
+      now: { now },
+      pause: { wake in
+        if now < .seconds(3), wake > .seconds(3) {
+          listening.browse(waits: false, at: .seconds(3))
+        }
+        now = wake
       }
-      now = wake
-    }
+    )
     #expect(now == .seconds(3) + NearbyListening.moment)
   }
 
   @Test("a look stopped ends at once")
   func stoppedEndsAtOnce() async {
-    var sleeps = 0
-    await NearbyListening.wait(end: { _ in NearbyListening.bound }, now: { .zero }) { _ in
-      sleeps += 1
-      throw CancellationError()
-    }
-    #expect(sleeps == 1)
+    var pauses = 0
+    await NearbyListening.wait(
+      end: { _ in NearbyListening.bound },
+      now: { .zero },
+      pause: { _ in
+        pauses += 1
+        throw CancellationError()
+      }
+    )
+    #expect(pauses == 1)
   }
 
   @Test("a browse waits while it hasn't started or the local network's policy holds it, and not on a network down")
