@@ -272,7 +272,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       above: {
         if let naming {
           NameField(field: naming, send: send)
-            .frame(maxWidth: textSize.isAccessibilitySize ? nil : MobileLayout.nameField)
+            .frame(maxWidth: textSize.isAccessibilitySize ? nil : MainLayout.nameField)
         }
       },
       below: {

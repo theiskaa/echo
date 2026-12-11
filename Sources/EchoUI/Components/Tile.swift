@@ -60,8 +60,8 @@ struct Tile: View {
           ForEach(sections) { section in
             Tile(
               symbol: section.tileSymbol,
-              side: MobileLayout.icon,
-              iconSize: MobileLayout.iconSymbol,
+              side: IconLayout.icon,
+              iconSize: IconLayout.iconSymbol,
               shape: .icon,
               background: section.tile
             )

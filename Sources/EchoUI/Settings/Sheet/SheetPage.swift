@@ -9,7 +9,7 @@ struct SheetPage<Content: View>: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: MobileLayout.sectionGap) {
+      VStack(alignment: .leading, spacing: SheetLayout.sectionGap) {
         content
       }
       .padding(SettingsLayout.columnInset)

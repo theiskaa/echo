@@ -11,29 +11,29 @@ struct PointingScene: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var scale: CGFloat = 1
 
   var body: some View {
-    VStack(spacing: MobileLayout.scenePadGap * scale) {
-      HStack(spacing: MobileLayout.sceneSymbolGap * scale) {
+    VStack(spacing: PointingLayout.scenePadGap * scale) {
+      HStack(spacing: PointingLayout.sceneSymbolGap * scale) {
         ForEach(ways, id: \.self) { way in
           Image(systemName: way.symbol)
         }
       }
-      .iconSymbol(size: MobileLayout.sceneSymbol * scale)
+      .iconSymbol(size: PointingLayout.sceneSymbol * scale)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
-        RoundedRectangle(cornerRadius: MobileLayout.sceneRadius * scale, style: .continuous)
+        RoundedRectangle(cornerRadius: PointingLayout.sceneRadius * scale, style: .continuous)
           .iconFace(colour)
       }
       if ways.contains(.trackpad) {
         Image(systemName: "circle")
-          .iconSymbol(size: MobileLayout.scenePadTouch * scale)
-          .frame(width: MobileLayout.scenePad.width * scale, height: MobileLayout.scenePad.height * scale)
+          .iconSymbol(size: PointingLayout.scenePadTouch * scale)
+          .frame(width: PointingLayout.scenePad.width * scale, height: PointingLayout.scenePad.height * scale)
           .background {
-            RoundedRectangle(cornerRadius: MobileLayout.scenePadRadius * scale, style: .continuous)
+            RoundedRectangle(cornerRadius: PointingLayout.scenePadRadius * scale, style: .continuous)
               .iconFace(colour)
           }
       }
     }
-    .frame(width: MobileLayout.scene.width * scale, height: MobileLayout.scene.height * scale)
+    .frame(width: PointingLayout.scene.width * scale, height: PointingLayout.scene.height * scale)
     .accessibilityHidden(true)
   }
 

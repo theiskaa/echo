@@ -72,7 +72,7 @@ struct FormGroup<Content: View>: View {
   }
 
   private var separator: EdgeInsets {
-    look.separator(tile: tiles ? (icons ? MobileLayout.icon : look.tile) * tileScale : nil)
+    look.separator(tile: tiles ? (icons ? IconLayout.icon : look.tile) * tileScale : nil)
   }
 
   // The title with the words that act at its trailing end, if any. Where text grows and the two don't fit on one line,

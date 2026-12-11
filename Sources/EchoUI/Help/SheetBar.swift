@@ -33,7 +33,7 @@ struct SheetBar: View {
       }
     }
     .multilineTextAlignment(.center)
-    .padding(MobileLayout.sheetBarInset)
+    .padding(SheetLayout.sheetBarInset)
   }
 
   private var heading: some View {

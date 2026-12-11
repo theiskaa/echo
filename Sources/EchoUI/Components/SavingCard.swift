@@ -26,11 +26,11 @@ struct SavingCard: View {
   }
 
   private var width: CGFloat {
-    textSize.isAccessibilitySize ? MobileLayout.savingCardWide : MobileLayout.savingCard
+    textSize.isAccessibilitySize ? SavingLayout.savingCardWide : SavingLayout.savingCard
   }
 
   private var content: some View {
-    VStack(alignment: .leading, spacing: MobileLayout.savingCardGap) {
+    VStack(alignment: .leading, spacing: SavingLayout.savingCardGap) {
       VStack(alignment: .leading, spacing: Spacing.s) {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
           Image(systemName: state.symbol)
@@ -40,7 +40,7 @@ struct SavingCard: View {
             .accessibilityAddTraits(.isHeader)
         }
         .font(Typography.headline)
-        VStack(alignment: .leading, spacing: MobileLayout.savingLineGap) {
+        VStack(alignment: .leading, spacing: SavingLayout.savingLineGap) {
           ForEach(state.lines, id: \.self) { line in
             Text(line)
           }
@@ -54,7 +54,7 @@ struct SavingCard: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .padding(MobileLayout.savingCardInset)
+    .padding(SavingLayout.savingCardInset)
   }
 }
 

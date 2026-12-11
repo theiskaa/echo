@@ -13,7 +13,7 @@ struct AddMacPage: View {
   @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
-    VStack(spacing: MobileLayout.sectionGap) {
+    VStack(spacing: SheetLayout.sectionGap) {
       PageIntro(title: page.title, detail: page.getEcho) {
         if let link = page.link {
           ShareLink(page.share, item: link)
@@ -25,8 +25,8 @@ struct AddMacPage: View {
       network
       tailscale
     }
-    .frame(maxWidth: MobileLayout.column)
-    .padding(.top, MobileLayout.columnTop)
+    .frame(maxWidth: SheetLayout.column)
+    .padding(.top, SheetLayout.columnTop)
     .padding(.bottom, Spacing.xl)
   }
 

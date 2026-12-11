@@ -71,4 +71,6 @@ enum ControlLayout {
   static let keyCapPadding: CGFloat = 6
   static let keyCapRadius: CGFloat = 5
   static let keyTracking: CGFloat = 0.6
+  /// A count's badge at a row's end: its words' inset in its capsule.
+  static let badgeInset = EdgeInsets(top: Spacing.xxs, leading: Spacing.s, bottom: Spacing.xxs, trailing: Spacing.s)
 }

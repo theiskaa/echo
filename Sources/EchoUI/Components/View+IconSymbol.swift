@@ -10,9 +10,9 @@ extension View {
     symbolVariant(.fill)
       .symbolRenderingMode(.palette)
       .font(.system(size: size, weight: .semibold))
-      .foregroundStyle(Palette.onAccent, Palette.onAccent.opacity(MobileLayout.iconSymbolSoft))
+      .foregroundStyle(Palette.onAccent, Palette.onAccent.opacity(IconLayout.iconSymbolSoft))
       .shadow(
-        color: Palette.shadow.opacity(MobileLayout.iconSymbolShadow),
+        color: Palette.shadow.opacity(IconLayout.iconSymbolShadow),
         radius: ControlLayout.hairline,
         y: ControlLayout.hairline
       )

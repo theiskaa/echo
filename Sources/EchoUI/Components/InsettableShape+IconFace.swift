@@ -9,12 +9,12 @@ extension InsettableShape {
   func iconFace(_ colour: Color) -> some View {
     fill(Palette.iconGround(colour))
       .shadow(
-        color: colour.opacity(MobileLayout.iconGlow),
-        radius: MobileLayout.iconGlowRadius,
-        y: MobileLayout.iconGlowDrop
+        color: colour.opacity(IconLayout.iconGlow),
+        radius: IconLayout.iconGlowRadius,
+        y: IconLayout.iconGlowDrop
       )
       .overlay {
-        strokeBorder(Palette.iconRim, lineWidth: MobileLayout.iconRim)
+        strokeBorder(Palette.iconRim, lineWidth: IconLayout.iconRim)
       }
   }
 }

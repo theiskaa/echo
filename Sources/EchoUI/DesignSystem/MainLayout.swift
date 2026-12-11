@@ -103,4 +103,6 @@ public enum MainLayout {
   public static let leastSize = CGSize(width: 480, height: 360)
   /// How far past a threshold the window must go to cross back.
   static let fitRoom = Spacing.m
+  /// The most the field for this device's name takes across over Open on a Mac's page: as wide as Open at its least.
+  static let nameField = ControlLayout.pageButtonMinWidth
 }

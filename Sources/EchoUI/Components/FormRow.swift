@@ -51,8 +51,8 @@ struct FormRow<Name: View, Trailing: View>: View {
     if let tint {
       Tile(
         symbol: symbol,
-        side: MobileLayout.icon * tileScale,
-        iconSize: MobileLayout.iconSymbol * tileScale,
+        side: IconLayout.icon * tileScale,
+        iconSize: IconLayout.iconSymbol * tileScale,
         shape: .icon,
         background: tint
       )

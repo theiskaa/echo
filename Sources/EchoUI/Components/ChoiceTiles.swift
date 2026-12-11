@@ -10,10 +10,10 @@ struct ChoiceTiles: View {
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(alignment: .top, spacing: MobileLayout.choiceGap) {
+      HStack(alignment: .top, spacing: PointingLayout.choiceGap) {
         tiles
       }
-      VStack(spacing: MobileLayout.choiceGap) {
+      VStack(spacing: PointingLayout.choiceGap) {
         tiles
       }
     }
@@ -31,15 +31,15 @@ struct ChoiceTiles: View {
 
   private func tile(_ choice: ChoiceTilesState.Choice, isChosen: Bool, choose: @escaping () -> Void) -> some View {
     Button(action: choose) {
-      VStack(spacing: MobileLayout.choiceCaptionGap) {
+      VStack(spacing: PointingLayout.choiceCaptionGap) {
         PointingScene(ways: choice.ways, isChosen: isChosen)
-          .padding(.vertical, MobileLayout.choiceSceneInset)
-          .frame(maxWidth: .infinity, minHeight: MobileLayout.choiceTile)
+          .padding(.vertical, PointingLayout.choiceSceneInset)
+          .frame(maxWidth: .infinity, minHeight: PointingLayout.choiceTile)
           .background(Palette.choiceLight, in: outline)
           .background(isChosen ? Palette.accentSoft : Palette.fill, in: outline)
           .overlay {
             outline
-              .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: MobileLayout.choiceRing)
+              .strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: PointingLayout.choiceRing)
           }
         Text(choice.title)
           .font(Typography.choiceTitle)
@@ -55,7 +55,7 @@ struct ChoiceTiles: View {
   }
 
   private var outline: RoundedRectangle {
-    RoundedRectangle(cornerRadius: MobileLayout.choiceRadius, style: .continuous)
+    RoundedRectangle(cornerRadius: PointingLayout.choiceRadius, style: .continuous)
   }
 }
 

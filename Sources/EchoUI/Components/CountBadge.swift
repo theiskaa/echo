@@ -10,7 +10,7 @@ struct CountBadge: View {
     Text(count)
       .font(Typography.badge)
       .foregroundStyle(.secondary)
-      .padding(MobileLayout.badgeInset)
+      .padding(ControlLayout.badgeInset)
       .background(Palette.fill, in: Capsule())
   }
 }
