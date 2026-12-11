@@ -75,4 +75,10 @@ public enum KeyRowKey: Hashable, Sendable {
   public var isModifier: Bool {
     [.control, .option, .command, .shift].contains(self)
   }
+
+  /// Whether it repeats while a finger holds it: the arrows, Delete, Forward Delete, Page Up and Page Down, which move
+  /// through text.
+  public var repeats: Bool {
+    [.left, .right, .up, .down, .delete, .forwardDelete, .pageUp, .pageDown].contains(self)
+  }
 }

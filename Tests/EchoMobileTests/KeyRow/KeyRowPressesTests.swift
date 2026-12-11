@@ -258,10 +258,12 @@ struct KeyRowPressesTests {
     for key: KeyRowKey in [.left, .right, .up, .down, .forwardDelete, .pageUp, .pageDown] {
       let code = try #require(KeyRowPresses.code(key))
       #expect(KeyRowPresses.repeats(code))
+      #expect(key.repeats)
     }
     for key: KeyRowKey in [.escape, .tab, .function(1), .function(12), .home, .end] {
       let code = try #require(KeyRowPresses.code(key))
       #expect(!KeyRowPresses.repeats(code))
+      #expect(!key.repeats)
     }
   }
 

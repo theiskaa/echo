@@ -2,10 +2,11 @@
 /// every scroll would press one. Each key's touch is its own, so two fingers never trade keys. The landing is told at
 /// once, so the key shows pressed and a modifier waiting there becomes a hold as soon as another input comes. A touch
 /// that lifts before ``KeyRowLayout/hold`` is a tap: the key goes down and up at the lift, also where the landing was
-/// never seen. One on a modifier that stays that long is a hold: the modifier goes down then, which types nothing, and
-/// up at the lift; one on any other key waits for its lift however long it stays. Holding never keeps the middle still:
-/// a finger that moves past the scroll's slop, rested or not, scrolls it, and the scroll taking a touch sends nothing,
-/// or the up of a modifier it put down, never a tap. One that lands while the middle still moves
+/// never seen. One on a modifier or a key that repeats that stays that long is a hold: the key goes down then, so a
+/// modifier types nothing and a repeating key repeats, and up at the lift; one on any other key waits for its lift
+/// however long it stays. Holding never keeps the middle still: a finger that moves past the scroll's slop, rested or
+/// not, scrolls it, and the scroll taking a touch sends nothing, or the up of a key it put down, never a tap. One that
+/// lands while the middle still moves
 /// only stops it, and one on a key cut at the edge only brings that key into view at the lift. Pure: the scroll view
 /// decides what is a scroll, and this what is a press.
 struct KeyRowTouch: Equatable {
@@ -37,12 +38,12 @@ struct KeyRowTouch: Equatable {
     return phase == .waiting ? [.landed(key)] : []
   }
 
-  /// The finger on a key stayed still for ``KeyRowLayout/hold``: a waiting modifier goes down; any other key goes on
-  /// waiting for its lift, so a scroll that takes the touch after the rest types nothing.
+  /// The finger on a key stayed still for ``KeyRowLayout/hold``: a waiting modifier, or key that repeats, goes down;
+  /// any other key goes on waiting for its lift, so a scroll that takes the touch after the rest types nothing.
   ///
   /// - Returns: What the row sends.
   mutating func stayed(_ key: KeyRowKey) -> [KeyRowEvent] {
-    guard phases[key] == .waiting, key.isModifier else {
+    guard phases[key] == .waiting, key.isModifier || key.repeats else {
       return []
     }
     phases[key] = .held

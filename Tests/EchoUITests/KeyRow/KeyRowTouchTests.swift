@@ -38,7 +38,7 @@ struct KeyRowTouchTests {
 
   @Test("a finger that rests on a key, then moves, scrolls: nothing is typed, and a modifier it put down comes up")
   func restThenScroll() {
-    for key in [KeyRowKey.tab, .delete, .paste, .shortcut("a")] {
+    for key in [KeyRowKey.tab, .home, .paste, .shortcut("a")] {
       var touch = KeyRowTouch()
       _ = touch.land(key, moving: false, cut: false)
       #expect(touch.stayed(key).isEmpty)
@@ -48,6 +48,24 @@ struct KeyRowTouchTests {
     _ = modifier.land(.option, moving: false, cut: false)
     #expect(modifier.stayed(.option) == [.press(.option)])
     #expect(modifier.end(.option) == [.cancel(.option)])
+  }
+
+  @Test("a finger that stays on a key that repeats presses it at the hold, so it repeats, and lifts it at the lift")
+  func holdRepeats() {
+    for key in [KeyRowKey.forwardDelete, .pageUp, .pageDown, .delete, .left] {
+      var touch = KeyRowTouch()
+      _ = touch.land(key, moving: false, cut: false)
+      #expect(touch.stayed(key) == [.press(key)])
+      #expect(touch.lift(key, moving: false, cut: false).events == [.lift(key)])
+    }
+  }
+
+  @Test("a scroll that takes a held key that repeats sends its up")
+  func heldRepeatScrolls() {
+    var touch = KeyRowTouch()
+    _ = touch.land(.pageDown, moving: false, cut: false)
+    _ = touch.stayed(.pageDown)
+    #expect(touch.end(.pageDown) == [.cancel(.pageDown)])
   }
 
   @Test("a key that isn't a modifier taps at its lift however long the finger stayed")
