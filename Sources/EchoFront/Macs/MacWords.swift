@@ -147,4 +147,35 @@ package enum MacWords {
       comment: "A Mac's page: under Open, when the Mac was last opened from this device; a weekday or a date"
     )
   }
+
+  package static let notYet = String(
+    localized: "Not yet",
+    comment: "A Mac's page: beside Last opened, for a Mac never opened from this device"
+  )
+  package static let yesterday = String(
+    localized: "Yesterday",
+    comment: "A Mac's page: beside Last opened, for a Mac last opened the day before"
+  )
+  package static let openedTodayShort = String(
+    localized: "opened today",
+    comment: "A Mac's row: after its state and a dot, when it was last opened from this device"
+  )
+  package static let openedYesterdayShort = String(
+    localized: "opened yesterday",
+    comment: "A Mac's row: after its state and a dot, when it was last opened from this device"
+  )
+
+  package static func todayAt(_ time: String) -> String {
+    String(
+      localized: "Today at \(time)",
+      comment: "A Mac's page: beside Last opened, for a Mac last opened today; the time is today's"
+    )
+  }
+
+  package static func opened(_ day: String) -> String {
+    String(
+      localized: "opened \(day)",
+      comment: "A Mac's row: after its state and a dot, when it was last opened from this device; a weekday or a date"
+    )
+  }
 }

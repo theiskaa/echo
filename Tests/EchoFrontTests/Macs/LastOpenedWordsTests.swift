@@ -19,11 +19,53 @@ struct LastOpenedWordsTests {
     LastOpenedWords.note(hoursAgo.map { now.addingTimeInterval(-$0 * 3600) }, here: .mac, now: now, calendar: calendar)
   }
 
+  private func value(hoursAgo: Double?) -> String {
+    LastOpenedWords.value(hoursAgo.map { now.addingTimeInterval(-$0 * 3600) }, now: now, calendar: calendar)
+  }
+
+  private func short(hoursAgo: Double) -> String {
+    LastOpenedWords.short(now.addingTimeInterval(-hoursAgo * 3600), now: now, calendar: calendar)
+  }
+
   @Test("a Mac opened today says the time, yesterday says so, this week says the day, and older says the date")
   func words() {
-    #expect(note(hoursAgo: 1) == MacWords.openedToday("21:00"))
-    #expect(note(hoursAgo: 24) == MacWords.openedYesterday)
-    #expect(note(hoursAgo: 72) == MacWords.openedOn("Tuesday"))
-    #expect(note(hoursAgo: 24 * 30) == MacWords.openedOn("4 Nov"))
+    #expect(note(hoursAgo: 1) == "Last opened today at 21:00")
+    #expect(note(hoursAgo: 24) == "Last opened yesterday")
+    #expect(note(hoursAgo: 72) == "Last opened on Tuesday")
+    #expect(note(hoursAgo: 24 * 30) == "Last opened on 4 Nov")
+    #expect(note(hoursAgo: nil) == "Not opened from this Mac yet")
+  }
+
+  @Test("opened today, the facts say the time")
+  func valueToday() {
+    #expect(value(hoursAgo: 1) == "Today at 21:00")
+  }
+
+  @Test("opened yesterday, they say so")
+  func valueYesterday() {
+    #expect(value(hoursAgo: 24) == "Yesterday")
+  }
+
+  @Test("opened this week, they name the day")
+  func valueThisWeek() {
+    #expect(value(hoursAgo: 72) == "Tuesday")
+  }
+
+  @Test("opened before that, they give the date")
+  func valueOlder() {
+    #expect(value(hoursAgo: 24 * 30) == "4 Nov")
+  }
+
+  @Test("never opened, they say not yet")
+  func valueNever() {
+    #expect(value(hoursAgo: nil) == "Not yet")
+  }
+
+  @Test("a row says it in two words")
+  func shortWords() {
+    #expect(short(hoursAgo: 1) == "opened today")
+    #expect(short(hoursAgo: 24) == "opened yesterday")
+    #expect(short(hoursAgo: 72) == "opened Tuesday")
+    #expect(short(hoursAgo: 24 * 30) == "opened 4 Nov")
   }
 }
