@@ -20,7 +20,7 @@ nonisolated enum WindowItems {
     keys: String,
     keyboard: String?,
     keyboardUp: Bool,
-    pointing: PointingItemState? = nil,
+    pointing: PointingItemState?,
     mac: MobileMacMenu?,
     menuBar: Bool
   ) -> WindowItemsState {

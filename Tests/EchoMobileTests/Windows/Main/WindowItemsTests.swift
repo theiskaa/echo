@@ -26,6 +26,7 @@ struct WindowItemsTests {
       keys: "Hide Keys",
       keyboard: "Show Keyboard",
       keyboardUp: false,
+      pointing: nil,
       mac: studio,
       menuBar: true
     )
@@ -35,7 +36,14 @@ struct WindowItemsTests {
 
   @Test("two columns wide with no menu bar they stand in a View menu of their own")
   func ownMenu() {
-    let items = WindowItems.state(keys: "Show Keys", keyboard: nil, keyboardUp: false, mac: studio, menuBar: false)
+    let items = WindowItems.state(
+      keys: "Show Keys",
+      keyboard: nil,
+      keyboardUp: false,
+      pointing: nil,
+      mac: studio,
+      menuBar: false
+    )
     #expect(items.ownMenu)
   }
 
@@ -47,11 +55,28 @@ struct WindowItemsTests {
       keys: "Show Keys",
       keyboard: "Show Keyboard",
       keyboardUp: false,
+      pointing: nil,
       mac: watching,
       menuBar: false
     )
     #expect(items.keyboard == "Show Keyboard")
     #expect(items.mac == watching.items)
+  }
+
+  @Test("the way to point stands among the items with a menu bar and without one")
+  func wayToPoint() {
+    let pointing = PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
+    for menuBar in [true, false] {
+      let items = WindowItems.state(
+        keys: "Show Keys",
+        keyboard: nil,
+        keyboardUp: false,
+        pointing: pointing,
+        mac: studio,
+        menuBar: menuBar
+      )
+      #expect(items.pointing == pointing)
+    }
   }
 
   @Test("Show Keyboard shows only while the person controls, the row is hidden and no hardware keyboard is attached")

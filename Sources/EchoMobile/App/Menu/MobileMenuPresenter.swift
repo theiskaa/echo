@@ -20,8 +20,8 @@ nonisolated enum MobileMenuPresenter {
     visit: VisitShown?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
-    between: Bool = false,
-    pointing: TouchMode? = nil
+    between: Bool,
+    pointing: TouchMode?
   ) -> MobileMenuState {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
