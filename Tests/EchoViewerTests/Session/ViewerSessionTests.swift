@@ -365,6 +365,55 @@ struct ViewerSessionTests {
     close()
   }
 
+  @Test(
+    "a scanned code with another key than the Mac paired at its host or route never takes that Mac's place quietly",
+    arguments: ["studio.local", "Studio.local", "100.101.102.103"]
+  )
+  func scannedOverPaired(_ pairedAt: String) async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "Studio", address: pairedAt, key: hostKey, mayConnectHere: false))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
+    let forged = Invite.sample(for: KeyHash.sample("someone else"), route: route)
+    let dialled = Recorder<String>()
+    let session = try makeSession(
+      store: store,
+      dial: { address, name, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(name)
+      },
+      report: { _ in }
+    )
+    let end = await session.connect(to: "studio.local", called: "Studio", expecting: nil, invite: forged) { _ in true }
+    guard case .ended(.otherKey("Studio"), inFor: nil) = end else {
+      Issue.record("not ended as another key: \(end)")
+      return
+    }
+    #expect(dialled.all.isEmpty)
+    #expect(await store.mac(with: hostKey)?.address == pairedAt)
+    #expect(await store.macs.count == 1)
+  }
+
+  @Test("an invite for another key than the one the visit expects is refused, never dialled and never paired by code")
+  func scannedForAnotherKey() async throws {
+    let dialled = Recorder<String>()
+    let session = try makeSession(
+      dial: { address, name, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(name)
+      },
+      report: { _ in }
+    )
+    let invite = Invite.sample(for: KeyHash.sample("another Mac"))
+    let end = await session.connect(to: "studio.local", called: "Studio", expecting: hostKey, invite: invite) { _ in
+      true
+    }
+    guard case .ended(.otherKey("Studio"), inFor: nil) = end else {
+      Issue.record("not ended as another key: \(end)")
+      return
+    }
+    #expect(dialled.all.isEmpty)
+  }
+
   // The Mac's side of a scan, by hand: the hello heard, the proof taken, and the device allowed.
   private func allowScan(on host: Link) async throws {
     try #require(await host.saysHello())

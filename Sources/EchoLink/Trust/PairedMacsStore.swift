@@ -94,6 +94,15 @@ public actor PairedMacsStore {
     return list.mac(with: key)
   }
 
+  /// The Mac of another key that this one opens where a scanned invite says its Mac is.
+  ///
+  /// - Parameter invite: The invite scanned.
+  /// - Returns: The Mac whose place it would take, or nil.
+  public func other(at invite: Invite) async -> PairedMac? {
+    await refresh()
+    return list.other(at: invite)
+  }
+
   /// The key paired last at exactly this address, if any.
   ///
   /// - Parameter address: The host name or address a viewer dialled.

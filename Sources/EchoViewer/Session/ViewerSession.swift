@@ -209,8 +209,10 @@ public actor ViewerSession {
   ///   - macName: What the person calls it.
   ///   - key: The key paired with that address, or nil; nil still pins a key paired at exactly this address since, as
   ///     on a reconnect in the visit that paired.
-  ///   - invite: The invite scanned off the Mac's screen, if any: with no key given the dial pins the invite's, the
-  ///     invite's route is dialled beside the address, and its proof pairs in place of a code.
+  ///   - invite: The invite scanned off the Mac's screen, if any: the dial pins its key, its route is dialled beside
+  ///     the address, and its proof pairs in place of a code. One for another key than the visit expects, or than a
+  ///     Mac already opened at the address, its host or its route, ends the session as another key does, with
+  ///     nothing dialled or remembered: a code alone never takes a paired Mac's place.
   ///   - standby: A standby link the session before handed over, which this one gets in on rather than dialling; once
   ///     in, its first input lets go of everything, so nothing held across the handover stays down there, and nothing
   ///     queued before it was in goes.
@@ -230,8 +232,14 @@ public actor ViewerSession {
     if let standby {
       link = standby
     } else {
-      let pinned =
-        if let key { key } else if let invite { invite.keyHash } else { await store.key(at: address) }
+      let paired = if let key { key } else { await store.key(at: address) }
+      if let invite {
+        let taken = await store.other(at: invite)
+        guard paired ?? invite.keyHash == invite.keyHash, taken == nil else {
+          return .ended(.otherKey(macName), inFor: nil)
+        }
+      }
+      let pinned = paired ?? invite?.keyHash
       // The code is the newest word on where the Mac is, so its route comes before any kept.
       let routes = (invite?.route.map { [$0] } ?? []) + (await store.routes(at: address, key: pinned))
       do throws(LinkError) {

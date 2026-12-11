@@ -15,6 +15,23 @@ struct PairedMacsTests {
     mayConnectHere: false
   )
 
+  @Test("a scanned invite would take the place of a Mac of another key opened at its host, whatever the case, or route")
+  func otherAtInvite() throws {
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
+    let invite = Invite.sample(for: KeyHash.sample("scanned"), host: "studio.local", route: route)
+    let key = KeyHash.sample("paired")
+    for address in ["studio.local", "Studio.local", "100.101.102.103"] {
+      let paired = PairedMac(name: "Studio", address: address, key: key, mayConnectHere: false)
+      let macs = PairedMacs([paired])
+      #expect(macs.other(at: invite) == paired)
+    }
+    let elsewhere = PairedMac(name: "Studio", address: "desk.local", key: key, mayConnectHere: false)
+    let connectsHere = PairedMac(name: "Studio", address: nil, key: key, mayConnectHere: true)
+    let same = PairedMac(name: "Studio", address: "studio.local", key: invite.keyHash, mayConnectHere: false)
+    let others = PairedMacs([elsewhere, connectsHere, same])
+    #expect(others.other(at: invite) == nil)
+  }
+
   @Test("pairing a Mac again under a new name replaces it, so one key is one Mac")
   func oneMacPerKey() {
     var macs = PairedMacs([work])

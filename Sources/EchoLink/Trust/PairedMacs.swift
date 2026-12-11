@@ -18,6 +18,20 @@ public struct PairedMacs: Equatable, Sendable, Codable {
     macs.first { $0.key == key }
   }
 
+  /// The Mac of another key that this one opens where a scanned invite says its Mac is: at its host, whatever the
+  /// case, or at its route. Pairing by the invite would take that address from it, so a code alone never does.
+  ///
+  /// - Parameter invite: The invite scanned.
+  /// - Returns: The Mac whose place it would take, or nil.
+  public func other(at invite: Invite) -> PairedMac? {
+    macs.first { mac in
+      guard mac.key != invite.keyHash, let address = mac.address else {
+        return false
+      }
+      return address.lowercased() == invite.host?.lowercased() || invite.route?.matches(address) == true
+    }
+  }
+
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
   /// none, leave to connect here, and its routes, which only the Mac itself changes. An address belongs to one Mac:
   /// another Mac stored there loses it, and goes if nothing is left.
