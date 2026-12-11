@@ -16,7 +16,7 @@ package enum ViewportHold: Hashable {
   /// The device turned, upright to sideways or back, which lays the stage out more than once on iOS; the size it ends
   /// at is told once the stage has stayed at one size, only if it changed.
   case turning
-  /// A device's hinge moved, which may move the picture to another display; the size it ends at is told once the fold
-  /// has stayed as it is, only if it changed.
+  /// A device's hinge moved, or its window changed size as a fold moved the picture to another display; the size it
+  /// ends at is told once the fold and the stage have stayed as they are, only if it changed.
   case folding
 }

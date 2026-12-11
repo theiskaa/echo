@@ -56,11 +56,25 @@ struct FoldHoldTests {
     var hold = FoldHold()
     hold.hinge(.open, at: .zero)
     hold.hinge(.closed, at: .seconds(1))
-    hold.roomChanged(at: .seconds(1.2))
+    hold.laidOut(window: false, at: .seconds(1.2))
     #expect(hold.left(at: .seconds(1.2) + Motion.roomSettle - .milliseconds(1)) == .milliseconds(1))
     #expect(hold.left(at: .seconds(1.2) + Motion.roomSettle) == nil)
-    hold.roomChanged(at: .seconds(5))
+    hold.laidOut(window: false, at: .seconds(5))
     #expect(hold.left(at: .seconds(5)) == nil)
+  }
+
+  @Test("with a hinge a window that changes size holds until the stage has stayed, before a fold or long after")
+  func windowChanges() {
+    var hold = FoldHold()
+    hold.hinge(.open, at: .zero)
+    hold.laidOut(window: true, at: .seconds(1))
+    #expect(hold.left(at: .seconds(1)) == Motion.roomSettle)
+    hold.hinge(.closed, at: .seconds(1.1))
+    hold.laidOut(window: false, at: .seconds(1.2))
+    #expect(hold.left(at: .seconds(1.2)) == Motion.roomSettle)
+    #expect(hold.left(at: .seconds(1.2) + Motion.roomSettle) == nil)
+    hold.laidOut(window: true, at: .seconds(60))
+    #expect(hold.left(at: .seconds(60)) == Motion.roomSettle)
   }
 
   @Test("no hinge, no hold: the first fold read, and the first after the hinge went, hold nothing")
@@ -72,7 +86,13 @@ struct FoldHoldTests {
     hold.hinge(nil, at: .seconds(2))
     hold.hinge(.open, at: .seconds(3))
     #expect(hold.left(at: .seconds(3)) == nil)
-    hold.roomChanged(at: .seconds(3))
+    hold.laidOut(window: false, at: .seconds(3))
     #expect(hold.left(at: .seconds(3)) == nil)
+    var none = FoldHold()
+    none.laidOut(window: true, at: .seconds(1))
+    #expect(none.left(at: .seconds(1)) == nil)
+    hold.hinge(nil, at: .seconds(4))
+    hold.laidOut(window: true, at: .seconds(5))
+    #expect(hold.left(at: .seconds(5)) == nil)
   }
 }

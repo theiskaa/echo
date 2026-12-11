@@ -300,6 +300,45 @@ struct StagePaneTests {
     #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
   }
 
+  @Test("a stage laid out for the outer display before the hinge says closed tells one size, the one it ends at")
+  func laidOutBeforeTheFold() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
+    pane.resize(CGSize(width: 1300, height: 812), window: CGSize(width: 466, height: 951))
+    pane.folded(.closed)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    await settle(turns: 100)
+    #expect(told.all.dropFirst() == [Viewport(display: 2, width: 1146, height: 716)])
+  }
+
+  @Test("a stage laid out for the outer display long after the hinge said closed tells one size, the one it ends at")
+  func laidOutLongAfterTheFold() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    pane.show(display: studio)
+    pane.folded(.open)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 669, height: 951))
+    pane.folded(.closed)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: FoldHold.still)
+    await eventually { clock.sleeping == 0 }
+    pane.resize(CGSize(width: 1300, height: 812), window: CGSize(width: 466, height: 951))
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 466, height: 678))
+    await eventually { clock.sleeping == 1 }
+    #expect(told.all == [Viewport(display: 2, width: 1866, height: 1166)])
+    clock.advance(by: Motion.roomSettle)
+    await eventually { told.all.count == 2 }
+    await settle(turns: 100)
+    #expect(told.all.dropFirst() == [Viewport(display: 2, width: 1146, height: 716)])
+  }
+
   @Test("a window resized by hand past square tells its size as the resizing ends, not a turn later")
   func resizedPastSquare() async {
     let clock = ManualClock()

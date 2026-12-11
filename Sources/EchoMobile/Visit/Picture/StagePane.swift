@@ -684,7 +684,8 @@ final class StagePane {
   /// it is in, from taller than wide to wider than tall or back, holds the viewport, and each size the stage is laid
   /// out at meanwhile waits afresh, so a turn tells the Mac one size once the stage has stayed at it for
   /// ``Motion/roomSettle``, whatever order the room's change and the stage's layout come in. A window the person
-  /// resizes by hand past square is no turn: its size is told as the resizing ends.
+  /// resizes by hand past square is no turn: its size is told as the resizing ends. On a device with a hinge a window
+  /// that changes size is held the same way, as a fold lays it out for another display (``FoldHold``).
   ///
   /// - Parameters:
   ///   - pixels: The size in pixels the Mac is asked for all of its display.
@@ -699,8 +700,12 @@ final class StagePane {
     if turning, !report.holds(.resizing) {
       turn()
     }
-    if resized {
-      foldHold.roomChanged(at: elapsed())
+    // The first window the stage is laid out in is no change, and one the person resizes by hand is theirs.
+    let moved = self.window != .zero && window != self.window && !report.holds(.resizing)
+    if resized || moved {
+      let now = elapsed()
+      foldHold.laidOut(window: moved, at: now)
+      holdForFold(at: now)
     }
     self.window = window
     let viewport = next()
@@ -711,14 +716,11 @@ final class StagePane {
   /// until the fold has stayed as it is, and the stage's size too if it changed meanwhile (``FoldHold``), then tells
   /// the size it ended at, only if it changed.
   ///
-  /// - Parameter fold: How the hinge is folded; nil once there is none, or none is followed.
+  /// - Parameter fold: How the hinge is folded; nil once it is no longer followed.
   func folded(_ fold: FoldHold.Fold?) {
     let now = elapsed()
     foldHold.hinge(fold, at: now)
-    if foldTimer == nil, let left = foldHold.left(at: now) {
-      report.hold(.folding)
-      waitForFold(left)
-    }
+    holdForFold(at: now)
   }
 
   /// Whether the person is resizing the window by hand: nothing is told meanwhile, and the size it ends at once done.
@@ -910,6 +912,14 @@ final class StagePane {
     turnTimer = after(Motion.roomSettle) { pane in
       pane.turnTimer = nil
       pane.tell(pane.release(.turning))
+    }
+  }
+
+  // Holds the viewport for a fold while its hold has time left, with one wait for its end.
+  private func holdForFold(at now: Duration) {
+    if foldTimer == nil, let left = foldHold.left(at: now) {
+      report.hold(.folding)
+      waitForFold(left)
     }
   }
 
