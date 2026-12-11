@@ -67,6 +67,14 @@ struct LayoutMaps: Equatable, Sendable {
     return nil
   }
 
+  /// The key that types `character` while ⌘ is held, as apps match their shortcuts on it.
+  ///
+  /// - Parameter character: One character.
+  /// - Returns: The key's code; nil when no key does.
+  func commandKey(_ character: Character) -> UInt16? {
+    command[character] ?? commandShift[character]
+  }
+
   private static func reversed(_ typed: [UInt16: String]) -> [Character: UInt16] {
     var keys: [Character: UInt16] = [:]
     for code in typed.keys.sorted() where typing.contains(code) {

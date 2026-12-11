@@ -39,4 +39,13 @@ struct LayoutTable: Equatable, Sendable {
     }
     return (found.code, found.shift ? held.union(.shift) : held)
   }
+
+  /// Whether `code` is Q on this Mac: the key that types q while ⌘ is held on the layout in use, or, where no key does
+  /// there, on the ASCII-capable one, as macOS reads a shortcut.
+  ///
+  /// - Parameter code: A key's code.
+  /// - Returns: Whether it is.
+  func isQ(_ code: UInt16) -> Bool {
+    (layout.commandKey("q") ?? ascii.commandKey("q")) == code
+  }
 }

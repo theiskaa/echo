@@ -236,4 +236,20 @@ struct InputEventsTests {
     #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_Z) })
     #expect(events.allSatisfy { $0.flags.intersection(all) == [.maskCommand, .maskShift] })
   }
+
+  @Test("a character that would make ⌃⌘Q, ⇧⌘Q or ⌥⇧⌘Q on this Mac's layout builds nothing, and Q's key is the layout's")
+  func typedCutOff() throws {
+    let source = try source()
+    let us = try LayoutFixture.table("US")
+    #expect(InputEvents.typed("q", held: [.control, .command], table: us, source: source).isEmpty)
+    #expect(InputEvents.typed("Q", held: .command, table: us, source: source).isEmpty)
+    #expect(InputEvents.typed("q", held: [.option, .shift, .command], table: us, source: source).isEmpty)
+    #expect(
+      InputEvents.typed("й", held: [.control, .command], table: try LayoutFixture.table("Russian"), source: source)
+        .isEmpty
+    )
+    let french = try LayoutFixture.table("French")
+    #expect(InputEvents.typed("q", held: [.control, .command], table: french, source: source).isEmpty)
+    #expect(InputEvents.typed("a", held: [.shift, .command], table: french, source: source).count == 2)
+  }
 }

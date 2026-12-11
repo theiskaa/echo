@@ -13,6 +13,8 @@ enum InputEvents {
   static let textPiece = 20
   // The four arrow keys, as macOS numbers them.
   private static let arrows = Set([kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow].map { UInt16($0) })
+  // The modifiers that lock this Mac with Q, or log out of it.
+  private static let cutOffs: [Modifiers] = [[.control, .command], [.shift, .command], [.option, .shift, .command]]
   // What a keyboard's arrow carries as it is pressed, beside the modifiers held.
   private static let arrowFlags: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
 
@@ -39,7 +41,8 @@ enum InputEvents {
 
   /// One text message as the events that type it: one character sent while the viewer holds ⌘, ⌃, ⌥ or ⇧ goes as the
   /// key that types it on this Mac's layout, down and up at once with those modifiers, and ⇧ when only ⇧ reaches it,
-  /// so ⌘ and "z" undo whatever the layout; anything else goes as ``text(_:source:)``.
+  /// so ⌘ and "z" undo whatever the layout; anything else goes as ``text(_:source:)``. A key that would make ⌃⌘Q,
+  /// ⇧⌘Q or ⌥⇧⌘Q, which lock this Mac or log out of it, goes as nothing at all, whatever the viewer judged.
   ///
   /// - Parameters:
   ///   - text: The text.
@@ -50,6 +53,9 @@ enum InputEvents {
   static func typed(_ text: String, held: Modifiers, table: LayoutTable, source: CGEventSource) -> [CGEvent] {
     guard text.count == 1, let character = text.first, let found = table.key(for: character, held: held) else {
       return Self.text(text, source: source)
+    }
+    guard !(cutOffs.contains(found.modifiers.intersection(.chord)) && table.isQ(found.code)) else {
+      return []
     }
     return [true, false].compactMap { down in
       Key(code: found.code, down: down, modifiers: found.modifiers)
