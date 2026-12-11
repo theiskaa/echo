@@ -18,8 +18,6 @@
   /// that device's menu bar would.
   public struct MobileGallery<Stage: View>: View {
     let name: String
-    // The device the samples are drawn for.
-    private let device: SampleDevice
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
     private let stage: Stage?
     // Receives the picture's room as the window measures it, for a live stage.
@@ -39,6 +37,8 @@
     private let keys: KeyRowState?
     // What the saving mark opens: the sample's own card, or the usual one for its mark.
     private let savingCard: SavingCardState
+    // The editor of a Mac's name and icon, as the sample's row and page open it.
+    private let rowEditor: MacEditorState?
 
     /// The names of the samples it can show.
     static var names: [String] {
@@ -67,24 +67,31 @@
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
-      self.device = device
       self.stage = stage
       self.room = room
       self.width = width
       self.compact = compact
       self.screen = screen
-      var sample = SampleDevice.$current.withValue(device) {
-        PreviewStates.mobileMains.first { $0.name == name }?
+      // Everything of the samples it shows, made for the device.
+      let made = SampleDevice.$current.withValue(device) {
+        let sample = PreviewStates.mobileMains.first { $0.name == name }?
           .state
+        return (
+          sample: sample,
+          settings: sample?.settings ?? PreviewStates.mobileSettings,
+          savingCard: sample?.savingCard ?? PreviewStates.savingCard(for: sample?.bar?.saving),
+          rowEditor: PreviewStates.mobileRowEditing.editor
+        )
       }
+      var sample = made.sample
       if let shape, sample?.picture?.shape != nil {
         sample?.picture?.shape = shape
       }
       _state = State(initialValue: sample)
-      let mark = sample?.bar?.saving
-      settings = sample?.settings ?? SampleDevice.$current.withValue(device) { PreviewStates.mobileSettings }
+      settings = made.settings
       keys = sample?.keys
-      savingCard = sample?.savingCard ?? SampleDevice.$current.withValue(device) { PreviewStates.savingCard(for: mark) }
+      savingCard = made.savingCard
+      rowEditor = made.rowEditor
     }
 
     /// The view's content.
@@ -176,13 +183,6 @@
         state?.settings?.picture.saveEnergy?.isOn = on
       default:
         break
-      }
-    }
-
-    // The editor of a Mac's name and icon, as the sample's row opens it.
-    private var rowEditor: MacEditorState? {
-      SampleDevice.$current.withValue(device) {
-        PreviewStates.mobileRowEditing.editor
       }
     }
 
