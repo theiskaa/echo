@@ -5,16 +5,18 @@ extension Nearby {
   // A local network has a few Macs: more adverts than this, as a hostile network could send, are not listed.
   static let most = 32
 
-  /// Browses for Echo's service when the list is opened, for as long as ``NearbyListening`` says: a moment, or while
-  /// the browse waits on Local Network's alert, until a moment after the person answers it; never left running. Each
-  /// Mac found is listed by its name, to be dialled at the host name its advert gives.
+  /// Browses for Echo's service when the list is opened, for as long as ``NearbyListening`` says: a moment, or on the
+  /// first look since launch, while the browse waits on Local Network's alert, until a moment after the person answers
+  /// it; never left running. Each Mac found is listed by its name, to be dialled at the host name its advert gives.
   ///
   /// - Parameter own: This Mac's own host name, left out.
   /// - Returns: The neighbourhood.
   public static func live(skipping own: String?) -> Nearby {
-    Nearby {
+    // Whether a look has ended since launch, so the next one isn't the first.
+    let looked = Atomic(false)
+    return Nearby {
       let start = ContinuousClock.now
-      let listening = Mutex(NearbyListening())
+      let listening = Mutex(NearbyListening(isFirst: !looked.load(ordering: .relaxed)))
       // Each state is logged: how a browse that Local Network access refused shows, as no call says so.
       let browser = NetworkBrowser(for: .bonjour(Advert.type, includeTxtRecord: true))
         .onStateUpdate { _, state in
@@ -46,6 +48,7 @@ extension Nearby {
         now: { start.duration(to: .now) },
         sleep: { try await Task.sleep(until: start + $0, clock: .continuous) }
       )
+      looked.store(true, ordering: .relaxed)
       browsing.cancel()
       return others(latest.withLock { $0 }, skipping: own)
     }
