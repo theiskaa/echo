@@ -84,27 +84,17 @@ struct KeyRowFitTests {
     #expect(layout(443).mode == .threeCards)
   }
 
-  @Test("More's tray fills its lines in order, the F-keys first, and never leaves Customize alone")
+  @Test("More's tray fills its lines in order, every line full but the last, at every width")
   func trayLines() {
     let keys = functions + others + [.customize]
-    let lines = KeyRowFit.tray(keys, cells: 8)
-    #expect(Array(lines.joined()) == keys)
-    #expect(lines[0] == Array(functions[0..<8]))
-    #expect(lines.allSatisfy { $0.count > 1 })
-    #expect(lines.last == [.notificationCenter, .customize])
-  }
-
-  @Test("F-keys break only between fours")
-  func functionFours() {
-    for cells in 4...12 {
-      for line in KeyRowFit.tray(functions + others + [.customize], cells: cells) {
-        let keys = line.filter { functions.contains($0) }
-        guard case .function(let number) = keys.first else {
-          continue
-        }
-        #expect((number - 1) % 4 == 0)
-        #expect(keys.count % 4 == 0)
-      }
+    for cells in 1...30 {
+      let lines = KeyRowFit.tray(keys, cells: cells)
+      let full = lines.dropLast()
+        .allSatisfy { $0.count == cells }
+      let last = lines.last?.count ?? .zero
+      #expect(Array(lines.joined()) == keys)
+      #expect(full)
+      #expect(last >= 1 && last <= cells)
     }
   }
 

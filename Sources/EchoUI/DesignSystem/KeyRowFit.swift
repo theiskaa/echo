@@ -33,8 +33,6 @@ enum KeyRowFit {
     }
   }
 
-  // F-keys go in fours, never split across two lines.
-  private static let functionRun = 4
   // The cards' padding at both their sides and the gaps between them, for three cards and for two.
   private static let threeCards = KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
   private static let twoCards = KeyRowLayout.padding * 4 + KeyRowLayout.cardGap
@@ -97,34 +95,16 @@ enum KeyRowFit {
     return scrolling(.twoCards, room: two, key: key, left: [], middle: left + middle, right: right)
   }
 
-  /// More's tray, line by line, in the person's order: as many cells to a line as the row has, F-keys running in
-  /// fours a line never splits, and a last line that would hold one key alone taking one from the line before.
+  /// More's tray, line by line, in the person's order: as many cells to a line as the row has, every line full but
+  /// the last, so its columns line up.
   ///
   /// - Parameters:
   ///   - keys: More's keys, in order.
-  ///   - cells: How many cells a line holds.
+  ///   - cells: How many cells a line holds, one at least.
   /// - Returns: The lines.
   static func tray(_ keys: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
-    var lines: [[KeyRowKey]] = []
-    var line: [KeyRowKey] = []
-    for run in runs(keys, cells: cells) {
-      if line.count + run.count > cells {
-        lines.append(line)
-        line = []
-      }
-      line += run
-    }
-    if !line.isEmpty {
-      lines.append(line)
-    }
-    let last = lines.count - 1
-    if last > .zero, lines[last].count == 1, lines[last - 1].count > 2, let given = lines[last - 1].last,
-      !isFunction(given)
-    {
-      lines[last - 1].removeLast()
-      lines[last].insert(given, at: .zero)
-    }
-    return lines
+    stride(from: .zero, to: keys.count, by: cells)
+      .map { Array(keys[$0..<min($0 + cells, keys.count)]) }
   }
 
   // The middle scrolling in `room`: its whole keys, the cut of the next, and what is left either side of it, in halves
@@ -153,26 +133,5 @@ enum KeyRowFit {
     let whole = (shown - KeyRowLayout.cutLeast)
       .rounded(.down)
     return max(Int(whole), .zero)
-  }
-
-  // The keys in the runs no line breaks: F-keys side by side in fours, any other key alone; none longer than a line.
-  private static func runs(_ keys: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
-    let length = min(functionRun, cells)
-    var runs: [[KeyRowKey]] = []
-    for key in keys {
-      if isFunction(key), let last = runs.last, last.allSatisfy(isFunction), last.count < length {
-        runs[runs.count - 1].append(key)
-      } else {
-        runs.append([key])
-      }
-    }
-    return runs
-  }
-
-  private static func isFunction(_ key: KeyRowKey) -> Bool {
-    if case .function = key {
-      return true
-    }
-    return false
   }
 }
