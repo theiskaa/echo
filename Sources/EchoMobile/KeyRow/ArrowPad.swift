@@ -10,12 +10,12 @@ import EchoUI
 nonisolated struct ArrowPad {
   /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands; the device run
   /// judges it.
-  static let reach: CGFloat = 8
+  private static let reach: CGFloat = 8
   /// How near where it landed a finger comes back before the arrow held is let go: half the reach, so a finger
   /// resting at the reach holds it.
-  static let release = reach / 2
+  private static let release = reach / 2
   /// How far the other way must lead before a held arrow turns to another, so a slide on a diagonal holds one.
-  static let turn: CGFloat = 4
+  private static let turn: CGFloat = 4
 
   /// The arrow the touch holds down, while it does.
   private(set) var arrow: KeyRowKey?

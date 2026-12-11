@@ -9,7 +9,7 @@ import CoreGraphics
 nonisolated struct TouchModeDefault {
   /// The shorter side, in points, from which a room opens in Touch: under every iPad's full window, 744 on an iPad
   /// mini, and over every phone's, 440 at most.
-  static let roomy: CGFloat = 600
+  private static let roomy: CGFloat = 600
 
   private var worked: TouchMode?
 

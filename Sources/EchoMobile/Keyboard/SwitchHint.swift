@@ -10,9 +10,9 @@ nonisolated enum SwitchHint: Equatable {
 
   // How far either side of the resign ⌘'s press counts, from one run of each on an iPad Air with iPadOS 26.5: more runs
   // may widen it, but it stays far below ⌘Space's 0.6 s.
-  static let window = Duration.milliseconds(50)
+  private static let window = Duration.milliseconds(50)
   // How many times the hint shows, ever: enough to learn it, not enough to be in the way.
-  static let most = 2
+  private static let most = 2
 
   /// The line to show, if any: ⌘ alone, held at some moment in the window before the resign, then let go or
   /// cancelled no later than the window after it, is the app switcher; ⌘ alone still held after that is Spotlight.

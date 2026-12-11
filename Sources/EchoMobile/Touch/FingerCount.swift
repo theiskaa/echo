@@ -19,7 +19,7 @@ nonisolated struct FingerCount {
   /// How long after a finger lands another may still join it as one gesture's. The fingers of one three-finger swipe
   /// landed 16 to 33 ms apart on an iPad Air, over the eight swipes logged whose third finger came late; 50 ms is three
   /// of its touch frames. A starting value, to be set by feel on the device.
-  static let settle = Duration.milliseconds(50)
+  private static let settle = Duration.milliseconds(50)
 
   /// How many fingers are down.
   private(set) var down = 0

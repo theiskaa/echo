@@ -7,16 +7,16 @@ import Foundation
 /// trackpad's coasting does; a new scroll ends it first, as fingers touching a Mac's trackpad do.
 nonisolated struct ScrollCoast: Equatable {
   // `UIScrollView.DecelerationRate.normal`: the share of its speed a scroll view's coast keeps each millisecond.
-  static let decay = 0.998
+  private static let decay = 0.998
   // At most one step in each sixtieth of a second, so a 120 Hz screen's refreshes don't double the messages: most Macs'
   // displays refresh 60 times a second, and the Mac's apps scroll once a refresh.
-  static let slot = Duration.seconds(1) / 60
+  private static let slot = Duration.seconds(1) / 60
   // The sixtieths start this long before the first refresh that steps the coast, so a 60 Hz screen's refreshes fall
   // well inside them, one to each, whatever their jitter, and a 120 Hz screen's two to each.
   private static let lead = slot / 4
   // Below this speed, in points a second, a lift doesn't coast and a coast ends: a sixth of a point a refresh at 60 Hz,
   // with 5 points of the coast left. Unmeasured, until a coast from the iPad is set beside a Mac trackpad's own.
-  static let slowest: CGFloat = 10
+  private static let slowest: CGFloat = 10
   // The decay as a rate a second: the speed `t` seconds after the lift is the lift's times e^(rate × t).
   private static let rate = log(decay) * 1000
 

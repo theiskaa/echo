@@ -5,11 +5,11 @@ import CoreGraphics
 /// Starting values, to be set by feel on the device. Pure.
 nonisolated enum PointerAcceleration {
   /// The finger's speed, in points a second, under which the pointer goes exactly as far as the finger.
-  static let slow: CGFloat = 150
+  private static let slow: CGFloat = 150
   /// The finger's speed, in points a second, from which the pointer goes the farthest.
-  static let fast: CGFloat = 1_200
+  private static let fast: CGFloat = 1_200
   /// The farthest the pointer goes for the finger's travel, as a multiple of it.
-  static let most: CGFloat = 3
+  private static let most: CGFloat = 3
 
   /// The gain at a finger's speed: 1 when slow, rising in a straight line to ``most`` when fast.
   ///
