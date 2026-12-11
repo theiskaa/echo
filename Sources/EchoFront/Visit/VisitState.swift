@@ -4,49 +4,49 @@ import EchoWire
 
 /// Everything one visit shows and remembers, apart from the window and the session themselves. Each visit starts from
 /// a fresh one, so nothing of a visit, such as control or a paused picture, reaches the next.
-package struct VisitState {
+struct VisitState {
   /// Where the visit has got to.
-  package var phase = VisitPhase.connecting
+  var phase = VisitPhase.connecting
   /// Whether the person watches or controls.
-  package var mode = ViewerMode.watching
+  var mode = ViewerMode.watching
   /// Fit, or one pixel per pixel.
-  package var scale = ViewerScale.fit
+  var scale = ViewerScale.fit
   /// Whether the stats show.
-  package var showsStats = false
+  var showsStats = false
   /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
-  package var pictureVisible = true
+  var pictureVisible = true
   /// Whether connecting has lasted long enough to say so.
-  package var connectingShown = false
+  var connectingShown = false
   /// Whether a paused picture has been paused long enough to say Reconnecting over it.
-  package var reconnectingShown = false
+  var reconnectingShown = false
   /// Whether the wait shown has lasted long enough to say what to check.
-  package var stillWaiting = false
+  var stillWaiting = false
   /// Why Pair Again… couldn't forget the Mac at that address, as the sentence a person reads.
-  package var pairAgainFailed: String?
+  var pairAgainFailed: String?
   /// Whether the other Mac had a route into the tailnet stored as the visit ended, so a dial that found nobody was also
   /// tried there.
-  package var routed = false
+  var routed = false
   /// While a reconnect is under way, the picture it paused and whether the person was controlling: the paused picture
   /// stays until the new session draws a frame, and control comes back with it.
-  package var paused: (picture: Watching, mode: ViewerMode)?
+  var paused: (picture: Watching, mode: ViewerMode)?
   /// A note shown for a moment, such as that the Mac's clipboard can't be read.
-  package var passingNote: String?
+  var passingNote: String?
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
-  package var tookControl = false
+  var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
   var requested: UInt32?
   /// Whether the visit's picture has the card: set as its first picture draws, cleared only as the visit ends or
   /// starts again, so a lock or a reconnect mid-visit never brings the sidebar back.
-  package var onStage = false
+  var onStage = false
 
   /// A fresh visit's state.
   ///
   /// - Parameter showsStats: Whether the stats show.
-  package init(showsStats: Bool = false) {
+  init(showsStats: Bool = false) {
     self.showsStats = showsStats
   }
 
@@ -54,17 +54,17 @@ package struct VisitState {
   ///
   /// - Parameter action: The action.
   /// - Returns: Whether to say it.
-  package mutating func refused(_ action: SystemAction) -> Bool {
+  mutating func refused(_ action: SystemAction) -> Bool {
     refusedActions.insert(action).inserted
   }
 
   /// What the person chose: while a reconnect is under way, what comes back with the picture.
-  package var chosen: ViewerMode {
+  var chosen: ViewerMode {
     paused?.mode ?? mode
   }
 
   /// Whether the visit ended, and shows how.
-  package var isEnded: Bool {
+  var isEnded: Bool {
     guard case .ended = phase else {
       return false
     }
@@ -74,7 +74,7 @@ package struct VisitState {
   /// Whether the menu bar says the Mac is being opened: while connecting or pairing, until a session knows the display
   /// it shows, and over a paused picture only once the window says Reconnecting over it too, so a silence a standby
   /// link takes over quickly changes nothing there.
-  package var isOpening: Bool {
+  var isOpening: Bool {
     switch phase {
     case .connecting, .waiting:
       true
@@ -92,12 +92,12 @@ package struct VisitState {
   }
 
   /// Whether the Mac let this device in: the visit shows its picture, or tries again for it after a drop or a pause.
-  package var isLetIn: Bool {
+  var isLetIn: Bool {
     watched != nil
   }
 
   /// What the window shows of the Mac while in or reconnecting.
-  package var watched: Watching? {
+  var watched: Watching? {
     switch phase {
     case .connected(let watching), .reconnecting(let watching): watching
     default: nil
@@ -108,7 +108,7 @@ package struct VisitState {
   /// paused stays given back.
   ///
   /// - Parameter next: Watching or controlling.
-  package mutating func choose(_ next: ViewerMode) {
+  mutating func choose(_ next: ViewerMode) {
     mode = next
     if next == .controlling {
       tookControl = true
@@ -121,7 +121,7 @@ package struct VisitState {
   ///
   /// - Parameter index: Its place among the displays the Mac has.
   /// - Returns: What to ask of the window, or nil when there is no such display.
-  package mutating func choose(display index: Int) -> DisplayAsk? {
+  mutating func choose(display index: Int) -> DisplayAsk? {
     guard let displays = watched?.displays, displays.indices.contains(index) else {
       return nil
     }
@@ -131,7 +131,7 @@ package struct VisitState {
   }
 
   /// A new session starts, on the Mac's first display: nothing has been asked of it yet.
-  package mutating func startSession() {
+  mutating func startSession() {
     requested = nil
   }
 
@@ -139,7 +139,7 @@ package struct VisitState {
   /// watches until it comes back.
   ///
   /// - Parameter wasIn: What the visit showed when the link ended.
-  package mutating func retry(from wasIn: Watching) {
+  mutating func retry(from wasIn: Watching) {
     // A reconnect that got in and dropped before drawing keeps the picture paused before it, not its own empty one:
     // `paused` is set exactly while nothing has drawn since the drop.
     let picture = paused?.picture ?? wasIn
@@ -150,7 +150,7 @@ package struct VisitState {
 
   /// This device left the visit for a while: a picture shown pauses as after a drop, and a visit the Mac hadn't let in
   /// yet shows Connecting at once as it carries on.
-  package mutating func pause() {
+  mutating func pause() {
     if let wasIn = watched {
       retry(from: wasIn)
     } else {
@@ -164,7 +164,7 @@ package struct VisitState {
   /// - Parameter watching: What it shows.
   /// - Returns: What to ask of the window, if anything, and whether to say the Mac's clipboard, or the files copied
   ///   there, can't be read.
-  package mutating func connected(_ watching: Watching) -> (ask: DisplayAsk?, notes: (clipboard: Bool, files: Bool)) {
+  mutating func connected(_ watching: Watching) -> (ask: DisplayAsk?, notes: (clipboard: Bool, files: Bool)) {
     let before = watched
     var ask: DisplayAsk?
     // The display the person chose, while it is there and not yet shown: nothing else is asked for over it meanwhile,
@@ -202,7 +202,7 @@ package struct VisitState {
   /// The visit ended by itself: nothing stays paused, and the person watches.
   ///
   /// - Parameter ending: Why.
-  package mutating func end(_ ending: ViewerEnding) {
+  mutating func end(_ ending: ViewerEnding) {
     onStage = false
     paused = nil
     phase = .ended(ending)
@@ -211,7 +211,7 @@ package struct VisitState {
 
   /// The person opens the same Mac again after the visit ended: it shows Connecting at once, with nothing of the
   /// ending left, and watching, so nothing copied there is written here until control is taken again.
-  package mutating func again() {
+  mutating func again() {
     onStage = false
     phase = .connecting
     connectingShown = true
@@ -230,7 +230,7 @@ package struct VisitState {
   ///   - current: Whether the copy came from this visit.
   ///   - justLeft: Whether it came from the visit just left, in which the person took control.
   /// - Returns: Whether to write it.
-  package func writesCopy(current: Bool, justLeft: Bool) -> Bool {
+  func writesCopy(current: Bool, justLeft: Bool) -> Bool {
     current && tookControl || justLeft
   }
 }

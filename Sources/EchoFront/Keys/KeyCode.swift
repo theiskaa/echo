@@ -60,7 +60,7 @@ package enum KeyCode {
   ///
   /// - Parameter code: The key's code.
   /// - Returns: Whether it does.
-  package static func carriesFunction(_ code: UInt16) -> Bool {
+  static func carriesFunction(_ code: UInt16) -> Bool {
     arrows.contains(code) || functionKeys.contains(code) || laterFunctionKeys.contains(code)
       || navigation.contains(code)
   }

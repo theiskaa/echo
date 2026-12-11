@@ -35,7 +35,7 @@ package enum MacEditorWords {
   ///
   /// - Parameter here: That device.
   /// - Returns: The line.
-  package static func onlyHere(_ here: Here) -> String {
+  static func onlyHere(_ here: Here) -> String {
     switch here {
     case .mac:
       String(

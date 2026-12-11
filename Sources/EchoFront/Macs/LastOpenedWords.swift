@@ -2,7 +2,7 @@ import Foundation
 
 /// When a Mac was last opened from this device, as its page says it: today at a time, yesterday, a day this week, or a
 /// date; or that it never was.
-package enum LastOpenedWords {
+enum LastOpenedWords {
   // The most days ago a day's name still says it, as within the week.
   private static let dayNamedWithin = 6
 
@@ -14,7 +14,7 @@ package enum LastOpenedWords {
   ///   - now: The time now.
   ///   - calendar: The calendar, its time zone and locale, the words are in.
   /// - Returns: The note.
-  package static func note(_ date: Date?, here: Here, now: Date, calendar: Calendar) -> String {
+  static func note(_ date: Date?, here: Here, now: Date, calendar: Calendar) -> String {
     guard let date else {
       return MacWords.notOpened(here)
     }

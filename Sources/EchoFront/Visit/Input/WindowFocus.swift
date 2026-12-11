@@ -24,7 +24,7 @@ package struct WindowFocus: Equatable, Sendable {
   }
 
   /// Whether input may go through the window.
-  package var hasPerson: Bool {
+  var hasPerson: Bool {
     isKey && isOnActiveSpace && !isAway
   }
 }

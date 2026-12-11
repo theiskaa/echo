@@ -30,7 +30,7 @@ package enum KeyCharacters {
   ///
   /// - Parameter modifiers: The modifiers.
   /// - Returns: Their symbols, one each.
-  package static func symbolList(_ modifiers: Modifiers) -> [String] {
+  static func symbolList(_ modifiers: Modifiers) -> [String] {
     let order: [(modifier: Modifiers, symbol: String)] = [
       (.function, "fn"), (.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘"),
     ]
