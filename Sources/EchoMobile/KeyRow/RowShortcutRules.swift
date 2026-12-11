@@ -47,7 +47,7 @@ nonisolated enum RowShortcutRules {
   /// - Returns: Its symbol or name.
   static func face(_ key: KeyRowKey) -> String {
     switch key {
-    case .escape: "⎋"
+    case .escape: "Esc"
     case .tab: "⇥"
     case .returnKey: "↩"
     case .delete: "⌫"

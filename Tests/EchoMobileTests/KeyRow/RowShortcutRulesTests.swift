@@ -11,6 +11,7 @@ struct RowShortcutRulesTests {
     #expect(RowShortcutRules.keys(trash) == "⌥⇧⌘⌫")
     #expect(RowShortcutRules.keys(RowShortcut(id: "b", name: "", modifiers: .command, key: .left)) == "⌘←")
     #expect(RowShortcutRules.keys(RowShortcut(id: "c", name: "", modifiers: .command, key: .function(5))) == "⌘F5")
+    #expect(RowShortcutRules.keys(RowShortcut(id: "d", name: "", modifiers: .command, key: .escape)) == "⌘Esc")
   }
 
   @Test("a shortcut with no name typed is named after its keys")

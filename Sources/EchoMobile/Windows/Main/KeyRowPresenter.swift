@@ -7,8 +7,9 @@ import EchoUI
 /// More always stands, its tray ending in Customize. Esc, Tab and More show as words, as a Mac prints its keys' names,
 /// the modifiers and ⌦ as their glyphs, the arrows, Paste, the mode, Switch Apps, Spotlight and the Mac's system
 /// actions as symbols. The mode key shows how fingers point now, Touch or Trackpad, and the system actions' keys say
-/// the gesture that does the same. A shortcut of the person's shows its keys as macOS writes them and reads its name
-/// with them as its value. No key for the on-screen keyboard until typing with it is built, which comes next. Pure.
+/// the gesture that does the same. A shortcut of the person's shows its keys as macOS writes them and reads its name,
+/// with its keys' names as its value. No key for the on-screen keyboard until typing with it is built, which comes
+/// next. Pure.
 nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///
@@ -62,6 +63,16 @@ nonisolated enum KeyRowPresenter {
     cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: shortcuts)
   }
 
+  /// A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
+  ///
+  /// - Returns: Their names.
+  static func spoken(_ shortcut: RowShortcut) -> String {
+    (RowShortcutRules.modifiers.filter { shortcut.modifiers.contains($0.modifier) }
+      .map(\.key) + [shortcut.key])
+      .map { look($0).1 }
+      .joined(separator: " ")
+  }
+
   /// The tip about pasting without being asked.
   static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
@@ -81,7 +92,7 @@ nonisolated enum KeyRowPresenter {
         key: key,
         face: .word(shortcut.map(RowShortcutRules.keys) ?? ""),
         name: shortcut.map(RowShortcutRules.name) ?? "",
-        value: shortcut.map(RowShortcutRules.keys)
+        value: shortcut.map(spoken)
       )
     }
     let (face, name) = look(key)

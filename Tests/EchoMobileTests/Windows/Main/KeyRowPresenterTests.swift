@@ -89,7 +89,7 @@ struct KeyRowPresenterTests {
     #expect(state.caps([.up]).isEmpty)
   }
 
-  @Test("a shortcut of the person's shows its keys on its face and reads its name with them")
+  @Test("a shortcut of the person's shows its keys on its face and reads its name with its keys' names")
   func shortcutCap() throws {
     let shortcut = RowShortcut(id: "a", name: "Undo Word", modifiers: .option, key: .delete)
     let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .mode], more: [], arrows: true)
@@ -98,7 +98,7 @@ struct KeyRowPresenterTests {
     let cap = try cap(.shortcut("a"), in: state)
     #expect(cap.face == .word("⌥⌫"))
     #expect(cap.name == "Undo Word")
-    #expect(cap.value == "⌥⌫")
+    #expect(cap.value == "Option Delete")
   }
 
   @Test("where the middle rests and whether it slides once go to the row as they are")
