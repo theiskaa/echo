@@ -28,12 +28,13 @@ struct HostServiceInviteTests {
     #expect(first.secret != second.secret)
   }
 
-  @Test("an invite from a Mac with no local host name and no answer from Tailscale carries neither")
-  func bare() async throws {
-    let service = try make().service
-    let invite = try #require(await service.newInvite())
-    #expect(invite.host == nil)
-    #expect(invite.route == nil)
+  @Test("a Mac with no local host name and no answer from Tailscale makes no invite: a code would say nowhere to dial")
+  func nowhere() async throws {
+    let service = try make(advert: nil).service
+    #expect(await service.newInvite() == nil)
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
+    let onTailnet = try make(advert: nil, tailnet: Tailnet(macs: { [] }, routes: { [route] })).service
+    #expect(await onTailnet.newInvite()?.route == route)
   }
 
   @Test("a scan's request has no code; allowed, the device is let in and remembered as the person chose")
@@ -122,6 +123,33 @@ struct HostServiceInviteTests {
     await served
   }
 
+  @Test("a scan whose code stopped showing after its proof was used is told no at once, and asks nobody")
+  func endedBeforeAsking() async throws {
+    let (service, _, _, states, _) = try make()
+    let invite = try #require(await service.newInvite())
+    let (viewer, host, close) = Link.memoryPair(viewer: phone, host: invite.keyHash)
+    let approval = await service.approval(for: host, 1)
+    async let entered = try? Self.enter(viewer, with: invite)
+    try #require(await host.saysHello())
+    try await host.control.send(.welcome(Welcome(name: "work", paired: false)))
+    guard case .pairInvite(let sent) = try await host.control.receive() else {
+      Issue.record("no proof came")
+      return
+    }
+    #expect(await approval.check(sent.proof) == nil)
+    #expect(await approval.begin())
+    #expect(await approval.spend(sent.proof) == nil)
+    await service.endInvites()
+    // Unstructured: the ask under test, cancelled below so it never outlives the test.
+    let asking = Task { await approval.ask(PairingRequest(scanned: "iPhone")) }
+    await settle()
+    #expect(states.all.allSatisfy { $0.request == nil })
+    asking.cancel()
+    #expect(await asking.value == false)
+    close()
+    _ = await entered
+  }
+
   @Test("locking the screen ends every invite, and a device waiting for Allow is told no")
   func locking() async throws {
     let (locks, lock) = AsyncStream<Bool>.makeStream()
@@ -157,6 +185,14 @@ struct HostServiceInviteTests {
     for _ in 0..<3 {
       await expectRanOut(never, on: service)
     }
+    // The tries spent, no proof is looked at: the next is told no as a code would be, whatever it holds.
+    let fourth = Link.memoryPair(viewer: tablet, host: never.keyHash)
+    async let servedFourth: Void = service.serve(fourth.host)
+    await #expect(throws: LinkError.declined("work")) {
+      try await Self.enter(fourth.viewer, as: "iPad", with: never)
+    }
+    fourth.close()
+    await servedFourth
     clock.advance(by: .seconds(30))
     let invite = try #require(await service.newInvite())
     let refused = Link.memoryPair(viewer: phone, host: invite.keyHash)
@@ -179,7 +215,7 @@ struct HostServiceInviteTests {
   }
 
   private func make(
-    advert: Advert? = nil,
+    advert: Advert? = Advert(name: "work", host: "work.local"),
     tailnet: Tailnet? = nil,
     locks: AsyncStream<Bool> = AsyncStream { $0.finish() }
   ) throws -> (

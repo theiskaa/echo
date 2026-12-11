@@ -72,6 +72,8 @@ public actor HostService {
   private var tries: [Duration] = []
   // The invites of the codes this Mac shows, each good once for a minute.
   private var invites = Invites()
+  // The link whose scan used an invite, until its request reaches the person; none once the invites end.
+  private var scanned: Int?
   // Whether the screen is locked: now, then on every change. Watched while invites may be good, as a lock ends them.
   private let locks: @Sendable () -> AsyncStream<Bool>
   private var lockWatch: Task<Void, Never>?
@@ -235,7 +237,8 @@ public actor HostService {
   /// It carries this Mac's local host name and its address in the tailnet, waiting on Tailscale's answer for as long
   /// as a session does; without one it carries no route.
   ///
-  /// - Returns: The invite, or nil once sharing is being turned off, or when the task asking was cancelled.
+  /// - Returns: The invite; or nil when this Mac has neither a local host name nor a route, so a code would say
+  ///   nowhere to dial, once sharing is being turned off, or when the task asking was cancelled.
   public func newInvite() async -> Invite? {
     let routes = await ownRoutes() ?? []
     // Asked for by a code that stopped showing meanwhile: nothing is held good for it.
@@ -247,10 +250,10 @@ public actor HostService {
     let key = identity.keyHash.bytes
     let route = ReachOrder.address(routes)
     // A local host name a code can't carry is left out, as the route still reaches this Mac.
-    guard
-      let invite = Invite(key: key, secret: secret, name: name, host: advert?.host, route: route)
-        ?? Invite(key: key, secret: secret, name: name, host: nil, route: route)
-    else {
+    let invite =
+      Invite(key: key, secret: secret, name: name, host: advert?.host, route: route)
+      ?? Invite(key: key, secret: secret, name: name, host: nil, route: route)
+    guard let invite, invite.address != nil else {
       return nil
     }
     invites.show(secret, at: elapsed())
@@ -262,6 +265,7 @@ public actor HostService {
   /// waits for the person is told no.
   public func endInvites() {
     invites.end()
+    scanned = nil
     lockWatch?.cancel()
     lockWatch = nil
     if let waiting, waiting.request.code == nil {
@@ -661,7 +665,13 @@ public actor HostService {
     stopping = []
   }
 
-  private func approval(for link: Link, _ number: Int) -> Approval {
+  /// What a link's admission asks of this Mac's person and memory.
+  ///
+  /// - Parameters:
+  ///   - link: The new link.
+  ///   - number: Its number among this service's connections.
+  /// - Returns: The approval.
+  func approval(for link: Link, _ number: Int) -> Approval {
     Approval(
       begin: { [weak self] in await self?.begin(number) ?? false },
       check: { [weak self] proof in
@@ -674,7 +684,7 @@ public actor HostService {
         guard let self else {
           return .ranOut
         }
-        return await self.spend(proof, on: link)
+        return await self.spend(proof, on: link, number)
       },
       ask: { [weak self] request in await self?.ask(request, number) ?? false },
       remember: { [weak self] name async throws(LinkError) in
@@ -697,24 +707,35 @@ public actor HostService {
     return true
   }
 
-  // A proof that matches no invite counts as a try, so a secret can't be guessed at any faster than a code.
+  // A proof that matches no invite counts as a try, so a secret can't be guessed at any faster than a code: once
+  // the minute's tries are spent no proof is looked at, and `begin`, asked next, says no as it does to a code.
   private func check(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
     let now = elapsed()
-    let spent = invites.check(proof, mac: link.local, viewer: link.peer, at: now)
     tries.removeAll { $0 + Self.minute <= now }
-    if spent == .ranOut, tries.count < Self.triesPerMinute {
+    guard tries.count < Self.triesPerMinute else {
+      return nil
+    }
+    let spent = invites.check(proof, mac: link.local, viewer: link.peer, at: now)
+    if spent == .ranOut {
       tries.append(now)
     }
     return spent
   }
 
-  private func spend(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
-    invites.spend(proof, mac: link.local, viewer: link.peer, at: elapsed())
+  private func spend(_ proof: PairingBytes, on link: Link, _ number: Int) -> InviteSpent? {
+    let spent = invites.spend(proof, mac: link.local, viewer: link.peer, at: elapsed())
+    if spent == nil {
+      scanned = number
+    }
+    return spent
   }
 
   private func endExchange(_ number: Int) {
     if exchanging == number {
       exchanging = nil
+    }
+    if scanned == number {
+      scanned = nil
     }
   }
 
@@ -732,8 +753,13 @@ public actor HostService {
   }
 
   private func ask(_ request: PairingRequest, _ number: Int) async -> Bool {
-    guard waiting == nil else {
+    // A scan whose code stopped showing since its proof was used has nowhere to be answered: it is told no at once,
+    // rather than holding the one exchange for a minute.
+    guard waiting == nil, request.code != nil || scanned == number else {
       return false
+    }
+    if scanned == number {
+      scanned = nil
     }
     state.problem = nil
     return await withTaskCancellationHandler {
