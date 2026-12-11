@@ -3,7 +3,7 @@ import SwiftUI
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
   /// A finger landed on a key: it goes down, or, for More, its tray opens or closes. In a middle that scrolls, the
-  /// key goes down at the lift or once the finger has stayed (``landed(_:)``).
+  /// key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed (``landed(_:)``).
   case press(KeyRowKey)
   /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
   /// there goes down at once if another input comes, as a hold.

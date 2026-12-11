@@ -91,9 +91,9 @@ public enum KeyRowLayout {
   static let cutLeast: CGFloat = 0.4
   /// The most of a key a scrolling card shows cut at its edge, of a key's width.
   static let cutMost: CGFloat = 0.5
-  /// How long a touch on a key stays before it is a hold: in a card that scrolls, the key goes down then rather than
-  /// as the finger lands. On the picture, a touch held this long is a hold too, and two taps on a modifier this close
-  /// together lock it.
+  /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
+  /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
+  /// a hold too, and two taps on a modifier this close together lock it.
   public static let hold = Duration.milliseconds(400)
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
