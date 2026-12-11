@@ -372,7 +372,8 @@ final class StagePane {
   /// The stage laid out, at the size it asks the Mac for: a new shape waiting for it is told now. A turn of the window
   /// it is in, from taller than wide to wider than tall or back, holds the viewport, and each size the stage is laid
   /// out at meanwhile waits afresh, so a turn tells the Mac one size once the stage has stayed at it for
-  /// ``Motion/roomSettle``, whatever order the room's change and the stage's layout come in.
+  /// ``Motion/roomSettle``, whatever order the room's change and the stage's layout come in. A window the person
+  /// resizes by hand past square is no turn: its size is told as the resizing ends.
   ///
   /// - Parameters:
   ///   - pixels: The size in pixels the Mac is asked for.
@@ -380,7 +381,8 @@ final class StagePane {
   func resize(_ pixels: CGSize, window: CGSize) {
     let resized = pixels != self.pixels
     self.pixels = pixels
-    if Self.turned(from: self.window, to: window) || (turnTimer != nil && resized) {
+    let turning = Self.turned(from: self.window, to: window) || (turnTimer != nil && resized)
+    if turning, !report.holds(.resizing) {
       turn()
     }
     self.window = window

@@ -39,6 +39,14 @@ package struct ViewportReport: Equatable {
     holds.insert(reason)
   }
 
+  /// Whether `reason` holds what is told now.
+  ///
+  /// - Parameter reason: Why it may wait.
+  /// - Returns: Whether it does.
+  package func holds(_ reason: ViewportHold) -> Bool {
+    holds.contains(reason)
+  }
+
   /// Lets go of `reason`; once nothing holds it, the next viewport is told if it changed, or if the picture was asked
   /// for meanwhile.
   ///

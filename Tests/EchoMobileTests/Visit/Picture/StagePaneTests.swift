@@ -267,6 +267,18 @@ struct StagePaneTests {
     #expect(told.all == [Viewport(display: 2, width: 1146, height: 716)])
   }
 
+  @Test("a window resized by hand past square tells its size as the resizing ends, not a turn later")
+  func resizedPastSquare() async {
+    let clock = ManualClock()
+    let (pane, told) = paneTelling(clock: clock)
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1146, height: 716), window: CGSize(width: 700, height: 900))
+    pane.resizing(true)
+    pane.resize(CGSize(width: 1866, height: 1166), window: CGSize(width: 1000, height: 800))
+    pane.resizing(false)
+    #expect(told.all.last == Viewport(display: 2, width: 1866, height: 1166))
+  }
+
   @Test("control first had in a roomy window points by touch and in a narrow one as a trackpad, kept for the visit")
   func pointingByRoom() {
     let pane = controllablePane()
