@@ -1,0 +1,282 @@
+import CoreGraphics
+import EchoWire
+
+/// The fingers' part of the stage's input: where their gestures act, in Touch mode or at Trackpad mode's pointer,
+/// their taps and holds, the pointer a finger moves, two fingers' scroll, the edge's reach and the system swipes.
+extension StageInput {
+  /// Where Trackpad mode's pointer is on the picture: where the Mac's pointer was last sent.
+  ///
+  /// - Parameter picture: The picture's size.
+  /// - Returns: The point, in the picture's own points.
+  func pointerPoint(in picture: CGSize) -> CGPoint {
+    touch.cursor.point(in: picture)
+  }
+
+  /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the drawn pointer in Trackpad
+  /// mode.
+  ///
+  /// - Parameters:
+  ///   - point: Where the fingers landed, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: The place.
+  func place(_ point: CGPoint, in picture: CGSize) -> TouchInput.Place {
+    touch.place(point, in: picture)
+  }
+
+  /// A finger landed on the picture, once for each touch: a coast under way ends, as a finger on a Mac's trackpad ends
+  /// one, and in Trackpad mode a finger landing soon after a tap is to drag.
+  ///
+  /// - Parameter time: When it landed.
+  func fingerLanded(at time: Duration) {
+    if pointer.isCoasting {
+      send(pointer.endCoast())
+    }
+    touch.landed(at: time)
+  }
+
+  /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
+  /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
+  /// whose tap of one finger arms a drag for a finger landing soon after. While watching or covered, nothing clicks.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
+  ///   - point: Where they landed, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - time: When.
+  /// - Returns: Where it clicked; nil while watching or covered.
+  @discardableResult
+  func tap(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
+    let place = touch.place(point, in: picture)
+    switch clickBegins(at: place.point, in: picture, by: .touch) {
+    case .watching:
+      return nil
+    case .picksApp:
+      return place
+    case .goes:
+      for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
+        send(message)
+      }
+      touch.tapped(button, at: time)
+      usedTrackpad(tapped: true)
+      keys.row { $0.use(held: $1) }
+      return place
+    }
+  }
+
+  /// A hold pressed: its button goes down where the finger is in Touch mode, at the pointer in Trackpad mode.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - point: Where the finger is, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - time: When.
+  /// - Returns: Where it went down; nil while watching or covered.
+  @discardableResult
+  func holdPressed(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
+    let place = touch.place(point, in: picture)
+    let start = press(button, at: place.point, in: picture, time: time, by: .touch, reach: touch.reach)
+    return start == .watching ? nil : place
+  }
+
+  /// The finger holding moved: in Touch mode the pointer follows it, its button held; in Trackpad mode it moves the
+  /// pointer by its travel.
+  ///
+  /// - Parameters:
+  ///   - point: Where it is, in the picture's own points.
+  ///   - finger: How it moved.
+  ///   - picture: The picture's size.
+  /// - Returns: Where the pointer is now.
+  @discardableResult
+  func holdMoved(to point: CGPoint, as finger: FingerMove, in picture: CGSize) -> TouchInput.Place {
+    switch touch.place(point, in: picture) {
+    case .finger(let point):
+      note(.touch)
+      move(to: point, in: picture)
+      return .finger(point)
+    case .pointer:
+      return .pointer(pointerMoved(finger, in: picture))
+    }
+  }
+
+  /// The finger holding lifted, or its hold ended: the button comes up where the Mac's pointer was last sent, however
+  /// fingers point by then, and wherever a finger that joined it moved the hold's middle.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - picture: The picture's size.
+  func holdLifted(_ button: UInt8, in picture: CGSize) {
+    release(button, at: touch.cursor.point(in: picture), in: picture)
+  }
+
+  /// One finger began to move Trackpad mode's pointer: landing soon after a tap, its button goes down at the pointer
+  /// first, as a single click, not as the tap's second, which a Mac would drag as a double click.
+  ///
+  /// - Parameters:
+  ///   - finger: How it moved since it landed.
+  ///   - picture: The picture's size on the glass.
+  /// - Returns: Where the pointer is now, in the picture's own points.
+  @discardableResult
+  func pointerPanBegan(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
+    if touch.pointerPanBegan() {
+      pointer.startOver()
+      press(
+        Click.primary,
+        at: touch.cursor.point(in: picture),
+        in: picture,
+        time: finger.time,
+        by: .touch,
+        reach: ClickCount.pointerReach
+      )
+    }
+    return pointerMoved(finger, in: picture)
+  }
+
+  /// The finger moving Trackpad mode's pointer lifted, or its pan ended: a drag lets its button up where the pointer
+  /// is, however fingers point by then.
+  ///
+  /// - Parameter picture: The picture's size.
+  func pointerPanEnded(in picture: CGSize) {
+    if touch.pointerPanEnded() {
+      release(Click.primary, at: touch.cursor.point(in: picture), in: picture)
+    }
+  }
+
+  /// The picture glided under Trackpad mode's pointer, which stays where it is on the glass: it is over another point
+  /// of the picture now, where the Mac's pointer goes.
+  ///
+  /// - Parameters:
+  ///   - point: The point of the picture under it now, in the picture's own points.
+  ///   - picture: The picture's size.
+  func pointerGlided(to point: CGPoint, in picture: CGSize) {
+    touch.cursor.put(at: point, in: picture)
+    send(pointer.move(to: point, in: picture))
+  }
+
+  /// Two fingers on the glass scrolled, as far on the Mac as they moved over the picture. In Touch mode the pointer
+  /// goes to their middle as they begin, so the Mac scrolls what is under them; in Trackpad mode it scrolls where the
+  /// pointer is.
+  ///
+  /// - Parameters:
+  ///   - translation: Their movement since the last, in the stage's points.
+  ///   - middle: Their middle, in the picture's own points.
+  ///   - picture: The picture's size on the stage.
+  ///   - display: The shown display's size in the Mac's points.
+  ///   - phase: Where the gesture is.
+  func touchScroll(
+    _ translation: CGPoint,
+    at middle: CGPoint,
+    picture: CGSize,
+    display: CGSize,
+    phase: ScrollPhase
+  ) {
+    guard controlling else {
+      return
+    }
+    if phase == .began {
+      note(.touch)
+      closeTray()
+      keys.row { $0.interrupt(held: $1) }
+      if case .finger(let middle) = touch.place(middle, in: picture) {
+        send(pointer.move(to: middle, in: picture))
+      }
+    }
+    for message in pointer.touchScroll(translation, picture: picture, display: display, phase: phase) {
+      send(message)
+    }
+    if phase == .ended || phase == .cancelled {
+      keys.row { $0.use(held: $1) }
+    }
+  }
+
+  /// Two fingers lifted from a scroll: whether it coasts, at the speed they had over the picture, as the stage's
+  /// refreshes then step it.
+  ///
+  /// - Parameters:
+  ///   - velocity: Their speed, in the stage's points a second.
+  ///   - picture: The picture's size on the stage.
+  ///   - display: The shown display's size in the Mac's points.
+  ///   - now: When, on the refreshes' clock.
+  /// - Returns: Whether it coasts.
+  func touchLift(_ velocity: CGPoint, picture: CGSize, display: CGSize, at now: Duration) -> Bool {
+    controlling && pointer.touchLift(velocity, picture: picture, display: display, at: now)
+  }
+
+  /// A finger swiped in from an edge of the picture: the Mac's pointer goes to that edge of its display, with no
+  /// click, so the Mac shows its hidden Dock or menu bar.
+  ///
+  /// - Parameters:
+  ///   - point: The edge's point, in the picture's own points (``EdgeReach``).
+  ///   - picture: The picture's size.
+  /// - Returns: The edge's point, where the pointer went; nil while watching.
+  @discardableResult
+  func reachEdge(_ point: CGPoint, in picture: CGSize) -> CGPoint? {
+    note(.touch)
+    guard controlling else {
+      return nil
+    }
+    closeTray()
+    send(pointer.move(to: point, in: picture))
+    return point
+  }
+
+  /// Three fingers tapped: Look Up, at their middle in Touch mode, where the pointer goes first, and at the pointer in
+  /// Trackpad mode.
+  ///
+  /// - Parameters:
+  ///   - middle: Their middle, in the picture's own points.
+  ///   - picture: The picture's size.
+  func lookUp(at middle: CGPoint, in picture: CGSize) {
+    note(.touch)
+    guard controlling else {
+      return
+    }
+    closeTray()
+    if case .finger(let middle) = touch.place(middle, in: picture) {
+      send(pointer.move(to: middle, in: picture))
+    }
+    systemAction(.lookUp)
+  }
+
+  /// Fingers began a system swipe.
+  ///
+  /// - Parameter fingers: Which fingers make it.
+  func swipeBegan(_ fingers: SystemSwipe.Fingers) {
+    note(.touch)
+    touch.swipe.began(fingers)
+  }
+
+  /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once.
+  ///
+  /// - Parameter travel: Their middle's travel since they landed, in the window's points.
+  func swipeMoved(by travel: CGPoint) {
+    if let action = touch.swipe.moved(by: travel) {
+      systemAction(action)
+    }
+  }
+
+  /// The swiping fingers lifted, or their pan was cancelled.
+  func swipeEnded() {
+    touch.swipe.ended()
+  }
+
+  /// One finger moved Trackpad mode's pointer, by its travel, farther when it is fast; a button held goes with it.
+  ///
+  /// - Parameters:
+  ///   - finger: How it moved since the last.
+  ///   - picture: The picture's size on the glass.
+  /// - Returns: Where the pointer is now, in the picture's own points.
+  @discardableResult
+  func pointerMoved(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
+    note(.touch)
+    let point = touch.cursor.move(
+      by: finger.travel,
+      speed: finger.speed,
+      at: finger.time,
+      display: finger.display,
+      in: picture
+    )
+    send(pointer.move(to: point, in: picture))
+    usedTrackpad(moved: true)
+    return point
+  }
+}

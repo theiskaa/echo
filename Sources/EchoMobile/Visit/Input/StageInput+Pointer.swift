@@ -1,0 +1,167 @@
+import CoreGraphics
+import EchoWire
+
+/// The pointer's part of the stage's input, from a trackpad, a mouse or the Pencil: its moves, its buttons, a
+/// trackpad's and a wheel's scrolls, and the coast after a scroll's lift.
+extension StageInput {
+  /// Whether the coast after a lift goes on.
+  var isCoasting: Bool {
+    pointer.isCoasting
+  }
+
+  /// The pointer moved, hovering or dragging.
+  ///
+  /// - Parameters:
+  ///   - point: Where it is, in the picture's own points from its top left.
+  ///   - picture: The picture's size.
+  ///   - input: What moved it, when that is what the person last used: the Pencil's hover is touch.
+  func move(to point: CGPoint, in picture: CGSize, by input: LastInput? = nil) {
+    if let input {
+      note(input)
+    }
+    send(pointer.move(to: point, in: picture))
+  }
+
+  /// A button went down, which closes More's tray over the picture. While watching, Control bounces instead.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - time: When it went down.
+  ///   - input: What pressed it: a trackpad's or mouse's click, or a finger's or the Pencil's tap.
+  ///   - reach: How far from the last press one may be and still count with it: a pointer's, or a finger's.
+  /// - Returns: How the click began.
+  @discardableResult
+  func press(
+    _ button: UInt8,
+    at point: CGPoint,
+    in picture: CGSize,
+    time: Duration,
+    by input: LastInput,
+    reach: CGFloat
+  ) -> ClickStart {
+    let start = clickBegins(at: point, in: picture, by: input)
+    switch start {
+    case .goes:
+      for message in pointer.press(button, at: point, in: picture, time: time, reach: reach) {
+        send(message)
+      }
+    case .picksApp:
+      picking.insert(button)
+    case .watching:
+      break
+    }
+    return start
+  }
+
+  /// How a click begins.
+  enum ClickStart {
+    /// It goes to the Mac.
+    case goes
+    /// It only picked the app under the pointer in the Mac's switcher.
+    case picksApp
+    /// It went nowhere: the person only watches and Control bounced, or the list of Macs covered the picture and went.
+    case watching
+  }
+
+  /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click
+  /// only asks for it to go, as a click beside a sidebar over a page does. While watching, Control bounces. While
+  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
+  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  ///
+  /// - Parameters:
+  ///   - point: Where it clicks, in the picture's own points.
+  ///   - picture: The picture's size.
+  ///   - input: What clicks: a trackpad's or mouse's click, or a finger's or the Pencil's tap.
+  /// - Returns: How it begins.
+  func clickBegins(at point: CGPoint, in picture: CGSize, by input: LastInput) -> ClickStart {
+    note(input)
+    guard !covered else {
+      events.uncover()
+      return .watching
+    }
+    guard controlling else {
+      events.watchingInput()
+      return .watching
+    }
+    forgetTail()
+    closeTray()
+    if keys.isSwitching {
+      send(pointer.move(to: point, in: picture))
+      keys.row { $0.endSwitch(held: $1) }
+      return .picksApp
+    }
+    keys.row { $0.interrupt(held: $1) }
+    return .goes
+  }
+
+  /// A button came up.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - picture: The picture's size.
+  func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) {
+    guard controlling, picking.remove(button) == nil else {
+      return
+    }
+    send(pointer.release(button, at: point, in: picture))
+    keys.row { $0.use(held: $1) }
+  }
+
+  /// A trackpad's two fingers scrolled.
+  ///
+  /// - Parameters:
+  ///   - translation: The movement since the last, in points.
+  ///   - phase: Where the gesture is.
+  func scroll(_ translation: CGPoint, phase: ScrollPhase) {
+    guard controlling else {
+      return
+    }
+    if phase == .began {
+      closeTray()
+      keys.row { $0.interrupt(held: $1) }
+    }
+    for message in pointer.scroll(translation, phase: phase) {
+      send(message)
+    }
+    if phase == .ended || phase == .cancelled {
+      keys.row { $0.use(held: $1) }
+    }
+  }
+
+  /// A mouse wheel stepped.
+  ///
+  /// - Parameter translation: The movement, in points.
+  func wheel(_ translation: CGPoint) {
+    guard controlling else {
+      return
+    }
+    closeTray()
+    keys.row { $0.interrupt(held: $1) }
+    for message in pointer.wheel(translation, pointsPerNotch: nil) {
+      send(message)
+    }
+    keys.row { $0.use(held: $1) }
+  }
+
+  /// The fingers lifted after a scroll: whether it coasts, as the stage's refreshes then step it.
+  ///
+  /// - Parameters:
+  ///   - velocity: Their speed, in points a second.
+  ///   - now: When, on the refreshes' clock.
+  /// - Returns: Whether it coasts.
+  func lift(_ velocity: CGPoint, at now: Duration) -> Bool {
+    controlling && pointer.lift(velocity, at: now)
+  }
+
+  /// A refresh while coasting.
+  ///
+  /// - Parameter now: When, on the refreshes' clock.
+  /// - Returns: Whether it still coasts.
+  func coast(at now: Duration) -> Bool {
+    send(pointer.coast(at: now))
+    return pointer.isCoasting
+  }
+}
