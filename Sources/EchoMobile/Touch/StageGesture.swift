@@ -25,7 +25,7 @@ nonisolated enum StageGesture: CaseIterable {
   case threeFingerTap
   /// Three fingers' swipe: the desktops, Mission Control and the app's windows.
   case threeFingerSwipe
-  /// What a trackpad or mouse does, its hover, presses, clicks and scrolls: never a finger's touch.
+  /// What a trackpad, a mouse or the Pencil does, its hover, presses, clicks and scrolls: never a finger's touch.
   case pointerDevice
   /// One the stage didn't make, as the system's own or a view's inside it.
   case system

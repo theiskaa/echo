@@ -706,8 +706,10 @@ final class StageInput {
     return point
   }
 
-  // What the person last used on the picture.
-  private func note(_ input: LastInput) {
+  /// What the person last used on the picture.
+  ///
+  /// - Parameter input: What it was.
+  func note(_ input: LastInput) {
     if lastInput != input {
       lastInput = input
     }

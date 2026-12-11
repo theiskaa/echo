@@ -3,18 +3,21 @@
   import UIKit
 
   /// The stage's gestures and their order. It makes each for what it does (``StageGesture``), taking a finger's touches
-  /// alone for the fingers', a trackpad's or mouse's alone for theirs, and scrolls alone for the scrolls; keeps them,
-  /// turns the fingers' on and off as control and how fingers point say, and answers for every one as its delegate, in
-  /// the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture is the system's. The scrolls
-  /// begin only while the person controls the Mac, the pinch only as two fingers and the edge swipe only from its band.
-  /// A finger's landing is told once for each touch, and a let go cuts every one short. The watch of every finger runs
-  /// beside them all, as the system's do.
+  /// alone for the fingers', a trackpad's or mouse's alone for theirs, the Pencil's alone for its, and scrolls alone
+  /// for the scrolls; keeps them, turns the fingers' on and off as control and how fingers point say, and answers for
+  /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
+  /// is the system's. The scrolls begin only while the person controls the Mac, the pinch only as two fingers and the
+  /// edge swipe only from its band. A finger's landing is told once for each touch, and a let go cuts every one short.
+  /// A finger that lands while the Pencil is down is a palm's, which none of them takes (``PalmRule``). The watch of
+  /// every finger runs beside them all, as the system's do.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.
     static let fingerTouches = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
     // A trackpad's or mouse's pointer alone.
     private static let pointerTouches = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+    // The Pencil's alone.
+    private static let pencilTouches = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
 
     /// Whether the person controls the Mac now, which the scrolls begin only while they do.
     var controlling: () -> Bool = { false }
@@ -24,6 +27,8 @@
     var landed: (UITouch) -> Void = { _ in }
     /// The one-finger hold took a touch: its first, where its ring shows, or another, which ends it.
     var holdTouched: (UITouch, _ first: Bool) -> Void = { _, _ in }
+    /// Whether a finger landing now is taken, as the Pencil is down or not.
+    var palm = PalmRule()
 
     // Each gesture the stage made, or knows, by what it does.
     private var kinds: [ObjectIdentifier: StageGesture] = [:]
@@ -91,6 +96,17 @@
     ///   - cutShort: Whether a let go cuts it short.
     func pointer(_ gesture: UIGestureRecognizer, on view: UIView, cutShort: Bool) {
       add(gesture, .pointerDevice, touches: Self.pointerTouches, on: view, cutShort: cutShort)
+    }
+
+    /// One of the Pencil's gestures on `view`, which a let go cuts short when `cutShort`. It runs beside every other,
+    /// as a trackpad's does: no other takes the Pencil's touches.
+    ///
+    /// - Parameters:
+    ///   - gesture: The gesture.
+    ///   - view: The view it goes on.
+    ///   - cutShort: Whether a let go cuts it short.
+    func pencil(_ gesture: UIGestureRecognizer, on view: UIView, cutShort: Bool) {
+      add(gesture, .pointerDevice, touches: Self.pencilTouches, on: view, cutShort: cutShort)
     }
 
     /// The watch of every finger on `view`, which recognizes nothing and so runs beside every gesture.
@@ -172,6 +188,9 @@
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
       guard touch.type == .direct else {
         return true
+      }
+      guard palm.takesFinger else {
+        return false
       }
       let at = Duration.seconds(touch.timestamp)
       if landing != at {
