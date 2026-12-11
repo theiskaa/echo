@@ -9,15 +9,4 @@ public enum FrameCap: UInt8, WireMessage {
   case sixty = 60
 
   static let kind: UInt8 = 21
-
-  init(from reader: inout ByteReader) throws(WireError) {
-    guard let cap = FrameCap(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = cap
-  }
-
-  func write(to writer: inout ByteWriter) {
-    writer.u8(rawValue)
-  }
 }

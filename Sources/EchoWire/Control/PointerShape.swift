@@ -35,15 +35,4 @@ public enum PointerShape: UInt8, WireMessage {
   case contextualMenu = 16
 
   static let kind: UInt8 = 15
-
-  init(from reader: inout ByteReader) throws(WireError) {
-    guard let shape = PointerShape(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = shape
-  }
-
-  func write(to writer: inout ByteWriter) {
-    writer.u8(rawValue)
-  }
 }
