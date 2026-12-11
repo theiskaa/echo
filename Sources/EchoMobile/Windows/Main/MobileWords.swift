@@ -39,10 +39,29 @@ enum MobileWords {
     localized: "Over Tailscale",
     comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
   )
-  static let typedHint = String(
-    localized: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
-    comment: "Add a Mac: under the field for a Mac's Tailscale name or address and its Pair"
-  )
+
+  /// Under the field for a Mac's Tailscale name or address: the system doesn't let Echo list the tailnet's Macs, as the
+  /// Mac's own window does, so the person types one.
+  static func typedHint(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: """
+          iPadOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
+          studio.example.ts.net, or its address.
+          """,
+        comment: "Add a Mac on iPad: under the field for a Mac's Tailscale name or address and its Pair"
+      )
+    case .iPhone:
+      String(
+        localized: """
+          iOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
+          studio.example.ts.net, or its address.
+          """,
+        comment: "Add a Mac on iPhone: under the field for a Mac's Tailscale name or address and its Pair"
+      )
+    }
+  }
   static let typedPlaceholder = String(
     localized: "Name or address",
     comment: "iPad: in the field for a Mac's Tailscale name or address while nothing is typed"

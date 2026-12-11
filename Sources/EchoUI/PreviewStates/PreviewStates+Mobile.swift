@@ -34,7 +34,10 @@
         openSettings: "Open Settings",
         noNew: nil,
         tailscale: "Over Tailscale",
-        typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
+        typedHint: """
+          \(SampleDevice.current.system) doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, \
+          such as studio.example.ts.net, or its address.
+          """,
         typedPlaceholder: "Name or address",
         typed: "",
         canPairTyped: false,

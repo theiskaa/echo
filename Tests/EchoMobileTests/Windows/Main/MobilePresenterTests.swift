@@ -352,7 +352,7 @@ struct MobilePresenterTests {
     #expect(namingPaired == nil)
   }
 
-  @Test("on an iPhone, the name field and a Mac's page name this iPhone")
+  @Test("on an iPhone, the name field, the tailnet's line and a Mac's page name this iPhone and iOS")
   func iPhoneNamesItself() {
     let chosen = Chosen.mac(choiceID: "Studio.local")
     guard case .add(let add) = state([studio], chosen: .add, here: .iPhone).stage,
@@ -362,6 +362,7 @@ struct MobilePresenterTests {
       return
     }
     #expect(add.naming?.label == "Your Mac will see this iPhone as")
+    #expect(add.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
     #expect(naming?.label == "Studio will see this iPhone as")
     #expect(page.note == "Not opened from this iPhone yet")
   }

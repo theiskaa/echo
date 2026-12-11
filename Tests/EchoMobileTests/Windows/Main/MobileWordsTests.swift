@@ -10,6 +10,7 @@ struct MobileWordsTests {
     { MobileWords.keyUnreadable($0) },
     { MobileWords.yourMacSees($0) },
     { MobileWords.seesAs("Studio", here: $0) },
+    { MobileWords.typedHint($0) },
     { MobileSettingsWords.thisDevice($0) },
     { MobileSettingsWords.repeatFootnote($0) },
     { MobileSettingsWords.hardwareFootnote($0) },

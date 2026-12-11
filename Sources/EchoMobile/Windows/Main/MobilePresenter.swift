@@ -144,7 +144,15 @@ enum MobilePresenter {
       let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
       let noNew = !looking && foundNearby == true && unpaired.isEmpty ? MobileWords.noNewMacs : nil
       stage = .add(
-        addPage(unpaired, naming: field, looking: looking, localNetwork: localNetwork, noNew: noNew, typed: typed)
+        addPage(
+          unpaired,
+          naming: field,
+          looking: looking,
+          localNetwork: localNetwork,
+          noNew: noNew,
+          typed: typed,
+          here: facts.here
+        )
       )
     }
     return MobileMainState(
@@ -277,14 +285,16 @@ enum MobilePresenter {
   // Where to get Echo for the Mac, the field for this device's name, and the page's two sections. On this network:
   // the Macs found that this device isn't paired with, or in their place where to turn Local Network on when a look
   // found none, or that the ones it found are already paired, with Look Again unless a look is under way. Over
-  // Tailscale: the field for a Mac's Tailscale name or address with its Pair.
+  // Tailscale: the field for a Mac's Tailscale name or address with its Pair, under the line that says the system
+  // doesn't let Echo see the tailnet's Macs.
   private static func addPage(
     _ found: [PanelMac],
     naming: NameFieldState?,
     looking: Bool,
     localNetwork: String?,
     noNew: String?,
-    typed: String
+    typed: String,
+    here: Here
   ) -> AddMacPageState {
     AddMacPageState(
       title: MacWords.addMacTitle,
@@ -302,7 +312,7 @@ enum MobilePresenter {
       openSettings: MobileWords.openSettings,
       noNew: noNew,
       tailscale: MobileWords.overTailscale,
-      typedHint: MobileWords.typedHint,
+      typedHint: MobileWords.typedHint(here),
       typedPlaceholder: MobileWords.typedPlaceholder,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
