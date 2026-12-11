@@ -28,7 +28,9 @@ extension Motion {
   /// How long a switch between watching and controlling shows.
   public static let modeChangeDuration = 0.3
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
-  static let reduced = Animation.easeOut(duration: 0.2)
+  static let reduced = Animation.easeOut(duration: reducedDuration)
+  /// How long a change takes under Reduce Motion: a fade.
+  public static let reducedDuration = 0.2
   /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.
   static let pictureIn = eased(0.45)
   /// The card's ground darkening as the picture arrives, and lightening as the visit ends.

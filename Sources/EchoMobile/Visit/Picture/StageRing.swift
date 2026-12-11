@@ -4,7 +4,8 @@
 
   /// The control ring, drawn by the stage round what it shows of the picture, so it follows a zoom as the fingers move
   /// it without the window laying anything out: the accent on the inside of its edge, at the picture's corner. It comes
-  /// in softly as control starts and goes out quicker as it stops, and never takes a touch.
+  /// in softly as control starts and goes out quicker as it stops, or only fades with Reduce Motion, and never takes a
+  /// touch.
   final class StageRing: UIView {
     /// Creates the ring, hidden.
     init() {
@@ -27,13 +28,19 @@
 
     /// Shows the ring while the person controls the Mac, or hides it.
     ///
-    /// - Parameter shown: Whether it shows.
-    func show(_ shown: Bool) {
+    /// - Parameters:
+    ///   - shown: Whether it shows.
+    ///   - reduceMotion: Whether the person asked for less motion.
+    func show(_ shown: Bool, reduceMotion: Bool) {
       let target: CGFloat = shown ? 1 : .zero
       guard alpha != target else {
         return
       }
-      if shown {
+      if reduceMotion {
+        UIView.animate(withDuration: Motion.reducedDuration, delay: .zero, options: .curveEaseOut) {
+          self.alpha = target
+        }
+      } else if shown {
         UIView.animate(springDuration: Motion.modeChangeDuration, bounce: .zero) {
           self.alpha = target
         }
