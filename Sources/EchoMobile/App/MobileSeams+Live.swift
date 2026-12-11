@@ -25,9 +25,12 @@
       hardwareKeyboardChanges: {
         AsyncStream { continuation in
           let center = NotificationCenter.default
-          // Unstructured: follows keyboards being attached for as long as the stream is read.
+          // Unstructured: follows keyboards being attached for as long as the stream is read, first reading whether
+          // one is, so a keyboard found before it listens isn't missed.
           let attached = Task { @MainActor in
-            for await _ in center.notifications(named: .GCKeyboardDidConnect) {
+            let connected = center.notifications(named: .GCKeyboardDidConnect)
+            continuation.yield(GCKeyboard.coalesced != nil)
+            for await _ in connected {
               continuation.yield(true)
             }
           }

@@ -24,7 +24,7 @@ struct MobileSeams {
   var openSettings: @MainActor @Sendable () -> Void
   /// Whether a hardware keyboard is attached now.
   var hardwareKeyboard: @MainActor @Sendable () -> Bool
-  /// Each time a hardware keyboard is attached or goes, whether one is attached now.
+  /// Whether a hardware keyboard is attached as it starts listening, and again each time one is attached or goes.
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
   /// The app's version and build, as Settings › About shows them.
   var version: (number: String, build: String)
