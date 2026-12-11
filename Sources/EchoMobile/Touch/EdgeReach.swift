@@ -19,15 +19,19 @@ nonisolated struct EdgeReach {
   let picture: CGRect
   /// The part of it nothing covers, in the stage's points.
   let uncovered: CGRect
+  // Whether the picture is zoomed past Fit, when a band acts only where the picture's own edge lies within it.
+  private let zoomed: Bool
 
   /// The edges of a picture as they stand.
   ///
   /// - Parameters:
   ///   - picture: The picture's frame, in the stage's points; at 100% it may reach past the stage.
   ///   - shown: The part of the stage nothing covers, in the same points.
-  init(picture: CGRect, shown: CGRect) {
+  ///   - zoomed: Whether the picture is zoomed past Fit, where a band acts only along the picture's own edge.
+  init(picture: CGRect, shown: CGRect, zoomed: Bool = false) {
     self.picture = picture
     uncovered = picture.intersection(shown)
+    self.zoomed = zoomed
   }
 
   /// Where the Mac's pointer goes for a one-finger swipe: the display's edge on each side whose band the finger landed
@@ -42,10 +46,11 @@ nonisolated struct EdgeReach {
     guard uncovered.contains(landing) else {
       return nil
     }
-    let left = landing.x < uncovered.minX + Self.band
-    let right = landing.x > uncovered.maxX - Self.band
-    let top = landing.y < uncovered.minY + Self.band
-    let bottom = landing.y > uncovered.maxY - Self.band
+    // Zoomed, a band acts only where the picture's own edge lies within it, so a swipe in from elsewhere pans.
+    let left = landing.x < uncovered.minX + Self.band && shows(picture.minX - uncovered.minX, within: Self.band)
+    let right = landing.x > uncovered.maxX - Self.band && shows(uncovered.maxX - picture.maxX, within: Self.band)
+    let top = landing.y < uncovered.minY + Self.band && shows(picture.minY - uncovered.minY, within: Self.band)
+    let bottom = landing.y > uncovered.maxY - Self.band && shows(uncovered.maxY - picture.maxY, within: Self.band)
     let inward = (left && moving.x > 0) || (right && moving.x < 0) || (top && moving.y > 0) || (bottom && moving.y < 0)
     guard inward else {
       return nil
@@ -67,5 +72,11 @@ nonisolated struct EdgeReach {
   /// - Returns: Whether they do.
   func isNotificationCenter(_ middle: CGPoint) -> Bool {
     uncovered.contains(middle) && middle.x >= uncovered.maxX - Self.sideReach
+      && shows(uncovered.maxX - picture.maxX, within: Self.sideReach)
+  }
+
+  // Whether the picture's own edge, this far inside what shows, lies within a reach of it: always at Fit.
+  private func shows(_ inside: CGFloat, within reach: CGFloat) -> Bool {
+    !zoomed || inside > -reach
   }
 }

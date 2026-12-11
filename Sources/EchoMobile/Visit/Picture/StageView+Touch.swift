@@ -343,7 +343,7 @@
 
     // The edges of the part of the picture nothing covers, on the stage.
     private var edges: EdgeReach {
-      EdgeReach(picture: convert(canvas.bounds, from: canvas), shown: uncovered)
+      EdgeReach(picture: convert(canvas.bounds, from: canvas), shown: uncovered, zoomed: layout?.fits == false)
     }
 
     // Where the Mac's pointer goes for a swipe in from an edge, as its pan begins: nil for one that didn't land in a

@@ -60,4 +60,14 @@ struct EdgeReachTests {
     #expect(!edges.isNotificationCenter(CGPoint(x: 1300, y: 400)))
     #expect(!edges.isNotificationCenter(CGPoint(x: 1330, y: 912)))
   }
+
+  @Test("zoomed, a band and Notification Center's reach act only where the picture's own edge is in them")
+  func zoomedEdges() {
+    let shown = CGRect(x: 0, y: 0, width: 400, height: 600)
+    let middle = EdgeReach(picture: CGRect(x: -500, y: -300, width: 1500, height: 1000), shown: shown, zoomed: true)
+    #expect(middle.reach(from: CGPoint(x: 5, y: 300), moving: CGPoint(x: 20, y: 0)) == nil)
+    #expect(!middle.isNotificationCenter(CGPoint(x: 390, y: 300)))
+    let atLeft = EdgeReach(picture: CGRect(x: 0, y: -300, width: 1500, height: 1000), shown: shown, zoomed: true)
+    #expect(atLeft.reach(from: CGPoint(x: 5, y: 300), moving: CGPoint(x: 20, y: 0))?.x == 0)
+  }
 }
