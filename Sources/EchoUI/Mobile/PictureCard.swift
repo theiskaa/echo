@@ -26,7 +26,7 @@ struct PictureCard<Picture: View>: View {
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
-          if state?.deck == true, let deck = DeckRule.frame(in: room.size, picture: lifted(frame)) {
+          if state?.trackpadRoom == true, let deck = DeckRule.frame(in: room.size, picture: lifted(frame)) {
             RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
               .fill(Palette.deck)
               .frame(width: deck.width, height: deck.height)

@@ -42,6 +42,6 @@ extension MobileMainState {
     guard fillsScreen, controlInSight(oneColumn: oneColumn) else {
       return []
     }
-    return picture?.deck == true && foot == .zero ? [.top, .bottom] : .top
+    return picture?.trackpadRoom == true && foot == .zero ? [.top, .bottom] : .top
   }
 }

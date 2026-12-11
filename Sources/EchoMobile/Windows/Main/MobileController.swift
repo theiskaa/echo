@@ -223,7 +223,7 @@ final class MobileController {
       savingOpen: savingOpen,
       between: stage?.pane.between ?? false,
       trackpadTip: showsTrackpadTip,
-      deck: stage?.pane.input.roomIsTrackpad ?? false
+      trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false
     )
   }
 

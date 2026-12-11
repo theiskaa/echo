@@ -44,16 +44,16 @@ struct MobileMainStateTests {
   @Test("the foot's swipe waits only while the room is a trackpad down to its foot, and the top's while controlling")
   func deferredEdges() throws {
     var controlling = try #require(PreviewStates.mobileMains.first { $0.name == "controlling" }?.state)
-    for deck in [false, true] {
-      controlling.picture?.deck = deck
+    for trackpad in [false, true] {
+      controlling.picture?.trackpadRoom = trackpad
       for foot in [CGFloat.zero, 52, 380] {
         let edges = controlling.deferredEdges(oneColumn: false, fillsScreen: true, foot: foot)
-        #expect(edges == (deck && foot == .zero ? [.top, .bottom] : .top))
+        #expect(edges == (trackpad && foot == .zero ? [.top, .bottom] : .top))
         #expect(controlling.deferredEdges(oneColumn: false, fillsScreen: false, foot: foot) == [])
       }
     }
     var watching = try #require(PreviewStates.mobileMains.first { $0.name == "watching" }?.state)
-    watching.picture?.deck = true
+    watching.picture?.trackpadRoom = true
     #expect(watching.deferredEdges(oneColumn: false, fillsScreen: true, foot: .zero) == [])
   }
 }

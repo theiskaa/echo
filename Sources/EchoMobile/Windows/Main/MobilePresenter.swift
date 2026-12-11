@@ -59,7 +59,7 @@ enum MobilePresenter {
   ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   ///   - trackpadTip: Whether the trackpad's first-use card shows.
-  ///   - deck: Whether the picture's room is a trackpad, so the room under the picture is drawn as the deck.
+  ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -92,7 +92,7 @@ enum MobilePresenter {
     savingOpen: Bool,
     between: Bool = false,
     trackpadTip: Bool = false,
-    deck: Bool = false
+    trackpadRoom: Bool = false
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
@@ -193,7 +193,7 @@ enum MobilePresenter {
           cover: footCover,
           last: last,
           trackpadTip: trackpadTip,
-          deck: deck
+          trackpadRoom: trackpadRoom
         )
       },
       isOnStage: isOnStage,
@@ -251,7 +251,7 @@ enum MobilePresenter {
     cover: CGFloat,
     last: LastInput?,
     trackpadTip: Bool,
-    deck: Bool
+    trackpadRoom: Bool
   ) -> MobilePictureState {
     var chrome = visit.chrome
     if lines.gestureTip {
@@ -270,7 +270,7 @@ enum MobilePresenter {
     // The stage draws the control ring and the card round what it shows, so both follow a zoom as it moves.
     picture.ringOnStage = true
     picture.cardOnStage = true
-    picture.deck = deck
+    picture.trackpadRoom = trackpadRoom
     if trackpadTip {
       picture.trackpadTip = TrackpadTipState(
         title: MobileWords.trackpadTipTitle,

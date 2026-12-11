@@ -29,9 +29,10 @@ public struct MobilePictureState: Equatable, Sendable {
   /// The trackpad's first-use card, the first time the person controls a Mac in Trackpad mode, until they put it away
   /// or move the pointer and click; nil otherwise.
   public var trackpadTip: TrackpadTipState?
-  /// Whether the room under the picture is drawn as the deck where it has space for one (``DeckRule``): while the
-  /// person controls the Mac in Trackpad mode, when the whole room is a trackpad.
-  public var deck = false
+  /// Whether the picture's room is a trackpad: while the person controls the Mac in Trackpad mode, when a finger
+  /// anywhere in it moves the pointer. The room under the picture is then drawn as the deck where it has space for
+  /// one (``DeckRule``).
+  public var trackpadRoom = false
 
   /// Creates the state.
   public init(

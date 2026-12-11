@@ -422,7 +422,7 @@
         pulse: 0
       )
       state.picture = picture
-      state.picture?.deck = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
+      state.picture?.trackpadRoom = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       return choosing("studio", saying: "Open here", dot: .open, in: state)
     }
