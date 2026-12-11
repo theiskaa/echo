@@ -15,7 +15,7 @@
       else {
         return
       }
-      guard hintRule.moved(by: mover, at: Self.now) else {
+      guard hintRule.moved(by: mover, at: pane.elapsed()) else {
         return
       }
       let size = canvas.bounds.size
@@ -33,27 +33,23 @@
       waitToHideHint()
     }
 
-    // One wait at a time for the hint to go, waiting on while moves by hand go on.
+    // One wait at a time for the hint to go, on the pane's clock, waiting on while moves by hand go on.
     private func waitToHideHint() {
-      guard hintTimer == nil else {
+      guard hintTimer == nil, let pane, let wait = hintRule.goes(after: pane.elapsed()) else {
         return
       }
-      // Unstructured: the hint goes a moment after the last move; the stage cancels the wait as it goes.
-      hintTimer = Task { [weak self] in
-        while let wait = self?.hintRule.goes(after: Self.now) {
-          guard (try? await Task.sleep(for: wait)) != nil else {
-            return
-          }
+      hintTimer = pane.after(wait) { [weak self] pane in
+        guard let self else {
+          return
         }
-        self?.hintRule.went()
-        self?.hint.hide()
-        self?.hintTimer = nil
+        hintTimer = nil
+        guard !hintRule.shows(at: pane.elapsed()) else {
+          waitToHideHint()
+          return
+        }
+        hintRule.went()
+        hint.hide()
       }
-    }
-
-    // The time now, as the hint's rule counts it.
-    private static var now: Duration {
-      .seconds(CACurrentMediaTime())
     }
   }
 #endif
