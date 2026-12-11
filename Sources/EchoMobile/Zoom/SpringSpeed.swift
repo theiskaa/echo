@@ -19,7 +19,7 @@ nonisolated enum SpringSpeed {
       return .zero
     }
     let toward = distance > 0 ? speed : -speed
-    let most = 2 * .pi / response * abs(distance)
+    let most = CriticalSpring.pace(response: response) * abs(distance)
     let held = min(max(toward, .zero), most)
     return distance > 0 ? held : -held
   }

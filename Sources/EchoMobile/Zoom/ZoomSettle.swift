@@ -4,7 +4,7 @@ import Foundation
 /// A zoom coming to rest once let go or asked for: the scale of the picture's view and where the scroll view seems
 /// scrolled to, carried from where they are to where they rest on a spring with no bounce, so each refresh can show
 /// them as a transform of what is already drawn. It starts at the speed it is handed, as a share of the way a second,
-/// which the spring's own pace bounds (``SpringSpeed``), and never passes its target. Pure.
+/// and handed one the spring's own pace bounds (``SpringSpeed``) it never passes its target. Pure.
 nonisolated struct ZoomSettle {
   /// The scale it starts at.
   let fromScale: CGFloat
@@ -27,7 +27,7 @@ nonisolated struct ZoomSettle {
   /// - Parameter elapsed: The time since it began, in seconds.
   /// - Returns: The scale, the offset, and whether it is at rest.
   func step(at elapsed: CGFloat) -> (scale: CGFloat, offset: CGPoint, rests: Bool) {
-    let left = remaining(at: max(elapsed, .zero))
+    let left = left(at: elapsed).share
     let rests = left < Self.rest
     let done = rests ? 1 : 1 - left
     return (
@@ -47,23 +47,17 @@ nonisolated struct ZoomSettle {
   /// - Returns: The speed; less than zero while the scale shrinks.
   func speed(at elapsed: CGFloat) -> CGFloat {
     let scale = step(at: elapsed).scale
-    guard response > 0, scale > 0 else {
-      return .zero
-    }
-    let time = max(elapsed, .zero)
-    let pace = 2 * .pi / response
-    let lead = pace - min(speed, pace)
-    // The share of the way done grows by `(ω(1 + kt) − k)·e^(−ωt)` a second, with `k` as `ω − v`.
-    let rate = (pace * (1 + lead * time) - lead) * exp(-pace * time)
-    return (toScale - fromScale) * rate / scale
+    return scale > 0 ? (fromScale - toScale) * left(at: elapsed).speed / scale : .zero
   }
 
-  // The share of the way left: a critically damped spring's, `(1 + (ω - v)t)·e^(−ωt)`.
-  private func remaining(at elapsed: CGFloat) -> CGFloat {
+  // The share of the way left, and how fast it changes a second: a spring's with no bounce, from the whole way left
+  // at the speed it starts at.
+  private func left(at elapsed: CGFloat) -> (share: CGFloat, speed: CGFloat) {
     guard response > 0 else {
-      return .zero
+      return (.zero, .zero)
     }
-    let pace = 2 * .pi / response
-    return (1 + (pace - min(speed, pace)) * elapsed) * exp(-pace * elapsed)
+    let pace = CriticalSpring.pace(response: response)
+    let left = CriticalSpring.step(1, speed: -speed, pace: pace, by: max(elapsed, .zero))
+    return (left.offset, left.speed)
   }
 }

@@ -20,16 +20,17 @@ struct SpringSpeedTests {
     #expect(SpringSpeed.start(-3, from: 0, to: 0.5, response: response) == 0)
   }
 
-  @Test("a clamped settle never passes its stop")
+  @Test("a spring handed the clamped speed never passes its stop, and handed more it would")
   func neverPasses() {
-    let omega = 2 * .pi / response
     let start = SpringSpeed.start(100, from: 0, to: 1, response: response)
-    // A spring with no bounce from 0 to 1 handed that speed, sampled over its settle.
-    let steps = 0...200
-    let positions = steps.map { step -> CGFloat in
-      let time = CGFloat(step) / 100
-      return 1 + (-1 + (start - omega) * time) * exp(-omega * time)
+    // A spring with no bounce from 0 to 1, sampled over its settle.
+    func farthest(speed: CGFloat) -> CGFloat {
+      let pace = CriticalSpring.pace(response: response)
+      return (0...200)
+        .map { 1 + CriticalSpring.step(-1, speed: speed, pace: pace, by: CGFloat($0) / 100).offset }
+        .max() ?? .zero
     }
-    #expect(positions.allSatisfy { $0 <= 1 + 0.000_001 })
+    #expect(farthest(speed: start) <= 1 + 0.000_001)
+    #expect(farthest(speed: start * 2) > 1)
   }
 }

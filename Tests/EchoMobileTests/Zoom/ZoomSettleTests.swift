@@ -33,12 +33,12 @@ struct ZoomSettleTests {
     #expect(end.offset == CGPoint(x: 20, y: 0))
   }
 
-  @Test("a settle never passes its target on the way, at any speed it is handed")
+  @Test("a settle never passes its target on the way, at any speed a zoom is let go at")
   func neverPasses() {
     for speed in [0, 5, 40] as [CGFloat] {
       var last: CGFloat = 2
       for step in 0...30 {
-        let motion = settle(speed: speed)
+        let motion = settle(speed: SpringSpeed.start(speed, from: 0, to: 1, response: 0.4))
         let scale = motion.step(at: CGFloat(step) / 30).scale
         #expect(scale >= 1)
         #expect(scale <= last)

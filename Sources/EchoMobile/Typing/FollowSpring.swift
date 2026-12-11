@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 
-/// A move of the view no finger drives, as keeping the caret in sight: a spring with no bounce, ``Motion/follow``
-/// long, carrying what shows to its target; a new target while it moves redirects it from its own speed, so typing
-/// fast never stutters. Pure.
+/// A move of the view no finger drives, as keeping the caret in sight: a spring with no bounce
+/// (``CriticalSpring``), ``Motion/follow`` long, carrying what shows to its target; a new target while it moves
+/// redirects it from its own speed, so typing fast never stutters. Pure.
 nonisolated struct FollowSpring: Equatable {
   /// Where it is.
   private(set) var position: CGPoint
@@ -27,7 +27,7 @@ nonisolated struct FollowSpring: Equatable {
   init(from position: CGPoint, to target: CGPoint, response: CGFloat) {
     self.position = position
     self.target = target
-    pace = response > 0 ? 2 * .pi / response : .infinity
+    pace = CriticalSpring.pace(response: response)
   }
 
   /// Sends it to a new target from where it is, at the speed it has.
@@ -50,8 +50,8 @@ nonisolated struct FollowSpring: Equatable {
     guard elapsed > 0 else {
       return false
     }
-    let across = Self.step(position.x - target.x, velocity.x, pace, elapsed)
-    let down = Self.step(position.y - target.y, velocity.y, pace, elapsed)
+    let across = CriticalSpring.step(position.x - target.x, speed: velocity.x, pace: pace, by: elapsed)
+    let down = CriticalSpring.step(position.y - target.y, speed: velocity.y, pace: pace, by: elapsed)
     position = CGPoint(x: target.x + across.offset, y: target.y + down.offset)
     velocity = CGPoint(x: across.speed, y: down.speed)
     let rests =
@@ -61,19 +61,5 @@ nonisolated struct FollowSpring: Equatable {
       velocity = .zero
     }
     return rests
-  }
-
-  // One way of a critically damped spring: `(A + B·t)·e^(−ωt)` from its target, with `A` where it is and `B` its speed
-  // plus ω times `A`.
-  private static func step(
-    _ offset: CGFloat,
-    _ speed: CGFloat,
-    _ pace: CGFloat,
-    _ elapsed: CGFloat
-  ) -> (offset: CGFloat, speed: CGFloat) {
-    let lead = speed + pace * offset
-    let decay = exp(-pace * elapsed)
-    let next = (offset + lead * elapsed) * decay
-    return (next, (lead - pace * (offset + lead * elapsed)) * decay)
   }
 }
