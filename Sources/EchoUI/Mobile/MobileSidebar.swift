@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The sidebar on iOS: its Macs, each as the Mac's sidebar draws it, "Add a Mac…", and the gear that opens Settings.
 /// A paired Mac's row, held, opens a menu, as a right-click does on the Mac: Rename… opens the Mac's own editor of its
-/// name and icon beside the row, and Forget asks first, as in Settings.
+/// name and icon beside the row, and Forget asks first, as in Settings. One column wide, no row is drawn chosen
+/// (``MobileMainState/chosenRow(oneColumn:)``).
 struct MobileSidebar: View {
   let state: MobileMainState
+  /// Whether the window is one column wide, the list alone in front of the pages.
+  var oneColumn = false
   let send: (MobileEvent) -> Void
   // The Mac whose Forget was tapped in its row's menu, while its question is up.
   @State private var forgetting: RememberedMac?
@@ -16,7 +19,7 @@ struct MobileSidebar: View {
           LookingRow(title: state.lookingTitle)
         }
         ForEach(state.macs) { mac in
-          SidebarRow(isSelected: state.selected == .mac(mac.id)) {
+          SidebarRow(isSelected: chosen == .mac(mac.id)) {
             send(.main(.select(.mac(mac.id))))
           } content: {
             MacRowLabel(
@@ -38,7 +41,7 @@ struct MobileSidebar: View {
           }
         }
         if let add = state.add {
-          AddMacRow(title: add, isSelected: state.selected == .add) {
+          AddMacRow(title: add, isSelected: chosen == .add) {
             send(.main(.select(.add)))
           }
         }
@@ -52,6 +55,10 @@ struct MobileSidebar: View {
         Button(state.settingsTitle, systemImage: "gearshape") { send(.openSettings) }
       }
     }
+  }
+
+  private var chosen: SidebarItem? {
+    state.chosenRow(oneColumn: oneColumn)
   }
 }
 

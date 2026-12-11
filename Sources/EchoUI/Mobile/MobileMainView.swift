@@ -59,7 +59,7 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       ),
       preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
     ) {
-      MobileSidebar(state: state, send: send)
+      MobileSidebar(state: state, oneColumn: oneColumn, send: send)
     } detail: {
       ZStack {
         // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar

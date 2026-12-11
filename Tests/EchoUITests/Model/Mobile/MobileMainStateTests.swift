@@ -23,6 +23,13 @@ struct MobileMainStateTests {
     #expect(locked.visitInSight(oneColumn: false))
   }
 
+  @Test("one column wide no row is drawn chosen, as choosing one pushes its page; beside the page the chosen one is")
+  func chosenRow() throws {
+    let list = try #require(PreviewStates.mobileMains.first { $0.name == "list" }?.state)
+    #expect(list.chosenRow(oneColumn: true) == nil)
+    #expect(list.chosenRow(oneColumn: false) == .mac("isswork"))
+  }
+
   @Test("control is in sight only while the picture in sight is controlled")
   func controlInSight() throws {
     let watching = try #require(PreviewStates.mobileMains.first { $0.name == "watching" }?.state)
