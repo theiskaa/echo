@@ -54,4 +54,30 @@ struct NearbyListening: Sendable {
     }
     return browsingSince + Self.moment
   }
+
+  /// Waits until the look ends: until the end ``end(at:)`` gives, read again each time it comes, as a browse that
+  /// waited may have got under way meanwhile. A look stopped ends at once.
+  ///
+  /// - Parameters:
+  ///   - end: The look's end as the browse is now, given how long since the look began.
+  ///   - now: How long since the look began.
+  ///   - sleep: Sleeps until that long after the look began; throws once the look is stopped.
+  static func wait(
+    end: (Duration) -> Duration,
+    now: () -> Duration,
+    sleep: (Duration) async throws -> Void
+  ) async {
+    while true {
+      let time = now()
+      let ending = end(time)
+      guard ending > time else {
+        return
+      }
+      do {
+        try await sleep(ending)
+      } catch {
+        return
+      }
+    }
+  }
 }

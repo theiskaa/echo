@@ -30,6 +30,30 @@ struct NearbyListeningTests {
     #expect(listening.end(at: NearbyListening.bound) == NearbyListening.bound)
   }
 
+  @Test("the look's end is read again as it comes, so a browse under way meanwhile listens its usual moment")
+  func readsTheEndAgain() async {
+    var listening = NearbyListening()
+    listening.browse(waits: true, at: .milliseconds(900))
+    var now = Duration.seconds(1)
+    await NearbyListening.wait(end: { listening.end(at: $0) }, now: { now }) { wake in
+      if now < .seconds(3), wake > .seconds(3) {
+        listening.browse(waits: false, at: .seconds(3))
+      }
+      now = wake
+    }
+    #expect(now == .seconds(3) + NearbyListening.moment)
+  }
+
+  @Test("a look stopped ends at once")
+  func stoppedEndsAtOnce() async {
+    var sleeps = 0
+    await NearbyListening.wait(end: { _ in NearbyListening.bound }, now: { .zero }) { _ in
+      sleeps += 1
+      throw CancellationError()
+    }
+    #expect(sleeps == 1)
+  }
+
   @Test("a browse waits while it hasn't started or the local network's policy holds it, and not on a network down")
   func whatWaits() {
     let policy = NWError.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))

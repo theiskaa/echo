@@ -41,20 +41,11 @@ extension Nearby {
           }
         }
       }
-      // The end is read again each time it comes, as a browse that waited may have got under way meanwhile; a look
-      // stopped ends at once.
-      while true {
-        let now = start.duration(to: .now)
-        let end = listening.withLock { $0.end(at: now) }
-        guard end > now else {
-          break
-        }
-        do {
-          try await Task.sleep(until: start + end, clock: .continuous)
-        } catch {
-          break
-        }
-      }
+      await NearbyListening.wait(
+        end: { now in listening.withLock { $0.end(at: now) } },
+        now: { start.duration(to: .now) },
+        sleep: { try await Task.sleep(until: start + $0, clock: .continuous) }
+      )
       browsing.cancel()
       return others(latest.withLock { $0 }, skipping: own)
     }
