@@ -1,0 +1,154 @@
+import CoreGraphics
+import EchoFront
+import EchoUI
+import EchoWire
+
+/// The picture's zoom: Fit and the zooms past it, where the picture stands at each, what the Mac is asked for as a
+/// zoom or a pan comes to rest, and the zoom kept for each display.
+extension StagePane {
+  /// The picture's Fit as a zoom, in screen points for each of the Mac's points, in the room it fits at Fit; nil until
+  /// the room and the display's points are known.
+  var fit: CGFloat? {
+    guard let room, let points, points.width > 0 else {
+      return nil
+    }
+    let frame = PictureFit.frame(display: points, in: room.fitting, top: true)
+    return frame.width > 0 ? frame.width / points.width : nil
+  }
+
+  /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, the
+  /// whole room less what covers its foot; at Fit, the picture fitted at the room's top. Nil until the room and the
+  /// display's shape are known.
+  ///
+  /// - Parameter zoom: The zoom.
+  /// - Returns: The frame, and the size of what shows.
+  func stands(at zoom: StageZoom) -> (frame: CGRect, shown: CGSize)? {
+    guard let room, let shape else {
+      return nil
+    }
+    guard zoom != .fit else {
+      let frame = PictureFit.frame(display: shape, in: room.fitting, top: true)
+      return (frame, frame.size)
+    }
+    let whole = room.whole
+    let shown = CGSize(width: whole.width, height: max(.zero, whole.height - room.foot))
+    return (CGRect(origin: .zero, size: whole), shown)
+  }
+
+  /// The zoom's size past Fit, in screen points for each of the Mac's points; nil at Fit.
+  var zoomed: CGFloat? {
+    zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
+  }
+
+  /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom.
+  ///   - middle: The middle of what shows there, as shares of the display.
+  func zoomed(to zoom: StageZoom, middle: CGPoint) {
+    take(zoom, middle: middle)
+  }
+
+  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
+  /// about what it zooms such a step about.
+  ///
+  /// - Parameter zoomingIn: Whether in, else out.
+  /// - Returns: Whether the zoom is known, so a step could be taken.
+  @discardableResult
+  func step(in zoomingIn: Bool) -> Bool {
+    guard let fit else {
+      return false
+    }
+    let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
+    if zoom != self.zoom {
+      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre)
+    }
+    return true
+  }
+
+  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
+  var between: Bool {
+    zoom != .fit && zoom != .zoomed(1)
+  }
+
+  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
+  /// Where the stage zooms, it tells the zoom as it settles; where fingers hold its zoom, the zoom asked is let go.
+  ///
+  /// - Parameters:
+  ///   - answer: What the stage said.
+  ///   - zoom: The zoom asked.
+  ///   - middle: The middle of what shows there, as shares of the display.
+  func answered(_ answer: StageZoomAnswer, _ zoom: StageZoom, middle: CGPoint?) {
+    if answer == .noStage {
+      take(zoom, middle: middle)
+    }
+  }
+
+  /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told. A move only notes
+  /// when it was; one wait is under way at a time, so no move of a pan starts one of its own.
+  func panMoved() {
+    lastMove = elapsed()
+    if restTimer == nil {
+      waitForRest(Motion.fingerRest)
+    }
+  }
+
+  /// What of the display the stage shows, or will once it comes to rest, as a pan's coast or a zoom's settle is let
+  /// go, or a finger rests: the Mac is asked for it, as ``RegionAsk`` says.
+  ///
+  /// - Parameters:
+  ///   - part: The part, as shares of the display; nil at Fit.
+  ///   - pixels: The pixels all of the display takes at that zoom.
+  ///   - zoom: The zoom's size; nil at Fit.
+  ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
+  func shows(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?, heading: CGPoint = .zero) {
+    if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, heading: heading) {
+      tell(next())
+    }
+  }
+
+  /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and
+  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is.
+  ///
+  /// - Parameter scale: Which.
+  func show(scale: ViewerScale) {
+    guard scale != self.scale else {
+      return
+    }
+    ask(scale)
+  }
+
+  /// The person asks for Fit or 100%, from the bar, a menu or its key: the picture zooms there from any zoom, on the
+  /// settle spring where a stage shows the picture.
+  ///
+  /// - Parameter scale: Which.
+  func ask(_ scale: ViewerScale) {
+    let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
+    guard zoom != self.zoom else {
+      return
+    }
+    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
+  }
+
+  // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,
+  // and waiting on for the rest of that otherwise. The wait ends with the pane.
+  private func waitForRest(_ wait: Duration) {
+    restTimer = after(wait) { pane in
+      let still = pane.elapsed() - pane.lastMove
+      guard still >= Motion.fingerRest else {
+        pane.waitForRest(Motion.fingerRest - still)
+        return
+      }
+      pane.restTimer = nil
+      pane.rested()
+    }
+  }
+
+  // Keeps the zoom for the display shown, or forgets it at Fit.
+  func keep() {
+    guard let display = zoomDisplay else {
+      return
+    }
+    keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
+  }
+}

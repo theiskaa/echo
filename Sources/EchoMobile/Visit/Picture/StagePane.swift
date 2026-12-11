@@ -29,11 +29,11 @@ final class StagePane {
   @ObservationIgnored private(set) var middle: CGPoint?
   /// The part of the display the pictures drawn now show, as the Mac said as their generation started; nil for all of
   /// it.
-  @ObservationIgnored private(set) var region: Region?
+  @ObservationIgnored var region: Region?
   /// Stands the layer over the part the pictures drawn now show, at once, while a stage shows the pane.
   @ObservationIgnored var placed: () -> Void = {}
   /// The size in pixels of the pictures drawn now, which the layer draws them at; nil until a generation started.
-  @ObservationIgnored private(set) var pictures: CGSize?
+  @ObservationIgnored var pictures: CGSize?
   /// The picture last drawn on the layer, which a new generation stands a still of where it showed.
   @ObservationIgnored let drawn = DrawnPicture()
   /// Stands a still of the picture drawn until now where it showed, if there is one, the part of the display it shows
@@ -54,7 +54,7 @@ final class StagePane {
   /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.
   @ObservationIgnored var rested: () -> Void = {}
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
-  @ObservationIgnored private var restTimer: Task<Void, Never>?
+  @ObservationIgnored var restTimer: Task<Void, Never>?
   /// The zoom to type, and what it comes back to.
   @ObservationIgnored var typingZoom = TypingZoom()
   /// Keeps the zoom to type for the device as the person pinches another while typing.
@@ -71,23 +71,21 @@ final class StagePane {
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
   // The longest a new generation waits for the pictures that sharpen its key frame.
-  @ObservationIgnored private var swapTimer: Task<Void, Never>?
+  @ObservationIgnored var swapTimer: Task<Void, Never>?
   // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
   // its own generation showed it.
-  @ObservationIgnored private var parts: [(generation: UInt32, region: Region?)] = []
-  // How many generations' parts are kept.
-  private static let partsKept = 4
+  @ObservationIgnored var parts: [(generation: UInt32, region: Region?)] = []
   // When a panning finger last moved, as time since the pane was made on its clock.
-  @ObservationIgnored private var lastMove = Duration.zero
+  @ObservationIgnored var lastMove = Duration.zero
   // The time since the pane was made, on its clock.
-  @ObservationIgnored private let elapsed: () -> Duration
+  @ObservationIgnored let elapsed: () -> Duration
   /// The visit as its window draws it, while one is under way.
   private(set) var chrome: ViewerChromeState?
   /// What the stage says over the visit's picture now: the control note, the gesture tip in its place, and the line
   /// about how the scene last left while it plays at the picture's foot.
-  private(set) var lines = StageLines()
+  var lines = StageLines()
   /// The tip over the keys row, about pasting without being asked or about the middle's keys scrolling, while it shows.
-  private(set) var rowTip: KeyRowTip?
+  var rowTip: KeyRowTip?
   /// The key first in view where the keys row's middle rests, kept for the visit; nil for its start.
   private(set) var middleStart: KeyRowKey?
   /// How the keys row last laid out at its width.
@@ -128,29 +126,29 @@ final class StagePane {
   }
   @ObservationIgnored private let clock: any Clock<Duration>
   // What the Mac is told of the stage's size: its pixels on the display shown, once per size, nothing while held.
-  @ObservationIgnored private var report = ViewportReport()
-  @ObservationIgnored private var pixels = CGSize.zero
-  @ObservationIgnored private var display: UInt32?
+  @ObservationIgnored var report = ViewportReport()
+  @ObservationIgnored var pixels = CGSize.zero
+  @ObservationIgnored var display: UInt32?
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
-  @ObservationIgnored private var reshaping = false
+  @ObservationIgnored var reshaping = false
   // When the control note shows, and the wait before it fades.
   @ObservationIgnored private var noteRule = ControlNoteRule()
-  @ObservationIgnored private var noteTimer: Task<Void, Never>?
+  @ObservationIgnored var noteTimer: Task<Void, Never>?
   // The wait before the switch line is let go, once it has played.
-  @ObservationIgnored private var lineTimer: Task<Void, Never>?
+  @ObservationIgnored var lineTimer: Task<Void, Never>?
   // The wait before the paste tip goes.
-  @ObservationIgnored private var rowTipTimer: Task<Void, Never>?
+  @ObservationIgnored var rowTipTimer: Task<Void, Never>?
   // The picture's room and what stands at its foot, as the window last measured them.
-  @ObservationIgnored private var room: PictureRoom?
+  @ObservationIgnored var room: PictureRoom?
   // The wait for the picture's room to stay as it is, once the keys row came or went.
-  @ObservationIgnored private var settleTimer: Task<Void, Never>?
+  @ObservationIgnored var settleTimer: Task<Void, Never>?
   // The window's size as the stage last laid out in it, which tells a turn.
-  @ObservationIgnored private var window = CGSize.zero
+  @ObservationIgnored var window = CGSize.zero
   // The wait for the stage to stay at one size, once the device turned.
-  @ObservationIgnored private var turnTimer: Task<Void, Never>?
+  @ObservationIgnored var turnTimer: Task<Void, Never>?
   // When a fold of the device's hinge holds the viewport, and the wait for it to end.
-  @ObservationIgnored private var foldHold = FoldHold()
-  @ObservationIgnored private var foldTimer: Task<Void, Never>?
+  @ObservationIgnored var foldHold = FoldHold()
+  @ObservationIgnored var foldTimer: Task<Void, Never>?
   // The wait for the Mac's focus to settle, which a newer focus or a new session cancels.
   @ObservationIgnored private var focusTimer: Task<Void, Never>?
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
@@ -160,16 +158,16 @@ final class StagePane {
   @ObservationIgnored private var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
   // shows.
-  @ObservationIgnored private var tipWaits = false
-  @ObservationIgnored private var gestureTipTimer: Task<Void, Never>?
-  @ObservationIgnored private var tipPlayed: (() -> Void)?
+  @ObservationIgnored var tipWaits = false
+  @ObservationIgnored var gestureTipTimer: Task<Void, Never>?
+  @ObservationIgnored var tipPlayed: (() -> Void)?
   // What is asked of the Mac for the picture.
-  @ObservationIgnored private var ask = RegionAsk()
+  @ObservationIgnored var ask = RegionAsk()
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
-  @ObservationIgnored private var visits = 0
+  @ObservationIgnored var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
   // again.
-  @ObservationIgnored private var zoomDisplay: UInt32?
+  @ObservationIgnored var zoomDisplay: UInt32?
   // The middle of the display, where a zoom no place asks about goes.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
@@ -206,156 +204,11 @@ final class StagePane {
     swapTimer?.cancel()
   }
 
-  /// The picture's Fit as a zoom, in screen points for each of the Mac's points, in the room it fits at Fit; nil until
-  /// the room and the display's points are known.
-  var fit: CGFloat? {
-    guard let room, let points, points.width > 0 else {
-      return nil
-    }
-    let frame = PictureFit.frame(display: points, in: room.fitting, top: true)
-    return frame.width > 0 ? frame.width / points.width : nil
-  }
-
-  /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, the
-  /// whole room less what covers its foot; at Fit, the picture fitted at the room's top. Nil until the room and the
-  /// display's shape are known.
-  ///
-  /// - Parameter zoom: The zoom.
-  /// - Returns: The frame, and the size of what shows.
-  func stands(at zoom: StageZoom) -> (frame: CGRect, shown: CGSize)? {
-    guard let room, let shape else {
-      return nil
-    }
-    guard zoom != .fit else {
-      let frame = PictureFit.frame(display: shape, in: room.fitting, top: true)
-      return (frame, frame.size)
-    }
-    let whole = room.whole
-    let shown = CGSize(width: whole.width, height: max(.zero, whole.height - room.foot))
-    return (CGRect(origin: .zero, size: whole), shown)
-  }
-
-  /// The zoom's size past Fit, in screen points for each of the Mac's points; nil at Fit.
-  var zoomed: CGFloat? {
-    zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
-  }
-
-  /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
-  ///
-  /// - Parameters:
-  ///   - zoom: The zoom.
-  ///   - middle: The middle of what shows there, as shares of the display.
-  func zoomed(to zoom: StageZoom, middle: CGPoint) {
-    take(zoom, middle: middle)
-  }
-
-  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
-  /// about what it zooms such a step about.
-  ///
-  /// - Parameter zoomingIn: Whether in, else out.
-  /// - Returns: Whether the zoom is known, so a step could be taken.
-  @discardableResult
-  func step(in zoomingIn: Bool) -> Bool {
-    guard let fit else {
-      return false
-    }
-    let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
-    if zoom != self.zoom {
-      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre)
-    }
-    return true
-  }
-
-  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
-  var between: Bool {
-    zoom != .fit && zoom != .zoomed(1)
-  }
-
-  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
-  /// Where the stage zooms, it tells the zoom as it settles; where fingers hold its zoom, the zoom asked is let go.
-  ///
-  /// - Parameters:
-  ///   - answer: What the stage said.
-  ///   - zoom: The zoom asked.
-  ///   - middle: The middle of what shows there, as shares of the display.
-  func answered(_ answer: StageZoomAnswer, _ zoom: StageZoom, middle: CGPoint?) {
-    if answer == .noStage {
-      take(zoom, middle: middle)
-    }
-  }
-
-  /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told. A move only notes
-  /// when it was; one wait is under way at a time, so no move of a pan starts one of its own.
-  func panMoved() {
-    lastMove = elapsed()
-    if restTimer == nil {
-      waitForRest(Motion.fingerRest)
-    }
-  }
-
   /// The picture scrolled: what shows has its middle there now.
   ///
   /// - Parameter middle: The middle of what shows, as shares of the display.
   func scrolled(to middle: CGPoint) {
     self.middle = middle
-  }
-
-  /// What of the display the stage shows, or will once it comes to rest, as a pan's coast or a zoom's settle is let
-  /// go, or a finger rests: the Mac is asked for it, as ``RegionAsk`` says.
-  ///
-  /// - Parameters:
-  ///   - part: The part, as shares of the display; nil at Fit.
-  ///   - pixels: The pixels all of the display takes at that zoom.
-  ///   - zoom: The zoom's size; nil at Fit.
-  ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
-  func shows(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?, heading: CGPoint = .zero) {
-    if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, heading: heading) {
-      tell(next())
-    }
-  }
-
-  /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
-  /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
-  /// take its place, a still of the last picture before stands where that showed, and the layer waits behind it, so
-  /// it never shows the picture before at the new place: its first picture takes the place of a still magnified past
-  /// its pixels, and the pictures that sharpen its key frame that of a sharp one, for at most ``Motion/sharpenWait``
-  /// after the first (``StillSwap``).
-  ///
-  /// - Parameter started: The generation.
-  func started(_ started: StreamStarted) async {
-    let visit = visits
-    let fetched = await drawn.still()
-    // The visit ended, or another began, while the still was fetched: its generation stands on nothing.
-    guard visit == visits else {
-      return
-    }
-    // Only a still whose generation's part is known stands, where that generation showed it.
-    let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
-    let still = part == nil ? nil : fetched
-    let spans = standStill(still?.image, part?.region)
-    parts.append((started.generation, started.region))
-    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
-    region = started.region
-    pictures = CGSize(width: Int(started.width), height: Int(started.height))
-    let generation = started.generation
-    let wanted = still.map { StillSwap.pictures(still: CGFloat($0.image.width), spans: spans) } ?? 1
-    swapTimer?.cancel()
-    drawn.await(generation, pictures: wanted) { [weak self] in
-      self?.waitForSharpening(generation)
-    } drawn: { [weak self] in
-      self?.swapTimer?.cancel()
-      self?.firstDrawn()
-    }
-    placed()
-  }
-
-  // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
-  // ``Motion/sharpenWait`` more.
-  private func waitForSharpening(_ generation: UInt32) {
-    swapTimer?.cancel()
-    swapTimer = after(Motion.sharpenWait) { pane in
-      pane.drawn.enough(generation)?()
-    }
   }
 
   /// The Mac's pointer is in this shape now.
@@ -369,19 +222,6 @@ final class StagePane {
     shapes(shape)
   }
 
-  /// The tip about the Mac trackpad's gestures shows, in the control note's place and for as long: after the control
-  /// note while that shows, at once otherwise, and only while the person controls the Mac.
-  ///
-  /// - Parameter shown: Told once the tip shows; never if control stops or the visit ends first.
-  func showGestureTip(then shown: @escaping () -> Void) {
-    tipPlayed = shown
-    if lines.noteShown {
-      tipWaits = true
-    } else {
-      playGestureTip(after: .zero)
-    }
-  }
-
   /// Fingers point as the person, or the room, picked on the visit's Mac.
   ///
   /// - Parameter mode: Touch or Trackpad.
@@ -389,38 +229,6 @@ final class StagePane {
     if input.touchMode != mode {
       input.touchMode = mode
     }
-  }
-
-  /// Plays the line about how the scene left at the picture's foot. Once it has played it is let go, so the line
-  /// there, should it play again in this visit, is the control shortcut's.
-  func play(_ line: SwitchHint) {
-    lines.switchLine = line
-    lines.plays += 1
-    lineTimer?.cancel()
-    // The line is let go once it has played; a new line or the visit ending cancels the wait.
-    lineTimer = after(Motion.hintLength) { $0.lines.switchLine = nil }
-  }
-
-  /// The control hint plays again at the picture's foot, as a touch or a click while watching asks.
-  func replayHint() {
-    lines.plays += 1
-  }
-
-  /// Shows a tip over the keys row, for as long as it takes to read.
-  ///
-  /// - Parameter tip: The tip.
-  func showRowTip(_ tip: KeyRowTip) {
-    rowTip = tip
-    rowTipTimer?.cancel()
-    // The tip goes once it has been read; showing it again, its button or the visit ending cancel the wait.
-    rowTipTimer = after(Motion.tipLength) { $0.rowTip = nil }
-  }
-
-  /// The tip over the keys row goes, as its button took the person to Settings or the visit ended.
-  func hideRowTip() {
-    rowTipTimer?.cancel()
-    rowTipTimer = nil
-    rowTip = nil
   }
 
   /// The keys row's middle came to rest with `key` first in view, kept for the visit.
@@ -549,29 +357,6 @@ final class StagePane {
     tell(next())
   }
 
-  /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and
-  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is.
-  ///
-  /// - Parameter scale: Which.
-  func show(scale: ViewerScale) {
-    guard scale != self.scale else {
-      return
-    }
-    ask(scale)
-  }
-
-  /// The person asks for Fit or 100%, from the bar, a menu or its key: the picture zooms there from any zoom, on the
-  /// settle spring where a stage shows the picture.
-  ///
-  /// - Parameter scale: Which.
-  func ask(_ scale: ViewerScale) {
-    let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
-    guard zoom != self.zoom else {
-      return
-    }
-    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
-  }
-
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture
   /// fits its room afresh, gliding there: nothing is told meanwhile, and the size the stage ends at is told once the
   /// room has stayed as it is for ``Motion/roomSettle``, so a row that comes and goes again at once tells nothing.
@@ -635,127 +420,6 @@ final class StagePane {
     input.cover(covered)
   }
 
-  /// The picture is asked for again, at the same size.
-  func askForPicture() {
-    report.ask()
-    tell(next())
-  }
-
-  /// The stage laid out, at the size it asks the Mac for: a new shape waiting for it is told now. A turn of the window
-  /// it is in, from taller than wide to wider than tall or back, holds the viewport, and each size the stage is laid
-  /// out at meanwhile waits afresh, so a turn tells the Mac one size once the stage has stayed at it for
-  /// ``Motion/roomSettle``, whatever order the room's change and the stage's layout come in. A window the person
-  /// resizes by hand past square is no turn: its size is told as the resizing ends. On a device with a hinge a window
-  /// that changes size is held the same way, as a fold lays it out for another display (``FoldHold``).
-  ///
-  /// - Parameters:
-  ///   - pixels: The size in pixels the Mac is asked for all of its display.
-  ///   - window: The size of the window the stage is in, in points.
-  ///   - shown: What of the display shows, as shares of it; nil at Fit. The Mac is asked for that part as
-  ///     ``RegionAsk`` says.
-  func resize(_ pixels: CGSize, window: CGSize, shown: CGRect? = nil) {
-    let resized = pixels != self.pixels
-    self.pixels = pixels
-    ask.ask(shown: shown, zoom: zoomed ?? .zero, picture: pixels)
-    let turning = Self.turned(from: self.window, to: window) || (turnTimer != nil && resized)
-    if turning, !report.holds(.resizing) {
-      turn()
-    }
-    // The first window the stage is laid out in is no change, and one the person resizes by hand is theirs.
-    let moved = self.window != .zero && window != self.window && !report.holds(.resizing)
-    if resized || moved {
-      let now = elapsed()
-      foldHold.laidOut(window: moved, at: now)
-      holdForFold(at: now)
-    }
-    self.window = window
-    let viewport = next()
-    tell(reshaping ? endReshaping() : viewport)
-  }
-
-  /// The device's hinge, as the stage reads it while a visit is under way: a fold that changes holds the viewport
-  /// until the fold has stayed as it is, and the stage's size too if it changed meanwhile (``FoldHold``), then tells
-  /// the size it ended at, only if it changed.
-  ///
-  /// - Parameter fold: How the hinge is folded; nil once it is no longer followed.
-  func folded(_ fold: FoldHold.Fold?) {
-    let now = elapsed()
-    foldHold.hinge(fold, at: now)
-    holdForFold(at: now)
-  }
-
-  /// Whether the person is resizing the window by hand: nothing is told meanwhile, and the size it ends at once done.
-  ///
-  /// - Parameter resizing: Whether they are.
-  func resizing(_ resizing: Bool) {
-    if resizing {
-      report.hold(.resizing)
-    } else {
-      tell(release(.resizing))
-    }
-  }
-
-  /// Hides the picture, or shows it again. Hidden as the scene goes to the background, before the handler that said
-  /// so returns, so the snapshot the system takes and keeps of the app never holds the Mac's screen. While the scene
-  /// is only inactive, under Control Center, a notification or the app switcher, the picture stays as it was.
-  ///
-  /// - Parameter hidden: Whether the picture hides.
-  func hide(_ hidden: Bool) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    metalLayer.isHidden = hidden
-    CATransaction.commit()
-    if hidden {
-      CATransaction.flush()
-    }
-  }
-
-  /// The scene went to the background, or came back from it. Away, nothing is told as the system lays the scene out
-  /// at other sizes for it; back, the size the stage ends at is told, if it changed.
-  ///
-  /// - Parameter away: Whether the scene is away.
-  func away(_ away: Bool) {
-    if away {
-      report.hold(.background)
-    } else {
-      tell(release(.background))
-    }
-  }
-
-  private func showNote() {
-    lines.noteShown = true
-    noteTimer?.cancel()
-    // The note holds a moment, then fades; control stopping or the visit ending cancels it.
-    noteTimer = after(Motion.noteHold) { $0.hideNote() }
-  }
-
-  private func hideNote() {
-    noteTimer?.cancel()
-    noteTimer = nil
-    if lines.noteShown {
-      lines.noteShown = false
-    }
-    if tipWaits {
-      tipWaits = false
-      playGestureTip(after: Motion.noteGap)
-    }
-  }
-
-  // The tip shows for as long as the control note does, once the note has faded, while the person controls the Mac.
-  private func playGestureTip(after gap: Duration) {
-    gestureTipTimer?.cancel()
-    // The tip waits for the note to fade, holds, then goes; control stopping or the visit ending cancels it.
-    gestureTipTimer = after(gap) { pane in
-      guard pane.input.controlling else {
-        return
-      }
-      pane.lines.gestureTip = true
-      pane.tipPlayed?()
-      pane.tipPlayed = nil
-      pane.gestureTipTimer = pane.after(Motion.noteHold) { $0.lines.gestureTip = false }
-    }
-  }
-
   // The focus settled: the keyboard comes or goes, unless the stage stopped wanting the focus meanwhile.
   private func settleFocus(caret: Region?) {
     guard input.focusWanted else {
@@ -780,7 +444,7 @@ final class StagePane {
   }
 
   // After `wait` on the pane's clock, `then` acts on the pane, unless the wait is cancelled first or the pane is gone.
-  private func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
+  func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
     // Unstructured: a wait that acts only while the pane stands; whoever keeps it cancels it as what it serves goes.
     Task { [weak self, clock] in
       guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
@@ -790,34 +454,11 @@ final class StagePane {
     }
   }
 
-  // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,
-  // and waiting on for the rest of that otherwise. The wait ends with the pane.
-  private func waitForRest(_ wait: Duration) {
-    restTimer = after(wait) { pane in
-      let still = pane.elapsed() - pane.lastMove
-      guard still >= Motion.fingerRest else {
-        pane.waitForRest(Motion.fingerRest - still)
-        return
-      }
-      pane.restTimer = nil
-      pane.rested()
-    }
-  }
-
   // A stopwatch on `clock`, started now.
   private static func stopwatch<Kept: Clock<Duration>>(_ clock: Kept) -> () -> Duration {
     let start = clock.now
     return {
       start.duration(to: clock.now)
-    }
-  }
-
-  private func hideGestureTip() {
-    gestureTipTimer?.cancel()
-    gestureTipTimer = nil
-    tipPlayed = nil
-    if lines.gestureTip {
-      lines.gestureTip = false
     }
   }
 
@@ -832,7 +473,7 @@ final class StagePane {
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear
   // of a keyboard, and how much of the stage is covered then. Each is said only as it changes.
-  private func restand() {
+  func restand() {
     var lift: CGFloat = 0
     var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
     if zoom == .fit, let room {
@@ -850,95 +491,11 @@ final class StagePane {
     }
   }
 
-  // The keys row came or went: the viewport is held, and let go once the room has stayed as it is. A wait under way
-  // starts over, so only the room the row ends in is told.
-  private func settle() {
-    report.hold(.settling)
-    settleTimer?.cancel()
-    settleTimer = after(Motion.roomSettle) { pane in
-      pane.tell(pane.endSettling())
-    }
-  }
-
-  // Whether a window turned: from taller than wide to wider than tall, or back. A square or empty one is neither.
-  private static func turned(from old: CGSize, to new: CGSize) -> Bool {
-    (old.height > old.width && new.width > new.height) || (old.width > old.height && new.height > new.width)
-  }
-
-  // The device turned, or the stage was laid out at a new size as it turns: the viewport is held, and let go once the
-  // stage has stayed at one size. A wait under way starts over.
-  private func turn() {
-    report.hold(.turning)
-    turnTimer?.cancel()
-    turnTimer = after(Motion.roomSettle) { pane in
-      pane.turnTimer = nil
-      pane.tell(pane.release(.turning))
-    }
-  }
-
-  // Holds the viewport for a fold while its hold has time left, with one wait for its end.
-  private func holdForFold(at now: Duration) {
-    if foldTimer == nil, let left = foldHold.left(at: now) {
-      report.hold(.folding)
-      waitForFold(left)
-    }
-  }
-
-  // Waits `wait` for a fold's hold to end, which a later fold or a new size may have moved on meanwhile: it waits on
-  // for what is left of it then, and lets the viewport go once nothing is. The clock is read once for both, so no
-  // hold is left with nothing waiting to end it.
-  private func waitForFold(_ wait: Duration) {
-    foldTimer = after(wait) { pane in
-      if let left = pane.foldHold.left(at: pane.elapsed()) {
-        pane.waitForFold(left)
-      } else {
-        pane.foldTimer = nil
-        pane.tell(pane.release(.folding))
-      }
-    }
-  }
-
-  // The room has stayed as it is, or the visit it was for ended.
-  private func endSettling() -> Viewport? {
-    guard let settleTimer else {
-      return nil
-    }
-    settleTimer.cancel()
-    self.settleTimer = nil
-    return release(.settling)
-  }
-
-  // The stage is laid out at the new shape, or the visit it was for ended.
-  private func endReshaping() -> Viewport? {
-    guard reshaping else {
-      return nil
-    }
-    reshaping = false
-    return release(.fitting)
-  }
-
   // A visit begins, or begins again: it knows no display yet, and tells its size afresh.
   private func newVisit() {
     visits &+= 1
     report.newVisit()
     display = nil
-  }
-
-  // Lets go of `reason`: the viewport to tell once nothing holds it, if it changed or the picture was asked for.
-  private func release(_ reason: ViewportHold) -> Viewport? {
-    report.release(reason)
-    return next()
-  }
-
-  // What is asked of the Mac on the display shown, unless told already or held.
-  private func next() -> Viewport? {
-    guard let display else {
-      return nil
-    }
-    let pixels = ask.pixels
-    return report.next(
-      Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height), region: ask.region)
-    )
   }
 
   // Takes a zoom about a middle, telling the visit Fit or 100% where that changes what the window draws.
@@ -953,26 +510,5 @@ final class StagePane {
     if zoom.scale != scale {
       events.scale(zoom.scale)
     }
-  }
-
-  // Keeps the zoom for the display shown, or forgets it at Fit.
-  private func keep() {
-    guard let display = zoomDisplay else {
-      return
-    }
-    keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
-  }
-
-  // Tells the visit a viewport, when there is one to tell, with a line in the log for each: every size told may start
-  // the Mac's picture afresh, so a run on a device counts them.
-  private func tell(_ viewport: Viewport?) {
-    guard let viewport else {
-      return
-    }
-    let part = viewport.region.map { " of a part \($0.width) × \($0.height) wide" } ?? ""
-    Log.stage.notice(
-      "Told the Mac a viewport: \(viewport.width) × \(viewport.height) on display \(viewport.display)\(part, privacy: .public)"
-    )
-    events.resized(viewport)
   }
 }

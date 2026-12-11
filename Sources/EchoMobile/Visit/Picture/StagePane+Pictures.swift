@@ -1,0 +1,70 @@
+import CoreGraphics
+import EchoUI
+import EchoWire
+import QuartzCore
+
+/// The generations of the Mac's picture: where each one's layer stands, the still that stands for the one before
+/// until its pictures take its place, and the picture hidden while the scene is away.
+extension StagePane {
+  /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
+  /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
+  /// take its place, a still of the last picture before stands where that showed, and the layer waits behind it, so
+  /// it never shows the picture before at the new place: its first picture takes the place of a still magnified past
+  /// its pixels, and the pictures that sharpen its key frame that of a sharp one, for at most ``Motion/sharpenWait``
+  /// after the first (``StillSwap``).
+  ///
+  /// - Parameter started: The generation.
+  func started(_ started: StreamStarted) async {
+    let visit = visits
+    let fetched = await drawn.still()
+    // The visit ended, or another began, while the still was fetched: its generation stands on nothing.
+    guard visit == visits else {
+      return
+    }
+    // Only a still whose generation's part is known stands, where that generation showed it.
+    let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
+    let still = part == nil ? nil : fetched
+    let spans = standStill(still?.image, part?.region)
+    parts.append((started.generation, started.region))
+    parts.removeFirst(max(.zero, parts.count - Self.partsKept))
+    region = started.region
+    pictures = CGSize(width: Int(started.width), height: Int(started.height))
+    let generation = started.generation
+    let wanted = still.map { StillSwap.pictures(still: CGFloat($0.image.width), spans: spans) } ?? 1
+    swapTimer?.cancel()
+    drawn.await(generation, pictures: wanted) { [weak self] in
+      self?.waitForSharpening(generation)
+    } drawn: { [weak self] in
+      self?.swapTimer?.cancel()
+      self?.firstDrawn()
+    }
+    placed()
+  }
+
+  // How many generations' parts are kept.
+  private static let partsKept = 4
+
+  // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
+  // ``Motion/sharpenWait`` more.
+  private func waitForSharpening(_ generation: UInt32) {
+    swapTimer?.cancel()
+    swapTimer = after(Motion.sharpenWait) { pane in
+      pane.drawn.enough(generation)?()
+    }
+  }
+
+  /// Hides the picture, or shows it again. Hidden as the scene goes to the background, before the handler that said
+  /// so returns, so the snapshot the system takes and keeps of the app never holds the Mac's screen. While the scene
+  /// is only inactive, under Control Center, a notification or the app switcher, the picture stays as it was.
+  ///
+  /// - Parameter hidden: Whether the picture hides.
+  func hide(_ hidden: Bool) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    metalLayer.isHidden = hidden
+    CATransaction.commit()
+    if hidden {
+      CATransaction.flush()
+    }
+  }
+}
