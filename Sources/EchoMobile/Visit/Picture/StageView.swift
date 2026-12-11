@@ -145,45 +145,37 @@
         self?.onPicture($0) == false
       }
       marks.look(pane?.pointerShape ?? .arrow)
-      pane?.shapes = { [weak self] in
-        self?.marks.look($0)
-      }
-      pane?.placed = { [weak self] in
-        self?.placeLayer()
-      }
-      pane?.standStill = { [weak self] image, region in
-        guard let self, let picture = self.pane?.metalLayer else {
-          return .zero
-        }
-        stills.stand(image, region: region, over: picture)
-        placeLayer()
-        return spans(region)
-      }
-      pane?.firstDrawn = { [weak self] in
-        if let picture = self?.pane?.metalLayer {
-          self?.stills.firstDrawn(in: picture)
-        }
-      }
-      pane?.stillsGone = { [weak self] in
-        if let picture = self?.pane?.metalLayer {
-          self?.stills.forget(over: picture)
-        }
-      }
-      pane?.rested = { [weak self] in
-        if self?.scroller.isDragging == true {
-          self?.fingerRests()
-        }
-      }
-      pane?.zoomAsked = { [weak self] zoom in
-        self?.zoom(to: zoom) ?? .noStage
-      }
-      pane?.zoomToType = { [weak self] zoom, middle in
-        // The keyboard says why it zooms, so no zoom hint shows.
-        self?.zoom(to: zoom, middle: middle, by: .typing) ?? .noStage
-      }
-      pane?.followCaret = { [weak self] in
-        self?.follow(caret: $0)
-      }
+      pane?.stage = ShowingStage(
+        placed: { [weak self] in self?.placeLayer() },
+        standStill: { [weak self] image, region in
+          guard let self, let picture = self.pane?.metalLayer else {
+            return .zero
+          }
+          stills.stand(image, region: region, over: picture)
+          placeLayer()
+          return spans(region)
+        },
+        firstDrawn: { [weak self] in
+          if let picture = self?.pane?.metalLayer {
+            self?.stills.firstDrawn(in: picture)
+          }
+        },
+        stillsGone: { [weak self] in
+          if let picture = self?.pane?.metalLayer {
+            self?.stills.forget(over: picture)
+          }
+        },
+        zoom: { [weak self] zoom, middle, mover in
+          self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
+        },
+        rested: { [weak self] in
+          if self?.scroller.isDragging == true {
+            self?.fingerRests()
+          }
+        },
+        followCaret: { [weak self] in self?.follow(caret: $0) },
+        shapes: { [weak self] in self?.marks.look($0) }
+      )
       follow(pane?.input)
     }
 

@@ -64,7 +64,7 @@ extension StagePane {
     guard let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp) else {
       return
     }
-    followCaret(caret)
+    stage.followCaret(caret)
   }
 
   /// Echo's keyboard goes from over the picture: put away by the person, or as they took Watch or left, the zoom to
@@ -104,7 +104,8 @@ extension StagePane {
   // while fingers hold the stage's zoom, so the zoom never changes under them and is theirs once let go; at once with
   // no stage.
   private func zoomTyping(_ target: StageZoom, about anchor: CGPoint, middle: CGPoint?) {
-    answered(zoomToType(target, anchor), target, middle: middle)
+    // The keyboard says why it zooms, so no zoom hint shows.
+    answered(stage.zoom(target, anchor, .typing), target, middle: middle)
   }
 
   // A key or text went to the Mac: the caret is followed again.

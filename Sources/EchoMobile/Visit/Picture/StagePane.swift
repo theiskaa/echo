@@ -30,29 +30,16 @@ final class StagePane {
   /// The part of the display the pictures drawn now show, as the Mac said as their generation started; nil for all of
   /// it.
   @ObservationIgnored var region: Region?
-  /// Stands the layer over the part the pictures drawn now show, at once, while a stage shows the pane.
-  @ObservationIgnored var placed: () -> Void = {}
+  /// What the stage that shows the pane does for it, while one does.
+  @ObservationIgnored var stage = ShowingStage()
   /// The size in pixels of the pictures drawn now, which the layer draws them at; nil until a generation started.
   @ObservationIgnored var pictures: CGSize?
   /// The picture last drawn on the layer, which a new generation stands a still of where it showed.
   @ObservationIgnored let drawn = DrawnPicture()
-  /// Stands a still of the picture drawn until now where it showed, if there is one, the part of the display it shows
-  /// given, and hides the layer behind it until the new generation's pictures take its place, while a stage shows the
-  /// pane: how many of the screen's pixels across the still spans at the zoom shown, none without a stage.
-  @ObservationIgnored var standStill: (CGImage?, Region?) -> CGFloat = { _, _ in .zero }
-  /// The new generation's pictures take the still's place: the layer comes back over it.
-  @ObservationIgnored var firstDrawn: () -> Void = {}
-  /// Lets go of every still, as the display or the visit they were of goes.
-  @ObservationIgnored var stillsGone: () -> Void = {}
   /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
   @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
   @ObservationIgnored var keepZoom: (UInt32, KeptZoom?) -> Void = { _, _ in }
-  /// Zooms the picture to a zoom on the settle spring, as the stage that shows it does, saying what it did with it
-  /// (``StageZoomAnswer``).
-  @ObservationIgnored var zoomAsked: (StageZoom) -> StageZoomAnswer = { _ in .noStage }
-  /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.
-  @ObservationIgnored var rested: () -> Void = {}
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored var restTimer: Task<Void, Never>?
   /// The zoom to type, and what it comes back to.
@@ -63,11 +50,6 @@ final class StagePane {
   @ObservationIgnored var caretFollow = CaretFollow()
   /// The caret, as shares of the display, as the Mac last told it; nil where the app won't say.
   @ObservationIgnored var caret: CGRect?
-  /// Zooms on the settle spring to a zoom about a middle, as shares of the display, as the keyboard comes or goes,
-  /// where a stage shows the picture, saying what it did with it (``StageZoomAnswer``).
-  @ObservationIgnored var zoomToType: (StageZoom, CGPoint) -> StageZoomAnswer = { _, _ in .noStage }
-  /// Moves the view the least that keeps the caret, as shares of the display, in sight, where a stage shows it.
-  @ObservationIgnored var followCaret: (CGRect) -> Void = { _ in }
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
   // The longest a new generation waits for the pictures that sharpen its key frame.
@@ -105,8 +87,6 @@ final class StagePane {
   /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
   /// observes, so a shape changing never draws the stage again.
   @ObservationIgnored private(set) var pointerShape = PointerShape.arrow
-  /// Receives the Mac's pointer's shape as it changes, while a stage shows the pane.
-  @ObservationIgnored var shapes: (PointerShape) -> Void = { _ in }
   /// Reads the person's pick of how fingers point on the visit's Mac, if they made one, set once its visits' runner
   /// attaches.
   @ObservationIgnored var picked: () -> TouchMode? = { nil }
@@ -219,7 +199,7 @@ final class StagePane {
       return
     }
     pointerShape = shape
-    shapes(shape)
+    stage.shapes(shape)
   }
 
   /// Fingers point as the person, or the room, picked on the visit's Mac.
@@ -284,7 +264,7 @@ final class StagePane {
     pictures = nil
     parts = []
     drawn.forget()
-    stillsGone()
+    stage.stillsGone()
     ask.forget()
     place = nil
     points = nil
@@ -333,7 +313,7 @@ final class StagePane {
       region = nil
       zoomDisplay = display.id
       drawn.forget()
-      stillsGone()
+      stage.stillsGone()
     }
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))

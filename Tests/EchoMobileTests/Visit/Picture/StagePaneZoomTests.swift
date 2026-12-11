@@ -80,7 +80,7 @@ struct StagePaneZoomTests {
   func generationPlaced() async {
     let (pane, _, _) = pane()
     let placed = Recorder<Region?>()
-    pane.placed = { placed.record(pane.region) }
+    pane.stage.placed = { placed.record(pane.region) }
     let part = Region(x: 100, y: 100, width: 9000, height: 9000)
     await pane.started(StreamStarted(generation: 2, display: 1, width: 900, height: 600, region: part))
     #expect(placed.all == [part])
@@ -91,7 +91,7 @@ struct StagePaneZoomTests {
   func stillStandsWhereItShowed() async throws {
     let (pane, _, _) = pane()
     let stood = Recorder<Region?>()
-    pane.standStill = { image, region in
+    pane.stage.standStill = { image, region in
       if image != nil {
         stood.record(region)
       }
@@ -141,14 +141,14 @@ struct StagePaneZoomTests {
     pane.room(room)
     pane.show(display: builtIn)
     let asked = Recorder<StageZoom>()
-    pane.zoomAsked = {
-      asked.record($0)
+    pane.stage.zoom = { zoom, _, _ in
+      asked.record(zoom)
       return .zooms
     }
     pane.show(scale: .actual)
     #expect(asked.all == [.zoomed(1)])
     #expect(pane.zoom == .fit)
-    pane.zoomAsked = { _ in .noStage }
+    pane.stage.zoom = { _, _, _ in .noStage }
     pane.show(scale: .actual)
     #expect(pane.zoom == .zoomed(1))
   }
@@ -159,8 +159,8 @@ struct StagePaneZoomTests {
     pane.room(room)
     pane.show(display: builtIn)
     let asked = Recorder<StageZoom>()
-    pane.zoomAsked = {
-      asked.record($0)
+    pane.stage.zoom = { zoom, _, _ in
+      asked.record(zoom)
       return .held
     }
     pane.ask(.actual)
@@ -238,7 +238,7 @@ struct StagePaneZoomTests {
     let clock = ManualClock()
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     let rests = Recorder<Int>()
-    pane.rested = { rests.record(1) }
+    pane.stage.rested = { rests.record(1) }
     pane.panMoved()
     pane.panMoved()
     await eventually { clock.sleeping == 1 }
@@ -252,7 +252,7 @@ struct StagePaneZoomTests {
     let clock = ManualClock()
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     let rests = Recorder<Int>()
-    pane.rested = { rests.record(1) }
+    pane.stage.rested = { rests.record(1) }
     let half = Motion.fingerRest / 2
     pane.panMoved()
     await eventually { clock.sleeping == 1 }

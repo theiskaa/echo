@@ -29,7 +29,7 @@ struct StagePaneTypingTests {
     pane.show(display: builtIn)
     pane.input.show(.controlling)
     let asked = Recorder<StageZoom>()
-    pane.zoomToType = { zoom, _ in
+    pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .noStage
     }
@@ -52,7 +52,7 @@ struct StagePaneTypingTests {
   func pinchKeepsItsZoom() {
     let (pane, _) = pane()
     let asked = Recorder<StageZoom>()
-    pane.zoomToType = { zoom, _ in
+    pane.stage.zoom = { zoom, _, _ in
       asked.record(zoom)
       return .held
     }
@@ -110,7 +110,7 @@ struct StagePaneTypingTests {
   func followsTheCaret() throws {
     let (pane, _) = pane()
     let followed = Recorder<CGRect>()
-    pane.followCaret = { followed.record($0) }
+    pane.stage.followCaret = { followed.record($0) }
     pane.input.typing = true
     pane.heard(Focus(window: nil, caret: caret, field: .text, turn: 0))
     #expect(followed.all.count == 1)
@@ -126,7 +126,7 @@ struct StagePaneTypingTests {
   func noCaretNoFollow() {
     let (pane, _) = pane()
     let followed = Recorder<CGRect>()
-    pane.followCaret = { followed.record($0) }
+    pane.stage.followCaret = { followed.record($0) }
     pane.input.typing = true
     pane.heard(Focus(window: nil, caret: nil, field: .text, turn: 0))
     #expect(followed.all.isEmpty)

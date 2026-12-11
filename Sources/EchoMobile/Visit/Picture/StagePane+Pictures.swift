@@ -24,7 +24,7 @@ extension StagePane {
     // Only a still whose generation's part is known stands, where that generation showed it.
     let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
     let still = part == nil ? nil : fetched
-    let spans = standStill(still?.image, part?.region)
+    let spans = stage.standStill(still?.image, part?.region)
     parts.append((started.generation, started.region))
     parts.removeFirst(max(.zero, parts.count - Self.partsKept))
     region = started.region
@@ -36,9 +36,9 @@ extension StagePane {
       self?.waitForSharpening(generation)
     } drawn: { [weak self] in
       self?.swapTimer?.cancel()
-      self?.firstDrawn()
+      self?.stage.firstDrawn()
     }
-    placed()
+    stage.placed()
   }
 
   // How many generations' parts are kept.

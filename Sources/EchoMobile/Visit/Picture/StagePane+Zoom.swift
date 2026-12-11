@@ -61,7 +61,7 @@ extension StagePane {
     }
     let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
     if zoom != self.zoom {
-      answered(zoomAsked(zoom), zoom, middle: middle ?? Self.centre)
+      answered(stage.zoom(zoom, nil, .hand), zoom, middle: middle ?? Self.centre)
     }
     return true
   }
@@ -127,7 +127,7 @@ extension StagePane {
     guard zoom != self.zoom else {
       return
     }
-    answered(zoomAsked(zoom), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
+    answered(stage.zoom(zoom, nil, .hand), zoom, middle: scale == .fit ? nil : place ?? Self.centre)
   }
 
   // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,
@@ -140,7 +140,7 @@ extension StagePane {
         return
       }
       pane.restTimer = nil
-      pane.rested()
+      pane.stage.rested()
     }
   }
 
