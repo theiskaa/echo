@@ -52,6 +52,10 @@ final class RecordedFront {
   @ObservationIgnored var awake = AwakeRule.activities
   /// The other Mac's pointer's shapes drawn so far, while the picture draws the pointer.
   @ObservationIgnored private(set) var shapes: [PointerShape] = []
+  /// Whether the picture stands its layer over each generation's part of the display, set before the front is given.
+  @ObservationIgnored var placesGenerations = false
+  /// The generations the layer was stood over so far, while it stands over each.
+  @ObservationIgnored private(set) var placed: [UInt32] = []
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -102,6 +106,10 @@ final class RecordedFront {
     if drawsPointer {
       drawing = { [self] in shapes.append($0) }
     }
+    var placing: (@MainActor @Sendable (StreamStarted) -> Void)?
+    if placesGenerations {
+      placing = { [self] in placed.append($0.generation) }
+    }
     return VisitFront(
       identity: identity,
       store: store,
@@ -128,7 +136,8 @@ final class RecordedFront {
         draw: { [self] in draw($0) },
         endDrag: { [self] in record(.endDrag) },
         dragOut: { [self] _, _ in record(.dragOut) },
-        pointerShape: drawing
+        pointerShape: drawing,
+        started: placing
       ),
       present: { [self] in record(.present) },
       download: { [self] in record(.download) },

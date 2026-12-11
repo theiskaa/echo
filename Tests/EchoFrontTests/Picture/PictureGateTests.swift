@@ -11,10 +11,32 @@ struct PictureGateTests {
     let next = PictureGate(within: visit)
     ended.shut()
     var drawn: [String] = []
-    #expect(!ended.passes { drawn.append("ended") })
-    #expect(next.passes { drawn.append("next") })
+    #expect(!ended.passes(1) { drawn.append("ended") })
+    #expect(next.passes(1) { drawn.append("next") })
     visit.shut()
-    #expect(!next.passes { drawn.append("after the visit") })
+    #expect(!next.passes(1) { drawn.append("after the visit") })
     #expect(drawn == ["next"])
+  }
+
+  @Test("a gate that lets every generation through passes every frame, as a Mac's does")
+  func everyGeneration() {
+    let gate = PictureGate(within: PictureGate())
+    gate.letThrough(2)
+    #expect(gate.passes(1) {})
+    #expect(gate.passes(3) {})
+  }
+
+  @Test("a gate by generation passes only the generation let through, none before it is let through")
+  func oneGeneration() {
+    let gate = PictureGate(within: PictureGate(), byGeneration: true)
+    var drawn: [UInt32] = []
+    #expect(!gate.passes(1) { drawn.append(1) })
+    gate.letThrough(1)
+    #expect(gate.passes(1) { drawn.append(1) })
+    #expect(!gate.passes(2) { drawn.append(2) })
+    gate.letThrough(2)
+    #expect(!gate.passes(1) { drawn.append(1) })
+    #expect(gate.passes(2) { drawn.append(2) })
+    #expect(drawn == [1, 2])
   }
 }

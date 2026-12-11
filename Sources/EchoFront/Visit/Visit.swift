@@ -712,9 +712,11 @@ package final class Visit {
       return nil
     }
     // A gate of the session's own, within the visit's, shut as it ends: a session a standby took over from never draws
-    // over the picture of the one after it.
-    let sessionGate = PictureGate(within: gate)
+    // over the picture of the one after it. Where the surface stands its layer over each generation's part of the
+    // display, the gate lets a generation through only once the layer stands there.
+    let sessionGate = PictureGate(within: gate, byGeneration: front.surface.started != nil)
     defer { sessionGate.shut() }
+    var placed: StreamStarted?
     await session.show(with: sessionGate.sink(renderer))
     async let running = Self.run(session, visit, over: standby, report: report) { [weak self] in
       await self?.confirm(visit.serial) ?? false
@@ -726,6 +728,14 @@ package final class Visit {
           continue
         }
         apply(reported)
+        if case .connected(let watching) = reported, let stream = watching.stream, stream != placed,
+          let started = front.surface.started
+        {
+          placed = stream
+          started(stream)
+          sessionGate.letThrough(stream.generation)
+          await session.redraw()
+        }
       case .copied(let text):
         guard state.writesCopy(current: self.visit?.serial == visit.serial, justLeft: leaving == visit.serial) else {
           continue

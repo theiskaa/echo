@@ -334,6 +334,11 @@ public actor ViewerSession {
     await playback.use(renderer)
   }
 
+  /// Draws the newest picture again, as once the front end lets its generation through to the screen.
+  public nonisolated func redraw() async {
+    await playback.redraw()
+  }
+
   /// Sends the person's input to the shared Mac, in order, on the input lane with the acknowledgements, stamped with
   /// when it was queued, so the shared Mac can drop what waited out a stall; a pointer move still waiting is replaced
   /// by a newer one.

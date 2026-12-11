@@ -36,6 +36,10 @@ package struct VisitSurface: Sendable {
   /// Where the other Mac's focus is, for a front end whose on-screen keyboard follows the other Mac's text fields; nil
   /// where the device's own keyboard types, as on a Mac.
   package var focus: (@MainActor @Sendable (Focus) -> Void)?
+  /// A new generation of the picture started, for a front end that stands its layer over the part of the display each
+  /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
+  /// show. Nil where the layer always shows the whole display, as on a Mac, and every generation goes as it comes.
+  package var started: (@MainActor @Sendable (StreamStarted) -> Void)?
 
   /// Creates the surface from its parts.
   ///
@@ -54,6 +58,7 @@ package struct VisitSurface: Sendable {
   ///   - dragOut: Begins a drag out.
   ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
   ///   - focus: Hears the other Mac's focus; nil, as on a Mac, for none.
+  ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
   package init(
     renderer: @escaping @MainActor @Sendable () -> PictureRenderer?,
     begin: @escaping @MainActor @Sendable (VisitInput) -> Void,
@@ -68,7 +73,8 @@ package struct VisitSurface: Sendable {
     endDrag: @escaping @MainActor @Sendable () -> Void,
     dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
-    focus: (@MainActor @Sendable (Focus) -> Void)? = nil
+    focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
+    started: (@MainActor @Sendable (StreamStarted) -> Void)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin
@@ -84,5 +90,6 @@ package struct VisitSurface: Sendable {
     self.dragOut = dragOut
     self.pointerShape = pointerShape
     self.focus = focus
+    self.started = started
   }
 }

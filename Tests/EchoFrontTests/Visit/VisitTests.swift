@@ -492,6 +492,28 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("a picture that stands its layer over each generation is told each new one once, in turn")
+  func generationsPlaced() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    front.placesGenerations = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letIn()
+    await eventually { visit.shown?.letIn == true }
+    let corner = Region(x: 0, y: 0, width: 9, height: 9)
+    let whole = StreamStarted(generation: 1, display: 1, width: 1206, height: 784)
+    let part = StreamStarted(generation: 2, display: 1, width: 1206, height: 784, region: corner)
+    for started in [whole, part, part] {
+      try await mac.control.send(.streamStarted(started))
+    }
+    await eventually { front.placed.count >= 2 }
+    await settle(turns: 100)
+    #expect(front.placed == [1, 2])
+    visit.disconnect()
+  }
+
   @Test("a Mac opened while warm is capped from its first session")
   func cappedFromFirstSession() async throws {
     let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
