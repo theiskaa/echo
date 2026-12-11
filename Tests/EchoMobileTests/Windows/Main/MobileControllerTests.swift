@@ -121,10 +121,7 @@ struct MobileControllerTests {
 
   @Test("no look runs as the scene becomes active while a visit is under way")
   func noLookDuringVisit() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("iPad"),
-      host: KeyHash.sample("Studio")
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
     defer { close() }
     let looks = Recorder<Int>()
     let controller = try await controller(
@@ -144,10 +141,7 @@ struct MobileControllerTests {
 
   @Test("a look runs as the person leaves a visit")
   func looksAsVisitLeaves() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("iPad"),
-      host: KeyHash.sample("Studio")
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: KeyHash.sample("Studio"))
     defer { close() }
     let looks = Recorder<Int>()
     let controller = try await controller(
@@ -235,10 +229,7 @@ struct MobileControllerTests {
   @Test("a Mac typed by an address no look saw it at has its row chosen once it lets this iPad in")
   func typedAddressChoosesItsMac() async throws {
     let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("iPad"),
-      host: studioKey
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     defer { close() }
     var studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     studio.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 7]))]

@@ -16,10 +16,7 @@ struct ViewerAndSharedMacTests {
     "every frame the shared Mac sends is acknowledged as it arrives, even one that can't be decoded, and a copy made there reaches the viewer when it lets go"
   )
   func acknowledged() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("viewer"),
-      host: KeyHash.sample("host")
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
     let (notices, notify) = AsyncStream<Notice>.makeStream()
@@ -189,10 +186,7 @@ struct ViewerAndSharedMacTests {
 
   @Test("a dropped folder of text arrives whole while frames go on arriving")
   func droppedFolder() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("viewer"),
-      host: KeyHash.sample("host")
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
     let (notices, notify) = AsyncStream<Notice>.makeStream()
@@ -309,10 +303,7 @@ struct ViewerAndSharedMacTests {
 
   @Test("files copied on the shared Mac are on the viewer's clipboard after it lets go, while frames go on arriving")
   func copiedThere() async throws {
-    let (viewer, host, close) = Link.memoryPair(
-      viewer: KeyHash.sample("viewer"),
-      host: KeyHash.sample("host")
-    )
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
     let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
     let (notices, notify) = AsyncStream<Notice>.makeStream()

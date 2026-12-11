@@ -190,10 +190,7 @@ struct VisitLoopTests {
   @Test("a session that hands over is followed at once by one on the standby it found, the picture paused meanwhile")
   func handsOver() async {
     let host = KeyHash.sample("host")
-    let (standby, _, close) = Link.memoryPair(
-      viewer: KeyHash.sample("viewer"),
-      host: host
-    )
+    let (standby, _, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: host)
     var given: [KeyHash?] = []
     var paused = 0
     var waited = 0
