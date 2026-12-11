@@ -4,7 +4,7 @@ import Foundation
 
 /// Sharing this Mac: listens while sharing is on, lets in the Macs the person here allowed, and asks the person about
 /// a Mac it doesn't know, one at a time and a few times a minute at most. It runs one viewer's session at a time; a
-/// new one replaces it once let in.
+/// new one replaces it once let in. It also makes the invites a code this Mac shows carries, and holds them good.
 public actor HostService {
   private struct Waiting {
     let number: Int
@@ -40,6 +40,7 @@ public actor HostService {
   // Routes asked for this recently are used again, so a link that drops and comes back every two seconds doesn't
   // start Tailscale each time.
   private static let routesHold = Duration.seconds(60)
+  private static let secretBytes = 0..<16
 
   private let identity: Identity
   // The name the next Mac to connect is welcomed with.
@@ -69,6 +70,11 @@ public actor HostService {
   }
   private var connections = 0
   private var tries: [Duration] = []
+  // The invites of the codes this Mac shows, each good once for a minute.
+  private var invites = Invites()
+  // Whether the screen is locked: now, then on every change. Watched while invites may be good, as a lock ends them.
+  private let locks: @Sendable () -> AsyncStream<Bool>
+  private var lockWatch: Task<Void, Never>?
   private var exchanging: Int?
   private var waiting: Waiting?
   private var choices: [Int: Choice] = [:]
@@ -133,6 +139,7 @@ public actor HostService {
           keeping: kept
         )
       },
+      locks: { LockWatch.changes },
       report: report
     )
   }
@@ -161,6 +168,7 @@ public actor HostService {
     capturing: @escaping @Sendable (_ showingPointer: Bool) -> Capturing,
     posting: @escaping @Sendable () async -> Posting,
     landing: @escaping @Sendable () -> Landing = { .refusing },
+    locks: @escaping @Sendable () -> AsyncStream<Bool> = { AsyncStream { $0.finish() } },
     report: @escaping @Sendable (HostState) -> Void
   ) where C.Duration == Duration {
     self.identity = identity
@@ -174,6 +182,7 @@ public actor HostService {
     self.capturing = capturing
     self.posting = posting
     self.landing = landing
+    self.locks = locks
     drops = HeldTransfers(pause: pause, discard: { $0.discard() })
     fetches = HeldTransfers(pause: pause)
     self.report = report
@@ -185,6 +194,7 @@ public actor HostService {
   public func run() async throws(LinkError) {
     defer {
       answer(false)
+      endInvites()
       endSession()
       forgetHeld()
       stopWarm()
@@ -217,6 +227,59 @@ public actor HostService {
     }
     choices[waiting.number] = Choice(control: control, remember: remember)
     answer(allowed)
+  }
+
+  /// A new invite, for a code this Mac shows from now: good once, for a minute, until ``endInvites()``, the screen
+  /// locking or sharing turning off ends it. Those shown before it stay good for their own minute.
+  ///
+  /// It carries this Mac's local host name and its address in the tailnet, waiting on Tailscale's answer for as long
+  /// as a session does; without one it carries no route.
+  ///
+  /// - Returns: The invite, or nil once sharing is being turned off, or when the task asking was cancelled.
+  public func newInvite() async -> Invite? {
+    let routes = await ownRoutes() ?? []
+    // Asked for by a code that stopped showing meanwhile: nothing is held good for it.
+    guard !sharingStops, !Task.isCancelled else {
+      return nil
+    }
+    var generator = SystemRandomNumberGenerator()
+    let secret = Data(Self.secretBytes.map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+    let key = identity.keyHash.bytes
+    let route = ReachOrder.address(routes)
+    // A local host name a code can't carry is left out, as the route still reaches this Mac.
+    guard
+      let invite = Invite(key: key, secret: secret, name: name, host: advert?.host, route: route)
+        ?? Invite(key: key, secret: secret, name: name, host: nil, route: route)
+    else {
+      return nil
+    }
+    invites.show(secret, at: elapsed())
+    watchLock()
+    return invite
+  }
+
+  /// Ends every invite, as when the code stops showing: none is good from now, and a device that scanned one and
+  /// waits for the person is told no.
+  public func endInvites() {
+    invites.end()
+    lockWatch?.cancel()
+    lockWatch = nil
+    if let waiting, waiting.request.code == nil {
+      answer(false)
+    }
+  }
+
+  private func watchLock() {
+    guard lockWatch == nil else {
+      return
+    }
+    let locks = locks()
+    // Unstructured: watches the lock while invites may be good; cancelled as they end.
+    lockWatch = Task { [weak self] in
+      for await locked in locks where locked {
+        await self?.endInvites()
+      }
+    }
   }
 
   /// The person here clicked Stop: the session ends, and its Mac is turned away for a while, in case the notice
@@ -263,6 +326,7 @@ public actor HostService {
     let answer = IdleRule.answer(busy: busy, holding: dropsHeld || fetchesHeld, lastEnded: lastEnded, now: elapsed())
     if answer == .closed {
       sharingStops = true
+      endInvites()
     }
     return answer
   }
@@ -271,6 +335,7 @@ public actor HostService {
   /// it stops listening, so the viewer hears the session ended instead of trying to reconnect.
   public func stop() async {
     sharingStops = true
+    endInvites()
     stopWarm()
     await drops.close()
     await fetches.close()
@@ -599,6 +664,18 @@ public actor HostService {
   private func approval(for link: Link, _ number: Int) -> Approval {
     Approval(
       begin: { [weak self] in await self?.begin(number) ?? false },
+      check: { [weak self] proof in
+        guard let self else {
+          return .ranOut
+        }
+        return await self.check(proof, on: link)
+      },
+      spend: { [weak self] proof in
+        guard let self else {
+          return .ranOut
+        }
+        return await self.spend(proof, on: link)
+      },
       ask: { [weak self] request in await self?.ask(request, number) ?? false },
       remember: { [weak self] name async throws(LinkError) in
         guard let self else {
@@ -618,6 +695,21 @@ public actor HostService {
     tries.append(now)
     exchanging = number
     return true
+  }
+
+  // A proof that matches no invite counts as a try, so a secret can't be guessed at any faster than a code.
+  private func check(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
+    let now = elapsed()
+    let spent = invites.check(proof, mac: link.local, viewer: link.peer, at: now)
+    tries.removeAll { $0 + Self.minute <= now }
+    if spent == .ranOut, tries.count < Self.triesPerMinute {
+      tries.append(now)
+    }
+    return spent
+  }
+
+  private func spend(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
+    invites.spend(proof, mac: link.local, viewer: link.peer, at: elapsed())
   }
 
   private func endExchange(_ number: Int) {

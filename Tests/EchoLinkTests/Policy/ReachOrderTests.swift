@@ -26,6 +26,15 @@ struct ReachOrderTests {
     #expect(ReachOrder.addresses(asked: "work.local", routes: noIPv4) == ["work.local", "fd7a:115c:a1e0:0:0:0:0:1234"])
   }
 
+  @Test("the route a code carries is the IPv4 address, else the IPv6 one, and never the name")
+  func codesAddress() throws {
+    let (name, ipv4, ipv6) = (try #require(name), try #require(ipv4), try #require(ipv6))
+    #expect(ReachOrder.address([name, ipv6, ipv4]) == ipv4)
+    #expect(ReachOrder.address([name, ipv6]) == ipv6)
+    #expect(ReachOrder.address([name]) == nil)
+    #expect(ReachOrder.address([]) == nil)
+  }
+
   @Test("the name is tried when the routes hold no address")
   func nameLast() throws {
     let routes = [try #require(name)]

@@ -24,9 +24,21 @@ public enum ReachOrder {
   /// - Parameter routes: The Mac's routes.
   /// - Returns: The route, or nil when it has none.
   public static func route(_ routes: [TailnetRoute]) -> String? {
-    let route = preferred.lazy
+    first(preferred, in: routes)?.address
+  }
+
+  /// The one route a code carries for a Mac: its IPv4 address, else its IPv6 one, and never its name, which every
+  /// session tells a viewer once it is in.
+  ///
+  /// - Parameter routes: The Mac's routes.
+  /// - Returns: The address, or nil when it has none.
+  public static func address(_ routes: [TailnetRoute]) -> TailnetRoute? {
+    first(preferred.filter { $0 != .name }, in: routes)
+  }
+
+  private static func first(_ kinds: [TailnetRoute.Kind], in routes: [TailnetRoute]) -> TailnetRoute? {
+    kinds.lazy
       .compactMap { kind in routes.first { $0.kind == kind } }
       .first
-    return route?.address
   }
 }
