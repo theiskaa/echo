@@ -80,8 +80,6 @@ public actor Transfers {
   }
 
   /// Sends dropped files once those before them have gone.
-  ///
-  /// - Parameter drop: The drop.
   public nonisolated func add(_ drop: FileDrop) {
     let (taken, wake, current) = queue.withLock { queue in
       // A paste made while no session serves would land late, over whatever was copied there since.

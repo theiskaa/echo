@@ -5,7 +5,6 @@ import EchoViewer
 extension VisitSurface {
   /// The main window's pane, which every visit uses in turn.
   ///
-  /// - Parameter pane: The pane.
   /// - Returns: The surface over it.
   static func pane(_ pane: PicturePane) -> VisitSurface {
     VisitSurface(

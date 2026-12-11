@@ -17,7 +17,6 @@ package final class SideArrivals: Sendable {
 
   /// Hands a stream the other Mac opened to the session.
   ///
-  /// - Parameter stream: The stream.
   /// - Returns: Whether the session took it; when not, the caller ends it.
   package func offer(_ stream: SideStream<FileMessage>) -> Bool {
     phase.withLock { phase in

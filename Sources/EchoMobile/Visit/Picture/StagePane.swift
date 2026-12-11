@@ -115,8 +115,6 @@ final class StagePane {
   }
 
   /// Fit or 100%, as a pinch asks: the visit is asked for it.
-  ///
-  /// - Parameter scale: The scale.
   func ask(_ scale: ViewerScale) {
     events.scale(scale)
   }
@@ -156,8 +154,6 @@ final class StagePane {
 
   /// Plays the line about how the scene left at the picture's foot. Once it has played it is let go, so the line
   /// there, should it play again in this visit, is the control shortcut's.
-  ///
-  /// - Parameter line: The line.
   func play(_ line: SwitchHint) {
     lines.switchLine = line
     lines.plays += 1
@@ -223,8 +219,6 @@ final class StagePane {
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit.
-  ///
-  /// - Parameter display: The display.
   func show(display: DisplayInfo) {
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))

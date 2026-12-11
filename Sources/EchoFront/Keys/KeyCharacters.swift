@@ -20,7 +20,6 @@ package enum KeyCharacters {
 
   /// The modifiers in the order macOS writes them: "fn⌃⌥⇧⌘".
   ///
-  /// - Parameter modifiers: The modifiers.
   /// - Returns: Their symbols.
   package static func symbols(_ modifiers: Modifiers) -> String {
     symbolList(modifiers)
@@ -29,7 +28,6 @@ package enum KeyCharacters {
 
   /// Each modifier's symbol, in the order macOS writes them: "fn", "⌃", "⌥", "⇧", "⌘".
   ///
-  /// - Parameter modifiers: The modifiers.
   /// - Returns: Their symbols, one each.
   static func symbolList(_ modifiers: Modifiers) -> [String] {
     let order: [(modifier: Modifiers, symbol: String)] = [

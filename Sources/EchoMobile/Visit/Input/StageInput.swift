@@ -106,7 +106,6 @@ final class StageInput {
 
   /// A key went down on a view taking the keys.
   ///
-  /// - Parameter press: The press.
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     note(.keyOrClick)
@@ -119,7 +118,6 @@ final class StageInput {
 
   /// A key came up on a view taking the keys, or its press was cancelled.
   ///
-  /// - Parameter press: The press.
   /// - Returns: Whether it goes on to the system.
   func ended(_ press: KeyPress) -> Bool {
     keys.ended(press) == .passOn
@@ -671,8 +669,6 @@ final class StageInput {
 
   /// A system action, from a gesture or More's key for it: it goes for the Mac to carry out its own way, after Switch
   /// Apps' ⌘ comes up; no latch goes with it, and none is used up.
-  ///
-  /// - Parameter action: The action.
   func systemAction(_ action: SystemAction) {
     guard controlling else {
       return

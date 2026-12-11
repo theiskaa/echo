@@ -60,7 +60,6 @@ struct Screen {
 
   /// A display's size in pixels.
   ///
-  /// - Parameter display: The display.
   /// - Returns: Its width and height.
   static func pixels(of display: SCDisplay) -> (width: Int, height: Int) {
     guard let mode = CGDisplayCopyDisplayMode(display.displayID) else {

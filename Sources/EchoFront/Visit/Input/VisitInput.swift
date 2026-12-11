@@ -48,8 +48,6 @@ package final class VisitInput {
   /// Sends a message, after a paste being read. A let go goes at once, and the ⌘V being read, with the input behind
   /// it, never goes, nor one waiting for a late paste: control stopped, so nothing stays held there and nothing reaches
   /// a later session.
-  ///
-  /// - Parameter message: The message.
   package func input(_ message: InputMessage) {
     guard case .letGo = message else {
       if waiting == nil {
@@ -163,8 +161,6 @@ package final class VisitInput {
   }
 
   /// Puts text copied on the shared Mac on this device's clipboard.
-  ///
-  /// - Parameter text: The text.
   func write(_ text: ClipboardText) {
     clipboard.writeText(text)
   }

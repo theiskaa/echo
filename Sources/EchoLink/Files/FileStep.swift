@@ -47,7 +47,6 @@ enum FileStep: Sendable, Equatable {
 
   /// Entries and data as parts, each run of data between two entries joined.
   ///
-  /// - Parameter messages: The messages.
   /// - Returns: The parts; nil when a message is neither an entry nor data.
   static func parts(of messages: [FileMessage]) -> [Part]? {
     var parts: [Part] = []

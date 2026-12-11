@@ -58,7 +58,6 @@ public struct MobileSettingsState: Equatable, Sendable {
 
   /// A section's name, as its row on the first page says it, which its page's bar shows.
   ///
-  /// - Parameter section: The section.
   /// - Returns: Its name; empty for a section the first page doesn't list.
   public func title(of section: SettingsSection) -> String {
     let rows = sections.joined()

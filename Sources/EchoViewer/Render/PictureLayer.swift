@@ -10,8 +10,6 @@ public enum PictureLayer {
   private static let drawables = 3
 
   /// Sets up `layer` to draw pictures into.
-  ///
-  /// - Parameter layer: The layer.
   public static func setUp(_ layer: CAMetalLayer) {
     layer.device = MTLCreateSystemDefaultDevice()
     layer.pixelFormat = .bgra8Unorm

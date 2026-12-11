@@ -5,7 +5,6 @@ public enum WireText {
 
   /// Whether every character may be shown.
   ///
-  /// - Parameter text: The text.
   /// - Returns: Whether it holds nothing that can't be shown.
   static func isReadable(_ text: String) -> Bool {
     text.unicodeScalars.allSatisfy(isAllowed)
@@ -13,7 +12,6 @@ public enum WireText {
 
   /// The text with what can't be read dropped, cut at a character boundary to fit.
   ///
-  /// - Parameter text: The text.
   /// - Returns: The text as it may be sent and shown.
   public static func fitted(_ text: String) -> String {
     var fitted = String(String.UnicodeScalarView(text.unicodeScalars.filter(isAllowed)))

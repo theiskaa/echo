@@ -6,8 +6,6 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   public private(set) var macs: [PairedMac]
 
   /// Creates the list.
-  ///
-  /// - Parameter macs: The Macs.
   public init(_ macs: [PairedMac] = []) {
     self.macs = macs
   }
@@ -23,8 +21,6 @@ public struct PairedMacs: Equatable, Sendable, Codable {
   /// Adds a Mac, replacing one with the same key. What is already known stays: an address when the new one has
   /// none, leave to connect here, and its routes, which only the Mac itself changes. An address belongs to one Mac:
   /// another Mac stored there loses it, and goes if nothing is left.
-  ///
-  /// - Parameter mac: The Mac.
   public mutating func remember(_ mac: PairedMac) {
     if let address = mac.address {
       for other in macs where other.key != mac.key && other.address == address {

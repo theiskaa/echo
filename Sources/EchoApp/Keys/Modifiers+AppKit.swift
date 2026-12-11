@@ -9,8 +9,6 @@ nonisolated extension Modifiers {
   ]
 
   /// The modifiers held, from an event's flags.
-  ///
-  /// - Parameter flags: The flags.
   init(_ flags: NSEvent.ModifierFlags) {
     self = Self.flagPairs.reduce(into: Modifiers()) { result, pair in
       if flags.contains(pair.flag) {

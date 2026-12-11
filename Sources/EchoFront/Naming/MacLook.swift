@@ -25,7 +25,6 @@ package struct MacLook: Equatable, Codable {
 
   /// Reads a saved look. An icon a later version added, which this one doesn't draw, is automatic here.
   ///
-  /// - Parameter decoder: The decoder.
   /// - Throws: When the saved look isn't readable.
   package init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)

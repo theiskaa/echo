@@ -68,8 +68,6 @@ nonisolated struct SystemSwipe {
 
   /// The stage sent a message: what it does on the Mac to Mission Control and the app's windows, as far as this swipe
   /// can tell, is kept. Every message the stage sends comes here, this swipe's own actions among them.
-  ///
-  /// - Parameter message: The message.
   mutating func sent(_ message: InputMessage) {
     switch message {
     case .pointer:

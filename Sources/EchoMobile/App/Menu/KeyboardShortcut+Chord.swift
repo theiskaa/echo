@@ -11,8 +11,6 @@ extension KeyboardShortcut {
   }
 
   /// The control shortcut as a menu item's key.
-  ///
-  /// - Parameter shortcut: The shortcut.
   init(_ shortcut: ControlShortcut) {
     // A shortcut kept always types a character; Esc's is the escape key's own.
     let typed = shortcut.character.first.map { KeyEquivalent($0) } ?? .escape

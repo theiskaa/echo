@@ -110,7 +110,6 @@ nonisolated enum KeyRowWords {
 
   /// What VoiceOver reads of a key after a pause: what the mode does, and the gesture that does a system action.
   ///
-  /// - Parameter key: The key.
   /// - Returns: The hint; nil for a key that needs none.
   static func hint(_ key: KeyRowKey) -> String? {
     switch key {

@@ -54,8 +54,6 @@ public struct Watching: Equatable, Sendable {
   }
 
   /// Takes in a notice from the Mac.
-  ///
-  /// - Parameter notice: The notice.
   public mutating func note(_ notice: Notice) {
     switch notice {
     case .locked:

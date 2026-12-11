@@ -21,7 +21,6 @@ enum SystemActions {
 
   /// How an action is carried out.
   ///
-  /// - Parameter action: The action.
   /// - Returns: Its route.
   static func route(_ action: SystemAction) -> Route {
     switch action {
@@ -41,7 +40,6 @@ enum SystemActions {
   /// Whether the action acts on the display macOS takes as active, which follows the pointer when displays have their
   /// own desktops: the pointer goes onto the display shown first, so what moves is what the viewer sees.
   ///
-  /// - Parameter action: The action.
   /// - Returns: Whether it does.
   static func followsPointer(_ action: SystemAction) -> Bool {
     switch action {

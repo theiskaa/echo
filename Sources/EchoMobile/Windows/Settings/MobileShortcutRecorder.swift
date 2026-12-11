@@ -55,7 +55,6 @@ final class MobileShortcutRecorder {
 
   /// A key went down in the view taking the keys.
   ///
-  /// - Parameter press: The press.
   /// - Returns: Whether the recorder took it; while it doesn't record, it takes none.
   func began(_ press: KeyPress) -> Bool {
     guard isRecording, let read = reader.read(press, down: true, periodEscapes: preferences.periodEscapes) else {
@@ -82,7 +81,6 @@ final class MobileShortcutRecorder {
 
   /// A key came up, or its press was cancelled, in the view taking the keys.
   ///
-  /// - Parameter press: The press.
   /// - Returns: Whether the recorder took it.
   func ended(_ press: KeyPress) -> Bool {
     _ = reader.read(press, down: false)

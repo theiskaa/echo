@@ -46,7 +46,6 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
 
   /// A paired Mac, by its row's id.
   ///
-  /// - Parameter id: The id.
   /// - Returns: The Mac, while it is paired.
   public func mac(_ id: String) -> RememberedMac? {
     list.macs.first { $0.id == id }

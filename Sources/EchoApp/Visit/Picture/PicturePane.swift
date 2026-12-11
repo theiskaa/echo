@@ -192,8 +192,6 @@ final class PicturePane: NSView {
   }
 
   /// Takes the display shown: the picture's shape, for input, Fit and the viewport, which is reported if it changed.
-  ///
-  /// - Parameter display: The display.
   func show(display: DisplayInfo) {
     let reshaped = self.display?.pixelWidth != display.pixelWidth || self.display?.pixelHeight != display.pixelHeight
     self.display = display
@@ -208,8 +206,6 @@ final class PicturePane: NSView {
 
   /// Fit, or one of the other Mac's pixels per pixel here, with the picture scrolling and opening at its top left,
   /// where its menu bar is; the viewport is reported if it changed.
-  ///
-  /// - Parameter scale: The scale.
   func show(scale: ViewerScale) {
     self.scale = scale
     picture.isScrolling = scale == .actual

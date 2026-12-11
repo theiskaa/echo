@@ -3,7 +3,6 @@ import EchoLink
 extension MacLooks {
   /// A listed Mac's look.
   ///
-  /// - Parameter mac: The Mac.
   /// - Returns: Its look.
   package func look(of mac: ListedMac) -> MacLook {
     look(mac.choiceID)
@@ -11,7 +10,6 @@ extension MacLooks {
 
   /// A paired Mac's look.
   ///
-  /// - Parameter mac: The Mac.
   /// - Returns: Its look.
   package func look(of mac: PairedMac) -> MacLook {
     look(ListedMac.choiceID(key: mac.key))

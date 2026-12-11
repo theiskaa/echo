@@ -96,7 +96,6 @@ public struct FileIntake: Sendable {
 
   /// An entry came.
   ///
-  /// - Parameter entry: The entry.
   /// - Returns: Why the transfer fails, or nil to make it; for the open file's entry come again, nil to go on with it.
   public mutating func take(_ entry: FileEntry) -> FileFailure? {
     if reopened {

@@ -40,15 +40,12 @@
 
     /// What a gesture does: one the stage made or knows, else the system's.
     ///
-    /// - Parameter gesture: The gesture.
     /// - Returns: What it does.
     func kind(of gesture: UIGestureRecognizer) -> StageGesture {
       kinds[ObjectIdentifier(gesture)] ?? .system
     }
 
     /// The scroll view's own pan, which the stage's gestures are ordered against.
-    ///
-    /// - Parameter pan: The pan.
     func know(picturePan pan: UIGestureRecognizer) {
       kinds[ObjectIdentifier(pan)] = .pictureScroll
     }

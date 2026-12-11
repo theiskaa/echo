@@ -50,7 +50,6 @@ public struct KeyRowState: Equatable, Sendable {
 
   /// The caps of `keys`, in their order, leaving out any it doesn't have.
   ///
-  /// - Parameter keys: The keys.
   /// - Returns: Their caps.
   public func caps(_ keys: [KeyRowKey]) -> [KeyRowCap] {
     let all = caps + more

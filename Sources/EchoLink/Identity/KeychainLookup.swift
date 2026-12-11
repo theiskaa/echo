@@ -11,8 +11,6 @@ enum KeychainLookup: Equatable {
   case unreadable
 
   /// The meaning of a status from `SecItemCopyMatching`.
-  ///
-  /// - Parameter status: The status.
   init(_ status: OSStatus) {
     switch status {
     case errSecSuccess: self = .found

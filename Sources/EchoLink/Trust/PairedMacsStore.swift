@@ -122,7 +122,6 @@ public actor PairedMacsStore {
 
   /// Adds or updates a Mac and saves the list.
   ///
-  /// - Parameter mac: The Mac.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
   public func remember(_ mac: PairedMac) async throws(LinkError) {
     try await change { $0.remember(mac) }

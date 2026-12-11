@@ -52,7 +52,6 @@ struct VisitState {
 
   /// The other Mac couldn't carry out a system action: whether that is said, which it is the first time in the visit.
   ///
-  /// - Parameter action: The action.
   /// - Returns: Whether to say it.
   mutating func refused(_ action: SystemAction) -> Bool {
     refusedActions.insert(action).inserted

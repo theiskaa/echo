@@ -9,7 +9,6 @@ extension LinkHealth {
 
   /// Reads a connection's health from Network's data transfer report, across all its paths.
   ///
-  /// - Parameter connection: The connection.
   /// - Returns: The reading, or nil when Network gives none in time or the caller is cancelled.
   static func read(_ connection: NetworkConnection<QUIC>) async -> LinkHealth? {
     // A real report is read on the real clock: never in a unit test.

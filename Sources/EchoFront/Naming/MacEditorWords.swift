@@ -52,7 +52,6 @@ package enum MacEditorWords {
 
   /// What VoiceOver and the pointer's help call an icon.
   ///
-  /// - Parameter icon: The icon.
   /// - Returns: Its name.
   package static func icon(_ icon: MacIcon) -> String {
     switch icon {

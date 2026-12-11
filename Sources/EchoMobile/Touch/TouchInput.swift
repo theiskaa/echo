@@ -58,8 +58,6 @@ nonisolated struct TouchInput {
 
   /// A message went to the Mac: Trackpad mode's pointer stays where the Mac's was sent, and the system swipes forget
   /// what they left open unless it was theirs.
-  ///
-  /// - Parameter message: The message.
   mutating func noted(_ message: InputMessage) {
     swipe.sent(message)
     switch message {

@@ -35,7 +35,6 @@ public struct PairedMac: Equatable, Sendable, Codable {
   /// Reads a saved Mac; a list saved before it said whether a Mac may control lets it, as it could then, and one saved
   /// before routes, or with routes that can't be read, holds none, which the Mac's next session says again.
   ///
-  /// - Parameter decoder: The decoder.
   /// - Throws: When the saved Mac isn't readable.
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)

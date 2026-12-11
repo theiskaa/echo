@@ -11,8 +11,6 @@ public struct ClipboardText: WireMessage {
   public let text: String
 
   /// Text to send; nil when it is longer than ``longest``.
-  ///
-  /// - Parameter text: The text.
   public init?(_ text: String) {
     guard text.utf8.count <= Self.longest else {
       return nil

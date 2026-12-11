@@ -6,7 +6,6 @@ extension TailnetRoute: Codable {
 
   /// Reads a route kept with a paired Mac; one that isn't a route can't be read.
   ///
-  /// - Parameter decoder: The decoder.
   /// - Throws: When it isn't readable, or isn't a route.
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -20,7 +19,6 @@ extension TailnetRoute: Codable {
 
   /// Writes the route, as a paired Mac keeps it.
   ///
-  /// - Parameter encoder: The encoder.
   /// - Throws: When the encoder fails.
   public func encode(to encoder: any Encoder) throws {
     var values = encoder.container(keyedBy: CodingKeys.self)

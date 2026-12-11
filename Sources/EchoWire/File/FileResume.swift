@@ -29,7 +29,6 @@ public struct FileResume: WireMessage {
   /// Whether the shared Mac may refuse it so: a drop it takes up only as it would take the offer, room among it; a copy
   /// it sends only while the viewer may control it, and while it holds it.
   ///
-  /// - Parameter refusal: The refusal.
   /// - Returns: Whether it may answer this resume.
   public func allows(_ refusal: FileRefusal) -> Bool {
     switch refusal {

@@ -10,7 +10,6 @@ final class FrameDecoder {
 
   /// Decodes one frame, at once.
   ///
-  /// - Parameter frame: The frame.
   /// - Returns: The picture, or nil when it can't be decoded, such as before the first key frame.
   func decode(_ frame: Frame) -> CVPixelBuffer? {
     if !frame.parameterSets.isEmpty {

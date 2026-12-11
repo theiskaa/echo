@@ -22,7 +22,6 @@ public struct LaneStream<Message: LaneMessage>: Sendable {
 
   /// Sends one message.
   ///
-  /// - Parameter message: The message.
   /// - Throws: ``LinkError/closed`` when the connection has ended.
   public func send(_ message: Message) async throws(LinkError) {
     try await sendBytes(message.encoded())

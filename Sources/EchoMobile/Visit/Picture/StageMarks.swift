@@ -40,8 +40,6 @@
     }
 
     /// The drawn pointer takes the Mac's pointer's shape, its hot spot staying where it is.
-    ///
-    /// - Parameter shape: The shape.
     func look(_ shape: PointerShape) {
       guard shape != self.shape else {
         return

@@ -35,8 +35,6 @@ public struct Seal: @unchecked Sendable {
 
   /// Records `serial` as the newest, unless a newer one is recorded already, as another copy of Echo may have; one
   /// that can't be read now is left for the next read of the list to raise.
-  ///
-  /// - Parameter serial: The serial.
   func record(_ serial: UInt64) {
     guard let recorded = counter.read(), recorded < serial else {
       return

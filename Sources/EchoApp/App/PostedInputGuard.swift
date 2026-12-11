@@ -139,7 +139,6 @@ final class PostedInputGuard {
 
   /// The window a mouse event reaching the tap goes to, as the window server tells it; nil when it doesn't.
   ///
-  /// - Parameter event: The event.
   /// - Returns: The window's number, or nil.
   nonisolated static func window(of event: CGEvent) -> Int? {
     let number = event.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)

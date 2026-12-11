@@ -321,7 +321,6 @@ nonisolated struct KeyRowPresses {
 
   /// A key's code on the Mac; nil for a key that sends none itself.
   ///
-  /// - Parameter key: The key.
   /// - Returns: Its code.
   static func code(_ key: KeyRowKey) -> UInt16? {
     switch key {
@@ -349,7 +348,6 @@ nonisolated struct KeyRowPresses {
 
   /// The system action a key of More's tray asks the Mac for; nil for a key that is none.
   ///
-  /// - Parameter key: The key.
   /// - Returns: The action.
   static func action(_ key: KeyRowKey) -> SystemAction? {
     switch key {

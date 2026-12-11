@@ -10,8 +10,6 @@ public struct SystemActionRequest: WireMessage {
   public var sent: UInt64 = 0
 
   /// Asks for an action.
-  ///
-  /// - Parameter action: The action.
   public init(_ action: SystemAction) {
     self.action = action
   }

@@ -10,7 +10,6 @@ enum DropReader {
 
   /// What was let go on a dragging pasteboard: its file URLs, or else the files its promises hand over.
   ///
-  /// - Parameter pasteboard: The pasteboard.
   /// - Returns: The drop; nil when it holds neither.
   static func dropped(on pasteboard: NSPasteboard) -> Dropped? {
     let files = files(on: pasteboard)

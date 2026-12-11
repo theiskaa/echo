@@ -35,7 +35,6 @@ public struct SideStream<Message: LaneMessage>: Sendable {
 
   /// Sends one message.
   ///
-  /// - Parameter message: The message.
   /// - Throws: ``LinkError/closed`` when the stream or the connection has ended, or this Mac finished its direction.
   public func send(_ message: Message) async throws(LinkError) {
     try await sendBytes(message.encoded())

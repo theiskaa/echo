@@ -7,8 +7,6 @@ public struct ActionOff: WireMessage {
   public let action: SystemAction
 
   /// Says an action couldn't be carried out.
-  ///
-  /// - Parameter action: The action.
   public init(_ action: SystemAction) {
     self.action = action
   }

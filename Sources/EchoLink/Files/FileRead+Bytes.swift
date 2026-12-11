@@ -4,7 +4,6 @@ import Synchronization
 extension FileRead {
   /// One file's bytes held in memory, read from their start.
   ///
-  /// - Parameter bytes: The bytes.
   /// - Returns: The read.
   public static func bytes(_ bytes: Data) -> FileRead {
     let cursor = Cursor()

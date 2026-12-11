@@ -14,8 +14,6 @@ public struct FileData: WireMessage {
   }
 
   /// A piece of a file; nil when it is empty or longer than ``longest``.
-  ///
-  /// - Parameter bytes: The bytes.
   public init?(_ bytes: Data) {
     guard Self.isAllowed(bytes.count) else {
       return nil

@@ -110,7 +110,6 @@ final class StageKeys {
 
   /// A key went down.
   ///
-  /// - Parameter press: The press.
   /// - Returns: What it did.
   func began(_ press: KeyPress) -> Outcome {
     guard let read = reader.read(press, down: true, periodEscapes: choice().periodEscapes) else {
@@ -154,7 +153,6 @@ final class StageKeys {
 
   /// A key came up, or the system cancelled its press, as when the scene left with it held: its up goes as any up.
   ///
-  /// - Parameter press: The press.
   /// - Returns: What it did.
   func ended(_ press: KeyPress) -> Outcome {
     guard let read = reader.read(press, down: false, periodEscapes: choice().periodEscapes) else {
@@ -258,7 +256,6 @@ final class StageKeys {
   /// the person controls the Mac, so its layout keeps up while watching; its keys go only while controlling, and the
   /// row is let go as control stops.
   ///
-  /// - Parameter change: The change.
   /// - Returns: What the keys did: ``Outcome/toggle`` when the control shortcut went down among them.
   @discardableResult
   func row(_ change: (inout KeyRowPresses, Modifiers) -> [Key]) -> Outcome {

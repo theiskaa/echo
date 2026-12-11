@@ -14,8 +14,6 @@ final class InputOutbox: Sendable {
   private let state = Mutex(State())
 
   /// Queues a message.
-  ///
-  /// - Parameter message: The message.
   func put(_ message: InputMessage) {
     let reader = state.withLock { state -> CheckedContinuation<InputMessage?, Never>? in
       guard !state.closed else {
@@ -36,8 +34,6 @@ final class InputOutbox: Sendable {
   }
 
   /// Drops whatever waits and queues `message` alone, so it goes before anything put after it.
-  ///
-  /// - Parameter message: The message.
   func replaceWaiting(with message: InputMessage) {
     let reader = state.withLock { state -> CheckedContinuation<InputMessage?, Never>? in
       guard !state.closed else {

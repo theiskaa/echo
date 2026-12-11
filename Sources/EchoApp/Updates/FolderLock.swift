@@ -10,7 +10,6 @@ nonisolated final class FolderLock: Sendable {
 
   /// Takes the lock on `folder`, without waiting.
   ///
-  /// - Parameter folder: The folder.
   /// - Throws: ``UpdateFailure/busy`` when another holds it, ``UpdateFailure/location`` when the folder can't be
   ///   opened.
   init(on folder: URL) throws(UpdateFailure) {

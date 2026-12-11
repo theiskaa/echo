@@ -46,7 +46,6 @@ public struct MacDirectory: Equatable, Sendable {
 
   /// Whether the Mac at `address` answered as sharing.
   ///
-  /// - Parameter address: The address.
   /// - Returns: Whether it is sharing; nil until it has been asked.
   public func isSharing(_ address: String) -> Bool? {
     answers[address].map { $0 != nil }
@@ -54,7 +53,6 @@ public struct MacDirectory: Equatable, Sendable {
 
   /// The key the Mac at `address` answered with.
   ///
-  /// - Parameter address: The address.
   /// - Returns: The key; nil until it answered as sharing.
   public func key(at address: String) -> KeyHash? {
     answers[address] ?? nil

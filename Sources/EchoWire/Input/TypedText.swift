@@ -16,8 +16,6 @@ public struct TypedText: WireMessage {
   public var sent: UInt64 = 0
 
   /// Text to send; nil when it is empty, longer than ``longest``, or holds a control character.
-  ///
-  /// - Parameter text: The text.
   public init?(_ text: String) {
     guard Self.isAllowed(text) else {
       return nil

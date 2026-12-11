@@ -4,8 +4,6 @@ public struct StatsState: Equatable, Sendable {
   public var lines: [StatsLine]
 
   /// Creates the state.
-  ///
-  /// - Parameter lines: The lines.
   public init(lines: [StatsLine]) {
     self.lines = lines
   }

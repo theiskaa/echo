@@ -7,7 +7,6 @@ extension VisitSurface {
   /// saw go down. The Mac's pointer's shape reaches the pointer Trackpad mode draws, as fingers leave no pointer of
   /// the iPad's own. Nothing is dragged out of it.
   ///
-  /// - Parameter pane: The pane.
   /// - Returns: The surface over it.
   static func stage(_ pane: StagePane) -> VisitSurface {
     VisitSurface(

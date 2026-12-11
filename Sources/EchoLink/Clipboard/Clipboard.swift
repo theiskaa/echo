@@ -53,8 +53,6 @@
     }
 
     /// Puts text the other Mac sent on the clipboard.
-    ///
-    /// - Parameter text: The text.
     public func write(_ text: ClipboardText) {
       pasteboard.clearContents()
       pasteboard.setString(text.text, forType: .string)
