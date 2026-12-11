@@ -65,8 +65,10 @@ public struct Invites: Sendable {
     return nil
   }
 
-  /// Ends every invite, as when the code stops showing: none is good from now.
+  /// Ends every invite, as when the code stops showing: none is good from now, and no secret is held, a used one's
+  /// neither.
   public mutating func end() {
     good = []
+    used = []
   }
 }

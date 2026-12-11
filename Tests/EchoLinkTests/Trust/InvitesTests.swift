@@ -71,7 +71,7 @@ struct InvitesTests {
     #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(3)) == nil)
   }
 
-  @Test("no invite is good after they all end")
+  @Test("no invite is good after they all end, and a used one's secret is held no longer")
   func ended() {
     var invites = Invites()
     invites.show(first, at: .zero)
@@ -79,6 +79,10 @@ struct InvitesTests {
     invites.end()
     #expect(check(invites, first, at: .seconds(31)) == .ranOut)
     #expect(check(invites, second, at: .seconds(31)) == .ranOut)
+    invites.show(first, at: .seconds(40))
+    #expect(invites.spend(proof(first), mac: mac, viewer: viewer, at: .seconds(41)) == nil)
+    invites.end()
+    #expect(check(invites, first, at: .seconds(42)) == .ranOut)
   }
 
   @Test("a proof made for another viewer's key, another Mac's, or with a secret never shown, reads as ran out")
