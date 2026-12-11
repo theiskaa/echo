@@ -49,7 +49,7 @@ struct MobileRoot: View {
   @ViewBuilder private var content: some View {
     #if DEBUG && os(iOS)
       if let sample = SampleLaunch.current {
-        SampleRoot(sample: sample)
+        SampleRoot(sample: sample, kind: kind)
       } else {
         window
       }

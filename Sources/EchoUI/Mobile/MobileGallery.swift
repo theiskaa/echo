@@ -13,9 +13,13 @@
   /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else
   /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
   /// it is narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers
-  /// do on the picture can be looked at too, and tells it the picture's room as the window does.
+  /// do on the picture can be looked at too, and tells it the picture's room as the window does. Its samples are drawn
+  /// for the device given, as the window there draws them: its sentences name it, and its bar's View menu holds what
+  /// that device's menu bar would.
   public struct MobileGallery<Stage: View>: View {
     let name: String
+    // The device the samples are drawn for.
+    private let device: SampleDevice
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
     private let stage: Stage?
     // Receives the picture's room as the window measures it, for a live stage.
@@ -45,6 +49,7 @@
     ///
     /// - Parameters:
     ///   - name: The name of the sample to show.
+    ///   - device: The device to draw it for.
     ///   - width: How wide to draw it, in points; nil for the window's width.
     ///   - compact: Whether to draw it one column wide.
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
@@ -53,6 +58,7 @@
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
       name: String,
+      device: SampleDevice = .iPad,
       width: CGFloat? = nil,
       compact: Bool = false,
       screen: Color? = nil,
@@ -61,19 +67,24 @@
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
+      self.device = device
       self.stage = stage
       self.room = room
       self.width = width
       self.compact = compact
       self.screen = screen
-      var sample = PreviewStates.mobileMains.first { $0.name == name }?.state
+      var sample = SampleDevice.$current.withValue(device) {
+        PreviewStates.mobileMains.first { $0.name == name }?
+          .state
+      }
       if let shape, sample?.picture?.shape != nil {
         sample?.picture?.shape = shape
       }
       _state = State(initialValue: sample)
-      settings = sample?.settings ?? PreviewStates.mobileSettings
+      let mark = sample?.bar?.saving
+      settings = sample?.settings ?? SampleDevice.$current.withValue(device) { PreviewStates.mobileSettings }
       keys = sample?.keys
-      savingCard = sample?.savingCard ?? PreviewStates.savingCard(for: sample?.bar?.saving)
+      savingCard = sample?.savingCard ?? SampleDevice.$current.withValue(device) { PreviewStates.savingCard(for: mark) }
     }
 
     /// The view's content.
@@ -130,10 +141,10 @@
       case .settingsPath(let path):
         state?.settings?.path = path
       case .main(.edit(let target, .onRow)):
-        state?.editor = PreviewStates.mobileRowEditing.editor
+        state?.editor = rowEditor
         state?.editor?.target = target
       case .main(.edit(_, .onPage)):
-        var editor = PreviewStates.mobileRowEditing.editor
+        var editor = rowEditor
         editor?.place = .onPage
         pageEditor(editor)
       case .main(.editor(.save)), .main(.editor(.cancel)):
@@ -165,6 +176,13 @@
         state?.settings?.picture.saveEnergy?.isOn = on
       default:
         break
+      }
+    }
+
+    // The editor of a Mac's name and icon, as the sample's row opens it.
+    private var rowEditor: MacEditorState? {
+      SampleDevice.$current.withValue(device) {
+        PreviewStates.mobileRowEditing.editor
       }
     }
 

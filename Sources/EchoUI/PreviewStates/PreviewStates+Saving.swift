@@ -4,11 +4,14 @@
   extension PreviewStates {
     /// The mark in each of its three drawings: the leaf of Low Power Mode, and the thermometer of a warm and a hot
     /// device.
-    static let savingMarks = [
-      PreviewSample(name: "leaf", state: savingMark("leaf.fill", .chosen, "Low Power Mode is on")),
-      PreviewSample(name: "warm", state: savingMark("thermometer.medium", .heat, "This iPad is warm")),
-      PreviewSample(name: "hot", state: savingMark("thermometer.high", .heat, "This iPad is hot")),
-    ]
+    static var savingMarks: [PreviewSample<SavingMarkState>] {
+      let device = SampleDevice.current.name
+      return [
+        PreviewSample(name: "leaf", state: savingMark("leaf.fill", .chosen, "Low Power Mode is on")),
+        PreviewSample(name: "warm", state: savingMark("thermometer.medium", .heat, "This \(device) is warm")),
+        PreviewSample(name: "hot", state: savingMark("thermometer.high", .heat, "This \(device) is hot")),
+      ]
+    }
 
     static func savingMark(_ symbol: String, _ tone: SavingMarkState.Tone, _ reason: String) -> SavingMarkState {
       SavingMarkState(
@@ -21,10 +24,18 @@
     }
 
     static let savingCapLine = "Studio's picture shows up to 30 frames a second."
-    static let savingScreenLine = "This iPad's screen may sleep sooner while Studio's screen is still."
-    static let savingHeatFootnote = "A warm iPad slows the picture even with Save Energy off, to protect it."
-    static let savingHotNote = "This iPad is hot. Studio's picture is slower until it cools."
-    static let savingWarmNote = "This iPad is warm. Studio's picture is slower until it cools."
+    static var savingScreenLine: String {
+      "This \(SampleDevice.current.name)'s screen may sleep sooner while Studio's screen is still."
+    }
+    static var savingHeatFootnote: String {
+      "A warm \(SampleDevice.current.name) slows the picture even with Save Energy off, to protect it."
+    }
+    static var savingHotNote: String {
+      "This \(SampleDevice.current.name) is hot. Studio's picture is slower until it cools."
+    }
+    static var savingWarmNote: String {
+      "This \(SampleDevice.current.name) is warm. Studio's picture is slower until it cools."
+    }
 
     /// The card as the mark `mark` opens it, with `lines` for its steps.
     static func savingCard(_ mark: SavingMarkState, lines: [String], isOn: Bool = true) -> SavingCardState {
@@ -39,27 +50,34 @@
       )
     }
 
-    static let savingLowPower = savingCard(savingMarks[0].state, lines: [savingCapLine, savingScreenLine])
+    static var savingLowPower: SavingCardState {
+      savingCard(savingMarks[0].state, lines: [savingCapLine, savingScreenLine])
+    }
     static let savingLowData = savingCard(
       savingMark("leaf.fill", .chosen, "Low Data Mode is on"),
       lines: [savingCapLine]
     )
-    static let savingWarm = savingCard(savingMarks[1].state, lines: [savingCapLine])
-    static let savingHot = savingCard(
-      savingMarks[2].state,
-      lines: ["Studio's picture shows up to 15 frames a second.", savingScreenLine]
-    )
+    static var savingWarm: SavingCardState {
+      savingCard(savingMarks[1].state, lines: [savingCapLine])
+    }
+    static var savingHot: SavingCardState {
+      savingCard(savingMarks[2].state, lines: ["Studio's picture shows up to 15 frames a second.", savingScreenLine])
+    }
     /// A warm device whose person turned Save Energy off: the picture is slower all the same.
-    static let savingWarmOff = savingCard(savingMarks[1].state, lines: [savingCapLine], isOn: false)
+    static var savingWarmOff: SavingCardState {
+      savingCard(savingMarks[1].state, lines: [savingCapLine], isOn: false)
+    }
 
     /// The card for each reason, and for a warm device with Save Energy off.
-    static let savingCards = [
-      PreviewSample(name: "low-power", state: savingLowPower),
-      PreviewSample(name: "low-data", state: savingLowData),
-      PreviewSample(name: "warm", state: savingWarm),
-      PreviewSample(name: "hot", state: savingHot),
-      PreviewSample(name: "warm-off", state: savingWarmOff),
-    ]
+    static var savingCards: [PreviewSample<SavingCardState>] {
+      [
+        PreviewSample(name: "low-power", state: savingLowPower),
+        PreviewSample(name: "low-data", state: savingLowData),
+        PreviewSample(name: "warm", state: savingWarm),
+        PreviewSample(name: "hot", state: savingHot),
+        PreviewSample(name: "warm-off", state: savingWarmOff),
+      ]
+    }
 
     /// The card a mark opens where a sample has none of its own: the one that names the mark's reason.
     static func savingCard(for mark: SavingMarkState?) -> SavingCardState {

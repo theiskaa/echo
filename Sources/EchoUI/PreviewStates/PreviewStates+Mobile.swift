@@ -5,37 +5,42 @@
     /// The person's iPad Air in landscape, in points with More Space on.
     static let iPadSize = CGSize(width: 1373, height: 954)
 
-    static let nameField = NameFieldState(label: "Your Mac will see this iPad as", text: "", placeholder: "iPad")
+    static var nameField: NameFieldState {
+      let device = SampleDevice.current.name
+      return NameFieldState(label: "Your Mac will see this \(device) as", text: "", placeholder: device)
+    }
 
     static var nameFieldTyped: NameFieldState {
       var field = nameField
-      field.label = "isswork will see this iPad as"
-      field.text = "Maya's iPad"
+      field.label = "isswork will see this \(SampleDevice.current.name) as"
+      field.text = "Maya's \(SampleDevice.current.name)"
       return field
     }
 
-    static let addMacFound = AddMacPageState(
-      title: "Add a Mac",
-      getEcho: "Echo needs to be open on your Mac too. Get it at echotail.net.",
-      share: "Share",
-      link: URL(string: "https://echotail.net"),
-      nearby: "Pair while you're near your Mac: someone at it needs to click Allow.",
-      naming: nameField,
-      network: "On this network",
-      macs: [sidebarMacs[0]],
-      pair: "Pair",
-      isLooking: false,
-      lookingTitle: "Looking for your Macs…",
-      localNetwork: nil,
-      openSettings: "Open Settings",
-      noNew: nil,
-      tailscale: "Over Tailscale",
-      typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
-      typedPlaceholder: "Name or address",
-      typed: "",
-      canPairTyped: false,
-      lookAgain: "Look Again"
-    )
+    static var addMacFound: AddMacPageState {
+      AddMacPageState(
+        title: "Add a Mac",
+        getEcho: "Echo needs to be open on your Mac too. Get it at echotail.net.",
+        share: "Share",
+        link: URL(string: "https://echotail.net"),
+        nearby: "Pair while you're near your Mac: someone at it needs to click Allow.",
+        naming: nameField,
+        network: "On this network",
+        macs: [sidebarMacs[0]],
+        pair: "Pair",
+        isLooking: false,
+        lookingTitle: "Looking for your Macs…",
+        localNetwork: nil,
+        openSettings: "Open Settings",
+        noNew: nil,
+        tailscale: "Over Tailscale",
+        typedHint: "Type its Tailscale name, such as studio.example.ts.net, or its address.",
+        typedPlaceholder: "Name or address",
+        typed: "",
+        canPairTyped: false,
+        lookAgain: "Look Again"
+      )
+    }
 
     static var addMacLooking: AddMacPageState {
       var page = addMacFound
@@ -69,39 +74,43 @@
       return page
     }
 
-    static let addMacPages = [
-      PreviewSample(name: "Found", state: addMacFound),
-      PreviewSample(name: "Looking", state: addMacLooking),
-      PreviewSample(name: "None on this network", state: addMacNoneNearby),
-      PreviewSample(name: "A name typed", state: addMacTyped),
-      PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
-    ]
+    static var addMacPages: [PreviewSample<AddMacPageState>] {
+      [
+        PreviewSample(name: "Found", state: addMacFound),
+        PreviewSample(name: "Looking", state: addMacLooking),
+        PreviewSample(name: "None on this network", state: addMacNoneNearby),
+        PreviewSample(name: "A name typed", state: addMacTyped),
+        PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
+      ]
+    }
 
-    static let mobileHome = MobileMainState(
-      macsHeading: "Your Macs",
-      macs: sidebarMacs,
-      selected: .mac("isswork"),
-      isLooking: false,
-      lookingTitle: "Looking for your Macs…",
-      add: "Add a Mac…",
-      menu: MacRowMenuState(
-        rename: "Rename…",
-        forget: "Forget",
-        macs: [
-          "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
-          "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
-        ]
-      ),
-      editor: nil,
-      settingsTitle: "Settings",
-      stage: .mac(mobilePage, naming: nil, away: nil),
-      bar: nil,
-      picture: nil,
-      isOnStage: false,
-      front: .page,
-      columns: .both,
-      settings: nil
-    )
+    static var mobileHome: MobileMainState {
+      MobileMainState(
+        macsHeading: "Your Macs",
+        macs: sidebarMacs,
+        selected: .mac("isswork"),
+        isLooking: false,
+        lookingTitle: "Looking for your Macs…",
+        add: "Add a Mac…",
+        menu: MacRowMenuState(
+          rename: "Rename…",
+          forget: "Forget",
+          macs: [
+            "isswork": pairedMac("isswork", "isswork.local", "laptopcomputer"),
+            "studio": pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+          ]
+        ),
+        editor: nil,
+        settingsTitle: "Settings",
+        stage: .mac(mobilePage, naming: nil, away: nil),
+        bar: nil,
+        picture: nil,
+        isOnStage: false,
+        front: .page,
+        columns: .both,
+        settings: nil
+      )
+    }
 
     /// isswork chosen with the list in front, as at launch: a window one column wide shows the list alone.
     static var mobileList: MobileMainState {
@@ -112,7 +121,7 @@
 
     static var mobilePage: MacPageState {
       var page = sharingPage
-      page.note = "Not opened from this iPad yet"
+      page.note = "Not opened from this \(SampleDevice.current.name) yet"
       return page
     }
 
@@ -140,7 +149,7 @@
       var state = mobileHome
       var page = mobilePage
       page.edit = nil
-      page.note = "Opening it asks isswork to allow this iPad."
+      page.note = "Opening it asks isswork to allow this \(SampleDevice.current.name)."
       state.stage = .mac(page, naming: nameFieldTyped, away: nil)
       return state
     }
@@ -239,7 +248,52 @@
     static var mobileCompare: ViewerMessage {
       var message = compare
       message.body = "If Studio shows the same code, tap They Match, then click Allow on Studio."
-      message.codeLabel = "This iPad shows"
+      message.codeLabel = "This \(SampleDevice.current.name) shows"
+      return message
+    }
+
+    /// The Mac's messages that name this device, as iOS says them: they name the device in hand, and draw it.
+    static var mobileNotAllowed: ViewerMessage {
+      var message = notAllowed
+      message.title = "Studio didn't allow this \(SampleDevice.current.name)"
+      return message
+    }
+
+    static var mobileLostPairing: ViewerMessage {
+      let device = SampleDevice.current.name
+      var message = lostPairing
+      message.body = "This \(device) lost its pairing. On Studio, forget \(device.inSentence), then try again."
+      message.helpPath = "Echo Settings › Macs › \(device.inSentence) › Forget"
+      return message
+    }
+
+    static var mobileOlder: ViewerMessage {
+      var message = older
+      message.body = "Studio has an older Echo than this \(SampleDevice.current.name). Update it there, then try again."
+      return message
+    }
+
+    static var mobileCodesDiffer: ViewerMessage {
+      var message = codesDiffer
+      message.body = """
+        The codes didn't match, so this \(SampleDevice.current.name) didn't connect. If they differ again, the Mac at \
+        that address may not be Studio.
+        """
+      return message
+    }
+
+    static var mobileCantDecode: ViewerMessage {
+      var message = cantDecode
+      message.device = SampleDevice.current.symbol
+      message.title = "This \(SampleDevice.current.name) can't show Studio's picture"
+      message.help = "If it keeps failing, restart this \(SampleDevice.current.name)."
+      return message
+    }
+
+    static var mobileCantDraw: ViewerMessage {
+      var message = cantDraw
+      message.device = SampleDevice.current.symbol
+      message.title = "This \(SampleDevice.current.name) can't draw other screens"
       return message
     }
 
@@ -281,7 +335,8 @@
     /// for Echo to be updated, and Close, the only button, is the next step.
     static var mobileNewer: MobileMainState {
       var message = newer
-      message.body = "Studio has a newer Echo than this iPad. Update Echo, then try again."
+      message.device = SampleDevice.current.symbol
+      message.body = "Studio has a newer Echo than this \(SampleDevice.current.name). Update Echo, then try again."
       message.action = ViewerAction(title: "Close", event: .close, isDefault: true)
       message.secondary = nil
       return mobileEnded(message, "Needs an update")
@@ -433,7 +488,10 @@
       state.stage = .message(
         ViewerMessage(
           title: "Echo can't start",
-          body: "Echo couldn't read or make this iPad's key. Restart this iPad, then open Echo again."
+          body: """
+            Echo couldn't read or make this \(SampleDevice.current.name)'s key. Restart this \
+            \(SampleDevice.current.name), then open Echo again.
+            """
         )
       )
       return state
@@ -468,7 +526,7 @@
         name: "Desk",
         own: "isswork",
         icon: .macMini,
-        note: "Only this iPad uses this name."
+        note: "Only this \(SampleDevice.current.name) uses this name."
       )
       return state
     }
@@ -483,7 +541,7 @@
           name: "Desk",
           own: "isswork",
           icon: .macMini,
-          note: "Only this iPad uses this name."
+          note: "Only this \(SampleDevice.current.name) uses this name."
         )
         state.stage = .mac(page, naming: naming, away: away)
       }
@@ -506,250 +564,256 @@
     static let litKeys = "keys-lit"
 
     /// Every state of the window on iOS, each under the short name a debug build shows it by.
-    static let mobileMains = [
-      PreviewSample(name: "list", state: mobileList),
-      PreviewSample(name: "mac", state: mobileHome),
-      PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
-      PreviewSample(name: "mac-page-editing", state: mobilePageEditing),
-      PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
-      PreviewSample(name: "mac-looking", state: mobileLooking),
-      PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
-      PreviewSample(name: "mac-away", state: mobileNoRouteAway),
-      PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(macs[2]))),
-      PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(panelVisiting.macs[2]))),
-      PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
-      PreviewSample(name: "opening", state: mobileOpening),
-      PreviewSample(name: "first-launch", state: mobileFirstLaunch),
-      PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
-      PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),
-      PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
-      PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
-      PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
-      PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
-      PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
-      PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
-      PreviewSample(name: "watching", state: mobileWatching),
-      PreviewSample(name: "controlling", state: mobileControlling),
-      PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
-      PreviewSample(name: "keys", state: mobileKeys(keyRow)),
-      PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
-      PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
-      PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
-      PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
-      PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
-      PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
-      PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
-      PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
-      PreviewSample(name: "keys-paused", state: mobileKeysPaused),
-      PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
-      PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
-      PreviewSample(name: "keys-trackpad", state: mobileKeys(keyRowTrackpad)),
-      PreviewSample(name: "touch-hint", state: mobileTouchHint),
-      PreviewSample(name: "touch-note", state: mobileTouchNote),
-      PreviewSample(name: "gesture-tip", state: mobileGestureTip),
-      PreviewSample(name: "action-off", state: mobileActionOff),
-      PreviewSample(name: "gestures", state: mobileWithGestures),
-      PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
-      PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
-      PreviewSample(name: "watching-actual", state: mobileActualSize),
-      PreviewSample(name: "watching-stats", state: mobileStats),
-      PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
-      PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
-      PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
-      PreviewSample(
-        name: "recording-off",
-        state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)
-      ),
-      PreviewSample(name: "reopening", state: mobileMidVisit(reopening, "Reconnecting", dot: .waiting)),
-      PreviewSample(name: "picture-stopped", state: mobileMidVisit(pictureStopped, "No picture")),
-      PreviewSample(name: "cant-decode", state: mobileMidVisit(cantDecode, "No picture")),
-      PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
-      PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
-      PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
-      PreviewSample(name: "not-allowed", state: mobileEnded(notAllowed, "Not allowed")),
-      PreviewSample(name: "lost-pairing", state: mobileEnded(lostPairing, "Not paired")),
-      PreviewSample(name: "other-key", state: mobileEnded(otherKey, "Not the paired Mac", dot: .waiting)),
-      PreviewSample(name: "codes-differ", state: mobileEnded(codesDiffer, "Codes didn't match")),
-      PreviewSample(name: "newer", state: mobileNewer),
-      PreviewSample(name: "older", state: mobileEnded(older, "Other version")),
-      PreviewSample(name: "cant-draw", state: mobileEnded(cantDraw, "No picture")),
-      PreviewSample(name: "cant-start", state: mobileCantStart),
-      PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
-      PreviewSample(name: "settings-general", state: mobileWithSettings(mobileSettings(at: [.section(.general)]))),
-      PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
-      PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
-      PreviewSample(
-        name: "settings-mac",
-        state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
-      ),
-      PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
-      PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
-      PreviewSample(
-        name: "settings-customize-keys",
-        state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
-      ),
-      PreviewSample(
-        name: "settings-shortcut",
-        state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
-      ),
-      PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
-      PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
-      PreviewSample(
-        name: "settings-gestures",
-        state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
-      ),
-      PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
-      PreviewSample(name: "saving-leaf", state: mobileSaving(savingMarks[0].state)),
-      PreviewSample(name: "saving-warm", state: mobileSaving(savingMarks[1].state)),
-      PreviewSample(name: "saving-hot", state: mobileSaving(savingMarks[2].state, note: savingHotNote)),
-      PreviewSample(name: "saving-warm-off", state: mobileSaving(savingMarks[1].state, note: savingWarmNote)),
-      PreviewSample(name: "saving-card-low-power", state: mobileSaving(savingMarks[0].state, card: savingLowPower)),
-      PreviewSample(
-        name: "saving-card-low-data",
-        state: mobileSaving(savingMark("leaf.fill", .chosen, "Low Data Mode is on"), card: savingLowData)
-      ),
-      PreviewSample(name: "saving-card-warm", state: mobileSaving(savingMarks[1].state, card: savingWarm)),
-      PreviewSample(
-        name: "saving-card-hot",
-        state: mobileSaving(savingMarks[2].state, note: savingHotNote, card: savingHot)
-      ),
-      PreviewSample(
-        name: "saving-card-warm-off",
-        state: mobileSaving(savingMarks[1].state, note: savingWarmNote, card: savingWarmOff)
-      ),
-      PreviewSample(name: "saving-stats", state: mobileSavingStats),
-      PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
-      PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
-    ]
+    static var mobileMains: [PreviewSample<MobileMainState>] {
+      [
+        PreviewSample(name: "list", state: mobileList),
+        PreviewSample(name: "mac", state: mobileHome),
+        PreviewSample(name: "mac-row-editing", state: mobileRowEditing),
+        PreviewSample(name: "mac-page-editing", state: mobilePageEditing),
+        PreviewSample(name: "mac-unpaired", state: mobileUnpaired),
+        PreviewSample(name: "mac-looking", state: mobileLooking),
+        PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
+        PreviewSample(name: "mac-away", state: mobileNoRouteAway),
+        PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(macs[2]))),
+        PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(panelVisiting.macs[2]))),
+        PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
+        PreviewSample(name: "opening", state: mobileOpening),
+        PreviewSample(name: "first-launch", state: mobileFirstLaunch),
+        PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
+        PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),
+        PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
+        PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
+        PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
+        PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
+        PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
+        PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
+        PreviewSample(name: "watching", state: mobileWatching),
+        PreviewSample(name: "controlling", state: mobileControlling),
+        PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
+        PreviewSample(name: "keys", state: mobileKeys(keyRow)),
+        PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
+        PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
+        PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
+        PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
+        PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
+        PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
+        PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
+        PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
+        PreviewSample(name: "keys-paused", state: mobileKeysPaused),
+        PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
+        PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
+        PreviewSample(name: "keys-trackpad", state: mobileKeys(keyRowTrackpad)),
+        PreviewSample(name: "touch-hint", state: mobileTouchHint),
+        PreviewSample(name: "touch-note", state: mobileTouchNote),
+        PreviewSample(name: "gesture-tip", state: mobileGestureTip),
+        PreviewSample(name: "action-off", state: mobileActionOff),
+        PreviewSample(name: "gestures", state: mobileWithGestures),
+        PreviewSample(name: "watching-wide", state: mobileShowing(mobilePictures[0].state)),
+        PreviewSample(name: "watching-tall", state: mobileShowing(mobilePictures[1].state)),
+        PreviewSample(name: "watching-actual", state: mobileActualSize),
+        PreviewSample(name: "watching-stats", state: mobileStats),
+        PreviewSample(name: "watching-one-display", state: mobileOneDisplay),
+        PreviewSample(name: "reconnecting", state: mobileShowing(mobilePaused)),
+        PreviewSample(name: "locked", state: mobileMidVisit(locked, "Locked", dot: .waiting)),
+        PreviewSample(
+          name: "recording-off",
+          state: mobileMidVisit(screenRecordingOff, "Waiting for Studio", dot: .waiting)
+        ),
+        PreviewSample(name: "reopening", state: mobileMidVisit(reopening, "Reconnecting", dot: .waiting)),
+        PreviewSample(name: "picture-stopped", state: mobileMidVisit(pictureStopped, "No picture")),
+        PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
+        PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),
+        PreviewSample(name: "cant-reach", state: mobileEnded(cantReach, "Can't reach")),
+        PreviewSample(name: "lost", state: mobileEnded(lost, "Connection lost")),
+        PreviewSample(name: "not-allowed", state: mobileEnded(mobileNotAllowed, "Not allowed")),
+        PreviewSample(name: "lost-pairing", state: mobileEnded(mobileLostPairing, "Not paired")),
+        PreviewSample(name: "other-key", state: mobileEnded(otherKey, "Not the paired Mac", dot: .waiting)),
+        PreviewSample(name: "codes-differ", state: mobileEnded(mobileCodesDiffer, "Codes didn't match")),
+        PreviewSample(name: "newer", state: mobileNewer),
+        PreviewSample(name: "older", state: mobileEnded(mobileOlder, "Other version")),
+        PreviewSample(name: "cant-draw", state: mobileEnded(mobileCantDraw, "No picture")),
+        PreviewSample(name: "cant-start", state: mobileCantStart),
+        PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
+        PreviewSample(name: "settings-general", state: mobileWithSettings(mobileSettings(at: [.section(.general)]))),
+        PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
+        PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
+        PreviewSample(
+          name: "settings-mac",
+          state: mobileWithSettings(mobileSettings(at: [.section(.macs), .mac("isswork")]))
+        ),
+        PreviewSample(name: "settings-mac-editing", state: mobileSettingsMacEditing),
+        PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
+        PreviewSample(
+          name: "settings-customize-keys",
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
+        ),
+        PreviewSample(
+          name: "settings-shortcut",
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
+        ),
+        PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+        PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
+        PreviewSample(
+          name: "settings-gestures",
+          state: mobileWithSettings(mobileSettings(at: [.section(.touch), .gestures]))
+        ),
+        PreviewSample(name: "settings-about", state: mobileWithSettings(mobileSettings(at: [.section(.about)]))),
+        PreviewSample(name: "saving-leaf", state: mobileSaving(savingMarks[0].state)),
+        PreviewSample(name: "saving-warm", state: mobileSaving(savingMarks[1].state)),
+        PreviewSample(name: "saving-hot", state: mobileSaving(savingMarks[2].state, note: savingHotNote)),
+        PreviewSample(name: "saving-warm-off", state: mobileSaving(savingMarks[1].state, note: savingWarmNote)),
+        PreviewSample(name: "saving-card-low-power", state: mobileSaving(savingMarks[0].state, card: savingLowPower)),
+        PreviewSample(
+          name: "saving-card-low-data",
+          state: mobileSaving(savingMark("leaf.fill", .chosen, "Low Data Mode is on"), card: savingLowData)
+        ),
+        PreviewSample(name: "saving-card-warm", state: mobileSaving(savingMarks[1].state, card: savingWarm)),
+        PreviewSample(
+          name: "saving-card-hot",
+          state: mobileSaving(savingMarks[2].state, note: savingHotNote, card: savingHot)
+        ),
+        PreviewSample(
+          name: "saving-card-warm-off",
+          state: mobileSaving(savingMarks[1].state, note: savingWarmNote, card: savingWarmOff)
+        ),
+        PreviewSample(name: "saving-stats", state: mobileSavingStats),
+        PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
+        PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
+      ]
+    }
 
-    static let mobileSettings = MobileSettingsState(
-      title: "Settings",
-      close: "Close",
-      closesOnEscape: true,
-      path: [],
-      sections: [
-        [
-          SettingsSectionRow(section: .general, title: "General", value: "iPad"),
-          SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
-        ],
-        [
-          SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
-          SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
-          SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
-        ],
-        [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
-      ],
-      general: MobileGeneralSettingsState(
-        thisDevice: "This iPad",
-        name: NameFieldState(label: "Name", text: "", placeholder: "iPad"),
-        footnote: "Your Macs see this name."
-      ),
-      macs: MobileMacsSettingsState(
-        list: MacListState(
-          title: "Paired Macs",
-          macs: [
-            pairedMac("isswork", "isswork.local", "laptopcomputer"),
-            pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+    static var mobileSettings: MobileSettingsState {
+      MobileSettingsState(
+        title: "Settings",
+        close: "Close",
+        closesOnEscape: true,
+        path: [],
+        sections: [
+          [
+            SettingsSectionRow(section: .general, title: "General", value: SampleDevice.current.name),
+            SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
           ],
-          empty: "None yet. A Mac you pair with is listed here.",
-          footnote: nil
-        ),
-        add: "Add a Mac…",
-        edit: "Edit…",
-        editor: nil,
-        address: "Address",
-        pointing: [
-          "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0),
-          "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2),
-        ],
-        pointingFootnote: "Default follows Settings › Touch.",
-        forgetMac: "Forget This Mac",
-        forget: "Forget"
-      ),
-      picture: PicturePageState(
-        title: nil,
-        showStats: nil,
-        saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
-        saveEnergyNote: """
-          In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
-          this iPad's screen sleeps sooner. A warm iPad slows the picture either way.
-          """
-      ),
-      keyboard: MobileKeyboardSettingsState(
-        keys: "Keys",
-        customize: "Customize Keys",
-        editor: keyRowEditor,
-        shortcutForm: shortcutEditor,
-        showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "Automatically", "Never"], chosen: 1),
-        haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
-        keysFootnote: """
-          Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
-          them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
-          """,
-        keyRepeat: "Key Repeat",
-        repeatDelay: StepperRowState(
-          title: "Delay Until Repeat",
-          steps: 7,
-          step: 2,
-          value: "0.5s",
-          spoken: "0.5 seconds"
-        ),
-        repeatRate: StepperRowState(
-          title: "Key Repeat Rate",
-          steps: 7,
-          step: 4,
-          value: "12 a second",
-          spoken: "12 a second"
-        ),
-        repeatFootnote: """
-          For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.
-          """,
-        hardwareKeyboard: "Hardware Keyboard",
-        shortcut: ShortcutCardState(
-          keys: ["⌘", "/"],
-          spoken: "⌘/",
-          isRecording: false,
-          title: "Take or give back control",
-          detail: nil,
-          change: "Change Shortcut…",
-          reset: nil
-        ),
-        remaps: SwitchRowState(
-          title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
-          detail: nil,
-          isOn: true
-        ),
-        periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
-        hardwareFootnote: """
-          iPadOS keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc key can still send it, \
-          as in iPadOS.
-          """
-      ),
-      touch: MobileTouchSettingsState(
-        pointingTitle: "Pointing",
-        pointing: PointingTilesState(
-          title: "Pointing",
-          choices: [
-            .init(ways: [.touch, .trackpad], title: "Automatically"),
-            .init(ways: [.touch], title: "Touch"),
-            .init(ways: [.trackpad], title: "Trackpad"),
+          [
+            SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
+            SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
+            SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
           ],
-          chosen: 0
+          [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
+        ],
+        general: MobileGeneralSettingsState(
+          thisDevice: "This \(SampleDevice.current.name)",
+          name: NameFieldState(label: "Name", text: "", placeholder: SampleDevice.current.name),
+          footnote: "Your Macs see this name."
         ),
-        pointingFootnote: """
-          Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the \
-          keys row sets it for one Mac.
-          """,
-        gestures: "Gestures"
-      ),
-      gestures: gestures,
-      about: AboutPageState(
-        name: "Echo",
-        version: "Version 0.1.0 (1)",
-        note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
-        checksForUpdates: nil
+        macs: MobileMacsSettingsState(
+          list: MacListState(
+            title: "Paired Macs",
+            macs: [
+              pairedMac("isswork", "isswork.local", "laptopcomputer"),
+              pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+            ],
+            empty: "None yet. A Mac you pair with is listed here.",
+            footnote: nil
+          ),
+          add: "Add a Mac…",
+          edit: "Edit…",
+          editor: nil,
+          address: "Address",
+          pointing: [
+            "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0),
+            "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2),
+          ],
+          pointingFootnote: "Default follows Settings › Touch.",
+          forgetMac: "Forget This Mac",
+          forget: "Forget"
+        ),
+        picture: PicturePageState(
+          title: nil,
+          showStats: nil,
+          saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
+          saveEnergyNote: """
+            In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
+            this \(SampleDevice.current.name)'s screen sleeps sooner. A warm \(SampleDevice.current.name) slows the \
+            picture either way.
+            """
+        ),
+        keyboard: MobileKeyboardSettingsState(
+          keys: "Keys",
+          customize: "Customize Keys",
+          editor: keyRowEditor,
+          shortcutForm: shortcutEditor,
+          showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "Automatically", "Never"], chosen: 1),
+          haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+          keysFootnote: """
+            Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
+            them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
+            """,
+          keyRepeat: "Key Repeat",
+          repeatDelay: StepperRowState(
+            title: "Delay Until Repeat",
+            steps: 7,
+            step: 2,
+            value: "0.5s",
+            spoken: "0.5 seconds"
+          ),
+          repeatRate: StepperRowState(
+            title: "Key Repeat Rate",
+            steps: 7,
+            step: 4,
+            value: "12 a second",
+            spoken: "12 a second"
+          ),
+          repeatFootnote: """
+            For keys you hold on the keys row and on a keyboard. \(SampleDevice.current.system) doesn't share its own Key \
+            Repeat setting.
+            """,
+          hardwareKeyboard: "Hardware Keyboard",
+          shortcut: ShortcutCardState(
+            keys: ["⌘", "/"],
+            spoken: "⌘/",
+            isRecording: false,
+            title: "Take or give back control",
+            detail: nil,
+            change: "Change Shortcut…",
+            reset: nil
+          ),
+          remaps: SwitchRowState(
+            title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+            detail: nil,
+            isOn: true
+          ),
+          periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
+          hardwareFootnote: """
+            \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
+            key can still send it, as in \(SampleDevice.current.system).
+            """
+        ),
+        touch: MobileTouchSettingsState(
+          pointingTitle: "Pointing",
+          pointing: PointingTilesState(
+            title: "Pointing",
+            choices: [
+              .init(ways: [.touch, .trackpad], title: "Automatically"),
+              .init(ways: [.touch], title: "Touch"),
+              .init(ways: [.trackpad], title: "Trackpad"),
+            ],
+            chosen: 0
+          ),
+          pointingFootnote: """
+            Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the \
+            keys row sets it for one Mac.
+            """,
+          gestures: "Gestures"
+        ),
+        gestures: gestures,
+        about: AboutPageState(
+          name: "Echo",
+          version: "Version 0.1.0 (1)",
+          note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
+          checksForUpdates: nil
+        )
       )
-    )
+    }
 
     /// A paired Mac as Settings on iOS lists it, by its name, with its address and Forget's question.
     static func pairedMac(_ name: String, _ address: String, _ symbol: String) -> RememberedMac {
@@ -759,7 +823,10 @@
         detail: address,
         symbol: symbol,
         forgetQuestion: "Forget \(name)?",
-        forgetDetail: "To open it again, pair again while you're near it. On \(name), forget this iPad too.",
+        forgetDetail: """
+          To open it again, pair again while you're near it. On \(name), forget this \(SampleDevice.current.name) \
+          too.
+          """,
         forgetEvent: .forgetOpened(name)
       )
     }
@@ -788,7 +855,7 @@
         name: "Desk",
         own: "isswork",
         icon: .macMini,
-        note: "Only this iPad uses this name."
+        note: "Only this \(SampleDevice.current.name) uses this name."
       )
       settings.macs.list.macs[0].name = "Desk"
       settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
@@ -802,7 +869,7 @@
       settings.keyboard.shortcut.keys = ["Type a shortcut"]
       settings.keyboard.shortcut.spoken = "Type a shortcut"
       settings.keyboard.shortcut.isRecording = true
-      settings.keyboard.shortcut.detail = "iPadOS keeps ⌘Tab for itself."
+      settings.keyboard.shortcut.detail = "\(SampleDevice.current.system) keeps ⌘Tab for itself."
       settings.keyboard.shortcut.change = "Cancel"
       settings.closesOnEscape = false
       return settings

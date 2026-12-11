@@ -1,19 +1,23 @@
 #if DEBUG && os(iOS)
+  import EchoFront
   import EchoUI
   import SwiftUI
 
   /// The window's root in a debug build launched as a sample (``SampleLaunch``): the sample drawn with no controller,
-  /// so it reads no key and dials nothing, with the keyboard the launch asks for and, where it asks for one, a live
-  /// stage over the sample's picture.
+  /// so it reads no key and dials nothing, for the kind of device it runs on, with the keyboard the launch asks for
+  /// and, where it asks for one, a live stage over the sample's picture.
   struct SampleRoot: View {
     /// The launch.
     let sample: SampleLaunch
+    /// The kind of device it runs on.
+    let kind: DeviceKind
     // The live stage's pane, made once as it first shows, and kept here, as the stage holds its pane weakly.
     @State private var pane: StagePane?
 
     var body: some View {
       MobileGallery(
         name: sample.name,
+        device: kind.here == .iPhone ? .iPhone : .iPad,
         width: sample.width,
         compact: sample.compact,
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
@@ -32,7 +36,7 @@
           ForeignKeyboard.comesUp()
         }
         if pane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
-          pane = StageSample.pane(pointing: pointing, shape: sample.shape)
+          pane = StageSample.pane(pointing: pointing, shape: sample.shape, device: kind)
         }
       }
     }
