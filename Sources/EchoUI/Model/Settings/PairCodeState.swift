@@ -30,6 +30,12 @@ public struct PairCodeState: Equatable, Sendable {
   /// The question a scan turned the sheet into; nil while the code shows.
   public var request: PairAllowState?
 
+  /// Whether what stands in the tile comes in softly: only a code does, over the one before it. A code that goes,
+  /// goes at once, so none is still fading as its window comes back into the picture this Mac shares.
+  public var codeFades: Bool {
+    if case .code = tile { true } else { false }
+  }
+
   /// Creates the state.
   public init(
     title: String,

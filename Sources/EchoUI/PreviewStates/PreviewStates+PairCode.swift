@@ -102,9 +102,9 @@
       var state = pairCode
       state.tile = .empty
       state.request = PairAllowState(
-        title: "Allow Theis’s iPhone?",
+        title: "Allow Maya’s iPhone?",
         message:
-          "Theis’s iPhone scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
+          "Maya’s iPhone scanned the code on this Mac. Allow it only if your iPhone or iPad says Click Allow.",
         countdown: "Closes in 0:52 if you don't answer.",
         urgent: false,
         deny: "Don't Allow",

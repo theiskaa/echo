@@ -3,12 +3,13 @@ import SwiftUI
 extension Palette {
   /// A group of rows on the card, a step off the card's white in light; the window's group, in dark.
   static let groupOnCard = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
+  /// A code's modules: black in light and in dark, as a scanner reads them.
+  static let codeDark = Color.black
+  /// The tile under a code's modules: white in light and in dark.
+  static let codeLight = Color.white
   /// The icons of Settings' sections where they are rows, as on iOS's first page: each section a system colour of its
   /// own, which is the icon's at its foot and keeps white symbols readable in light and dark. Grey for the device's
   /// own settings, as iOS's own Settings has it: General on iOS and Sharing on the Mac, which never show together.
-  /// A code's modules and the tile under them: black on white in light and in dark, as a scanner reads them.
-  static let codeDark = Color.black
-  static let codeLight = Color.white
   static let sectionNeutral = Color.gray
   static let sectionMacs = Color.blue
   static let sectionPicture = Color.green

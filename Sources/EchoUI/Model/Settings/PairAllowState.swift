@@ -1,7 +1,7 @@
 /// The question the code's sheet turns into once a device scanned the code: whether to allow it, with no code to
 /// compare.
 public struct PairAllowState: Equatable, Sendable {
-  /// "Allow Theis's iPhone?".
+  /// "Allow Maya's iPhone?".
   public var title: String
   /// That it scanned the code, and when to allow it.
   public var message: String

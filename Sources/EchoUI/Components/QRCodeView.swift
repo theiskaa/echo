@@ -11,21 +11,17 @@ struct QRCodeView: View {
     Canvas { context, _ in
       context.fill(marks, with: .color(Palette.codeDark))
     }
-    .frame(width: tile, height: tile)
+    .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
     .background(Palette.codeLight, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
     .accessibilityElement()
     .accessibilityLabel(label)
     .accessibilityAddTraits(.isImage)
   }
 
-  private var tile: CGFloat {
-    PairCodeLayout.tile(of: modules.side)
-  }
-
-  // Every dark module as one square, inside the quiet zone.
+  // Every dark module as one square, in the tile's middle.
   private var marks: Path {
     let module = PairCodeLayout.module(of: modules.side)
-    let margin = module * CGFloat(PairCodeLayout.quietZone)
+    let margin = PairCodeLayout.margin(of: modules.side)
     return Path { path in
       for (index, isDark) in modules.dark.enumerated() where isDark {
         let column = CGFloat(index % modules.side)

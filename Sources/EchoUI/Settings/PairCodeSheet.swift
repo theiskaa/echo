@@ -20,8 +20,13 @@ struct PairCodeSheet: View {
     .multilineTextAlignment(.center)
     .padding(Spacing.xxl)
     .frame(width: PairCodeLayout.width)
-    // A new code takes the old one's place in a soft cross-fade; with Reduce Motion it only swaps.
-    .animation(reduceMotion ? nil : Motion.strong(Motion.crossFade), value: state.tile)
+    .animation(codeChange, value: state.tile)
+  }
+
+  // A new code takes the old one's place in a soft cross-fade; with Reduce Motion it only swaps, and a code that
+  // goes, goes at once.
+  private var codeChange: Animation? {
+    reduceMotion || !state.codeFades ? nil : Motion.strong(Motion.crossFade)
   }
 
   @ViewBuilder private var showing: some View {
@@ -62,7 +67,7 @@ struct PairCodeSheet: View {
     case .preparing:
       ProgressView()
         .controlSize(.small)
-        .frame(width: PairCodeLayout.emptyTile, height: PairCodeLayout.emptyTile)
+        .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
         .background(Palette.fillSoft, in: RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius))
     case .code(let modules):
       QRCodeView(modules: modules, label: state.codeLabel)
@@ -71,7 +76,7 @@ struct PairCodeSheet: View {
     case .empty:
       RoundedRectangle(cornerRadius: PairCodeLayout.tileRadius)
         .fill(Palette.fillSoft)
-        .frame(width: PairCodeLayout.emptyTile, height: PairCodeLayout.emptyTile)
+        .frame(width: PairCodeLayout.tile, height: PairCodeLayout.tile)
         .accessibilityHidden(true)
     }
   }

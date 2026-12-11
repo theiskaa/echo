@@ -10,8 +10,9 @@ public enum PairCodeLayout {
   static let tileRadius: CGFloat = 14
   /// The sheet's width.
   public static let width: CGFloat = 380
-  /// The room the code's tile keeps while it has no code to show, so the sheet holds its height.
-  static let emptyTile: CGFloat = 260
+  /// The tile's side, the same with any code and with none, so the sheet holds its height: room for the code of every
+  /// size a QR code up to version 10 has, each with at least its quiet zone around it.
+  static let tile: CGFloat = 320
   static let buttonGap: CGFloat = 18
 
   /// How large each module draws: a whole number of points, so every edge falls on a pixel, and large enough for the
@@ -24,11 +25,13 @@ public enum PairCodeLayout {
     return exact.rounded(.up)
   }
 
-  /// How large the code's tile draws, with its quiet zone.
+  /// How far inside the tile the code's modules start, on every side: a whole number of points, so the modules stay
+  /// on pixels, and never less than the quiet zone.
   ///
   /// - Parameter modules: How many modules the code has a side.
-  /// - Returns: The tile's side, in points.
-  public static func tile(of modules: Int) -> CGFloat {
-    module(of: modules) * CGFloat(modules + 2 * quietZone)
+  /// - Returns: The margin, in points.
+  public static func margin(of modules: Int) -> CGFloat {
+    let around = (tile - module(of: modules) * CGFloat(modules)) / 2
+    return around.rounded(.down)
   }
 }

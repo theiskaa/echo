@@ -10,7 +10,7 @@ import Testing
 struct PairCodePresenterTests {
   private let english = Locale(identifier: "en_US")
   private let code = QRModules(side: 1, dark: [true])
-  private let scan = PairingRequest(scanned: "Theis’s iPhone")
+  private let scan = PairingRequest(scanned: "Maya’s iPhone")
 
   private func state(
     _ session: PairCodeSession?,
@@ -47,8 +47,8 @@ struct PairCodePresenterTests {
   @Test("a scan's request turns the sheet into Allow with the device's name and the time left, and no code")
   func allow() {
     let asking = state(showing(), request: scan)
-    #expect(asking?.request?.title == PairCodeWords.allow("Theis’s iPhone"))
-    #expect(asking?.request?.message == PairCodeWords.scanned("Theis’s iPhone"))
+    #expect(asking?.request?.title == PairCodeWords.allow("Maya’s iPhone"))
+    #expect(asking?.request?.message == PairCodeWords.scanned("Maya’s iPhone"))
     #expect(asking?.request?.countdown == ApprovalWords.countdown("0:52"))
     #expect(asking?.request?.urgent == false)
     #expect(asking?.request?.allow == ApprovalWords.allow)
