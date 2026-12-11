@@ -13,9 +13,8 @@
     let kind: DeviceKind
     // The live stage's pane, made once as it first shows, and kept here, as the stage holds its pane weakly.
     @State private var pane: StagePane?
-    // What draws pictures on the live stage, and measures its frames, while the launch asks for them.
+    // What draws pictures on the live stage, while the launch asks for them.
     @State private var feed: SampleFeed?
-    @State private var meter: FrameMeter?
 
     var body: some View {
       MobileGallery(
@@ -51,8 +50,6 @@
           if sample.frames {
             feed = SampleFeed(layer: made.metalLayer)
             feed?.start()
-            meter = FrameMeter()
-            meter?.start()
           }
         }
       }

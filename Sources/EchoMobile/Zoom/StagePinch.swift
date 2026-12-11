@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// A zoom of the picture under way on the stage, by fingers or a trackpad, and its settle once let go: the share of the
 /// picture held under the anchor, the size it began at and how far the fingers had spread then, the size the picture's
-/// view is laid out at, which the scroll view's zoom scales from while it moves, and the size shown and where the
-/// anchor stands now. Pure.
+/// view is laid out at, which a transform of what it holds scales from while it moves, and the size shown and where
+/// the anchor stands now. Pure.
 nonisolated struct StagePinch {
   /// The share of the picture held under the anchor.
   let anchor: CGPoint
@@ -19,8 +19,6 @@ nonisolated struct StagePinch {
   var at: CGPoint
   /// Whether it was let go and settles.
   var settling = false
-  /// Whether it went past Fit, and the picture took its whole room, which it does once.
-  var tookRoom = false
 
   /// How far a pinch's fingers had spread as it began, as its gesture measures it: none, as they landed. A pinch the
   /// stage lets through only once the fingers have spread a little counts from their landing all the same, so the
@@ -53,10 +51,10 @@ nonisolated struct StagePinch {
     )
   }
 
-  /// How far the scroll view's zoom scales the picture's view as laid out, to show `value`.
+  /// How far the transform of what the picture's view holds scales it as laid out, to show `value`.
   ///
   /// - Parameter value: The size to show.
-  /// - Returns: The scroll view's zoom.
+  /// - Returns: The scale.
   func scale(for value: CGFloat) -> CGFloat {
     laidOut > 0 ? value / laidOut : 1
   }

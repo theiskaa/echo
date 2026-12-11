@@ -3,11 +3,6 @@
   import UIKit
 
   extension StageView: UIScrollViewDelegate {
-    /// The scroll view zooms the picture's own view, as a zoom under way scales it.
-    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
-      canvas
-    }
-
     /// The picture scrolled: the ring follows what shows, and the pane keeps the middle of what shows, while no zoom
     /// moves it.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {

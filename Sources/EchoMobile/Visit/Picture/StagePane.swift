@@ -199,18 +199,10 @@ final class StagePane {
     zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
   }
 
-  /// A zoom by the fingers began: nothing new is asked of the Mac until it settles.
+  /// A zoom began, by fingers, a trackpad, a key, a menu or VoiceOver: nothing new is asked of the Mac until it
+  /// settles.
   func zoomBegan() {
     zooming = true
-  }
-
-  /// A zoom by the fingers went past Fit: the picture takes its whole room at once, as at any zoom past Fit.
-  ///
-  /// - Parameter value: Its size now.
-  func zoomLeftFit(at value: CGFloat) {
-    if zoom == .fit {
-      take(.zoomed(value), middle: middle)
-    }
   }
 
   /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
@@ -223,17 +215,21 @@ final class StagePane {
     take(zoom, middle: middle)
   }
 
-  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture.
+  /// Zooms a step in or out (``StageZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
+  /// about what it zooms such a step about.
   ///
   /// - Parameter zoomingIn: Whether in, else out.
-  func step(in zoomingIn: Bool) {
+  /// - Returns: Whether the zoom is known, so a step could be taken.
+  @discardableResult
+  func step(in zoomingIn: Bool) -> Bool {
     guard let fit else {
-      return
+      return false
     }
     let zoom = StageZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
     if zoom != self.zoom, !zoomAsked(zoom) {
       take(zoom, middle: middle ?? Self.centre)
     }
+    return true
   }
 
   /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen.
@@ -475,7 +471,18 @@ final class StagePane {
     guard scale != self.scale else {
       return
     }
+    ask(scale)
+  }
+
+  /// The person asks for Fit or 100%, from the bar, a menu or its key: the picture zooms there from any zoom, on the
+  /// settle spring where a stage shows the picture.
+  ///
+  /// - Parameter scale: Which.
+  func ask(_ scale: ViewerScale) {
     let zoom = scale == .fit ? StageZoom.fit : .zoomed(1)
+    guard zoom != self.zoom else {
+      return
+    }
     if !zoomAsked(zoom) {
       take(zoom, middle: scale == .fit ? nil : place ?? Self.centre)
     }

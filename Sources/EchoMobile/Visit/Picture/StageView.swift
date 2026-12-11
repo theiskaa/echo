@@ -8,14 +8,14 @@
   /// The stage the picture shows on, laid out as ``StageLayout`` says from its pane (``StagePane``), whose layer
   /// outlives it. It spans the picture card's room, the picture standing where the card is in it: in Trackpad mode
   /// while the person controls the Mac a finger anywhere in the room points as on the picture, and otherwise only what
-  /// lands on the picture acts. While the person controls the Mac at 100% it doesn't scroll itself, as the scrolls are
+  /// lands on the picture acts. While the person controls a zoomed Mac it doesn't scroll itself, as the scrolls are
   /// the Mac's, and the pointer resting near an edge glides it instead. While they control the Mac the system's back
   /// swipe is off, so a finger from the left edge goes to the Mac; the bar's back button still goes back. To VoiceOver
   /// it is one element: the Mac's screen, valued by where the visit stands, which takes touches directly.
   final class StageView: StageResponder {
     /// The text input the on-screen keyboard types into, which stands beside the stage, at the place the person works.
     let typer: StageTyping
-    /// The scroll view the picture scrolls in at 100%.
+    /// The scroll view the picture scrolls in while zoomed.
     let scroller = UIScrollView()
     /// The picture's own view, the size of the picture, whose points are the picture's.
     let canvas = UIView()
@@ -32,12 +32,15 @@
     /// The settle under way once a zoom is let go, stepped each refresh, when it began, and what it does at rest; a
     /// finger landing stops it where it is.
     var settling: (motion: ZoomSettle, began: CFTimeInterval, rests: () -> Void)?
-    /// Where a double tap's second touch landed, while it is down.
-    var secondTouch: CGPoint?
+    /// Where a double tap's second touch landed, and whether it has moved past the tap's slack, while it is down.
+    var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
-    /// The screen's refreshes while a zoom is under way, at the display's top rate.
-    let zoomFrames = ZoomFrames()
+    /// The screen's refreshes while a zoom is under way, at the display's top rate, which its settle steps on.
+    let zoomFrames = StageTicker(rates: StageTicker.top, counts: true)
+    /// Whether a scroll under way zooms the picture, as it began with ⌘ while watching, to its end whatever control
+    /// does meanwhile.
+    var scrollZooms = false
     /// The zoom's moves as a trace marks them, from its start to its let go.
     var zoomMark: OSSignpostIntervalState?
     /// When a zoom plays its light tap as it moves.
@@ -87,12 +90,9 @@
       super.init(pane: pane)
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.panGestureRecognizer.allowedScrollTypesMask = .all
-      // The stage's own pinch sets the scroll view's zoom, as it alone can anchor at the pointer and let two fingers'
-      // scroll be told from a pinch; the scroll view's own pinch stays off.
+      // The stage's own pinch zooms the picture, as it alone can anchor at the pointer and let two fingers' scroll be
+      // told from a pinch; the scroll view never zooms.
       scroller.delegate = self
-      scroller.minimumZoomScale = .leastNonzeroMagnitude
-      scroller.maximumZoomScale = .greatestFiniteMagnitude
-      scroller.pinchGestureRecognizer?.isEnabled = false
       // The stage, not the Metal layer, cuts the picture to the card's shape round what shows, at any zoom, so the
       // picture has the card's corner however it lies in the stage.
       scroller.clipsToBounds = true
@@ -146,7 +146,7 @@
         }
       }
       pane?.zoomAsked = { [weak self] zoom in
-        self?.zoomInMiddle(to: zoom) ?? false
+        self?.zoomAsked(to: zoom) ?? false
       }
       follow(pane?.input)
     }
@@ -154,6 +154,7 @@
     isolated deinit {
       coaster.stop()
       glider.stop()
+      zoomFrames.stop()
       Self.backSwipes(of: swipesOff.allObjects, on: true)
       pane?.input.unfollow(for: self)
     }
@@ -168,9 +169,8 @@
         stopZoom()
       }
       if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
-        shown = (pane.zoom, pane.shape, pane.points)
+        noteShown()
         setNeedsLayout()
-        backSwipes()
       }
       let covered = pane.covered
       if covered.bottom != cover || covered.top != coverTop {
@@ -187,6 +187,14 @@
       }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
+    }
+
+    /// Notes what the stage lays out for now, as the pane says, and turns the back swipes on or off for its zoom.
+    func noteShown() {
+      if let pane {
+        shown = (pane.zoom, pane.shape, pane.points)
+      }
+      backSwipes()
     }
 
     /// Stands the picture where its card is on the stage: at once, or with the card as it moves when told inside its
@@ -245,6 +253,10 @@
       }
       keyChanged()
       backSwipes()
+      // A zoom under way stops as the stage leaves its window, so its refreshes never run on without it.
+      if window == nil {
+        stopZoom()
+      }
       setNeedsLayout()
     }
 
@@ -274,9 +286,6 @@
       let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom
       self.layout = layout
       laidRoom = scroller.bounds.size
-      if scroller.zoomScale != 1 {
-        scroller.zoomScale = 1
-      }
       // A zoom stopped as the fingers moved leaves its transform, which goes as the stage lays out again.
       if !CATransform3DIsIdentity(canvas.layer.sublayerTransform) {
         canvas.layer.sublayerTransform = CATransform3DIdentity
@@ -317,7 +326,7 @@
 
     /// Stands the ring and the card round what shows of the picture as it rests or scrolls.
     func placeShown() {
-      standShown(shownFrame(scale: scroller.zoomScale, offset: scroller.contentOffset, in: scroller.frame))
+      standShown(shownFrame(scale: 1, offset: scroller.contentOffset, in: scroller.frame))
     }
 
     /// Stands what the stage draws round what shows of the picture there: the control ring and the card.
@@ -381,9 +390,6 @@
         mode: mode,
         pencilDown: gestures.pencilDown
       )
-      // Turning scrolls on turns the scroll view's own pinch on with them, which would zoom the picture beside the
-      // stage's own pinch: it stays off.
-      scroller.pinchGestureRecognizer?.isEnabled = false
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
@@ -461,7 +467,7 @@
         return
       }
       applied = (mode, controlling)
-      ring.show(controlling)
+      ring.show(controlling, reduceMotion: marks.reduceMotion)
       gestures.apply(mode, controlling: controlling)
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
@@ -474,7 +480,7 @@
     // window, and whenever the picture is zoomed past Fit, so a pan or an edge reach from the left is the Mac's or the
     // picture's: one column wide the split view may nest one in another. On again at Fit as control stops, the visit
     // ends or the stage leaves the window.
-    private func backSwipes() {
+    func backSwipes() {
       let zoomed = pane.map { $0.zoom != .fit } ?? false
       let controlling = window != nil && (pane?.input.controlling == true || zoomed)
       let navigations = controlling ? self.navigations : []

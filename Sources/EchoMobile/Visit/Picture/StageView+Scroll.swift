@@ -4,7 +4,8 @@
 
   extension StageView {
     /// The scrolls: a trackpad's two fingers, in their phases, with the coast after their lift that the refreshes
-    /// step; and a mouse wheel's steps. They are the Mac's only while controlling.
+    /// step; and a mouse wheel's steps. They are the Mac's only while controlling; while watching, either with ⌘ zooms
+    /// the picture about the pointer, to its end, even if control starts meanwhile.
     func addScrolls() {
       let fingers = UIPanGestureRecognizer(target: self, action: #selector(scrolled(_:)))
       fingers.allowedScrollTypesMask = .continuous
@@ -29,9 +30,7 @@
       }
       let translation = pan.translation(in: self)
       pan.setTranslation(.zero, in: self)
-      // While watching, a scroll with ⌘ zooms the picture about the pointer.
-      guard input.controlling else {
-        zoom(pan.state, scrolled: translation.y, about: pan.location(in: self))
+      guard !zooms(pan, scrolled: translation.y, controlling: input.controlling) else {
         return
       }
       switch pan.state {
@@ -55,10 +54,29 @@
     @objc private func wheeled(_ pan: UIPanGestureRecognizer) {
       let translation = pan.translation(in: self)
       pan.setTranslation(.zero, in: self)
+      guard !zooms(pan, scrolled: translation.y, controlling: pane?.input.controlling == true) else {
+        return
+      }
       guard pan.state == .began || pan.state == .changed, translation != .zero else {
         return
       }
       pane?.input.wheel(translation)
+    }
+
+    // A scroll that began while watching, as only one with ⌘ reaches the stage then, zooms the picture about the
+    // pointer until it ends, whatever control does meanwhile, so its end always ends the zoom.
+    private func zooms(_ pan: UIPanGestureRecognizer, scrolled: CGFloat, controlling: Bool) -> Bool {
+      if pan.state == .began {
+        scrollZooms = !controlling
+      }
+      guard scrollZooms else {
+        return false
+      }
+      zoom(pan.state, scrolled: scrolled, about: pan.location(in: self))
+      if pan.state != .began, pan.state != .changed {
+        scrollZooms = false
+      }
+      return true
     }
   }
 #endif
