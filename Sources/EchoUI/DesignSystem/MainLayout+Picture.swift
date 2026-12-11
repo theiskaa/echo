@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension MainLayout {
+  /// The room left between the top of Echo's own keyboard and the keys row standing over it, as a system bar keeps
+  /// clear of the keyboard rather than sitting on it.
+  public static let keyboardGap = Spacing.s
+
   /// The window's room round the picture in a window: the title band the header stands in, the card's insets and the
   /// stage's.
   public static let pictureChrome = CGSize(
