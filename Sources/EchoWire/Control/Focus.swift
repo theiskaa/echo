@@ -11,7 +11,7 @@ public struct Focus: WireMessage {
     case unknown = 0
     /// What has focus takes no typing.
     case notText = 1
-    /// It takes typing.
+    /// A text field, a text area, or text a web page lets the person edit.
     case text = 2
     /// A password field.
     case secret = 3

@@ -4,10 +4,10 @@
 public struct FocusWanted: WireMessage {
   static let kind: UInt8 = 24
 
-  /// Whether it is wanted.
+  /// True to hear the focus with no region shown; false to stop.
   public let wanted: Bool
 
-  /// Says whether focus is wanted.
+  /// Asks to hear the focus, or stops asking.
   public init(_ wanted: Bool) {
     self.wanted = wanted
   }

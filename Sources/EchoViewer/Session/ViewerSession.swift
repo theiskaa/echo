@@ -372,7 +372,7 @@ public actor ViewerSession {
   /// on-screen keyboard follows the Mac's text fields. The newest stands, and a session that wants it says so before
   /// its first viewport. A session never asked tells the Mac nothing.
   ///
-  /// - Parameter wanted: Whether focus is wanted.
+  /// - Parameter wanted: True to ask, false to stop.
   public nonisolated func wantFocus(_ wanted: Bool) {
     telling.withLock { $0.focus = wanted }
     asked.yield()
