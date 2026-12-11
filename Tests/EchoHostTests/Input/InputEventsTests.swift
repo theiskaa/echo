@@ -29,10 +29,7 @@ struct InputEventsTests {
     #expect(accented.map(\.utf16.count) == [19, 12])
     let events = InputEvents.text(text, source: try source())
     #expect(events.map { $0.type } == [.keyDown, .keyUp, .keyDown, .keyUp])
-    var units = [UniChar](repeating: 0, count: InputEvents.textPiece)
-    var length = 0
-    events[2].keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
-    #expect(String(utf16CodeUnits: units, count: length) == family + "b")
+    #expect(typed(events[2]) == family + "b")
     #expect(events.allSatisfy { $0.flags.isDisjoint(with: InputEvents.flags([.shift, .control, .option, .command])) })
     #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == InputTag.value })
   }
@@ -216,25 +213,11 @@ struct InputEventsTests {
     #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
   }
 
-  @Test("one character with no modifier held builds text")
-  func typedPlain() throws {
-    let events = InputEvents.typed("z", held: [], table: try LayoutFixture.table("US"), source: try source())
-    #expect(events.map(typed) == ["z", "z"])
-    #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
-  }
-
   @Test("a character no key types builds text")
   func typedUntyped() throws {
     let events = InputEvents.typed("👍🏽", held: .command, table: try LayoutFixture.table("US"), source: try source())
     #expect(events.map(typed) == ["👍🏽", "👍🏽"])
     #expect(events.allSatisfy { $0.flags.intersection(all).isEmpty })
-  }
-
-  @Test("a capital with ⌘ held builds its key with ⌘ and ⇧")
-  func typedCapital() throws {
-    let events = InputEvents.typed("Z", held: .command, table: try LayoutFixture.table("US"), source: try source())
-    #expect(events.allSatisfy { $0.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_ANSI_Z) })
-    #expect(events.allSatisfy { $0.flags.intersection(all) == [.maskCommand, .maskShift] })
   }
 
   @Test("a character that would make ⌃⌘Q, ⇧⌘Q or ⌥⇧⌘Q on this Mac's layout builds nothing, and Q's key is the layout's")

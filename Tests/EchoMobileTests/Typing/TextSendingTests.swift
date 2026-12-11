@@ -21,7 +21,11 @@ struct TextSendingTests {
 
   @Test("a carriage return and a line feed together are one Return, and a carriage return alone one too")
   func carriageReturn() throws {
-    #expect(try TextSending.parts("a\r\nb\rc") == [text("a"), .key(36), text("b"), .key(36), text("c")])
+    #expect(
+      try TextSending.parts("a\r\nb\rc") == [
+        text("a"), .key(KeyCode.returnKey), text("b"), .key(KeyCode.returnKey), text("c"),
+      ]
+    )
   }
 
   @Test("other control characters are dropped")

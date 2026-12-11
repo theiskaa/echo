@@ -24,6 +24,25 @@ extension StageInput {
     return (input, sent)
   }
 
+  /// Input over a visit controlling Studio, whose messages are kept.
+  ///
+  /// - Returns: The input and what it sent.
+  static func controlling() -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = kept()
+    input.show(.controlling)
+    return (input, sent)
+  }
+
+  /// A tap on a key of the row, its lift a tenth of a second after it lands.
+  ///
+  /// - Parameters:
+  ///   - rowKey: The key.
+  ///   - time: When it lands.
+  func tapRow(_ rowKey: KeyRowKey, at time: Duration = .zero) {
+    row(.press(rowKey), at: time)
+    row(.lift(rowKey), at: time + .milliseconds(100))
+  }
+
   /// Studio's picture shows in `mode`, in a window that is key in an active scene.
   ///
   /// - Parameter mode: Watching or controlling.

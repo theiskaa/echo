@@ -6,8 +6,8 @@ struct TypingBufferTests {
   @Test("committed text goes at once and leaves nothing waiting")
   func commits() {
     var buffer = TypingBuffer()
-    let result = buffer.insert("hello")
-    #expect(result == [.text("hello")])
+    let sent = buffer.insert("hello")
+    #expect(sent == [.text("hello")])
     #expect(buffer.unsent.isEmpty)
     #expect(buffer.text == "hello")
     #expect(buffer.selection == 5..<5)
@@ -30,13 +30,13 @@ struct TypingBufferTests {
     buffer.mark("にほ", selected: 2..<2)
     #expect(buffer.marked == 0..<2)
     #expect(buffer.unsent == "にほ")
-    let result = buffer.insert("日本")
-    #expect(result == [.text("日本")])
+    let sent = buffer.insert("日本")
+    #expect(sent == [.text("日本")])
     #expect(buffer.marked == nil)
     #expect(buffer.tail == "日本")
     buffer.mark("ご", selected: 1..<1)
-    let result2 = buffer.unmark()
-    #expect(result2 == [.typed("ご")])
+    let committed = buffer.unmark()
+    #expect(committed == [.typed("ご")])
     #expect(buffer.text == "日本ご")
   }
 
@@ -44,8 +44,8 @@ struct TypingBufferTests {
   func deleteSends() {
     var buffer = TypingBuffer()
     _ = buffer.insert("ab")
-    let result = buffer.deleteBackward()
-    #expect(result == [.delete])
+    let deleted = buffer.deleteBackward()
+    #expect(deleted == [.delete])
     #expect(buffer.text == "a")
     #expect(buffer.selection == 1..<1)
   }
@@ -55,12 +55,12 @@ struct TypingBufferTests {
     var buffer = TypingBuffer()
     buffer.holds = true
     _ = buffer.insert("ab")
-    let result = buffer.deleteBackward()
-    #expect(result.isEmpty)
+    let deleted = buffer.deleteBackward()
+    #expect(deleted.isEmpty)
     #expect(buffer.unsent == "a")
     buffer.mark("か", selected: 1..<1)
-    let result2 = buffer.deleteBackward()
-    #expect(result2.isEmpty)
+    let deletedAgain = buffer.deleteBackward()
+    #expect(deletedAgain.isEmpty)
     #expect(buffer.unsent == "a")
     #expect(buffer.marked == nil)
   }
@@ -101,8 +101,8 @@ struct TypingBufferTests {
   func replaceTail() {
     var buffer = TypingBuffer()
     _ = buffer.insert("their car")
-    let result = buffer.replace(0..<5, with: "there")
-    #expect(result == [.fix(deletes: 9, text: "there car")])
+    let fixed = buffer.replace(0..<5, with: "there")
+    #expect(fixed == [.fix(deletes: 9, text: "there car")])
     #expect(buffer.text == "there car")
     #expect(buffer.selection == 9..<9)
   }
@@ -111,8 +111,8 @@ struct TypingBufferTests {
   func doubleSpace() {
     var buffer = TypingBuffer()
     _ = buffer.insert("word ")
-    let result = buffer.replace(4..<5, with: ". ")
-    #expect(result == [.fix(deletes: 1, text: ". ")])
+    let fixed = buffer.replace(4..<5, with: ". ")
+    #expect(fixed == [.fix(deletes: 1, text: ". ")])
     #expect(buffer.text == "word. ")
   }
 
@@ -120,12 +120,12 @@ struct TypingBufferTests {
   func replaceEmoji() {
     var buffer = TypingBuffer()
     _ = buffer.insert("ok 👍🏽")
-    let result = buffer.replace(3..<7, with: "")
-    #expect(result == [.fix(deletes: 1, text: "")])
+    let fixed = buffer.replace(3..<7, with: "")
+    #expect(fixed == [.fix(deletes: 1, text: "")])
     #expect(buffer.text == "ok ")
     _ = buffer.insert("🇬🇪")
-    let result2 = buffer.deleteBackward()
-    #expect(result2 == [.delete])
+    let deleted = buffer.deleteBackward()
+    #expect(deleted == [.delete])
     #expect(buffer.text == "ok ")
   }
 
@@ -133,11 +133,11 @@ struct TypingBufferTests {
   func forgets() {
     var buffer = TypingBuffer()
     _ = buffer.insert("ls")
-    let result = buffer.forgetTail()
-    #expect(result)
+    let forgot = buffer.forgetTail()
+    #expect(forgot)
     #expect(buffer.text.isEmpty)
-    let result2 = buffer.forgetTail()
-    #expect(!result2)
+    let forgotAgain = buffer.forgetTail()
+    #expect(!forgotAgain)
     _ = buffer.insert("cd docs\n")
     #expect(buffer.tail.isEmpty)
     #expect(buffer.changedItself)
@@ -148,10 +148,10 @@ struct TypingBufferTests {
   @Test("with an empty tail Delete is a plain Delete")
   func plainDelete() {
     var buffer = TypingBuffer()
-    let result = buffer.deleteBackward()
-    #expect(result == [.delete])
-    let result2 = buffer.deleteBackward()
-    #expect(result2 == [.delete])
+    let deleted = buffer.deleteBackward()
+    #expect(deleted == [.delete])
+    let deletedAgain = buffer.deleteBackward()
+    #expect(deletedAgain == [.delete])
     #expect(buffer.text.isEmpty)
   }
 
@@ -161,14 +161,14 @@ struct TypingBufferTests {
     buffer.holds = true
     _ = buffer.insert("hello")
     buffer.holds = false
-    let result = buffer.insert(" there")
-    #expect(result.isEmpty)
+    let sent = buffer.insert(" there")
+    #expect(sent.isEmpty)
     #expect(buffer.waiting == "hello there")
-    let result2 = buffer.take()
-    #expect(result2 == "hello there")
+    let taken = buffer.take()
+    #expect(taken == "hello there")
     #expect(buffer.unsent.isEmpty)
-    let result3 = buffer.insert("!")
-    #expect(result3 == [.typed("!")])
+    let sentAgain = buffer.insert("!")
+    #expect(sentAgain == [.typed("!")])
   }
 
   @Test("a replacement inside held text changes it here")
@@ -177,8 +177,8 @@ struct TypingBufferTests {
     _ = buffer.insert("sent ")
     buffer.holds = true
     _ = buffer.insert("their car")
-    let result = buffer.replace(5..<10, with: "there")
-    #expect(result.isEmpty)
+    let fixed = buffer.replace(5..<10, with: "there")
+    #expect(fixed.isEmpty)
     #expect(buffer.waiting == "there car")
     #expect(buffer.tail == "sent ")
   }
