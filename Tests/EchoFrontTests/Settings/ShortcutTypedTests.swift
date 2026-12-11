@@ -9,7 +9,8 @@ struct ShortcutTypedTests {
       keyCode: code,
       character: character,
       modifiers: modifiers,
-      kept: [KeyChord(keyCode: KeyCode.tab, modifiers: .command)]
+      kept: [KeyChord(keyCode: KeyCode.tab, modifiers: .command)],
+      ownKeys: MenuKeys.chords
     )
   }
 

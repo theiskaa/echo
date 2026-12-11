@@ -46,7 +46,7 @@ package struct ControlShortcut: Equatable, Sendable {
   ///     it ships with.
   ///   - ownKeys: The keys of Echo's own menus, which the shortcut can't be either.
   /// - Returns: The refusal.
-  package func refusal(kept: Set<KeyChord>, ownKeys: Set<MenuChord> = MenuKeys.chords) -> Refusal? {
+  package func refusal(kept: Set<KeyChord>, ownKeys: Set<MenuChord>) -> Refusal? {
     if modifiers.isDisjoint(with: [.command, .control, .option]) {
       return .needsModifier
     }

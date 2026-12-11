@@ -25,7 +25,7 @@ package enum ShortcutTyped: Equatable, Sendable {
     character: String?,
     modifiers: Modifiers,
     kept: Set<KeyChord>,
-    ownKeys: Set<MenuChord> = MenuKeys.chords
+    ownKeys: Set<MenuChord>
   ) -> ShortcutTyped {
     if keyCode == KeyCode.escape, modifiers.isDisjoint(with: KeyChord.chordModifiers) {
       return .stop

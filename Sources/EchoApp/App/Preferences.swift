@@ -130,10 +130,11 @@ final class Preferences {
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
     let decoder = JSONDecoder()
     // One that no longer reads, or that is refused now, as one macOS or Echo's menus took since, is ⌘Esc.
+    let kept = macOSKeeps.union(ControlShortcut.macOSFallback)
     controlShortcut =
       defaults.data(forKey: Key.controlShortcut)
       .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
-      .flatMap { $0.refusal(kept: macOSKeeps.union(ControlShortcut.macOSFallback)) == nil ? $0 : nil }
+      .flatMap { $0.refusal(kept: kept, ownKeys: MenuKeys.chords) == nil ? $0 : nil }
       ?? .standard
     setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
