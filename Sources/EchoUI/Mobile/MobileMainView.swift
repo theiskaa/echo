@@ -116,65 +116,15 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
       #endif
       .toolbar {
         if let bar = state.bar {
-          // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view
-          // as narrow as the view can be, which leaves no name, and puts one too wide for it away with the button.
-          // In the title's place they get what they ask for, or the room the bar has free when that is less. The bar
-          // measures them again as they change, but not as the page's width does, so they are made again for each
-          // width of the page, as when it turns or folds.
-          ToolbarItem(placement: .principal) {
-            title(bar)
-              .id(pageWidth)
-          }
-          // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A
-          // window one column wide has no room for them beside the Mac's name, so they fold into one menu there, which
-          // the window's own items close. Where the bar has room, Watch and Control stand before it as one button, and
-          // the two and Disconnect are one group of even buttons in one glass capsule, as the system groups its own.
-          if let controls = bar.controls, modeSwitch == .button {
-            ToolbarItem(placement: .primaryAction) {
-              HStack(spacing: ViewerLayout.barButtonGap) {
-                HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: modeSwitch) {
-                  send(.main($0))
-                } more: {
-                  if let items = state.windowItems {
-                    ViewMenuItems(state: items, send: send)
-                  }
-                }
-                if let leave = bar.leave, !leavesInWords {
-                  groupedLeave(leave)
-                }
-              }
-            }
-          } else if let controls = bar.controls, modeSwitch == .menu {
-            ToolbarItemGroup(placement: .primaryAction) {
-              HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: modeSwitch) {
-                send(.main($0))
-              } more: {
-                if let items = state.windowItems {
-                  ViewMenuItems(state: items, send: send)
-                }
-              }
-            }
-          } else if let controls = bar.controls {
-            ToolbarItem(placement: .primaryAction) {
-              // At the trailing side of the room the bar gives them, beside Disconnect, whichever of their widths fits.
-              HeaderControls(state: controls, pulse: bar.pulse) { send(.main($0)) }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .sharedBackgroundVisibility(.hidden)
-            // With no menu bar to hold the window's items, they stand in a View menu of their own after the controls.
-            if let items = state.windowItems, items.ownMenu {
-              ToolbarItem(placement: .primaryAction) {
-                ViewMenu(title: controls.controlsMenu) {
-                  ViewMenuItems(state: items, send: send)
-                }
-              }
-            }
-          }
-          if let leave = bar.leave, bar.controls == nil || modeSwitch != .button || leavesInWords {
-            ToolbarItem(placement: .primaryAction) {
-              leaveButton(leave)
-            }
-          }
+          MobileToolbar(
+            bar: bar,
+            windowItems: state.windowItems,
+            savingCard: state.savingCard,
+            width: pageWidth,
+            oneColumn: oneColumn,
+            reduceMotion: reduceMotion,
+            send: send
+          )
         }
       }
     }
@@ -215,49 +165,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     }
   }
 
-  // Disconnect, or Cancel before the Mac let this device in: in words where the bar has room, and as the system's close
-  // symbol in its round button where it hasn't, still named, shown large and told in words.
-  @ViewBuilder private func leaveButton(_ leave: String) -> some View {
-    if leavesInWords {
-      Button(leave) { send(.main(.viewer(.leave))) }
-    } else {
-      Button(leave, systemImage: Self.leaveSymbol) { send(.main(.viewer(.leave))) }
-        .labelStyle(.iconOnly)
-        .help(leave)
-        .accessibilityLabel(leave)
-        .accessibilityShowsLargeContentViewer()
-    }
-  }
-
-  // Disconnect, or Cancel, as the last of the group a narrow bar ends with: the close symbol, drawn as the group's
-  // other buttons are, still named, shown large and told in words.
-  private func groupedLeave(_ leave: String) -> some View {
-    Button {
-      send(.main(.viewer(.leave)))
-    } label: {
-      Image(systemName: Self.leaveSymbol)
-        .barGlyph()
-    }
-    .buttonStyle(.plain)
-    .help(leave)
-    .accessibilityLabel(leave)
-    .accessibilityShowsLargeContentViewer()
-  }
-
-  // Whether the bar has room to say Disconnect in words.
-  private var leavesInWords: Bool {
-    pageWidth >= ViewerLayout.leaveInWords
-  }
-
-  // Disconnect's symbol where the bar has no room for its words.
-  private static var leaveSymbol: String {
-    "xmark"
-  }
-
-  private var modeSwitch: ModeSwitch {
-    ViewerLayout.modeSwitch(width: pageWidth, oneColumn: oneColumn)
-  }
-
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page, let naming, let away):
@@ -282,49 +189,6 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
     case .picture, .ground:
       EmptyView()
     }
-  }
-
-  // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their
-  // own rule (``HeaderTitle``), from the leading edge so the name stands where it does on every page. Given exactly
-  // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
-  // room first where its words are a little shorter than the name, as its dot and gap don't shrink. Beside Watch ·
-  // Control the name always stands over the state: asked for on one line, the bar gives them their room before the
-  // switch and leaves the switch out.
-  private func title(_ bar: HeaderState) -> some View {
-    HStack(spacing: MainLayout.headerGap) {
-      // Where the Mac stands changes softly, as between Watching and Controlling: the words before and after
-      // cross-fade.
-      ZStack(alignment: .leading) {
-        ViewThatFits(in: .horizontal) {
-          HeaderTitle(header: bar, stacked: modeSwitch == .button)
-            .fixedSize()
-          HeaderTitle(header: bar, stacked: modeSwitch == .button)
-        }
-        .id(bar.status)
-        .transition(.opacity)
-      }
-      .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: bar.status)
-      if let saving = bar.saving {
-        savingMark(saving)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  // The mark that says the device saves, after the bar's words, a button of its own beside their one header; its card
-  // opens from it while the state has one, on the page's ground, in a popover, which a room too narrow for one shows as
-  // a sheet half the screen's height. Esc on a keyboard closes it, as a tap outside it does.
-  private func savingMark(_ saving: SavingMarkState) -> some View {
-    SavingMark(state: saving) { send(.openSaving) }
-      .popover(isPresented: Binding(get: { state.savingCard != nil }, set: { if !$0 { send(.closeSaving) } })) {
-        if let card = state.savingCard {
-          SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
-            .presentationBackground(Palette.page)
-            #if os(iOS)
-              .presentationDetents([.medium, .large])
-            #endif
-        }
-      }
   }
 
   // The keys row, as wide as the picture's room, whose layout stands it across the room's foot, with the strip of typed
