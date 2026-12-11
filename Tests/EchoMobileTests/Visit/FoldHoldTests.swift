@@ -1,0 +1,78 @@
+import EchoUI
+import Testing
+
+@testable import EchoMobile
+
+struct FoldHoldTests {
+  private let folds: [FoldHold.Fold] = [.closed, .half, .open]
+
+  @Test("a hinge whose fold changes holds the viewport until the new fold has stayed 300 ms")
+  func changeHolds() {
+    for from in folds {
+      for to in folds where to != from {
+        var hold = FoldHold()
+        hold.hinge(from, at: .seconds(1))
+        hold.hinge(to, at: .seconds(2))
+        #expect(hold.holds(at: .seconds(2) + FoldHold.still - .milliseconds(1)))
+        #expect(!hold.holds(at: .seconds(2) + FoldHold.still))
+      }
+    }
+  }
+
+  @Test("a still hinge, sending the same fold again and again, holds nothing")
+  func stillHingeHoldsNothing() {
+    for fold in folds {
+      var hold = FoldHold()
+      for step in 0..<30 {
+        hold.hinge(fold, at: .milliseconds(step * 33))
+        #expect(!hold.holds(at: .milliseconds(step * 33)))
+      }
+    }
+  }
+
+  @Test("updates at the new fold, as a hinge sends at rest, end the hold 300 ms after the fold changed")
+  func restingUpdatesDontExtend() {
+    var hold = FoldHold()
+    hold.hinge(.open, at: .zero)
+    hold.hinge(.half, at: .seconds(1))
+    for step in 1..<20 {
+      hold.hinge(.half, at: .seconds(1) + .milliseconds(step * 50))
+    }
+    #expect(!hold.holds(at: .seconds(1) + FoldHold.still))
+  }
+
+  @Test("open, half, open holds until 300 ms after the last change")
+  func hesitantFold() {
+    var hold = FoldHold()
+    hold.hinge(.open, at: .zero)
+    hold.hinge(.half, at: .milliseconds(100))
+    hold.hinge(.open, at: .milliseconds(250))
+    #expect(hold.holds(at: .milliseconds(500)))
+    #expect(!hold.holds(at: .milliseconds(550)))
+  }
+
+  @Test("a room that changes while held holds until it has stayed as it is, and one that changes after holds nothing")
+  func roomChanges() {
+    var hold = FoldHold()
+    hold.hinge(.open, at: .zero)
+    hold.hinge(.closed, at: .seconds(1))
+    hold.roomChanged(at: .seconds(1.2))
+    #expect(hold.holds(at: .seconds(1.2) + Motion.roomSettle - .milliseconds(1)))
+    #expect(!hold.holds(at: .seconds(1.2) + Motion.roomSettle))
+    hold.roomChanged(at: .seconds(5))
+    #expect(!hold.holds(at: .seconds(5)))
+  }
+
+  @Test("no hinge, no hold: the first fold read, and the first after the hinge went, hold nothing")
+  func noHinge() {
+    var hold = FoldHold()
+    hold.hinge(nil, at: .zero)
+    hold.hinge(.half, at: .seconds(1))
+    #expect(!hold.holds(at: .seconds(1)))
+    hold.hinge(nil, at: .seconds(2))
+    hold.hinge(.open, at: .seconds(3))
+    #expect(!hold.holds(at: .seconds(3)))
+    hold.roomChanged(at: .seconds(3))
+    #expect(!hold.holds(at: .seconds(3)))
+  }
+}
