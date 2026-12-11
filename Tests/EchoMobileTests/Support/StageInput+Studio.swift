@@ -48,7 +48,7 @@ extension StageInput {
   /// - Parameter mode: Watching or controlling.
   func show(_ mode: ViewerMode) {
     draw(.studio(mode))
-    keyChanged(true)
+    keyChanged(true, for: self)
     activeChanged(true)
   }
 }

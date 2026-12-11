@@ -112,7 +112,7 @@ final class StageInput {
   @ObservationIgnored private var touch = TouchInput()
   @ObservationIgnored private(set) var chrome: ViewerChromeState?
   @ObservationIgnored private var covered = false
-  @ObservationIgnored private var isKey = false
+  @ObservationIgnored private var keyHolders = StageKeyHolders()
   @ObservationIgnored private var isActive = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored private var picking: Set<UInt8> = []
@@ -239,11 +239,13 @@ final class StageInput {
     route()
   }
 
-  /// Whether the stage's window is key.
+  /// Whether a stage showing the pane has the keys (``StageFocus``), as it says while in a window.
   ///
-  /// - Parameter isKey: Whether it is.
-  func keyChanged(_ isKey: Bool) {
-    self.isKey = isKey
+  /// - Parameters:
+  ///   - isKey: Whether it has them; nil once it has left its window.
+  ///   - stage: The stage.
+  func keyChanged(_ isKey: Bool?, for stage: AnyObject) {
+    keyHolders.report(ObjectIdentifier(stage), hasKeys: isKey)
     route()
   }
 
@@ -461,6 +463,7 @@ final class StageInput {
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
   // over the picture stand now. Control stopping lets everything go.
   private func route() {
+    let isKey = keyHolders.hasKeys
     let focus = WindowFocus(isKey: isKey && isActive)
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered) && visit != nil
     #if DEBUG

@@ -586,11 +586,18 @@
         let scenes = UIApplication.shared.connectedScenes
           .map { Self.described($0, stage: scene) }
           .joined(separator: "; ")
+        let stage = String(describing: ObjectIdentifier(self))
+        let shown = window.map { String(describing: type(of: $0)) } ?? "nil"
         Log.input.notice(
-          "Keys: window key \(windowIsKey) first \(self.isFirstResponder) scenes \(scenes, privacy: .public)"
+          """
+          Keys: stage \(stage, privacy: .public) window \(shown, privacy: .public) key \(windowIsKey) \
+          first \(self.isFirstResponder) scenes \(scenes, privacy: .public)
+          """
         )
       #endif
-      pane?.input.keyChanged(window != nil && StageFocus.has(windowIsKey: windowIsKey, role: role, others: others))
+      // A stage out of its window says nothing, so one leaving never takes the keys from one that came in its place.
+      let hasKeys = window.map { _ in StageFocus.has(windowIsKey: windowIsKey, role: role, others: others) }
+      pane?.input.keyChanged(hasKeys, for: self)
       askForKeys()
     }
 

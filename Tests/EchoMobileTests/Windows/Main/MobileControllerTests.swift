@@ -903,7 +903,7 @@ struct MobileControllerTests {
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
     let input = try #require(controller.stage?.pane.input)
-    input.keyChanged(true)
+    input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
     controller.send(.toggleControl)
     await eventually { input.controlling }

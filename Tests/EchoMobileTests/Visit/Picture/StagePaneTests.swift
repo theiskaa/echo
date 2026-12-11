@@ -410,7 +410,7 @@ struct StagePaneTests {
     pane.picked = { picked }
     pane.preferred = { preferred }
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
-    pane.input.keyChanged(true)
+    pane.input.keyChanged(true, for: pane)
     pane.input.activeChanged(true)
     return pane
   }
