@@ -50,10 +50,6 @@ nonisolated enum KeyRowWords {
     localized: "Arrows",
     comment: "Keys row, VoiceOver: one key for the four arrows, pressed by sliding; its actions are the arrows"
   )
-  static let pointing = String(
-    localized: "Pointing",
-    comment: "Keys row, VoiceOver: the key that switches how fingers point at the Mac, by touch or as a trackpad"
-  )
   static let showKeyboard = String(
     localized: "Show Keyboard",
     comment: "Keys row, VoiceOver: the key that brings up the soft keyboard"
@@ -122,14 +118,6 @@ nonisolated enum KeyRowWords {
     String(localized: "F\(number)", comment: "Keys row: a function key, F1 to F19, on its face and to VoiceOver")
   }
 
-  static let touch = String(
-    localized: "Touch",
-    comment: "Keys row, VoiceOver: the value of Pointing while a tap clicks where it lands"
-  )
-  static let trackpad = String(
-    localized: "Trackpad",
-    comment: "Keys row, VoiceOver: the value of Pointing while one finger moves a pointer, as on a laptop's trackpad"
-  )
   static let missionControl = String(
     localized: "Mission Control",
     comment: "Keys row: More's key that opens or closes the Mac's Mission Control; macOS's own name"
@@ -156,11 +144,6 @@ nonisolated enum KeyRowWords {
   /// - Returns: The hint; nil for a key that needs none.
   static func hint(_ key: KeyRowKey) -> String? {
     switch key {
-    case .mode:
-      String(
-        localized: "Touch clicks where you tap. Trackpad moves the pointer with one finger.",
-        comment: "Keys row, VoiceOver: the hint of Pointing, which switches between Touch and Trackpad"
-      )
     case .missionControl:
       String(
         localized: "Or swipe up with three fingers",

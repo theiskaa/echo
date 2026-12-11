@@ -11,6 +11,10 @@ public struct WindowItemsState: Equatable, Sendable {
   public var keyboard: String?
   /// Whether Echo's keyboard is up, which Hide Keyboard puts away.
   public var keyboardUp: Bool
+  /// "Use Trackpad" or "Use Touch", how fingers point on this Mac from now on, while controlling; nil otherwise.
+  public var pointing: String?
+  /// The symbol of the way to point it switches to.
+  public var pointingSymbol: String
   /// The Mac's own items, in a menu named for it; nil while the menu bar holds them.
   public var mac: MacItemsState?
   /// Whether they stand in a View menu of their own after the controls while the window is two columns wide, as on a
@@ -23,6 +27,8 @@ public struct WindowItemsState: Equatable, Sendable {
     customize: String,
     keyboard: String? = nil,
     keyboardUp: Bool = false,
+    pointing: String? = nil,
+    pointingSymbol: String = KeyRowSymbols.trackpadMode,
     mac: MacItemsState? = nil,
     ownMenu: Bool = false
   ) {
@@ -30,6 +36,8 @@ public struct WindowItemsState: Equatable, Sendable {
     self.customize = customize
     self.keyboard = keyboard
     self.keyboardUp = keyboardUp
+    self.pointing = pointing
+    self.pointingSymbol = pointingSymbol
     self.mac = mac
     self.ownMenu = ownMenu
   }

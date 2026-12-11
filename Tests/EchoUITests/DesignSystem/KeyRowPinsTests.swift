@@ -4,7 +4,7 @@ import Testing
 @testable import EchoUI
 
 struct KeyRowPinsTests {
-  private let keys: [KeyRowKey] = [.escape, .command, .shift, .option, .control, .tab, .paste, .mode]
+  private let keys: [KeyRowKey] = [.escape, .command, .shift, .option, .control, .tab, .paste, .space]
   private let key: CGFloat = 44
 
   private func pins(_ latches: [KeyRowKey: Latch], offset: CGFloat, whole: Int = 3) -> KeyRowPins {

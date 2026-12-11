@@ -50,6 +50,11 @@ struct MobileCommands: Commands {
         }
         .disabled(menu?.state.settingsOn != true)
       }
+      if let pointing = menu?.state.pointingTitle {
+        Button(pointing, systemImage: menu?.state.pointingSymbol ?? KeyRowSymbols.trackpadMode) {
+          menu?.send(.switchPointing)
+        }
+      }
       Divider()
       Button(viewer?.statsTitle ?? MenuBarWords.stats) {
         menu?.send(.main(.viewer(.toggleStats)))

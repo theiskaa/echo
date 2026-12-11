@@ -11,7 +11,7 @@
           key: key,
           cap: cap(key),
           spoken: "\(cap(key).name), \(names[part] ?? "")",
-          removable: key != .mode,
+          removable: true,
           places: [KeyRowPart.left, .middle, .more]
             .filter { $0 != part }
             .map { KeyRowEditorState.Place(title: "Move to \(names[$0] ?? "")", part: $0, isEnabled: $0 != .left) }

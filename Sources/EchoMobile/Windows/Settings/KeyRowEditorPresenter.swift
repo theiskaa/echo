@@ -10,16 +10,15 @@ nonisolated enum KeyRowEditorPresenter {
   ///
   /// - Parameters:
   ///   - choice: The person's row and shortcuts.
-  ///   - mode: How fingers point now, which the preview's Pointing shows.
   ///   - width: The width the row last laid out at; nil before it showed.
   /// - Returns: What it draws.
-  static func state(_ choice: KeyRowChoice, mode: TouchMode, width: CGFloat?) -> KeyRowEditorState {
+  static func state(_ choice: KeyRowChoice, width: CGFloat?) -> KeyRowEditorState {
     let row = choice.row
     let more = KeyRowPresenter.cap(.more, shortcuts: [])
     let rowOf = { (key: KeyRowKey) in Self.row(key, in: choice) }
     return KeyRowEditorState(
       title: KeyRowEditorWords.title,
-      preview: KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true, mode: mode),
+      preview: KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true),
       previewWidth: width,
       scrolls: KeyRowEditorWords.scrolls,
       fits: KeyRowEditorWords.fits,
@@ -71,7 +70,7 @@ nonisolated enum KeyRowEditorPresenter {
       key: key,
       cap: cap,
       spoken: part.map { KeyRowEditorWords.spoken(cap.name, in: title($0)) } ?? cap.name,
-      removable: part != nil && KeyRowCatalog.isRemovable(key),
+      removable: part != nil,
       places: KeyRowPart.allCases
         .filter { $0 != part }
         .map {
@@ -123,7 +122,6 @@ nonisolated enum KeyRowEditorPresenter {
     case .moving: KeyRowEditorWords.moving
     case .functionKeys: KeyRowEditorWords.functionKeys
     case .mac: KeyRowEditorWords.mac
-    case .touch: KeyRowEditorWords.touch
     case .shortcuts: KeyRowEditorWords.yourShortcuts
     }
   }

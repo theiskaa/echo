@@ -6,7 +6,7 @@ import Testing
 
 struct KeyRowEditorPresenterTests {
   private func state(_ choice: KeyRowChoice = KeyRowChoice()) -> KeyRowEditorState {
-    KeyRowEditorPresenter.state(choice, mode: .touch, width: 377)
+    KeyRowEditorPresenter.state(choice, width: 377)
   }
 
   @Test("the parts list the left card's keys, the middle's and More's, in the row's order")
@@ -18,14 +18,13 @@ struct KeyRowEditorPresenterTests {
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "More"])
   }
 
-  @Test("a key reads its name and its part, and Pointing has no Remove")
+  @Test("a key reads its name and its part, and can be removed")
   func rows() throws {
     let parts = state().parts
     let middle = try #require(parts.first { $0.part == .middle })
     let shift = try #require(middle.rows.first { $0.key == .shift })
     #expect(shift.spoken == "Shift, Middle")
     #expect(shift.removable)
-    #expect(try !#require(middle.rows.first { $0.key == .mode }).removable)
   }
 
   @Test("Move to Left is off while the left card holds two keys")

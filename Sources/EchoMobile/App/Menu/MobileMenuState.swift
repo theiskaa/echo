@@ -1,4 +1,5 @@
 import EchoFront
+import EchoUI
 
 /// What the menu bar shows on iOS: the View menu's picture items with Take Control, the visited Mac's own menu while a
 /// visit is open, and which items apply now, as the presenter says, Echo's own stepping aside while the keys go to the
@@ -34,4 +35,9 @@ nonisolated struct MobileMenuState: Equatable {
   /// "Show Keyboard", or "Hide Keyboard" while Echo's keyboard is up, while a visit is under way and nothing else on
   /// the stage brings the keyboard up or puts it away; nil otherwise.
   var keyboardTitle: String?
+  /// "Use Trackpad" while fingers point by touch, or "Use Touch" while they move a pointer, for the visit's Mac, while
+  /// the person controls it; nil otherwise.
+  var pointingTitle: String?
+  /// The symbol of the way to point it switches to.
+  var pointingSymbol = KeyRowSymbols.trackpadMode
 }

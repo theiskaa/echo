@@ -27,7 +27,7 @@ struct KeyRowEditingTests {
   @Test("keys dragged move within their part")
   func reorder() {
     let moved = KeyRowEditing.apply(.reorder(.middle, IndexSet(integer: 0), 3), to: standard)
-    #expect(moved.row.middle == [.option, .control, .shift, .tab, .paste, .mode])
+    #expect(moved.row.middle == [.option, .control, .shift, .tab, .paste])
   }
 
   @Test("a key steps up or down its part, and not past either end")
@@ -37,11 +37,10 @@ struct KeyRowEditingTests {
     #expect(KeyRowEditing.apply(.step(.shift, -1), to: standard) == standard)
   }
 
-  @Test("a key removed goes back to Add Keys, but Pointing stays")
+  @Test("a key removed goes back to Add Keys")
   func remove() {
     let removed = KeyRowEditing.apply(.remove(.tab), to: standard)
     #expect(!removed.row.placed.contains(.tab))
-    #expect(KeyRowEditing.apply(.remove(.mode), to: standard) == standard)
   }
 
   @Test("a change that leaves the row as it was keeps the standard row")

@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 
 /// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Automatically
@@ -9,11 +10,14 @@ extension MobileSettingsPresenter {
   /// which leaves it to Settings › Touch, then Touch and Trackpad.
   private static let pointings: [TouchMode?] = [nil, .touch, .trackpad]
 
-  /// Settings' Touch.
+  /// Settings' Touch, with a line under the choices for each: what Automatically picks on this device, what Touch and
+  /// Trackpad do, and where one Mac's way is set.
   ///
-  /// - Parameter pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
+  /// - Parameters:
+  ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
+  ///   - here: The device it runs on, whose window Automatically goes by.
   /// - Returns: What it draws.
-  static func touch(_ pointing: TouchMode?) -> MobileTouchSettingsState {
+  static func touch(_ pointing: TouchMode?, here: Here) -> MobileTouchSettingsState {
     MobileTouchSettingsState(
       pointingTitle: MobileSettingsWords.pointing,
       pointing: PointingTilesState(
@@ -21,7 +25,13 @@ extension MobileSettingsPresenter {
         choices: pointings.map { PointingTilesState.Choice(ways: ways($0), title: pointingWord($0)) },
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
-      pointingFootnote: MobileSettingsWords.pointingFootnote,
+      pointingFootnote: [
+        MobileSettingsWords.pointingAutomaticallyLine(here),
+        MobileSettingsWords.pointingTouchLine,
+        MobileSettingsWords.pointingTrackpadLine,
+        MobileSettingsWords.pointingForOneMac,
+      ]
+      .joined(separator: "\n"),
       gestures: MobileSettingsWords.gestures
     )
   }

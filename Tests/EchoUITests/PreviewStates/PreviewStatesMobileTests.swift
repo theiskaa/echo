@@ -24,14 +24,16 @@ struct PreviewStatesMobileTests {
     #expect(naming.isSubset(of: named.map(\.name)))
   }
 
-  @Test("a sample drawn for a device with no menu bar has the View menu's own items, and an iPad's has the keys row's")
+  @Test("a sample with no menu bar has the View menu's own items, an iPad's the keys row's and the way to point")
   func viewMenu() throws {
     let iPhone = try #require(SampleDevice.$current.withValue(.iPhone) { PreviewStates.mobileViewMenu.windowItems })
     let iPad = try #require(PreviewStates.mobileViewMenu.windowItems)
     #expect(iPhone.ownMenu)
     #expect(iPhone.keyboard != nil)
     #expect(iPhone.mac != nil)
-    #expect(iPad == WindowItemsState(keys: iPad.keys, customize: iPad.customize))
+    #expect(iPad.keyboard == nil)
+    #expect(iPad.mac == nil)
+    #expect(iPad.pointing == "Use Trackpad")
   }
 
   // Every word a value holds, however deep.

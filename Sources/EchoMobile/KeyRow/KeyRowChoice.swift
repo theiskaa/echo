@@ -85,7 +85,7 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
   }
 
   /// The row made whole: keys that can't stand where they are dropped, each key once, two at most on the left, the
-  /// person's shortcuts only while kept, and Pointing on the row.
+  /// person's shortcuts only while kept, and keys this Echo no longer places dropped.
   ///
   /// - Returns: The row.
   func mended(_ row: KeyRowArrangement) -> KeyRowArrangement {
@@ -104,9 +104,6 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     if mended.left.count > KeyRowCatalog.leftMost {
       mended.middle.insert(contentsOf: mended.left.dropFirst(KeyRowCatalog.leftMost), at: .zero)
       mended.left = Array(mended.left.prefix(KeyRowCatalog.leftMost))
-    }
-    if !seen.contains(.mode) {
-      mended.middle.append(.mode)
     }
     return mended
   }

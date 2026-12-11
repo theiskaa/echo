@@ -14,7 +14,6 @@ nonisolated enum KeyRowPresenter {
   ///   - isEnabled: Whether its keys send.
   ///   - haptics: Whether its keys play haptics.
   ///   - tip: The tip over it, if one shows.
-  ///   - mode: How fingers point now, which the mode key shows.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
@@ -27,7 +26,6 @@ nonisolated enum KeyRowPresenter {
     isEnabled: Bool,
     haptics: Bool = false,
     tip: KeyRowTip? = nil,
-    mode: TouchMode = .touch,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
     typing: Bool = false,
@@ -38,7 +36,7 @@ nonisolated enum KeyRowPresenter {
     let tray = row.more + [.customize]
     return KeyRowState(
       caps: (row.left + row.middle + right + tray)
-        .map { cap($0, shown, mode: mode, shortcuts: choice.shortcuts, typing: typing) },
+        .map { cap($0, shown, shortcuts: choice.shortcuts, typing: typing) },
       left: row.left,
       middle: row.middle,
       right: right,
@@ -59,7 +57,7 @@ nonisolated enum KeyRowPresenter {
   ///   - shortcuts: The person's own shortcuts, one of which it may be.
   /// - Returns: Its face and name.
   static func cap(_ key: KeyRowKey, shortcuts: [RowShortcut]) -> KeyRowCap {
-    cap(key, KeyRowPresses.Shown(), mode: .touch, shortcuts: shortcuts, typing: false)
+    cap(key, KeyRowPresses.Shown(), shortcuts: shortcuts, typing: false)
   }
 
   /// A shortcut's keys as VoiceOver reads them, each by its name: "Option Shift Command Delete".
@@ -120,12 +118,11 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // One key as it shows: a modifier with its latch, More with its tray, the joystick with its four arrows, the mode key
-  // with the mode, and a system action's key with its gesture.
+  // One key as it shows: a modifier with its latch, More with its tray, the joystick with its four arrows, and a system
+  // action's key with its gesture.
   private static func cap(
     _ key: KeyRowKey,
     _ shown: KeyRowPresses.Shown,
-    mode: TouchMode,
     shortcuts: [RowShortcut],
     typing: Bool
   ) -> KeyRowCap {
@@ -140,10 +137,6 @@ nonisolated enum KeyRowPresenter {
     }
     let (face, name) = look(key)
     var cap = KeyRowCap(key: key, face: face, name: name, hint: KeyRowWords.hint(key))
-    if key == .mode {
-      cap.face = .symbol(mode == .touch ? KeyRowSymbols.mode : KeyRowSymbols.trackpadMode)
-      cap.value = mode == .touch ? KeyRowWords.touch : KeyRowWords.trackpad
-    }
     if key.isModifier {
       let latch = shown.latches[key] ?? .off
       cap.latch = latch
@@ -159,7 +152,7 @@ nonisolated enum KeyRowPresenter {
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
-        .map { Self.cap($0, shown, mode: mode, shortcuts: shortcuts, typing: false) }
+        .map { Self.cap($0, shown, shortcuts: shortcuts, typing: false) }
     }
     return cap
   }
@@ -181,7 +174,6 @@ nonisolated enum KeyRowPresenter {
     case .up: (.symbol(KeyRowSymbols.up), KeyRowWords.up)
     case .down: (.symbol(KeyRowSymbols.down), KeyRowWords.down)
     case .arrows: (.arrows, KeyRowWords.arrows)
-    case .mode: (.symbol(KeyRowSymbols.mode), KeyRowWords.pointing)
     case .paste: (.symbol(KeyRowSymbols.paste), KeyRowWords.paste)
     case .more: (.more, KeyRowWords.more)
     case .keyboard: (.symbol(KeyRowSymbols.keyboard), KeyRowWords.showKeyboard)

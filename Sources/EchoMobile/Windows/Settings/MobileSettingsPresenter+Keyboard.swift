@@ -34,7 +34,7 @@ extension MobileSettingsPresenter {
     return MobileKeyboardSettingsState(
       keys: MobileSettingsWords.keys,
       customize: KeyRowEditorWords.title,
-      editor: KeyRowEditorPresenter.state(keys.keyRow, mode: keys.mode, width: keys.rowWidth),
+      editor: KeyRowEditorPresenter.state(keys.keyRow, width: keys.rowWidth),
       shortcutForm: keys.shortcut.map { ShortcutEditorPresenter.state($0, choice: keys.keyRow, mac: keys.mac) },
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,

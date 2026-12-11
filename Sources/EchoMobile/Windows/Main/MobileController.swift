@@ -231,7 +231,8 @@ final class MobileController {
       visit: visit?.shown,
       keys: keysChoice,
       keyboard: keyboardItem,
-      between: stage?.pane.between ?? false
+      between: stage?.pane.between ?? false,
+      pointing: stage?.pane.input.touchMode
     )
   }
 
@@ -342,6 +343,8 @@ final class MobileController {
       stage?.pane.step(in: zoomingIn)
     case .toggleKeyboard:
       stage?.pane.input.toggleKeyboard()
+    case .switchPointing:
+      stage?.switchPointing()
     case .showGestures:
       gesturesOpen = true
     case .closeGestures:
@@ -643,7 +646,6 @@ final class MobileController {
       playsHaptics: playsHaptics,
       keyRow: preferences.keyRow,
       rowWidth: stage?.pane.rowWidth,
-      mode: stage?.pane.input.touchMode ?? .touch,
       shortcut: settings.shortcut,
       mac: visit?.shown?.chrome.name
     )
@@ -675,6 +677,7 @@ final class MobileController {
       keys: menu.keysTitle,
       keyboard: keyboardItem,
       keyboardUp: stage?.pane.input.typing == true,
+      pointing: menu.pointingTitle.map { ($0, menu.pointingSymbol) },
       mac: menu.mac,
       menuBar: kind.menuBar
     )
@@ -718,7 +721,6 @@ final class MobileController {
       isEnabled: shown == .live,
       haptics: playsHaptics && preferences.haptics,
       tip: pane.rowTip,
-      mode: pane.input.touchMode,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,

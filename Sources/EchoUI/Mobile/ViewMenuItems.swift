@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the window adds to the bar's View menu after a visit's controls (``WindowItemsState``), as the menu's items:
-/// the keys row's two, the keyboard's, and a menu named for the Mac with its own.
+/// the keys row's two, the keyboard's, the way to point while controlling, and a menu named for the Mac with its own.
 struct ViewMenuItems: View {
   let state: WindowItemsState
   let send: (MobileEvent) -> Void
@@ -13,6 +13,9 @@ struct ViewMenuItems: View {
       Button(keyboard, systemImage: state.keyboardUp ? KeyRowSymbols.hideKeyboard : KeyRowSymbols.keyboard) {
         send(.toggleKeyboard)
       }
+    }
+    if let pointing = state.pointing {
+      Button(pointing, systemImage: state.pointingSymbol) { send(.switchPointing) }
     }
     if let mac = state.mac {
       Menu {

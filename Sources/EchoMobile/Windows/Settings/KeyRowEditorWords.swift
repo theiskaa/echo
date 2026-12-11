@@ -54,7 +54,6 @@ nonisolated enum KeyRowEditorWords {
     localized: "Mac",
     comment: "Customize Keys, Add Keys: the Mac's own keys, Switch Apps, Spotlight, Mission Control and the like"
   )
-  static let touch = String(localized: "Touch", comment: "Customize Keys, Add Keys: Pointing")
   static let yourShortcuts = String(
     localized: "Your Shortcuts",
     comment: "Customize Keys, Add Keys: the person's own shortcuts"

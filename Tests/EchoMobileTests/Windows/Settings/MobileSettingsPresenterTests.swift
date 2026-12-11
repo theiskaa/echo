@@ -69,6 +69,23 @@ struct MobileSettingsPresenterTests {
     #expect(settings().touch.pointing.chosen == 0)
   }
 
+  @Test("under Pointing a line each says what Automatically picks here, what Touch and Trackpad do, and the View menu")
+  func pointingLines() {
+    let footnote = settings(here: .iPhone).touch.pointingFootnote
+    let lines = footnote.split(separator: "\n")
+      .map(String.init)
+    #expect(
+      lines == [
+        "Automatically: Trackpad on this iPhone.",
+        "Touch: tap what you want to click.",
+        "Trackpad: slide to move a pointer, tap to click.",
+        "Use Touch or Use Trackpad in the View menu sets it for one Mac.",
+      ]
+    )
+    let iPad = settings(here: .iPad).touch.pointingFootnote
+    #expect(iPad.hasPrefix("Automatically: Touch on this iPad."))
+  }
+
   @Test("Pointing's choices set Automatically, Touch and Trackpad, by their places")
   func pointingPlaces() {
     #expect(MobileSettingsPresenter.pointing(0) == nil)

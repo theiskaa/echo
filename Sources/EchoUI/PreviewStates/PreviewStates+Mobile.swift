@@ -417,15 +417,25 @@
     }
 
     /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
-    /// items, and, with no menu bar, the keyboard's and Studio's own, in a View menu of their own two columns wide.
+    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and Studio's own, in a View
+    /// menu of their own two columns wide.
     static func windowItems(
       keys: String,
       keyboard: String? = nil,
       keyboardUp: Bool = false,
       sends: Bool
     ) -> WindowItemsState {
-      guard !SampleDevice.current.menuBar else {
-        return WindowItemsState(keys: keys, customize: customizeKeys)
+      // While controlling, the way to point switches to the other of the device's own: an iPad points by touch.
+      let iPad = SampleDevice.current.menuBar
+      let pointing = sends ? (iPad ? "Use Trackpad" : "Use Touch") : nil
+      let pointingSymbol = iPad ? KeyRowSymbols.trackpadMode : KeyRowSymbols.mode
+      guard !iPad else {
+        return WindowItemsState(
+          keys: keys,
+          customize: customizeKeys,
+          pointing: pointing,
+          pointingSymbol: pointingSymbol
+        )
       }
       let studio = MacItemsState(
         name: "Studio",
@@ -440,6 +450,8 @@
         customize: customizeKeys,
         keyboard: keyboard,
         keyboardUp: keyboardUp,
+        pointing: pointing,
+        pointingSymbol: pointingSymbol,
         mac: studio,
         ownMenu: true
       )
@@ -657,7 +669,6 @@
         PreviewSample(name: "keys-paused", state: mobileKeysPaused),
         PreviewSample(name: "keys-lifted", state: mobileKeys(keyRow, lift: 40)),
         PreviewSample(name: "keys-actual", state: mobileKeysActualSize),
-        PreviewSample(name: "keys-trackpad", state: mobileKeys(keyRowTrackpad)),
         PreviewSample(name: "keys-never-keyboard", state: mobileNeverKeyboard),
         PreviewSample(name: "touch-hint", state: mobileTouchHint),
         PreviewSample(name: "touch-note", state: mobileTouchNote),
@@ -856,8 +867,10 @@
             chosen: 0
           ),
           pointingFootnote: """
-            Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the \
-            keys row sets it for one Mac.
+            Automatically: \(SampleDevice.current.menuBar ? "Touch" : "Trackpad") on this \(SampleDevice.current.name).
+            Touch: tap what you want to click.
+            Trackpad: slide to move a pointer, tap to click.
+            Use Touch or Use Trackpad in the View menu sets it for one Mac.
             """,
           gestures: "Gestures"
         ),

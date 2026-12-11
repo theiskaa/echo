@@ -5,7 +5,7 @@ import Testing
 
 struct KeyRowFitTests {
   private let left: [KeyRowKey] = [.escape, .command]
-  private let middle: [KeyRowKey] = [.shift, .option, .control, .tab, .paste, .mode]
+  private let middle: [KeyRowKey] = [.shift, .option, .control, .tab, .paste, .space]
   private let right: [KeyRowKey] = [.more, .arrows]
   private let functions = (1...12)
     .map(KeyRowKey.function)

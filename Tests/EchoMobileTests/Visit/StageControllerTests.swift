@@ -229,7 +229,7 @@ struct StageControllerTests {
     #expect(stage.pane.rowTip == nil)
   }
 
-  @Test("the mode key switches how fingers point, and the pick is kept for the visit's Mac")
+  @Test("Use Touch or Use Trackpad switches how fingers point, and the pick is kept for the visit's Mac")
   func modeKeyKept() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
@@ -237,10 +237,10 @@ struct StageControllerTests {
     try await open(stage, at: host)
     let mac = try #require(stage.visit.shown?.choiceID)
     let first = stage.pane.input.touchMode
-    stage.keys(.press(.mode))
+    stage.switchPointing()
     #expect(stage.pane.input.touchMode != first)
     #expect(preferences.pointing[mac] == stage.pane.input.touchMode)
-    stage.keys(.activate(.mode))
+    stage.switchPointing()
     #expect(stage.pane.input.touchMode == first)
     #expect(preferences.pointing[mac] == first)
   }

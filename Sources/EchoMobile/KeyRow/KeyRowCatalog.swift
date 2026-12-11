@@ -15,8 +15,6 @@ nonisolated enum KeyRowCatalog {
     case functionKeys
     /// The Mac's own: Switch Apps, Spotlight and the trackpad's gestures as keys.
     case mac
-    /// Pointing.
-    case touch
     /// The person's own shortcuts.
     case shortcuts
   }
@@ -34,13 +32,12 @@ nonisolated enum KeyRowCatalog {
         .desktopLeft, .desktopRight, .lookUp,
       ]
     ),
-    (.touch, [.mode]),
   ]
 
   /// The row until the person changes it.
   static let standard = KeyRowArrangement(
     left: [.escape, .command],
-    middle: [.shift, .option, .control, .tab, .paste, .mode],
+    middle: [.shift, .option, .control, .tab, .paste],
     more: Array(functionKeys.prefix(standardFunctionKeys)) + [
       .forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight, .missionControl, .appWindows,
       .showDesktop, .apps, .notificationCenter,
@@ -66,7 +63,7 @@ nonisolated enum KeyRowCatalog {
       .home: "home", .end: "end", .pageUp: "pageUp", .pageDown: "pageDown", .switchApps: "switchApps",
       .spotlight: "spotlight", .missionControl: "missionControl", .appWindows: "appWindows",
       .showDesktop: "showDesktop", .apps: "apps", .notificationCenter: "notificationCenter",
-      .desktopLeft: "desktopLeft", .desktopRight: "desktopRight", .lookUp: "lookUp", .mode: "pointing",
+      .desktopLeft: "desktopLeft", .desktopRight: "desktopRight", .lookUp: "lookUp",
       .left: "left", .right: "right", .up: "up", .down: "down",
     ]
     for number in 1...19 {
@@ -107,12 +104,5 @@ nonisolated enum KeyRowCatalog {
       return true
     }
     return groups.contains { $0.keys.contains(key) }
-  }
-
-  /// Whether the person can take a key off the row: every key but Pointing.
-  ///
-  /// - Returns: Whether they can.
-  static func isRemovable(_ key: KeyRowKey) -> Bool {
-    key != .mode
   }
 }

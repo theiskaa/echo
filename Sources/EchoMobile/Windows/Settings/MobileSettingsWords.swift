@@ -103,13 +103,34 @@ enum MobileSettingsWords {
     localized: "Trackpad",
     comment: "Settings › Touch: Pointing's choice where one finger moves a pointer, as on a laptop's trackpad"
   )
-  static let pointingFootnote = String(
-    localized: """
-      Automatically picks Touch when the window is large, and Trackpad when it's small. The Pointing key on the keys \
-      row sets it for one Mac.
-      """,
-    comment: "Settings › Touch: under Pointing's choices"
+  static let pointingTouchLine = String(
+    localized: "Touch: tap what you want to click.",
+    comment: "Settings › Touch: under Pointing's choices, what Touch does"
   )
+  static let pointingTrackpadLine = String(
+    localized: "Trackpad: slide to move a pointer, tap to click.",
+    comment: "Settings › Touch: under Pointing's choices, what Trackpad does"
+  )
+  static let pointingForOneMac = String(
+    localized: "Use Touch or Use Trackpad in the View menu sets it for one Mac.",
+    comment: "Settings › Touch: under Pointing's choices, where the way to point is set for the Mac being controlled"
+  )
+
+  /// What Automatically picks on this device, from the size of its window: Trackpad on a phone, Touch on an iPad.
+  static func pointingAutomaticallyLine(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "Automatically: Touch on this iPad.",
+        comment: "Settings › Touch: under Pointing's choices, what Automatically picks on this iPad"
+      )
+    case .iPhone:
+      String(
+        localized: "Automatically: Trackpad on this iPhone.",
+        comment: "Settings › Touch on an iPhone: under Pointing's choices, what Automatically picks on this iPhone"
+      )
+    }
+  }
   static let pointingDefault = String(
     localized: "Default",
     comment: "Settings › Macs, a Mac's page: Pointing's choice that follows the way chosen in Settings › Touch"

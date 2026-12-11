@@ -30,9 +30,6 @@ nonisolated enum KeyRowEditing {
       }
       row[part].swapAt(index, place)
     case .remove(let key):
-      guard KeyRowCatalog.isRemovable(key) else {
-        return choice
-      }
       remove(key, from: &row)
     case .arrows(let isOn):
       row.arrows = isOn

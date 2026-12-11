@@ -12,6 +12,7 @@ nonisolated enum WindowItems {
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies
   ///     (``keyboard(controls:covered:rowShows:hardwareKeyboard:up:)``).
   ///   - keyboardUp: Whether Echo's keyboard is up.
+  ///   - pointing: Use Trackpad or Use Touch, and its symbol, while controlling.
   ///   - mac: The Mac's own menu, as the menu bar would show it, while a visit is under way.
   ///   - menuBar: Whether the device has a menu bar, which then holds the keyboard's item and the Mac's.
   /// - Returns: What the bar's View menu holds after the controls.
@@ -19,17 +20,25 @@ nonisolated enum WindowItems {
     keys: String,
     keyboard: String?,
     keyboardUp: Bool,
+    pointing: (title: String, symbol: String)? = nil,
     mac: MobileMacMenu?,
     menuBar: Bool
   ) -> WindowItemsState {
     guard !menuBar else {
-      return WindowItemsState(keys: keys, customize: KeyRowEditorWords.menuItem)
+      return WindowItemsState(
+        keys: keys,
+        customize: KeyRowEditorWords.menuItem,
+        pointing: pointing?.title,
+        pointingSymbol: pointing?.symbol ?? KeyRowSymbols.trackpadMode
+      )
     }
     return WindowItemsState(
       keys: keys,
       customize: KeyRowEditorWords.menuItem,
       keyboard: keyboard,
       keyboardUp: keyboardUp,
+      pointing: pointing?.title,
+      pointingSymbol: pointing?.symbol ?? KeyRowSymbols.trackpadMode,
       mac: mac?.items,
       ownMenu: true
     )

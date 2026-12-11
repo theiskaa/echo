@@ -27,23 +27,21 @@ struct KeyRowCatalogTests {
     #expect(Set(keys).count == keys.count)
   }
 
-  @Test("the standard row places each key once, two on the left, and Pointing in the middle")
+  @Test("the standard row places each key once, two on the left, and no Pointing key")
   func standard() {
     let row = KeyRowCatalog.standard
     #expect(Set(row.placed).count == row.placed.count)
     #expect(row.left.count == KeyRowCatalog.leftMost)
-    #expect(row.middle.contains(.mode))
+    #expect(KeyRowCatalog.key(named: "pointing") == nil)
     #expect(row.placed.allSatisfy(KeyRowCatalog.isPlaceable))
     #expect(row.arrows)
   }
 
-  @Test("More, the arrows and the keyboard's key can't be placed, and Pointing can't be removed")
+  @Test("More, the arrows and the keyboard's key can't be placed")
   func fixedKeys() {
     for key in [KeyRowKey.more, .arrows, .keyboard, .customize, .left] {
       #expect(!KeyRowCatalog.isPlaceable(key))
     }
     #expect(KeyRowCatalog.isPlaceable(.shortcut("a")))
-    #expect(!KeyRowCatalog.isRemovable(.mode))
-    #expect(KeyRowCatalog.isRemovable(.tab))
   }
 }

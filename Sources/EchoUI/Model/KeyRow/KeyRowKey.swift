@@ -28,8 +28,6 @@ public enum KeyRowKey: Hashable, Sendable {
   case down
   /// The four arrows as one key, a joystick, pressed by sliding toward one.
   case arrows
-  /// Touch or Trackpad, for how fingers on the picture point.
-  case mode
   /// Pastes what was copied on this device, read as it is tapped.
   case paste
   /// Opens More's tray of keys above the row, or closes it.

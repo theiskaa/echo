@@ -28,7 +28,7 @@
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
       row.left = [.escape]
-      row.middle = [.command, .shift, shortcut, .tab, .paste, .mode]
+      row.middle = [.command, .shift, shortcut, .tab, .paste]
       row.right = [.more, .keyboard]
       return row
     }
@@ -68,11 +68,6 @@
       KeyRowBeat(lit: .up, count: 1)
     }
 
-    /// Fingers pointing as a trackpad: the mode key shows the trackpad.
-    static var keyRowTrackpad: KeyRowState {
-      keyRow(latches: [:], trayOpen: false, trackpad: true)
-    }
-
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
     static var keyRowPaused: KeyRowState {
       var row = keyRow
@@ -88,9 +83,8 @@
       PreviewSample(name: "paused", state: keyRowPaused),
     ]
 
-    /// The row with every key, in the words iOS shows in English, fingers pointing by touch, or as a trackpad when
-    /// `trackpad`.
-    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool, trackpad: Bool = false) -> KeyRowState {
+    /// The row with every key, in the words iOS shows in English.
+    static func keyRow(latches: [KeyRowKey: Latch], trayOpen: Bool) -> KeyRowState {
       let modifiers: [(KeyRowKey, String, String)] = [
         (.control, KeyRowSymbols.control, "Control"), (.option, KeyRowSymbols.option, "Option"),
         (.command, KeyRowSymbols.command, "Command"), (.shift, KeyRowSymbols.shift, "Shift"),
@@ -113,12 +107,6 @@
         ] + latched + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
-          KeyRowCap(
-            key: .mode,
-            face: .symbol(trackpad ? KeyRowSymbols.trackpadMode : KeyRowSymbols.mode),
-            name: "Pointing",
-            value: trackpad ? "Trackpad" : "Touch"
-          ),
           KeyRowCap(
             key: .more,
             face: .more,
@@ -154,7 +142,7 @@
       return KeyRowState(
         caps: first + functions + more,
         left: [.escape, .command],
-        middle: [.shift, .option, .control, .tab, .paste, .mode],
+        middle: [.shift, .option, .control, .tab, .paste],
         right: [.more, .arrows, .keyboard],
         tray: tray,
         trayOpen: trayOpen

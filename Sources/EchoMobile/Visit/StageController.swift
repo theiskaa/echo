@@ -234,8 +234,6 @@ final class StageController {
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
     switch event {
-    case .press(.mode), .activate(.mode):
-      switchPointing()
     case .press(.paste):
       pane.input.keys.armRowPaste()
     case .lift(.paste):
@@ -277,8 +275,8 @@ final class StageController {
     }
   }
 
-  // Touch, or Trackpad, the other of the two from now: kept for the visit's Mac.
-  private func switchPointing() {
+  /// Touch, or Trackpad, the other of the two from now, from a menu: kept for the visit's Mac.
+  func switchPointing() {
     let mode: TouchMode = pane.input.touchMode == .touch ? .trackpad : .touch
     pane.pick(mode)
     if let shown = visit.shown {

@@ -11,15 +11,17 @@ nonisolated enum MobileMenuPresenter {
   ///   - keys: The control shortcut, its recording, the remaps, and when the keys row shows.
   ///   - keyboard: Show Keyboard or Hide Keyboard, while either applies (``WindowItems``).
   ///   - between: Whether the zoom is neither Fit nor 100%, so neither is checked.
-  /// - Returns: What the menu bar shows: the Mac's menu, Show Keys and the keyboard's item only while a visit is under
-  ///   way, not once it ended; Echo's own items without their keys while the keys go to the Mac, and off while a
-  ///   shortcut is recorded.
+  ///   - pointing: How fingers point on the visit's Mac, which Use Trackpad or Use Touch switches while controlling.
+  /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
+  ///   a visit is under way, not once it ended; Echo's own items without their keys while the keys go to the Mac, and
+  ///   off while a shortcut is recorded.
   static func state(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
     keys: MobileKeysChoice = MobileKeysChoice(),
     keyboard: String? = nil,
-    between: Bool = false
+    between: Bool = false,
+    pointing: TouchMode? = nil
   ) -> MobileMenuState {
     let quiet = viewer?.controlling == true || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
@@ -41,6 +43,10 @@ nonisolated enum MobileMenuPresenter {
     }
     state.keysOn = true
     state.keyboardTitle = keyboard
+    if viewer?.controlling == true, let pointing {
+      state.pointingTitle = pointing == .touch ? MobileMenuWords.useTrackpad : MobileMenuWords.useTouch
+      state.pointingSymbol = pointing == .touch ? KeyRowSymbols.trackpadMode : KeyRowSymbols.mode
+    }
     let chrome = visit.chrome
     state.mac = MobileMacMenu(
       items: MacItemsState(

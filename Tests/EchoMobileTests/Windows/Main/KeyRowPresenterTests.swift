@@ -80,17 +80,17 @@ struct KeyRowPresenterTests {
     #expect(!state.isEnabled)
   }
 
-  @Test("the standard row has esc and ⌘ on the left, modifiers, tab, Paste and Pointing in the middle, Keyboard last")
+  @Test("the standard row has esc and ⌘ on the left, modifiers, tab and Paste in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(state.left == [.escape, .command])
-    #expect(state.middle == [.shift, .option, .control, .tab, .paste, .mode])
+    #expect(state.middle == [.shift, .option, .control, .tab, .paste])
     #expect(state.right == [.more, .arrows, .keyboard])
   }
 
   @Test("with the arrows hidden the right card is More and the Keyboard, and More stays with an empty tray")
   func arrowsHidden() {
-    let row = KeyRowArrangement(left: [.escape], middle: [.mode], more: [], arrows: false)
+    let row = KeyRowArrangement(left: [.escape], middle: [.tab], more: [], arrows: false)
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: KeyRowChoice(arrangement: row), isEnabled: true)
     #expect(state.right == [.more, .keyboard])
     #expect(state.tray == [.customize])
@@ -106,7 +106,7 @@ struct KeyRowPresenterTests {
   @Test("a shortcut of the person's shows its keys on its face and reads its name with its keys' names")
   func shortcutCap() throws {
     let shortcut = RowShortcut(id: "a", name: "Undo Word", modifiers: .option, key: .delete)
-    let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .mode], more: [], arrows: true)
+    let row = KeyRowArrangement(left: [], middle: [.shortcut("a"), .tab], more: [], arrows: true)
     let choice = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true)
     let cap = try cap(.shortcut("a"), in: state)
@@ -120,20 +120,6 @@ struct KeyRowPresenterTests {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, middleStart: .tab, nudges: true)
     #expect(state.middleStart == .tab)
     #expect(state.nudges)
-  }
-
-  @Test("the mode key shows how fingers point now, in its face and as Pointing's value")
-  func modeKey() throws {
-    let touch = try cap(.mode, in: KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, mode: .touch))
-    let trackpad = try cap(.mode, in: KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, mode: .trackpad))
-    #expect(touch.name == "Pointing")
-    #expect([touch.value, trackpad.value] == ["Touch", "Trackpad"])
-    #expect(touch.face != trackpad.face)
-  }
-
-  @Test("the mode key says what tapping it does")
-  func modeKeyHint() throws {
-    #expect(try cap(.mode, in: KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)).hint != nil)
   }
 
   @Test("Mission Control, App Windows and Notification Center say the gesture that does the same")

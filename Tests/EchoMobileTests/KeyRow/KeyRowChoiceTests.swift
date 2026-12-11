@@ -19,9 +19,18 @@ struct KeyRowChoiceTests {
   @Test("a row and shortcuts kept read back as they were")
   func roundTrip() {
     let shortcut = RowShortcut(id: "a", name: "Trash", modifiers: [.option, .shift, .command], key: .delete)
-    let row = KeyRowArrangement(left: [.tab], middle: [.shortcut("a"), .mode, .function(15)], more: [], arrows: false)
+    let row = KeyRowArrangement(left: [.tab], middle: [.shortcut("a"), .function(15)], more: [], arrows: false)
     let choice = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
     #expect(KeyRowChoice(data: choice.data) == choice)
+  }
+
+  @Test("a row kept with the Pointing key reads back without it, the rest as it was")
+  func pointingDropped() throws {
+    let kept = try data(["left": ["tab"], "middle": ["pointing", "shift", "f15"], "more": ["home", "pointing"]])
+    let row = KeyRowChoice(data: kept).row
+    #expect(row.left == [.tab])
+    #expect(row.middle == [.shift, .function(15)])
+    #expect(row.more == [.home])
   }
 
   @Test("a row never changed keeps only its version, so a later standard row reaches it")
@@ -56,12 +65,12 @@ struct KeyRowChoiceTests {
     #expect(shortcuts.map(\.name) == ["One"])
   }
 
-  @Test("an unknown name is dropped, a key kept twice stays where it first stands, and Pointing comes back")
+  @Test("an unknown name is dropped, and a key kept twice stays where it first stands")
   func mended() throws {
     let kept = try data(["left": ["tab", "hyper"], "middle": ["tab", "shift"], "more": ["more", "f2"]])
     let row = KeyRowChoice(data: kept).row
     #expect(row.left == [.tab])
-    #expect(row.middle == [.shift, .mode])
+    #expect(row.middle == [.shift])
     #expect(row.more == [.function(2)])
   }
 
@@ -70,13 +79,13 @@ struct KeyRowChoiceTests {
     let kept = try data(["left": ["escape", "command", "tab"], "middle": ["pointing"]])
     let row = KeyRowChoice(data: kept).row
     #expect(row.left == [.escape, .command])
-    #expect(row.middle == [.tab, .mode])
+    #expect(row.middle == [.tab])
   }
 
   @Test("a shortcut's key whose shortcut is gone leaves the row")
   func goneShortcut() throws {
-    let kept = try data(["middle": ["shortcut.gone", "pointing"]])
-    #expect(KeyRowChoice(data: kept).row.middle == [.mode])
+    let kept = try data(["middle": ["shortcut.gone", "tab"]])
+    #expect(KeyRowChoice(data: kept).row.middle == [.tab])
   }
 
   @Test("a shortcut whose key a shortcut can't hold doesn't read")
