@@ -32,6 +32,11 @@ struct ViewerPresenterTests {
     return watching
   }
 
+  private let endings: [ViewerEnding] = [
+    .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
+    .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
+  ]
+
   private func chrome(
     _ phase: ViewerPhase,
     mode: ViewerMode = .watching,
@@ -43,10 +48,11 @@ struct ViewerPresenterTests {
     routed: Bool = false,
     keys: String = "⌘Esc",
     keysCapped: String = "⌘ Esc",
-    here: Here = .mac
+    here: Here = .mac,
+    named name: String = "work"
   ) -> ViewerChromeState {
-    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: .mac)
-    macs.here = here
+    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: here)
+    macs.name = name
     return ViewerPresenter.chrome(
       macs: macs,
       phase: phase,
@@ -116,23 +122,7 @@ struct ViewerPresenterTests {
 
   @Test("pairing names the other Mac as it names itself, while the header keeps the name chosen here")
   func pairingNamesTheMacsOwn() {
-    var macs = VisitMacs(own: "work", id: "", thisMac: "home iMac", looks: MacLooks(), here: .mac)
-    macs.name = "Desk"
-    let state = ViewerPresenter.chrome(
-      macs: macs,
-      phase: .waiting(SampleCode.code, matched: false),
-      mode: .watching,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: true,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘Esc",
-      keysCapped: "⌘ Esc"
-    )
+    let state = chrome(.waiting(SampleCode.code, matched: false), named: "Desk")
     #expect(state.name == "Desk")
     #expect(state.message?.title == ViewerWords.checkCode("work"))
   }
@@ -150,10 +140,6 @@ struct ViewerPresenterTests {
 
   @Test("an ended visit has no toolbar button, and Esc closes it")
   func endedHasNoButton() {
-    let endings: [ViewerEnding] = [
-      .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
-      .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
-    ]
     for ending in endings {
       let state = chrome(.ended(ending))
       #expect(state.trailing == nil)
@@ -166,10 +152,6 @@ struct ViewerPresenterTests {
 
   @Test("every ending has a next step, drawn in the accent and pressed by Return, also where it has one button")
   func endingHasNextStep() {
-    let endings: [ViewerEnding] = [
-      .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
-      .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
-    ]
     for here in [Here.mac, .iPad] {
       for ending in endings {
         #expect(chrome(.ended(ending), here: here).message?.action?.isDefault == true, "\(ending) on \(here)")
