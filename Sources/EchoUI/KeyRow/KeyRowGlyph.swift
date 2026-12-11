@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a key of the keys row shows on its face: a word set small, two lines at most, as a Mac's keyboard prints
-/// "page down"; a glyph or a symbol set larger. The arrow pad draws its own.
+/// "page down"; a glyph or a symbol set larger; the arrows' joystick at rest.
 struct KeyRowGlyph: View {
   let face: KeyRowFace
 
@@ -21,7 +21,7 @@ struct KeyRowGlyph: View {
       Image(systemName: name)
         .font(Typography.rowKey)
     case .arrows:
-      EmptyView()
+      ArrowJoystick(lit: nil)
     }
   }
 }

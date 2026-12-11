@@ -21,8 +21,6 @@ public enum KeyRowLayout {
   static let hairlineShare: CGFloat = 0.5
   /// How far in from a key's sides its word sets, two lines at most, as "page" over "down": just inside its fill.
   static let wordInset: CGFloat = fillInset + 1
-  /// How far in from the arrow pad's edges its chevrons sit.
-  static let padInset: CGFloat = 5
   /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
   /// in hue.
   static let onceRing: CGFloat = 2
@@ -54,10 +52,21 @@ public enum KeyRowLayout {
   static let trayCorner = calloutCorner + padding
   /// How big More's tray is as it starts to open, and as it has closed, of its size.
   static let trayScale: CGFloat = 0.92
-  /// The arrow pad's dial over the pad while a finger is on it, of the pad's size.
+  /// The arrows' dial over their joystick while a finger is on it, and the joystick on it, of the key's size.
   static let dialScale: CGFloat = 2
-  /// How far in from the dial's edge its chevrons sit.
-  static let dialInset: CGFloat = 14
+  /// The part of the joystick that holds its dot, across, of its symbol's frame: the dot is 0.31 across and the
+  /// arrowheads' inner ends 0.40 apart, so it holds the dot and none of them. Measured on the symbol at 20 pt, in a
+  /// frame 23.45 pt across.
+  static let joystickDot: CGFloat = 0.36
+  /// Where the joystick's arrowheads stand from its middle, of its symbol's frame: the dot ends at 0.156, the
+  /// arrowheads stand from 0.199 to 0.315, and the ring starts at 0.355. Measured as ``joystickDot`` is.
+  static let joystickHeads: ClosedRange<CGFloat> = 0.18...0.335
+  /// How far round from its arrow's way an arrowhead's part of the joystick reaches either side: an eighth of a turn,
+  /// so the four parts meet at the diagonals.
+  static let joystickHeadSpread = Angle.degrees(45)
+  /// How far the joystick's dot leans toward the arrow going, at the default text size: half the 1 pt between the dot
+  /// and an arrowhead, so the two never touch.
+  static let joystickLean: CGFloat = 0.5
   /// Between the row's cards where its keys don't fit on one, the picture showing between them.
   static let cardGap: CGFloat = 8
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.

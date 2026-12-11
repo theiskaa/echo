@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 @Observable
 public final class KeyRowBeat {
-  /// The arrow going, from the pad or its own key; nil while none is.
+  /// The arrow going, from the joystick; nil while none is.
   public var lit: KeyRowKey?
   /// How many arrows have gone, each repeat counted, so each lights and ticks as it goes.
   public var count: Int

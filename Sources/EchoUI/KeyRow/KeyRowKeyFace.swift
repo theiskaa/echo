@@ -32,7 +32,7 @@ struct KeyRowKeyFace: View {
         touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
       .sensoryFeedback(.impact(weight: .light), trigger: touched) { _, pressed in
-        haptics && pressed && !cap.key.isArrow
+        haptics && pressed
       }
       .sensoryFeedback(.impact(weight: .medium), trigger: cap.latch) { _, latch in
         haptics && latch == .locked

@@ -157,7 +157,6 @@ struct KeyRow<Strip: View>: View {
         cap: cap,
         side: side,
         lit: beat?.lit,
-        beats: beat?.count ?? .zero,
         haptics: state.haptics,
         send: send
       )
@@ -166,7 +165,7 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  // A pressed key's callout or the pad's dial, above its key: centred over it, or, near an end of the row, lined up
+  // A pressed key's callout or the arrows' dial, above its key: centred over it, or, near an end of the row, lined up
   // with the key's outer side.
   private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
     let key = room[popup.anchor]

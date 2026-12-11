@@ -20,14 +20,8 @@ public enum KeyRowSymbols {
   public static let up = "arrow.up"
   /// The down arrow.
   public static let down = "arrow.down"
-  /// The arrow pad's chevrons, on the pad and on its dial.
-  static let padUp = "chevron.up"
-  /// The arrow pad's down chevron.
-  static let padDown = "chevron.down"
-  /// The arrow pad's left chevron.
-  static let padLeft = "chevron.left"
-  /// The arrow pad's right chevron.
-  static let padRight = "chevron.right"
+  /// The arrows' joystick: a ring, a dot at its middle and an arrowhead toward each edge.
+  static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
   /// Paste.
   public static let paste = "doc.on.clipboard"
   /// Touch, how fingers point: where they tap.

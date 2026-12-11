@@ -36,9 +36,8 @@ nonisolated enum KeyRowPresenter {
     let row = choice.row
     let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let tray = row.more + [.customize]
-    let arrows: [KeyRowKey] = row.arrows ? [.left, .up, .down, .right] : []
     return KeyRowState(
-      caps: (row.left + row.middle + right + arrows + tray)
+      caps: (row.left + row.middle + right + tray)
         .map { cap($0, shown, mode: mode, shortcuts: choice.shortcuts, typing: typing) },
       left: row.left,
       middle: row.middle,
@@ -121,8 +120,8 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
-  // One key as it shows: a modifier with its latch, More with its tray, the pad with its four arrows, the mode key with
-  // the mode, and a system action's key with its gesture.
+  // One key as it shows: a modifier with its latch, More with its tray, the joystick with its four arrows, the mode key
+  // with the mode, and a system action's key with its gesture.
   private static func cap(
     _ key: KeyRowKey,
     _ shown: KeyRowPresses.Shown,

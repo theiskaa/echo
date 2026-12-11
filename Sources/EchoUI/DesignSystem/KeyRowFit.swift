@@ -11,7 +11,7 @@ enum KeyRowFit {
     var left: [KeyRowKey]
     /// The middle's keys, in order.
     var middle: [KeyRowKey]
-    /// The right card's keys across, the arrows as four keys or their pad.
+    /// The right card's keys across, the arrows as their joystick.
     var right: [KeyRowKey]
     /// Whether the row stands as two glasses apart, with the picture between: when it fits with a cell to spare.
     var apart = false
@@ -32,9 +32,6 @@ enum KeyRowFit {
       left + middle + right
     }
   }
-
-  /// The four arrows, in their order across, where they stand in place of the pad.
-  static let fourArrows: [KeyRowKey] = [.left, .up, .down, .right]
 
   // F-keys go in fours, never split across two lines.
   private static let functionRun = 4
@@ -77,7 +74,7 @@ enum KeyRowFit {
   ///   - scaled: A key's width, as scaled.
   ///   - left: The left card's keys.
   ///   - middle: The middle's keys, in order.
-  ///   - right: The right card's keys, the arrows as their pad (``KeyRowKey/arrows``).
+  ///   - right: The right card's keys, the arrows as their joystick (``KeyRowKey/arrows``).
   /// - Returns: The layout.
   static func layout(
     width: CGFloat,
@@ -90,15 +87,7 @@ enum KeyRowFit {
     let slots = slots(width: width, key: key)
     let count = left.count + middle.count + right.count
     if count <= slots {
-      let four = right.contains(.arrows) && slots - count >= fourArrows.count - 1
-      let used = count + (four ? fourArrows.count - 1 : .zero)
-      return Layout(
-        mode: .fits,
-        left: left,
-        middle: middle,
-        right: right.flatMap { $0 == .arrows && four ? fourArrows : [$0] },
-        apart: slots > used
-      )
+      return Layout(mode: .fits, left: left, middle: middle, right: right, apart: slots > count)
     }
     let three = width - threeCards - CGFloat(left.count + right.count) * key
     if !left.isEmpty, whole(three / key) >= 2 {

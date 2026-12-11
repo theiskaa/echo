@@ -26,7 +26,7 @@ public enum KeyRowKey: Hashable, Sendable {
   case up
   /// The down arrow.
   case down
-  /// The four arrows as one key, pressed by sliding toward one, where four keys don't fit.
+  /// The four arrows as one key, a joystick, pressed by sliding toward one.
   case arrows
   /// Touch or Trackpad, for how fingers on the picture point.
   case mode
@@ -76,10 +76,5 @@ public enum KeyRowKey: Hashable, Sendable {
   /// Whether it is a modifier, which latches.
   public var isModifier: Bool {
     [.control, .option, .command, .shift].contains(self)
-  }
-
-  /// Whether it is an arrow's own key, which ticks as each arrow goes rather than tapping as it lands.
-  var isArrow: Bool {
-    self == .left || self == .right || self == .up || self == .down
   }
 }

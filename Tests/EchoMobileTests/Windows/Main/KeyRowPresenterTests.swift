@@ -61,7 +61,7 @@ struct KeyRowPresenterTests {
     #expect(try cap(.escape, in: state).latch == nil)
   }
 
-  @Test("the arrow pad offers the four arrows, each by its name")
+  @Test("the arrows' joystick offers the four arrows, each by its name")
   func padArrows() throws {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     let pad = try cap(.arrows, in: state)

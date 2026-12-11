@@ -174,7 +174,7 @@ struct KeyRowPressesTests {
     #expect(row.shown.latches[.option] == .once)
   }
 
-  @Test("the arrow pad presses the arrow it slides toward, and lets it up at the lift")
+  @Test("the arrows' joystick presses the arrow it slides toward, and lets it up at the lift")
   func pad() throws {
     var row = KeyRowPresses()
     #expect(row.press(.arrows, at: .zero, held: []).isEmpty)

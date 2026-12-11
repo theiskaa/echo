@@ -1,8 +1,8 @@
 import CoreGraphics
 import EchoUI
 
-/// The four arrows as one key of the keys row, where four keys don't fit. Its quarters would be under the touch
-/// minimum, so it is pressed by sliding, not by tapping a quarter: a touch that slides ``reach`` from where it landed
+/// The four arrows as one key of the keys row, a joystick. Its quarters would be under the touch minimum, so it is
+/// pressed by sliding, not by tapping a quarter: a touch that slides ``reach`` from where it landed
 /// presses the arrow in the slide's main direction. A flick presses it once; a slide that stays holds it, repeating
 /// as a held key does, until the finger lifts or comes back within ``release`` of where it landed; it turns to another
 /// arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never flickers

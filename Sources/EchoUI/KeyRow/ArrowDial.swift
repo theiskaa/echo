@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The arrow pad's dial above the pad while a finger is on it: the four arrows round glass twice the pad's size, the
-/// one going lit in the accent, so the arrow under the finger is still known.
+/// The arrows' dial above their joystick while a finger is on it: the joystick on round glass, twice the key's size,
+/// the arrow going lit in the accent, so the arrow under the finger is still known.
 struct ArrowDial: View {
   /// The arrow going; nil while none is.
   let lit: KeyRowKey?
@@ -9,8 +9,8 @@ struct ArrowDial: View {
   let side: CGFloat
 
   var body: some View {
-    ArrowChevrons(lit: lit, font: Typography.rowKey)
-      .padding(KeyRowLayout.dialInset)
+    ArrowJoystick(lit: lit)
+      .scaleEffect(KeyRowLayout.dialScale)
       .frame(width: side, height: side)
       .glassCard(radius: side / 2)
   }

@@ -6,6 +6,6 @@ public enum KeyRowFace: Equatable, Sendable {
   case glyph(String)
   /// A system symbol, named, as an arrow's.
   case symbol(String)
-  /// The arrow pad: one key with four chevrons, pressed by sliding.
+  /// The arrows' joystick: one key with a ring, a dot and four arrowheads, pressed by sliding.
   case arrows
 }

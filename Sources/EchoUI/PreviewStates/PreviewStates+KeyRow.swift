@@ -54,7 +54,7 @@
       keyRow(latches: [.control: .locked, .option: .once, .command: .locked, .shift: .once], trayOpen: false)
     }
 
-    /// The up arrow going from the pad, lit, for the row's state ``keyRow``.
+    /// The up arrow going from the joystick, lit, for the row's state ``keyRow``.
     @MainActor static var keyRowLitBeat: KeyRowBeat {
       KeyRowBeat(lit: .up, count: 1)
     }
@@ -101,7 +101,7 @@
           KeyRowCap(key: .escape, face: .word("esc"), name: "Escape"),
           KeyRowCap(key: .customize, face: .symbol(KeyRowSymbols.customize), name: "Customize Keys"),
           KeyRowCap(key: .tab, face: .word("tab"), name: "Tab"),
-        ] + latched + arrows + [
+        ] + latched + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
           KeyRowCap(

@@ -14,7 +14,7 @@ public struct KeyRowCap: Equatable, Sendable {
   public var hint: String?
   /// A modifier's latch; nil for a key that doesn't latch.
   public var latch: Latch?
-  /// The arrow pad's four arrows, which VoiceOver offers as its actions; none for any other key.
+  /// The joystick's four arrows, which VoiceOver offers as its actions; none for any other key.
   public var parts: [KeyRowCap]
   /// Whether it is drawn filled, as a pressed key is, while what it opens is open: More while its tray is.
   public var isOn: Bool

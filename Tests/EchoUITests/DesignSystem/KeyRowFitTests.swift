@@ -29,16 +29,16 @@ struct KeyRowFitTests {
     return side + gaps + middle + row.spare.leading + row.spare.trailing
   }
 
-  @Test("where every key fits with three cells to spare, the arrows are four keys and the cards stand apart")
+  @Test("where every key fits with a cell to spare, the cards stand apart, the arrows still one joystick")
   func fitsWide() {
-    let row = layout(1000)
+    let row = layout(488)
     #expect(row.mode == .fits)
     #expect(!row.scrolls)
-    #expect(row.right == [.more, .left, .up, .down, .right])
+    #expect(row.right == right)
     #expect(row.apart)
   }
 
-  @Test("where the keys only just fit, the arrows are one pad and the keys stand on one glass")
+  @Test("where the keys only just fit, they stand on one glass")
   func fitsExactly() {
     let row = layout(444)
     #expect(row.mode == .fits)

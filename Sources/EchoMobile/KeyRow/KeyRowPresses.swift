@@ -8,7 +8,8 @@ import EchoWire
 /// tap. Every key goes with the modifiers latched on the row joined to those held on a hardware keyboard. Each modifier
 /// latches (``ModifierLatch``) and is down on the Mac while latched or held; its up never carries itself, but the
 /// modifiers left after it, as the shared Mac gives the next click the modifiers of the last key. A modifier held once
-/// is let go at the next key's up, a click's up or a scroll's end. The arrow pad is pressed by sliding (``ArrowPad``).
+/// is let go at the next key's up, a click's up or a scroll's end. The arrows' joystick is pressed by sliding
+/// (``ArrowPad``).
 ///
 /// Switch Apps holds ⌘ down while Tab steps the Mac's switcher, ⇧ held stepping back, but only when nothing else holds
 /// ⌘: with ⌘ already down, latched, under a finger or on a hardware keyboard, it only taps Tab, and the switcher stays
@@ -36,7 +37,7 @@ nonisolated struct KeyRowPresses {
 
   /// The arrow going and how many have gone, which change as fast as a held arrow repeats.
   struct Beat: Equatable {
-    /// The arrow down on the Mac from the pad or its own key; nil while none is.
+    /// The arrow down on the Mac from the joystick; nil while none is.
     var lit: KeyRowKey?
     /// How many arrows the row has sent, each repeat counted.
     var count = 0
@@ -114,7 +115,7 @@ nonisolated struct KeyRowPresses {
     case .spotlight:
       return spotlight(held: held)
     case .arrows:
-      // A touch on the pad starts afresh: an arrow a lost touch left down comes up.
+      // A touch on the joystick starts afresh: an arrow a lost touch left down comes up.
       return cancel(.arrows, held: held)
     case .shortcut(let id):
       return interrupt(held: held) + press(shortcuts.first { $0.id == id }, as: key, held: held)
@@ -168,7 +169,7 @@ nonisolated struct KeyRowPresses {
     return goUp(key, held: held, usesOnce: false)
   }
 
-  /// The finger on the arrow pad slid: an arrow goes down as it leaves the middle, and comes up as it returns or
+  /// The finger on the arrows' joystick slid: an arrow goes down as it leaves the middle, and comes up as it returns or
   /// turns to another.
   ///
   /// - Parameters:

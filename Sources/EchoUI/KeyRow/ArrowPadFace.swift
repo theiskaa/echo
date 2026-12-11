@@ -1,40 +1,30 @@
 import SwiftUI
 
-/// The four arrows as one key of the keys row, where four keys don't fit. Its quarters would be under the touch
+/// The four arrows as one key of the keys row, a joystick (``ArrowJoystick``). Its quarters would be under the touch
 /// minimum, so it isn't tapped but slid on: it tells where the finger is from where it landed, and the stage presses
-/// the arrow the slide points at. While a finger is on the pad a dial above it shows the four, as the finger hides the
-/// pad. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
+/// the arrow the slide points at. While a finger is on it a dial above it shows the joystick larger, as the finger
+/// hides the key. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
 struct ArrowPadFace: View {
-  /// The pad, with its four arrows as its parts.
+  /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
   /// Its width and height.
   let side: CGFloat
   /// The arrow going to the Mac; nil while none is.
   let lit: KeyRowKey?
-  /// How many arrows the row has sent, each repeat counted: each new one lights the arrow again.
-  let beats: Int
   /// Whether a touch landing plays a haptic.
   let haptics: Bool
   let send: (KeyRowEvent) -> Void
-  // Where the finger is from where it landed, while one is on the pad.
+  // Where the finger is from where it landed, while one is on the key.
   @GestureState private var slide: CGSize?
-  // How many times each arrow has lit up as it went, which gives it its start.
-  @State private var flashes: [KeyRowKey: Int] = [:]
 
   var body: some View {
-    ArrowChevrons(lit: lit, font: Typography.rowPad, flashes: flashes)
-      .padding(KeyRowLayout.padInset)
+    ArrowJoystick(lit: lit)
       .frame(width: side, height: side)
       .keyRowFill(latch: nil, pressed: slide != nil)
       .gesture(sliding)
       .onChange(of: slide == nil) { _, lifted in
         if lifted {
           send(.cancel(cap.key))
-        }
-      }
-      .onChange(of: beats) {
-        if let lit {
-          flashes[lit, default: .zero] += 1
         }
       }
       .onDisappear { send(.cancel(cap.key)) }
@@ -53,7 +43,7 @@ struct ArrowPadFace: View {
         }
       }
       .accessibilityShowsLargeContentViewer {
-        Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+        KeyRowGlyph(face: cap.face)
       }
   }
 
