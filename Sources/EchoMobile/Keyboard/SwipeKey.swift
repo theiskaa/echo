@@ -1,8 +1,8 @@
 import EchoWire
 
 /// The key that, held alone on a keyboard, makes a trackpad's two-finger swipe one of the Mac trackpad's three-finger
-/// swipes, which iPadOS keeps for itself (``KeySwipe``), as Settings' Keyboard says: ⌃ unless the person chose ⌥, or
-/// Off, which leaves every scroll a scroll. Its raw values are what the device keeps.
+/// swipes, which iPadOS keeps for itself (``TrackpadScroll``), as Settings' Keyboard says: ⌃ unless the person chose
+/// ⌥, or Off, which leaves every scroll a scroll. Its raw values are what the device keeps.
 nonisolated enum SwipeKey: String, CaseIterable, Sendable {
   /// ⌃, the Mac's own key for Mission Control and the desktops.
   case control

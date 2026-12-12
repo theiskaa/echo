@@ -250,8 +250,14 @@ nonisolated struct StagePointer {
     momentum.stop()
   }
 
-  // The far edges count: a pointer pushed to them is at the display's own edge, where the Mac shows its hidden Dock.
-  private static func contains(_ point: CGPoint, _ picture: CGSize) -> Bool {
+  /// Whether a point is on the picture. The far edges count: a pointer pushed to them is at the display's own edge,
+  /// where the Mac shows its hidden Dock.
+  ///
+  /// - Parameters:
+  ///   - point: The point, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: Whether it is.
+  static func contains(_ point: CGPoint, _ picture: CGSize) -> Bool {
     picture.width > 0 && picture.height > 0 && point.x >= 0 && point.y >= 0 && point.x <= picture.width
       && point.y <= picture.height
   }

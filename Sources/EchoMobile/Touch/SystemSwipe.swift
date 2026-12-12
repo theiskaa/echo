@@ -19,7 +19,8 @@ nonisolated struct SystemSwipe {
     case three
     /// Two fingers that landed near the picture's right edge, which only swipe left.
     case twoFromRightEdge
-    /// Two fingers on a trackpad with the key chosen for it held (``KeySwipe``), which swipe as three on the glass.
+    /// Two fingers on a trackpad with the key chosen for it held (``TrackpadScroll``), which swipe as three on the
+    /// glass.
     case trackpadWithKey
   }
 

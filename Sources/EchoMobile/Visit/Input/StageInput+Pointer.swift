@@ -126,7 +126,8 @@ extension StageInput {
   }
 
   /// A trackpad's two fingers scrolled, as the Mac's pointer goes to where they begin; or, begun with the key chosen
-  /// for it held, they swipe as three fingers on a Mac's trackpad do (``KeySwipe``), and nothing of theirs scrolls.
+  /// for it held alone, they swipe as three fingers on a Mac's trackpad do, and nothing of theirs scrolls; or, begun
+  /// off the picture, nothing goes (``TrackpadScroll``).
   ///
   /// - Parameters:
   ///   - translation: The movement since the last, in points.
@@ -144,13 +145,26 @@ extension StageInput {
     guard controlling else {
       return
     }
-    if phase == .began, keySwipe.began(holding: held, key: choice().swipeKey) {
-      closeTray()
-      send(pointer.endCoast())
-      touch.swipe.began(.trackpadWithKey)
+    if phase == .began {
+      let kind = trackpadScroll.began(
+        onPicture: StagePointer.contains(point, picture),
+        keyboard: held.union(keys.heldModifiers),
+        down: keys.rowModifiers.union(macModifiers),
+        key: choice().swipeKey
+      )
+      if kind == .swipe {
+        closeTray()
+        send(pointer.endCoast())
+        touch.swipe.began(.trackpadWithKey)
+      }
     }
-    guard !keySwipe.isSwiping else {
+    switch trackpadScroll.kind {
+    case .scroll:
+      break
+    case .swipe:
       keySwiped(translation, phase: phase)
+      return
+    case .nothing:
       return
     }
     if phase == .began {
@@ -165,17 +179,19 @@ extension StageInput {
     }
   }
 
-  /// A mouse wheel stepped; as its turning begins, the Mac's pointer goes to where it turns first.
+  /// A mouse wheel stepped; as its turning begins, the Mac's pointer goes to where it turns first. A step off the
+  /// picture, over the room a zoom leaves beside it, sends nothing.
   ///
   /// - Parameters:
   ///   - translation: The movement, in points.
-  ///   - point: Where the pointer is as the turning begins, in the picture's own points; nil after.
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - begins: Whether the turning begins with this step.
   ///   - picture: The picture's size.
-  func wheel(_ translation: CGPoint, beginsAt point: CGPoint?, in picture: CGSize) {
-    guard controlling else {
+  func wheel(_ translation: CGPoint, at point: CGPoint, begins: Bool, in picture: CGSize) {
+    guard controlling, StagePointer.contains(point, picture) else {
       return
     }
-    if let point {
+    if begins {
       for message in pointer.scrollBegins(at: point, in: picture) {
         send(message)
       }
@@ -198,14 +214,14 @@ extension StageInput {
   ///   - now: When, on the refreshes' clock.
   /// - Returns: Whether it coasts.
   func lift(_ velocity: CGPoint, at now: Duration) -> Bool {
-    controlling && !keySwipe.isSwiping && pointer.lift(velocity, at: now)
+    controlling && trackpadScroll.kind == .scroll && pointer.lift(velocity, at: now)
   }
 
   // The key's swipe moved, its one action going once its direction is decided, or it ended.
   private func keySwiped(_ translation: CGPoint, phase: ScrollPhase) {
     switch phase {
     case .began, .changed:
-      swipeMoved(by: keySwipe.moved(by: translation))
+      swipeMoved(by: trackpadScroll.moved(by: translation))
     case .ended, .cancelled:
       swipeEnded()
     case .none, .mayBegin:

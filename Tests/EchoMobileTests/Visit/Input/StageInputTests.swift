@@ -161,8 +161,8 @@ struct StageInputTests {
   @Test("a wheel's turning moves the Mac's pointer to where it begins before its first step, and its steps only scroll")
   func wheelMovesFirst() throws {
     let (input, sent) = StageInput.controlling()
-    input.wheel(.zero, beginsAt: inside, in: picture)
-    input.wheel(CGPoint(x: 0, y: -12), beginsAt: nil, in: picture)
+    input.wheel(.zero, at: inside, begins: true, in: picture)
+    input.wheel(CGPoint(x: 0, y: -12), at: inside, begins: false, in: picture)
     let (x, y) = StagePointer.position(inside, in: picture)
     let step = Scroll(dx: 0, dy: Scroll.units(-12), lines: false, phase: .none, momentum: .none)
     #expect(sent.all == [.pointer(try #require(Pointer(x: x, y: y, buttons: []))), .scroll(step)])
@@ -187,19 +187,45 @@ struct StageInputTests {
     #expect(!input.isCoasting)
   }
 
-  @Test("a scroll begun without the key stays a scroll as the key goes down, and with Off one with ⌃ held scrolls")
-  func keySwipeOnlyAsBegun() {
+  @Test("a scroll begun without the key stays a scroll as the key goes down, every movement going, and Off scrolls")
+  func keySwipeOnlyAsBegun() throws {
     let (input, sent) = StageInput.controlling()
     input.scroll(CGPoint(x: 0, y: -30), phase: .began, at: inside, in: picture)
     input.scroll(CGPoint(x: 0, y: -90), phase: .changed, at: inside, in: picture, holding: .control)
     input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    let (x, y) = StagePointer.position(inside, in: picture)
+    let move = InputMessage.pointer(try #require(Pointer(x: x, y: y, buttons: [])))
+    let scrolls = [(-30, ScrollPhase.began), (-90, .changed), (0, .ended)]
+      .map { InputMessage.scroll(Scroll(dx: 0, dy: Scroll.units($0.0), lines: false, phase: $0.1, momentum: .none)) }
+    #expect(sent.all == [move] + scrolls)
     let (off, offSent) = StageInput.kept(choice: KeyboardChoice(swipeKey: .off))
     off.show(.controlling)
-    off.scroll(CGPoint(x: 0, y: -90), phase: .began, at: inside, in: picture, holding: .control)
-    for messages in [sent.all, offSent.all] {
-      #expect(!messages.contains { if case .systemAction = $0 { true } else { false } })
-      #expect(messages.contains { if case .scroll = $0 { true } else { false } })
-    }
+    off.scroll(CGPoint(x: 0, y: -30), phase: .began, at: inside, in: picture, holding: .control)
+    #expect(offSent.all == [move, scrolls[0]])
+  }
+
+  @Test("a scroll with ⌃ held while ⇧ is latched on the keys row is a ⌃⇧ scroll, not a swipe")
+  func keySwipeWithLatch() {
+    let (input, sent) = StageInput.controlling()
+    input.tapRow(.shift)
+    input.scroll(CGPoint(x: 0, y: -90), phase: .began, at: inside, in: picture, holding: .control)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    #expect(!sent.all.contains { if case .systemAction = $0 { true } else { false } })
+    #expect(sent.all.contains { if case .scroll = $0 { true } else { false } })
+  }
+
+  @Test("a scroll, a swipe or a wheel's step off the picture, over the room a zoom leaves, sends nothing")
+  func offPictureSendsNothing() {
+    let (input, sent) = StageInput.controlling()
+    let below = CGPoint(x: 10, y: 160)
+    input.scroll(CGPoint(x: 0, y: -30), phase: .began, at: below, in: picture)
+    input.scroll(CGPoint(x: 0, y: -30), phase: .changed, at: inside, in: picture)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    #expect(!input.lift(CGPoint(x: 0, y: -2_000), at: .zero))
+    input.scroll(CGPoint(x: 0, y: -90), phase: .began, at: below, in: picture, holding: .control)
+    input.scroll(.zero, phase: .ended, at: below, in: picture)
+    input.wheel(CGPoint(x: 0, y: -12), at: below, begins: true, in: picture)
+    #expect(sent.all.isEmpty)
   }
 
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.

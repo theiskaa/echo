@@ -64,8 +64,8 @@
       guard pan.state == .began || pan.state == .changed else {
         return
       }
-      let begins = pan.state == .began ? pan.location(in: canvas) : nil
-      pane?.input.wheel(translation, beginsAt: begins, in: canvas.bounds.size)
+      let point = pan.location(in: canvas)
+      pane?.input.wheel(translation, at: point, begins: pan.state == .began, in: canvas.bounds.size)
     }
 
     // A scroll that began while watching, as only one with ⌘ reaches the stage then, zooms the picture about the
