@@ -30,6 +30,9 @@ struct Posting: Sendable {
   let locks: AsyncStream<Bool>
   /// The pointer's shape now, in whichever app shows it; nil where none is read.
   let pointerShape: (@Sendable () async -> PointerShape)?
+  /// How a held key repeats on this Mac now, as its Keyboard settings say; nil where none is read, and the viewer
+  /// repeats at macOS's own pace.
+  var keyRepeat: (@Sendable () async -> KeyRepeatPace)? = nil
   /// Follows the focus in the app in front on this display, or stops; each change is told in `focuses`.
   let follow: @Sendable (_ display: UInt32?) async -> Void
   /// Looks at the focus followed, a moment after the viewer's input that may have moved it.

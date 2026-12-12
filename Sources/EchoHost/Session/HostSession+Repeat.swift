@@ -1,0 +1,23 @@
+import EchoLink
+import EchoWire
+
+extension HostSession {
+  /// How a held key repeats here goes to the viewer as the session starts, as the viewer makes the repeats; then it is
+  /// read again at each first key down after every key was up, and sent only when it changed. No timer reads it.
+  ///
+  /// - Parameters:
+  ///   - read: Reads how a held key repeats here.
+  ///   - wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func keyRepeat(_ read: @Sendable () async -> KeyRepeatPace, _ wires: Wires) async throws(LinkError) {
+    var said = await read()
+    try await link.control.send(.keyRepeatPace(said))
+    for await _ in wires.repeatChecks {
+      let pace = await read()
+      if pace != said {
+        said = pace
+        try await link.control.send(.keyRepeatPace(pace))
+      }
+    }
+  }
+}

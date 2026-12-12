@@ -49,6 +49,9 @@ extension HostSession {
     let wantTailnet: AsyncStream<Void>.Continuation
     // Whether the session is ending, after which the tailnet's Macs are never sent.
     private let tailnetClosed = Mutex(false)
+    /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
+    let repeatChecks: AsyncStream<Void>
+    let checkRepeat: AsyncStream<Void>.Continuation
 
     init(gate: InputGate) {
       self.gate = gate
@@ -61,6 +64,7 @@ extension HostSession {
       (follows, follow) = AsyncStream.makeStream()
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
+      (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     /// The viewer shows this from now.
@@ -96,6 +100,7 @@ extension HostSession {
       follow.finish()
       look.finish()
       wantTailnet.finish()
+      checkRepeat.finish()
     }
   }
 }

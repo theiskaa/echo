@@ -20,12 +20,14 @@ extension HostSession {
   /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
   /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
   /// task so a long copy never holds input back; and what the primary button does goes to the drag it may begin, the
-  /// same way. What is posted goes on to the look at the focus it may bring, while the focus is followed.
+  /// same way. What is posted goes on to the look at the focus it may bring, while the focus is followed, and the first
+  /// key down after every key was up has this Mac's key repeat read again.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func input(_ wires: Wires) async throws(LinkError) {
     var freshness = InputFreshness()
+    var repeatCheck = RepeatCheck()
     while true {
       let message = try await link.input.receive()
       let arrived = HostTime.now()
@@ -49,6 +51,9 @@ extension HostSession {
       posting.post(message)
       if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
         wires.look.yield(found)
+      }
+      if repeatCheck.posted(message) {
+        wires.checkRepeat.yield()
       }
       switch message {
       case .letGo:
@@ -144,7 +149,9 @@ extension HostSession {
   }
 
   /// The viewer hears at once whether it may control: watch only, or not until Accessibility is on here;
-  /// Accessibility is checked again every second, so control comes back the moment the person turns it on.
+  /// Accessibility is checked again every second, so control comes back the moment the person turns it on. As it goes
+  /// off, everything the viewer held is let go here, so no key stays noted as down and the next press isn't taken for
+  /// a repeat.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -154,9 +161,14 @@ extension HostSession {
       return
     }
     var said = true
+    var allowed = false
     repeat {
       let now = posting.mayControl()
       wires.gate.set(now)
+      if allowed, !now {
+        posting.post(.letGo(LetGo()))
+      }
+      allowed = now
       if now != said {
         said = now
         wires.follow.yield(.gate)

@@ -94,10 +94,14 @@ struct HostSession: Sendable {
     group.addTask { try await start(wires) }
   }
 
-  // What only a viewer that may control is given: the pointer's shape, and the focus there.
+  // What only a viewer that may control is given: the pointer's shape, how a held key repeats here, and the focus
+  // there.
   private func addFocus(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     if let read = posting.pointerShape {
       group.addTask { try await pointer(read, wires) }
+    }
+    if let read = posting.keyRepeat {
+      group.addTask { try await keyRepeat(read, wires) }
     }
     group.addTask { await followFocus(wires) }
     group.addTask { await lookAtFocus(wires) }

@@ -37,7 +37,10 @@ final class FakeHands: Sendable {
   let following = Mutex<[UInt32?]>([])
   /// Each look at the focus followed.
   let focusLooks = Mutex<[FocusLook]>([])
+  /// How a held key repeats there now, and how many times it was read.
+  let repeating = Mutex((now: KeyRepeatPace.standard, reads: 0))
   private let readsShape: Bool
+  private let readsRepeat: Bool
   private let report: AsyncStream<Bool>.Continuation
   private let locks: AsyncStream<Bool>
   private let focused: AsyncStream<Focus>.Continuation
@@ -50,10 +53,11 @@ final class FakeHands: Sendable {
   private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
   /// Hands that may post, or not, whose letting go waits for ``letFinish()`` when `holdsFinish`, and whose pointer's
-  /// shape is read only when `readsShape`.
-  init(allowed: Bool = true, holdsFinish: Bool = false, readsShape: Bool = false) {
+  /// shape is read only when `readsShape`, and key repeat only when `readsRepeat`.
+  init(allowed: Bool = true, holdsFinish: Bool = false, readsShape: Bool = false, readsRepeat: Bool = false) {
     self.allowed = Mutex(allowed)
     self.readsShape = readsShape
+    self.readsRepeat = readsRepeat
     held = Mutex((holdsFinish, []))
     (locks, report) = AsyncStream.makeStream()
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -108,6 +112,7 @@ final class FakeHands: Sendable {
       ),
       locks: locks,
       pointerShape: readsShape ? readShape : nil,
+      keyRepeat: readsRepeat ? readRepeat : nil,
       follow: { display in self.following.withLock { $0.append(display) } },
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
@@ -140,6 +145,13 @@ final class FakeHands: Sendable {
     shape.withLock { shape in
       shape.reads += 1
       return shape.now
+    }
+  }
+
+  @Sendable private func readRepeat() -> KeyRepeatPace {
+    repeating.withLock { repeating in
+      repeating.reads += 1
+      return repeating.now
     }
   }
 
