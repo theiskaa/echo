@@ -8,6 +8,12 @@ import Testing
 @testable import EchoLink
 
 struct PairedMacsConfirmedTests {
+  private let home = PairedMac(
+    name: "home",
+    address: "home",
+    key: KeyHash(bytes: Data(repeating: 2, count: 32)),
+    mayConnectHere: true
+  )
   private let work = PairedMac(
     name: "work",
     address: "work",
@@ -42,6 +48,45 @@ struct PairedMacsConfirmedTests {
     #expect(!store.allowedHere.contains(work.key))
     unreadable.store(false, ordering: .relaxed)
     #expect(await store.confirmed(work.key) == work)
+  }
+
+  @Test("a change in one copy of Echo never puts back a Mac another took back whose serial couldn't be recorded")
+  func changeAfterUnrecorded() async throws {
+    let recording = Atomic(true)
+    let seal = try Self.seal(recording: { recording.load(ordering: .relaxed) }, reading: { $0 })
+    let keeping = ListKeeping.unsaved()
+    let forgetting = PairedMacsStore(keeping: keeping, seal: seal)
+    try await forgetting.remember(work)
+    let changing = PairedMacsStore(keeping: keeping, seal: seal)
+    #expect(await changing.mac(with: work.key)?.mayConnectHere == true)
+    recording.store(false, ordering: .relaxed)
+    try await forgetting.stopAllowing(work.key)
+    recording.store(true, ordering: .relaxed)
+    try await changing.remember(home)
+    let reread = PairedMacsStore(keeping: keeping, seal: seal)
+    #expect(await reread.confirmed(work.key)?.mayConnectHere != true)
+    #expect(await reread.confirmed(home.key) == home)
+  }
+
+  @Test("a list found lost while Echo runs is never saved over, so the next launch says it")
+  func lostWhileRunning() async throws {
+    let seal = try Self.seal(recording: { true }, reading: { $0 })
+    let kept = ListKeeping.unsaved()
+    let spoilt = Atomic(false)
+    let keeping = ListKeeping(
+      read: { spoilt.load(ordering: .relaxed) ? .found(Data("spoilt".utf8)) : kept.read() },
+      write: kept.write
+    )
+    let store = PairedMacsStore(keeping: keeping, seal: seal)
+    try await store.remember(work)
+    spoilt.store(true, ordering: .relaxed)
+    #expect(await store.confirmed(work.key) == nil)
+    await #expect(throws: LinkError.pairedMacsUnsaved) {
+      try await store.remember(home)
+    }
+    spoilt.store(false, ordering: .relaxed)
+    let relaunched = PairedMacsStore(keeping: keeping, seal: seal)
+    #expect(await relaunched.confirmed(work.key) == work)
   }
 
   private static func seal(

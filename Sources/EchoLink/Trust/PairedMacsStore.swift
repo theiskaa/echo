@@ -189,11 +189,14 @@ public actor PairedMacsStore {
     try await change { $0.rename(key, to: name) }
   }
 
-  // Every connection remembers the Mac it reached: only a change is signed and saved, on the list as last saved, and
-  // only holding the lock.
+  // Every connection remembers the Mac it reached: only a change is signed and saved, on the list as last saved, read
+  // whole, and only holding the lock. Read whole, as a save by another copy whose serial couldn't be recorded leaves
+  // the serial as it was: a change made on the list from before would put back what that save took away. A save whose
+  // own serial couldn't be recorded is the list here, with its serial unconfirmed until the next read, as for a list
+  // the Keychain couldn't confirm.
   private func change(_ apply: (inout PairedMacs) -> Void) async throws(LinkError) {
     try await lock.holding { held throws(LinkError) in
-      guard held, reread(saving: true), let serial else {
+      guard held, reread(saving: true, whole: true), let serial else {
         throw .pairedMacsUnsaved
       }
       var next = list
@@ -201,7 +204,8 @@ public actor PairedMacsStore {
       guard next != list else {
         return
       }
-      self.serial = try copies.save(next, after: serial)
+      let saved = try copies.save(next, after: serial)
+      self.serial = copies.seal.latest == saved ? saved : nil
       list = next
       lossStands = false
     }
@@ -246,10 +250,19 @@ public actor PairedMacsStore {
       list = PairedMacs()
       serial = nil
       return false
-    // No Mac in a list given up is let in; the loss is said at the next launch.
+    // No Mac in a list given up is let in. The loss said at launch, which no list has replaced since, may be saved
+    // over; one found since is said at the next launch, and nothing is saved over it until a read finds a list it can
+    // trust.
     case .lost:
       list = PairedMacs()
-      Log.trust.error("The newest paired list couldn't be trusted")
+      guard !lossStands else {
+        serial = latest
+        return true
+      }
+      if serial != nil {
+        Log.trust.error("The newest paired list couldn't be trusted")
+      }
+      serial = nil
       return false
     }
   }
