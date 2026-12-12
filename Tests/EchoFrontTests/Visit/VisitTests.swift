@@ -485,6 +485,33 @@ struct VisitTests {
     #expect(!front.calls.contains(.end))
   }
 
+  @Test(
+    "a visit says how long its first picture took once, with what came before its dial, and again when carried on",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func firstPicture() async throws {
+    let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, macAgain, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    let asked = FirstPicture(asked: .milliseconds(30))
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, counting: asked)
+    try await mac.showPicture()
+    await eventually { visit.shown?.onStage == true }
+    try await mac.control.send(.notice(.locked))
+    await eventually { visit.shown?.chrome.status == ViewerWords.lockedState }
+    #expect(front.firstPictures.map(\.line) == ["First picture in 30 ms over unknown: dial 30, let in 0, drawn 0"])
+    await pause(visit)
+    visit.resume()
+    try await macAgain.showPicture()
+    await eventually { front.firstPictures.count == 2 }
+    #expect(front.firstPictures.last?.line == "First picture in 0 ms over unknown, carried on: let in 0, drawn 0")
+  }
+
   @Test("a resumed visit comes back reconnecting, not connecting, and dials the Mac again")
   func resumedReconnects() async throws {
     let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)

@@ -114,6 +114,9 @@ package final class Visit {
   @ObservationIgnored package private(set) var files: VisitFiles?
   // The visit just disconnected, for the moment its last copy may still arrive, if control was taken in it.
   @ObservationIgnored private var leaving: Int?
+  // The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
+  // stops trying.
+  @ObservationIgnored private var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
 
   /// Creates the visit over what a front end gives it.
   ///
@@ -155,12 +158,14 @@ package final class Visit {
   ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
   ///   - invite: The code just scanned off the Mac's screen, if the visit begins with one: every dial of the visit
   ///     carries it, so the Mac is reached where the code says and pairs by it, with no code to compare.
+  ///   - first: What came before the dial on the way to the visit's first picture, where the front end counts it.
   package func connect(
     to address: String,
     called name: String,
     expecting key: KeyHash?,
     typed: Bool = false,
-    invite: Invite? = nil
+    invite: Invite? = nil,
+    counting first: FirstPicture = FirstPicture()
   ) {
     guard !address.isEmpty else {
       return
@@ -205,6 +210,7 @@ package final class Visit {
       self.state.connectingShown = true
       self.redraw()
     }
+    count(first)
     start()
   }
 
@@ -367,6 +373,7 @@ package final class Visit {
     // A wait is counted from the return, not from leaving.
     still?.cancel()
     waited = nil
+    first = nil
     return drained
   }
 
@@ -380,6 +387,7 @@ package final class Visit {
     beginFilesAndInput(for: visit.serial)
     beginPicture()
     redraw()
+    count(FirstPicture(carriedOn: true))
     start()
   }
 
@@ -397,6 +405,7 @@ package final class Visit {
     renderer = nil
     shown = nil
     screenAwake = false
+    first = nil
     // Nothing of the visit stays for the View menu or a scale chosen after it.
     state = VisitState(showsStats: front.facts().showsStats)
     connection = .idle
@@ -840,6 +849,7 @@ package final class Visit {
       // The Mac is paired from here on, and a reconnect goes by its key.
       visit?.invite = nil
       learned = learn(watching)
+      pass(watching)
       let wasOnStage = state.onStage
       let (ask, notes) = state.connected(watching)
       if state.onStage, !wasOnStage, let visit {
@@ -873,6 +883,32 @@ package final class Visit {
     return true
   }
 
+  // A first picture is counted from the dial that begins now, where the front end counts it.
+  private func count(_ picture: FirstPicture) {
+    first = front.firstPicture == nil ? nil : (picture, clock.elapsed())
+  }
+
+  // The marks the Mac's session shows it reached are passed, and the front end is given the count once the picture
+  // drew.
+  private func pass(_ watching: Watching) {
+    guard var counted = first else {
+      return
+    }
+    let now = counted.since()
+    counted.picture.dialled(over: watching.interface)
+    counted.picture.pass(.letIn, at: now)
+    if watching.stream != nil {
+      counted.picture.pass(.streamStarted, at: now)
+    }
+    if watching.pictureShown {
+      counted.picture.pass(.pictureDrawn, at: now)
+    }
+    first = counted.picture.isDrawn ? nil : counted
+    if counted.picture.isDrawn {
+      front.firstPicture?(counted.picture)
+    }
+  }
+
   private func show(_ ask: DisplayAsk) {
     if ask.newSession {
       front.surface.newSession()
@@ -893,6 +929,7 @@ package final class Visit {
     }
     state.end(ending)
     visiting = nil
+    first = nil
     redraw()
     front.changed()
   }

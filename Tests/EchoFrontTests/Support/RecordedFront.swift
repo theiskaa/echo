@@ -56,6 +56,8 @@ final class RecordedFront {
   @ObservationIgnored var placesGenerations = false
   /// The generations the layer was stood over so far, while it stands over each.
   @ObservationIgnored private(set) var placed: [UInt32] = []
+  /// Each visit's count to its first picture, as it drew.
+  @ObservationIgnored private(set) var firstPictures: [FirstPicture] = []
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -141,7 +143,8 @@ final class RecordedFront {
       ),
       present: { [self] in record(.present) },
       download: { [self] in record(.download) },
-      changed: { [self] in record(.changed) }
+      changed: { [self] in record(.changed) },
+      firstPicture: { [self] in firstPictures.append($0) }
     )
   }
 

@@ -116,7 +116,12 @@ final class StageController {
         surface: .stage(pane),
         present: {},
         download: nil,
-        changed: { onChange() }
+        changed: { onChange() },
+        firstPicture: { picture in
+          if let line = picture.line {
+            Log.stage.notice("\(line, privacy: .public)")
+          }
+        }
       ),
       clock: clock
     )

@@ -33,6 +33,8 @@ package struct VisitFront: Sendable {
   package var download: (@MainActor @Sendable () -> Void)?
   /// Called after a visit moves on, so the paired Macs can be read again.
   package var changed: @MainActor @Sendable () -> Void
+  /// Given how long a visit took to its first picture, once it drew; nil where nothing counts it.
+  package var firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?
 
   /// Creates the front from its parts.
   ///
@@ -50,6 +52,7 @@ package struct VisitFront: Sendable {
   ///   - present: Brings the window forward.
   ///   - download: Gets the newer Echo; nil where there is nowhere to get it from yet.
   ///   - changed: Called after a visit moves on.
+  ///   - firstPicture: Given how long a visit took to its first picture; nil where nothing counts it.
   package init(
     identity: Identity,
     store: PairedMacsStore,
@@ -63,7 +66,8 @@ package struct VisitFront: Sendable {
     surface: VisitSurface,
     present: @escaping @MainActor @Sendable () -> Void,
     download: (@MainActor @Sendable () -> Void)?,
-    changed: @escaping @MainActor @Sendable () -> Void
+    changed: @escaping @MainActor @Sendable () -> Void,
+    firstPicture: (@MainActor @Sendable (FirstPicture) -> Void)?
   ) {
     self.identity = identity
     self.store = store
@@ -78,5 +82,6 @@ package struct VisitFront: Sendable {
     self.present = present
     self.download = download
     self.changed = changed
+    self.firstPicture = firstPicture
   }
 }

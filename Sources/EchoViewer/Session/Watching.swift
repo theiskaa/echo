@@ -8,6 +8,8 @@ public struct Watching: Equatable, Sendable {
   public var name: String
   /// The key it let this viewer in with, a paired Mac's by then; nil for one made without a link.
   public var key: KeyHash?
+  /// The kind of interface the link to it went over as it connected; nil where the link can't say.
+  public var interface: LinkInterface?
   /// The typical round trip lately, once measured.
   public var roundTrip: Duration?
   /// The display shown, once the Mac has told which it has.
@@ -48,9 +50,11 @@ public struct Watching: Equatable, Sendable {
   /// - Parameters:
   ///   - name: Its name.
   ///   - key: The key it let this viewer in with.
-  public init(name: String, key: KeyHash? = nil) {
+  ///   - interface: The kind of interface the link to it went over.
+  public init(name: String, key: KeyHash? = nil, interface: LinkInterface? = nil) {
     self.name = name
     self.key = key
+    self.interface = interface
   }
 
   /// Takes in a notice from the Mac.

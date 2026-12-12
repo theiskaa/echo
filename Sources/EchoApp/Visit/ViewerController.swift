@@ -72,7 +72,8 @@ final class ViewerController {
         surface: .pane(pane),
         present: { present() },
         download: { download() },
-        changed: { onChange() }
+        changed: { onChange() },
+        firstPicture: nil
       )
     )
     self.visit = visit
