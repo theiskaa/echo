@@ -169,11 +169,7 @@ actor Picture {
       plan,
       queue,
       { [weak self] picture, at, changed in self?.deliver(picture, at, changed, under: halts) },
-      { [weak self] reason in
-        // Unstructured: macOS reports a stop on its own thread; the picture halts on this actor, for this stream
-        // only.
-        Task { await self?.streamStopped(reason, under: halts) }
-      }
+      { [weak self] reason in await self?.streamStopped(reason, under: halts) }
     )
   }
 

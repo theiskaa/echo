@@ -43,11 +43,10 @@ struct Streaming: Sendable {
 
   /// Lists what can be captured, looking for the windows to leave out, by number.
   var list: @Sendable (_ hiding: Set<CGWindowID>) async throws(HostError) -> Listing
-  /// Makes a stream that delivers on the queue, and says, on no particular thread, why macOS stopped it; nil when it
-  /// can't be made.
+  /// Makes a stream that delivers on the queue, and says why macOS stopped it; nil when it can't be made.
   var open:
     @Sendable (
-      Plan, DispatchSerialQueue, _ deliver: @escaping Deliver, _ stopped: @escaping @Sendable (HostError) -> Void
+      Plan, DispatchSerialQueue, _ deliver: @escaping Deliver, _ stopped: @escaping @Sendable (HostError) async -> Void
     ) -> Stream?
   /// A converter for pictures of one size; nil when it can't start.
   var converter: @Sendable (StreamSize) -> Convert?

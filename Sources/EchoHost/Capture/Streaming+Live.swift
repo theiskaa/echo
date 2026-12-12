@@ -14,7 +14,17 @@ extension Streaming {
       },
       open: { plan, queue, deliver, stopped in
         guard let display = plan.hiding.screen.displays.first(where: { $0.displayID == plan.display.id }),
-          let stream = ScreenStream(plan, of: display, queue: queue, deliver: deliver, stopped: stopped)
+          let stream = ScreenStream(
+            plan,
+            of: display,
+            queue: queue,
+            deliver: deliver,
+            stopped: { reason in
+              // Unstructured: macOS reports a stop on its own thread; the picture hears it on its own actor, and the
+              // task runs to its end on its own.
+              Task { await stopped(reason) }
+            }
+          )
         else {
           return nil
         }

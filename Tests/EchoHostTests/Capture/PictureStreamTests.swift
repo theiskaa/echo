@@ -147,16 +147,40 @@ struct PictureStreamTests {
     var notices = ends.notices.makeAsyncIterator()
     _ = try await picture.start(for: viewport)
     #expect(await frame(of: picture, from: 1, on: &frames) != nil)
-    streams.stop(1, because: .screenRecordingOff)
+    await streams.stop(1, because: .screenRecordingOff)
     #expect(await notices.next() == .screenRecordingOff)
     #expect(await streams.stopped() == 1)
     let sent = streams.encodes
     await streams.capture(from: 1)
     #expect(streams.encodes == sent)
     _ = try await picture.start(for: viewport)
-    streams.stop(2, because: .captureFailed)
+    await streams.stop(2, because: .captureFailed)
     #expect(await notices.next() == .pictureFailed)
     await picture.finish()
+  }
+
+  @Test("a stop macOS reports late for a stream since replaced halts nothing and tells the viewer nothing")
+  func lateStopOfAReplacedStream() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    _ = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    #expect(await streams.stopped() == 1)
+    await streams.stop(1, because: .captureFailed)
+    let stops = streams.asked.count { event in
+      if case .stopped = event { true } else { false }
+    }
+    try #require(stops == 1)
+    let next = await frame(of: picture, from: 2, on: &frames)
+    #expect(next?.isKey == true)
+    #expect(next?.generation == 2)
+    await picture.finish()
+    var notices: [Notice] = []
+    for await notice in ends.notices {
+      notices.append(notice)
+    }
+    #expect(notices.isEmpty)
   }
 
   @Test("a picture finished while its stream starts stops that stream and reports no picture")

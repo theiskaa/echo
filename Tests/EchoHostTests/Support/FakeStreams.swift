@@ -50,7 +50,7 @@ final class FakeStreams: Sendable {
   private struct Open {
     let queue: DispatchSerialQueue
     let deliver: Streaming.Deliver
-    let stopped: @Sendable (HostError) -> Void
+    let stopped: @Sendable (HostError) async -> Void
   }
 
   /// A display's side in pixels, small enough that a picture of it costs nothing.
@@ -179,9 +179,9 @@ final class FakeStreams: Sendable {
     }
   }
 
-  /// macOS stops a stream, as when the person clicks Stop Sharing.
-  func stop(_ stream: Int, because reason: HostError) {
-    opened.withLock { $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }?
+  /// macOS stops a stream, as when the person clicks Stop Sharing: returns once the picture has dealt with it.
+  func stop(_ stream: Int, because reason: HostError) async {
+    await opened.withLock { $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }?
       .stopped(reason)
   }
 
