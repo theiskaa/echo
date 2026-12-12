@@ -163,12 +163,15 @@ struct KeyRepeatTests {
 
   @Test("modifiers, Caps Lock and Fn never repeat")
   func neverRepeat() throws {
-    var repeats = KeyRepeat()
-    repeats.note(try key(KeyCode.leftShift, .shift), at: .zero)
-    repeats.note(try key(KeyCode.capsLock, .capsLock), at: .zero)
-    repeats.note(try key(KeyCode.function, .function), at: .zero)
-    #expect(repeats.next == nil)
-    #expect(repeats.fire(at: .seconds(1)) == nil)
+    // Each alone, so none can hide another's repeating.
+    for (code, modifier) in [
+      (KeyCode.leftShift, Modifiers.shift), (KeyCode.capsLock, .capsLock), (KeyCode.function, .function),
+    ] {
+      var repeats = KeyRepeat()
+      repeats.note(try key(code, modifier), at: .zero)
+      #expect(repeats.next == nil)
+      #expect(repeats.fire(at: .seconds(1)) == nil)
+    }
   }
 
   @Test("a modifier pressed while a key repeats stops it, as the key with it is another chord")

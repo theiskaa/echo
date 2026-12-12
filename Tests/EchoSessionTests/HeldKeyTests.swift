@@ -86,7 +86,8 @@ struct HeldKeyTests {
     let repeater = KeyRepeater(clock: clock)
     repeater.send = { session.sendRepeat($0) }
     await eventually { heard.all == [quick] }
-    repeater.pace = quick
+    // The repeater takes the pace the viewer heard, as a front end's does.
+    repeater.pace = try #require(heard.all.last)
     let delete = try #require(Key(code: 51, down: true, modifiers: []))
     session.send(.key(delete))
     repeater.note(delete)
@@ -114,7 +115,7 @@ struct HeldKeyTests {
     session.send(.key(delete))
     repeater.note(delete)
     await eventually { heard.all == [quick, .off] }
-    repeater.pace = .off
+    repeater.pace = try #require(heard.all.last)
     await eventually { clock.sleeping == 0 }
     clock.advance(by: .seconds(1))
     await eventually { posted.all.count == 5 }
