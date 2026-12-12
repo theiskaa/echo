@@ -8,6 +8,186 @@ struct MobileSampleTests {
     try #require(MobileSample(name: name, device: device, shape: shape, typing: false))
   }
 
+  private func typing(_ name: String) throws -> MobileSample {
+    try #require(MobileSample(name: name, device: .iPad, shape: nil, typing: true))
+  }
+
+  @Test("the open Mac's card on the home goes back to the visit: the page in front, and the page alone")
+  func showVisit() throws {
+    var home = try sample("home-open")
+    #expect(home.state.front == .list && home.state.columns == .both)
+    home.answer(.showVisit)
+    #expect(home.state.front == .page)
+    #expect(home.state.columns == .page)
+  }
+
+  @Test("the columns the person leaves in sight are the columns the sample shows")
+  func columns() throws {
+    var watching = try sample("watching")
+    #expect(watching.state.columns == .page)
+    watching.answer(.columns(.both))
+    #expect(watching.state.columns == .both)
+  }
+
+  @Test("the gear opens the usual Settings on a sample with none, and closing puts them away")
+  func settings() throws {
+    var page = try sample("mac")
+    #expect(page.state.settings == nil)
+    page.answer(.openSettings)
+    #expect(page.state.settings == PreviewStates.mobileSettings)
+    page.answer(.closeSettings)
+    #expect(page.state.settings == nil)
+  }
+
+  @Test("the gear brings back a sample's own Settings, as it stood, not the usual one")
+  func ownSettings() throws {
+    var macs = try sample("settings-macs")
+    let own = try #require(macs.state.settings)
+    #expect(own != PreviewStates.mobileSettings)
+    macs.answer(.closeSettings)
+    macs.answer(.openSettings)
+    #expect(macs.state.settings == own)
+  }
+
+  @Test("changing this device's name opens Settings at General, and going back in Settings follows the person")
+  func settingsPath() throws {
+    var add = try sample("add-found")
+    add.answer(.deviceName)
+    #expect(add.state.settings?.path == [.section(.general)])
+    add.answer(.settingsPath([]))
+    #expect(add.state.settings?.path == [])
+    #expect(add.state.settings != nil)
+  }
+
+  @Test("opening a Mac puts the page that connects to it in front, under the visit's bar")
+  func opens() throws {
+    var home = try sample("home-few")
+    let connecting = PreviewStates.mobileConnecting(PreviewStates.connecting)
+    #expect(home.state.stage != connecting.stage)
+    home.answer(.main(.open(id: "studio")))
+    #expect(home.state.stage == connecting.stage)
+    #expect(home.state.bar == connecting.bar)
+    #expect(home.state.front == .page)
+  }
+
+  @Test("Watch on a controlled picture makes it the watched one, its keys row gone with control")
+  func watch() throws {
+    var controlling = try sample("keys")
+    let watched = PreviewStates.mobileWatching
+    #expect(controlling.controlling)
+    controlling.answer(.main(.viewer(.watch)))
+    #expect(controlling.state.picture?.chrome == watched.picture?.chrome)
+    #expect(controlling.state.bar == watched.bar)
+    #expect(controlling.state.keys == watched.keys)
+    #expect(!controlling.controlling)
+  }
+
+  @Test("closing the list of gestures puts it away")
+  func closeGestures() throws {
+    var gestures = try sample("gestures")
+    #expect(gestures.state.gestures != nil)
+    gestures.answer(.closeGestures)
+    #expect(gestures.state.gestures == nil)
+  }
+
+  @Test("the trackpad's tip goes once it is done, and the picture stays")
+  func trackpadTip() throws {
+    var tip = try sample("trackpad-tip")
+    #expect(tip.state.picture?.trackpadTip != nil)
+    tip.answer(.trackpadTipDone)
+    #expect(tip.state.picture != nil)
+    #expect(tip.state.picture?.trackpadTip == nil)
+  }
+
+  @Test("the saving mark opens the card for its own mark, and closing puts it away")
+  func savingCard() throws {
+    var leaf = try sample("saving-leaf")
+    var hot = try sample("saving-hot")
+    #expect(leaf.state.savingCard == nil)
+    leaf.answer(.openSaving)
+    hot.answer(.openSaving)
+    #expect(leaf.state.savingCard == PreviewStates.savingCard(for: leaf.state.bar?.saving))
+    #expect(hot.state.savingCard == PreviewStates.savingCard(for: hot.state.bar?.saving))
+    #expect(leaf.state.savingCard != hot.state.savingCard)
+    leaf.answer(.closeSaving)
+    #expect(leaf.state.savingCard == nil)
+  }
+
+  @Test("the saving mark brings back a sample's own card, as it stood")
+  func ownSavingCard() throws {
+    var warm = try sample("saving-card-warm-off")
+    let own = try #require(warm.state.savingCard)
+    warm.answer(.closeSaving)
+    warm.answer(.openSaving)
+    #expect(warm.state.savingCard == own)
+  }
+
+  @Test("the card's switch turns saving energy on and off on the card, and Settings' on the page in Settings")
+  func saveEnergy() throws {
+    var card = try sample("saving-card-warm")
+    let onCard = try #require(card.state.savingCard?.saveEnergy)
+    card.answer(.saveEnergy(!onCard.isOn))
+    #expect(card.state.savingCard?.saveEnergy.isOn == !onCard.isOn)
+    var settings = try sample("settings-picture")
+    let onPage = try #require(settings.state.settings?.picture.saveEnergy)
+    settings.answer(.saveEnergy(!onPage.isOn))
+    #expect(settings.state.settings?.picture.saveEnergy?.isOn == !onPage.isOn)
+  }
+
+  @Test("the paste tip's button takes the tip away and leaves the keys row")
+  func pasteTip() throws {
+    var tip = try sample("keys-paste-tip")
+    #expect(tip.state.keys?.tip != nil)
+    tip.answer(.keys(.openSystemSettings))
+    #expect(tip.state.keys != nil)
+    #expect(tip.state.keys?.tip == nil)
+  }
+
+  @Test("with Echo's keyboard up the keys row is the typing one, and Show Keys brings that one back")
+  func typingRow() throws {
+    let plain = try sample("keys")
+    var up = try typing("keys")
+    let row = try #require(plain.state.keys)
+    #expect(up.state.keys == PreviewStates.keyRowTyping(row))
+    #expect(up.state.keys != row)
+    up.answer(.toggleKeys)
+    up.answer(.toggleKeys)
+    #expect(up.state.keys == PreviewStates.keyRowTyping(row))
+  }
+
+  @Test("a sample with no keys row stays without one with Echo's keyboard up")
+  func typingWithoutRow() throws {
+    let watching = try typing("watching")
+    #expect(watching.state.keys == nil)
+  }
+
+  @Test("Save or Cancel in the editor of a Mac in Settings puts it away, and Settings closes on Escape again")
+  func settingsEditor() throws {
+    for event in [MacEditorEvent.save, .cancel] {
+      var editing = try sample("settings-mac-editing")
+      #expect(editing.state.settings?.macs.editor != nil)
+      editing.answer(.settings(.editor(event)))
+      #expect(editing.state.settings?.macs.editor == nil)
+      #expect(editing.state.settings?.closesOnEscape == true)
+    }
+  }
+
+  @Test("Save in the editor on a Mac's page puts it away")
+  func pageEditorSaved() throws {
+    var editing = try sample("mac-page-editing")
+    guard case .mac(let before) = editing.state.stage else {
+      Issue.record("no Mac's page")
+      return
+    }
+    #expect(before.page.editor != nil)
+    editing.answer(.main(.editor(.save)))
+    guard case .mac(let after) = editing.state.stage else {
+      Issue.record("no Mac's page")
+      return
+    }
+    #expect(after.page.editor == nil)
+  }
+
   @Test("a name no sample has is no sample")
   func unknownName() {
     #expect(MobileSample(name: "nothing", device: .iPad, shape: nil, typing: false) == nil)
