@@ -158,7 +158,7 @@ struct SideArrivalsTests {
     let order = Recorder<String>()
     let arrivals = SideArrivals(keptBy: Self.keeping) { _ in
       inGrant.signal()
-      release.wait()
+      _ = release.wait(timeout: .now() + Self.bound)
       order.record("granted")
       granted.signal()
     }

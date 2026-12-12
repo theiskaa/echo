@@ -176,8 +176,10 @@
       // Over loopback Network itself now and then ends a connection whose streams churn like this, before all it may
       // open have reached this Mac; that run shows only that no more arrived than it may open.
       await eventually(turns: 50_000_000) { kept.count - before >= allowed || viewer.hasEnded }
+      #expect(kept.count - before >= 1)
       #expect(kept.count - before <= allowed)
       #expect(viewer.hasEnded || kept.count - before == allowed)
+      viewer.discard()
       withExtendedLifetime(host) {}
     }
 
@@ -244,22 +246,21 @@
       }
       defer { listening.cancel() }
       var sessions = peers.makeAsyncIterator()
-      // Never let in: the door's fill and one more from one address, so the one that waited longest is turned away and
-      // takes the address's place.
-      var waiting: [Link] = []
-      for _ in 0..<Doorway.room + 1 {
-        waiting.append(try await Self.dial("127.0.0.1", port: port, as: stranger))
-        #expect(await sessions.next() == stranger.keyHash)
-      }
-      await waiting[0].untilClosed()
-      // Its handshake finishes, and it is turned away as its first lane shows its key, before any session.
+      // Never let in: it takes the address's one place as it starts to wait.
+      var waiting = [try await Self.dial("127.0.0.1", port: port, as: stranger)]
+      #expect(await sessions.next() == stranger.keyHash)
+      // The next from that address has none left: its handshake finishes, and it is turned away as its first lane shows
+      // its key, before any session.
       let refused = try? await Self.dial("127.0.0.1", port: port, as: stranger, within: .seconds(2))
       await refused?.untilClosed()
+      refused?.discard()
       waiting.append(try await Self.dial("127.0.0.1", port: port, as: paired))
       #expect(await sessions.next() == paired.keyHash)
       waiting.append(try await Self.dial("::1", port: port, as: stranger))
       #expect(await sessions.next() == stranger.keyHash)
-      withExtendedLifetime(waiting) {}
+      for link in waiting {
+        link.discard()
+      }
     }
 
     @Test(
@@ -327,16 +328,26 @@
       await kept.filled.wait()
       await listener.tookLast.wait()
       let taken = kept.count
-      // A new connection's handshake never finishes, as the listener takes no connection more: one asked to open a
-      // stream is still not ready once a dial beside it gave up after two seconds.
+      // A new connection's handshake never finishes, as the listener takes no connection more (seen over loopback;
+      // Network promises only that it hands none over): one asked to open a stream is never ready at any moment while
+      // a dial beside it gives up after two seconds, unreachable.
       let probe = NetworkConnection<QUIC>(
         to: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port)),
         using: LinkParameters.parameters(Identity.sample("other")) { _ in true }
       )
+      let wasReady = Atomic(false)
+      _ = probe.onStateUpdate { _, state in
+        if state == .ready {
+          wasReady.store(true, ordering: .relaxed)
+        }
+      }
       // Unstructured: the probe's handshake goes on beside the dial, and is cancelled below once it is checked.
       let opening = Task { try? await probe.openStream() }
-      let other = try? await Self.dial("127.0.0.1", port: port, as: Identity.sample("other"), within: .seconds(2))
-      #expect(other == nil)
+      await #expect(throws: LinkError.unreachable("host")) {
+        try await Self.dial("127.0.0.1", port: port, as: Identity.sample("other"), within: .seconds(2))
+      }
+      let everReady = wasReady.load(ordering: .relaxed)
+      #expect(!everReady)
       #expect(probe.state != .ready)
       opening.cancel()
       #expect(kept.count == taken)
@@ -403,6 +414,8 @@
       for _ in 0..<3 {
         let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
         await viewer.untilClosed()
+        // Let go as a viewer does: one the shared Mac ended is kept where links are, never dropped here.
+        viewer.discard()
       }
     }
 
@@ -492,6 +505,7 @@
     private static func visit(_ port: UInt16, as viewer: Identity) async throws {
       let link = try await dial("127.0.0.1", port: port, as: viewer)
       await link.untilClosed()
+      link.discard()
     }
 
     // The bytes malloc has handed out and not had back, in every zone.
