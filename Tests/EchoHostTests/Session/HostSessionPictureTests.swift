@@ -1,0 +1,209 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Synchronization
+import Testing
+
+@testable import EchoHost
+
+struct HostSessionPictureTests {
+  private let keys = SessionFixture.keys
+
+  @Test("the displays go first, and again whenever they change")
+  func displaysAgain() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    var described = 0
+    while described < 2 {
+      if case .displays = try await viewer.control.receive() {
+        described += 1
+        if described == 1 {
+          screen.displaysChanged()
+        }
+      }
+    }
+    #expect(described == 2)
+    close()
+    _ = await session
+  }
+
+  @Test("a picture that stopped itself and may run again starts for what the viewer last showed, by itself")
+  func restartsByItself() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    // Nothing shown yet: there is nothing to start again.
+    screen.mayRestart()
+    let viewport = Viewport(display: 1, width: 1600, height: 1000)
+    try await viewer.control.send(.viewport(viewport))
+    let first = try await SessionFixture.next(on: viewer) {
+      if case .streamStarted(let started) = $0 { started } else { nil }
+    }
+    #expect(screen.starts.withLock { $0 } == 1)
+    screen.mayRestart()
+    let again = try await SessionFixture.next(on: viewer) {
+      if case .streamStarted(let started) = $0 { started } else { nil }
+    }
+    #expect(screen.starts.withLock { $0 } == 2)
+    #expect(again == first)
+    close()
+    _ = await session
+  }
+
+  @Test("a key frame the viewer asks for reaches the picture, for the stream it names")
+  func keyFrameAsked() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    try await viewer.control.send(.keyFrameRequest(KeyFrameRequest(generation: 3)))
+    await eventually { screen.keyFrames.withLock { $0 } == [3] }
+    #expect(screen.keyFrames.withLock { $0 } == [3])
+    close()
+    _ = await session
+  }
+
+  @Test("the frame cap a viewer asks for reaches the picture")
+  func frameCap() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    try await viewer.control.send(.frameCap(.fifteen))
+    await eventually { screen.caps.withLock { $0 } == [.fifteen] }
+    close()
+    _ = await session
+  }
+
+  @Test("the viewport starts the picture, frames go out in order, and every acknowledgement reaches the picture")
+  func picture() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    guard case .displays = try await viewer.control.receive() else {
+      Issue.record("no displays")
+      return
+    }
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1728, height: 1117)))
+    guard case .streamStarted(let started) = try await viewer.control.receive() else {
+      Issue.record("no stream")
+      return
+    }
+    #expect(started.width == 1728)
+    screen.send(isKey: true)
+    screen.send(isKey: false)
+    let first = try await viewer.video.receive()
+    let second = try await viewer.video.receive()
+    #expect(first.flags == .keyFrame)
+    #expect(second.id == first.id + 1)
+    try await viewer.input.send(.frameAck(FrameAck(id: first.id, received: 1)))
+    await eventually { screen.acknowledged.withLock { $0 } == 1 }
+    close()
+    _ = await session
+  }
+
+  @Test("a frame too large for the wire is dropped and the picture is told, so it never waits for it")
+  func tooLarge() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    screen.send(isKey: true, units: Data(count: Lane.video.longest + 1))
+    screen.send(isKey: true)
+    let next = try await viewer.video.receive()
+    #expect(screen.dropped.withLock { $0 } == [next.id - 1])
+    close()
+    _ = await session
+  }
+
+  @Test("a picture that stops after it started is reported to the viewer")
+  func stopped() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    screen.stop(with: .pictureFailed)
+    var notice: Notice?
+    while notice == nil {
+      if case .notice(let sent) = try await viewer.control.receive() {
+        notice = sent
+      }
+    }
+    #expect(notice == .pictureFailed)
+    close()
+    _ = await session
+  }
+
+  @Test("a first listing of the displays that fails is tried again, so the viewer gets them once it works")
+  func listedAgain() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    screen.failedListings.withLock { $0 = 1 }
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, screen: screen, on: clock)
+    var failed = false
+    while !failed {
+      if case .notice(.pictureFailed) = try await viewer.control.receive() {
+        failed = true
+      }
+    }
+    await eventually { clock.sleeping >= 2 }
+    clock.advance(by: .seconds(1))
+    var listed = false
+    while !listed {
+      if case .displays = try await viewer.control.receive() {
+        listed = true
+      }
+    }
+    close()
+    _ = await session
+    #expect(listed)
+  }
+
+  @Test("a listing with no display, as while the display sleeps, is tried again until the viewer has one to show")
+  func listedUntilShown() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    screen.emptyListings.withLock { $0 = 2 }
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, screen: screen, on: clock)
+    // Asleep at the start for two listings, then again after a change, as when the lid closes during a session: each
+    // time the display comes once the listing is tried again, a second on, and a try that finds the same says nothing.
+    // Its wait joins the probes' and Accessibility's.
+    var listings = [try await SessionFixture.listing(on: viewer)]
+    for _ in 0..<2 {
+      await eventually { clock.sleeping == 3 }
+      try #require(clock.sleeping == 3)
+      clock.advance(by: .seconds(1))
+    }
+    listings.append(try await SessionFixture.listing(on: viewer))
+    screen.emptyListings.withLock { $0 = 1 }
+    screen.displaysChanged()
+    listings.append(try await SessionFixture.listing(on: viewer))
+    await eventually { clock.sleeping == 3 }
+    try #require(clock.sleeping == 3)
+    clock.advance(by: .seconds(1))
+    listings.append(try await SessionFixture.listing(on: viewer))
+    #expect(listings == [0, 1, 0, 1])
+    close()
+    _ = await session
+  }
+
+  @Test("a viewport that comes before any display is listed still starts the picture, which finds its display itself")
+  func viewportBeforeDisplays() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    screen.emptyListings.withLock { $0 = 1 }
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    #expect(try await SessionFixture.listing(on: viewer) == 0)
+    try await viewer.control.send(.viewport(Viewport(display: 9, width: 1206, height: 784)))
+    let started = try await SessionFixture.next(on: viewer) { message -> StreamStarted? in
+      guard case .streamStarted(let started) = message else {
+        return nil
+      }
+      return started
+    }
+    #expect(started.display == 9)
+    #expect(screen.starts.withLock { $0 } == 1)
+    close()
+    _ = await session
+  }
+}

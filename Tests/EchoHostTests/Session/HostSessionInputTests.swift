@@ -1,0 +1,252 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Synchronization
+import Testing
+
+@testable import EchoHost
+
+struct HostSessionInputTests {
+  private let keys = SessionFixture.keys
+
+  @Test("nothing the viewer sends is posted until the session this one replaced has let go of everything")
+  func inputWaitsForTheOldSession() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let screen = FakeScreen()
+    let (letGo, lettingGo) = AsyncStream<Void>.makeStream()
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: screen.capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: AsyncStream { _ in },
+      told: { _ in },
+      after: { for await _ in letGo {} }
+    )
+    // The lane is read in order: once the acknowledgement behind it is in, the key before it was judged.
+    try await viewer.input.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
+    try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
+    await eventually { screen.acknowledged.withLock { $0 } == 1 }
+    #expect(hands.posted.withLock { $0 }.isEmpty)
+    lettingGo.finish()
+    var acknowledged = 1
+    while hands.posted.withLock({ $0 }).isEmpty, acknowledged < 1_000 {
+      try await viewer.input.send(.key(try #require(Key(code: 2, down: true, modifiers: []))))
+      try await viewer.input.send(.frameAck(FrameAck(id: 1, received: 1)))
+      acknowledged += 1
+      await eventually { screen.acknowledged.withLock { $0 } == acknowledged }
+    }
+    guard case .key(let key) = hands.posted.withLock({ $0 }).first else {
+      Issue.record("nothing posted once the old session let go")
+      close()
+      return
+    }
+    #expect(key.code == 2)
+    close()
+    _ = await session
+  }
+
+  @Test("the viewer's input is posted in order, and the poster is finished, letting go, when the session ends")
+  func input() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    // Stamped as a viewer stamps them, so they arrive fresh whatever the clock reads.
+    let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: .command)))
+      .stamped(HostTime.now())
+    try await viewer.input.send(key)
+    let click = InputMessage.click(try #require(Click(button: 0, down: true, count: 1, x: 1, y: 2)))
+      .stamped(HostTime.now())
+    try await viewer.input.send(click)
+    await eventually { hands.posted.withLock { $0.count } == 2 }
+    #expect(hands.posted.withLock { $0 } == [key, click])
+    close()
+    _ = await session
+    #expect(hands.finished.withLock { $0 })
+  }
+
+  @Test("input that waited out a stall isn't posted, but the key going up is, so nothing stays down")
+  func stalled() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    let now = HostTime.now()
+    let fresh = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+      .stamped(now)
+    let late = InputMessage.key(try #require(Key(code: 2, down: true, modifiers: [])))
+      .stamped(now &- 5_000_000_000)
+    let up = InputMessage.key(try #require(Key(code: 2, down: false, modifiers: [])))
+      .stamped(now &- 5_000_000_000)
+    let lateAction = InputMessage.systemAction(SystemActionRequest(.missionControl))
+      .stamped(now &- 5_000_000_000)
+    for message in [fresh, late, lateAction, up] {
+      try await viewer.input.send(message)
+    }
+    await eventually { hands.posted.withLock { $0.count } == 2 }
+    #expect(hands.posted.withLock { $0 } == [fresh, up])
+    close()
+    _ = await session
+  }
+
+  @Test("without leave to control this Mac, input is dropped and the viewer is told once")
+  func notAllowed() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(allowed: false)
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
+    try await viewer.input.send(SessionFixture.fresh(key))
+    try await viewer.input.send(SessionFixture.fresh(key))
+    var notices: [Notice] = []
+    while notices.isEmpty {
+      if case .notice(let notice) = try await viewer.control.receive() {
+        notices.append(notice)
+      }
+    }
+    #expect(notices == [.accessibilityOff])
+    #expect(
+      hands.posted.withLock { $0 }
+        .isEmpty
+    )
+    close()
+    _ = await session
+  }
+
+  @Test("a viewer let to watch only has its input dropped, and is told so once")
+  func watchOnly() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands, mayControl: false)
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
+    try await viewer.input.send(SessionFixture.fresh(key))
+    try await viewer.input.send(SessionFixture.fresh(key))
+    var notices: [Notice] = []
+    while notices.isEmpty {
+      if case .notice(let notice) = try await viewer.control.receive() {
+        notices.append(notice)
+      }
+    }
+    #expect(notices == [.watchOnly])
+    #expect(
+      hands.posted.withLock { $0 }
+        .isEmpty
+    )
+    close()
+    _ = await session
+  }
+
+  @Test("control that comes back is reported without waiting for input, so the viewer can take control again")
+  func controlBack() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(allowed: false)
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: { _ in await Task.yield() },
+      ended: AsyncStream { _ in },
+      told: { _ in }
+    )
+    let key = try #require(Key(code: 1, down: true, modifiers: []))
+    try await viewer.input.send(SessionFixture.fresh(key))
+    var notices: [Notice] = []
+    while notices.count < 1 {
+      if case .notice(let notice) = try await viewer.control.receive() {
+        notices.append(notice)
+      }
+    }
+    hands.allowed.withLock { $0 = true }
+    while notices.count < 2 {
+      if case .notice(let notice) = try await viewer.control.receive() {
+        notices.append(notice)
+      }
+    }
+    #expect(notices == [.accessibilityOff, .controlBack])
+    close()
+    _ = await session
+  }
+
+  @Test("a screen locked at the start, and its unlocking, are reported; an unlocked start says nothing")
+  func locks() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    hands.lock(true)
+    hands.lock(false)
+    var notices: [Notice] = []
+    while notices.count < 2 {
+      if case .notice(let notice) = try await viewer.control.receive() {
+        notices.append(notice)
+      }
+    }
+    #expect(notices == [.locked, .unlocked])
+    close()
+    _ = await session
+  }
+
+  @Test("what was copied here goes to a viewer that lets go; when macOS would ask first, the viewer hears so once")
+  func clipboard() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("from the shared Mac"))
+    hands.copies.withLock { $0 = [.text(text), .notAllowed, .notAllowed] }
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    var received: [ControlMessage] = []
+    for _ in 0..<3 {
+      let left = hands.copies.withLock { $0.count }
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.copies.withLock { $0.count } < left }
+    }
+    try await viewer.control.send(.clockProbe(ClockProbe(id: 7, sent: 1)))
+    while true {
+      let message = try await viewer.control.receive()
+      if case .clockReply = message {
+        break
+      }
+      if case .clipboard = message {
+        received.append(message)
+      } else if case .notice = message {
+        received.append(message)
+      }
+    }
+    #expect(received == [.clipboard(text), .notice(.clipboardNotAllowed)])
+    close()
+    _ = await session
+  }
+
+  @Test("a viewer let to watch only never gets what was copied here")
+  func clipboardWatchOnly() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("secret"))
+    hands.copies.withLock { $0 = [.text(text)] }
+    async let session: Void = SessionFixture.run(host, hands: hands, mayControl: false)
+    try await viewer.input.send(.letGo(LetGo()))
+    var message = try await viewer.control.receive()
+    while case .displays = message {
+      message = try await viewer.control.receive()
+    }
+    #expect(message == .notice(.watchOnly))
+    #expect(hands.copies.withLock { $0.count } == 1)
+    close()
+    _ = await session
+  }
+
+  @Test("a viewer let to watch only hears so at once, before it sends anything")
+  func watchOnlyAtStart() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    async let session: Void = SessionFixture.run(host, mayControl: false)
+    var notice: Notice?
+    while notice == nil {
+      if case .notice(let received) = try await viewer.control.receive() {
+        notice = received
+      }
+    }
+    #expect(notice == .watchOnly)
+    close()
+    _ = await session
+  }
+}

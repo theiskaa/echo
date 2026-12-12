@@ -1,0 +1,172 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Synchronization
+import Testing
+
+@testable import EchoHost
+
+extension HostServiceTests {
+  @Test("Stop ends the session for good: the viewer is told it ended, so it never connects again by itself")
+  func stopTells() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.endSession()
+    var told = false
+    while !told {
+      guard case .notice(let notice) = try await viewer.control.receive() else {
+        continue
+      }
+      told = notice == .ended
+    }
+    close()
+    await served
+    #expect(told)
+  }
+
+  @Test("an update waits for the connected Mac to finish, and for its viewer to stop coming back, to close sharing")
+  func updateWaitsForSession() async throws {
+    let (service, store, clock, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    #expect(await service.closeIfIdle() == .retry(after: IdleRule.busyRetry))
+    close()
+    await served
+    clock.advance(by: ComeBack.within - .seconds(1))
+    #expect(await service.closeIfIdle() == .retry(after: .seconds(1)))
+    clock.advance(by: .seconds(1))
+    #expect(await service.closeIfIdle() == .closed)
+    let lettings = states.all.filter { $0.viewer != nil }.count
+    let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedAgain: Void = service.serve(again.host)
+    _ = try? await Self.enter(again.viewer)
+    again.close()
+    await servedAgain
+    #expect(states.all.filter { $0.viewer != nil }.count == lettings)
+  }
+
+  @Test("turning sharing off ends the session for good: the viewer is told, and stop returns once it is over")
+  func sharingOff() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    async let stopped: Void = service.stop()
+    var told = false
+    while !told {
+      guard case .notice(let notice) = try await viewer.control.receive() else {
+        continue
+      }
+      told = notice == .ended
+    }
+    close()
+    await stopped
+    await served
+    #expect(states.last?.viewer == nil)
+  }
+
+  @Test("forgetting the connected Mac ends its session")
+  func forgetEnds() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    try await service.stopAllowing(viewerKey)
+    close()
+    await served
+    #expect(states.last?.viewer == nil)
+  }
+
+  @Test("a Mac stopped whose notice was lost is told it ended when it comes back, and let in again two minutes on")
+  func stopHolds() async throws {
+    let (service, store, clock, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedFirst: Void = service.serve(first.host)
+    _ = try await Self.enter(first.viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.stopSession()
+    // The link drops before the notice gets through.
+    first.close()
+    await servedFirst
+    let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedAgain: Void = service.serve(again.host)
+    _ = try await Self.enter(again.viewer)
+    var told = false
+    while !told {
+      guard case .notice(let notice) = try await again.viewer.control.receive() else {
+        continue
+      }
+      told = notice == .ended
+    }
+    again.close()
+    await servedAgain
+    #expect(told)
+    clock.advance(by: .seconds(121))
+    let later = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedLater: Void = service.serve(later.host)
+    _ = try await Self.enter(later.viewer)
+    await eventually { states.last?.viewer == "Home" }
+    #expect(states.last?.viewer == "Home")
+    later.close()
+    await servedLater
+  }
+
+  @Test("after Stop nothing more is posted here, and the person here sees the session end at once")
+  func stopIsAtOnce() async throws {
+    let hands = FakeHands()
+    let (service, store, _, states) = try make(hands: hands)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { states.last?.viewer != nil }
+    await service.endSession()
+    #expect(states.last?.viewer == nil)
+    var told = false
+    while !told {
+      guard case .notice(let notice) = try await viewer.control.receive() else {
+        continue
+      }
+      told = notice == .ended
+    }
+    let before = hands.posted.withLock { $0.count }
+    let key = InputMessage.key(try #require(Key(code: 1, down: true, modifiers: [])))
+    try? await viewer.input.send(key.stamped(HostTime.now()))
+    close()
+    await served
+    #expect(hands.posted.withLock { $0.count } == before)
+  }
+
+  @Test("a Mac let in while sharing is being turned off is told it ended, and never starts a session")
+  func arrivesWhileClosing() async throws {
+    let (service, store, _, states) = try make()
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    await service.stop()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    var told = false
+    while !told {
+      guard case .notice(let notice) = try await viewer.control.receive() else {
+        continue
+      }
+      told = notice == .ended
+    }
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+}
