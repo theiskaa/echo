@@ -106,6 +106,16 @@ struct MobileSettingsPresenterTests {
     #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
   }
 
+  @Test("Tracking Speed is a slider of five steps at the speed the person set, the middle until they move it")
+  func trackingSpeed() {
+    #expect(settings().touch.trackingSpeed.step == 2)
+    let fastest = MobileSettingsPresenter.touch(.trackpad, tracking: .fastest, here: .iPhone)
+    #expect(fastest.trackingSpeedTitle == "Tracking Speed")
+    #expect(
+      fastest.trackingSpeed == SliderRowState(title: "Tracking Speed", steps: 5, step: 4, spoken: "5 of 5")
+    )
+  }
+
   @Test("Touch opens the gestures Help › Gestures lists")
   func gestures() {
     #expect(settings().touch.gestures == "Gestures")

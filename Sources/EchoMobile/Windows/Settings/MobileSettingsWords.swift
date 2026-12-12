@@ -139,6 +139,18 @@ enum MobileSettingsWords {
     localized: "Default follows Settings › Touch.",
     comment: "Settings › Macs, a Mac's page: under Pointing's menu"
   )
+  static let trackingSpeed = String(
+    localized: "Tracking Speed",
+    comment: "Settings › Touch: the group over the slider for how fast Trackpad mode's pointer goes"
+  )
+
+  /// Tracking Speed's step as VoiceOver reads it: "3 of 5".
+  static func trackingStep(_ step: Int, of steps: Int) -> String {
+    String(
+      localized: "\(step) of \(steps)",
+      comment: "Settings › Touch: Tracking Speed's step as VoiceOver reads it, counted from the slowest"
+    )
+  }
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"

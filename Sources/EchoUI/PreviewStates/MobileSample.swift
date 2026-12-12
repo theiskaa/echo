@@ -56,13 +56,17 @@
     }
 
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
-    /// update and with its animation: at 100% the picture has the whole room.
+    /// update and with its animation: at 100% the picture has the whole room. Its trackpad dips as the live stage's
+    /// taps click.
     ///
-    /// - Parameter scale: The live stage's scale.
+    /// - Parameters:
+    ///   - scale: The live stage's scale.
+    ///   - presses: How many taps clicked on the live stage's trackpad.
     /// - Returns: The state to draw.
-    func drawn(at scale: ViewerScale) -> MobileMainState {
+    func drawn(at scale: ViewerScale, presses: Int = 0) -> MobileMainState {
       var scaled = state
       scaled.picture?.chrome.scale = scale
+      scaled.picture?.padPresses = presses
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled
     }

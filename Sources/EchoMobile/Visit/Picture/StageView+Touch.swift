@@ -35,6 +35,7 @@
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
       watch.lifted = { [weak self] in self?.fingers.gestures.lifted(at: $0) }
+      watch.placed = { [weak self] in self?.light($0) }
       gestures.watch(watch, on: self)
     }
 
@@ -56,7 +57,7 @@
     }
 
     // A click of a tap: where it landed in Touch mode, with a ring there where one is asked for, or at the drawn
-    // pointer in Trackpad mode.
+    // pointer in Trackpad mode, where the pad dips and the tap is felt as a trackpad's click is.
     private func click(_ button: UInt8, at point: CGPoint, ring: CGPoint?) {
       let size = canvas.bounds.size
       let time = Duration.seconds(CACurrentMediaTime())
@@ -70,6 +71,10 @@
         }
       case .pointer(let point):
         marks.showPointer(at: point)
+        pane?.padPressed()
+        if pane?.haptics() == true {
+          tapFeel.impactOccurred(intensity: TouchLayout.tapFeel, at: convert(point, from: canvas))
+        }
       }
       pane?.place(place.point, in: size)
     }
@@ -115,7 +120,7 @@
         }
         let (travel, speed) = fingers.track.moved(to: here, at: now)
         marks.moveLoupe(to: here)
-        let finger = FingerMove(travel: travel, speed: speed, time: now, display: display)
+        let finger = fingerMove(travel, speed: speed, at: now)
         switch input.holdMoved(to: point, as: finger, in: size) {
         case .finger:
           followFinger(here)
@@ -243,10 +248,10 @@
       for step in steps {
         switch step {
         case .pointerBegan(let travel):
-          let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
+          let finger = fingerMove(travel, speed: speed, at: time)
           showPointer(at: input.pointerPanBegan(finger, in: size))
         case .pointerMoved(let travel):
-          let finger = FingerMove(travel: travel, speed: speed, time: time, display: display)
+          let finger = fingerMove(travel, speed: speed, at: time)
           showPointer(at: input.pointerMoved(finger, in: size))
         case .pointerTapped:
           click(Click.primary, at: input.pointerPoint(in: size), ring: nil)
@@ -313,10 +318,20 @@
 
     // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,
     // and a hold's light tap is readied.
+    // Each finger on the trackpad shows a soft light, in the accent while it drags; off the trackpad, none.
+    private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
+      guard let input = pane?.input, input.roomIsTrackpad else {
+        marks.light([:], dragging: false)
+        return
+      }
+      marks.light(fingers, dragging: input.fingerDrags)
+    }
+
     private func fingerLanded(_ touch: UITouch) {
       catchZoom()
       stopFollowing()
       pressFeel.prepare()
+      tapFeel.prepare()
       pane?.input.fingerLanded(at: .seconds(touch.timestamp))
     }
 
@@ -364,6 +379,18 @@
     // until the Mac says.
     private var display: CGSize {
       pane?.points ?? canvas.bounds.size
+    }
+
+    // A finger's step on the stage, in the stage's room, at the tracking speed the person set.
+    private func fingerMove(_ travel: CGPoint, speed: CGFloat, at time: Duration) -> FingerMove {
+      FingerMove(
+        travel: travel,
+        speed: speed,
+        time: time,
+        display: display,
+        room: bounds.width,
+        tracking: pane?.trackingSpeed() ?? .standard
+      )
     }
 
     // At 100% the picture scrolls to the edge a swipe reached, so what the Mac shows there is in sight.

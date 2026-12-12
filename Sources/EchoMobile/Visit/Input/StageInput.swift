@@ -99,6 +99,10 @@ final class StageInput {
   var roomIsTrackpad: Bool {
     controlling && touchMode == .trackpad
   }
+  /// Whether a finger drags in Trackpad mode now, its button down.
+  var fingerDrags: Bool {
+    touch.drags
+  }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
   /// When the on-screen keyboard follows the Mac's focus.

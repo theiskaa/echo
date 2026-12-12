@@ -93,7 +93,7 @@ struct WatchingCard: View {
       VStack(spacing: Spacing.l) {
         WatchingCard(card: PreviewStates.watchingCard, look: .room) {}
           .frame(width: PreviewStates.phoneWidth, height: 360)
-          .background(Palette.deck, in: RoundedRectangle(cornerRadius: MainLayout.screenRadius))
+          .background(TrackpadSurface(presses: .zero))
         WatchingCard(card: PreviewStates.watchingCard, look: .pill) {}
       }
       .padding()

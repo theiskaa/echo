@@ -288,6 +288,7 @@ final class MobileController {
           forgetFailed: settings.forgetFailed,
           keys: keysChoice,
           pointing: preferences.pointingDefault,
+          tracking: preferences.trackingSpeed,
           picks: preferences.pointing,
           saveEnergy: preferences.saveEnergy,
           sleepsSooner: kind.sleepsSoonerInLowPowerMode,
@@ -308,6 +309,7 @@ final class MobileController {
       between: stage?.pane.between ?? false,
       trackpadTip: showsTrackpadTip,
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
+      padPresses: stage?.pane.padPresses ?? 0,
       picks: preferences.pointing
     )
   }
@@ -506,6 +508,8 @@ final class MobileController {
       preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
     case .macPointing(let id, let place):
       preferences.pointing[id] = MobileSettingsPresenter.macPointing(place)
+    case .trackingSpeed(let step):
+      preferences.trackingSpeed = TrackingSpeed(step: step)
     case .toggleControl:
       stage?.pane.input.toggleFromMenu()
     case .switchApps:

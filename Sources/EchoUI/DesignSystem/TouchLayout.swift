@@ -16,4 +16,22 @@ public enum TouchLayout {
   /// The least height of the deck under the picture: room for a thumb's stroke across a few of the Mac's buttons.
   /// Unmeasured: under an upright phone's picture there is about 400.
   public static let deck: CGFloat = 160
+  /// The trackpad under the picture: its corner, and how far it stands in from the room's sides.
+  static let padCorner: CGFloat = 24
+  static let padInset = Spacing.m
+  /// How thick the pad's lit top edge is.
+  static let padHighlight: CGFloat = 1
+  /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take.
+  static let padPress: CGFloat = 0.985
+  static let padPressIn = 0.06
+  static let padPressOut = 0.18
+  /// How much more the dip shows as a fade than as a size, where Reduce Motion has it fade: to 85% at its deepest.
+  static let padPressFade: CGFloat = 10
+  /// How strong the tap a tap to click gives is, of a light impact's: a touch under the hold's, which presses a button
+  /// down and keeps it.
+  public static let tapFeel: CGFloat = 0.7
+  /// The soft light under each finger on the pad: a fingertip and a little more across.
+  public static let contact: CGFloat = 56
+  /// How long a finger's light takes to fade once it lifts.
+  public static let contactOut = 0.15
 }

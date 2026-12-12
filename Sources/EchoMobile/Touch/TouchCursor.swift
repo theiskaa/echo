@@ -1,12 +1,12 @@
 import CoreGraphics
 import EchoWire
 
-/// Trackpad mode's pointer. One finger moves it by its travel on the glass, as far across the Mac's own points whatever
-/// the picture's size or zoom, farther when the finger is fast (``PointerAcceleration``), by its speed smoothed
-/// (``PointerSpeed``), and it stops at the display's edges, where pushing on holds it so the Mac shows its hidden Dock
-/// and menu bar. It is kept as a finer share of the display than the wire's steps, so a slow finger's moves too small
-/// for a step add up. A finger that lands soon after a tap's lift drags, as on a Mac's trackpad with tap to click.
-/// Pure.
+/// Trackpad mode's pointer. One finger moves it by its travel on the glass, as far across the Mac's display for a swipe
+/// across its room whatever the picture's size or zoom, farther when the finger is fast (``PointerAcceleration``), by
+/// its speed smoothed (``PointerSpeed``), and it stops at the display's edges, where pushing on holds it so the Mac
+/// shows its hidden Dock and menu bar. It is kept as a finer share of the display than the wire's steps, so a slow
+/// finger's moves too small for a step add up. A finger that lands soon after a tap's lift drags, as on a Mac's
+/// trackpad with tap to click. Pure.
 nonisolated struct TouchCursor {
   // Where it starts, as a share of the display: its middle.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -57,20 +57,14 @@ nonisolated struct TouchCursor {
   /// The finger moved: the pointer moves by its travel, sped up as the finger is fast, and stays on the display.
   ///
   /// - Parameters:
-  ///   - travel: The finger's travel since the last move, in points on the glass.
-  ///   - speed: The finger's speed, in points a second, as the pan says it.
-  ///   - time: When, on the touches' clock.
-  ///   - display: The display's size in the Mac's points.
+  ///   - finger: The finger's step, with its speed as the pan says it.
   ///   - picture: The picture's size on the glass, in points.
   /// - Returns: Where the pointer is now on the picture.
-  mutating func move(
-    by travel: CGPoint,
-    speed: CGFloat,
-    at time: Duration,
-    display: CGSize,
-    in picture: CGSize
-  ) -> CGPoint {
-    let moved = PointerAcceleration.travel(travel, speed: pace.read(speed, at: time))
+  mutating func move(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
+    var smoothed = finger
+    smoothed.speed = pace.read(finger.speed, at: finger.time)
+    let moved = PointerAcceleration.travel(smoothed)
+    let display = finger.display
     if display.width > 0, display.height > 0 {
       place = Self.kept(CGPoint(x: place.x + moved.x / display.width, y: place.y + moved.y / display.height))
     }

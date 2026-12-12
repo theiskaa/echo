@@ -268,13 +268,7 @@ extension StageInput {
   @discardableResult
   func pointerMoved(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
     note(.touch)
-    let point = touch.cursor.move(
-      by: finger.travel,
-      speed: finger.speed,
-      at: finger.time,
-      display: finger.display,
-      in: picture
-    )
+    let point = touch.cursor.move(finger, in: picture)
     send(pointer.move(to: point, in: picture))
     usedTrackpad(moved: true)
     return point

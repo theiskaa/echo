@@ -95,9 +95,13 @@ final class StagePane {
   /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
   /// once its visits' runner attaches.
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
-  /// Reads whether a finger's hold gives a light tap as its button goes down: where the device plays haptics and the
-  /// person keeps them on, as the keys row's keys do.
+  /// Reads whether a finger's hold gives a light tap as its button goes down, and a tap to click one: where the device
+  /// plays haptics and the person keeps them on, as the keys row's keys do.
   @ObservationIgnored var haptics: () -> Bool = { true }
+  /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
+  @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
+  /// How many taps clicked at Trackpad mode's pointer in the visits on this stage, each of which dips the pad.
+  private(set) var padPresses = 0
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
@@ -381,6 +385,11 @@ final class StagePane {
     }
     place = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
     restand()
+  }
+
+  /// A tap clicked at Trackpad mode's pointer: the pad under the picture dips.
+  func padPressed() {
+    padPresses += 1
   }
 
   /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in

@@ -11,9 +11,9 @@ import Observation
 /// about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with no pick,
 /// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
 /// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
-/// shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, and the
-/// zoom the picture zooms to as the keyboard comes over text too small to type into, and the Macs each paired Mac said
-/// its tailnet has.
+/// shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the zoom
+/// the picture zooms to as the keyboard comes over text too small to type into, how fast Trackpad mode's pointer goes,
+/// and the Macs each paired Mac said its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -40,6 +40,7 @@ final class MobilePreferences {
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
     static let tailnets = "tailnets"
+    static let trackingSpeed = "trackingSpeed"
     // Not "trackpadTip", which the first touches set before the card could be read: every device shows it once more.
     static let trackpadTip = "trackpadTipRead"
   }
@@ -176,6 +177,11 @@ final class MobilePreferences {
     didSet { defaults.set(typingZoom, forKey: Key.typingZoom) }
   }
 
+  /// How fast Trackpad mode's pointer goes, as the person set it in Settings › Touch: the standard until they move it.
+  var trackingSpeed: TrackingSpeed {
+    didSet { defaults.set(trackingSpeed.rawValue, forKey: Key.trackingSpeed) }
+  }
+
   /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
   var tailnets: KeptTailnets {
     // Lists that can't be written leave the ones last kept for the next launch.
@@ -193,7 +199,7 @@ final class MobilePreferences {
     defaults.register(
       defaults: [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true,
-        Key.typingZoom: Self.firstTypingZoom,
+        Key.typingZoom: Self.firstTypingZoom, Key.trackingSpeed: TrackingSpeed.standard.rawValue,
       ]
     )
     name = defaults.string(forKey: Key.name)
@@ -235,6 +241,7 @@ final class MobilePreferences {
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     typingZoom = defaults.double(forKey: Key.typingZoom)
+    trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = defaults.kept(forKey: Key.zooms) ?? [:]
     macLooks = macs.looks

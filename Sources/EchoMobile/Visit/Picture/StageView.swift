@@ -76,6 +76,8 @@
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
     /// The light tap one finger's hold gives as its button goes down, made ready as a finger lands.
     private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .light, view: self)
+    /// The tap a tap to click gives in Trackpad mode, made ready as a finger lands.
+    private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
     // Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.

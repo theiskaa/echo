@@ -3,8 +3,9 @@ import EchoUI
 
 /// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Trackpad
 /// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both; and the row
-/// that opens the gestures. A paired Mac's page has the same choice for that Mac alone, as a menu, its first choice
-/// Default, which follows this one, then Trackpad and Touch.
+/// that opens the gestures; and Tracking Speed, a slider of five steps from the slowest. A paired Mac's page has the
+/// same choice for that Mac alone, as a menu, its first choice Default, which follows this one, then Trackpad and
+/// Touch.
 extension MobileSettingsPresenter {
   /// Pointing's choices in Settings › Touch, in their order: Trackpad, Touch, and Automatically, which leaves it to
   /// the window.
@@ -14,13 +15,14 @@ extension MobileSettingsPresenter {
   private static let macPointings: [TouchMode?] = [nil, .trackpad, .touch]
 
   /// Settings' Touch, with a line under the choices for each: what Automatically picks on this device, what Touch and
-  /// Trackpad do, and where one Mac's way is set.
+  /// Trackpad do, and where one Mac's way is set; and Tracking Speed's slider.
   ///
   /// - Parameters:
   ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
+  ///   - tracking: How fast the person set Trackpad mode's pointer to go.
   ///   - here: The device it runs on, whose window Automatically goes by.
   /// - Returns: What it draws.
-  static func touch(_ pointing: TouchMode?, here: Here) -> MobileTouchSettingsState {
+  static func touch(_ pointing: TouchMode?, tracking: TrackingSpeed, here: Here) -> MobileTouchSettingsState {
     MobileTouchSettingsState(
       pointingTitle: MobileSettingsWords.pointing,
       pointing: PointingTilesState(
@@ -35,6 +37,13 @@ extension MobileSettingsPresenter {
         MobileSettingsWords.pointingForOneMac,
       ]
       .joined(separator: "\n"),
+      trackingSpeedTitle: MobileSettingsWords.trackingSpeed,
+      trackingSpeed: SliderRowState(
+        title: MobileSettingsWords.trackingSpeed,
+        steps: TrackingSpeed.allCases.count,
+        step: tracking.rawValue,
+        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
+      ),
       gestures: MobileSettingsWords.gestures
     )
   }

@@ -23,6 +23,17 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(defaults, kind: .iPad).left == nil)
   }
 
+  @Test("the tracking speed is the standard until set, kept across launches, and one kept past an end reads as it")
+  func keepsTrackingSpeed() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    #expect(MobilePreferences(defaults, kind: .iPhone).trackingSpeed == .standard)
+    MobilePreferences(defaults, kind: .iPhone).trackingSpeed = .faster
+    #expect(MobilePreferences(defaults, kind: .iPhone).trackingSpeed == .faster)
+    defaults.set(9, forKey: "trackingSpeed")
+    #expect(MobilePreferences(defaults, kind: .iPhone).trackingSpeed == .fastest)
+  }
+
   @Test("what is kept for the Macs reads the same with no window as the window keeps it, and nothing until then")
   func keptMacs() throws {
     let suite = try TestDefaults()

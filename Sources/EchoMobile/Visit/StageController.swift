@@ -154,6 +154,7 @@ final class StageController {
       }
     }
     pane.haptics = { [playsHaptics = seams.playsHaptics()] in playsHaptics && preferences.haptics }
+    pane.trackingSpeed = { preferences.trackingSpeed }
     pane.typeAt(CGFloat(preferences.typingZoom)) {
       preferences.typingZoom = Double($0)
     }

@@ -5,7 +5,8 @@
   /// Watches every finger on the stage from its landing to its lift, and never recognizes, so it takes nothing from
   /// the stage's gestures and none of them waits for it. It tells each finger's landing, how far the fingers' middle
   /// moved in the window, and each lift, with the touches' own times, which is what the fingers' count is kept by
-  /// (``FingerGestures``): the stage's gestures each see only their own fingers, and none says when one lifts.
+  /// (``FingerGestures``): the stage's gestures each see only their own fingers, and none says when one lifts. It
+  /// tells where each finger is as well, which the trackpad's lights follow.
   final class FingerWatch: UIGestureRecognizer {
     /// A finger landed, at this time.
     var landed: (Duration) -> Void = { _ in }
@@ -13,6 +14,8 @@
     var travelled: (CGPoint, Duration) -> Void = { _, _ in }
     /// A finger lifted, or its touch was cancelled, at this time.
     var lifted: (Duration) -> Void = { _ in }
+    /// Where each finger down is now in the watched view, by its touch, told as any lands, moves or lifts.
+    var placed: ([ObjectIdentifier: CGPoint]) -> Void = { _ in }
 
     // The fingers down.
     private var fingers: Set<UITouch> = []
@@ -24,6 +27,7 @@
         }
         landed(.seconds(touch.timestamp))
       }
+      place()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -38,6 +42,7 @@
       }
       let count = CGFloat(fingers.count)
       travelled(CGPoint(x: moved.x / count, y: moved.y / count), .seconds(event.timestamp))
+      place()
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -57,6 +62,7 @@
         lifted(.seconds(now))
       }
       fingers.removeAll()
+      place()
     }
 
     // Fingers lifted; with none left the watch is over, and is made ready for the next.
@@ -64,9 +70,15 @@
       for touch in touches where fingers.remove(touch) != nil {
         lifted(.seconds(time))
       }
+      place()
       if fingers.isEmpty {
         state = .failed
       }
+    }
+
+    // Where the fingers down are now.
+    private func place() {
+      placed(Dictionary(uniqueKeysWithValues: fingers.map { (ObjectIdentifier($0), $0.location(in: view)) }))
     }
   }
 #endif

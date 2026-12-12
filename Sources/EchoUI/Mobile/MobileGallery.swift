@@ -41,6 +41,8 @@
     private let screen: Color?
     // The live stage's scale: at 100% the picture has the whole room.
     private let scale: ViewerScale
+    // How many taps clicked on the live stage's trackpad.
+    private let presses: Int
     @Environment(\.horizontalSizeClass) private var windowSizeClass
     // The sample as it stands now, which answers what the person does (``MobileSample``), or nil when no sample has
     // the name.
@@ -65,6 +67,7 @@
     ///   - live: The live stage's still of its picture, for the home's card; nil for the stand-in.
     ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
     ///   - scale: The live stage's scale.
+    ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -79,6 +82,7 @@
       live: Live?,
       sight: @escaping (Bool) -> Void = { _ in },
       scale: ViewerScale = .fit,
+      presses: Int = 0,
       ask: @escaping (ViewerScale) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
@@ -87,6 +91,7 @@
       self.live = live
       self.sight = sight
       self.scale = scale
+      self.presses = presses
       self.ask = ask
       self.room = room
       self.width = width
@@ -115,7 +120,7 @@
 
     @ViewBuilder private var window: some View {
       if let sample {
-        MobileMainView(state: sample.drawn(at: scale), send: answer) {
+        MobileMainView(state: sample.drawn(at: scale, presses: presses), send: answer) {
           ZStack {
             standIn
               .modifier(SampleStandIn(onStage: stage != nil, controlling: sample.controlling))

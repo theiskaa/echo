@@ -62,6 +62,8 @@ public enum MobileEvent: Equatable, Sendable {
   /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page in Settings, by the Mac's
   /// id there and the choice's place.
   case macPointing(String, Int)
+  /// How fast Trackpad mode's pointer goes: the step of Settings' slider.
+  case trackingSpeed(Int)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
   /// Switches the Mac's apps, as ⌘Tab there, from the menu bar.

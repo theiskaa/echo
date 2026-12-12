@@ -137,6 +137,8 @@
             Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
             Use Trackpad or Use Touch in the View menu sets it for one Mac.
             """,
+          trackingSpeedTitle: "Tracking Speed",
+          trackingSpeed: SliderRowState(title: "Tracking Speed", steps: 5, step: 2, spoken: "3 of 5"),
           gestures: "Gestures"
         ),
         gestures: gestures,

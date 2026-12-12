@@ -65,6 +65,7 @@ enum MobilePresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   ///   - trackpadTip: Whether the trackpad's first-use card shows.
   ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
+  ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
   static func state(
@@ -100,6 +101,7 @@ enum MobilePresenter {
     between: Bool = false,
     trackpadTip: Bool = false,
     trackpadRoom: Bool = false,
+    padPresses: Int = 0,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -229,7 +231,8 @@ enum MobilePresenter {
           cover: footCover,
           last: last,
           trackpadTip: trackpadTip,
-          trackpadRoom: trackpadRoom
+          trackpadRoom: trackpadRoom,
+          padPresses: padPresses
         )
       },
       isOnStage: isOnStage,
@@ -374,7 +377,8 @@ enum MobilePresenter {
     cover: CGFloat,
     last: LastInput?,
     trackpadTip: Bool,
-    trackpadRoom: Bool
+    trackpadRoom: Bool,
+    padPresses: Int
   ) -> MobilePictureState {
     var chrome = visit.chrome
     if lines.gestureTip {
@@ -391,6 +395,7 @@ enum MobilePresenter {
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
+    picture.padPresses = padPresses
     picture.watching = watchingCard(visit, last: last)
     if trackpadTip {
       picture.trackpadTip = TrackpadTipState(

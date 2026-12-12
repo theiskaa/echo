@@ -82,6 +82,11 @@ nonisolated struct TouchInput {
     }
   }
 
+  /// Whether a finger drags in Trackpad mode, its button down.
+  var drags: Bool {
+    drag == .dragging
+  }
+
   /// A finger landed: in Trackpad mode it drags if it lands soon after a tap.
   ///
   /// - Parameter time: When.

@@ -31,6 +31,8 @@ public struct MobilePictureState: Equatable, Sendable {
   /// What stands under the picture while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
   public var watching: WatchingCardState?
+  /// Counts the taps that clicked on the trackpad: each new one dips the pad under the picture.
+  public var padPresses = 0
 
   /// Creates the state.
   public init(

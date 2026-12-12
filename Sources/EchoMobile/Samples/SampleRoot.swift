@@ -35,6 +35,7 @@
           wantStill(of: pane, inSight: inSight)
         },
         scale: pane?.scale ?? .fit,
+        presses: pane?.padPresses ?? 0,
         ask: { pane?.ask($0) }
       ) { room in
         pane?.room(room)

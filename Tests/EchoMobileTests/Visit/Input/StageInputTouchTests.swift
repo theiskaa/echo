@@ -390,7 +390,7 @@ struct StageInputTouchTests {
   // Three fingers swiping as far as `travel`, then lifting.
   // A slow finger's step over a display the picture's own size.
   private func finger(_ travel: CGPoint, at time: Duration) -> FingerMove {
-    FingerMove(travel: travel, speed: 50, time: time, display: picture)
+    FingerMove(travel: travel, speed: 50, time: time, display: picture, room: picture.width)
   }
 
   // A finger moves Trackpad mode's pointer, then a tap clicks.

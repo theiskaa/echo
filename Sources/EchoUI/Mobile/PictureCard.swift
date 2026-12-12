@@ -10,13 +10,13 @@ import SwiftUI
 /// says, and the control hint plays at the picture's foot. Its room ends above the keys row while that shows
 /// (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card rises as the
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
-/// foot. While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field
-/// the trackpad's first-use card stands on, which ends above what a keyboard brings to the room's foot and is gone once
-/// a zoom gives the picture the whole room. While the person watches a Mac they may control, the deck holds the
-/// watching card with Take Control, or where the room has no deck, the card's pill stands at the picture's foot in the
-/// line's place. Watching and controlling switch as one springy move, felt once.
-/// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
-/// it and what is over it are the Mac's.
+/// foot. While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), the pad's
+/// surface (``TrackpadSurface``) the trackpad's first-use card stands on, which dips under a tap that clicks, ends
+/// above what a keyboard brings to the room's foot and is gone once a zoom gives the picture the whole room. While the
+/// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
+/// deck, the card's pill stands at the picture's foot in the line's place. Watching and controlling switch as one
+/// springy move, felt once. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's
+/// card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -36,11 +36,9 @@ struct PictureCard<Picture: View>: View {
       card(in: frame, room: room.size, deck: deck)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
-            RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
-              .fill(Palette.deck)
+            TrackpadSurface(presses: state?.padPresses ?? .zero)
               .frame(width: deck.width, height: deck.height)
               .offset(x: deck.minX, y: deck.minY)
-              .accessibilityHidden(true)
               .transition(.opacity)
           }
         }
