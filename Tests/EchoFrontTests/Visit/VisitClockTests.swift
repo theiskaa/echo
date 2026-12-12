@@ -47,12 +47,13 @@ struct VisitClockTests {
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
-    let (_, visit) = try await studioShown(by: mac, over: link)
+    let (_, visit, studioMac) = try await studioShown(by: mac, over: link)
     let transfers = try #require(visit.files?.transfers)
     async let step = transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
     // The Mac is offered the picture and says nothing; the paste waits beside the session.
     _ = try #require(await streams.next())
-    await clock.pass(PasteHold.patience, while: ManualClock.sessionWaits + 1)
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.pass(PasteHold.patience, answeredBy: studioMac)
     #expect(await step == .late)
     visit.disconnect()
   }
@@ -66,11 +67,11 @@ struct VisitClockTests {
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
-    let (front, visit) = try await studioShown(by: mac, over: link)
+    let (front, visit, studioMac) = try await studioShown(by: mac, over: link)
     visit.send(.control)
     visit.input?.input(.letGo(LetGo()))
     // The Mac answers every probe meanwhile, so the session hears no silence.
-    await clock.pass(BringRule.within + .seconds(1), while: ManualClock.sessionWaits)
+    await clock.pass(BringRule.within + .seconds(1), answeredBy: studioMac)
     try await mac.control.send(.filesOffered(try Self.offered(1)))
     // Heard after the offer, in the order it came.
     try await mac.control.send(.pointerShape(.iBeam))
@@ -87,19 +88,20 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
-  // A visit to Studio whose picture has drawn, on `link`, with every probe answered on `mac` and the moment before
+  // A visit to Studio whose picture has drawn, on `link`, with `mac` answering for Studio and the moment before
   // Connecting would have shown passed, so only the session waits on the clock. Its picture draws the Mac's pointer,
   // so a pointer's shape tells when what the Mac said before it was heard.
-  private func studioShown(by mac: Link, over link: Link) async throws -> (RecordedFront, Visit) {
+  private func studioShown(by mac: Link, over link: Link) async throws -> (RecordedFront, Visit, AnsweringMac) {
     let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
     front.drawsPointer = true
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.showPicture()
+    let studioMac = AnsweringMac(mac)
+    try await studioMac.showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
     await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
     clock.advance(by: Motion.connectingDelay)
-    return (front, visit)
+    return (front, visit, studioMac)
   }
 
   // Files copied on the Mac, small enough to come by themselves.

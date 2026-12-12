@@ -104,11 +104,13 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
     stage.enter(.inactive)
     stage.enter(.active)
-    try await hostAgain.letIn()
+    let studioAgain = AnsweringMac(hostAgain)
+    try await studioAgain.letIn()
     await eventually { dials.all.count == 2 }
     #expect(closed.all.isEmpty)
-    await eventually { clock.sleeping > 0 }
-    clock.advance(by: .seconds(1))
+    // The paused link closes once its last copy has had its time, while the Mac back goes on answering, so the visit
+    // carried on hears no silence.
+    await clock.pass(.seconds(1), answeredBy: studioAgain)
     await eventually { !closed.all.isEmpty }
     await eventually { system.log.all == ["begin", "end"] }
     #expect(stage.visit.shown?.ended == false)
@@ -150,10 +152,15 @@ struct StageControllerTests {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
     let (stage, preferences) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
-    try await open(stage, at: host)
+    let studioMac = AnsweringMac(host)
+    try await open(stage, answeredBy: studioMac)
     stage.enter(.background)
     #expect(preferences.left?.choiceID == stage.visit.shown?.choiceID)
-    clock.advance(by: .seconds(121))
+    // The paused session lets go once its last copy has had its time; then nothing hears the clock but the scene's
+    // count, so the two minutes may pass at once.
+    await clock.pass(.seconds(1), answeredBy: studioMac)
+    await eventually { stage.visit.drainingVisits == 0 }
+    clock.advance(by: .seconds(120))
     stage.enter(.active)
     #expect(stage.visit.shown == nil)
     #expect(preferences.left == nil)
@@ -201,17 +208,22 @@ struct StageControllerTests {
       _,
       _ throws(LinkError) in link
     }
-    try await open(stage, at: host)
+    let studioMac = AnsweringMac(host)
+    try await open(stage, answeredBy: studioMac)
+    // The visit's own waits beside the session's: the moment before Connecting would have shown, and the time
+    // Connecting may take before it says what to check, as this Mac sends no picture. The minute inactive joins them.
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
     stage.enter(.inactive)
-    await settle(turns: 100)
-    clock.advance(by: .seconds(59))
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 3 }
+    // The Mac answers as the minute passes, so the session hears no silence.
+    await clock.pass(.seconds(59), answeredBy: studioMac)
     stage.enter(.active)
-    clock.advance(by: .seconds(1))
-    await settle(turns: 100)
+    await clock.pass(.seconds(1), answeredBy: studioMac)
     #expect(system.log.all.isEmpty)
+    #expect(stage.visit.shown?.letIn == true)
     stage.enter(.inactive)
-    await settle(turns: 100)
-    clock.advance(by: .seconds(60))
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.pass(.seconds(60), answeredBy: studioMac)
     await eventually { preferences.left != nil }
     #expect(system.log.all == ["begin"])
   }
@@ -307,33 +319,30 @@ struct StageControllerTests {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     defer { close() }
     let script = SignalScript()
-    let caps = Recorder<FrameCap>()
     let (stage, _) = try await makeStage(paired: [studio], signals: script.signals) { _, _, _, _, _ throws(LinkError) in
       link
     }
     #expect(script.follows == 0)
-    try await open(stage, at: host, caps: caps)
+    let studioMac = AnsweringMac(host)
+    try await open(stage, answeredBy: studioMac)
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
-    await eventually { caps.all == [.fifteen] }
+    await eventually { studioMac.caps == [.fifteen] }
     // Before it cools, the visit's own waits pass: the moment before Connecting would have shown, then the time
-    // Connecting may take before it says what to check, as this Mac sends no picture. Then only the session's waits
-    // are left: its next probe, its next stats and its next look for silence.
-    let sessionWaits = 3
-    await eventually { clock.sleeping == sessionWaits + 2 }
-    clock.advance(by: Motion.connectingDelay)
-    await clock.pass(Motion.stillConnecting - Motion.connectingDelay, while: sessionWaits + 1)
+    // Connecting may take before it says what to check, as this Mac sends no picture. The Mac answers as the clock
+    // moves, so the session hears no silence however far it goes.
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
+    await clock.pass(Motion.stillConnecting, answeredBy: studioMac)
     script.say { $0.heat = .cool }
-    // The wait for the step down joins them. The Mac answers every probe as the minutes pass, so the session hears no
-    // silence however far the clock moves.
-    let waits = sessionWaits + 1
-    await clock.pass(HeatSteps.stepDown - .seconds(1), while: waits)
-    await eventually { clock.sleeping == waits }
-    #expect(caps.all == [.fifteen])
-    await clock.pass(.seconds(1), while: waits)
-    await eventually { caps.all == [.fifteen, .thirty] }
-    await clock.pass(HeatSteps.stepDown, while: waits)
-    await eventually { caps.all == [.fifteen, .thirty, .sixty] }
+    // The wait for each step down joins the session's.
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.pass(HeatSteps.stepDown - .seconds(1), answeredBy: studioMac)
+    #expect(studioMac.caps == [.fifteen])
+    await clock.pass(.seconds(1), answeredBy: studioMac)
+    await eventually { studioMac.caps == [.fifteen, .thirty] }
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await clock.pass(HeatSteps.stepDown, answeredBy: studioMac)
+    await eventually { studioMac.caps == [.fifteen, .thirty, .sixty] }
   }
 
   @Test("Low Power Mode lets the screen sleep after the device's Low Power Mode quiet time")
@@ -494,6 +503,14 @@ struct StageControllerTests {
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
     try await host.letIn(caps: caps, closed: closed)
+    await eventually { stage.visit.shown?.letIn == true }
+  }
+
+  // Opens Studio on the stage, `mac` letting it in and answering from then on.
+  private func open(_ stage: StageController, answeredBy mac: AnsweringMac) async throws {
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await mac.letIn()
     await eventually { stage.visit.shown?.letIn == true }
   }
 

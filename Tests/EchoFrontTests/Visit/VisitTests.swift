@@ -715,12 +715,12 @@ struct VisitTests {
     try await mac.letIn()
     await eventually { visit.shown?.letIn == true }
     closeFirst()
-    try await macAgain.letIn()
+    let studioAgain = AnsweringMac(macAgain)
+    try await studioAgain.letIn()
     await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
-    // The moment before Connecting would have shown passes first, so only the session and the wait over the paused
-    // picture wait after.
-    let waits = ManualClock.sessionWaits + 1
-    await eventually { clock.sleeping == waits + 1 }
+    // The moment before Connecting would have shown passes first, beside the session and the wait over the paused
+    // picture.
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
     clock.advance(by: Motion.connectingDelay)
     // A frame as big as a typed letter's, which needn't decode to count.
     let change = Frame(
@@ -736,9 +736,9 @@ struct VisitTests {
     try await macAgain.video.send(try #require(change))
     // The session judges the screen once a second on the visit's clock: lit at the first judgement after a change
     // came, and let go once the picture has been still for the two seconds asked, whichever second the change fell in.
-    await clock.pass(.seconds(1), while: waits)
+    await clock.pass(.seconds(1), answeredBy: studioAgain)
     await eventually { visit.screenAwake }
-    await clock.pass(.seconds(3), while: waits)
+    await clock.pass(.seconds(3), answeredBy: studioAgain)
     await eventually { !visit.screenAwake }
     #expect(visit.shown?.ended == false)
     visit.disconnect()
