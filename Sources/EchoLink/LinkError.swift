@@ -10,6 +10,9 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case pairedMacsUnsaved
   /// This Mac can't listen for other Macs.
   case cantListen
+  /// This Mac stopped sharing, as it keeps what every connection leaves and so many connections came that it would
+  /// keep too much more.
+  case overfull
   /// The other Mac didn't answer in time.
   case unreachable(String)
   /// The other Mac didn't answer at its tailnet address, and the path there showed no tunnel: Tailscale is off on this
@@ -65,6 +68,12 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       String(
         localized: "Echo couldn't listen for other Macs. Quit any other copy of Echo, then turn sharing on again.",
         comment: "Sharing can't start"
+      )
+    case .overfull:
+      String(
+        localized:
+          "So many connections reached this Mac that Echo stopped sharing. Quit Echo and open it again to share.",
+        comment: "Sharing stopped after a flood of connections"
       )
     case .notOpened:
       String(localized: "The other Mac didn't answer in time. Try again.", comment: "A transfer couldn't start")
