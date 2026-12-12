@@ -117,9 +117,11 @@ struct VisitLeftBehindTests {
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await studioMac.welcome()
+    try await studioMac.welcomeAgain()
     await eventually { visit.shown?.letIn == true }
     visit.connect(to: "Work.local", called: "Work", expecting: workKey)
     try await workMac.welcome()
+    try await workMac.welcomeAgain()
     await eventually { visit.shown?.letIn == true && visit.shown?.address == "Work.local" }
     let lateRoute = try #require(TailnetRoute.address("100.64.0.7"))
     let toldRoute = try #require(TailnetRoute.address("100.64.0.8"))

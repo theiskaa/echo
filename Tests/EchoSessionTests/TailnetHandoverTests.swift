@@ -27,13 +27,43 @@ struct TailnetHandoverTests {
     )
   }
 
+  // The viewer's side of a visit to a Mac it knows: let in, then its session.
+  private static func visit(_ link: Link, with session: ViewerSession) async throws(LinkError) -> Link? {
+    _ = try await Admission.enter(link, calling: "work", as: "iPhone", knowsMac: true, pause: ManualClock.never) { _ in
+      true
+    }
+    return try await session.run(link, name: "work")
+  }
+
+  // The shared Mac's side for a viewer it knows: let in, then its session, with these routes and Macs, until `ended`.
+  private static func serve(
+    _ link: Link,
+    ended: AsyncStream<Closing>,
+    routes: [TailnetRoute],
+    macs: [TailnetMac]
+  ) async throws(LinkError) {
+    let known = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
+    _ = try await Admission.admit(link, as: "work", paired: true, approval: known, pause: ManualClock.never)
+    try await HostSession.run(
+      link,
+      capturing: .still,
+      posting: .still,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: ended,
+      told: { _ in },
+      routes: { routes },
+      tailnetMacs: { macs }
+    )
+  }
+
   private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
     return try #require(TailnetMac(name: name, route: route))
   }
 
-  // What the viewer sends on the control lane until it answers a clock probe: its reader asks for the tailnet's Macs
-  // before it reads anything, and takes what comes in order, so by its reply everything before was read.
+  // What the viewer sends on the control lane until it answers a clock probe: its reader takes what comes in order, and
+  // asks for the tailnet's Macs as it reads a welcome, so by its reply everything before was read and any ask sent.
   private func heard(on host: Link) async throws -> [ControlMessage] {
     try await host.control.send(.clockProbe(ClockProbe(id: 9, sent: 1)))
     var heard: [ControlMessage] = []
@@ -46,7 +76,9 @@ struct TailnetHandoverTests {
     }
   }
 
-  @Test("an iPhone viewer hears the shared Mac's tailnet's Macs from its session and keeps them under its key")
+  @Test(
+    "an iPhone viewer let in by the shared Mac hears its tailnet's Macs from its session and keeps them under its key"
+  )
   func iPhoneHearsAndKeeps() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
@@ -58,18 +90,8 @@ struct TailnetHandoverTests {
     let own = try mac("work", 1)
     let studio = try mac("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
-    async let watching: Link?? = try? session.run(viewer, name: "work")
-    async let shared: Void? = try? HostSession.run(
-      host,
-      capturing: .still,
-      posting: .still,
-      mayControl: false,
-      pause: ManualClock.never,
-      ended: ended,
-      told: { _ in },
-      routes: { [own.route] },
-      tailnetMacs: { [own, studio] }
-    )
+    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
     await eventually { kept.last != nil }
     #expect(kept.all == [[studio]])
     #expect(keys.all == [hostKey])
@@ -79,11 +101,57 @@ struct TailnetHandoverTests {
     _ = await shared
   }
 
+  @Test("an iPhone viewer never asks a shared Mac from before the ask, which would end the session on it")
+  func olderMacNeverAsked() async throws {
+    let (viewer, host, close, _, _) = Link.rawPair(
+      viewer: KeyHash.sample("iPhone"),
+      host: hostKey,
+      hostReads: OlderBuild.controlKinds
+    )
+    let session = session { _, _ in }
+    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    try await host.welcome(as: "work")
+    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    // Read as that build reads: an ask would be refused here, and the test would end on it.
+    _ = try await heard(on: host)
+    close()
+    _ = await watching
+  }
+
+  @Test("a shared Mac sends a viewer from before the ask only what it reads, its second welcome first")
+  func olderViewerReadsAll() async throws {
+    let (viewer, host, close, _, _) = Link.rawPair(
+      viewer: KeyHash.sample("iPhone"),
+      host: hostKey,
+      viewerReads: OlderBuild.controlKinds
+    )
+    let own = try mac("work", 1)
+    let studio = try mac("studio", 2)
+    let (ended, end) = AsyncStream<Closing>.makeStream()
+    async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
+    try await viewer.control.send(.hello(Hello(name: "iPhone")))
+    // Read as that build reads, to the session's end: anything else would be refused here, and the test end on it.
+    var heard: [ControlMessage] = []
+    while heard.last != .routes(Routes(firstOf: [own.route])) {
+      heard.append(try await viewer.control.receive())
+    }
+    await settle()
+    end.yield(.goodbye)
+    while heard.last != .notice(.ended) {
+      heard.append(try await viewer.control.receive())
+    }
+    close()
+    _ = await shared
+    let welcome = ControlMessage.welcome(Welcome(name: "work", paired: true))
+    #expect(Array(heard.prefix(2)) == [welcome, welcome])
+  }
+
   @Test("a Mac viewer never asks for the tailnet's Macs, so Mac to Mac nothing new goes")
   func macNeverAsks() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("Home"), host: hostKey)
     let session = session(tailnetMacs: nil)
     async let watching: Link?? = try? session.run(viewer, name: "work")
+    try await host.welcomeAgain(as: "work")
     let heard = try await heard(on: host)
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
     close()
@@ -95,7 +163,9 @@ struct TailnetHandoverTests {
     while try await host.control.receive() != .tailnetWanted(TailnetWanted()) {}
   }
 
-  @Test("an iPhone viewer asks once, and takes only the first answer after its ask and the routes, however many come")
+  @Test(
+    "an iPhone viewer asks once, however often it is welcomed, and takes only the first answer after its ask and the routes"
+  )
   func onlyFirstAnswer() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
@@ -106,7 +176,9 @@ struct TailnetHandoverTests {
     let later = [try mac("other", 3)]
     // Sent before the ask is read and before any routes: an answer the viewer never takes.
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: early)))
+    try await host.welcomeAgain(as: "work")
     try await asked(on: host)
+    try await host.welcomeAgain(as: "work")
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
@@ -125,6 +197,7 @@ struct TailnetHandoverTests {
     async let watching: Link?? = try? session.run(viewer, name: "work")
     let own = try mac("work", 1)
     let studio = try mac("studio", 2)
+    try await host.welcomeAgain(as: "work")
     try await asked(on: host)
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))
     try await host.control.send(.routes(Routes(firstOf: [own.route])))

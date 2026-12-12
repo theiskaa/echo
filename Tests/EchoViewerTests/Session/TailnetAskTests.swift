@@ -9,12 +9,14 @@ struct TailnetAskTests {
     return try #require(TailnetMac(name: name, route: route))
   }
 
-  @Test("an answer is taken only after the ask and the shared Mac's routes, and only the first")
+  @Test("the ask goes once, and an answer is taken only after it and the shared Mac's routes, and only the first")
   func onlyFirstAfterAsk() throws {
     var ask = TailnetAsk()
     let macs = TailnetMacs(firstOf: [try mac("studio", 2)])
     #expect(ask.answer(macs) == nil)
-    ask.sent()
+    let first = ask.ask()
+    let again = ask.ask()
+    #expect(first && !again)
     #expect(ask.answer(macs) == nil)
     ask.heard(Routes(firstOf: [try mac("work", 1).route]))
     #expect(ask.answer(macs) == macs.list)
@@ -29,7 +31,7 @@ struct TailnetAskTests {
     let studio = try mac("studio", 2)
     ask.heard(Routes(firstOf: [before.route]))
     ask.heard(Routes(firstOf: [again.route]))
-    ask.sent()
+    _ = ask.ask()
     #expect(ask.answer(TailnetMacs(firstOf: [again, studio, before])) == [studio, before])
   }
 }

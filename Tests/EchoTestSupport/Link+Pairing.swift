@@ -32,6 +32,12 @@ extension Link {
     try await control.send(.welcome(Welcome(name: name, paired: true)))
   }
 
+  /// The welcome a Mac that reads the ask for its tailnet's Macs sends again once the viewer is let in, as its
+  /// session's first message.
+  public func welcomeAgain(as name: String = "Studio") async throws {
+    try await control.send(.welcome(Welcome(name: name, paired: true)))
+  }
+
   /// A paired viewer let in as Studio, then every clock probe answered at once, so the link never falls silent; every
   /// frame cap the viewer asks for goes to `caps`, and `closed` is called once the link has closed.
   public func letIn(

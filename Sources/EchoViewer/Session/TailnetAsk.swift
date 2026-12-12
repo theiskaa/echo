@@ -5,15 +5,24 @@ import EchoWire
 /// another name, is always left out. An answer before the ask or before the routes, and any after the one taken, is
 /// ignored, and nothing is read or kept for it.
 struct TailnetAsk {
+  // Whether the ask was sent.
+  private var asked = false
   // Whether the ask was sent and no answer has been taken yet.
   private var waiting = false
   // The shared Mac's own routes as it last said them this session: at most a message's worth, each list replacing
   // the one before.
   private var own: Set<TailnetRoute>?
 
-  /// The ask was sent.
-  mutating func sent() {
+  /// Whether to send the ask now: only the first time, and from then on an answer is awaited.
+  ///
+  /// - Returns: True the first time only.
+  mutating func ask() -> Bool {
+    guard !asked else {
+      return false
+    }
+    asked = true
     waiting = true
+    return true
   }
 
   /// The shared Mac said its own routes, in place of any it said before.

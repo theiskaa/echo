@@ -1,5 +1,6 @@
 import EchoLink
 import EchoWire
+import Foundation
 import Synchronization
 
 extension Link {
@@ -20,7 +21,40 @@ extension Link {
     quiet: @escaping @Sendable () -> Void = {},
     reads: @escaping @Sendable (Int) -> Void = { _ in }
   ) -> (viewer: Link, host: Link, close: @Sendable () -> Void) {
-    let control = LaneStream<ControlMessage>.memoryPair(reads: reads)
+    let link = rawPair(viewer: viewer, host: host, cleared: cleared, quiet: quiet, reads: reads)
+    return (link.viewer, link.host, link.close)
+  }
+
+  /// Both ends of a link in memory, as ``memoryPair(viewer:host:cleared:quiet:reads:)``, where each end's control
+  /// lane reads only the kinds it is given, as a build of another time did, and a control message's bytes can be put
+  /// toward either end as they are, as a later build might send a kind this one doesn't read.
+  ///
+  /// - Parameters:
+  ///   - viewer: The viewer's key, which the shared Mac's end sees as its peer.
+  ///   - host: The shared Mac's key, which the viewer's end sees as its peer.
+  ///   - viewerReads: The control kinds the viewer's end reads; every kind when nil.
+  ///   - hostReads: The control kinds the shared Mac's end reads; every kind when nil.
+  ///   - cleared: Called when the shared Mac's end is let in, or its request reaches the person.
+  ///   - quiet: Called when the viewer's end stops its pings, as a link kept after its session does.
+  ///   - reads: Called with the longest body each control receive accepts, on either end.
+  /// - Returns: The two ends, a function that ends every lane and side stream, and two that put a framed control
+  ///   message's bytes toward the viewer and the shared Mac.
+  public static func rawPair(
+    viewer: KeyHash,
+    host: KeyHash,
+    viewerReads: Set<UInt8>? = nil,
+    hostReads: Set<UInt8>? = nil,
+    cleared: @escaping @Sendable () -> Void = {},
+    quiet: @escaping @Sendable () -> Void = {},
+    reads: @escaping @Sendable (Int) -> Void = { _ in }
+  ) -> (
+    viewer: Link,
+    host: Link,
+    close: @Sendable () -> Void,
+    toViewer: @Sendable (Data) throws(LinkError) -> Void,
+    toHost: @Sendable (Data) throws(LinkError) -> Void
+  ) {
+    let control = LaneStream<ControlMessage>.rawPair(reads: reads, firstReads: viewerReads, secondReads: hostReads)
     let input = LaneStream<InputMessage>.memoryPair()
     let video = LaneStream<Frame>.memoryPair()
     let ending = Ending()
@@ -50,7 +84,7 @@ extension Link {
       Link(
         local: viewer,
         peer: host,
-        control: control.0,
+        control: control.first,
         input: input.0,
         video: video.0,
         ending: ending,
@@ -60,14 +94,16 @@ extension Link {
       Link(
         local: host,
         peer: viewer,
-        control: control.1,
+        control: control.second,
         input: input.1,
         video: video.1,
         ending: ending,
         arrivals: arrivals,
         cleared: cleared
       ),
-      close
+      close,
+      control.toFirst,
+      control.toSecond
     )
   }
 }

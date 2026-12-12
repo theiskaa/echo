@@ -5,6 +5,7 @@ extension Admission {
   /// viewer shows a code for the person to compare, or proves it scanned the code this Mac shows.
   ///
   /// When the viewer is of another version, it is welcomed with this one, so it can say which to update, and refused.
+  /// A viewer let in is welcomed again, as its session's first message.
   ///
   /// - Parameters:
   ///   - link: The new link.
@@ -39,6 +40,7 @@ extension Admission {
     try await link.control.send(.welcome(Welcome(name: name, paired: paired)))
     guard !paired else {
       link.cleared()
+      try await welcomeAgain(link, as: name)
       return viewer
     }
     let request: PairingRequest
@@ -61,7 +63,15 @@ extension Admission {
       throw error
     }
     try await link.control.send(.pairResult(PairResult(allowed: true)))
+    try await welcomeAgain(link, as: name)
     return viewer
+  }
+
+  // Once let in, the viewer is welcomed again, as paired, which says this Mac reads the ask for its tailnet's Macs: a
+  // viewer asks only after it, as a Mac from before would end the session on the ask, and a viewer from before drops
+  // a welcome in its session.
+  private static func welcomeAgain(_ link: Link, as name: String) async throws(LinkError) {
+    try await link.control.send(.welcome(Welcome(name: name, paired: true)))
   }
 
   // The code's exchange: the viewer committed to its value, this Mac sends its own, and the code is made of both.

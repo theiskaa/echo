@@ -145,6 +145,7 @@ struct MobileControllerTailnetTests {
     await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
     controller.send(.main(.viewer(.codesMatch)))
     try await host.control.send(.pairResult(PairResult(allowed: true)))
+    try await host.welcomeAgain()
     while true {
       if case .tailnetWanted = try await host.control.receive() {
         break
@@ -195,6 +196,7 @@ struct MobileControllerTailnetTests {
     await eventually { asked.all.count == 5 }
     controller.send(.main(.open(id: "Work.local")))
     try await host.welcome(as: "Work")
+    try await host.welcomeAgain(as: "Work")
     while true {
       if case .tailnetWanted = try await host.control.receive() {
         break

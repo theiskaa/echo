@@ -5,12 +5,6 @@ import EchoWire
 extension ViewerSession {
   func control(_ link: Link) async throws(LinkError) {
     var tailnet = TailnetAsk()
-    if calls.tailnetMacs != nil {
-      // Asked once, now it is let in, and from this reader, so only an answer read after the ask is taken: only a
-      // viewer that can't read Tailscale itself asks.
-      try await link.control.send(.tailnetWanted(TailnetWanted()))
-      tailnet.sent()
-    }
     while true {
       let message = try await link.control.receive()
       guard message.sender != .viewer else {
@@ -21,6 +15,15 @@ extension ViewerSession {
         let received = HostTime.now()
         let reply = ClockReply(answering: probe, received: received, replied: HostTime.now())
         try await link.control.send(.clockReply(reply))
+        continue
+      }
+      if case .welcome = message {
+        // Welcomed again once let in, as only a shared Mac that reads the ask is: one from before would end the session
+        // on it. Asked once, from this reader, so only an answer read after the ask is taken: only a viewer that can't
+        // read Tailscale itself asks.
+        if calls.tailnetMacs != nil, tailnet.ask() {
+          try await link.control.send(.tailnetWanted(TailnetWanted()))
+        }
         continue
       }
       if case .tailnetMacs(let macs) = message {
@@ -78,8 +81,8 @@ extension ViewerSession {
     case .focus(let focus):
       calls.focus?(focus)
       return false
-    // Pairing ends before the session starts, a probe and the tailnet's Macs were taken by the reader, and what only a
-    // viewer sends was refused there.
+    // Pairing ends before the session starts, a probe, a welcome and the tailnet's Macs were taken by the reader, and
+    // what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .clockProbe:
       break
