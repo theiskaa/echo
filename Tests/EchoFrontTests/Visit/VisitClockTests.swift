@@ -3,11 +3,12 @@ import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
+import Foundation
 import Testing
 
 @testable import EchoFront
 
-/// What a visit makes of the viewer's waits on the visit's own clock.
+/// What a visit makes of the viewer's waits on the visit's own clock: its sessions, its transfers and its fetches.
 @MainActor
 struct VisitClockTests {
   // The visits' waits, which pass only as a test moves it.
@@ -35,5 +36,74 @@ struct VisitClockTests {
     clock.advance(by: .seconds(2))
     await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
     visit.disconnect()
+  }
+
+  @Test(
+    "a visit's transfers wait on its clock, so a paste the Mac doesn't take up holds its ⌘V until that clock passes",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func transfersOnTheVisitsClock() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    let (_, visit) = try await studioShown(by: mac, over: link)
+    let transfers = try #require(visit.files?.transfers)
+    async let step = transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
+    // The Mac is offered the picture and says nothing; the paste waits beside the session.
+    _ = try #require(await streams.next())
+    await clock.pass(PasteHold.patience, while: ManualClock.sessionWaits + 1)
+    #expect(await step == .late)
+    visit.disconnect()
+  }
+
+  @Test(
+    "a visit's fetches tell the time since a let go by its clock, so an offer after that clock passed the limit is left",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func fetchesOnTheVisitsClock() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    var streams = mac.fileStreams()
+      .makeAsyncIterator()
+    let (front, visit) = try await studioShown(by: mac, over: link)
+    visit.send(.control)
+    visit.input?.input(.letGo(LetGo()))
+    // The Mac answers every probe meanwhile, so the session hears no silence.
+    await clock.pass(BringRule.within + .seconds(1), while: ManualClock.sessionWaits)
+    try await mac.control.send(.filesOffered(try Self.offered(1)))
+    // Heard after the offer, in the order it came.
+    try await mac.control.send(.pointerShape(.iBeam))
+    await eventually { front.shapes == [.iBeam] }
+    visit.input?.input(.letGo(LetGo()))
+    try await mac.control.send(.filesOffered(try Self.offered(2)))
+    // The first fetch the Mac is asked for is the offer made just after a let go.
+    let stream = try #require(await streams.next())
+    guard case .fetch(let fetch) = try await stream.next() else {
+      Issue.record("no fetch was asked for")
+      return
+    }
+    #expect(fetch.id == 2)
+    visit.disconnect()
+  }
+
+  // A visit to Studio whose picture has drawn, on `link`, with every probe answered on `mac` and the moment before
+  // Connecting would have shown passed, so only the session waits on the clock. Its picture draws the Mac's pointer,
+  // so a pointer's shape tells when what the Mac said before it was heard.
+  private func studioShown(by mac: Link, over link: Link) async throws -> (RecordedFront, Visit) {
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    front.drawsPointer = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.showPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    clock.advance(by: Motion.connectingDelay)
+    return (front, visit)
+  }
+
+  // Files copied on the Mac, small enough to come by themselves.
+  private static func offered(_ id: UInt32) throws -> FilesOffered {
+    try #require(FilesOffered(id: id, purpose: .pastedFiles, items: 1, bytes: 300, name: "report.pdf"))
   }
 }

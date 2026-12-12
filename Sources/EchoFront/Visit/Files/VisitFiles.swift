@@ -66,7 +66,7 @@ package final class VisitFiles {
   /// - Parameters:
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
   ///   - bringing: Where files brought from the other Mac arrive and go.
-  ///   - clock: What the card's waits are timed on.
+  ///   - clock: What the card's waits, and the transfers' and fetches', are timed on.
   ///   - input: Makes the visit's input over its transfers and fetches, so it pastes on them and lets go of them.
   ///   - changed: Called whenever what the window shows of them changed.
   init(
@@ -77,8 +77,8 @@ package final class VisitFiles {
     changed: @escaping () -> Void
   ) {
     let (moves, move) = AsyncStream<Moved>.makeStream()
-    transfers = Transfers { move.yield(.transfer($0)) }
-    fetches = Fetches(bringing: bringing) { move.yield(.fetch($0)) }
+    transfers = Transfers(clock: clock) { move.yield(.transfer($0)) }
+    fetches = Fetches(bringing: bringing, clock: clock) { move.yield(.fetch($0)) }
     folder = bringing.folder
     self.input = input(transfers, fetches)
     self.takesDrops = takesDrops
