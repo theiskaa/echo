@@ -228,6 +228,40 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test(
+    "a window hidden while the stream changes size is left out before a frame at the new size can go, and a capture that came meanwhile goes after"
+  )
+  func hiddenWhileResizing() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    streams.hold(.resize)
+    async let resized = picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    let resize = await streams.waiting(.resize)
+    hidden.hide(7)
+    let sent = streams.encodes
+    await streams.capture(from: 1, width: 32, height: 24)
+    #expect(streams.encodes == sent)
+    resize?.open()
+    _ = try await resized
+    #expect(await frames.next()?.isKey == true)
+    let order = streams.asked.compactMap { event in
+      switch event {
+      case .resized: "resize"
+      case .hid: "filter"
+      case .encoding: "encode"
+      default: nil
+      }
+    }
+    let afterResize = order.drop { $0 != "resize" }
+      .dropFirst()
+    #expect(afterResize.first == "filter")
+    #expect(afterResize.contains("encode"))
+    await picture.finish()
+  }
+
   @Test("a stream that can't leave out a window hidden while it started reports no picture and stops")
   func cantSettle() async throws {
     let picture = picture()
