@@ -14,41 +14,44 @@
 
     @Test("a finger lights the pad only where the pad shows, never over the picture")
     func lightsOnlyOverThePad() throws {
-      let (stage, window, fingers) = trackpad()
-      defer { window.isHidden = true }
-      let pad = try #require(DeckRule.pad(in: room, picture: picture))
-      fingers.placed([
-        ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY),
-        ObjectIdentifier(stage): CGPoint(x: picture.midX, y: picture.midY),
-      ])
-      #expect(lights(on: stage) == 1)
+      try trackpad { stage, fingers in
+        let pad = try #require(DeckRule.pad(in: room, picture: picture))
+        fingers.placed([
+          ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY),
+          ObjectIdentifier(stage): CGPoint(x: picture.midX, y: picture.midY),
+        ])
+        #expect(lights(on: stage) == 1)
+      }
     }
 
     @Test("as the person gives control back, the pad's lights go at once, though no finger moved")
     func watchingClearsTheLights() throws {
-      let (stage, window, fingers) = trackpad()
-      defer { window.isHidden = true }
-      let pad = try #require(DeckRule.pad(in: room, picture: picture))
-      fingers.placed([ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY)])
-      #expect(lights(on: stage) == 1)
-      stage.pane?.input.cover(true)
-      #expect(fingers.placing == false)
-      #expect(lights(on: stage) == 0)
+      try trackpad { stage, fingers in
+        let pad = try #require(DeckRule.pad(in: room, picture: picture))
+        fingers.placed([ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY)])
+        #expect(lights(on: stage) == 1)
+        stage.pane?.input.cover(true)
+        #expect(fingers.placing == false)
+        #expect(lights(on: stage) == 0)
+      }
     }
 
-    // Studio controlled in Trackpad mode on a stage an upright phone's size, the picture at its top and the pad under
-    // it, with the watch of every finger the stage has.
-    private func trackpad() -> (StageView, UIWindow, FingerWatch) {
-      let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPhone)
-      pane.room(PictureRoom(whole: room))
-      let window = UIWindow(frame: CGRect(origin: .zero, size: room))
-      let stage = StageView(pane: pane)
-      stage.frame = window.bounds
-      window.addSubview(stage)
-      window.isHidden = false
-      stage.update()
-      stage.stand(at: picture)
-      return (stage, window, stage.fingerWatch ?? FingerWatch(target: nil, action: nil))
+    // Runs `body` with Studio controlled in Trackpad mode on a stage an upright phone's size, in a window of the
+    // test's own, the picture at its top and the pad under it, and the watch of every finger the stage has.
+    private func trackpad(_ body: (StageView, FingerWatch) throws -> Void) throws {
+      try UIWindow.test { window in
+        let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPhone)
+        pane.room(PictureRoom(whole: room))
+        let stage = StageView(pane: pane)
+        stage.frame = CGRect(origin: .zero, size: room)
+        window.addSubview(stage)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        stage.update()
+        stage.stand(at: picture)
+        let fingers = try #require(stage.fingerWatch)
+        try body(stage, fingers)
+      }
     }
 
     // How many lights the stage shows, the ones fading out not counted.
