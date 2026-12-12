@@ -17,7 +17,9 @@ struct ArrowJoystickFace: View {
   let send: (KeyRowEvent) -> Void
   // Where the finger is from where it landed, while one is on the key.
   @GestureState private var slide: CGSize?
-  @Environment(\.arrowsHeld) private var shownHeld
+  #if DEBUG
+    @Environment(\.arrowsHeld) private var shownHeld
+  #endif
 
   var body: some View {
     ArrowJoystick(lit: lit, held: held)
@@ -54,7 +56,11 @@ struct ArrowJoystickFace: View {
 
   // Whether a finger is on it, or a sample shows it so.
   private var held: Bool {
-    slide != nil || shownHeld
+    #if DEBUG
+      slide != nil || shownHeld
+    #else
+      slide != nil
+    #endif
   }
 
   // The touch lands, then each move says how far it is from where it landed.

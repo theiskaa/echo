@@ -177,22 +177,31 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  // A pressed key's callout or the arrows' dial, above its key: centred over it, or, near an end of the row, lined up
-  // with the key's outer side.
-  private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
+  // A pressed key's callout above it: centred over it, or, near an end of the row, lined up with the key's outer side.
+  // The arrows' dial where the window has room for it (``KeyRowLayout/dialPlace(over:row:above:)``).
+  @ViewBuilder private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
     let key = room[popup.anchor]
-    let stand = KeyRowLayout.popupStand(over: key, row: room.size.width)
-    return Color.clear
-      .frame(width: .zero, height: .zero)
-      .overlay(alignment: stand.alignment) {
-        switch popup.kind {
-        case .callout(let cap):
-          KeyRowCallout(cap: cap)
-        case .dial(let lit):
-          ArrowDial(lit: lit, side: side * KeyRowLayout.dialScale)
-        }
+    switch popup.kind {
+    case .callout(let cap):
+      let stand = KeyRowLayout.popupStand(over: key, row: room.size.width)
+      pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift)) {
+        KeyRowCallout(cap: cap)
       }
-      .position(x: stand.x, y: key.minY - popup.kind.lift)
+    case .dial(let lit):
+      let above = room.frame(in: .global).minY + key.minY
+      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
+      pinned(alignment: place.alignment, at: place.point) {
+        ArrowDial(lit: lit, side: place.side)
+      }
+    }
+  }
+
+  // A popup with its side `alignment` at `point`.
+  private func pinned(alignment: Alignment, at point: CGPoint, @ViewBuilder _ popup: () -> some View) -> some View {
+    Color.clear
+      .frame(width: .zero, height: .zero)
+      .overlay(alignment: alignment, content: popup)
+      .position(point)
   }
 
   private var trayMotion: AnyTransition {

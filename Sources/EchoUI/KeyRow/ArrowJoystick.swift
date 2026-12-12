@@ -3,7 +3,9 @@ import SwiftUI
 /// The four arrows as one joystick, as the keys row draws the arrows' key and its dial: a round glass well, a solid
 /// arrowhead toward each edge and a white dot at the middle, drawn from shapes at the size it is given, by its look
 /// (``JoystickLook``). The arrow going lights its arrowhead in the accent with an arc on its side, and the dot leans
-/// toward it; all settle back as it comes up. While a finger holds the key, the well takes the accent's tint.
+/// toward it, unless Reduce Motion is on; all settle back as it comes up. While a finger holds the key, the well takes
+/// the accent's tint, with no edge, so it never reads as a modifier held once. Increase Contrast draws every arrowhead
+/// at full strength and the well's edge clear.
 struct ArrowJoystick: View {
   /// The arrow going; nil while none is.
   let lit: KeyRowKey?
@@ -11,6 +13,8 @@ struct ArrowJoystick: View {
   var look = JoystickLook.key
   /// Whether a finger holds the key.
   var held = false
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     GeometryReader { room in
@@ -27,35 +31,50 @@ struct ArrowJoystick: View {
     (.right, .zero), (.down, .radians(.pi / 2)), (.left, .radians(.pi)), (.up, .radians(-.pi / 2)),
   ]
 
+  // The look as drawn: under Increase Contrast, its arrowheads at full strength.
+  private var drawnLook: JoystickLook {
+    contrast == .increased ? look.contrasted : look
+  }
+
+  // The way the arrow going points; nil while none is.
+  private var litWay: Angle? {
+    Self.ways.first { $0.arrow == lit }?.toward
+  }
+
+  // The well's edge, clear under Increase Contrast.
+  private var rim: Color {
+    contrast == .increased ? Palette.joystickRimContrast : Palette.joystickRim
+  }
+
   private func drawn(side: CGFloat) -> some View {
     ZStack {
       well(side: side)
-        .opacity(look.well ? 1 : 0)
+        .opacity(drawnLook.well ? 1 : 0)
       ForEach(Self.ways, id: \.arrow) { way in
-        ArrowJoystickHead(toward: way.toward, look: look)
-          .fill(Color.primary.opacity(look.headInk))
+        ArrowJoystickHead(toward: way.toward, look: drawnLook)
+          .fill(Color.primary.opacity(drawnLook.headInk))
           .opacity(way.arrow == lit ? 0 : 1)
-        ArrowJoystickHead(toward: way.toward, look: look)
+        ArrowJoystickHead(toward: way.toward, look: drawnLook)
           .fill(Color.accentColor)
           .opacity(way.arrow == lit ? 1 : 0)
-        ArrowJoystickArc(toward: way.toward, look: look)
-          .stroke(Color.accentColor, style: StrokeStyle(lineWidth: look.arcWidth * side, lineCap: .round))
+        ArrowJoystickArc(toward: way.toward, look: drawnLook)
+          .stroke(Color.accentColor, style: StrokeStyle(lineWidth: drawnLook.arcWidth * side, lineCap: .round))
           .opacity(way.arrow == lit ? 1 : 0)
       }
       Circle()
         .fill(Palette.joystickDot)
         .overlay {
           Circle()
-            .strokeBorder(Color.accentColor.opacity(JoystickLook.dotRingInk), lineWidth: look.dotRing * side)
+            .strokeBorder(Color.accentColor.opacity(JoystickLook.dotRingInk), lineWidth: drawnLook.dotRing * side)
             .opacity(lit == nil ? 0 : 1)
         }
-        .shadow(color: Palette.shadow.opacity(JoystickLook.dotShadowInk), radius: look.dotShadow * side)
-        .frame(width: look.dot * side, height: look.dot * side)
-        .offset(look.leaning(toward: Self.ways.first { $0.arrow == lit }?.toward, side: side))
+        .shadow(color: Palette.shadow.opacity(JoystickLook.dotShadowInk), radius: drawnLook.dotShadow * side)
+        .frame(width: drawnLook.dot * side, height: drawnLook.dot * side)
+        .offset(drawnLook.leaning(toward: litWay, side: side, moves: !reduceMotion))
     }
   }
 
-  // The glass well: lightest a little above its middle with a hairline edge, or the accent's tint while held.
+  // The glass well: lightest a little above its middle with a hairline edge, or the accent's tint alone while held.
   private func well(side: CGFloat) -> some View {
     ZStack {
       Circle()
@@ -67,11 +86,10 @@ struct ArrowJoystick: View {
             endRadius: side / 2
           )
         )
-        .strokeBorder(Palette.joystickRim, lineWidth: JoystickLook.rim)
+        .strokeBorder(rim, lineWidth: JoystickLook.rim)
         .opacity(held ? 0 : 1)
       Circle()
         .fill(Palette.accentHeld)
-        .strokeBorder(Color.accentColor.opacity(JoystickLook.heldRim), lineWidth: JoystickLook.rim)
         .opacity(held ? 1 : 0)
     }
   }

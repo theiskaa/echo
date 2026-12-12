@@ -36,4 +36,17 @@ struct JoystickLookTests {
     #expect(up.height < 0)
     #expect(look.leaning(toward: nil, side: 100) == .zero)
   }
+
+  @Test("under Reduce Motion the dot stays at the middle while an arrow goes")
+  func stillUnderReduceMotion() {
+    #expect(JoystickLook.dial.leaning(toward: .zero, side: 100, moves: false) == .zero)
+  }
+
+  @Test("under Increase Contrast every arrowhead is drawn at full strength, on the key and the dial")
+  func contrasted() {
+    for look in [JoystickLook.key, .dial] {
+      #expect(look.headInk < 1)
+      #expect(look.contrasted.headInk == 1)
+    }
+  }
 }

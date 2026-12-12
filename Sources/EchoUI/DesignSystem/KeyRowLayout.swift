@@ -63,6 +63,11 @@ public enum KeyRowLayout {
   /// Between the joystick's key and the dial over it: a thumb's tip reaches about 12 pt above where it touches, half a
   /// key past the key's top, so the dial stands clear of it, where a callout over a key tapped needs only ``lift``.
   static let dialLift: CGFloat = 16
+  /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
+  /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
+  static let dialLeastScale: CGFloat = 2
+  /// The least room left between the dial and the window's top.
+  static let dialMargin = Spacing.s
   /// The row's other keys while a finger holds the joystick, of their ink: dim enough that the joystick and its dial
   /// lead, light enough that the row still reads as there.
   static let dimmedWhileHeld = 0.35

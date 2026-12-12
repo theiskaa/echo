@@ -21,8 +21,9 @@ struct JoystickLook: Equatable {
   let dotRing: CGFloat
   /// The dot's shadow, which sets the white dot off a light well.
   let dotShadow: CGFloat
-  /// The arc's middle line from the well's middle, and its thickness.
+  /// The arc's middle line from the well's middle.
   let arc: CGFloat
+  /// The arc's thickness.
   let arcWidth: CGFloat
   /// Whether it draws its own well, the key's glass; the dial's glass is the dial's well.
   let well: Bool
@@ -68,8 +69,8 @@ struct JoystickLook: Equatable {
   static let wellLight = UnitPoint(x: 0.5, y: 0.4)
   /// The well's edge, a hairline as the row's glass has.
   static let rim: CGFloat = 1
-  /// The well's edge while a finger holds the key, of the accent.
-  static let heldRim = 0.7
+  /// An arrowhead's ink under Increase Contrast, whatever the look: the label colour at full strength.
+  static let contrastHeadInk = 1.0
   /// The ring round the dot, of the accent.
   static let dotRingInk = 0.6
   /// The dot's shadow's strength.
@@ -99,14 +100,33 @@ struct JoystickLook: Equatable {
     return path
   }
 
-  /// Where the dot stands from the well's middle: leaning toward the arrow going, or at the middle while none is.
+  /// The look under Increase Contrast: every arrowhead at full strength.
+  var contrasted: JoystickLook {
+    JoystickLook(
+      headTip: headTip,
+      headWidth: headWidth,
+      headDepth: headDepth,
+      headInk: Self.contrastHeadInk,
+      dot: dot,
+      lean: lean,
+      dotRing: dotRing,
+      dotShadow: dotShadow,
+      arc: arc,
+      arcWidth: arcWidth,
+      well: well
+    )
+  }
+
+  /// Where the dot stands from the well's middle: leaning toward the arrow going, or at the middle while none is, and
+  /// always under Reduce Motion, where the lit arrowhead and its arc say which arrow goes.
   ///
   /// - Parameters:
   ///   - toward: The way the arrow going points; nil while none is.
   ///   - side: The well's width.
+  ///   - moves: Whether things may slide, false under Reduce Motion.
   /// - Returns: How far the dot is moved.
-  func leaning(toward: Angle?, side: CGFloat) -> CGSize {
-    guard let toward else {
+  func leaning(toward: Angle?, side: CGFloat, moves: Bool = true) -> CGSize {
+    guard let toward, moves else {
       return .zero
     }
     return CGSize(width: cos(toward.radians) * lean * side, height: sin(toward.radians) * lean * side)

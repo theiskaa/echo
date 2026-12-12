@@ -11,8 +11,12 @@ extension Palette {
     light: .black.withAlphaComponent(0.09),
     dark: .white.withAlphaComponent(0.05)
   )
-  /// The well's hairline edge.
+  /// The well's hairline edge, and under Increase Contrast a clear one.
   static let joystickRim = adaptive(light: .black.withAlphaComponent(0.1), dark: .white.withAlphaComponent(0.16))
+  static let joystickRimContrast = adaptive(
+    light: .black.withAlphaComponent(0.55),
+    dark: .white.withAlphaComponent(0.6)
+  )
   /// The dot at its middle: white in light and dark, as a thumbstick's top.
   static let joystickDot = Color.white
 }

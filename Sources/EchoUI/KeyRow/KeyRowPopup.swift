@@ -9,14 +9,6 @@ struct KeyRowPopup: Equatable {
     case callout(KeyRowCap)
     /// The joystick larger, the arrow going lit.
     case dial(lit: KeyRowKey?)
-
-    /// Between the key and the popup: a callout's small lift, or the dial's, clear of the thumb.
-    var lift: CGFloat {
-      switch self {
-      case .callout: KeyRowLayout.lift
-      case .dial: KeyRowLayout.dialLift
-      }
-    }
   }
 
   /// What it shows.
