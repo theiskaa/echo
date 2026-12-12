@@ -1,0 +1,220 @@
+import CoreGraphics
+import CoreVideo
+import EchoFront
+import EchoTestSupport
+import EchoWire
+import QuartzCore
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct LiveStillTests {
+  // The picture's place in a phone's card, at three pixels a point.
+  private let tile = CGSize(width: 288, height: 180)
+
+  @Test("a still is made at once as it is first wanted")
+  func madeAtOnce() async throws {
+    let clock = ManualClock()
+    let (drawn, still) = try showing(clock)
+    #expect(still.layer.contents == nil)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents != nil }
+    #expect(clock.now.duration(to: ManualClock().now) == .zero)
+    #expect(drawn.last().count == 1)
+  }
+
+  @Test("no still is made while no new picture was drawn")
+  func onlyOfNewPictures() async throws {
+    let clock = ManualClock()
+    let (drawn, still) = try showing(clock)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents != nil }
+    let first = still.layer.contents as AnyObject?
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HomeLive.beat)
+    await eventually { clock.sleeping == 1 }
+    #expect(still.layer.contents as AnyObject? === first)
+    drawn.drew(try Self.sample(), of: 1)
+    clock.advance(by: HomeLive.beat)
+    await eventually { still.layer.contents as AnyObject? !== first }
+    #expect(still.layer.contents != nil)
+  }
+
+  @Test("a still is no larger than its tile's pixels")
+  func noLargerThanTile() async throws {
+    let sample = try #require(await LiveStill.scaled(nil, sample: try Self.sample(), to: tile))
+    #expect(sample.width == 288)
+    #expect(sample.height == 180)
+    let picture = try Self.decoded()
+    let decoded = try #require(await LiveStill.scaled(picture, sample: nil, to: tile))
+    #expect(decoded.width == 288)
+    #expect(decoded.height == 180)
+  }
+
+  @Test("a still fills its tile with the picture in its own shape, never bars beside it")
+  func fillsTile() async throws {
+    let picture = try Self.decoded()
+    let still = try #require(await LiveStill.scaled(picture, sample: nil, to: tile))
+    let pixels = try Self.pixels(of: still)
+    // The picture is light all over, so a bar would show dark at an edge.
+    for place in [0, 287, 288 * 90 + 144, 288 * 179, 288 * 180 - 1] {
+      #expect(pixels[place * 4 + 1] > 150)
+    }
+  }
+
+  @Test("no still is made and nothing is timed while none is wanted, and the last one stays")
+  func heldWhileNotWanted() async throws {
+    let clock = ManualClock()
+    let (drawn, still) = try showing(clock)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents != nil }
+    let first = still.layer.contents as AnyObject?
+    still.want(.held)
+    #expect(clock.sleeping == 0)
+    #expect(still.beat == nil)
+    drawn.drew(try Self.sample(), of: 1)
+    clock.advance(by: HomeLive.savingBeat)
+    await settle()
+    #expect(still.layer.contents as AnyObject? === first)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents as AnyObject? !== first }
+  }
+
+  @Test("the still goes once there is no picture to show, as while a message stands in its place")
+  func goneWithoutPicture() async throws {
+    let clock = ManualClock()
+    let (_, still) = try showing(clock)
+    still.want(.fresh(every: HomeLive.beat))
+    await eventually { still.layer.contents != nil }
+    still.want(.gone)
+    #expect(still.layer.contents == nil)
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("the still goes as the visit ends")
+  func goesWithVisit() async throws {
+    let pane = try await paneShowing(ManualClock())
+    pane.end()
+    #expect(pane.still.layer.contents == nil)
+    await settle()
+    #expect(pane.still.layer.contents == nil)
+  }
+
+  @Test("the still's layer is empty once the scene's hide step has run")
+  func emptyOnceHidden() async throws {
+    let clock = ManualClock()
+    let pane = try await paneShowing(clock)
+    pane.hide(true)
+    #expect(pane.still.layer.contents == nil)
+    #expect(pane.metalLayer.isHidden)
+    #expect(clock.sleeping == 0)
+    pane.drawn.drew(try Self.sample(), of: 1)
+    clock.advance(by: HomeLive.beat)
+    await settle()
+    #expect(pane.still.layer.contents == nil)
+    pane.hide(false)
+    await eventually { pane.still.layer.contents != nil }
+  }
+
+  @Test("a still being made as the scene hides never lands")
+  func madeAcrossHideDropped() async throws {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.still.fit(tile)
+    pane.still.want(.fresh(every: HomeLive.beat))
+    await Task.yield()
+    pane.hide(true)
+    await settle()
+    #expect(pane.still.layer.contents == nil)
+  }
+
+  @Test("the still goes as another display shows")
+  func goesWithDisplay() async throws {
+    let pane = try await paneShowing(ManualClock())
+    pane.show(display: Self.display(1))
+    #expect(pane.still.layer.contents != nil)
+    pane.show(display: Self.display(2))
+    #expect(pane.still.layer.contents == nil)
+    #expect(pane.drawn.last().image == nil)
+  }
+
+  // A picture drawn, and a still of it with its tile laid out, which nothing has asked for yet.
+  private func showing(_ clock: ManualClock) throws -> (DrawnPicture, LiveStill) {
+    let drawn = DrawnPicture()
+    let still = LiveStill(of: drawn, clock: clock)
+    drawn.drew(try Self.sample(), of: 1)
+    still.fit(tile)
+    return (drawn, still)
+  }
+
+  // A pane in a visit that shows the first display, a picture drawn, whose still is wanted and made.
+  private func paneShowing(_ clock: ManualClock) async throws -> StagePane {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.show(display: Self.display(1))
+    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.still.fit(tile)
+    pane.still.want(.fresh(every: HomeLive.beat))
+    await eventually { pane.still.layer.contents != nil }
+    return pane
+  }
+
+  private static func display(_ id: UInt32) -> DisplayInfo {
+    DisplayInfo(id: id, name: "", pixelWidth: 2880, pixelHeight: 1800, pointWidth: 1440, pointHeight: 900)
+  }
+
+  // A stand-in picture as a sample draws one, the size of a MacBook's display.
+  private static func sample() throws -> CGImage {
+    let context = try #require(
+      CGContext(
+        data: nil,
+        width: 2880,
+        height: 1800,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+      )
+    )
+    context.setFillColor(red: 0.3, green: 0.3, blue: 0.8, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: 2880, height: 1800))
+    return try #require(context.makeImage())
+  }
+
+  // A picture as the decoder hands one over, the size of a 5K display, wider for its height than the tile, light all
+  // over.
+  private nonisolated static func decoded() throws -> CVPixelBuffer {
+    var made: CVPixelBuffer?
+    CVPixelBufferCreate(nil, 5120, 2880, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, nil, &made)
+    let picture = try #require(made)
+    CVPixelBufferLockBaseAddress(picture, [])
+    defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+    for (plane, value) in [(0, Int32(200)), (1, Int32(128))] {
+      let rows = CVPixelBufferGetHeightOfPlane(picture, plane)
+      let bytes = CVPixelBufferGetBytesPerRowOfPlane(picture, plane)
+      memset(CVPixelBufferGetBaseAddressOfPlane(picture, plane), value, rows * bytes)
+    }
+    return picture
+  }
+
+  // The still's pixels, four bytes each, row by row.
+  private static func pixels(of image: CGImage) throws -> [UInt8] {
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    try bytes.withUnsafeMutableBytes { buffer in
+      let context = try #require(
+        CGContext(
+          data: buffer.baseAddress,
+          width: image.width,
+          height: image.height,
+          bitsPerComponent: 8,
+          bytesPerRow: image.width * 4,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )
+      )
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    return bytes
+  }
+}

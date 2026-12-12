@@ -53,15 +53,17 @@ extension StagePane {
     }
   }
 
-  /// Hides the picture, or shows it again. Hidden as the scene goes to the background, before the handler that said
-  /// so returns, so the snapshot the system takes and keeps of the app never holds the Mac's screen. While the scene
-  /// is only inactive, under Control Center, a notification or the app switcher, the picture stays as it was.
+  /// Hides the picture, or shows it again, and the home's still of it with it, whose layer is emptied. Hidden as the
+  /// scene goes to the background, before the handler that said so returns, so the snapshot the system takes and
+  /// keeps of the app never holds the Mac's screen, large or small. While the scene is only inactive, under Control
+  /// Center, a notification or the app switcher, both stay as they were.
   ///
   /// - Parameter hidden: Whether the picture hides.
   func hide(_ hidden: Bool) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     metalLayer.isHidden = hidden
+    still.hide(hidden)
     CATransaction.commit()
     if hidden {
       CATransaction.flush()

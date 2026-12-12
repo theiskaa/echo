@@ -36,6 +36,8 @@ final class StagePane {
   @ObservationIgnored var pictures: CGSize?
   /// The picture last drawn on the layer, which a new generation stands a still of where it showed.
   @ObservationIgnored let drawn = DrawnPicture()
+  /// The small still of the picture last drawn, which the home's card shows of the open visit.
+  @ObservationIgnored let still: LiveStill
   /// Reads the zoom kept for a display of the visit's Mac, by its number; set once its visits' runner attaches.
   @ObservationIgnored var keptZoom: (UInt32) -> KeptZoom? = { _ in nil }
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit; set once its visits' runner attaches.
@@ -165,6 +167,7 @@ final class StagePane {
     hardwareKeyboard: Bool = false
   ) {
     self.clock = clock
+    still = LiveStill(of: drawn, clock: clock)
     elapsed = Self.stopwatch(clock)
     input = StageInput(clipboard: clipboard, choice: choice, clock: clock, hardwareKeyboard: hardwareKeyboard)
     PictureLayer.setUp(metalLayer)
@@ -241,7 +244,7 @@ final class StagePane {
   }
 
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
-  /// again, at Fit, and nothing is told until a display of the next.
+  /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next.
   func end() {
     endTypingZoom()
     keep()
@@ -264,6 +267,7 @@ final class StagePane {
     pictures = nil
     parts = []
     drawn.forget()
+    still.forget()
     stage.stillsGone()
     ask.forget()
     place = nil
@@ -305,7 +309,7 @@ final class StagePane {
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
   /// display other than the one shown ends the zoom to type, keeps the zoom of the one before, and opens at its own
-  /// kept zoom, else at Fit.
+  /// kept zoom, else at Fit, and the home's still of the one before goes.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     if other {
@@ -315,6 +319,7 @@ final class StagePane {
       region = nil
       zoomDisplay = display.id
       drawn.forget()
+      still.forget()
       stage.stillsGone()
     }
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
