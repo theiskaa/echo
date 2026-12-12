@@ -87,6 +87,7 @@ struct HomeList<Live: View>: View {
       section(open.heading) {
         OpenNowCard(card: open, live: live) { send(.showVisit) }
           .onScrollVisibilityChange { cardScrolledIn = $0 }
+          .menuLift(corner: Radius.group)
           .contextMenu { menu(for: open.id, details: false) }
           .accessibilityActions { menu(for: open.id, details: false) }
           .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
@@ -95,6 +96,11 @@ struct HomeList<Live: View>: View {
       }
       .transition(entrance)
     }
+  }
+
+  // The corner of a row lifted by its menu: the shared card's one column wide, the row's own beside the page.
+  private var liftCorner: CGFloat {
+    oneColumn ? Radius.group : HomeLayout.rowCorner
   }
 
   // The line under the list one column wide, saying what a row's menu holds.
@@ -121,6 +127,7 @@ struct HomeList<Live: View>: View {
         ) {
           send(.main(oneColumn ? mac.action.event(for: mac.id) : .select(.mac(mac.id))))
         }
+        .menuLift(corner: liftCorner)
         .contextMenu { menu(for: mac.id, details: true) }
         .accessibilityActions { menu(for: mac.id, details: true) }
         .macEditor(home.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
