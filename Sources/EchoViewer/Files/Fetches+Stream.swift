@@ -1,0 +1,309 @@
+import EchoLink
+import EchoWire
+import Foundation
+
+// One fetch on a stream of its own: asked for, answered, taken as it comes, and put in place once whole.
+extension Fetches {
+  // Opens a stream for the fetch and takes what comes on it, then lets the stream go.
+  func transfer(_ wanted: FetchWanted, on link: Link) async -> FetchReport.Stage {
+    guard !isCancelled, let fetch = FileFetch(id: wanted.id) else {
+      return .ended(.failed(.cancelled))
+    }
+    let stream: SideStream<FileMessage>
+    do {
+      stream = try await link.openFileStream()
+    } catch .notOpened {
+      return .ended(.notOpened)
+    } catch {
+      return .ended(.dropped)
+    }
+    let ended = await take(wanted, fetch, on: stream)
+    await stream.end()
+    return ended
+  }
+
+  // Opens a stream that resumes a cut fetch, once what is still to come fits here, and takes the rest of it, then
+  // lets the stream go. One the shared Mac no longer holds ends as the link that cut it.
+  func transfer(_ held: FetchHeld, on link: Link) async -> FetchReport.Stage {
+    let still = held.offer.bytes - min(held.partial.written, held.offer.bytes)
+    let room = bringing.folder.room()
+    if case .folder = held.into, !(room.map { Room.fits(still, in: $0) } ?? false) {
+      held.partial.store.discard()
+      return .ended(.failed(.noRoom))
+    }
+    guard let stream = try? await link.openFileStream() else {
+      return keep(held)
+    }
+    let ended = await take(held, on: stream)
+    await stream.end()
+    return ended == .ended(.refused(.gone)) ? .ended(.dropped) : ended
+  }
+
+  private func take(_ held: FetchHeld, on stream: SideStream<FileMessage>) async -> FetchReport.Stage {
+    do {
+      try await stream.send(.resume(FileResume(offer: held.offer)))
+    } catch {
+      return keep(held)
+    }
+    let pause = pause
+    let arrival = await FileReceiving.resume(
+      held.partial,
+      on: stream,
+      cancelling: { [weak self] cancel in self?.cancelling(cancel) },
+      lingering: { try? await pause(Self.lingering) },
+      progress: { [weak self] taken in self?.took(taken, of: held.wanted) }
+    )
+    return await arrived(arrival, held.wanted, held.offer, held.into, on: stream)
+  }
+
+  // Keeps a cut fetch, as it stood, to be taken up again; one the person cancelled meanwhile ends.
+  private func keep(_ held: FetchHeld) -> FetchReport.Stage {
+    guard queue.withLock({ $0.keep(held) }) else {
+      held.partial.store.discard()
+      return .ended(.failed(.cancelled))
+    }
+    return .paused(taken: held.partial.written, of: held.wanted.bytes)
+  }
+
+  private func take(_ wanted: FetchWanted, _ fetch: FileFetch, on stream: SideStream<FileMessage>) async
+    -> FetchReport.Stage
+  {
+    do {
+      try await stream.send(.fetch(fetch))
+    } catch {
+      return .ended(.dropped)
+    }
+    switch await answer(on: stream) {
+    case .message(.offer(let offer)):
+      return await receive(offer, wanted, on: stream)
+    case .message(.refuse(let refusal)):
+      return .ended(.refused(refusal))
+    case .message(.failed(let failure)):
+      return .ended(.failed(failure))
+    case .message(nil), .dropped:
+      return .ended(.dropped)
+    case .message:
+      try? await stream.send(.failed(.badEntry))
+      return .ended(.failed(.badEntry))
+    case .cancelled:
+      return .ended(.failed(.cancelled))
+    case .late:
+      return .ended(.notOpened)
+    }
+  }
+
+  // The first answer, raced against the person's cancel and the time it is given. On a cancel the other Mac is told,
+  // and its read is left to come back, as the other Mac ends its side once told, for as long as it is given, as
+  // `FileReceiving` does. A read cut short ends a stream this Mac opened and is giving up, which its hold keeps rather
+  // than let go unconnected.
+  private func answer(on stream: SideStream<FileMessage>) async -> FetchAnswer {
+    let (cancels, cancel) = AsyncStream<Void>.makeStream()
+    cancelling { cancel.yield() }
+    let pause = pause
+    let answer = await withTaskGroup(of: FetchAnswer.self) { group in
+      group.addTask {
+        do {
+          return .message(try await stream.next())
+        } catch {
+          return .dropped
+        }
+      }
+      group.addTask {
+        for await _ in cancels {
+          return .cancelled
+        }
+        return .dropped
+      }
+      group.addTask {
+        try? await pause(Self.answerWithin)
+        return .late
+      }
+      let first = await group.next() ?? .dropped
+      cancel.finish()
+      if case .cancelled = first {
+        try? await stream.send(.failed(.cancelled))
+        try? await stream.finish()
+        group.addTask {
+          try? await pause(Self.lingering)
+          return .late
+        }
+        // Whichever ends first of the read and the time given; what is left of the race is over.
+        while let next = await group.next() {
+          if case .cancelled = next {
+            continue
+          }
+          break
+        }
+      }
+      group.cancelAll()
+      return first
+    }
+    queue.withLock { $0.answered() }
+    return answer
+  }
+
+  // The other Mac's offer, checked against what it offered; then what comes, kept and put in place.
+  private func receive(
+    _ offer: FileOffer,
+    _ wanted: FetchWanted,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    let picture = offer.purpose == .pastedPicture
+    let room = picture ? nil : bringing.folder.room()
+    let answer =
+      switch wanted.taken {
+      case .copied(let offered): TakeGate.answer(to: offer, offered: offered, room: room)
+      case .dragged(let drag, _): TakeGate.answer(to: offer, dragged: drag, room: room)
+      }
+    let wanted = wanted.begun(with: offer)
+    switch answer {
+    case .take:
+      break
+    case .refuse(let refusal):
+      try? await stream.send(.refuse(refusal))
+      return .ended(.refused(refusal))
+    case .fail(let failure):
+      try? await stream.send(.failed(failure))
+      return .ended(.failed(failure))
+    }
+    guard !isCancelled else {
+      try? await stream.send(.failed(.cancelled))
+      return .ended(.failed(.cancelled))
+    }
+    let into: FetchInto
+    if picture {
+      into = .memory(HeldPicture(expecting: offer.bytes))
+    } else if let arrival = bringing.folder.arrival() {
+      into = .folder(arrival.store, arrival.folder)
+    } else {
+      try? await stream.send(.refuse(.cantUseFolder))
+      return .ended(.refused(.cantUseFolder))
+    }
+    do {
+      try await stream.send(.accept)
+    } catch {
+      into.store.discard()
+      return .ended(.dropped)
+    }
+    let pause = pause
+    let arrival = await FileReceiving.receive(
+      offer,
+      on: stream,
+      into: into.store,
+      cancelling: { [weak self] cancel in self?.cancelling(cancel) },
+      lingering: { try? await pause(Self.lingering) },
+      progress: { [weak self] taken in self?.took(taken, of: wanted) }
+    )
+    return await arrived(arrival, wanted, offer, into, on: stream)
+  }
+
+  // What came: whole, kept and put in place; cut, kept with what came of it, to be taken up.
+  private func arrived(
+    _ arrival: FileArrival,
+    _ wanted: FetchWanted,
+    _ offer: FileOffer,
+    _ into: FetchInto,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    switch (arrival, into) {
+    case (.arrived(let roots), .memory(let held)):
+      return await land(picture: held.bytes, named: roots.first ?? offer.name, since: wanted.since, on: stream)
+    case (.arrived(let roots), .folder(_, let folder)):
+      let files = roots.map { folder.appending(path: $0) }
+      if case .dragged(let drag, let delivery) = wanted.taken {
+        return await place(files, roots: roots, of: drag, by: delivery, on: stream)
+      }
+      return await land(files: files, named: roots.first ?? offer.name, since: wanted.since, on: stream)
+    case (.failed(let failure), _):
+      return .ended(.failed(failure))
+    case (.refused(let refusal), _):
+      return .ended(.refused(refusal))
+    case (.cut(let partial), _):
+      guard case .copied = wanted.taken else {
+        partial.store.discard()
+        return .ended(.dropped)
+      }
+      return keep(FetchHeld(wanted: wanted, offer: offer, into: into, partial: partial))
+    }
+  }
+
+  // Files whole: kept out of the visit's folder, then on the clipboard, or shown in Finder when something was copied
+  // here since, and the other Mac told which.
+  private func land(
+    files: [URL],
+    named first: String,
+    since: Int,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    let kept = bringing.folder.keep(files)
+    let onClipboard = await bringing.copy(.files(kept), since)
+    if !onClipboard {
+      await bringing.folder.reveal(kept)
+    }
+    let landing = FileLanding(outcome: onClipboard ? .onClipboard : .shown, name: first)
+    try? await stream.send(.landed(landing))
+    return .ended(.landed(landing))
+  }
+
+  // A drag's items whole: each moved to the place the drop gave its promise, and the other Mac told it was saved, or
+  // that it wasn't when any item asked for couldn't go there. What came must be the items offered, by name and in
+  // order, or nothing of it is placed.
+  private func place(
+    _ files: [URL],
+    roots: [String],
+    of drag: DragOffered,
+    by delivery: DragDelivery,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    guard roots == drag.items.map(\.name) else {
+      try? await stream.send(.failed(.badEntry))
+      return .ended(.failed(.badEntry))
+    }
+    guard let placement = await delivery.deliver(files) else {
+      try? await stream.send(.failed(.couldntWrite))
+      return .ended(.failed(.couldntWrite))
+    }
+    let told: FileMessage =
+      placement.isWhole ? .landed(FileLanding(outcome: .saved, name: placement.first)) : .failed(.couldntWrite)
+    try? await stream.send(told)
+    return .placed(placement)
+  }
+
+  // A picture whole: on the clipboard as the PNG it must be, unless something was copied here since, when it has
+  // nowhere else to go; never kept.
+  private func land(
+    picture: Data,
+    named first: String,
+    since: Int,
+    on stream: SideStream<FileMessage>
+  ) async -> FetchReport.Stage {
+    guard HeldPicture.isPNG(picture) else {
+      try? await stream.send(.failed(.badEntry))
+      return .ended(.failed(.badEntry))
+    }
+    guard await bringing.copy(.picture(picture), since) else {
+      try? await stream.send(.failed(.cancelled))
+      return .leftOffClipboard
+    }
+    let landing = FileLanding(outcome: .onClipboard, name: first)
+    try? await stream.send(.landed(landing))
+    return .ended(.landed(landing))
+  }
+
+  private nonisolated var isCancelled: Bool {
+    queue.withLock { $0.isCancelled }
+  }
+
+  // A cancel that came before the receiver could be told is passed on at once.
+  private nonisolated func cancelling(_ cancel: @escaping @Sendable () -> Void) {
+    if queue.withLock({ $0.cancelling(cancel) }) {
+      cancel()
+    }
+  }
+
+  private nonisolated func took(_ taken: UInt64, of wanted: FetchWanted) {
+    if let moved = queue.withLock({ $0.took(taken, of: wanted) }) {
+      report(moved)
+    }
+  }
+}
