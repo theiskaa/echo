@@ -68,6 +68,21 @@ struct MacDirectoryKeptTests {
     #expect(tried == ["desk.local", "100.64.0.2"])
   }
 
+  @Test("a paired Mac that answered where it was opened is listed there, sharing, though its advert's address failed")
+  func savedVerifiedWins() {
+    let paired = PairedMac(name: "desk", address: "desk.tail.ts.net", key: Self.key, mayConnectHere: false)
+    var directory = MacDirectory(
+      paired: [paired],
+      onNetwork: [FoundMac(name: "desk", address: "desk.local", online: true)]
+    )
+    directory.answered("desk.tail.ts.net", with: Self.key)
+    directory.answered("desk.local", with: nil)
+    #expect(directory.listed.map(\.address) == ["desk.tail.ts.net"])
+    #expect(directory.listed.first?.sharing == true)
+    let asking = directory.toAsk()
+    #expect(asking.contains("desk.tail.ts.net"))
+  }
+
   @Test("a kept address that answers with the paired Mac's key is where the paired Mac is")
   func keptAnswering() {
     let paired = PairedMac(name: "Studio", address: "studio.local", key: Self.key, mayConnectHere: false)

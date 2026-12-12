@@ -31,12 +31,15 @@ extension MacDirectory {
     var listed: Set<String> = []
     return paired.compactMap { mac in
       mac.address.map { address in
-        // An address that answered with its key wins over any other it was found or kept at, which may be long gone.
-        let verified = found.first { key(at: $0.address) == mac.key }
-        let seen = verified ?? found.first { same(mac, $0) } ?? found.first { $0.address == address }
-        // Where it was found, when that is known to be online or answered with its key.
-        let there = verified != nil || seen?.online == true
-        let shown = reached(mac, near: there ? seen?.address ?? address : address)
+        // An address that answered with its key, found or where it was opened, wins over any other it was found or
+        // kept at, which may be long gone or not answer.
+        let candidates = found.map(\.address) + [address]
+        let verified = candidates.first { key(at: $0) == mac.key }
+        let atVerified = found.first { $0.address == verified }
+        let seen = atVerified ?? found.first { same(mac, $0) } ?? found.first { $0.address == address }
+        // Else where it was found, when that is known to be online.
+        let near = verified ?? (seen?.online == true ? seen?.address : nil) ?? address
+        let shown = reached(mac, near: near)
         let answered = key(at: shown)
         let elsewhere = answered.map { $0 != mac.key && pairedKeys.contains($0) } ?? false
         guard !elsewhere, listed.insert(shown).inserted else {

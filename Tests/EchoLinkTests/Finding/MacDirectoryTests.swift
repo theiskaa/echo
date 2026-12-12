@@ -266,13 +266,25 @@ struct MacDirectoryTests {
     #expect(directory.toAsk() == ["air.local", "100.101.102.103"])
   }
 
-  @Test("a Mac the tailnet lists isn't asked at its route too")
-  func foundNotRouted() throws {
+  @Test("a list naming a paired Mac never stands for it: the paired Mac is still asked where opened and at its route")
+  func nameOnListNotPaired() throws {
     let directory = Self.directory(
       paired: [try Self.routed("studio", at: "studio.local")],
       tailnet: [FoundMac(name: "studio", address: "studio.ts.net", online: true)]
     )
-    #expect(directory.toAsk() == ["studio.ts.net"])
+    #expect(directory.toAsk() == ["studio.local", "100.101.102.103", "studio.ts.net"])
+    #expect(!directory.asksPaired("studio.ts.net"))
+    #expect(directory.toAsk(othersLeft: 0) == ["studio.local", "100.101.102.103"])
+  }
+
+  @Test("a list's Mac at a paired Mac's own route, or one heard nearby by its name, is the paired Mac's to ask")
+  func ownRouteOrNearby() throws {
+    let directory = Self.directory(
+      paired: [try Self.routed("studio", at: "studio.lan")],
+      tailnet: [FoundMac(name: "studio", address: "100.101.102.103", online: true)],
+      network: [FoundMac(name: "studio", address: "studio.local", online: true)]
+    )
+    #expect(directory.toAsk(othersLeft: 0) == ["100.101.102.103", "studio.local", "studio.lan"])
   }
 
   @Test("a paired Mac that answers only at its route is listed there")
