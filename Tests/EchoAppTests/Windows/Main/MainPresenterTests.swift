@@ -203,7 +203,7 @@ struct MainPresenterTests {
       return
     }
     #expect(page.canOpen)
-    #expect(page.note == MacWords.asksToAllowThere("isswork", here: .mac))
+    #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
     #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
   }
 

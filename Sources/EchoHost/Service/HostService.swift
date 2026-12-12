@@ -37,8 +37,8 @@ public actor HostService {
   // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
   // turned away rather than let back in.
   static let stopHolds = Duration.seconds(120)
-  // Tailscale's answer asked for this recently is used again, so a link that drops and comes back every two seconds
-  // doesn't start Tailscale each time.
+  // Tailscale's answer asked for this recently is used again for a pairing code and by sessions waiting together, so
+  // making codes doesn't start Tailscale each time; a session's routes and list come from an ask made after it began.
   static let routesHold = Duration.seconds(60)
   static let secretBytes = 0..<16
 
