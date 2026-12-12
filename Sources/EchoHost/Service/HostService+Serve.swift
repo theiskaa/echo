@@ -24,9 +24,9 @@ extension HostService {
     let link: Link
     let control: Bool
     let showingPointer: Bool
-    // Whether the viewer was let in as a paired Mac, and when it was seated.
+    // Whether the viewer was let in as a paired Mac, and how many asks of Tailscale had started as it was seated.
     let paired: Bool
-    let since: Duration
+    let asksBefore: Int
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
     let ended: AsyncStream<Closing>
@@ -109,10 +109,10 @@ extension HostService {
   ///
   /// - Parameters:
   ///   - error: Why it wasn't let in.
-  ///   - overTailnet: Whether it came over Tailscale.
+  ///   - overTailnet: Whether it came over Tailscale; nil when its way couldn't be read.
   /// - Returns: The line.
-  static func notLetIn(_ error: LinkError, overTailnet: Bool) -> String {
-    let way = overTailnet ? "over Tailscale" : "on this network"
+  static func notLetIn(_ error: LinkError, overTailnet: Bool?) -> String {
+    let way = overTailnet.map { $0 ? "over Tailscale" : "on this network" } ?? "a way it can't tell"
     guard error != .closed else {
       return "A device left before it was let in, \(way)"
     }
@@ -185,7 +185,7 @@ extension HostService {
       control: control,
       showingPointer: showingPointer,
       paired: guest.paired,
-      since: now,
+      asksBefore: tailnetAsks,
       posting: posting,
       ended: ended,
       previous: previous,
@@ -228,7 +228,7 @@ extension HostService {
   // What ties the session to this service: its end from here, what it reports, and its picture kept as it ends.
   private func ties(of seat: Seat) -> HostSession.Ties {
     let (number, key, showingPointer) = (seat.number, seat.link.peer, seat.showingPointer)
-    let (paired, since) = (seat.paired, seat.since)
+    let (paired, asksBefore) = (seat.paired, seat.asksBefore)
     return HostSession.Ties(
       ended: seat.ended,
       after: seat.previous
@@ -244,12 +244,14 @@ extension HostService {
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
       sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
-      routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.tailnetAnswer()?.routes },
-      tailnetMacs: tailnet == nil
+      routes: tailnet == nil
         ? nil
         : { @Sendable [weak self] in
-          await self?.tailnetMacs(for: number, key: key, paired: paired, since: since)
-        }
+          await self?.tailnetRoutes(for: number, key: key, paired: paired, asksBefore: asksBefore)
+        },
+      tailnetMacs: tailnet == nil
+        ? nil
+        : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) }
     )
   }
 }

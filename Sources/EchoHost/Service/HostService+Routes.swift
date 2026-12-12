@@ -2,26 +2,32 @@ import EchoLink
 import EchoWire
 
 extension HostService {
-  /// This Mac's routes and its own user's other Macs, from one ask of Tailscale; nil when Tailscale gave none. An
-  /// answer heard under a minute ago is used again, unless it was asked before `since`: the Macs a viewer is told of
-  /// come only from an ask that started after it was let in, so the Macs of a Tailscale account this Mac has since
-  /// left are never told. Sessions waiting together share one ask, and one that ends stops waiting without ending it.
+  /// This Mac's routes and its own user's other Macs, from one ask of Tailscale; nil when Tailscale gave none, or the
+  /// task asking was cancelled. An answer heard under a minute ago is used again, unless it was asked before the
+  /// moment given: what a viewer is told comes only from an ask that started after it was let in, or after it asked,
+  /// so nothing of a Tailscale account this Mac has since left is told. Sessions waiting together share one ask, and
+  /// one that ends stops waiting without ending it, and asks nothing more.
   ///
-  /// - Parameter since: The earliest an ask may have started for its answer to do; nil for any.
+  /// - Parameter before: How many asks had started at the moment the answer must be asked after; nil for any.
   /// - Returns: The answer, or nil.
-  func tailnetAnswer(askedSince since: Duration? = nil) async -> TailnetAnswer? {
+  func tailnetAnswer(after before: Int? = nil) async -> TailnetAnswer? {
+    guard !Task.isCancelled else {
+      return nil
+    }
     if let tailnetHeard, elapsed() - tailnetHeard.at < Self.routesHold,
-      since.map({ tailnetHeard.asked >= $0 }) ?? true
+      before.map({ tailnetHeard.ask > $0 }) ?? true
     {
       return tailnetHeard.answer
     }
-    if let asking = askingTailnet, let since, asking.since < since {
-      // The ask under way started too early: once it ends, one is asked for this.
+    if let asking = askingTailnet, let before, asking.ask <= before {
+      // The ask under way started too early: once it ends, one is asked for this, unless the task asking was
+      // cancelled meanwhile.
       _ = await heardTailnet()
-      return await tailnetAnswer(askedSince: since)
+      return await tailnetAnswer(after: before)
     }
     if askingTailnet == nil {
-      askingTailnet = (elapsed(), [])
+      tailnetAsks += 1
+      askingTailnet = (tailnetAsks, [])
       // Unstructured: the ask is shared by every session waiting on it, so none cancels it; it runs to its end on its
       // own, as Tailscale is given two seconds.
       Task { [tailnet, weak self] in
@@ -32,37 +38,53 @@ extension HostService {
     return await heardTailnet()
   }
 
-  /// The Macs on this Mac's tailnet that the session `number`'s viewer may be told of now, or nil: Tailscale's answer
-  /// from an ask that started once the session was let in, then, with nothing waited on between the checks and the
-  /// return, only while the session is still the one running and isn't ending, sharing is on, the viewer isn't
-  /// stopped, and a viewer let in as a paired Mac still may connect. A viewer stopped, forgotten or replaced while
-  /// Tailscale answers is told nothing.
+  /// This Mac's routes that the session `number`'s viewer may be told of now, or nil: from an ask that started once
+  /// the session was let in, and only while the viewer may still hear it (``mayHear(_:key:paired:)``).
   ///
   /// - Parameters:
   ///   - number: The session's connection.
   ///   - key: Its viewer's key.
   ///   - paired: Whether the viewer was let in as a paired Mac, rather than once.
-  ///   - since: When the session was let in.
+  ///   - asksBefore: How many asks of Tailscale had started as the session was let in.
+  /// - Returns: The routes, or nil.
+  func tailnetRoutes(for number: Int, key: KeyHash, paired: Bool, asksBefore: Int) async -> [TailnetRoute]? {
+    guard let answer = await tailnetAnswer(after: asksBefore), await mayHear(number, key: key, paired: paired) else {
+      return nil
+    }
+    return answer.routes
+  }
+
+  /// The Macs on this Mac's tailnet that the session `number`'s viewer may be told of now, as it asks, or nil: from an
+  /// ask that started once it asked, and only while the viewer may still hear it (``mayHear(_:key:paired:)``). A
+  /// viewer stopped, forgotten or replaced while Tailscale answers is told nothing.
+  ///
+  /// - Parameters:
+  ///   - number: The session's connection.
+  ///   - key: Its viewer's key.
+  ///   - paired: Whether the viewer was let in as a paired Mac, rather than once.
   /// - Returns: The Macs, or nil.
-  func tailnetMacs(for number: Int, key: KeyHash, paired: Bool, since: Duration) async -> [TailnetMac]? {
-    guard let answer = await tailnetAnswer(askedSince: since) else {
-      return nil
-    }
-    if paired, await store.mac(with: key)?.mayConnectHere != true {
-      return nil
-    }
-    guard current?.number == number, current?.key == key, ending[number] == nil, !sharingStops,
-      stopped[key] == nil
-    else {
+  func tailnetMacs(for number: Int, key: KeyHash, paired: Bool) async -> [TailnetMac]? {
+    guard let answer = await tailnetAnswer(after: tailnetAsks), await mayHear(number, key: key, paired: paired) else {
       return nil
     }
     return answer.macs
   }
 
+  // Whether the session `number`'s viewer may still be told of the tailnet: a viewer let in as a paired Mac still may
+  // connect, then, with nothing waited on between these checks and the return, the session is still the one running
+  // and isn't ending, sharing is on, and the viewer isn't stopped.
+  private func mayHear(_ number: Int, key: KeyHash, paired: Bool) async -> Bool {
+    if paired, await store.mac(with: key)?.mayConnectHere != true {
+      return false
+    }
+    return current?.number == number && current?.key == key && ending[number] == nil && !sharingStops
+      && stopped[key] == nil
+  }
+
   func tailnetAsked(_ heard: TailnetAnswer?) {
     let asking = askingTailnet
     if let heard, let asking {
-      tailnetHeard = (heard, asking.since, elapsed())
+      tailnetHeard = (heard, asking.ask, elapsed())
     }
     for waiting in asking?.waiting ?? [] {
       waiting.yield(heard)

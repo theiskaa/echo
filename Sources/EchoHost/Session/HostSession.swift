@@ -115,7 +115,7 @@ struct HostSession: Sendable {
   // clock probes, the picture's notices and the lock.
   private func addSending(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await send() }
-    if ties.routes != nil || ties.tailnetMacs != nil {
+    if ties.routes != nil {
       group.addTask { try await handOver(wires) }
     }
     group.addTask { try await probe(wires) }
@@ -142,12 +142,14 @@ struct HostSession: Sendable {
 
   // This Mac's routes, once Tailscale answers, then its own user's other Macs once the viewer asks, as only a device
   // that can't read Tailscale itself does: once each, and nothing when Tailscale gave no answer, so what the viewer
-  // kept stands. The session runs only once the viewer is let in, so nothing goes before; the Macs are read as they
-  // are sent, so a viewer stopped or forgotten meanwhile hears none, and none goes once the session is ending.
+  // kept stands, and then no ask for the Macs either. The session runs only once the viewer is let in, so nothing goes
+  // before; each is read as it is sent, so a viewer stopped or forgotten meanwhile hears nothing, and nothing goes
+  // once the session is ending.
   private func handOver(_ wires: Wires) async throws(LinkError) {
-    if let routes = await ties.routes?() {
-      try await link.control.send(.routes(Routes(firstOf: routes)))
+    guard let routes = ties.routes, wires.tailnetOpen, let heard = await routes(), wires.tailnetOpen else {
+      return
     }
+    try await link.control.send(.routes(Routes(firstOf: heard)))
     guard let tailnetMacs = ties.tailnetMacs else {
       return
     }

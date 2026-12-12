@@ -9,7 +9,7 @@ import Synchronization
 public final class LinkTally: Sendable {
   private let count = Mutex(StreamCount())
 
-  /// A link that has carried nothing yet, over the local network until its route is known.
+  /// A link that has carried nothing yet, by a way it can't tell until its route is known.
   package init() {}
 
   /// What the link has carried so far each way, as IP packets and bytes: an estimate.
@@ -23,9 +23,10 @@ public final class LinkTally: Sendable {
     return "\(DataCount(count).logLine) over \(count.route.logLine)"
   }
 
-  /// Whether the other end's address is in Tailscale's ranges, as its connection's path said; never the address.
-  public var isOverTailnet: Bool {
-    count.withLock { $0.route.tailnet }
+  /// Whether the other end's address is in Tailscale's ranges, as its connection's path said; never the address. Nil
+  /// until a path gave the address, or when none did.
+  public var isOverTailnet: Bool? {
+    count.withLock { $0.route.known ? $0.route.tailnet : nil }
   }
 
   /// The link's packets go by `route` from now on, as its connection's path says.

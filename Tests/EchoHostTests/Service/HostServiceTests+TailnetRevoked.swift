@@ -1,11 +1,12 @@
 import EchoLink
 import EchoTestSupport
 import EchoWire
-import Synchronization
 import Testing
 
 @testable import EchoHost
 
+/// What a viewer hears of the tailnet through its session as it is stopped, forgotten or no longer allowed while
+/// Tailscale answers, read to the link's end so nothing sent is missed.
 extension HostServiceTests {
   private static func macs(_ names: [String]) throws -> [TailnetMac] {
     try names.enumerated()
@@ -19,7 +20,8 @@ extension HostServiceTests {
     try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
   }
 
-  // Reads the viewer's control lane until `wanted` comes.
+  // Reads the viewer's control lane until `wanted` comes, and gives it.
+  @discardableResult
   private static func read(_ viewer: Link, until wanted: (ControlMessage) -> Bool) async throws -> ControlMessage {
     while true {
       let message = try await viewer.control.receive()
@@ -29,162 +31,170 @@ extension HostServiceTests {
     }
   }
 
-  @Test("the tailnet's Macs are told only while the session runs: none once its viewer is stopped")
-  func revoked() async throws {
-    let macs = try Self.macs(["studio"])
-    let answer = TailnetAnswer(routes: [try Self.route()], macs: macs)
-    let (service, store, _, _) = try make(tailnet: Tailnet(macs: { [] }, answer: { answer }))
-    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { await service.current != nil }
-    let number = try #require(await service.current?.number)
-    #expect(await service.tailnetMacs(for: number, key: viewerKey, paired: true, since: .zero) == macs)
-    await service.stopSession()
-    #expect(await service.tailnetMacs(for: number, key: viewerKey, paired: true, since: .zero) == nil)
-    close()
-    await served
-  }
-
-  @Test("a viewer no longer allowed in the paired list hears none, even before its session is told to end")
-  func notAllowed() async throws {
-    let macs = try Self.macs(["studio"])
-    let answer = TailnetAnswer(routes: [try Self.route()], macs: macs)
-    let (service, store, _, _) = try make(tailnet: Tailnet(macs: { [] }, answer: { answer }))
-    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { await service.current != nil }
-    let number = try #require(await service.current?.number)
-    try await store.stopAllowing(viewerKey)
-    #expect(await service.tailnetMacs(for: number, key: viewerKey, paired: true, since: .zero) == nil)
-    #expect(await service.tailnetMacs(for: number, key: viewerKey, paired: false, since: .zero) == macs)
-    close()
-    await served
-  }
-
-  @Test("an answer that comes after the viewer was forgotten is told to nobody")
-  func delayedAnswer() async throws {
-    let macs = try Self.macs(["studio"])
-    let (gate, open) = AsyncStream<Void>.makeStream()
-    let answer = TailnetAnswer(routes: [try Self.route()], macs: macs)
-    let asked = Mutex(0)
-    let tailnet = Tailnet(
-      macs: { [] },
-      answer: {
-        asked.withLock { $0 += 1 }
-        for await _ in gate {
-          break
-        }
-        return answer
-      }
-    )
-    let (service, store, _, _) = try make(tailnet: tailnet)
-    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    await eventually { await service.current != nil }
-    let number = try #require(await service.current?.number)
-    async let told = service.tailnetMacs(for: number, key: viewerKey, paired: true, since: .zero)
-    await eventually { asked.withLock { $0 } > 0 }
-    try await service.stopAllowing(viewerKey)
-    open.yield()
-    open.finish()
-    #expect(await told == nil)
-    close()
-    await served
-  }
-
-  @Test("the Macs come from an ask made after the viewer was let in, so a Tailscale account left since is never told")
-  func accountChanged() async throws {
-    let first = try Self.macs(["old"])
-    let second = try Self.macs(["new"])
-    let listed = Mutex(first)
-    let asked = Mutex(0)
-    let route = try Self.route()
-    let tailnet = Tailnet(
-      macs: { [] },
-      answer: {
-        asked.withLock { $0 += 1 }
-        return TailnetAnswer(routes: [route], macs: listed.withLock { $0 })
-      }
-    )
-    let (service, store, clock, _) = try make(tailnet: tailnet)
-    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    let earlier = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let servedEarlier: Void = service.serve(earlier.host)
-    _ = try await Self.enter(earlier.viewer)
-    _ = try await Self.read(earlier.viewer) { $0 == .routes(Routes(firstOf: [route])) }
-    await service.endSession()
-    clock.advance(by: .seconds(1))
-    earlier.close()
-    await servedEarlier
-    listed.withLock { $0 = second }
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    async let served: Void = service.serve(host)
-    _ = try await Self.enter(viewer)
-    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    let told = try await Self.read(viewer) { message in
-      if case .tailnetMacs = message {
-        return true
-      }
-      return false
+  // Everything the viewer's control lane still holds, read until the link ends.
+  private static func rest(of viewer: Link) async -> [ControlMessage] {
+    var heard: [ControlMessage] = []
+    while let message = try? await viewer.control.receive() {
+      heard.append(message)
     }
-    #expect(told == .tailnetMacs(TailnetMacs(firstOf: second)))
-    #expect(asked.withLock { $0 } == 2)
-    close()
-    await served
+    return heard
   }
 
-  @Test("a Mac paired just now and forgotten before its session starts is turned away and hears nothing of the tailnet")
-  func forgottenAsPaired() async throws {
-    let (gate, open) = AsyncStream<Void>.makeStream()
-    let hands = FakeHands()
-    let asked = Mutex(0)
-    let tailnet = Tailnet(
-      macs: { [] },
-      answer: {
-        asked.withLock { $0 += 1 }
-        return TailnetAnswer(routes: [])
-      }
-    )
-    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
-    let states = Recorder<HostState>()
-    let service = HostService(
-      identity: Identity.sample("work"),
-      name: "work",
-      store: store,
-      advert: nil,
-      tailnet: tailnet,
-      clock: ManualClock(),
-      machine: HostService.Machine(
-        capturing: { _ in FakeScreen().capturing },
-        posting: {
-          for await _ in gate {
-            break
-          }
-          return hands.posting
-        },
-        landing: { .refusing },
-        locks: { AsyncStream { $0.finish() } }
-      ),
-      report: { states.record($0) }
-    )
+  private static func isMacs(_ message: ControlMessage) -> Bool {
+    if case .tailnetMacs = message {
+      return true
+    }
+    return false
+  }
+
+  @Test("a viewer stopped while Tailscale answers its ask hears none of the tailnet's Macs")
+  func revoked() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: try Self.macs(["studio"]))
+    let held = HeldTailnet([answer], heldFrom: 2)
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    await eventually { held.asked == 2 }
+    await service.stopSession()
+    held.letGo()
+    await settle()
+    close()
+    await served
+    let heard = await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isMacs))
+  }
+
+  @Test("a viewer forgotten while Tailscale answers its ask hears none of the tailnet's Macs")
+  func delayedAnswer() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: try Self.macs(["studio"]))
+    let held = HeldTailnet([answer], heldFrom: 2)
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    await eventually { held.asked == 2 }
+    try await service.stopAllowing(viewerKey)
+    held.letGo()
+    await settle()
+    close()
+    await served
+    let heard = await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isMacs))
+  }
+
+  @Test("a viewer no longer allowed in the paired list hears none, even with its session not yet told to end")
+  func notAllowed() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: try Self.macs(["studio"]))
+    let held = HeldTailnet([answer], heldFrom: 2)
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    await eventually { held.asked == 2 }
+    try await store.stopAllowing(viewerKey)
+    held.letGo()
+    // Time for the answer to reach the session and be sent, were it to be, before the session ends.
+    await settle()
+    await service.endSession()
+    close()
+    await served
+    let heard = await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isMacs))
+  }
+
+  @Test("the Macs come from an ask made after the viewer asked, so a Tailscale account left since is never told")
+  func accountChanged() async throws {
+    let route = try Self.route()
+    let first = TailnetAnswer(routes: [route], macs: try Self.macs(["old"]))
+    let second = TailnetAnswer(routes: [route], macs: try Self.macs(["new"]))
+    let held = HeldTailnet([first, second])
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    try await Self.read(viewer) { $0 == .routes(Routes(firstOf: [route])) }
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    let told = try await Self.read(viewer, until: Self.isMacs)
+    await service.endSession()
+    close()
+    await served
+    #expect(told == .tailnetMacs(TailnetMacs(firstOf: second.macs)))
+    #expect(held.asked == 2)
+  }
+
+  @Test("a Tailscale that gave no answer is asked nothing more that session, so no Macs go without routes")
+  func failedOnce() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: try Self.macs(["studio"]))
+    let held = HeldTailnet([nil, answer])
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await eventually { held.asked == 1 }
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    await settle()
+    await service.endSession()
+    close()
+    await served
+    let heard = await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isMacs))
+    #expect(held.asked == 1)
+  }
+
+  @Test("a device waiting for Allow that asks for the tailnet's Macs hears nothing of the tailnet")
+  func pendingApproval() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: try Self.macs(["studio"]))
+    let held = HeldTailnet([answer])
+    let (service, _, _, states) = try make(tailnet: held.tailnet)
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
     async let entered = Self.enter(viewer, knowsMac: false)
-    await service.decide(true, id: try await waitForRequest(states), control: false, remember: true)
-    _ = try await entered
-    try await service.stopAllowing(viewerKey)
-    open.yield()
-    open.finish()
-    #expect(try await viewer.control.receive() == .notice(.ended))
+    _ = try await waitForRequest(states)
+    try await viewer.control.send(.tailnetWanted(TailnetWanted()))
+    await settle()
     close()
     await served
-    #expect(asked.withLock { $0 } == 0)
-    #expect(states.all.allSatisfy { $0.viewer == nil })
+    _ = try? await entered
+    let heard = await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isMacs))
+    #expect(!heard.contains(.routes(Routes(firstOf: answer.routes))))
+  }
+
+  @Test("a session that ends while it waits out an older ask of Tailscale asks nothing more once that ask ends")
+  func cancelledAsksNothing() async throws {
+    let answer = TailnetAnswer(routes: [try Self.route()], macs: [])
+    let held = HeldTailnet([answer], heldFrom: 1)
+    let (service, store, _, _) = try make(tailnet: held.tailnet)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let firstServed: Void = service.serve(first.host)
+    _ = try await Self.enter(first.viewer)
+    await eventually { held.asked == 1 }
+    await service.endSession()
+    first.close()
+    await firstServed
+    // Let in while the first session's ask is still under way, so it waits that ask out for one of its own.
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    _ = try await Self.enter(viewer)
+    await settle()
+    await service.endSession()
+    close()
+    await served
+    held.letGo()
+    await settle()
+    #expect(held.asked == 1)
   }
 }

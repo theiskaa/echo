@@ -2,7 +2,7 @@
 /// bytes in, and the packets they took, each message a packet of its own after as many full ones as its bytes fill.
 struct StreamCount: Equatable, Sendable {
   /// The way the connection's packets go, which decides how much each holds.
-  var route = DataCount.Route.lan
+  var route = DataCount.Route.unknown
   var sentBytes = 0
   var sentPackets = 0
   var receivedBytes = 0

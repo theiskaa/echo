@@ -21,12 +21,13 @@ extension HostSession {
     let arrived: @Sendable (String, Int) async -> Void
     /// Told what the viewer fetched, for the banner: the first item's name and how many were copied together.
     let sent: @Sendable (String, Int) async -> Void
-    /// This Mac's routes into the tailnet, told to the viewer once, as soon as they come; nil when it has none to ask
-    /// for, and the call's nil when Tailscale gave none.
+    /// This Mac's routes into the tailnet, told to the viewer once, as soon as they come, read as they are sent; nil
+    /// when it has none to ask for, and the call's nil when the viewer may no longer hear them or Tailscale gave none,
+    /// after which the tailnet's Macs aren't asked for either.
     let routes: (@Sendable () async -> [TailnetRoute]?)?
-    /// This Mac's own user's other Macs on the tailnet, told once to a viewer that asks, read as they are sent; nil
-    /// when it has none to ask for, and the call's nil when the viewer may no longer hear them or Tailscale gave
-    /// none.
+    /// This Mac's own user's other Macs on the tailnet, told once to a viewer that asks after the routes went, read as
+    /// they are sent; nil when it has none to ask for, and the call's nil when the viewer may no longer hear them or
+    /// Tailscale gave none.
     let tailnetMacs: (@Sendable () async -> [TailnetMac]?)?
   }
 }

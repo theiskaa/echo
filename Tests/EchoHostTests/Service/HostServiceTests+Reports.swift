@@ -66,7 +66,7 @@ extension HostServiceTests {
     #expect(states.all.allSatisfy { $0.viewer != nil || !$0.controlBlocked })
   }
 
-  @Test("this Mac's routes go to every viewer once a session, and Tailscale is asked again only a minute on")
+  @Test("this Mac's routes go to every viewer once a session, each from an ask made after it was let in")
   func routes() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
     let asked = Mutex(0)
@@ -79,7 +79,7 @@ extension HostServiceTests {
     )
     let (service, store, clock, _) = try make(tailnet: tailnet)
     try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
-    for (wait, asks) in [(Duration.zero, 1), (.seconds(30), 1), (.seconds(31), 2)] {
+    for (wait, asks) in [(Duration.zero, 1), (.seconds(30), 2), (.seconds(31), 3)] {
       clock.advance(by: wait)
       let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
       async let served: Void = service.serve(host)
@@ -97,7 +97,7 @@ extension HostServiceTests {
     }
   }
 
-  @Test("a session that ends while Tailscale is asked stops waiting, and the next session gets the same ask's answer")
+  @Test("a session that ends while Tailscale is asked stops waiting, and the next one waits for an ask made after it")
   func routesCutShort() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
     let asked = Mutex(0)
@@ -130,7 +130,7 @@ extension HostServiceTests {
       }
     }
     #expect(told?.list == [route])
-    #expect(asked.withLock { $0 } == 1)
+    #expect(asked.withLock { $0 } == 2)
     close()
     await served
   }

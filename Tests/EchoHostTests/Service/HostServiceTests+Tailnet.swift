@@ -14,25 +14,32 @@ extension HostServiceTests {
     return TailnetAnswer(routes: [route], macs: [studio])
   }
 
-  // The control messages the viewer hears until the shared Mac answers a clock probe sent once `ready` holds, or at
-  // once when it holds for nothing yet heard.
-  private static func heard(on viewer: Link, until ready: (ControlMessage?) -> Bool) async throws -> [ControlMessage] {
+  // Reads the viewer's control lane until `wanted` comes, and gives what came on the way, it included.
+  private static func heard(on viewer: Link, until wanted: (ControlMessage) -> Bool) async throws -> [ControlMessage] {
     var heard: [ControlMessage] = []
-    var probed = ready(nil)
-    if probed {
-      try await viewer.control.send(.clockProbe(ClockProbe(id: 77, sent: 1)))
-    }
     while true {
       let message = try await viewer.control.receive()
-      if case .clockReply(let reply) = message, reply.id == 77 {
+      heard.append(message)
+      if wanted(message) {
         return heard
       }
-      heard.append(message)
-      if !probed, ready(message) {
-        probed = true
-        try await viewer.control.send(.clockProbe(ClockProbe(id: 77, sent: 1)))
-      }
     }
+  }
+
+  // Everything the viewer's control lane still holds, read until the link ends.
+  private static func rest(of viewer: Link) async -> [ControlMessage] {
+    var heard: [ControlMessage] = []
+    while let message = try? await viewer.control.receive() {
+      heard.append(message)
+    }
+    return heard
+  }
+
+  private static func isTailnetMacs(_ message: ControlMessage?) -> Bool {
+    if case .tailnetMacs = message {
+      return true
+    }
+    return false
   }
 
   @Test("a viewer that asks hears the tailnet's Macs once, however often it asks")
@@ -47,18 +54,12 @@ extension HostServiceTests {
     try await viewer.control.send(.tailnetWanted(TailnetWanted()))
     var heard = try await Self.heard(on: viewer, until: Self.isTailnetMacs)
     try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    heard += try await Self.heard(on: viewer) { _ in true }
-    heard += try await Self.heard(on: viewer) { _ in true }
-    #expect(heard.filter(Self.isTailnetMacs) == [.tailnetMacs(TailnetMacs(firstOf: answer.macs))])
+    await settle()
+    await service.endSession()
     close()
     await served
-  }
-
-  private static func isTailnetMacs(_ message: ControlMessage?) -> Bool {
-    if case .tailnetMacs = message {
-      return true
-    }
-    return false
+    heard += await Self.rest(of: viewer)
+    #expect(heard.filter(Self.isTailnetMacs) == [.tailnetMacs(TailnetMacs(firstOf: answer.macs))])
   }
 
   @Test("a viewer that doesn't ask hears none of the tailnet's Macs, only this Mac's routes")
@@ -69,16 +70,12 @@ extension HostServiceTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     async let served: Void = service.serve(host)
     _ = try await Self.enter(viewer)
-    let heard = try await Self.heard(on: viewer) { message in
-      if case .routes = message {
-        return true
-      }
-      return false
-    }
-    #expect(heard.contains(.routes(Routes(firstOf: answer.routes))))
-    #expect(!heard.contains(where: Self.isTailnetMacs))
+    var heard = try await Self.heard(on: viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    await service.endSession()
     close()
     await served
+    heard += await Self.rest(of: viewer)
+    #expect(!heard.contains(where: Self.isTailnetMacs))
   }
 
   @Test("nothing of the tailnet is sent before a device is let in, as a probe or an unpaired one asking, cache warm")
@@ -91,6 +88,7 @@ extension HostServiceTests {
     async let pairedServed: Void = service.serve(paired.host)
     _ = try await Self.enter(paired.viewer)
     _ = try await Self.heard(on: paired.viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    await service.endSession()
     paired.close()
     await pairedServed
     let stranger = KeyHash.sample("stranger")
@@ -119,7 +117,7 @@ extension HostServiceTests {
     }
   }
 
-  @Test("one Tailscale ask serves both this Mac's routes and its tailnet's Macs")
+  @Test("a viewer that asks costs one more Tailscale ask, made after it asked, and never reads the peer list")
   func oneAsk() async throws {
     let answer = try Self.answer()
     let asked = Mutex(0)
@@ -140,8 +138,9 @@ extension HostServiceTests {
     let heard = try await Self.heard(on: viewer, until: Self.isTailnetMacs)
     #expect(heard.contains(.routes(Routes(firstOf: answer.routes))))
     #expect(heard.contains(.tailnetMacs(TailnetMacs(firstOf: answer.macs))))
-    #expect(asked.withLock { $0 } == 1)
+    #expect(asked.withLock { $0 } == 2)
     #expect(listed.withLock { $0 } == 0)
+    await service.endSession()
     close()
     await served
   }
