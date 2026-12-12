@@ -58,3 +58,12 @@ jobs:
         run: |
           xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
+      - name: simulator tests
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        # Mobile's tests again, where what is fenced for iOS runs: in a simulator of the step's own, deleted after.
+        # One at a time: side by side on a simulator still starting, some outlast a session's limits on the real clock.
+        run: |
+          sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
+          trap 'xcrun simctl delete "$sim"' EXIT
+          xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
+            -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
