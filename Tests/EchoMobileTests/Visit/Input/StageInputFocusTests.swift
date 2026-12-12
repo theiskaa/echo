@@ -14,13 +14,24 @@ struct StageInputFocusTests {
     return (input, wanted)
   }
 
-  @Test("the stage wants focus only while controlling and taking the keys, with no hardware keyboard attached")
+  @Test("at Fit the stage wants focus only while controlling and taking the keys, with no hardware keyboard attached")
   func wanted() {
     let (input, wanted) = controlling()
     input.hardwareKeyboard = true
     input.hardwareKeyboard = false
     input.draw(.studio(.watching))
     #expect(wanted.all == [true, false, true, false])
+  }
+
+  @Test("with a hardware keyboard the stage wants focus only while zoomed past Fit, controlling and taking the keys")
+  func wantedForTheCaret() {
+    let (input, wanted) = controlling()
+    input.hardwareKeyboard = true
+    input.zoomed = true
+    input.zoomed = false
+    input.zoomed = true
+    input.draw(.studio(.watching))
+    #expect(wanted.all == [true, false, true, false, true, false])
   }
 
   @Test("a hardware keyboard attached takes the on-screen keyboard away, even one the person brought")

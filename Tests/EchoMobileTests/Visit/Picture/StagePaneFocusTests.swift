@@ -21,6 +21,22 @@ struct StagePaneFocusTests {
     return pane
   }
 
+  // A pane whose input controls Studio on `clock` with a hardware keyboard attached, zoomed past Fit, and has heard
+  // where the Mac's focus stands.
+  private func typingOnHardware(on clock: ManualClock) -> StagePane {
+    let pane = StagePane(
+      clipboard: MobileClipboard(.empty),
+      choice: { KeyboardChoice() },
+      clock: clock,
+      hardwareKeyboard: true
+    )
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.input.show(.controlling)
+    pane.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
+    pane.heard(focus(.notText, turn: 0))
+    return pane
+  }
+
   // The focus waited for settles.
   private func settle(_ clock: ManualClock, after wait: Duration) async {
     await eventually { clock.sleeping == 1 }
@@ -64,5 +80,32 @@ struct StagePaneFocusTests {
     pane.heard(focus(.text, turn: 1))
     await settle(clock, after: FieldKeyboard.showAfter)
     #expect(pane.input.typing)
+  }
+
+  @Test("with a hardware keyboard a zoomed view follows a typed caret, and at Fit asks for no focus")
+  func hardwareKeyboardFollowsTheCaret() {
+    let pane = typingOnHardware(on: ManualClock())
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    #expect(pane.input.focusWanted)
+    _ = pane.input.began(.test(0x04, 0, "a"))
+    pane.heard(focus(.text, turn: 0))
+    #expect(followed.all.count == 1)
+    pane.zoomed(to: .fit, middle: StagePane.centre)
+    #expect(!pane.input.focusWanted)
+  }
+
+  @Test("focus never brings or changes the on-screen keyboard while a hardware keyboard is attached")
+  func hardwareKeyboardKeepsTheKeyboard() async {
+    let attached = typingOnHardware(on: ManualClock())
+    attached.heard(focus(.secret, turn: 1))
+    #expect(!attached.input.secret)
+    let clock = ManualClock()
+    let attaching = controlling(on: clock)
+    attaching.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
+    attaching.heard(focus(.text, turn: 1))
+    attaching.input.hardwareKeyboard = true
+    await settle(clock, after: FieldKeyboard.showAfter)
+    #expect(!attaching.input.typing)
   }
 }

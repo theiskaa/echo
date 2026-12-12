@@ -18,8 +18,12 @@ final class StagePane {
   /// The size in pixels of the display whose picture shows, which gives the picture its shape: known once the Mac says
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
-  /// How large the picture shows: Fit, or zoomed between Fit and the most.
-  private(set) var zoom = StageZoom.fit
+  /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
+  private(set) var zoom = StageZoom.fit {
+    didSet {
+      input.zoomed = zoom != .fit
+    }
+  }
   /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
   var scale: ViewerScale {
     zoom.scale
@@ -291,10 +295,11 @@ final class StagePane {
     input.fieldKeyboard.startOver()
   }
 
-  /// The Mac's focus as it is now, while the stage wants it: the on-screen keyboard comes or goes once it settles, as
+  /// The Mac's focus as it is now, while the stage wants it: a zoomed view follows the caret while the person types.
+  /// While the on-screen keyboard follows the Mac's fields, it comes or goes once the focus settles, as
   /// ``FieldKeyboard`` says, by changing only the input's typing, and is for a password at once whenever the field the
-  /// app names is one. Coming, it keeps the caret clear, as the place the person works. A zoomed view follows the
-  /// caret while the person types.
+  /// app names is one. Coming, it keeps the caret clear, as the place the person works. With a hardware keyboard the
+  /// on-screen keyboard is left as it is.
   ///
   /// - Parameter focus: The focus.
   func heard(_ focus: Focus) {
@@ -302,6 +307,9 @@ final class StagePane {
       return
     }
     caretHeard(focus.caret)
+    guard input.followsFields else {
+      return
+    }
     if focus.field != .unknown {
       input.secret = focus.field == .secret
     }
@@ -418,9 +426,9 @@ final class StagePane {
     input.cover(covered)
   }
 
-  // The focus settled: the keyboard comes or goes, unless the stage stopped wanting the focus meanwhile.
+  // The focus settled: the keyboard comes or goes, unless it stopped following the Mac's fields meanwhile.
   private func settleFocus(caret: Region?) {
-    guard input.focusWanted else {
+    guard input.followsFields else {
       return
     }
     let busy = input.typed.shows || input.hold.dictating

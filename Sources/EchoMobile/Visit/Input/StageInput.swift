@@ -111,6 +111,12 @@ final class StageInput {
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the visit was told the stage wants the Mac's focus.
   @ObservationIgnored var focusWanted = false
+  /// Whether the picture shows zoomed past Fit, where the view follows the caret while the person types.
+  @ObservationIgnored var zoomed = false {
+    didSet {
+      askForFocus()
+    }
+  }
   /// The keyboard on the stage, the keys row's keys among its keys.
   @ObservationIgnored let keys: StageKeys
   /// This device's clipboard, read inside a paste.
