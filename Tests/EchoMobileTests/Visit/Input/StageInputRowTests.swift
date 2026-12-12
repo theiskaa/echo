@@ -229,11 +229,11 @@ struct StageInputRowTests {
     let (input, sent) = controlling(clock: clock)
     input.row(.press(.down), at: .zero)
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: KeyRepeatPace.standard.delay)
+    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
     input.row(.cancel(.down), at: .seconds(1))
     await eventually { clock.sleeping == 0 }
-    clock.advance(by: KeyRepeatPace.standard.delay)
+    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
     #expect(try sent.all == [.key(KeyCode.down, true), .key(KeyCode.down, true), .key(KeyCode.down, false)])
   }
 
@@ -294,7 +294,7 @@ struct StageInputRowTests {
     let (input, sent) = controlling(clock: clock)
     input.row(.press(.left), at: .zero)
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: KeyRepeatPace.standard.delay)
+    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
     input.row(.lift(.left), at: .seconds(1))
     #expect(try sent.all == [.key(KeyCode.left, true), .key(KeyCode.left, true), .key(KeyCode.left, false)])
@@ -311,7 +311,7 @@ struct StageInputRowTests {
     input.row(.slide(CGSize(width: 20, height: 0)), at: .milliseconds(150))
     input.row(.lift(.arrows), at: .milliseconds(200))
     await eventually { clock.sleeping == 0 }
-    clock.advance(by: KeyRepeatPace.standard.delay)
+    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
     let right: [InputMessage] = [try .key(KeyCode.right, true), try .key(KeyCode.right, false)]
     #expect(try sent.all == [.key(KeyCode.forwardDelete, true)] + right)
   }

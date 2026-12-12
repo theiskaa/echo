@@ -308,16 +308,16 @@ struct MobileSettingsPresenterTests {
   @Test("the steppers stand at macOS's own pace, showing its values, and a step moves the pace to it")
   func repeatSteppers() {
     let keyboard = settings().keyboard
-    #expect(keyboard.repeatDelay.steps == KeyRepeatPace.delays.count)
-    #expect(KeyRepeatPace.delays[keyboard.repeatDelay.step] == .milliseconds(500))
+    #expect(keyboard.repeatDelay.steps == EchoMobile.KeyRepeatPace.delays.count)
+    #expect(EchoMobile.KeyRepeatPace.delays[keyboard.repeatDelay.step] == .milliseconds(500))
     #expect(keyboard.repeatDelay.value == "0.5s")
-    #expect(KeyRepeatPace.intervals[keyboard.repeatRate.step] == KeyRepeatPace.standard.interval)
+    #expect(EchoMobile.KeyRepeatPace.intervals[keyboard.repeatRate.step] == EchoMobile.KeyRepeatPace.standard.interval)
     #expect(keyboard.repeatRate.value == "12 a second")
     #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
     let shortest = MobileSettingsPresenter.pace(.standard, delay: 0)
-    #expect(shortest.delay == KeyRepeatPace.delays[0])
-    #expect(shortest.interval == KeyRepeatPace.standard.interval)
-    #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == KeyRepeatPace.intervals.last)
+    #expect(shortest.delay == EchoMobile.KeyRepeatPace.delays[0])
+    #expect(shortest.interval == EchoMobile.KeyRepeatPace.standard.interval)
+    #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == EchoMobile.KeyRepeatPace.intervals.last)
   }
 
   @Test("the plus on Delay Until Repeat makes the delay longer, and the plus on Key Repeat Rate the repeats faster")
@@ -326,7 +326,7 @@ struct MobileSettingsPresenterTests {
     let longer = MobileSettingsPresenter.pace(.standard, delay: keyboard.repeatDelay.step + 1)
     #expect(longer.delay == .milliseconds(750))
     let faster = MobileSettingsPresenter.pace(.standard, rate: keyboard.repeatRate.step + 1)
-    #expect(faster.interval < KeyRepeatPace.standard.interval)
+    #expect(faster.interval < EchoMobile.KeyRepeatPace.standard.interval)
   }
 
   @Test("a step between whole repeats a second shows its tenth, and the shortest delay its thousandths")

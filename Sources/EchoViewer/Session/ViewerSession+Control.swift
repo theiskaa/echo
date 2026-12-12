@@ -86,6 +86,9 @@ extension ViewerSession {
     case .focus(let focus):
       calls.focus?(focus)
       return false
+    case .keyRepeatPace(let pace):
+      calls.keyRepeat(pace)
+      return false
     // Pairing ends before the session starts, a probe, a welcome and the tailnet's Macs were taken by the reader, and
     // what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,

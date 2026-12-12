@@ -98,6 +98,8 @@ public actor ViewerSession {
   ///     the pointer itself; none is told unless given, as a Mac's own pointer shows over its picture.
   ///   - focus: Called with where the shared Mac's focus is, on no particular thread, for a viewer that asks for it
   ///     with ``wantFocus(_:)``; none is told unless given.
+  ///   - keyRepeat: Called with how the shared Mac repeats a held key, on no particular thread, as it starts and as it
+  ///     changes there; none is told unless given.
   ///   - refused: Called with each system action the shared Mac couldn't carry out, on no particular thread.
   ///   - tailnetMacs: Called with the Macs on the shared Mac's tailnet and its key, on no particular thread, for a
   ///     viewer that can't read Tailscale itself, which asks for them once let in; none is asked for unless given, as a
@@ -117,6 +119,7 @@ public actor ViewerSession {
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
     focus: (@Sendable (Focus) -> Void)? = nil,
+    keyRepeat: @escaping @Sendable (KeyRepeatPace) -> Void = { _ in },
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
@@ -135,6 +138,7 @@ public actor ViewerSession {
       dragged: dragged,
       pointerShape: pointerShape,
       focus: focus,
+      keyRepeat: keyRepeat,
       refused: refused,
       tailnetMacs: tailnetMacs,
       transfers: transfers,
@@ -155,6 +159,7 @@ public actor ViewerSession {
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
     focus: (@Sendable (Focus) -> Void)? = nil,
+    keyRepeat: @escaping @Sendable (KeyRepeatPace) -> Void = { _ in },
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
@@ -176,6 +181,7 @@ public actor ViewerSession {
       dragged: dragged,
       pointerShape: pointerShape,
       focus: focus,
+      keyRepeat: keyRepeat,
       refused: refused,
       tailnetMacs: tailnetMacs
     )

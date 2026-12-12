@@ -103,7 +103,7 @@ struct MobilePreferencesTests {
     #expect(first.haptics)
     #expect(first.periodEscapes)
     #expect(first.keyRepeat == .standard)
-    let pace = KeyRepeatPace(delay: .milliseconds(225), interval: .nanoseconds(33_333_333))
+    let pace = EchoMobile.KeyRepeatPace(delay: .milliseconds(225), interval: .nanoseconds(33_333_333))
     first.haptics = false
     first.periodEscapes = false
     first.keyRepeat = pace

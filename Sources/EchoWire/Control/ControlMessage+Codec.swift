@@ -40,6 +40,7 @@ extension ControlMessage: LaneMessage {
     case InviteSpent.kind: .inviteSpent(try Framing.decode(InviteSpent.self, from: body))
     case TailnetWanted.kind: .tailnetWanted(try Framing.decode(TailnetWanted.self, from: body))
     case TailnetMacs.kind: .tailnetMacs(try Framing.decode(TailnetMacs.self, from: body))
+    case KeyRepeatPace.kind: .keyRepeatPace(try Framing.decode(KeyRepeatPace.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -74,6 +75,7 @@ extension ControlMessage: LaneMessage {
     case .inviteSpent(let message): Framing.encode(message)
     case .tailnetWanted(let message): Framing.encode(message)
     case .tailnetMacs(let message): Framing.encode(message)
+    case .keyRepeatPace(let message): Framing.encode(message)
     }
   }
 
@@ -84,7 +86,7 @@ extension ControlMessage: LaneMessage {
       .tailnetWanted:
       .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
-      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs:
+      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

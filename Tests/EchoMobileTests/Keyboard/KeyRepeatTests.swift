@@ -29,7 +29,7 @@ struct KeyRepeatTests {
   @Test("a held key repeats at the pace chosen, its first repeat after the chosen delay")
   func chosenPace() throws {
     var repeating = KeyRepeat()
-    let pace = KeyRepeatPace(delay: .milliseconds(225), interval: .milliseconds(50))
+    let pace = EchoMobile.KeyRepeatPace(delay: .milliseconds(225), interval: .milliseconds(50))
     let down = try key(a)
     repeating.note(down, at: .zero, pace: pace)
     #expect(repeating.next == .milliseconds(225))

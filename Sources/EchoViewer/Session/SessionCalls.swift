@@ -15,6 +15,8 @@ struct SessionCalls: Sendable {
   let pointerShape: (@Sendable (PointerShape) -> Void)?
   /// Where the shared Mac's focus is; nil for a viewer that never asks.
   let focus: (@Sendable (Focus) -> Void)?
+  /// How the shared Mac repeats a held key.
+  let keyRepeat: @Sendable (KeyRepeatPace) -> Void
   /// The shared Mac couldn't carry out a system action.
   let refused: @Sendable (SystemAction) -> Void
   /// The Macs on the shared Mac's tailnet, with its key; nil for a viewer that reads Tailscale itself and never asks.

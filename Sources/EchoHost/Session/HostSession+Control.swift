@@ -35,7 +35,7 @@ extension HostSession {
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
-        .tailnetMacs:
+        .tailnetMacs, .keyRepeatPace:
         throw .garbled
       }
     }

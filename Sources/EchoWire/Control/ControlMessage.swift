@@ -54,4 +54,6 @@ public enum ControlMessage: Sendable, Equatable {
   case tailnetWanted(TailnetWanted)
   /// The shared Mac's tailnet's Macs, for a viewer that asked.
   case tailnetMacs(TailnetMacs)
+  /// How the shared Mac repeats a held key, for a viewer that may control it.
+  case keyRepeatPace(KeyRepeatPace)
 }
