@@ -31,8 +31,10 @@ public struct PictureRenderer: @unchecked Sendable {
 
   /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
   ///
-  /// - Parameter layer: The layer, with its device and BGRA pixel format set.
-  public init?(layer: CAMetalLayer) {
+  /// - Parameters:
+  ///   - layer: The layer, with its device and BGRA pixel format set.
+  ///   - drew: Told of each picture once it is sent to the screen, as ``drew`` is; nil for none.
+  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, UInt32) -> Void)? = nil) {
     guard let device = layer.device, let queue = device.makeCommandQueue(),
       let nearest = Self.sampler(device, .nearest), let smooth = Self.sampler(device, .linear)
     else {
@@ -65,6 +67,7 @@ public struct PictureRenderer: @unchecked Sendable {
     self.textures = textures
     self.nearest = nearest
     self.smooth = smooth
+    self.drew = drew
   }
 
   /// Draws a picture and calls `presented` with the host time it reached the screen. Only the last step, sending it to
@@ -89,10 +92,30 @@ public struct PictureRenderer: @unchecked Sendable {
     else {
       return false
     }
-    let target = drawable.texture
-    let exact =
-      abs(target.width - lumaTexture.width) <= Self.slack && abs(target.height - lumaTexture.height) <= Self.slack
-    let area = Self.area(of: (lumaTexture.width, lumaTexture.height), in: (target.width, target.height), exact: exact)
+    guard encode(lumaTexture, chromaTexture, into: drawable.texture, on: commands) else {
+      return false
+    }
+    let inUse = InUse(picture: picture, planes: [luma, chroma])
+    whenShown(inUse, commands: commands, drawable: drawable, presented: presented)
+    let drawn = gate {
+      commands.present(drawable)
+      commands.commit()
+    }
+    // The cache's housekeeping, which CoreVideo asks for periodically: textures of pools gone, as after a resize or a
+    // display switch, are let go rather than kept.
+    CVMetalTextureCacheFlush(textures, 0)
+    return drawn
+  }
+
+  // One pass that draws the picture's two planes into the drawable's texture; false when no encoder could be made.
+  private func encode(
+    _ luma: MTLTexture,
+    _ chroma: MTLTexture,
+    into target: MTLTexture,
+    on commands: MTLCommandBuffer
+  ) -> Bool {
+    let exact = abs(target.width - luma.width) <= Self.slack && abs(target.height - luma.height) <= Self.slack
+    let area = Self.area(of: (luma.width, luma.height), in: (target.width, target.height), exact: exact)
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = target
     pass.colorAttachments[0].loadAction = area.fills ? .dontCare : .clear
@@ -105,12 +128,21 @@ public struct PictureRenderer: @unchecked Sendable {
       MTLViewport(originX: area.x, originY: area.y, width: area.width, height: area.height, znear: 0, zfar: 1)
     )
     encoder.setRenderPipelineState(pipeline)
-    encoder.setFragmentTexture(lumaTexture, index: 0)
-    encoder.setFragmentTexture(chromaTexture, index: 1)
+    encoder.setFragmentTexture(luma, index: 0)
+    encoder.setFragmentTexture(chroma, index: 1)
     encoder.setFragmentSamplerState(exact ? nearest : smooth, index: 0)
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
-    let inUse = InUse(picture: picture, planes: [luma, chroma])
+    return true
+  }
+
+  // Keeps the picture alive until the GPU is done with it, and calls `presented` with when it reached the screen.
+  private func whenShown(
+    _ inUse: InUse,
+    commands: MTLCommandBuffer,
+    drawable: CAMetalDrawable,
+    presented: @escaping @Sendable (UInt64) -> Void
+  ) {
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
       commands.addCompletedHandler { _ in
@@ -126,14 +158,6 @@ public struct PictureRenderer: @unchecked Sendable {
         presented(UInt64(time * 1_000_000_000))
       }
     #endif
-    let drawn = gate {
-      commands.present(drawable)
-      commands.commit()
-    }
-    // The cache's housekeeping, which CoreVideo asks for periodically: textures of pools gone, as after a resize or a
-    // display switch, are let go rather than kept.
-    CVMetalTextureCacheFlush(textures, 0)
-    return drawn
   }
 
   /// Where the picture goes in the drawable: centred at its own size when it is the drawable's within a pixel or two,
