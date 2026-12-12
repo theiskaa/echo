@@ -158,7 +158,7 @@
 
     // One finger in Trackpad mode moves the drawn pointer, farther when fast; landing soon after a tap, it drags.
     @objc private func pointerPanned(_ pan: UIPanGestureRecognizer) {
-      let reading = PanReading(pan, in: self)
+      let reading = PanReading(pan, in: self, travel: &fingers.pointerTravel)
       switch pan.state {
       case .began, .changed:
         carry(fingers.gestures.pointerPanned(by: reading.travel, at: .seconds(CACurrentMediaTime())), pan, reading)
@@ -191,7 +191,7 @@
     // Two fingers: Notification Center's swipe when they landed at the right edge, else a scroll of the Mac once they
     // move before they spread, coasting after a flick (``TwoFingerPan``).
     @objc private func twoFingersMoved(_ pan: UIPanGestureRecognizer) {
-      let reading = PanReading(pan, in: self)
+      let reading = PanReading(pan, in: self, travel: &fingers.twoTravel)
       let travel = reading.travel
       switch pan.state {
       case .began:
@@ -254,8 +254,8 @@
       carry(fingers.gestures.landed(at: time))
     }
 
-    // The fingers' steps are carried out, a pan's with its speed, as read before its translation was set back, and its
-    // fingers' middle. Steps that come with no pan are another finger's taking over, which ends a scroll where it is,
+    // The fingers' steps are carried out, a pan's with its speed, read with its translation whole, and its fingers'
+    // middle. Steps that come with no pan are another finger's taking over, which ends a scroll where it is,
     // to coast nowhere.
     private func carry(
       _ steps: [FingerGestures.Step],

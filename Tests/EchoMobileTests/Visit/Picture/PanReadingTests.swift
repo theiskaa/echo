@@ -6,15 +6,27 @@
 
   @MainActor
   struct PanReadingTests {
-    @Test("a pan's speed is read before its translation is set back, which sets its speed to zero too")
-    func speedBeforeReset() {
+    @Test("a pan's lift with no movement of its own keeps the speed it went at, its translation never set back")
+    func liftKeepsSpeed() {
       let pan = SettlingPan(travel: CGPoint(x: 30, y: 40), velocity: CGPoint(x: 900, y: 1_200))
       let view = UIView()
-      let reading = PanReading(pan, in: view)
-      #expect(reading.travel == CGPoint(x: 30, y: 40))
-      #expect(reading.speed == 1_500)
-      #expect(pan.translation(in: view) == .zero)
-      #expect(pan.velocity(in: view) == .zero)
+      var travel = PanTravel()
+      let moved = PanReading(pan, in: view, travel: &travel)
+      let lifted = PanReading(pan, in: view, travel: &travel)
+      #expect(moved.travel == CGPoint(x: 30, y: 40))
+      #expect(lifted.travel == .zero)
+      #expect(lifted.speed == 1_500)
+      #expect(pan.translation(in: view) == CGPoint(x: 30, y: 40))
+    }
+
+    @Test("each reading of a pan is its movement since the last")
+    func stepsSinceLast() {
+      let pan = SettlingPan(travel: CGPoint(x: 30, y: 40), velocity: .zero)
+      let view = UIView()
+      var travel = PanTravel()
+      _ = PanReading(pan, in: view, travel: &travel)
+      pan.travel = CGPoint(x: 50, y: 25)
+      #expect(PanReading(pan, in: view, travel: &travel).travel == CGPoint(x: 20, y: -15))
     }
   }
 #endif

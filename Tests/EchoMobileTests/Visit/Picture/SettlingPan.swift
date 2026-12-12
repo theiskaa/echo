@@ -1,9 +1,9 @@
 #if os(iOS)
   import UIKit
 
-  // A pan as UIKit's behaves: setting its translation sets its velocity to zero.
+  // A pan as UIKit's behaves: setting its translation sets its velocity to zero. A test moves it on by its travel.
   final class SettlingPan: UIPanGestureRecognizer {
-    private var travel: CGPoint
+    var travel: CGPoint
     private var speed: CGPoint
 
     init(travel: CGPoint, velocity: CGPoint) {

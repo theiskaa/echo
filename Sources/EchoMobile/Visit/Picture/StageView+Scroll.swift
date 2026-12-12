@@ -32,8 +32,8 @@
       guard let input = pane?.input else {
         return
       }
-      // The translation is read whole, never set back, which would set the speed the lift coasts at to zero too.
-      let translation = scrollTravel.step(to: pan.translation(in: self), began: pan.state == .began)
+      let reading = PanReading(pan, in: self, travel: &scrollTravel)
+      let translation = reading.travel
       guard !zooms(pan, scrolled: translation.y, controlling: input.controlling) else {
         return
       }
@@ -51,7 +51,7 @@
         input.scroll(translation, phase: .changed, at: point, in: size)
       case .ended:
         input.scroll(translation, phase: .ended, at: point, in: size)
-        if input.lift(pan.velocity(in: self), at: .seconds(CACurrentMediaTime())) {
+        if input.lift(reading.velocity, at: .seconds(CACurrentMediaTime())) {
           coaster.start(in: window?.windowScene)
         }
       case .cancelled, .failed:
