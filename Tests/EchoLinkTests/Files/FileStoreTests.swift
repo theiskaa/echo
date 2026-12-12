@@ -43,4 +43,81 @@ struct FileStoreTests {
     #expect(store.reopen(["l"], 0) == nil && store.read(["l"]) == nil)
     #expect(try Data(contentsOf: outside) == kept)
   }
+
+  @Test("nothing is replaced: a folder, a file or a link isn't made where something is, and what is there stays")
+  func neverReplaced() throws {
+    let (root, store) = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let made = try #require(store.file(["a"]))
+    #expect(made.write(Data("kept".utf8)) && made.close())
+    #expect(store.file(["a"]) == nil)
+    #expect(!store.folder(["a"]))
+    #expect(!store.link(["a"], "elsewhere"))
+    #expect(try Data(contentsOf: root.appending(path: "a")) == Data("kept".utf8))
+    #expect(store.folder(["f"]))
+    #expect(!store.folder(["f"]))
+    #expect(store.file(["f"]) == nil)
+  }
+
+  @Test("a file is made only in a folder made before it, never with the folders on its way")
+  func noFoldersOnTheWay() throws {
+    let (root, store) = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(store.file(["f", "a"]) == nil)
+    #expect(!store.folder(["f", "g"]))
+    #expect(store.folder(["f"]))
+    #expect(store.file(["f", "a"]) != nil)
+  }
+
+  @Test("every file and folder made is quarantined, as a download is")
+  func quarantined() throws {
+    let (root, store) = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(store.folder(["f"]))
+    let made = try #require(store.file(["f", "a"]))
+    #expect(made.close())
+    for name in ["f", "f/a"] {
+      let values = try root.appending(path: name)
+        .resourceValues(forKeys: [.quarantinePropertiesKey])
+      let type = values.quarantineProperties?["LSQuarantineType"] as? String
+      #expect(type == "LSQuarantineTypeOtherDownload")
+    }
+  }
+
+  @Test("a file is left able to run only when it came so, never to be written by others, with the date it changed")
+  func settled() throws {
+    let (root, store) = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(store.folder(["f"]))
+    for name in ["tool", "note"] {
+      let made = try #require(store.file(["f", name]))
+      #expect(made.close())
+    }
+    #expect(store.settle(["f", "tool"], .file(size: 0, runs: true), 1_700_000_000))
+    #expect(store.settle(["f", "note"], .file(size: 0, runs: false), 1_600_000_000))
+    #expect(store.settle(["f"], .folder, 1_500_000_000))
+    #expect(!store.settle(["missing"], .folder, 1_500_000_000))
+    let expected: [(String, Int, TimeInterval)] = [
+      ("f/tool", 0o755, 1_700_000_000), ("f/note", 0o644, 1_600_000_000), ("f", 0o755, 1_500_000_000),
+    ]
+    for (name, mode, changed) in expected {
+      let path = root.appending(path: name)
+        .path(percentEncoded: false)
+      let attributes = try FileManager.default.attributesOfItem(atPath: path)
+      #expect(attributes[.posixPermissions] as? Int == mode)
+      #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: changed))
+    }
+  }
+
+  @Test("a link holds the path it came with, as it came, and throwing the transfer away leaves nothing")
+  func linkAndDiscard() throws {
+    let (root, store) = try Self.folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(store.link(["l"], "../outside/a"))
+    let path = root.appending(path: "l")
+      .path(percentEncoded: false)
+    #expect(try FileManager.default.destinationOfSymbolicLink(atPath: path) == "../outside/a")
+    store.discard()
+    #expect(!FileManager.default.fileExists(atPath: root.path(percentEncoded: false)))
+  }
 }

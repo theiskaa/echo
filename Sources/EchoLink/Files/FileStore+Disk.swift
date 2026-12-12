@@ -23,85 +23,119 @@
       }
       return FileStore(
         folder: { path in
-          guard let url = place(path),
-            (try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)) != nil
-          else {
+          guard let url = place(path) else {
             return false
           }
-          return quarantined(url)
+          return folder(at: url)
         },
         file: { path in
-          // Made with O_EXCL: nothing there is replaced, and a link there is never followed.
-          let empty = Data()
-          guard let url = place(path), (try? empty.write(to: url, options: .withoutOverwriting)) != nil,
-            quarantined(url), let handle = try? FileHandle(forWritingTo: url)
-          else {
+          guard let url = place(path) else {
             return nil
           }
-          return written(handle)
+          return file(at: url)
         },
         reopen: { path, length in
-          // Truncating leaves the handle at the new end, where the rest is written.
-          guard let url = place(path), let handle = opened(url, .writeOnly), let size = try? handle.seekToEnd(),
-            size >= length, (try? handle.truncate(atOffset: length)) != nil
-          else {
+          guard let url = place(path) else {
             return nil
           }
-          return written(handle)
+          return reopened(url, cutTo: length)
         },
         read: { path in
-          guard let url = place(path), let handle = opened(url, .readOnly) else {
+          guard let url = place(path) else {
             return nil
           }
-          return FileRead(
-            read: { count in
-              do {
-                return try handle.read(upToCount: count) ?? Data()
-              } catch {
-                return nil
-              }
-            },
-            close: { try? handle.close() }
-          )
+          return read(at: url)
         },
         link: { path, target in
           guard let url = place(path) else {
             return false
           }
-          do {
-            try FileManager.default.createSymbolicLink(
-              atPath: url.path(percentEncoded: false),
-              withDestinationPath: target
-            )
-            return true
-          } catch {
-            return false
-          }
+          return link(at: url, to: target)
         },
         settle: { path, item, changed in
           guard let url = place(path) else {
             return false
           }
-          let mode =
-            switch item {
-            case .file(_, let runs): runs ? running : plain
-            case .folder, .link: running
-            }
-          let attributes: [FileAttributeKey: Any] = [
-            .posixPermissions: mode,
-            .modificationDate: Date(timeIntervalSince1970: TimeInterval(changed)),
-          ]
-          do {
-            try FileManager.default.setAttributes(attributes, ofItemAtPath: url.path(percentEncoded: false))
-            return true
-          } catch {
-            return false
-          }
+          return settle(url, as: item, changed: changed)
         },
         discard: {
           try? FileManager.default.removeItem(at: root)
         }
       )
+    }
+
+    private static func folder(at url: URL) -> Bool {
+      guard (try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)) != nil else {
+        return false
+      }
+      return quarantined(url)
+    }
+
+    private static func file(at url: URL) -> FileWrite? {
+      // Made with O_EXCL: nothing there is replaced, and a link there is never followed.
+      let empty = Data()
+      guard (try? empty.write(to: url, options: .withoutOverwriting)) != nil, quarantined(url),
+        let handle = try? FileHandle(forWritingTo: url)
+      else {
+        return nil
+      }
+      return written(handle)
+    }
+
+    private static func reopened(_ url: URL, cutTo length: UInt64) -> FileWrite? {
+      // Truncating leaves the handle at the new end, where the rest is written.
+      guard let handle = opened(url, .writeOnly), let size = try? handle.seekToEnd(), size >= length,
+        (try? handle.truncate(atOffset: length)) != nil
+      else {
+        return nil
+      }
+      return written(handle)
+    }
+
+    private static func read(at url: URL) -> FileRead? {
+      guard let handle = opened(url, .readOnly) else {
+        return nil
+      }
+      return FileRead(
+        read: { count in
+          do {
+            return try handle.read(upToCount: count) ?? Data()
+          } catch {
+            return nil
+          }
+        },
+        close: { try? handle.close() }
+      )
+    }
+
+    private static func link(at url: URL, to target: String) -> Bool {
+      do {
+        try FileManager.default.createSymbolicLink(
+          atPath: url.path(percentEncoded: false),
+          withDestinationPath: target
+        )
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    private static func settle(_ url: URL, as item: FileItem, changed: UInt64) -> Bool {
+      let mode =
+        switch item {
+        case .file(_, let runs): runs ? running : plain
+        case .folder, .link: running
+        }
+      let attributes: [FileAttributeKey: Any] = [
+        .posixPermissions: mode,
+        .modificationDate: Date(timeIntervalSince1970: TimeInterval(changed)),
+      ]
+      do {
+        try FileManager.default.setAttributes(attributes, ofItemAtPath: url.path(percentEncoded: false))
+        return true
+      } catch {
+        return false
+      }
     }
 
     private static func written(_ handle: FileHandle) -> FileWrite {
