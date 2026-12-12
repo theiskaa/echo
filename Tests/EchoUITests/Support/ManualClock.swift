@@ -28,7 +28,14 @@ final class ManualClock: Clock, Sendable {
     let wake: CheckedContinuation<Void, any Error>
   }
 
-  private let state = Mutex((now: Instant(offset: .zero), sleepers: [Int: Sleeper](), next: 0))
+  private let state = Mutex(
+    (
+      now: Instant(offset: .zero),
+      sleepers: [Int: Sleeper](),
+      next: 0,
+      watchers: [CheckedContinuation<Void, Never>]()
+    )
+  )
 
   /// A clock at zero.
   init() {}
@@ -48,6 +55,22 @@ final class ManualClock: Clock, Sendable {
     state.withLock { $0.sleepers.count }
   }
 
+  /// Returns once a task sleeps on it: at once when one already does.
+  func untilSleeping() async {
+    await withCheckedContinuation { (seen: CheckedContinuation<Void, Never>) in
+      let now = state.withLock { state in
+        guard state.sleepers.isEmpty else {
+          return true
+        }
+        state.watchers.append(seen)
+        return false
+      }
+      if now {
+        seen.resume()
+      }
+    }
+  }
+
   /// Waits until the clock is advanced to `deadline`, or the task is cancelled.
   func sleep(until deadline: Instant, tolerance: Duration?) async throws {
     let id = state.withLock { state in
@@ -56,12 +79,16 @@ final class ManualClock: Clock, Sendable {
     }
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (wake: CheckedContinuation<Void, any Error>) in
-        let now = state.withLock { state in
+        let (now, watchers) = state.withLock { state in
           guard deadline > state.now, !Task.isCancelled else {
-            return true
+            return (true, [CheckedContinuation<Void, Never>]())
           }
           state.sleepers[id] = Sleeper(until: deadline, wake: wake)
-          return false
+          defer { state.watchers = [] }
+          return (false, state.watchers)
+        }
+        for seen in watchers {
+          seen.resume()
         }
         if now {
           Task.isCancelled ? wake.resume(throwing: CancellationError()) : wake.resume()
