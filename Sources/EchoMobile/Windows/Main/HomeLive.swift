@@ -4,8 +4,10 @@ import EchoUI
 /// again at each beat, while the card is in sight in an active scene with no sheet over the home and the visit shows
 /// a live picture; three times slower while the device saves. With the card out of sight, under a sheet, in a scene
 /// that isn't active, or while the visit reconnects, none is made and the last one stays, so nothing is timed then.
-/// With no visit let in, before its first picture, and while a message stands in the picture's place there is none:
-/// the Mac's icon stands there, never an old picture. Pure.
+/// The last one stays only while the scene did: what its hiding emptied is not made again of a paused picture, so a
+/// card that reconnects as the app comes back shows the Mac's icon until the picture is live. With no visit let in,
+/// before its first picture, and while a message stands in the picture's place there is none: the Mac's icon stands
+/// there, never an old picture. Pure.
 nonisolated struct HomeLive: Equatable {
   /// What a visit has in its picture's place.
   enum Picture: Equatable {

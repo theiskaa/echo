@@ -117,6 +117,21 @@ struct LiveStillTests {
     await eventually { pane.still.layer.contents != nil }
   }
 
+  @Test("back from the background while the visit reconnects the Mac's icon stays until the picture is live again")
+  func noStillOfPausedPictureAfterHiding() async throws {
+    let clock = ManualClock()
+    let pane = try await paneShowing(clock)
+    pane.still.want(HomeLive(cardInSight: true, sceneActive: true, picture: .paused).still)
+    #expect(pane.still.layer.contents != nil)
+    pane.hide(true)
+    pane.hide(false)
+    await settle()
+    #expect(pane.still.layer.contents == nil)
+    #expect(clock.sleeping == 0)
+    pane.still.want(HomeLive(cardInSight: true, sceneActive: true, picture: .live).still)
+    await eventually { pane.still.layer.contents != nil }
+  }
+
   @Test("a still being made as the scene hides never lands")
   func madeAcrossHideDropped() async throws {
     let (pane, making) = try await paneMaking()
