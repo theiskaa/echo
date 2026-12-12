@@ -34,8 +34,6 @@ struct HostSessionPictureTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let screen = FakeScreen()
     async let session: Void = SessionFixture.run(host, screen: screen)
-    // Nothing shown yet: there is nothing to start again.
-    screen.mayRestart()
     let viewport = Viewport(display: 1, width: 1600, height: 1000)
     try await viewer.control.send(.viewport(viewport))
     let first = try await SessionFixture.next(on: viewer) {
