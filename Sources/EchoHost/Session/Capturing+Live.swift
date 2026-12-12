@@ -8,7 +8,7 @@ extension Capturing {
   ///   - showingPointer: Whether the pointer is in the picture.
   /// - Returns: The capture.
   static func live(hiding hidden: HiddenWindows, showingPointer: Bool) -> Capturing {
-    let picture = Picture(hiding: hidden, showingPointer: showingPointer)
+    let picture = Picture(hiding: hidden, showingPointer: showingPointer, streaming: .live)
     return live(picture, streams: picture.attach())
   }
 

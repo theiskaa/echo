@@ -1,0 +1,60 @@
+import CoreGraphics
+import CoreVideo
+import Dispatch
+import EchoWire
+
+/// The capture and the encoder as the picture uses them: a seam, live through ScreenCaptureKit and VideoToolbox and
+/// faked in tests.
+struct Streaming: Sendable {
+  /// Turns a captured picture into the 4:4:4 one the encoder takes; nil when it couldn't.
+  typealias Convert = (CVPixelBuffer) -> CVPixelBuffer?
+  /// Encodes one picture as asked; the last argument gets the frame, or nil when the encoder dropped it, on no
+  /// particular thread.
+  typealias Encode = (CVPixelBuffer, EncodeRequest, @escaping @Sendable (EncodedFrame?) -> Void) -> Void
+  /// Receives each new picture on the capture queue, with the host time it was on screen and what changed in it.
+  typealias Deliver = @Sendable (CVPixelBuffer, UInt64, ChangedArea) -> Void
+
+  /// What a stream is made to capture.
+  struct Plan {
+    /// The display.
+    let display: Listing.Display
+    /// The listing whose windows it leaves out.
+    let hiding: Listing
+    /// Whether the pointer is drawn in the picture.
+    let showingPointer: Bool
+    /// The picture's size in pixels.
+    let size: StreamSize
+    /// The part of the display captured; none is all of it.
+    let region: Region?
+  }
+
+  /// One capture stream, made but not yet started.
+  struct Stream {
+    /// Starts capturing.
+    let start: () async throws(HostError) -> Void
+    /// Captures at another size, or another part of the display, from now on, without stopping: whether the stream
+    /// took it.
+    let resize: (StreamSize, Region?) async -> Bool
+    /// Leaves out the windows a newer listing found, from now on: whether the stream took the new filter.
+    let hide: (Listing) async -> Bool
+    /// Stops capturing.
+    let stop: () async -> Void
+  }
+
+  /// Lists what can be captured, looking for the windows to leave out, by number.
+  var list: @Sendable (_ hiding: Set<CGWindowID>) async throws(HostError) -> Listing
+  /// Makes a stream that delivers on the queue, and says, on no particular thread, why macOS stopped it; nil when it
+  /// can't be made.
+  var open:
+    @Sendable (
+      Plan, DispatchSerialQueue, _ deliver: @escaping Deliver, _ stopped: @escaping @Sendable (HostError) -> Void
+    ) -> Stream?
+  /// A converter for pictures of one size; nil when it can't start.
+  var converter: @Sendable (StreamSize) -> Convert?
+  /// An encoder for pictures of one size; nil when it can't start.
+  var encoder: @Sendable (StreamSize) -> Encode?
+  /// Host time now, in nanoseconds.
+  var now: @Sendable () -> UInt64
+  /// Waits; the clock's sleep outside tests.
+  var pause: @Sendable (Duration) async throws -> Void
+}
