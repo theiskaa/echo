@@ -37,7 +37,7 @@
       guard !zooms(pan, scrolled: translation.y, controlling: input.controlling) else {
         return
       }
-      let point = pan.location(in: canvas)
+      let point = pictureLocation(pan)
       let size = canvas.bounds.size
       switch pan.state {
       case .began:
@@ -70,8 +70,18 @@
       guard pan.state == .began || pan.state == .changed else {
         return
       }
-      let point = pan.location(in: canvas)
+      let point = pictureLocation(pan)
       pane?.input.wheel(translation, at: point, begins: pan.state == .began, in: canvas.bounds.size)
+    }
+
+    // Where a scroll is on the picture as it shows now: through the transform a zoom under way or settling shows the
+    // picture by, so a scroll over what the zoom brought into sight is on it.
+    private func pictureLocation(_ pan: UIPanGestureRecognizer) -> CGPoint {
+      PinchTransform.point(
+        under: pan.location(in: canvas),
+        of: CATransform3DGetAffineTransform(canvas.layer.sublayerTransform),
+        size: canvas.bounds.size
+      )
     }
 
     // A scroll that began while watching, as only one with ⌘ reaches the stage then, zooms the picture about the

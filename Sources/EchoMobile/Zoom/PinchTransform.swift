@@ -24,6 +24,25 @@ nonisolated enum PinchTransform {
     )
   }
 
+  /// The point of the picture's view as laid out that the transform shows under a point of the view: the transform
+  /// undone, about the view's middle.
+  ///
+  /// - Parameters:
+  ///   - point: The point, in the view's own points.
+  ///   - transform: The transform of the picture's view.
+  ///   - size: The picture's view's size as laid out.
+  /// - Returns: The point of the picture as laid out; `point` itself where the transform can't be undone.
+  static func point(under point: CGPoint, of transform: CGAffineTransform, size: CGSize) -> CGPoint {
+    guard transform.a != 0, transform.d != 0 else {
+      return point
+    }
+    let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+    let undone = CGAffineTransform(translationX: -middle.x, y: -middle.y)
+      .concatenating(transform.inverted())
+      .concatenating(CGAffineTransform(translationX: middle.x, y: middle.y))
+    return point.applying(undone)
+  }
+
   /// Where the scroll view scrolls to, with its zoom at the transform's scale, to show the picture where the transform
   /// shows it.
   ///

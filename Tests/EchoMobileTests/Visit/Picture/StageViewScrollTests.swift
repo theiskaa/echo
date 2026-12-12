@@ -84,6 +84,27 @@
       }
     }
 
+    @Test("a swipe begun over what a zoom under way brought into sight, past the view's edge, is on the picture")
+    func zoomedSwipeCounts() throws {
+      try controlled { stage, sent in
+        let size = stage.canvas.bounds.size
+        let transform = PinchTransform.transform(
+          scale: 2,
+          offset: .zero,
+          scrolled: stage.scroller.bounds.origin,
+          size: size
+        )
+        stage.canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
+        let pan = Scrolling()
+        pan.place = CGPoint(x: size.width * 1.5, y: size.height * 0.75)
+        pan.keys = .control
+        pan.step(.began, to: CGPoint(x: 0, y: -30), on: stage)
+        pan.step(.changed, to: CGPoint(x: 0, y: -100), on: stage)
+        pan.step(.ended, to: CGPoint(x: 0, y: -100), on: stage)
+        #expect(sent.all.contains(.systemAction(SystemActionRequest(.missionControl))))
+      }
+    }
+
     // Runs `body` with Studio controlled on a stage in a window of the test's own, with what it sends kept.
     private func controlled(_ body: (StageView, Recorder<InputMessage>) throws -> Void) throws {
       try UIWindow.test { window in

@@ -38,4 +38,13 @@ struct PinchTransformTests {
       #expect(abs(back.y - offset.y) < 0.000_001)
     }
   }
+
+  @Test("a point over a zoomed picture, past the view's edge, is the laid-out picture's point the zoom shows there")
+  func pointUnder() {
+    let size = CGSize(width: 100, height: 50)
+    let transform = PinchTransform.transform(scale: 2, offset: .zero, scrolled: .zero, size: size)
+    let under = PinchTransform.point(under: CGPoint(x: 150, y: 80), of: transform, size: size)
+    #expect(abs(under.x - 75) < 0.001)
+    #expect(abs(under.y - 40) < 0.001)
+  }
 }
