@@ -1,9 +1,17 @@
 import EchoWire
 
 /// What waits to go to the shared Mac, and the reader waiting for it, as one value: ``InputOutbox`` takes its steps
-/// under its lock and wakes the reader each one hands back. A pointer move still waiting is replaced by a newer one;
-/// keys, clicks, scrolls and acknowledgements are never merged or skipped.
+/// under its lock and wakes the reader each one hands back. A pointer move still waiting is replaced by a newer one,
+/// and so is a held key's repeat: a key's repeat still waiting is dropped as a newer repeat or the key's up is queued,
+/// so a stalled link never replays a burst of them, and the up always goes. Keys, clicks, scrolls and acknowledgements
+/// are never merged or skipped.
 struct InputQueue<Reader> {
+  // A message waiting, and whether it is a held key's repeat.
+  private struct Waiting {
+    let message: InputMessage
+    let isRepeat: Bool
+  }
+
   /// What a read finds.
   enum Read: Equatable {
     /// The next message.
@@ -14,24 +22,35 @@ struct InputQueue<Reader> {
     case wait
   }
 
-  private var waiting: [InputMessage] = []
+  private var waiting: [Waiting] = []
   private var reader: Reader?
   private var closed = false
 
   /// Queues a message.
   ///
+  /// - Parameters:
+  ///   - message: The message.
+  ///   - isRepeat: Whether it is a held key's repeat, which a newer repeat or the key's up replaces while it waits.
   /// - Returns: The reader to hand it to, when one waits; else it waits for one.
-  mutating func put(_ message: InputMessage) -> Reader? {
+  mutating func put(_ message: InputMessage, isRepeat: Bool = false) -> Reader? {
     guard !closed else {
       return nil
     }
     if let reader = take() {
       return reader
     }
-    if case .pointer = message, let waiting = Self.lastPointer(in: waiting) {
-      self.waiting[waiting] = message
+    if case .key(let key) = message, isRepeat || !key.down {
+      waiting.removeAll { waiting in
+        guard waiting.isRepeat, case .key(let other) = waiting.message else {
+          return false
+        }
+        return other.code == key.code
+      }
+    }
+    if case .pointer = message, let last = Self.lastPointer(in: waiting) {
+      waiting[last] = Waiting(message: message, isRepeat: false)
     } else {
-      waiting.append(message)
+      waiting.append(Waiting(message: message, isRepeat: isRepeat))
     }
     return nil
   }
@@ -45,7 +64,7 @@ struct InputQueue<Reader> {
     }
     waiting = []
     guard let reader = take() else {
-      waiting = [message]
+      waiting = [Waiting(message: message, isRepeat: false)]
       return nil
     }
     return reader
@@ -59,7 +78,7 @@ struct InputQueue<Reader> {
   /// - Returns: What it finds.
   mutating func read(as reader: Reader, cancelled: Bool) -> Read {
     if !waiting.isEmpty {
-      return .message(waiting.removeFirst())
+      return .message(waiting.removeFirst().message)
     }
     if closed || cancelled {
       return .closed
@@ -83,9 +102,9 @@ struct InputQueue<Reader> {
 
   // The waiting pointer move a newer one replaces: the last message but acknowledgements, if it is a move. Anything
   // else after it, a key or a click, keeps it, as it happened first.
-  private static func lastPointer(in waiting: [InputMessage]) -> Int? {
-    guard let last = waiting.lastIndex(where: { if case .frameAck = $0 { false } else { true } }),
-      case .pointer = waiting[last]
+  private static func lastPointer(in waiting: [Waiting]) -> Int? {
+    guard let last = waiting.lastIndex(where: { if case .frameAck = $0.message { false } else { true } }),
+      case .pointer = waiting[last].message
     else {
       return nil
     }

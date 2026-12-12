@@ -24,6 +24,15 @@ extension ViewerSession {
     outbox.put(input.stamped(HostTime.now()))
   }
 
+  /// Sends a held key's repeat, its key going down again, as ``send(_:)`` does, but for one rule: a repeat still
+  /// waiting when a newer one or the key's up is sent goes no more, so a stalled link never brings a burst of them.
+  ///
+  /// - Parameter key: The key going down again.
+  public nonisolated func sendRepeat(_ key: Key) {
+    let message = InputMessage.key(key)
+    outbox.put(message.stamped(HostTime.now()), isRepeat: true)
+  }
+
   /// The person asked for the picture again after it stopped: the window says it is connecting until the picture
   /// starts or stops again, so the button never looks dead. The window then sends its size, which restarts it there.
   public func retryPicture() {

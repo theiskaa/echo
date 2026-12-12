@@ -24,14 +24,13 @@ package final class KeyRepeater {
     task?.cancel()
   }
 
-  /// How a held key repeats, as the shared Mac said: from the repeat after the one already due, and off stops it.
+  /// How a held key repeats, as the shared Mac said: at once for the key held, off stopping its repeats and on again
+  /// starting them.
   package var pace: KeyRepeatPace {
     get { repeating.pace }
     set {
       repeating.pace = newValue
-      if repeating.next == nil {
-        stop()
-      }
+      wait()
     }
   }
 
@@ -42,6 +41,14 @@ package final class KeyRepeater {
   ///   - repeats: Whether it repeats while held.
   package func note(_ key: Key, repeats: Bool = true) {
     repeating.note(key, at: elapsed(), repeats: repeats)
+    wait()
+  }
+
+  /// A key came up that never went to the Mac, as the control shortcut's: it stops repeating, if it was the key held.
+  ///
+  /// - Parameter code: The key.
+  package func lifted(_ code: UInt16) {
+    repeating.lifted(code)
     wait()
   }
 

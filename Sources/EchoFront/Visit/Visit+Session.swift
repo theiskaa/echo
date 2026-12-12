@@ -12,7 +12,8 @@ extension Visit {
     case dragged(DragOffered, Fetches.Session)
     case pointerShape(PointerShape)
     case focus(Focus)
-    case keyRepeat(KeyRepeatPace)
+    // The newest pace waits in its box, so paces said faster than they are heard never pile up.
+    case keyRepeat(NewestPace)
     case refused(SystemAction)
     case tailnetMacs(KeyHash, [TailnetMac])
   }
@@ -112,6 +113,7 @@ extension Visit {
     let focuses: @Sendable (Focus) -> Void = { report.yield(.focus($0)) }
     // Only a front end that can't read Tailscale itself asks for the tailnet's Macs.
     let tailnets: @Sendable (KeyHash, [TailnetMac]) -> Void = { report.yield(.tailnetMacs($0, $1)) }
+    let paces = NewestPace()
     return ViewerSession(
       identity: front.identity,
       name: state.macs(front.facts()).thisDevice,
@@ -122,7 +124,11 @@ extension Visit {
       dragged: { report.yield(.dragged($0, $1)) },
       pointerShape: front.surface.pointerShape.map { _ in shapes },
       focus: front.surface.focus.map { _ in focuses },
-      keyRepeat: { report.yield(.keyRepeat($0)) },
+      keyRepeat: {
+        if paces.put($0) {
+          report.yield(.keyRepeat(paces))
+        }
+      },
       refused: { report.yield(.refused($0)) },
       tailnetMacs: front.tailnetMacs.map { _ in tailnets },
       transfers: files?.transfers,
@@ -199,8 +205,8 @@ extension Visit {
       if isCurrent {
         front.surface.focus?(focus)
       }
-    case .keyRepeat(let pace):
-      if isCurrent {
+    case .keyRepeat(let paces):
+      if let pace = paces.take(), isCurrent {
         front.surface.keyRepeat(pace)
       }
     case .refused(let action):

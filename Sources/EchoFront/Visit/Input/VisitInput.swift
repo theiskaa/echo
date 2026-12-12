@@ -20,6 +20,7 @@ package final class VisitInput {
   private let clipboard: ClipboardSeam
   private let pasting: (ClipboardCopy) async -> PasteHold.Step
   private let send: (InputMessage) -> Void
+  private let sendRepeat: (Key) -> Void
   private let held: () -> Modifiers
   private var waiting: [Held]?
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
@@ -32,16 +33,20 @@ package final class VisitInput {
   ///   - clipboard: This device's clipboard.
   ///   - pasting: Sends copied files or a picture, and returns how the ⌘V's wait for them ended.
   ///   - held: The modifiers the person holds now; none unless said.
+  ///   - sendRepeat: Sends a held key's repeat, which a newer one or the key's up replaces while it waits; as any key
+  ///     unless said.
   ///   - send: Sends a message to the shared Mac.
   package init(
     clipboard: ClipboardSeam,
     pasting: @escaping (ClipboardCopy) async -> PasteHold.Step = { _ in .missed },
     held: @escaping () -> Modifiers = { [] },
+    sendRepeat: ((Key) -> Void)? = nil,
     send: @escaping (InputMessage) -> Void
   ) {
     self.clipboard = clipboard
     self.pasting = pasting
     self.held = held
+    self.sendRepeat = sendRepeat ?? { send(.key($0)) }
     self.send = send
   }
 
@@ -63,6 +68,17 @@ package final class VisitInput {
       holds += 1
     }
     send(message)
+  }
+
+  /// Sends a held key's repeat. While a paste is being read it is dropped, never kept to go after it: a repeat that
+  /// waited would land late, in a burst.
+  ///
+  /// - Parameter key: The key going down again.
+  package func repeated(_ key: Key) {
+    guard waiting == nil else {
+      return
+    }
+    sendRepeat(key)
   }
 
   /// Sends what was copied here, then the ⌘V that pastes it: at once for text, and for files or a picture once they

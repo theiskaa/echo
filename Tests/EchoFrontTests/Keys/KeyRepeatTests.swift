@@ -46,14 +46,88 @@ struct KeyRepeatTests {
     #expect(repeating.fire(at: .seconds(3)) == nil)
   }
 
-  @Test("a new pace heard mid-hold applies from the repeat after the one already due")
+  @Test("a new pace heard mid-hold times the next repeat again: from the key's down, then from its last repeat")
   func newPaceMidHold() throws {
     var repeating = KeyRepeat()
     repeating.note(try key(a), at: .zero)
     repeating.pace = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    #expect(repeating.next == .milliseconds(225))
+    #expect(repeating.fire(at: .milliseconds(225)) == (try key(a)))
+    #expect(repeating.next == .milliseconds(255))
+    repeating.pace = .standard
+    #expect(repeating.next == .microseconds(308_333))
+  }
+
+  @Test("a key held while the shared Mac's repeat was off repeats once it is turned on, timed from its down")
+  func offThenOn() throws {
+    var repeating = KeyRepeat()
+    repeating.pace = .off
+    repeating.note(try key(a), at: .zero)
+    #expect(repeating.next == nil)
+    repeating.pace = .standard
     #expect(repeating.next == .milliseconds(500))
     #expect(repeating.fire(at: .milliseconds(500)) == (try key(a)))
-    #expect(repeating.next == .milliseconds(530))
+  }
+
+  @Test("however quick a pace the shared Mac says, a key repeats no sooner than macOS's own settings let it")
+  func heldToMacOSLimits() throws {
+    var repeating = KeyRepeat()
+    repeating.pace = try #require(KeyRepeatPace(delayMicroseconds: 1_000, intervalMicroseconds: 1_000))
+    repeating.note(try key(a), at: .zero)
+    #expect(repeating.next == .milliseconds(225))
+    #expect(repeating.fire(at: .milliseconds(225)) == (try key(a)))
+    #expect(repeating.next == .milliseconds(255))
+  }
+
+  @Test("repeats missed over a very long stall are counted at once", .timeLimit(.minutes(1)))
+  func longStallCountedAtOnce() throws {
+    var repeating = KeyRepeat()
+    repeating.pace = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    repeating.note(try key(a), at: .zero)
+    let later = Duration.seconds(100 * 365 * 24 * 60 * 60)
+    #expect(repeating.fire(at: later) == (try key(a)))
+    let next = try #require(repeating.next)
+    #expect(next > later)
+    #expect(next <= later + .milliseconds(30))
+  }
+
+  @Test("repeats carry Fn only when their key's own down did, as a press of that key goes")
+  func functionOnlyFromTheKey() throws {
+    var repeating = KeyRepeat()
+    repeating.note(try key(a), at: .zero)
+    repeating.note(try key(KeyCode.function, .function), at: .milliseconds(100))
+    #expect(repeating.fire(at: .milliseconds(500)) == (try key(a)))
+    let arrow: UInt16 = 123
+    repeating.note(try key(arrow, .function), at: .seconds(1))
+    #expect(repeating.fire(at: .milliseconds(1_500)) == (try key(arrow, .function)))
+  }
+
+  @Test("⌘ pressed while a key repeats stops it, so V held then ⌘ never sends repeated ⌘Vs")
+  func commandStops() throws {
+    var repeating = KeyRepeat()
+    let v: UInt16 = 9
+    repeating.note(try key(v), at: .zero)
+    repeating.note(try key(KeyCode.leftCommand, .command), at: .milliseconds(100))
+    #expect(repeating.next == nil)
+    #expect(repeating.fire(at: .seconds(1)) == nil)
+  }
+
+  @Test("a key held with ⌘ from its down repeats with it, as a shortcut held does on a Mac")
+  func heldWithCommand() throws {
+    var repeating = KeyRepeat()
+    repeating.note(try key(KeyCode.leftCommand, .command), at: .zero)
+    repeating.note(try key(6, .command), at: .milliseconds(100))
+    #expect(repeating.fire(at: .milliseconds(600)) == (try key(6, .command)))
+  }
+
+  @Test("a key coming up that never went, as the control shortcut's, stops it repeating if it was that key")
+  func liftedStops() throws {
+    var repeating = KeyRepeat()
+    repeating.note(try key(a), at: .zero)
+    repeating.lifted(b)
+    #expect(repeating.next != nil)
+    repeating.lifted(a)
+    #expect(repeating.next == nil)
   }
 
   @Test("a key that goes once stops the one repeating and doesn't repeat itself")

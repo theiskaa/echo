@@ -72,6 +72,37 @@ struct VisitInputTests {
     #expect(recorder.all == [.key(paste), .key(up)])
   }
 
+  @Test("a held key's repeat that comes while a paste of files waits is dropped, never sent after it in a burst")
+  func repeatWhilePasteWaits() async throws {
+    let recorder = Recorder<InputMessage>()
+    let repeats = Recorder<Key>()
+    let (steps, step) = AsyncStream<PasteHold.Step>.makeStream()
+    let clipboard = FakeClipboard()
+    let input = VisitInput(
+      clipboard: clipboard.seam,
+      pasting: { _ in
+        for await next in steps {
+          return next
+        }
+        return .missed
+      },
+      sendRepeat: { repeats.record($0) },
+      send: { recorder.record($0) }
+    )
+    let held = try #require(Key(code: 4, down: true, modifiers: []))
+    input.repeated(held)
+    #expect(repeats.all == [held])
+    clipboard.copy(Self.file)
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    input.paste(paste)
+    for _ in 1...3 {
+      input.repeated(held)
+    }
+    step.yield(.paste)
+    await eventually { recorder.all == [.key(paste)] }
+    #expect(repeats.all == [held])
+  }
+
   // An input on `clipboard` whose pastes of files or a picture all end as `step`, counting them.
   private func input(
     on clipboard: FakeClipboard,

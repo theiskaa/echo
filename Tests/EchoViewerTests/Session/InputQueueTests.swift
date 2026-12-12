@@ -35,4 +35,32 @@ struct InputQueueTests {
     var queue = InputQueue<Int>()
     #expect(queue.read(as: 1, cancelled: true) == .closed)
   }
+
+  @Test("a held key's repeat still waiting is dropped as a newer one or its key's up is put, and the up always goes")
+  func repeatsNeverPileUp() throws {
+    var queue = InputQueue<Int>()
+    let down = InputMessage.key(try #require(Key(code: 4, down: true, modifiers: [])))
+    let up = InputMessage.key(try #require(Key(code: 4, down: false, modifiers: [])))
+    let other = InputMessage.key(try #require(Key(code: 5, down: true, modifiers: [])))
+    #expect(queue.put(down) == nil)
+    for _ in 1...15 {
+      #expect(queue.put(down, isRepeat: true) == nil)
+    }
+    #expect(queue.put(other) == nil)
+    #expect(Self.drain(&queue) == [down, down, other])
+    var lifting = InputQueue<Int>()
+    #expect(lifting.put(down) == nil)
+    #expect(lifting.put(down, isRepeat: true) == nil)
+    #expect(lifting.put(up) == nil)
+    #expect(Self.drain(&lifting) == [down, up])
+  }
+
+  // Everything waiting, in order.
+  private static func drain(_ queue: inout InputQueue<Int>) -> [InputMessage] {
+    var read: [InputMessage] = []
+    while case .message(let message) = queue.read(as: 1, cancelled: false) {
+      read.append(message)
+    }
+    return read
+  }
 }

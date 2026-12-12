@@ -9,8 +9,12 @@ final class InputOutbox: Sendable {
   private let queue = Mutex(InputQueue<Reader>())
 
   /// Queues a message.
-  func put(_ message: InputMessage) {
-    let reader = queue.withLock { $0.put(message) }
+  ///
+  /// - Parameters:
+  ///   - message: The message.
+  ///   - isRepeat: Whether it is a held key's repeat, which a newer repeat or the key's up replaces while it waits.
+  func put(_ message: InputMessage, isRepeat: Bool = false) {
+    let reader = queue.withLock { $0.put(message, isRepeat: isRepeat) }
     reader?.resume(returning: message)
   }
 

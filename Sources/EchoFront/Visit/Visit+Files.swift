@@ -33,6 +33,12 @@ extension Visit {
       clipboard: front.clipboard(),
       pasting: { await VisitFiles.paste($0, on: transfers) },
       held: front.surface.held,
+      sendRepeat: { [weak self] key in
+        guard let self, self.state.sends(input: made) else {
+          return
+        }
+        self.session?.sendRepeat(key)
+      },
       send: { [weak self] message in
         guard let self, self.state.sends(input: made) else {
           return

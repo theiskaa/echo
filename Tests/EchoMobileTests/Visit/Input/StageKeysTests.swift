@@ -120,10 +120,9 @@ struct StageKeysTests {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(.test(a))
-    await eventually { clock.sleeping == 1 }
     _ = keys.began(.test(leftControl, control))
     _ = keys.began(.test(leftCommand, control | command))
+    _ = keys.began(.test(a, control | command))
     await eventually { clock.sleeping == 1 }
     #expect(keys.began(.test(grave, control | command, "`")) == .toggle)
     await eventually { clock.sleeping == 0 }

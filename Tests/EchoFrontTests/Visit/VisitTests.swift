@@ -628,6 +628,7 @@ struct VisitTests {
     let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
     let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
     try await mac.control.send(.keyRepeatPace(quick))
+    await eventually { front.paces == [.standard, quick] }
     try await mac.control.send(.keyRepeatPace(.off))
     await eventually { front.paces == [.standard, quick, .off] }
     visit.disconnect()
