@@ -28,8 +28,8 @@
       guard let input = pane?.input else {
         return
       }
-      let translation = pan.translation(in: self)
-      pan.setTranslation(.zero, in: self)
+      // The translation is read whole, never set back, which would set the speed the lift coasts at to zero too.
+      let translation = scrollTravel.step(to: pan.translation(in: self), began: pan.state == .began)
       guard !zooms(pan, scrolled: translation.y, controlling: input.controlling) else {
         return
       }

@@ -52,6 +52,8 @@
     /// Whether a scroll under way zooms the picture, as it began with ⌘ while watching, to its end whatever control
     /// does meanwhile.
     var scrollZooms = false
+    /// The trackpad's scroll's movement between its readings, from its whole translation.
+    var scrollTravel = PanTravel()
     /// The zoom's moves as a trace marks them, from its start to its let go.
     var zoomMark: OSSignpostIntervalState?
     /// When a zoom plays its light tap as it moves.
