@@ -51,13 +51,28 @@ struct StagePointerTests {
   @Test("a fast lift coasts, and a let go stops it")
   func letGoStopsCoast() {
     var pointer = StagePointer()
-    _ = pointer.scroll(CGPoint(x: 0, y: -40), phase: .began)
-    _ = pointer.scroll(.zero, phase: .ended)
+    _ = pointer.scroll(CGPoint(x: 0, y: -40), phase: .began, at: middle, in: picture)
+    _ = pointer.scroll(.zero, phase: .ended, at: middle, in: picture)
     let coasts = pointer.lift(CGPoint(x: 0, y: -2_000), at: .zero)
     #expect(coasts)
     #expect(pointer.isCoasting)
     pointer.letGo()
     #expect(!pointer.isCoasting)
+  }
+
+  @Test("a trackpad's scroll moves the pointer to where it begins before it scrolls, after a coast under way ends")
+  func scrollMovesFirst() throws {
+    var pointer = StagePointer()
+    _ = pointer.scroll(CGPoint(x: 0, y: -40), phase: .began, at: .zero, in: picture)
+    _ = pointer.scroll(.zero, phase: .ended, at: .zero, in: picture)
+    _ = pointer.lift(CGPoint(x: 0, y: -2_000), at: .zero)
+    _ = pointer.coast(at: .milliseconds(20))
+    let began = pointer.scroll(CGPoint(x: 0, y: 6), phase: .began, at: middle, in: picture)
+    let coastEnds = Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)
+    let scroll = Scroll(dx: 0, dy: Scroll.units(6), lines: false, phase: .began, momentum: .none)
+    #expect(began == [.scroll(coastEnds), try move(half, half, []), .scroll(scroll)])
+    let changed = pointer.scroll(CGPoint(x: 0, y: 6), phase: .changed, at: .zero, in: picture)
+    #expect(changed.count == 1)
   }
 
   private func move(_ x: UInt16, _ y: UInt16, _ buttons: PointerButtons) throws -> InputMessage {

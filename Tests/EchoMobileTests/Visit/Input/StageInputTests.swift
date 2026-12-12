@@ -158,6 +158,16 @@ struct StageInputTests {
     #expect(toggles.all.count == 1)
   }
 
+  @Test("a wheel's turning moves the Mac's pointer to where it begins before its first step, and its steps only scroll")
+  func wheelMovesFirst() throws {
+    let (input, sent) = StageInput.controlling()
+    input.wheel(.zero, beginsAt: inside, in: picture)
+    input.wheel(CGPoint(x: 0, y: -12), beginsAt: nil, in: picture)
+    let (x, y) = StagePointer.position(inside, in: picture)
+    let step = Scroll(dx: 0, dy: Scroll.units(-12), lines: false, phase: .none, momentum: .none)
+    #expect(sent.all == [.pointer(try #require(Pointer(x: x, y: y, buttons: []))), .scroll(step)])
+  }
+
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
   private let leftCommand = 0xE3
   private let command = 1 << 20

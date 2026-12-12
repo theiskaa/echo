@@ -125,12 +125,14 @@ extension StageInput {
     keys.row { $0.use(held: $1) }
   }
 
-  /// A trackpad's two fingers scrolled.
+  /// A trackpad's two fingers scrolled, as the Mac's pointer goes to where they begin.
   ///
   /// - Parameters:
   ///   - translation: The movement since the last, in points.
   ///   - phase: Where the gesture is.
-  func scroll(_ translation: CGPoint, phase: ScrollPhase) {
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - picture: The picture's size.
+  func scroll(_ translation: CGPoint, phase: ScrollPhase, at point: CGPoint, in picture: CGSize) {
     guard controlling else {
       return
     }
@@ -138,7 +140,7 @@ extension StageInput {
       closeTray()
       keys.row { $0.interrupt(held: $1) }
     }
-    for message in pointer.scroll(translation, phase: phase) {
+    for message in pointer.scroll(translation, phase: phase, at: point, in: picture) {
       send(message)
     }
     if phase == .ended || phase == .cancelled {
@@ -146,11 +148,22 @@ extension StageInput {
     }
   }
 
-  /// A mouse wheel stepped.
+  /// A mouse wheel stepped; as its turning begins, the Mac's pointer goes to where it turns first.
   ///
-  /// - Parameter translation: The movement, in points.
-  func wheel(_ translation: CGPoint) {
+  /// - Parameters:
+  ///   - translation: The movement, in points.
+  ///   - point: Where the pointer is as the turning begins, in the picture's own points; nil after.
+  ///   - picture: The picture's size.
+  func wheel(_ translation: CGPoint, beginsAt point: CGPoint?, in picture: CGSize) {
     guard controlling else {
+      return
+    }
+    if let point {
+      for message in pointer.scrollBegins(at: point, in: picture) {
+        send(message)
+      }
+    }
+    guard translation != .zero else {
       return
     }
     closeTray()

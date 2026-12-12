@@ -138,15 +138,22 @@ nonisolated struct StagePointer {
     clicks.reset()
   }
 
-  /// A trackpad's two fingers scrolled: a coast under way ends first, as fingers touching a Mac's trackpad end it.
+  /// A trackpad's two fingers scrolled. As they begin, a coast under way ends first, as fingers touching a Mac's
+  /// trackpad end it, then the pointer goes to where they scroll (``scrollBegins(at:in:)``).
   ///
   /// - Parameters:
   ///   - translation: The movement since the last, in points.
   ///   - phase: Where the gesture is.
-  /// - Returns: The scrolls, in order.
-  mutating func scroll(_ translation: CGPoint, phase: ScrollPhase) -> [InputMessage] {
-    momentum.scroll(ScrollMapping.trackpad(translation, phase: phase))
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: The messages, in order.
+  mutating func scroll(_ translation: CGPoint, phase: ScrollPhase, at point: CGPoint, in picture: CGSize)
+    -> [InputMessage]
+  {
+    let lead = phase == .began ? scrollBegins(at: point, in: picture) : []
+    let scrolls = momentum.scroll(ScrollMapping.trackpad(translation, phase: phase))
       .map(InputMessage.scroll)
+    return lead + scrolls
   }
 
   /// Two fingers on the glass scrolled: as far on the Mac as they moved over the picture, so what is under them stays
@@ -180,6 +187,20 @@ nonisolated struct StagePointer {
   mutating func wheel(_ translation: CGPoint, pointsPerNotch: CGFloat?) -> [InputMessage] {
     momentum.scroll(ScrollMapping.wheel(translation, pointsPerNotch: pointsPerNotch))
       .map(InputMessage.scroll)
+  }
+
+  /// A trackpad's or wheel's scroll begins: a coast under way ends where it went, then the pointer goes to where the
+  /// scroll is, as the Mac scrolls what is under its pointer, which no hover may have told it yet, as after control
+  /// began or the display changed.
+  ///
+  /// - Parameters:
+  ///   - point: Where the pointer is, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: The messages, in order; no move outside the picture.
+  mutating func scrollBegins(at point: CGPoint, in picture: CGSize) -> [InputMessage] {
+    let ends = momentum.end()
+      .map(InputMessage.scroll)
+    return [ends, move(to: point, in: picture)].compactMap(\.self)
   }
 
   /// The fingers lifted at `velocity`: whether the coast begins, which the stage's refreshes then step.

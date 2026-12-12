@@ -33,19 +33,21 @@
       guard !zooms(pan, scrolled: translation.y, controlling: input.controlling) else {
         return
       }
+      let point = pan.location(in: canvas)
+      let size = canvas.bounds.size
       switch pan.state {
       case .began:
         coaster.stop()
-        input.scroll(translation, phase: .began)
+        input.scroll(translation, phase: .began, at: point, in: size)
       case .changed:
-        input.scroll(translation, phase: .changed)
+        input.scroll(translation, phase: .changed, at: point, in: size)
       case .ended:
-        input.scroll(translation, phase: .ended)
+        input.scroll(translation, phase: .ended, at: point, in: size)
         if input.lift(pan.velocity(in: self), at: .seconds(CACurrentMediaTime())) {
           coaster.start(in: window?.windowScene)
         }
       case .cancelled, .failed:
-        input.scroll(.zero, phase: .cancelled)
+        input.scroll(.zero, phase: .cancelled, at: point, in: size)
       default:
         break
       }
@@ -57,10 +59,11 @@
       guard !zooms(pan, scrolled: translation.y, controlling: pane?.input.controlling == true) else {
         return
       }
-      guard pan.state == .began || pan.state == .changed, translation != .zero else {
+      guard pan.state == .began || pan.state == .changed else {
         return
       }
-      pane?.input.wheel(translation)
+      let begins = pan.state == .began ? pan.location(in: canvas) : nil
+      pane?.input.wheel(translation, beginsAt: begins, in: canvas.bounds.size)
     }
 
     // A scroll that began while watching, as only one with ⌘ reaches the stage then, zooms the picture about the

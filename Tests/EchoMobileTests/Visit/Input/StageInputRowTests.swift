@@ -216,10 +216,10 @@ struct StageInputRowTests {
     input.release(Click.primary, at: inside, in: picture)
     #expect(try sent.all.last == .key(KeyCode.leftCommand, false))
     input.tapRow(.shift, at: .seconds(2))
-    input.scroll(CGPoint(x: 0, y: 5), phase: .began)
-    input.scroll(CGPoint(x: 0, y: 5), phase: .changed)
+    input.scroll(CGPoint(x: 0, y: 5), phase: .began, at: inside, in: picture)
+    input.scroll(CGPoint(x: 0, y: 5), phase: .changed, at: inside, in: picture)
     #expect(input.row.latches[.shift] == .once)
-    input.scroll(.zero, phase: .ended)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
     #expect(try sent.all.last == .key(KeyCode.leftShift, false))
   }
 
