@@ -94,7 +94,7 @@
     }
 
     /// What the page says under its title while the camera can't scan.
-    static let cameraOffLine = "Pair a Mac found on this network, or type its Tailscale name below."
+    static let cameraOffLine = "Pair a Mac listed below, or type its Tailscale name."
 
     /// The page once the person said no to the camera, which Settings turns on again.
     static var addMacScanDenied: AddMacPageState {

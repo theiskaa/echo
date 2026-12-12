@@ -547,14 +547,28 @@ struct MobilePresenterTests {
     #expect(page.scan?.openSettings == nil)
   }
 
-  @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac, not scanning")
+  @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac the page shows")
   func lineWithoutCamera() {
+    let found = ListedMac(
+      id: "100.64.0.2",
+      name: "desk",
+      address: "100.64.0.2",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let facts = PageFacts(here: .iPhone, routes: [found.id: .tailnet])
     for camera in [CameraAccess.denied, .restricted, .unavailable] {
-      guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
+      let scan = ScanFacts(camera: camera)
+      guard case .add(let none) = state([], localNetworkOff: true, scan: scan).stage,
+        case .add(let listed) = state([found], chosen: .add, localNetworkOff: true, scan: scan, facts: facts).stage
+      else {
         Issue.record("the add page didn't show")
         return
       }
-      #expect(page.scan?.line == "Pair a Mac found on this network, or type its Tailscale name below.", "\(camera)")
+      #expect(none.scan?.line == "Type your Mac's Tailscale name below.", "\(camera)")
+      #expect(listed.scan?.line == "Pair a Mac listed below, or type its Tailscale name.", "\(camera)")
+      #expect(listed.groups.isEmpty == false)
     }
   }
 
