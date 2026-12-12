@@ -10,6 +10,7 @@ extension LinkListener {
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
     private let ending: Ending
+    private let visit: DoorVisit
     private let health: @Sendable () async -> LinkHealth?
     private let sides: SideArrivals
     private let tally = LinkTally()
@@ -20,16 +21,19 @@ extension LinkListener {
     ///   - connection: The connection.
     ///   - local: This Mac's key.
     ///   - ending: Fires when the connection ends.
+    ///   - visit: The connection at the door.
     ///   - health: Reads what QUIC believes of its path.
     init(
       _ connection: NetworkConnection<QUIC>,
       local: KeyHash,
       ending: Ending,
+      visit: DoorVisit,
       health: @escaping @Sendable () async -> LinkHealth?
     ) {
       self.connection = connection
       self.local = local
       self.ending = ending
+      self.visit = visit
       self.health = health
       sides = SideArrivals { Self.grantStreams($0, on: connection, unless: ending) }
     }
@@ -37,17 +41,12 @@ extension LinkListener {
     /// Takes the connection's streams for as long as Network hands them over, running `session` once its three lanes
     /// are open.
     ///
-    /// - Parameters:
-    ///   - cleared: Says its link no longer waits at the door.
-    ///   - session: The work for the connected Mac.
+    /// - Parameter session: The work for the connected Mac.
     /// - Throws: ``LinkError/closed``, however it ends.
-    func lanes(
-      cleared: @escaping @Sendable () -> Void,
-      _ session: @escaping @Sendable (Link) async -> Void
-    ) async throws(LinkError) {
+    func lanes(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
       do {
         try await connection.inboundStreams { stream in
-          try await take(stream, cleared: cleared, session)
+          try await take(stream, session)
         }
       } catch {
         throw .closed
@@ -56,14 +55,13 @@ extension LinkListener {
 
     private func take(
       _ stream: QUIC.Stream<QUICStream>,
-      cleared: @escaping @Sendable () -> Void,
       _ session: @escaping @Sendable (Link) async -> Void
     ) async throws(LinkError) {
       // A stream whose lane byte never came, as a probe that hangs up at once leaves, is kept, as are those of a lane
       // this version doesn't know, which end that stream only, so a later viewer's extra lanes don't end the link.
       // Read as bytes: a stream that ends empty hands back none, which Network's typed receive traps on.
       guard let byte = try? await stream.receive(exactly: 1).content.first, let lane = try? Lane(byte: byte) else {
-        EndedConnections.keep(stream)
+        EndedConnections.keep(stream, weighing: EndedConnections.stream)
         return
       }
       tally.received(1)
@@ -75,7 +73,12 @@ extension LinkListener {
       // handlers itself when the viewer goes, so nothing here can tell who ended a connection, and a probe from a
       // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
       // a connection the viewer left times out by itself.
-      EndedConnections.keep(stream)
+      EndedConnections.keep(stream, weighing: EndedConnections.stream)
+      // The first lane shows the key, now that a stream has arrived, and the door decides; no lane counts before.
+      guard await visit.through(LinkParameters.peer(of: connection)) else {
+        await arrivals.untilFinished()
+        return
+      }
       guard let streams = await arrivals.add(stream, as: lane) else {
         await arrivals.untilFinished()
         return
@@ -91,7 +94,7 @@ extension LinkListener {
             video: LaneStream(stream: streams.video, counting: tally),
             ending: ending,
             arrivals: sides,
-            cleared: cleared,
+            cleared: visit.letIn,
             health: health,
             tally: tally
           )

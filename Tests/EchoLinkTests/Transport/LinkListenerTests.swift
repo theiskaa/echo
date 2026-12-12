@@ -1,10 +1,11 @@
 import EchoTestSupport
-import Network
 import Testing
 
 @testable import EchoLink
 
 struct LinkListenerTests {
+  private static let stranger = KeyHash.sample("stranger")
+
   @Test(
     "a connection that hasn't opened its three lanes in time is given up, and the lanes it did open are let go",
     .timeLimit(.minutes(1))
@@ -13,8 +14,9 @@ struct LinkListenerTests {
     let arrivals = LaneArrivals<String>()
     _ = await arrivals.add("control", as: .control)
     let asked = Recorder<Duration>()
+    let visit = DoorVisit(at: Doorway(now: { .zero }), from: "10.0.0.1") { _ in false }
     // The time is up as soon as it is asked for.
-    await LinkListener.attend(arrivals, at: Doorway(now: { .zero }), from: "10.0.0.1", pause: asked.record) { _ in
+    await LinkListener.attend(arrivals, visit: visit, pause: asked.record) {
       await arrivals.untilFinished()
       throw LinkError.closed
     }
@@ -22,31 +24,33 @@ struct LinkListenerTests {
   }
 
   @Test(
-    "a connection from an address with no place left is over at once, long before its time is up",
+    "a connection turned away as its key shows is over at once, long before its time is up",
     .timeLimit(.minutes(1))
   )
-  func noPlace() async {
-    let doorway = Doorway(pace: DoorPace(room: 0), now: { .zero })
-    await LinkListener.attend(LaneArrivals<String>(), at: doorway, from: "10.0.0.1", pause: ManualClock.never) { _ in
+  func turnedAway() async {
+    let visit = DoorVisit(at: Doorway(pace: DoorPace(room: 0), now: { .zero }), from: "10.0.0.1") { _ in false }
+    await LinkListener.attend(LaneArrivals<String>(), visit: visit, pause: ManualClock.never) {
+      _ = await visit.through(Self.stranger)
       try await ManualClock.never(.seconds(1))
     }
   }
 
   @Test("a connection that was let in costs its address nothing as it ends, and one never let in takes a place")
   func letInCostsNothing() async {
-    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
-    await LinkListener.attend(LaneArrivals<String>(), at: doorway, from: "10.0.0.1", pause: ManualClock.never) {
-      cleared in
-      cleared()
+    let doorway = Doorway(now: { .zero })
+    let letIn = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
+    await LinkListener.attend(LaneArrivals<String>(), visit: letIn, pause: ManualClock.never) {
+      _ = await letIn.through(Self.stranger)
+      letIn.letIn()
       throw LinkError.closed
     }
-    await LinkListener.attend(LaneArrivals<String>(), at: doorway, from: "10.0.0.2", pause: ManualClock.never) { _ in
+    let never = DoorVisit(at: doorway, from: "10.0.0.2") { _ in false }
+    await LinkListener.attend(LaneArrivals<String>(), visit: never, pause: ManualClock.never) {
+      _ = await never.through(Self.stranger)
       throw LinkError.closed
     }
-    let turned = Recorder<String>()
-    _ = doorway.enter(from: "10.0.0.1") { turned.record("let in") }
-    _ = doorway.enter(from: "10.0.0.2") { turned.record("never let in") }
-    #expect(turned.all == ["never let in"])
+    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room)
+    #expect(doorway.places(for: "10.0.0.2") == DoorPace<DoorAddress>.room - 1)
   }
 
   @Test(
@@ -55,18 +59,22 @@ struct LinkListenerTests {
   )
   func listenerStops() async {
     let (started, start) = AsyncStream<Void>.makeStream()
-    let doorway = Doorway(now: { .zero })
+    let visit = DoorVisit(at: Doorway(now: { .zero }), from: nil) { _ in true }
+    let returned = Recorder<Bool>()
     let attending = Task {
-      await LinkListener.attend(LaneArrivals<String>(), at: doorway, from: nil, pause: ManualClock.never) { cleared in
-        cleared()
+      await LinkListener.attend(LaneArrivals<String>(), visit: visit, pause: ManualClock.never) {
         start.yield()
         try await ManualClock.never(.seconds(1))
       }
+      returned.record(true)
     }
     var starting = started.makeAsyncIterator()
     await starting.next()
+    await settle()
+    #expect(returned.all.isEmpty)
     attending.cancel()
     await attending.value
+    #expect(returned.all == [true])
   }
 
   @Test(
@@ -76,10 +84,14 @@ struct LinkListenerTests {
   func cancelled() async {
     for throwing in [false, true] {
       let listening = Task {
-        try await LinkListener.listening {
+        try await LinkListener.listening(until: Ending()) {
           do {
             try await ManualClock.never(.seconds(1))
-          } catch  where !throwing {}
+          } catch {
+            if throwing {
+              throw error
+            }
+          }
         }
       }
       listening.cancel()
@@ -92,10 +104,24 @@ struct LinkListenerTests {
   @Test("a listener that can't listen, or stops by itself, says it can't listen")
   func cantListen() async {
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening { throw LinkError.closed }
+      try await LinkListener.listening(until: Ending()) { throw LinkError.closed }
     }
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening {}
+      try await LinkListener.listening(until: Ending()) {}
+    }
+  }
+
+  @Test("a listener stops, saying it is too full, once the shared Mac keeps too much", .timeLimit(.minutes(1)))
+  func overfull() async {
+    let full = Ending()
+    let listening = Task {
+      try await LinkListener.listening(until: full) {
+        try await ManualClock.never(.seconds(1))
+      }
+    }
+    full.finish()
+    await #expect(throws: LinkError.overfull) {
+      try await listening.value
     }
   }
 }

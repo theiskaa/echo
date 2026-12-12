@@ -1,66 +1,112 @@
 import EchoTestSupport
-import Network
+import Synchronization
 import Testing
 
 @testable import EchoLink
 
 struct DoorwayTests {
-  @Test("past its room, the connection that has waited longest is turned away, never one already let in")
-  func oldestTurnedAway() {
-    let doorway = Doorway(room: 2, now: { .zero })
-    let turned = Recorder<Int>()
-    let first = doorway.enter(from: "10.0.0.1") { turned.record(1) }
-    _ = doorway.enter(from: "10.0.0.2") { turned.record(2) }
-    doorway.letIn(first)
-    _ = doorway.enter(from: "10.0.0.3") { turned.record(3) }
+  @Test("past its room, the oldest waiting from the address with the most waiting is turned away, never one let in")
+  func crowdedTurnedAway() {
+    let doorway = Doorway(room: 3, now: { .zero })
+    let turned = Recorder<String>()
+    let letIn = doorway.enter(from: "10.0.0.1") { turned.record("let in") }
+    doorway.letIn(letIn)
+    _ = doorway.enter(from: "10.0.0.2") { turned.record("other") }
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("first") }
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("second") }
     #expect(turned.all.isEmpty)
-    _ = doorway.enter(from: "10.0.0.4") { turned.record(4) }
-    #expect(turned.all == [2])
-    _ = doorway.enter(from: "10.0.0.5") { turned.record(5) }
-    #expect(turned.all == [2, 3])
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("third") }
+    #expect(turned.all == ["first"])
   }
 
-  @Test("a connection let in costs its address nothing as it leaves; one that leaves or is turned away waiting does")
-  func charged() {
-    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+  @Test("a crowd over several addresses turns its own away while it has more waiting than a lone Mac from elsewhere")
+  func severalAddresses() {
+    let doorway = Doorway(room: 8, now: { .zero })
     let turned = Recorder<String>()
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("new Mac") }
+    for host in 0..<100 {
+      _ = doorway.enter(from: DoorAddress(stringLiteral: "192.168.1.\(host % 3)")) { turned.record("crowd") }
+    }
+    #expect(turned.all == Array(repeating: "crowd", count: 93))
+  }
+
+  @Test("a crowd of one each from as many addresses as the room holds turns away the oldest waiting first")
+  func oneEach() {
+    let doorway = Doorway(room: 2, now: { .zero })
+    let turned = Recorder<String>()
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("oldest") }
+    _ = doorway.enter(from: "10.0.0.2") { turned.record("second") }
+    _ = doorway.enter(from: "10.0.0.3") { turned.record("third") }
+    #expect(turned.all == ["oldest"])
+  }
+
+  @Test("one connection is charged once: as it leaves waiting, or as it is turned away, and never again after")
+  func chargedOnce() {
+    let clock = Mutex(Duration.zero)
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 4, every: .seconds(10)), now: { clock.withLock { $0 } })
     let letIn = doorway.enter(from: "10.0.0.1") {}
     doorway.letIn(letIn)
     doorway.leave(letIn)
-    let left = doorway.enter(from: "10.0.0.2") {}
+    #expect(doorway.places(for: "10.0.0.1") == 4)
+    let left = doorway.enter(from: "10.0.0.1") {}
     doorway.leave(left)
-    // Waiting, turned away for the next, which then leaves after it was let in.
-    _ = doorway.enter(from: "10.0.0.3") {}
-    let after = doorway.enter(from: "10.0.0.4") {}
+    doorway.leave(left)
+    doorway.letIn(left)
+    #expect(doorway.places(for: "10.0.0.1") == 3)
+    let turned = doorway.enter(from: "10.0.0.1") {}
+    let after = doorway.enter(from: "10.0.0.2") {}
+    doorway.leave(turned)
+    #expect(doorway.places(for: "10.0.0.1") == 2)
     doorway.letIn(after)
-    // Each let in as it comes, so none turns another away.
-    for address: NWEndpoint.Host in ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4"] {
-      doorway.letIn(doorway.enter(from: address) { turned.record("\(address)") })
-    }
-    #expect(turned.all == ["10.0.0.2", "10.0.0.3"])
+    clock.withLock { $0 = .seconds(20) }
+    #expect(doorway.places(for: "10.0.0.1") == 4)
+    #expect(doorway.places(for: "10.0.0.2") == 4)
   }
 
-  @Test("a connection from an address with no place left is turned away at once and never waits, nor counts")
+  @Test("a connection from an address with no place left is turned away at once and never waits")
   func noPlace() {
-    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    let clock = Mutex(Duration.zero)
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { clock.withLock { $0 } })
     let turned = Recorder<Int>()
     doorway.leave(doorway.enter(from: "10.0.0.1") {})
     let waiting = doorway.enter(from: "10.0.0.2") { turned.record(2) }
+    clock.withLock { $0 = .milliseconds(500) }
     let refused = doorway.enter(from: "10.0.0.1") { turned.record(1) }
     #expect(turned.all == [1])
-    // Leaving after it was turned away takes no second place, and the one waiting is still in.
     doorway.leave(refused)
     doorway.letIn(waiting)
     #expect(turned.all == [1])
+    clock.withLock { $0 = .milliseconds(1_200) }
+    #expect(doorway.places(for: "10.0.0.1") == 1)
   }
 
-  @Test("a connection whose address can't be read is never paced")
+  @Test("a connection whose handshake proved its address and whose key never showed takes a place; none without one")
+  func unshown() {
+    let doorway = Doorway(pace: DoorPace(room: 2, every: .seconds(1)), now: { .zero })
+    doorway.leftUnshown(from: "10.0.0.1")
+    doorway.leftUnshown(from: nil)
+    #expect(doorway.places(for: "10.0.0.1") == 1)
+  }
+
+  @Test("connections whose address can't be read are never paced, and share one address in the room")
   func unknown() {
-    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
-    let turned = Recorder<Int>()
+    let doorway = Doorway(room: 2, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    let turned = Recorder<String>()
     for _ in 0..<3 {
-      doorway.leave(doorway.enter(from: nil) { turned.record(1) })
+      doorway.leave(doorway.enter(from: nil) { turned.record("left") })
     }
     #expect(turned.all.isEmpty)
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("named") }
+    for _ in 0..<3 {
+      _ = doorway.enter(from: nil) { turned.record("unnamed") }
+    }
+    #expect(turned.all == ["unnamed", "unnamed"])
+  }
+
+  @Test("the place a connection with no address takes is said once")
+  func unnamedOnce() {
+    let doorway = Doorway(now: { .zero })
+    #expect(doorway.unnamed())
+    #expect(!doorway.unnamed())
   }
 }

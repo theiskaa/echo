@@ -192,22 +192,30 @@
     }
 
     @Test(
-      "an address with no place left is turned away at once, and a Mac on another address still gets in",
+      "an address with no place left is turned away as a key not paired shows, while a paired key from it gets in",
       .timeLimit(.minutes(1))
     )
     func noPlace() async throws {
       let host = Identity.sample("host")
-      let viewer = Identity.sample("viewer")
+      let stranger = Identity.sample("stranger")
+      let paired = Identity.sample("paired")
       let port = UInt16.random(in: 40_000...60_000)
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       // A clock nobody moves: no place comes back, and no connection's time to open its lanes is up.
       let listening = Task {
         defer { arrived.finish() }
-        try await LinkListener(identity: host, advert: nil, port: port, pace: DoorPace(room: 1), clock: ManualClock())
-          .run { link in
-            arrived.yield(link.peer)
-            await link.untilClosed()
-          }
+        try await LinkListener(
+          identity: host,
+          advert: nil,
+          port: port,
+          paired: { $0 == paired.keyHash },
+          pace: DoorPace(room: 1),
+          clock: ManualClock()
+        )
+        .run { link in
+          arrived.yield(link.peer)
+          await link.untilClosed()
+        }
       }
       defer { listening.cancel() }
       var sessions = peers.makeAsyncIterator()
@@ -215,14 +223,17 @@
       // takes the address's place.
       var waiting: [Link] = []
       for _ in 0..<Doorway.room + 1 {
-        waiting.append(try await Self.dial("127.0.0.1", port: port, as: viewer))
-        #expect(await sessions.next() == viewer.keyHash)
+        waiting.append(try await Self.dial("127.0.0.1", port: port, as: stranger))
+        #expect(await sessions.next() == stranger.keyHash)
       }
-      await #expect(throws: LinkError.unreachable("host")) {
-        try await Self.dial("127.0.0.1", port: port, as: viewer, within: .seconds(1))
-      }
-      waiting.append(try await Self.dial("::1", port: port, as: viewer))
-      #expect(await sessions.next() == viewer.keyHash)
+      await waiting[0].untilClosed()
+      // Its handshake finishes, and it is turned away as its first lane shows its key, before any session.
+      let refused = try? await Self.dial("127.0.0.1", port: port, as: stranger, within: .seconds(2))
+      await refused?.untilClosed()
+      waiting.append(try await Self.dial("127.0.0.1", port: port, as: paired))
+      #expect(await sessions.next() == paired.keyHash)
+      waiting.append(try await Self.dial("::1", port: port, as: stranger))
+      #expect(await sessions.next() == stranger.keyHash)
       withExtendedLifetime(waiting) {}
     }
 
@@ -244,7 +255,14 @@
 
     // On the system's clock: a real connection's time is real.
     private static func listener(as host: Identity, on port: UInt16) -> LinkListener {
-      LinkListener(identity: host, advert: nil, port: port, pace: DoorPace(), clock: ContinuousClock())
+      LinkListener(
+        identity: host,
+        advert: nil,
+        port: port,
+        paired: { _ in false },
+        pace: DoorPace(),
+        clock: ContinuousClock()
+      )
     }
 
     private static func dial(

@@ -1,11 +1,12 @@
-/// How fast the shared Mac's door takes, from each address, the connections it never lets in.
+/// How fast the shared Mac's door takes, from each address, connections that show no paired key and are never let in.
 ///
-/// What such a connection leaves is kept for as long as Echo runs, as `EndedConnections` says: the connection, about
-/// 6 KB, and the streams it opened, at most `LinkParameters.streams` of about 15 KB each (loopback, macOS 27). So each
-/// address has places for them: a connection from it that leaves without being let in, or is turned away while it
-/// waits, takes one, and they come back one each ``every``. With none free, the address's next connection is turned
-/// away before its handshake, which leaves the connection alone. A connection that is let in costs its address nothing,
-/// and no address takes another's places, so a paired Mac is never slowed by a crowd from somewhere else.
+/// What such a connection leaves is kept for as long as Echo runs, as `EndedConnections` says: the connection, 5 to
+/// 10 KB, and the streams it opened, at most `LinkParameters.streams` of about 15 KB each (loopback, macOS 27). So
+/// each address has places for them: one whose handshake proved it came from there and that leaves without being let
+/// in, or is turned away, takes one, and they come back one each ``every``. With none free, the address's next
+/// connection that shows no paired key is turned away as its first stream comes, and owes nothing more. A paired key
+/// never takes a place and is never turned away, and a connection whose handshake never finished proved no address,
+/// so it charges none.
 ///
 /// Generic over the address, so the rules are tested without Network.
 struct DoorPace<Address: Hashable & Sendable>: Sendable {
@@ -15,24 +16,24 @@ struct DoorPace<Address: Hashable & Sendable>: Sendable {
     var since = Duration.zero
   }
 
-  /// The places of each address. One viewer's panel asks each Mac once, or twice with its route, and a dial races
-  /// two addresses; none of those is let in, nor is a probe from a Mac of another version, and each waits at the door
-  /// until a newer connection turns it away (`LinkListener`): four doors' worth (`Doorway.room`) of these from one Mac
-  /// at once fit.
+  /// The places of each address. Only a connection whose handshake proved its address and that showed no paired key
+  /// takes one, so a Mac not yet paired spends them: its panel asks each Mac once, or twice with its route, and its
+  /// dial to pair races two routes, a handful at once; a pairing that a person takes a minute to allow keeps it
+  /// dialling no faster than one a second. Thirty-two holds four panels' worth of those at once with half the places
+  /// to spare.
   static var room: Int {
     32
   }
 
-  /// How long a place stays taken. A viewer whose link went silent dials a standby once a second at most, and a standby
-  /// it then doesn't need is never let in: a place a second keeps one viewer on the worst link from ever running its
-  /// places out.
+  /// How long a place stays taken. A Mac not yet paired dials again at most once a second, so one a second keeps it
+  /// from running its places out, while an address that keeps at it gets one proven connection a second at most.
   static var every: Duration {
     .seconds(1)
   }
 
   /// The most addresses remembered. A household's Macs, iPads and iPhones each reach the shared Mac by up to three
-  /// addresses (IPv4, IPv6 and Tailscale): this holds twenty of them at once, at some 50 bytes an address. Past it, the
-  /// address whose places come back soonest is forgotten, which only gives it its places back early.
+  /// addresses (IPv4, an IPv6 /64 and Tailscale): this holds twenty of them at once, at some 50 bytes an address. Past
+  /// it, the address whose places come back soonest is forgotten, which only gives it its places back early.
   static var remembered: Int {
     64
   }
@@ -67,29 +68,29 @@ struct DoorPace<Address: Hashable & Sendable>: Sendable {
     return max(0, room - places.taken + back(places, at: now))
   }
 
-  /// A connection from `address` left without being let in: it takes a place until its turn to come back.
+  /// A connection from `address` left without being let in: it takes a place until its turn to come back. One from an
+  /// address with no place left takes none, so an address is never owed more than its places, and has them all back
+  /// within `room` turns of ``every`` once it stops.
   ///
   /// - Parameters:
   ///   - address: Where it came from.
   ///   - now: The time on the clock.
   mutating func left(_ address: Address, at now: Duration) {
     if places[address] == nil, places.count >= remembered {
-      forget(at: now)
+      forget()
     }
     var taking = places[address, default: Places()]
     let back = back(taking, at: now)
     taking.taken -= back
     taking.since = taking.taken == 0 ? now : taking.since + every * back
-    taking.taken += 1
+    taking.taken = min(taking.taken + 1, room)
     places[address] = taking
   }
 
-  // Makes room for one more address: those whose places are all back go first, as they cost nothing to forget; with
-  // none, the one whose places all come back soonest.
-  private mutating func forget(at now: Duration) {
-    places = places.filter { back($0.value, at: now) < $0.value.taken }
-    let soonest = places.min { allBack($0.value) < allBack($1.value) }
-    if places.count >= remembered, let soonest {
+  // Makes room for one more address: the one whose places all come back soonest is forgotten, one whose places are
+  // all back already first of all.
+  private mutating func forget() {
+    if let soonest = places.min(by: { allBack($0.value) < allBack($1.value) }) {
       places[soonest.key] = nil
     }
   }

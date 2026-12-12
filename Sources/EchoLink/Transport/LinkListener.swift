@@ -1,12 +1,14 @@
 import Network
 
 /// The shared Mac's side: listens on Echo's port and hands each connection on as a ``Link`` once its three lanes are
-/// open. Any key may reach the hello; `Admission` decides who gets in.
+/// open. Any key may reach the hello; `Admission` decides who gets in, and a key that isn't paired waits at the door
+/// meanwhile (`DoorVisit`).
 public struct LinkListener: Sendable {
   private let identity: Identity
   private let advert: Advert?
   private let port: UInt16
-  private let pace: DoorPace<NWEndpoint.Host>
+  private let paired: @Sendable (KeyHash) async -> Bool
+  private let pace: DoorPace<DoorAddress>
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
 
@@ -15,8 +17,10 @@ public struct LinkListener: Sendable {
   /// - Parameters:
   ///   - identity: This Mac's certificate.
   ///   - advert: How it shows itself on the local network, if at all.
-  public init(identity: Identity, advert: Advert?) {
-    self.init(identity: identity, advert: advert, clock: ContinuousClock())
+  ///   - paired: Whether a key is paired here, so its connections never wait at the door; none unless said.
+  public init(identity: Identity, advert: Advert?, paired: @escaping @Sendable (KeyHash) async -> Bool = { _ in false })
+  {
+    self.init(identity: identity, advert: advert, paired: paired, clock: ContinuousClock())
   }
 
   /// Creates a listener on Echo's port.
@@ -24,9 +28,22 @@ public struct LinkListener: Sendable {
   /// - Parameters:
   ///   - identity: This Mac's certificate.
   ///   - advert: How it shows itself on the local network, if at all.
+  ///   - paired: Whether a key is paired here, so its connections never wait at the door; none unless said.
   ///   - clock: The clock a connection's time to open its lanes, and the door's pace, are counted on.
-  public init(identity: Identity, advert: Advert?, clock: some Clock<Duration>) {
-    self.init(identity: identity, advert: advert, port: LinkParameters.port, pace: DoorPace(), clock: clock)
+  public init(
+    identity: Identity,
+    advert: Advert?,
+    paired: @escaping @Sendable (KeyHash) async -> Bool = { _ in false },
+    clock: some Clock<Duration>
+  ) {
+    self.init(
+      identity: identity,
+      advert: advert,
+      port: LinkParameters.port,
+      paired: paired,
+      pace: DoorPace(),
+      clock: clock
+    )
   }
 
   // The same, on another port, as a test listens beside a running Echo, with the door's pace it asks for.
@@ -34,12 +51,14 @@ public struct LinkListener: Sendable {
     identity: Identity,
     advert: Advert?,
     port: UInt16,
-    pace: DoorPace<NWEndpoint.Host>,
+    paired: @escaping @Sendable (KeyHash) async -> Bool,
+    pace: DoorPace<DoorAddress>,
     clock: some Clock<Duration>
   ) {
     self.identity = identity
     self.advert = advert
     self.port = port
+    self.paired = paired
     self.pace = pace
     pause = { try await clock.sleep(for: $0) }
     elapsed = clock.elapsed()
@@ -48,9 +67,14 @@ public struct LinkListener: Sendable {
   /// Listens until cancelled, running `session` for each connection; a connection is done with once `session` returns.
   ///
   /// - Parameter session: The work for one connected Mac.
-  /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/closed`` once cancelled.
+  /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/overfull`` once this Mac keeps
+  ///   too much of what connections left (`EndedConnections`), ``LinkError/closed`` once cancelled.
   public func run(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
-    try await Self.listening { [identity, advert, port, pace, pause, elapsed] in
+    guard !EndedConnections.isFull else {
+      throw .overfull
+    }
+    let full = Ending()
+    try await Self.listening(until: full) { [identity, advert, port, paired, pace, pause, elapsed] in
       let bonjour = advert.map { advert in
         BonjourListenerProvider(
           name: advert.name,
@@ -63,24 +87,45 @@ public struct LinkListener: Sendable {
         using: LinkParameters.parameters(identity) { _ in true }
           .localPort(NWEndpoint.Port(integerLiteral: port))
       )
-      let doorway = Doorway(pace: pace, now: elapsed)
+      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, full: full)
       try await listener.run { connection in
-        await Self.serve(connection, local: identity.keyHash, doorway: doorway, pause: pause, session)
+        await Self.serve(connection, local: identity.keyHash, door: door, pause: pause, session)
       }
     }
   }
 
-  /// Runs `listen` until it ends, which only its failing or the caller being cancelled ends, and says how it ended.
+  /// Runs `listen` until it ends, which only its failing, `full` firing or the caller being cancelled ends, and says
+  /// how it ended.
   ///
-  /// - Parameter listen: Listens.
-  /// - Throws: ``LinkError/closed`` once cancelled, whether `listen` then returns or throws; ``LinkError/cantListen``
-  ///   otherwise.
-  static func listening(_ listen: () async throws -> Void) async throws(LinkError) {
+  /// - Parameters:
+  ///   - full: Fires once the shared Mac keeps too much of what connections left.
+  ///   - listen: Listens.
+  /// - Throws: ``LinkError/closed`` once cancelled, whether `listen` then returns or throws; ``LinkError/overfull``
+  ///   once `full` fired; ``LinkError/cantListen`` otherwise.
+  static func listening(
+    until full: Ending,
+    _ listen: @escaping @Sendable () async throws -> Void
+  ) async throws(LinkError) {
     do {
-      try await listen()
+      try await withThrowingTaskGroup(of: Void.self) { group in
+        group.addTask { try await listen() }
+        group.addTask {
+          await full.wait()
+          // Cancelled as listening ended for another reason: nothing to say.
+          guard Task.isCancelled else {
+            throw LinkError.overfull
+          }
+        }
+        defer { group.cancelAll() }
+        try await group.next()
+      }
     } catch {
       guard !Task.isCancelled else {
         throw .closed
+      }
+      if case LinkError.overfull = error {
+        Log.link.error("Stopped sharing: it keeps too much of the connections it took")
+        throw .overfull
       }
       Log.link.error("Can't listen: \(String(describing: error), privacy: .public)")
       throw .cantListen
@@ -92,6 +137,14 @@ public struct LinkListener: Sendable {
     throw .closed
   }
 
+  // What every connection the listener takes shares: the door, how a paired key is known, and the ending that stops
+  // sharing once too much is kept.
+  private struct Door: Sendable {
+    let doorway: Doorway
+    let paired: @Sendable (KeyHash) async -> Bool
+    let full: Ending
+  }
+
   // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
   // turned away at the door is dropped at once, for a crowd behind it. Every way out ends in an error that only means
   // the connection is over, which is the normal end of a session. Network isn't done with one whose session ended
@@ -101,7 +154,7 @@ public struct LinkListener: Sendable {
   private static func serve(
     _ connection: NetworkConnection<QUIC>,
     local: KeyHash,
-    doorway: Doorway,
+    door: Door,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async {
@@ -109,52 +162,51 @@ public struct LinkListener: Sendable {
     // release can be its last copy: its deinit then cancels its group from inside the group's cleanup, under the lock
     // that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's probe that hung
     // up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
-    EndedConnections.keep(connection)
-    // Read while the connection is still being set up: its handshake begins only as its streams are asked for, and
-    // Network names the other end only in its path by then (macOS 27, loopback).
-    let address: NWEndpoint.Host? =
-      switch connection.currentPath?.remoteEndpoint {
-      case .hostPort(let host, _): host
-      default: nil
-      }
+    EndedConnections.keep(connection, weighing: EndedConnections.connection)
+    if EndedConnections.isFull {
+      door.full.finish()
+    }
+    // Read while the connection is still being set up: Network names the other end only in its path by then (macOS
+    // 27, loopback). Only a finished handshake proves it.
+    let address = DoorAddress(connection.currentPath?.remoteEndpoint)
+    if address == nil, door.doorway.unnamed() {
+      Log.link.notice("A connection came from an address Network didn't name; such connections share one at the door")
+    }
+    let visit = DoorVisit(at: door.doorway, from: address, paired: door.paired)
     let ending = Ending()
     _ = connection.onStateUpdate { _, state in
+      if state == .ready {
+        visit.handshook()
+      }
       LinkParameters.report(state, to: ending)
     }
-    let taken = Taken(connection, local: local, ending: ending) {
+    let taken = Taken(connection, local: local, ending: ending, visit: visit) {
       await LinkHealth.read(connection, pause: pause)
     }
-    await attend(taken.arrivals, at: doorway, from: address, pause: pause) { cleared in
-      try await taken.lanes(cleared: cleared, session)
+    await attend(taken.arrivals, visit: visit, pause: pause) {
+      try await taken.lanes(session)
     }
   }
 
-  /// Waits on one connection until it is over: its time to open its lanes ran out, it was turned away at the door, at
-  /// once when its address has no place left, or the listener stopped. Its lanes are asked for even then, as that is
-  /// what ends a connection: one turned away and never asked kept four times the memory, and was handed over again as
-  /// the other Mac sent its handshake again (macOS 27, loopback). Generic over the stream, so the rules are tested
-  /// without a connection.
+  /// Waits on one connection until it is over: its time to open its lanes ran out, it was turned away at the door, or
+  /// the listener stopped. The door turns a connection away only from a stream's handler, so only once its lanes were
+  /// asked for, which is what ends a connection. Generic over the stream, so the rules are tested without a connection.
   ///
   /// - Parameters:
   ///   - arrivals: The connection's lanes as they come.
-  ///   - doorway: The door it waits at until it is let in.
-  ///   - address: Where it came from, if Network said.
+  ///   - visit: The connection at the door, told when it ends.
   ///   - pause: The clock's sleep.
-  ///   - lanes: Takes the connection's streams and runs its session, which calls `cleared` once it is let in; it ends,
-  ///     throwing, as the connection does.
+  ///   - lanes: Takes the connection's streams and runs its session; it ends, throwing, as the connection does.
   static func attend<Stream: Sendable>(
     _ arrivals: LaneArrivals<Stream>,
-    at doorway: Doorway,
-    from address: NWEndpoint.Host?,
+    visit: DoorVisit,
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    lanes: @escaping @Sendable (_ cleared: @escaping @Sendable () -> Void) async throws -> Void
+    lanes: @escaping @Sendable () async throws -> Void
   ) async {
-    let turnedAway = Ending()
-    let ticket = doorway.enter(from: address) { turnedAway.finish() }
-    defer { doorway.leave(ticket) }
+    defer { visit.left() }
     try? await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask {
-        try await lanes { doorway.letIn(ticket) }
+        try await lanes()
       }
       group.addTask {
         try await pause(LinkParameters.laneLimit)
@@ -163,7 +215,7 @@ public struct LinkListener: Sendable {
         }
       }
       group.addTask {
-        await turnedAway.wait()
+        await visit.turnedAway.wait()
         // Cancelled as the group ends for another reason: nothing to end.
         guard Task.isCancelled else {
           await arrivals.finish()

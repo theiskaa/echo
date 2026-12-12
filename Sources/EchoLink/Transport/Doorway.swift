@@ -1,32 +1,32 @@
-import Network
 import Synchronization
 
-/// The shared Mac's door: who is in but not yet let in, and from which addresses it takes no more for now.
+/// The shared Mac's door, for connections whose first stream showed a key that isn't paired: which of them wait to be
+/// let in, and from which addresses it takes no more for now. A paired key never comes here (`DoorVisit`).
 ///
-/// A connection waits from when it is taken until it is let in: a paired Mac before its welcome, a new one before its
-/// request reaches the person. Past `room` of them, the one that has waited longest is turned away, so a crowd can't
-/// hold the shared Mac and can't keep a real Mac out either: it would have to arrive faster than one gets in. One
-/// that is turned away, or ends still waiting, was never let in: what it leaves is kept for good, so each address's
-/// connections of that kind are taken only at ``DoorPace``'s pace, and one from an address with no place left is
-/// turned away as it comes.
+/// A connection waits from when its key showed until it is let in, as a new Mac before its request reaches the person.
+/// Past `room` of them, the oldest from the address with the most waiting is turned away, so a crowd turns its own away
+/// first, and reaches one waiting from elsewhere only with one each from as many proven addresses as the room holds;
+/// then the oldest waiting goes, as a Mac that answers is let in within moments of its request. One that is turned
+/// away, or ends still waiting, was never let in: what it leaves is kept for good, so each address takes such
+/// connections only at ``DoorPace``'s pace, and one from an address with no place left is turned away as its key shows.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as a link says it was let in from where nothing waits
 /// (`Link.cleared`).
 final class Doorway: Sendable {
   private struct Waiting {
     let ticket: Int
-    let address: NWEndpoint.Host?
+    let address: DoorAddress?
     let turnAway: @Sendable () -> Void
   }
 
   private struct State {
     var next = 0
     var waiting: [Waiting] = []
-    var pace: DoorPace<NWEndpoint.Host>
+    var pace: DoorPace<DoorAddress>
+    var unnamed = false
   }
 
-  /// How many connections may wait at once: a viewer, its reconnect and a few Macs' panels asking at once fit with
-  /// room to spare.
+  /// How many connections may wait at once: a new Mac's request and a few panels asking at once fit with room to spare.
   static let room = 8
 
   private let room: Int
@@ -39,24 +39,22 @@ final class Doorway: Sendable {
   ///   - room: How many may wait at once.
   ///   - pace: How fast it takes, from each address, connections it never lets in.
   ///   - now: The time, on the clock the pace is counted on.
-  init(
-    room: Int = Doorway.room,
-    pace: DoorPace<NWEndpoint.Host> = DoorPace(),
-    now: @escaping @Sendable () -> Duration
-  ) {
+  init(room: Int = Doorway.room, pace: DoorPace<DoorAddress> = DoorPace(), now: @escaping @Sendable () -> Duration) {
     self.room = room
     self.now = now
     state = Mutex(State(pace: pace))
   }
 
-  /// Counts a new connection. One from an address with no place left is turned away at once and never waits; when one
-  /// more waiting makes too many, the one waiting longest is turned away.
+  /// A connection's first stream showed a key that isn't paired. One from an address with no place left is turned away
+  /// at once; otherwise it waits, and when that makes too many, the oldest from the address
+  /// with the most waiting is turned away.
   ///
   /// - Parameters:
-  ///   - address: Where it came from; one whose address can't be read is never paced.
+  ///   - address: Where it came from; those whose address can't be read are never paced, and count as one address in
+  ///     the room.
   ///   - turnAway: Ends this connection, if it is ever the one turned away.
   /// - Returns: Its ticket, for ``letIn(_:)`` and ``leave(_:)``.
-  func enter(from address: NWEndpoint.Host?, turnAway: @escaping @Sendable () -> Void) -> Int {
+  func enter(from address: DoorAddress?, turnAway: @escaping @Sendable () -> Void) -> Int {
     let (ticket, turned) = state.withLock { state -> (Int, (@Sendable () -> Void)?) in
       let ticket = state.next
       state.next += 1
@@ -68,9 +66,9 @@ final class Doorway: Sendable {
       guard state.waiting.count > room else {
         return (ticket, nil)
       }
-      let oldest = state.waiting.removeFirst()
-      Self.left(oldest, in: &state, at: time)
-      return (ticket, oldest.turnAway)
+      let crowded = state.waiting.remove(at: Self.crowded(state.waiting))
+      Self.left(crowded, in: &state, at: time)
+      return (ticket, crowded.turnAway)
     }
     turned?()
     return ticket
@@ -99,11 +97,51 @@ final class Doorway: Sendable {
     }
   }
 
+  /// A connection whose handshake finished, so proved where it came from, ended before any stream showed its key: it
+  /// takes one of its address's places, as it may not be paired.
+  ///
+  /// - Parameter address: Where it came from.
+  func leftUnshown(from address: DoorAddress?) {
+    guard let address else {
+      return
+    }
+    state.withLock { $0.pace.left(address, at: now()) }
+  }
+
+  /// The places free now for an address.
+  ///
+  /// - Parameter address: The address.
+  /// - Returns: How many more of its connections may leave without being let in.
+  func places(for address: DoorAddress) -> Int {
+    state.withLock { $0.pace.free(for: address, at: now()) }
+  }
+
+  /// Notes a connection whose address can't be read.
+  ///
+  /// - Returns: Whether it is the first, so it is said once.
+  func unnamed() -> Bool {
+    state.withLock { state in
+      defer { state.unnamed = true }
+      return !state.unnamed
+    }
+  }
+
   private static func stopsWaiting(_ ticket: Int, in state: inout State) -> Waiting? {
     guard let index = state.waiting.firstIndex(where: { $0.ticket == ticket }) else {
       return nil
     }
     return state.waiting.remove(at: index)
+  }
+
+  // The oldest waiting from the address with the most waiting: the first, in arrival order, whose address has as many
+  // as any.
+  private static func crowded(_ waiting: [Waiting]) -> Int {
+    var counts: [DoorAddress?: Int] = [:]
+    for one in waiting {
+      counts[one.address, default: 0] += 1
+    }
+    let most = counts.values.max() ?? 0
+    return waiting.firstIndex { counts[$0.address] == most } ?? 0
   }
 
   // A connection that waited leaves without being let in: its address, when known, gives up a place.
