@@ -29,24 +29,20 @@ extension ViewerWords {
 
   /// Why the device saves: the card's title, the mark's value for VoiceOver, and the stats card's Saving line.
   static func savingReason(_ reason: SavingReason, here: Here) -> String {
-    switch (reason, here) {
-    case (.lowPowerMode, _):
+    switch reason {
+    case .lowPowerMode:
       String(localized: "Low Power Mode is on", comment: "Viewer: why this device saves; the mode is iOS's own name")
-    case (.lowDataMode, _):
+    case .lowDataMode:
       String(localized: "Low Data Mode is on", comment: "Viewer: why this device saves; the mode is iOS's own name")
-    case (.warm, .mac), (.warm, .iPad):
-      String(localized: "This iPad is warm", comment: "Viewer: why this device saves, when the system says it is warm")
-    case (.hot, .mac), (.hot, .iPad):
-      String(localized: "This iPad is hot", comment: "Viewer: why this device saves, when the system says it is hot")
-    case (.warm, .iPhone):
+    case .warm:
       String(
-        localized: "This iPhone is warm",
-        comment: "Viewer on an iPhone: why this device saves, when the system says it is warm"
+        localized: "\(here.inHand.namedFirst) is warm",
+        comment: "Viewer: why this device saves, when the system says it is warm; it is named as \"This iPad\""
       )
-    case (.hot, .iPhone):
+    case .hot:
       String(
-        localized: "This iPhone is hot",
-        comment: "Viewer on an iPhone: why this device saves, when the system says it is hot"
+        localized: "\(here.inHand.namedFirst) is hot",
+        comment: "Viewer: why this device saves, when the system says it is hot; it is named as \"This iPad\""
       )
     }
   }
@@ -59,57 +55,40 @@ extension ViewerWords {
   }
 
   static func savingScreen(_ name: String, here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "This iPad's screen may sleep sooner while \(name)'s screen is still.",
-        comment: "Viewer: on the saving card, when this device's screen sleeps sooner; the name is the Mac's"
-      )
-    case .iPhone:
-      String(
-        localized: "This iPhone's screen may sleep sooner while \(name)'s screen is still.",
-        comment: "Viewer on an iPhone: on the saving card, when its screen sleeps sooner; the name is the Mac's"
-      )
-    }
+    String(
+      localized: "\(here.inHand.namedFirst)'s screen may sleep sooner while \(name)'s screen is still.",
+      comment: """
+        Viewer: on the saving card, when this device's screen sleeps sooner; it is named as "This iPad", and the \
+        second name is the Mac's
+        """
+    )
   }
 
   static func savingHeatFootnote(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "A warm iPad slows the picture even with Save Energy off, to protect it.",
-        comment: "Viewer: under Save Energy on the saving card, while this device is warm or hot"
-      )
-    case .iPhone:
-      String(
-        localized: "A warm iPhone slows the picture even with Save Energy off, to protect it.",
-        comment: "Viewer on an iPhone: under Save Energy on the saving card, while it is warm or hot"
-      )
-    }
+    String(
+      localized: "A warm \(here.inHand.kind) slows the picture even with Save Energy off, to protect it.",
+      comment: "Viewer: under Save Energy on the saving card, while this device, named as \"iPad\", is warm or hot"
+    )
   }
 
   /// The note at the picture's foot while the picture is slower for the device's sake.
   static func savingNote(_ note: SavingShown.Note, name: String, here: Here) -> String {
-    switch (note, here) {
-    case (.hot, .mac), (.hot, .iPad):
+    switch note {
+    case .hot:
       String(
-        localized: "This iPad is hot. \(name)'s picture is slower until it cools.",
-        comment: "Viewer: the note at the picture's foot while this device is hot; the name is the Mac's"
+        localized: "\(here.inHand.namedFirst) is hot. \(name)'s picture is slower until it cools.",
+        comment: """
+          Viewer: the note at the picture's foot while this device, named as "This iPad", is hot; the second name is \
+          the Mac's
+          """
       )
-    case (.hot, .iPhone):
+    case .warm:
       String(
-        localized: "This iPhone is hot. \(name)'s picture is slower until it cools.",
-        comment: "Viewer on an iPhone: the note at the picture's foot while it is hot; the name is the Mac's"
-      )
-    case (.warm, .mac), (.warm, .iPad):
-      String(
-        localized: "This iPad is warm. \(name)'s picture is slower until it cools.",
-        comment: "Viewer: the note at the picture's foot while this device is warm and Save Energy is off"
-      )
-    case (.warm, .iPhone):
-      String(
-        localized: "This iPhone is warm. \(name)'s picture is slower until it cools.",
-        comment: "Viewer on an iPhone: the note at the picture's foot while it is warm and Save Energy is off"
+        localized: "\(here.inHand.namedFirst) is warm. \(name)'s picture is slower until it cools.",
+        comment: """
+          Viewer: the note at the picture's foot while this device, named as "This iPad", is warm and Save Energy is \
+          off; the second name is the Mac's
+          """
       )
     }
   }

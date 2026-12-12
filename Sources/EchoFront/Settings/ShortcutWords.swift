@@ -40,28 +40,18 @@ package enum ShortcutWords {
   }
 
   package static func refused(_ refusal: ControlShortcut.Refusal, keys: String, here: Here) -> String {
-    switch (refusal, here) {
-    case (.needsModifier, _):
+    switch refusal {
+    case .needsModifier:
       String(
         localized: "\(keys) needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac.",
         comment: "Settings: a control shortcut refused, with the shortcut typed"
       )
-    case (.systemKeeps, .mac):
+    case .systemKeeps:
       String(
-        localized: "macOS keeps \(keys) for itself.",
-        comment: "Settings: a control shortcut refused, with the shortcut typed"
+        localized: "\(here.system) keeps \(keys) for itself.",
+        comment: "Settings: a control shortcut refused; this device's system, as macOS, then the shortcut typed"
       )
-    case (.systemKeeps, .iPad):
-      String(
-        localized: "iPadOS keeps \(keys) for itself.",
-        comment: "Settings on iPad: a control shortcut refused, with the shortcut typed"
-      )
-    case (.systemKeeps, .iPhone):
-      String(
-        localized: "iOS keeps \(keys) for itself.",
-        comment: "Settings on iPhone: a control shortcut refused, with the shortcut typed"
-      )
-    case (.echoUses, _):
+    case .echoUses:
       String(
         localized: "Echo's menus use \(keys).",
         comment: "Settings: a control shortcut refused, with the shortcut typed"

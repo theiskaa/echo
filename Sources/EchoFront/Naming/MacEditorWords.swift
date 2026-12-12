@@ -42,23 +42,10 @@ package enum MacEditorWords {
   /// - Parameter here: That device.
   /// - Returns: The line.
   static func onlyHere(_ here: Here) -> String {
-    switch here {
-    case .mac:
-      String(
-        localized: "Only this Mac uses this name.",
-        comment: "Name and icon editor, for another Mac: under the name"
-      )
-    case .iPad:
-      String(
-        localized: "Only this iPad uses this name.",
-        comment: "Name and icon editor, for a Mac: under the name, which only the device in hand uses"
-      )
-    case .iPhone:
-      String(
-        localized: "Only this iPhone uses this name.",
-        comment: "Name and icon editor on an iPhone, for a Mac: under the name, which only the iPhone uses"
-      )
-    }
+    String(
+      localized: "Only \(here.named) uses this name.",
+      comment: "Name and icon editor, for another Mac: under the name, which only this device, as \"this Mac\", uses"
+    )
   }
 
   /// What VoiceOver and the pointer's help call an icon.

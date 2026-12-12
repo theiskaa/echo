@@ -222,7 +222,7 @@ package enum ViewerPresenter {
     state.reconnecting = ViewerWords.reconnecting
     if stillWaiting {
       state.reconnectingDetail = ViewerWords.stillTrying(name)
-    } else if here == .mac {
+    } else if !here.isTapped {
       state.reconnectingDetail = ViewerWords.reconnectingDetail
     }
   }

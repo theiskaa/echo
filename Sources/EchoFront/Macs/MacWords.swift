@@ -95,43 +95,20 @@ package enum MacWords {
   }
 
   package static func asksToAllow(_ name: String, here: Here) -> String {
-    switch here {
-    case .mac:
-      String(
-        localized: "Opening it asks \(name) to allow this Mac.",
-        comment: "Main window: under Open, on the page of a Mac never paired; the name is that Mac's"
-      )
-    case .iPad:
-      String(
-        localized: "Opening it asks \(name) to allow this iPad.",
-        comment: "iPad: under Open, on the page of a Mac never paired; the name is that Mac's"
-      )
-    case .iPhone:
-      String(
-        localized: "Opening it asks \(name) to allow this iPhone.",
-        comment: "iPhone: under Open, on the page of a Mac never paired; the name is that Mac's"
-      )
-    }
+    String(
+      localized: "Opening it asks \(name) to allow \(here.named).",
+      comment: """
+        Under Open, on the page of a Mac never paired; the first name is that Mac's, the second this device, as "this \
+        Mac"
+        """
+    )
   }
 
   package static func notOpened(_ here: Here) -> String {
-    switch here {
-    case .mac:
-      String(
-        localized: "Not opened from this Mac yet",
-        comment: "Main window: under Open, on the page of a paired Mac never opened from this one"
-      )
-    case .iPad:
-      String(
-        localized: "Not opened from this iPad yet",
-        comment: "iPad: under Open, on the page of a paired Mac never opened from this iPad"
-      )
-    case .iPhone:
-      String(
-        localized: "Not opened from this iPhone yet",
-        comment: "iPhone: under Open, on the page of a paired Mac never opened from this iPhone"
-      )
-    }
+    String(
+      localized: "Not opened from \(here.named) yet",
+      comment: "Under Open, on the page of a paired Mac never opened from this device, named as \"this Mac\""
+    )
   }
 
   package static func openedToday(_ time: String) -> String {
