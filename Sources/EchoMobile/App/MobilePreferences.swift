@@ -55,7 +55,7 @@ final class MobilePreferences {
 
   /// When each Mac was last opened from this device, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
-    didSet { defaults.set(lastOpened.mapValues(\.timeIntervalSinceReferenceDate), forKey: Key.lastOpened) }
+    didSet { defaults.keep(moments: lastOpened, forKey: Key.lastOpened) }
   }
 
   /// The row chosen in the window and which column is in front, kept as they change: iOS may end Echo in the
@@ -72,10 +72,7 @@ final class MobilePreferences {
 
   /// The shortcut that takes control and gives it back: ⌘/ unless the person picked another.
   var controlShortcut: ControlShortcut {
-    didSet {
-      let encoder = JSONEncoder()
-      defaults.set(try? encoder.encode(controlShortcut), forKey: Key.controlShortcut)
-    }
+    didSet { defaults.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
   }
 
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling: on unless the person turned it off.
@@ -149,13 +146,8 @@ final class MobilePreferences {
   /// The names and icons the person chose for the Macs here, by each Mac's ``ListedMac/choiceID``; this device's own is
   /// its name (``looks``).
   var macLooks: MacLooks {
-    didSet {
-      // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
-      let encoder = JSONEncoder()
-      if let written = try? encoder.encode(macLooks) {
-        defaults.set(written, forKey: Key.macLooks)
-      }
-    }
+    // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
+    didSet { defaults.keep(macLooks, forKey: Key.macLooks) }
   }
 
   /// The keys row as the person arranged it and their own shortcuts, kept as one value; the standard row until they
@@ -172,13 +164,8 @@ final class MobilePreferences {
   /// The zoom each Mac's displays were last left at, by the Mac's paired key or else its address, then by the display's
   /// number there; a display with none opens at Fit. Forget clears a Mac's.
   var zooms: [String: [String: KeptZoom]] {
-    didSet {
-      // Zooms that can't be written leave the ones last kept for the next launch.
-      let encoder = JSONEncoder()
-      if let written = try? encoder.encode(zooms) {
-        defaults.set(written, forKey: Key.zooms)
-      }
-    }
+    // Zooms that can't be written leave the ones last kept for the next launch.
+    didSet { defaults.keep(zooms, forKey: Key.zooms) }
   }
 
   /// The zoom the picture zooms to as Echo's keyboard comes over text too small to type into, in screen points for
@@ -209,10 +196,8 @@ final class MobilePreferences {
     left = defaults.string(forKey: Key.left)
       .flatMap(StageLeft.init(rawValue:))
     // One that no longer reads, or that is refused now, is ⌘/.
-    let decoder = JSONDecoder()
     controlShortcut =
-      defaults.data(forKey: Key.controlShortcut)
-      .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
+      defaults.kept(ControlShortcut.self, forKey: Key.controlShortcut)
       .flatMap { $0.refusal == nil ? $0 : nil } ?? .standard
     remaps = defaults.bool(forKey: Key.remaps)
     switchHints = defaults.integer(forKey: Key.switchHints)
@@ -243,9 +228,7 @@ final class MobilePreferences {
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     typingZoom = defaults.double(forKey: Key.typingZoom)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
-    zooms =
-      defaults.data(forKey: Key.zooms)
-      .flatMap { try? decoder.decode([String: [String: KeptZoom]].self, from: $0) } ?? [:]
+    zooms = defaults.kept(forKey: Key.zooms) ?? [:]
     macLooks = macs.looks
   }
 
@@ -256,12 +239,7 @@ final class MobilePreferences {
   /// - Parameter defaults: Where they are kept.
   /// - Returns: The looks, and when each Mac was last opened, by its paired key or else its address.
   nonisolated static func keptMacs(in defaults: UserDefaults) -> (looks: MacLooks, lastOpened: [String: Date]) {
-    let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
-    let decoder = JSONDecoder()
-    let looks =
-      defaults.data(forKey: Key.macLooks)
-      .flatMap { try? decoder.decode(MacLooks.self, from: $0) } ?? MacLooks()
-    return (looks, opened.mapValues(Date.init(timeIntervalSinceReferenceDate:)))
+    (defaults.kept(forKey: Key.macLooks) ?? MacLooks(), defaults.keptMoments(forKey: Key.lastOpened))
   }
 
   /// The choices for the keys that go to the Mac.

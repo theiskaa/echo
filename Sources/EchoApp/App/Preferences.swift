@@ -58,11 +58,8 @@ final class Preferences {
 
   /// The shortcut that takes control and gives it back.
   var controlShortcut: ControlShortcut {
-    didSet {
-      // One that can't be written is ⌘Esc again at the next launch; the shortcut chosen works meanwhile.
-      let encoder = JSONEncoder()
-      defaults.set(try? encoder.encode(controlShortcut), forKey: Key.controlShortcut)
-    }
+    // One that can't be written is ⌘Esc again at the next launch; the shortcut chosen works meanwhile.
+    didSet { defaults.keepOrClear(controlShortcut, forKey: Key.controlShortcut) }
   }
 
   /// The permissions the person asked to allow, so a row still off says so in one line.
@@ -91,28 +88,20 @@ final class Preferences {
 
   /// When each Mac was last opened from this one, by its paired key or else its address, which its page says.
   var lastOpened: [String: Date] {
-    didSet { defaults.set(lastOpened.mapValues(\.timeIntervalSinceReferenceDate), forKey: Key.lastOpened) }
+    didSet { defaults.keep(moments: lastOpened, forKey: Key.lastOpened) }
   }
 
   /// The names and icons the person chose for this Mac and the others.
   var looks: MacLooks {
-    didSet {
-      // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
-      let encoder = JSONEncoder()
-      if let written = try? encoder.encode(looks) {
-        defaults.set(written, forKey: Key.looks)
-      }
-    }
+    // Looks that can't be written leave the ones last kept for the next launch; those chosen show meanwhile.
+    didSet { defaults.keep(looks, forKey: Key.looks) }
   }
 
   /// Where the permission guide was, so it is picked up after Echo reopens; nil when no guide runs.
   var guideMark: GuideMark? {
-    didSet {
-      // A mark that can't be written only means the guide isn't picked up after reopening; the rows still say
-      // what's left.
-      let encoder = JSONEncoder()
-      defaults.set(guideMark.flatMap { try? encoder.encode($0) }, forKey: Key.guideMark)
-    }
+    // A mark that can't be written only means the guide isn't picked up after reopening; the rows still say
+    // what's left.
+    didSet { defaults.keepOrClear(guideMark, forKey: Key.guideMark) }
   }
 
   /// Reads the choices; the first time, control, system shortcuts and checks for updates are on and the stats off.
@@ -128,28 +117,22 @@ final class Preferences {
     showStats = defaults.bool(forKey: Key.showStats)
     systemShortcuts = defaults.bool(forKey: Key.systemShortcuts)
     checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
-    let decoder = JSONDecoder()
     // One that no longer reads, or that is refused now, as one macOS or Echo's menus took since, is ⌘Esc.
     let kept = macOSKeeps.union(ControlShortcut.macOSFallback)
     controlShortcut =
-      defaults.data(forKey: Key.controlShortcut)
-      .flatMap { try? decoder.decode(ControlShortcut.self, from: $0) }
+      defaults.kept(ControlShortcut.self, forKey: Key.controlShortcut)
       .flatMap { $0.refusal(kept: kept, ownKeys: MenuKeys.chords) == nil ? $0 : nil }
       ?? .standard
     setupDone = defaults.bool(forKey: Key.setupDone)
     pairAgain = defaults.bool(forKey: Key.pairAgain)
     listLost = defaults.bool(forKey: Key.listLost)
     sidebarHidden = defaults.bool(forKey: Key.sidebarHidden)
-    let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
-    lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
+    lastOpened = defaults.keptMoments(forKey: Key.lastOpened)
     // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
-    let looksRead = defaults.data(forKey: Key.looks)
-      .flatMap { try? decoder.decode(MacLooks.self, from: $0) }
-    looks = looksRead ?? MacLooks()
+    looks = defaults.kept(forKey: Key.looks) ?? MacLooks()
     asked = Set(Permission.allCases.filter { defaults.bool(forKey: Key.asked + $0.rawValue) })
     // A mark from another version that no longer reads is dropped, as an old one is.
-    guideMark = defaults.data(forKey: Key.guideMark)
-      .flatMap { try? decoder.decode(GuideMark.self, from: $0) }
+    guideMark = defaults.kept(forKey: Key.guideMark)
   }
 
   /// The choices now, for a presenter.
