@@ -17,6 +17,18 @@ nonisolated struct PracticeGate {
     !pressed.isEmpty
   }
 
+  /// Whether the scroll gesture last begun began as practice, as the rest of it goes.
+  var scrollsAsPractice: Bool {
+    scrollPractised
+  }
+
+  /// A scroll gesture began, or a wheel stepped: it is practice to its end if the lesson is practised now.
+  ///
+  /// - Parameter practising: Whether the lesson is practised now.
+  mutating func scrollBegan(practising: Bool) {
+    scrollPractised = practising
+  }
+
   /// Whether a message goes to the Mac.
   ///
   /// - Parameters:
@@ -54,7 +66,7 @@ nonisolated struct PracticeGate {
   private mutating func scrolls(_ scroll: Scroll, practising: Bool) -> Bool {
     let carriesOn = scroll.momentum != .none || [.changed, .ended, .cancelled].contains(scroll.phase)
     if !carriesOn {
-      scrollPractised = practising
+      scrollBegan(practising: practising)
     }
     return !scrollPractised
   }

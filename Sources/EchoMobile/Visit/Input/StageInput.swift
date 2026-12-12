@@ -403,6 +403,18 @@ final class StageInput {
     lesson != nil && roomIsTrackpad
   }
 
+  // A scroll gesture began, or a wheel stepped: whether it is practice, which leaves the keys row as it is to its end,
+  // as the rest of it and its coast are.
+  func practisesScroll() -> Bool {
+    practice.scrollBegan(practising: practising)
+    return practising
+  }
+
+  // Whether the scroll gesture under way began as practice.
+  var scrollIsPractice: Bool {
+    practice.scrollsAsPractice
+  }
+
   // The person did something on the trackpad, which may pass the lesson's step; only while it shows.
   func practised(_ done: (inout TrackpadLesson, Duration) -> Bool) {
     guard practising, var lesson else {

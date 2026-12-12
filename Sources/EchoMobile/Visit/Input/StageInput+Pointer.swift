@@ -183,12 +183,14 @@ extension StageInput {
     }
     if phase == .began {
       closeTray()
-      keys.row { $0.interrupt(held: $1) }
+      if !practisesScroll() {
+        keys.row { $0.interrupt(held: $1) }
+      }
     }
     for message in pointer.scroll(translation, phase: phase, at: point, in: picture) {
       send(message)
     }
-    if phase == .ended || phase == .cancelled {
+    if phase == .ended || phase == .cancelled, !scrollIsPractice {
       keys.row { $0.use(held: $1) }
     }
   }
@@ -214,11 +216,16 @@ extension StageInput {
       return
     }
     closeTray()
-    keys.row { $0.interrupt(held: $1) }
+    let practice = practisesScroll()
+    if !practice {
+      keys.row { $0.interrupt(held: $1) }
+    }
     for message in pointer.wheel(translation, pointsPerNotch: nil) {
       send(message)
     }
-    keys.row { $0.use(held: $1) }
+    if !practice {
+      keys.row { $0.use(held: $1) }
+    }
   }
 
   /// The fingers lifted after a scroll: whether it coasts, as the stage's refreshes then step it.

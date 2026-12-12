@@ -129,7 +129,9 @@ struct StageInputTouchTests {
     #expect(clicks.map(\.count) == [1, 1])
   }
 
-  @Test("a tap or a hold practised leaves the keys row as it is: Switch Apps stays open and a latched ⇧ unused")
+  @Test(
+    "a tap, a hold or a scroll practised leaves the keys row as it is: Switch Apps stays open and a latched ⇧ unused"
+  )
   func practiceLeavesTheRow() {
     let (input, sent) = StageInput.controlling()
     input.touchMode = .trackpad
@@ -688,11 +690,18 @@ struct StageInputTouchTests {
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
   }
 
-  // A tap, then a hold that lets go, on the trackpad.
+  // A tap, then a hold that lets go, then two fingers scrolling, a trackpad's scroll and a wheel's step.
   private func practise(_ input: StageInput) {
     input.tap(Click.primary, at: landed, in: picture, time: .zero)
     input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(1))
     input.holdLifted(Click.primary, in: picture)
+    let travel = CGPoint(x: 0, y: 40)
+    input.touchScroll(travel, at: landed, picture: picture, display: picture, phase: .began)
+    input.touchScroll(travel, at: landed, picture: picture, display: picture, phase: .changed)
+    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+    input.scroll(travel, phase: .began, at: landed, in: picture)
+    input.scroll(.zero, phase: .ended, at: landed, in: picture)
+    input.wheel(travel, at: landed, begins: true, in: picture)
   }
 
   // The lesson's step under way is passed as the person would pass it, short of the drag.

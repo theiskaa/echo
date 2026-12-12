@@ -225,7 +225,9 @@ extension StageInput {
     if phase == .began {
       note(.touch)
       closeTray()
-      keys.row { $0.interrupt(held: $1) }
+      if !practisesScroll() {
+        keys.row { $0.interrupt(held: $1) }
+      }
       if case .finger(let middle) = touch.place(middle, in: picture) {
         send(pointer.move(to: middle, in: picture))
       }
@@ -234,7 +236,7 @@ extension StageInput {
       send(message)
     }
     practised { $0.scrolled(by: hypot(translation.x, translation.y), at: $1) }
-    if phase == .ended || phase == .cancelled {
+    if phase == .ended || phase == .cancelled, !scrollIsPractice {
       keys.row { $0.use(held: $1) }
     }
   }
