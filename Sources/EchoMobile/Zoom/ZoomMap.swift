@@ -4,7 +4,8 @@ import EchoUI
 /// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
 /// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while
 /// Echo's keyboard is up, as the typing zoom follows the caret. A tap on it goes back to Fit; a drag in it moves the
-/// view to have the point under the finger in its middle. Pure.
+/// view to have the point under the finger in its middle. While Trackpad mode's pointer pushes the view along, the
+/// map's edge it pushes toward is lined in the accent. Pure.
 nonisolated enum ZoomMap {
   // The display's middle, as shares of it.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -50,6 +51,32 @@ nonisolated enum ZoomMap {
       width: part.width * map.width,
       height: part.height * map.height
     )
+  }
+
+  /// The lines along the map's edges the pointer pushes the view toward: the right edge for a push right, the top for
+  /// a push up, and so on, two for a push into a corner.
+  ///
+  /// - Parameters:
+  ///   - way: Which way the view is pushed, by sign across and down; none for no push.
+  ///   - map: The map's size.
+  /// - Returns: Each line's ends, in the map's points.
+  static func edges(_ way: CGPoint, in map: CGSize) -> [(from: CGPoint, to: CGPoint)] {
+    let left = CGPoint(x: 0, y: 0)
+    let right = CGPoint(x: map.width, y: 0)
+    let foot = CGPoint(x: 0, y: map.height)
+    let corner = CGPoint(x: map.width, y: map.height)
+    var lines: [(from: CGPoint, to: CGPoint)] = []
+    if way.x < 0 {
+      lines.append((left, foot))
+    } else if way.x > 0 {
+      lines.append((right, corner))
+    }
+    if way.y < 0 {
+      lines.append((left, right))
+    } else if way.y > 0 {
+      lines.append((foot, corner))
+    }
+    return lines
   }
 
   /// The place of the display a point of the map stands for, kept on the display.

@@ -36,4 +36,16 @@ struct ZoomMapTests {
     #expect(ZoomMap.place(CGPoint(x: 20, y: 25), in: map) == CGPoint(x: 0.25, y: 0.5))
     #expect(ZoomMap.place(CGPoint(x: -10, y: 70), in: map) == CGPoint(x: 0, y: 1))
   }
+
+  @Test("a push lines the map's edge it goes toward, two for a corner, and none without a push")
+  func pushedEdges() {
+    let map = CGSize(width: 84, height: 54)
+    #expect(ZoomMap.edges(.zero, in: map).isEmpty)
+    let right = ZoomMap.edges(CGPoint(x: 1, y: 0), in: map)
+    #expect(right.count == 1)
+    #expect(right.first.map { $0.from.x == 84 && $0.to.x == 84 && $0.to.y == 54 } == true)
+    let up = ZoomMap.edges(CGPoint(x: 0, y: -1), in: map)
+    #expect(up.first.map { $0.from.y == 0 && $0.to.y == 0 && $0.to.x == 84 } == true)
+    #expect(ZoomMap.edges(CGPoint(x: -1, y: 1), in: map).count == 2)
+  }
 }

@@ -18,6 +18,8 @@ public enum ZoomHintLook {
   public static let partStrong = 0.6
   /// How wide the map's lines are.
   public static let lineWidth: CGFloat = 1
+  /// How wide the accent line is along the map's edge the pointer pushes the view toward.
+  public static let pushWidth: CGFloat = 3
   /// The room the map fits the display's shape into, in the corner of what shows of the picture.
   public static let map = CGSize(width: 84, height: 54)
   /// The map's corner.

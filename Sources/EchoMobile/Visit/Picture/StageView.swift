@@ -530,7 +530,7 @@
     }
 
     // Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
-    // coast or glide ends, the loupe goes and the drawn pointer hides.
+    // coast or glide ends, the loupe goes, the drawn pointer hides and no edge of the map shows a push.
     private func stopAll() {
       gestures.cutShort()
       heldButton = nil
@@ -540,6 +540,8 @@
       marks.hideLoupe()
       fingers = StageFingers()
       marks.showPointer(at: nil)
+      pushed = .zero
+      map.pushes(.zero)
     }
 
     // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;

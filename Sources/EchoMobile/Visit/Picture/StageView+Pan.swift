@@ -57,6 +57,7 @@
         let now = scroller.contentOffset
         scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
         pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
+        map.pushes(pushed)
       }
       return true
     }
@@ -69,6 +70,7 @@
       }
       pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
       pushed = .zero
+      map.pushes(.zero)
     }
 
     /// A finger rests during a pan, as if lifted: the Mac is asked for what shows, so a slow read sharpens as it goes.

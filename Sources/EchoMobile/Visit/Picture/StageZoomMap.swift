@@ -3,16 +3,20 @@
   import UIKit
 
   /// The map of the Mac's display as the stage draws it while zoomed past Fit, without SwiftUI, so following a zoom or
-  /// a pan each frame changes only two frames: the display's outline in its shape with the part that shows outlined
-  /// in it (``ZoomMap``), on the overlay chips' ground, in the top trailing corner of what shows of the picture. It
-  /// comes and goes on a short fade. A tap on it goes back to Fit, and a drag in it moves the view to the point under
-  /// the finger. It is hidden from VoiceOver, as the stage's value says what shows and its actions go to Fit.
+  /// a pan each frame changes only two frames: the display's outline in its shape with the part that shows outlined in
+  /// it (``ZoomMap``), on the overlay chips' ground, in the top trailing corner of what shows of the picture. It comes
+  /// and goes on a short fade. A tap on it goes back to Fit, and a drag in it moves the view to the point under the
+  /// finger. While Trackpad mode's pointer pushes the view along, the edge it pushes toward is lined in the accent. It
+  /// is hidden from VoiceOver, as the stage's value says what shows and its actions go to Fit.
   final class StageZoomMap: UIView {
     /// The person tapped it.
     var tapped: () -> Void = {}
     /// The person dragged in it, to this place of the display, as shares of it across and down.
     var dragged: (CGPoint) -> Void = { _ in }
     private let part = CALayer()
+    private let push = CAShapeLayer()
+    // Which way the pointer pushes the view, by sign; none while it doesn't.
+    private var pushing = CGPoint.zero
     // Whether it shows, or is on its way in.
     private(set) var shows = false
 
@@ -28,6 +32,9 @@
       part.cornerRadius = ZoomHintLook.partCorner
       part.borderWidth = ZoomHintLook.lineWidth
       layer.addSublayer(part)
+      push.lineWidth = ZoomHintLook.pushWidth
+      push.fillColor = nil
+      layer.addSublayer(push)
       clipsToBounds = true
       accessibilityElementsHidden = true
       addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
@@ -58,6 +65,7 @@
       CATransaction.setDisableActions(true)
       frame = CGRect(x: corner.x - size.width, y: corner.y, width: size.width, height: size.height)
       part.frame = ZoomMap.part(shown, in: size)
+      linePush()
       CATransaction.commit()
       guard !shows else {
         return
@@ -105,6 +113,36 @@
       return reach.contains(point)
     }
 
+    /// Lines the edge the pointer pushes the view toward, or none.
+    ///
+    /// - Parameter way: Which way, by sign across and down; none while it doesn't push.
+    func pushes(_ way: CGPoint) {
+      guard way != pushing else {
+        return
+      }
+      pushing = way
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      linePush()
+      CATransaction.commit()
+    }
+
+    override func tintColorDidChange() {
+      super.tintColorDidChange()
+      colour()
+    }
+
+    // The line along the edge pushed toward, for the map's size now.
+    private func linePush() {
+      let path = UIBezierPath()
+      for line in ZoomMap.edges(pushing, in: bounds.size) {
+        path.move(to: line.from)
+        path.addLine(to: line.to)
+      }
+      push.frame = bounds
+      push.path = path.cgPath
+    }
+
     @objc private func tap() {
       tapped()
     }
@@ -131,6 +169,10 @@
         .cgColor
       part.backgroundColor =
         ink.withAlphaComponent(strong ? ZoomHintLook.partStrong : ZoomHintLook.part)
+        .resolvedColor(with: traitCollection)
+        .cgColor
+      push.strokeColor =
+        tintColor
         .resolvedColor(with: traitCollection)
         .cgColor
     }
