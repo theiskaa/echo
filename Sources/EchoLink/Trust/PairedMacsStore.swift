@@ -8,12 +8,16 @@ import Foundation
 public actor PairedMacsStore {
   private let copies: ListCopies
   private let lock: ListLock
-  private var list: PairedMacs
+  private var list: PairedMacs {
+    didSet { allowedHere.replace(with: list) }
+  }
   // The serial `list` was read or saved under, to tell when another copy of Echo has saved since; nil while the
   // Keychain can't say.
   private var serial: UInt64?
   /// Why the saved list was given up at launch, so the person pairs again; nil when it was read or none was saved.
   public nonisolated let loss: ListLoss?
+  /// The keys of the Macs that may connect here, as the list was last read or saved, asked without waiting.
+  public nonisolated let allowedHere = AllowedKeys()
   // Whether the lost list is still what the copies hold, as no list was saved since.
   private var lossStands: Bool
 
@@ -59,6 +63,7 @@ public actor PairedMacsStore {
       Log.trust.error("The saved paired list was lost: \(String(describing: reason), privacy: .public)")
     }
     lossStands = loss != nil
+    allowedHere.replace(with: list)
   }
 
   /// Saves an empty list in place of a lost one once the person has heard, so later launches stop saying it. Does

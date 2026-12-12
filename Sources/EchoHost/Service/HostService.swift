@@ -211,7 +211,8 @@ public actor HostService {
 
   /// Listens until cancelled; cancelling ends the session and a request still waiting.
   ///
-  /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/closed`` once cancelled.
+  /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/overfull`` once this Mac keeps
+  ///   too much of what connections left, ``LinkError/closed`` once cancelled.
   public func run() async throws(LinkError) {
     defer {
       answer(false)
@@ -221,9 +222,9 @@ public actor HostService {
       stopWarm()
     }
     // Any Mac may reach the hello: an unknown one is asked about, within the limit on tries. A Mac that may connect
-    // here skips the door, as read from the list afresh for each connection, so one taken back waits like any other.
-    let paired: @Sendable (KeyHash) async -> Bool = { [store] key in
-      await store.mac(with: key)?.mayConnectHere == true
+    // here skips the door, as the list says at that moment with no Keychain read, so one taken back waits like others.
+    let paired: @Sendable (KeyHash) async -> Bool = { [allowed = store.allowedHere] key in
+      allowed.contains(key)
     }
     let session: @Sendable (Link) async -> Void = { [weak self] link in
       await self?.serve(link)
