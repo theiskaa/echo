@@ -1,7 +1,11 @@
 import Synchronization
 
-/// A clock on which a sleep takes no time: it is at the sleep's end as the sleep returns, so a wait that polls runs
-/// through its whole time at once, in order, with no real clock.
+/// A clock on which a sleep takes no time: it returns at once, with the clock moved on to the sleep's end unless it was
+/// past it already, so a wait that polls on one task runs through its whole time at once with no real clock. Sleeps on
+/// tasks running side by side aren't put in any order: each only moves the clock on, never back.
+///
+/// A class, as everything holding the clock reads one time, and not an actor, as a clock's `now` is read without a
+/// wait.
 final class SkippingClock: Clock, Sendable {
   struct Instant: InstantProtocol {
     let offset: Duration

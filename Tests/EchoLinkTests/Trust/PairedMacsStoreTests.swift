@@ -366,11 +366,14 @@ struct PairedMacsStoreTests {
     defer { try? holder.close() }
     #expect(flock(holder.fileDescriptor, LOCK_EX) == 0)
     let keeping = ListKeeping.unsaved()
-    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: Self.lock(url))
+    let clock = SkippingClock()
+    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, clock: clock))
     await #expect(throws: LinkError.pairedMacsUnsaved) {
       try await store.remember(work)
     }
     #expect(keeping.read() == .absent)
+    // Refused only once it had waited as long as a change may.
+    #expect(clock.now.offset >= ListLock.patience)
   }
 
   @Test("the list is still read while another copy of Echo holds the lock")
@@ -384,13 +387,8 @@ struct PairedMacsStoreTests {
     let holder = try FileHandle(forUpdating: url)
     defer { try? holder.close() }
     #expect(flock(holder.fileDescriptor, LOCK_EX) == 0)
-    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: Self.lock(url))
+    let store = PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(url, clock: SkippingClock()))
     #expect(await store.macs == [work])
-  }
-
-  // A lock whose wait for another copy takes no real time.
-  private static func lock(_ url: URL) -> ListLock {
-    ListLock(url, clock: SkippingClock())
   }
 
   // A seal whose serial, starting at zero, reads as `read` says, and is recorded only while `keeping`.
