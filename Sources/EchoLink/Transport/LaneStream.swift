@@ -50,16 +50,22 @@ public struct LaneStream<Message: LaneMessage>: Sendable {
   /// nothing here and is never read as another. A kind this build reads is refused as by ``receive(longest:)`` when
   /// its body isn't one.
   ///
+  /// - Parameter dropped: How many the reader dropped so far, counted on. Only the first and each count that is a
+  ///   power of two is logged, so a flood of them costs no more than reading them.
   /// - Returns: The message.
   /// - Throws: ``LinkError/closed`` when the connection ends, ``LinkError/garbled`` when the bytes aren't a message of
   ///   this lane.
-  public func receiveKnown() async throws(LinkError) -> Message {
+  public func receiveKnown(dropped: inout Int) async throws(LinkError) -> Message {
     while true {
       let (kind, body) = try await receiveBody(Message.lane.longest)
       do {
         return try Message.decode(kind: kind, body: body)
       } catch .unknownKind {
-        Log.link.debug("Dropped a message of kind \(kind, privacy: .public), which a later Echo sends")
+        dropped += 1
+        if dropped & (dropped - 1) == 0 {
+          let count = dropped
+          Log.link.debug("Dropped \(count, privacy: .public) of a later Echo's kinds, last \(kind, privacy: .public)")
+        }
       } catch {
         throw .garbled
       }

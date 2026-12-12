@@ -80,7 +80,7 @@ struct LaneStreamTests {
     )
   }
 
-  @Test("a session's reader drops a kind a later build added and reads the next message, as the handshake's refuses it")
+  @Test("a session's reader drops a kind a later build added, counts it and reads on, as the handshake's refuses it")
   func laterKind() async throws {
     let welcome = ControlMessage.welcome(Welcome(name: "work", paired: true))
     let bytes = welcome.encoded()
@@ -88,7 +88,9 @@ struct LaneStreamTests {
     let known = (bytes[4], Data(bytes.dropFirst(Framing.headerSize)))
     let session = Self.scripted([later, known])
     let handshake = Self.scripted([later, known])
-    #expect(try await session.receiveKnown() == welcome)
+    var dropped = 0
+    #expect(try await session.receiveKnown(dropped: &dropped) == welcome)
+    #expect(dropped == 1)
     await #expect(throws: LinkError.garbled) {
       try await handshake.receive()
     }
@@ -98,7 +100,8 @@ struct LaneStreamTests {
   func knownKindBadBody() async {
     let session = Self.scripted([(11, Data([0]))])
     await #expect(throws: LinkError.garbled) {
-      try await session.receiveKnown()
+      var dropped = 0
+      _ = try await session.receiveKnown(dropped: &dropped)
     }
   }
 }

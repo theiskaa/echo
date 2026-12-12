@@ -5,9 +5,10 @@ import EchoWire
 extension ViewerSession {
   func control(_ link: Link) async throws(LinkError) {
     var tailnet = TailnetAsk()
+    var dropped = 0
     while true {
       // A kind a later shared Mac added is dropped.
-      let message = try await link.control.receiveKnown()
+      let message = try await link.control.receiveKnown(dropped: &dropped)
       guard message.sender != .viewer else {
         throw .garbled
       }

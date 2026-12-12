@@ -9,8 +9,9 @@ extension HostSession {
   /// - Throws: ``LinkError/garbled`` when the viewer sends what only this Mac may, or pairing, which has no place in a
   ///   session.
   func control(_ wires: Wires) async throws(LinkError) {
+    var dropped = 0
     while true {
-      switch try await link.control.receiveKnown() {
+      switch try await link.control.receiveKnown(dropped: &dropped) {
       case .viewport(let viewport):
         wires.show(viewport)
       case .keyFrameRequest(let request):
