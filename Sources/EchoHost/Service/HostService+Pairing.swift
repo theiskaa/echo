@@ -1,0 +1,147 @@
+import EchoLink
+import EchoWire
+
+extension HostService {
+  /// The person's answer to the request with this id; an answer to any other request is ignored.
+  ///
+  /// - Parameters:
+  ///   - allowed: Whether they allowed it.
+  ///   - id: The id of the request the person answered: the digits of the code they compared, or a scan's number.
+  ///   - control: Whether it may control this Mac too, or only watch.
+  ///   - remember: Whether it connects without asking from now on.
+  public func decide(_ allowed: Bool, id: String, control: Bool, remember: Bool) {
+    guard let waiting, waiting.request.id == id else {
+      return
+    }
+    choices[waiting.number] = Choice(control: control, remember: remember)
+    answer(allowed)
+  }
+
+  /// What a link's admission asks of this Mac's person and memory.
+  ///
+  /// - Parameters:
+  ///   - link: The new link.
+  ///   - number: Its number among this service's connections.
+  /// - Returns: The approval.
+  func approval(for link: Link, _ number: Int) -> Approval {
+    Approval(
+      begin: { [weak self] in await self?.begin(number) ?? false },
+      check: { [weak self] proof in
+        guard let self else {
+          return .ranOut
+        }
+        return await self.check(proof, on: link)
+      },
+      spend: { [weak self] proof in
+        guard let self else {
+          return .ranOut
+        }
+        return await self.spend(proof, on: link, number)
+      },
+      ask: { [weak self] request in await self?.ask(request, number) ?? false },
+      remember: { [weak self] name async throws(LinkError) in
+        guard let self else {
+          throw .closed
+        }
+        try await self.remember(name, key: link.peer, number)
+      }
+    )
+  }
+
+  func begin(_ number: Int) -> Bool {
+    let now = elapsed()
+    tries.removeAll { $0 + Self.minute <= now }
+    guard !sharingStops, exchanging == nil, tries.count < Self.triesPerMinute else {
+      return false
+    }
+    tries.append(now)
+    exchanging = number
+    return true
+  }
+
+  // A proof that matches no invite counts as a try, so a secret can't be guessed at any faster than a code: once
+  // the minute's tries are spent no proof is looked at, and `begin`, asked next, says no as it does to a code.
+  func check(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
+    let now = elapsed()
+    tries.removeAll { $0 + Self.minute <= now }
+    guard tries.count < Self.triesPerMinute else {
+      return nil
+    }
+    let spent = invites.check(proof, mac: link.local, viewer: link.peer, at: now)
+    if spent == .ranOut {
+      tries.append(now)
+    }
+    return spent
+  }
+
+  func spend(_ proof: PairingBytes, on link: Link, _ number: Int) -> InviteSpent? {
+    let spent = invites.spend(proof, mac: link.local, viewer: link.peer, at: elapsed())
+    if spent == nil {
+      scanned = number
+    }
+    return spent
+  }
+
+  func endExchange(_ number: Int) {
+    if exchanging == number {
+      exchanging = nil
+    }
+    if scanned == number {
+      scanned = nil
+    }
+  }
+
+  func remember(_ viewer: String, key: KeyHash, _ number: Int) async throws(LinkError) {
+    guard let choice = choices[number], choice.remember else {
+      return
+    }
+    do {
+      let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
+      try await store.remember(mac)
+    } catch {
+      state.problem = error
+      throw error
+    }
+  }
+
+  func ask(_ request: PairingRequest, _ number: Int) async -> Bool {
+    // A scan whose code stopped showing since its proof was used has nowhere to be answered: it is told no at once,
+    // rather than holding the one exchange for a minute.
+    guard waiting == nil, request.code != nil || scanned == number else {
+      return false
+    }
+    if scanned == number {
+      scanned = nil
+    }
+    state.problem = nil
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { answer in
+        // Unstructured: the request outlives this call; answering it cancels its expiry.
+        let expiry = Task { [pause] in
+          guard (try? await pause(Admission.decisionWindow)) != nil, !Task.isCancelled else {
+            return
+          }
+          self.withdraw(request.id)
+        }
+        waiting = Waiting(number: number, request: request, answer: answer, expiry: expiry)
+        state.request = request
+      }
+    } onCancel: {
+      // Unstructured: cancellation arrives off the actor. The viewer left, so its own request is declined.
+      Task { await self.withdraw(request.id) }
+    }
+  }
+
+  func withdraw(_ id: String) {
+    if waiting?.request.id == id {
+      answer(false)
+    }
+  }
+
+  func answer(_ allowed: Bool) {
+    waiting?.expiry.cancel()
+    waiting?.answer.resume(returning: allowed)
+    waiting = nil
+    state.request = nil
+  }
+}

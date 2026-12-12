@@ -6,14 +6,14 @@ import Foundation
 /// a Mac it doesn't know, one at a time and a few times a minute at most. It runs one viewer's session at a time; a
 /// new one replaces it once let in. It also makes the invites a code this Mac shows carries, and holds them good.
 public actor HostService {
-  private struct Waiting {
+  struct Waiting {
     let number: Int
     let request: PairingRequest
     let answer: CheckedContinuation<Bool, Never>
     let expiry: Task<Void, Never>
   }
 
-  private struct Current {
+  struct Current {
     let number: Int
     let key: KeyHash
     let showingPointer: Bool
@@ -25,79 +25,77 @@ public actor HostService {
   }
 
   /// What the person chose beyond allowing a Mac.
-  private struct Choice {
+  struct Choice {
     let control: Bool
     let remember: Bool
   }
 
   // Enough for a mistyped name or a second try, too few to keep trying until the code matches another Mac's, or to
   // keep a prompt in the person's face.
-  private static let triesPerMinute = 3
-  private static let minute = Duration.seconds(60)
+  static let triesPerMinute = 3
+  static let minute = Duration.seconds(60)
   // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
   // turned away rather than let back in.
-  private static let stopHolds = Duration.seconds(120)
+  static let stopHolds = Duration.seconds(120)
   // Routes asked for this recently are used again, so a link that drops and comes back every two seconds doesn't
   // start Tailscale each time.
-  private static let routesHold = Duration.seconds(60)
-  private static let secretBytes = 0..<16
+  static let routesHold = Duration.seconds(60)
+  static let secretBytes = 0..<16
 
-  private let identity: Identity
+  let identity: Identity
   // The name the next Mac to connect is welcomed with.
-  private var name: String
-  private let store: PairedMacsStore
-  private let advert: Advert?
-  private let tailnet: Tailnet?
+  var name: String
+  let store: PairedMacsStore
+  let advert: Advert?
+  let tailnet: Tailnet?
   // This Mac's routes as Tailscale last gave them, and when.
-  private var routes: (list: [TailnetRoute], at: Duration)?
+  var routes: (list: [TailnetRoute], at: Duration)?
   // The sessions waiting on Tailscale's answer while it is asked.
-  private var askingRoutes: [AsyncStream<[TailnetRoute]?>.Continuation]?
-  private let pause: @Sendable (Duration) async throws -> Void
-  private let elapsed: @Sendable () -> Duration
-  private let capturing: @Sendable (_ showingPointer: Bool) -> Capturing
-  private let posting: @Sendable () async -> Posting
-  private let landing: @Sendable () -> Landing
+  var askingRoutes: [AsyncStream<[TailnetRoute]?>.Continuation]?
+  let pause: @Sendable (Duration) async throws -> Void
+  let elapsed: @Sendable () -> Duration
+  // This Mac's screen, input, landing place and lock.
+  let machine: Machine
   // Transfers whose link was cut, held for the same Mac to take up in its next session.
-  private let drops: HeldTransfers<HeldDrop>
-  private let fetches: HeldTransfers<Offered>
-  private let report: @Sendable (HostState) -> Void
-  private var state = HostState() {
+  let drops: HeldTransfers<HeldDrop>
+  let fetches: HeldTransfers<Offered>
+  let report: @Sendable (HostState) -> Void
+  var state = HostState() {
     didSet {
       if state != oldValue {
         report(state)
       }
     }
   }
-  private var connections = 0
-  private var tries: [Duration] = []
+  var connections = 0
+  var tries: [Duration] = []
   // The invites of the codes this Mac shows, each good once for a minute.
-  private var invites = Invites()
+  var invites = Invites()
   // The link whose scan used an invite, until its request reaches the person; none once the invites end.
-  private var scanned: Int?
-  // Whether the screen is locked: now, then on every change. Watched while invites may be good, as a lock ends them.
-  private let locks: @Sendable () -> AsyncStream<Bool>
-  private var lockWatch: Task<Void, Never>?
-  private var exchanging: Int?
-  private var waiting: Waiting?
-  private var choices: [Int: Choice] = [:]
-  private var current: Current?
-  private var stopping: [CheckedContinuation<Void, Never>] = []
+  var scanned: Int?
+  // Watches the lock while invites may be good, as a lock ends them.
+  var lockWatch: Task<Void, Never>?
+  var exchanging: Int?
+  var waiting: Waiting?
+  var choices: [Int: Choice] = [:]
+  var current: Current?
+  var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
-  private var sharingStops = false
+  var sharingStops = false
   // Macs past admission whose serve hasn't finished: stop() waits for them too, so each is told before the task ends.
-  private var letIn = 0
+  var letIn = 0
   // Macs the person here stopped, and when.
-  private var stopped: [KeyHash: Duration] = [:]
+  var stopped: [KeyHash: Duration] = [:]
   // The picture a session left running, a moment, for its viewer's next session.
-  private var warm = WarmCapture()
+  var warm = WarmCapture()
   // How long a new session of the same viewer waits for the one it replaces to leave its picture: that takes a turn
   // or two once the old session's input has let go, so this only bounds one slow to end.
-  private static let keptWait = Duration.milliseconds(500)
+  static let keptWait = Duration.milliseconds(500)
   // Sessions this Mac ended, by number, and when, so how long each took to finish is logged: one that keeps capturing
   // after it was replaced runs two pictures at once.
-  private var ending: [Int: Duration] = [:]
+  var ending: [Int: Duration] = [:]
   // When the last session ended, as its viewer may still be trying to come back (``IdleRule``).
-  private var lastEnded: Duration?
+  var lastEnded: Duration?
 
   /// Creates the service, not yet listening.
   ///
@@ -132,16 +130,7 @@ public actor HostService {
       advert: advert,
       tailnet: tailnet,
       clock: ContinuousClock(),
-      capturing: { pointer in Capturing.live(hiding: hidden, showingPointer: pointer) },
-      posting: { await Posting.live(opening: opening, hidden: hidden) },
-      landing: {
-        Landing.live(
-          at: arrivals.appending(path: UUID().uuidString, directoryHint: .isDirectory),
-          holding: arrivals.appending(path: "Held", directoryHint: .isDirectory),
-          keeping: kept
-        )
-      },
-      locks: { LockWatch.changes },
+      machine: .live(hiding: hidden, opening: opening, arrivals: arrivals, kept: kept),
       report: report
     )
   }
@@ -160,17 +149,25 @@ public actor HostService {
     }
   }
 
+  /// Creates the service on a clock and a machine given, as tests do.
+  ///
+  /// - Parameters:
+  ///   - identity: This Mac's certificate.
+  ///   - name: This Mac's name, as viewers show it.
+  ///   - store: The paired Macs.
+  ///   - advert: How this Mac shows itself on the local network, if at all.
+  ///   - tailnet: Where this Mac's own routes into the tailnet come from, if it has any.
+  ///   - clock: What every wait and every age is told by.
+  ///   - machine: This Mac's screen, input, landing place and lock.
+  ///   - report: Called with every change, on no particular thread.
   init<C: Clock>(
     identity: Identity,
     name: String,
     store: PairedMacsStore,
-    advert: Advert? = nil,
-    tailnet: Tailnet? = nil,
+    advert: Advert?,
+    tailnet: Tailnet?,
     clock: C,
-    capturing: @escaping @Sendable (_ showingPointer: Bool) -> Capturing,
-    posting: @escaping @Sendable () async -> Posting,
-    landing: @escaping @Sendable () -> Landing = { .refusing },
-    locks: @escaping @Sendable () -> AsyncStream<Bool> = { AsyncStream { $0.finish() } },
+    machine: Machine,
     report: @escaping @Sendable (HostState) -> Void
   ) where C.Duration == Duration {
     self.identity = identity
@@ -181,10 +178,7 @@ public actor HostService {
     let origin = clock.now
     pause = { try await clock.sleep(for: $0) }
     elapsed = { origin.duration(to: clock.now) }
-    self.capturing = capturing
-    self.posting = posting
-    self.landing = landing
-    self.locks = locks
+    self.machine = machine
     drops = HeldTransfers(pause: pause, discard: { $0.discard() })
     fetches = HeldTransfers(pause: pause)
     self.report = report
@@ -216,76 +210,6 @@ public actor HostService {
     self.name = name
   }
 
-  /// The person's answer to the request with this id; an answer to any other request is ignored.
-  ///
-  /// - Parameters:
-  ///   - allowed: Whether they allowed it.
-  ///   - id: The id of the request the person answered: the digits of the code they compared, or a scan's number.
-  ///   - control: Whether it may control this Mac too, or only watch.
-  ///   - remember: Whether it connects without asking from now on.
-  public func decide(_ allowed: Bool, id: String, control: Bool, remember: Bool) {
-    guard let waiting, waiting.request.id == id else {
-      return
-    }
-    choices[waiting.number] = Choice(control: control, remember: remember)
-    answer(allowed)
-  }
-
-  /// A new invite, for a code this Mac shows from now: good once, for a minute, until ``endInvites()``, the screen
-  /// locking or sharing turning off ends it. Those shown before it stay good for their own minute.
-  ///
-  /// It carries this Mac's local host name and its address in the tailnet, waiting on Tailscale's answer for as long
-  /// as a session does; without one it carries no route.
-  ///
-  /// - Returns: The invite; or nil when this Mac has neither a local host name nor a route, so a code would say
-  ///   nowhere to dial, once sharing is being turned off, or when the task asking was cancelled.
-  public func newInvite() async -> Invite? {
-    let routes = await ownRoutes() ?? []
-    // Asked for by a code that stopped showing meanwhile: nothing is held good for it.
-    guard !sharingStops, !Task.isCancelled else {
-      return nil
-    }
-    var generator = SystemRandomNumberGenerator()
-    let secret = Data(Self.secretBytes.map { _ in UInt8.random(in: .min ... .max, using: &generator) })
-    let key = identity.keyHash.bytes
-    let route = ReachOrder.address(routes)
-    // A local host name a code can't carry is left out, as the route still reaches this Mac.
-    let invite =
-      Invite(key: key, secret: secret, name: name, host: advert?.host, route: route)
-      ?? Invite(key: key, secret: secret, name: name, host: nil, route: route)
-    guard let invite, invite.address != nil else {
-      return nil
-    }
-    invites.show(secret, at: elapsed())
-    watchLock()
-    return invite
-  }
-
-  /// Ends every invite, as when the code stops showing: none is good from now, and a device that scanned one and
-  /// waits for the person is told no.
-  public func endInvites() {
-    invites.end()
-    scanned = nil
-    lockWatch?.cancel()
-    lockWatch = nil
-    if let waiting, waiting.request.code == nil {
-      answer(false)
-    }
-  }
-
-  private func watchLock() {
-    guard lockWatch == nil else {
-      return
-    }
-    let locks = locks()
-    // Unstructured: watches the lock while invites may be good; cancelled as they end.
-    lockWatch = Task { [weak self] in
-      for await locked in locks where locked {
-        await self?.endInvites()
-      }
-    }
-  }
-
   /// The person here clicked Stop: the session ends, and its Mac is turned away for a while, in case the notice
   /// never reached it.
   public func stopSession() {
@@ -303,7 +227,7 @@ public actor HostService {
   }
 
   // Ends the session running as `closing` says.
-  private func end(_ closing: Closing) {
+  func end(_ closing: Closing) {
     guard let current else {
       return
     }
@@ -367,190 +291,8 @@ public actor HostService {
     }
   }
 
-  /// Lets one connected Mac in, then runs its session until it ends.
-  ///
-  /// - Parameter link: The new link.
-  func serve(_ link: Link) async {
-    connections += 1
-    let number = connections
-    let known = await store.mac(with: link.peer)
-      .flatMap { $0.mayConnectHere ? $0 : nil }
-    let viewer: String
-    do {
-      viewer = try await Admission.admit(
-        link,
-        as: name,
-        paired: known != nil,
-        approval: approval(for: link, number),
-        pause: pause
-      )
-    } catch {
-      endExchange(number)
-      choices[number] = nil
-      Log.sharing.notice("A Mac wasn't let in: \(String(describing: error), privacy: .public)")
-      // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
-      await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
-      return
-    }
-    endExchange(number)
-    letIn += 1
-    defer {
-      letIn -= 1
-      settle()
-    }
-    // Allowed at the prompt just now: the person here chose to let it in, whatever Stop said before.
-    if choices[number] != nil {
-      stopped[link.peer] = nil
-    }
-    let control = known?.mayControl ?? choices.removeValue(forKey: number)?.control ?? false
-    // A Mac renamed in Echo there is listed here by its new name, so what names it here, as "on …, forget …" there,
-    // finds its row. A name that can't be saved leaves the old one listed; the Mac still gets in.
-    if let known, known.name != viewer {
-      try? await store.rename(known.key, to: viewer)
-    }
-    // Made before the checks below, so nothing waits between them and the session being registered.
-    var posting = await posting()
-    // Sharing turned off, or the Mac forgotten, while it was being let in.
-    let still = await store.mac(with: link.peer)
-    let forgotten = known != nil && still?.mayConnectHere != true
-    let now = elapsed()
-    stopped = stopped.filter { now - $0.value < Self.stopHolds }
-    let isStopped = stopped[link.peer] != nil
-    guard !sharingStops, !forgotten, !isStopped else {
-      choices[number] = nil
-      await posting.finish()
-      await HostSession.sayGoodbye(on: link, pause: pause)
-      return
-    }
-    // A viewer that can only watch, by its leave or because this Mac can't post without Accessibility, sees this Mac's
-    // pointer; one that can control draws its own. A viewer that may control but chooses Watch sees none: the
-    // pointer is set as the stream starts, for the session.
-    let showingPointer = !(control && posting.mayControl())
-    // The session running gives way, its picture kept for this one when it is the same viewer's with the same pointer.
-    // This one is registered at once, so Stop, Forget, sharing off or a newer session reach it while it waits.
-    let previous = current
-    let closing = previous.map {
-      HandoverRule.closing(($0.key, $0.showingPointer), for: link.peer, showingPointer: showingPointer)
-    }
-    end(closing ?? .goodbye)
-    let (ended, end) = AsyncStream<Closing>.makeStream()
-    let (letGo, lettingGo) = AsyncStream<Void>.makeStream()
-    let (done, finished) = AsyncStream<Void>.makeStream()
-    defer {
-      lettingGo.finish()
-      finished.finish()
-    }
-    let finishing = posting.finish
-    posting.finish = {
-      await finishing()
-      lettingGo.finish()
-    }
-    current = Current(
-      number: number,
-      key: link.peer,
-      showingPointer: showingPointer,
-      end: end,
-      letGo: letGo,
-      done: done
-    )
-    state.viewer = viewer
-    state.viewerKey = link.peer
-    state.viewerMayControl = control
-    if let previous {
-      await HostSession.within(Self.keptWait, pause: pause) {
-        for await _ in previous.done {}
-      }
-    }
-    // Ended from here while it waited: it never starts, and ends as a session that ran does, so Stop and updates go on.
-    guard ending[number] == nil else {
-      await posting.finish()
-      await HostSession.sayGoodbye(on: link, pause: pause)
-      over(number)
-      return
-    }
-    let (taken, unfit) = warm.take(for: link.peer, showingPointer: showingPointer)
-    await unfit?.finish()
-    let kept = taken?.handOver()
-    let capturing = kept ?? capturing(showingPointer)
-    Log.sharing.notice("A session started\(kept == nil ? "" : ", its picture kept running", privacy: .public)")
-    let pause = pause
-    // While a Mac watches, this one stays awake with its display on, or the picture would stop as it idled.
-    let awake = ProcessInfo.processInfo.beginActivity(
-      options: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled],
-      reason: "Another Mac is watching this one"
-    )
-    defer { ProcessInfo.processInfo.endActivity(awake) }
-    // Stop, Forget, a newer session or sharing turned off ends it from here, through `ended`: the session stops
-    // posting and showing at once and tells the viewer, so it ends the visit rather than connecting again.
-    do throws(LinkError) {
-      let ties = HostSession.Ties(
-        ended: ended,
-        after: previous.map(\.letGo)
-          .map { letGo in { @Sendable in for await _ in letGo {} } },
-        retire: { [weak self] capturing in
-          guard let self else {
-            await capturing.finish()
-            return
-          }
-          await self.keep(capturing, for: link.peer, showingPointer: showingPointer)
-        },
-        told: { [weak self] notice in await self?.noted(notice, number) },
-        arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
-        sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
-        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() }
-      )
-      let session = HostSession(
-        link: link,
-        capturing: capturing,
-        posting: posting,
-        mayControl: control,
-        waits: HostSession.Waits(pause: pause, pace: pause, drag: pause),
-        ties: ties,
-        files: HostSession.Files(landing: landing(), drops: drops, fetches: fetches, source: .disk)
-      )
-      try await session.run()
-    } catch {
-      Log.sharing.notice("A session ended: \(String(describing: error), privacy: .public)")
-    }
-    over(number)
-  }
-
-  // This Mac's routes: asked of Tailscale as a session starts, unless its last answer is recent; nil when Tailscale
-  // gave none. Sessions starting together share one ask, and one that ends stops waiting without ending the ask.
-  private func ownRoutes() async -> [TailnetRoute]? {
-    if let routes, elapsed() - routes.at < Self.routesHold {
-      return routes.list
-    }
-    let (answers, answer) = AsyncStream<[TailnetRoute]?>.makeStream()
-    if askingRoutes == nil {
-      askingRoutes = []
-      // Unstructured: the ask is shared by every session waiting on it, so none cancels it; it runs to its end on its
-      // own, as Tailscale is given two seconds.
-      Task { [tailnet, weak self] in
-        let list = await tailnet?.routes()
-        await self?.routesAsked(list)
-      }
-    }
-    askingRoutes?.append(answer)
-    for await list in answers {
-      return list
-    }
-    return nil
-  }
-
-  private func routesAsked(_ list: [TailnetRoute]?) {
-    if let list {
-      routes = (list, elapsed())
-    }
-    for waiting in askingRoutes ?? [] {
-      waiting.yield(list)
-      waiting.finish()
-    }
-    askingRoutes = nil
-  }
-
   // A session over, however it ended: no longer the one running, unless a newer one took its place.
-  private func over(_ number: Int) {
+  func over(_ number: Int) {
     if let since = ending.removeValue(forKey: number) {
       let took = (elapsed() - since) / .milliseconds(1)
       Log.sharing.notice("A session ended here finished \(Int(took), privacy: .public) ms after")
@@ -562,101 +304,8 @@ public actor HostService {
     }
   }
 
-  // A picture its session left running is kept a moment for the same viewer, unless sharing is stopping, the viewer
-  // was stopped or forgotten, or it can't be kept; whatever it took the place of, or whatever is still kept when its
-  // time runs out, stops.
-  private func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool) async {
-    let allowed = await store.mac(with: key)?.mayConnectHere == true
-    guard !sharingStops, stopped[key] == nil, allowed, let keeping = capturing.keep else {
-      await capturing.finish()
-      return
-    }
-    let kept = await keeping()
-    let pause = pause
-    // Unstructured: the keeping's time, cancelled once the picture is taken or stops.
-    let timer = Task { [weak self] in
-      guard (try? await pause(WarmCapture.keptFor)) != nil, !Task.isCancelled else {
-        return
-      }
-      await self?.ranOut()
-    }
-    let replaced = warm.keep(kept, for: key, showingPointer: showingPointer, timer: timer)
-    await replaced?.finish()
-  }
-
-  private func ranOut() async {
-    let expired = warm.clear()
-    await expired?.finish()
-  }
-
-  // Sharing stops, or the person here stops or forgets the viewer it was kept for: a kept picture stops too.
-  private func stopWarm(for key: KeyHash? = nil) {
-    guard let kept = key.map({ warm.clear(for: $0) }) ?? warm.clear() else {
-      return
-    }
-    // Unstructured: a picture's stop from a path that can't wait, which runs to its end on its own.
-    Task { await kept.finish() }
-  }
-
-  // Stop: what that Mac's transfers left is thrown away, and so is what its ended session hands over.
-  private func forget(_ key: KeyHash) {
-    let (drops, fetches) = (drops, fetches)
-    // Unstructured: a hop to the keepers from Stop, which doesn't wait, that runs to its end on its own. It may come
-    // before or after the ended session hands its transfer over: either way, nothing of it is kept.
-    Task {
-      await drops.drop(key)
-      await fetches.drop(key)
-    }
-  }
-
-  // Sharing is turned off: nothing is held from now, and what was is thrown away.
-  private func forgetHeld() {
-    let (drops, fetches) = (drops, fetches)
-    // Unstructured: a hop to the keepers from the end of listening, which can't wait, that runs to its end on its own.
-    Task {
-      await drops.close()
-      await fetches.close()
-    }
-  }
-
-  private func clearViewer() {
-    state.viewer = nil
-    state.viewerKey = nil
-    state.viewerMayControl = false
-    state.pictureBlocked = false
-    state.controlBlocked = false
-    state.transferred = nil
-  }
-
-  // Files went one way or the other in the session running: the banner names them.
-  private func transferred(_ name: String, _ count: Int, _ way: Transferred.Way, _ number: Int) {
-    guard current?.number == number, state.viewer != nil else {
-      return
-    }
-    let next = (state.transferred?.number ?? 0) + 1
-    state.transferred = Transferred(name: name, count: count, way: way, number: next)
-  }
-
-  // What the session running told its viewer this Mac can't give, so the person here hears it too; a session already
-  // replaced, or ended here and only saying goodbye, says nothing.
-  private func noted(_ notice: Notice, _ number: Int) {
-    guard current?.number == number, state.viewer != nil else {
-      return
-    }
-    switch notice {
-    case .screenRecordingOff:
-      state.pictureBlocked = true
-    case .accessibilityOff:
-      state.controlBlocked = true
-    case .controlBack:
-      state.controlBlocked = false
-    case .locked, .unlocked, .ended, .pictureFailed, .watchOnly, .clipboardNotAllowed, .filesUnreadable:
-      break
-    }
-  }
-
   // Once no session runs and no Mac is still being let in or told goodbye, stop() returns.
-  private func settle() {
+  func settle() {
     guard current == nil, letIn == 0 else {
       return
     }
@@ -664,133 +313,5 @@ public actor HostService {
       finished.resume()
     }
     stopping = []
-  }
-
-  /// What a link's admission asks of this Mac's person and memory.
-  ///
-  /// - Parameters:
-  ///   - link: The new link.
-  ///   - number: Its number among this service's connections.
-  /// - Returns: The approval.
-  func approval(for link: Link, _ number: Int) -> Approval {
-    Approval(
-      begin: { [weak self] in await self?.begin(number) ?? false },
-      check: { [weak self] proof in
-        guard let self else {
-          return .ranOut
-        }
-        return await self.check(proof, on: link)
-      },
-      spend: { [weak self] proof in
-        guard let self else {
-          return .ranOut
-        }
-        return await self.spend(proof, on: link, number)
-      },
-      ask: { [weak self] request in await self?.ask(request, number) ?? false },
-      remember: { [weak self] name async throws(LinkError) in
-        guard let self else {
-          throw .closed
-        }
-        try await self.remember(name, key: link.peer, number)
-      }
-    )
-  }
-
-  private func begin(_ number: Int) -> Bool {
-    let now = elapsed()
-    tries.removeAll { $0 + Self.minute <= now }
-    guard !sharingStops, exchanging == nil, tries.count < Self.triesPerMinute else {
-      return false
-    }
-    tries.append(now)
-    exchanging = number
-    return true
-  }
-
-  // A proof that matches no invite counts as a try, so a secret can't be guessed at any faster than a code: once
-  // the minute's tries are spent no proof is looked at, and `begin`, asked next, says no as it does to a code.
-  private func check(_ proof: PairingBytes, on link: Link) -> InviteSpent? {
-    let now = elapsed()
-    tries.removeAll { $0 + Self.minute <= now }
-    guard tries.count < Self.triesPerMinute else {
-      return nil
-    }
-    let spent = invites.check(proof, mac: link.local, viewer: link.peer, at: now)
-    if spent == .ranOut {
-      tries.append(now)
-    }
-    return spent
-  }
-
-  private func spend(_ proof: PairingBytes, on link: Link, _ number: Int) -> InviteSpent? {
-    let spent = invites.spend(proof, mac: link.local, viewer: link.peer, at: elapsed())
-    if spent == nil {
-      scanned = number
-    }
-    return spent
-  }
-
-  private func endExchange(_ number: Int) {
-    if exchanging == number {
-      exchanging = nil
-    }
-    if scanned == number {
-      scanned = nil
-    }
-  }
-
-  private func remember(_ viewer: String, key: KeyHash, _ number: Int) async throws(LinkError) {
-    guard let choice = choices[number], choice.remember else {
-      return
-    }
-    do {
-      let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
-      try await store.remember(mac)
-    } catch {
-      state.problem = error
-      throw error
-    }
-  }
-
-  private func ask(_ request: PairingRequest, _ number: Int) async -> Bool {
-    // A scan whose code stopped showing since its proof was used has nowhere to be answered: it is told no at once,
-    // rather than holding the one exchange for a minute.
-    guard waiting == nil, request.code != nil || scanned == number else {
-      return false
-    }
-    if scanned == number {
-      scanned = nil
-    }
-    state.problem = nil
-    return await withTaskCancellationHandler {
-      await withCheckedContinuation { answer in
-        // Unstructured: the request outlives this call; answering it cancels its expiry.
-        let expiry = Task { [pause] in
-          guard (try? await pause(Admission.decisionWindow)) != nil, !Task.isCancelled else {
-            return
-          }
-          self.withdraw(request.id)
-        }
-        waiting = Waiting(number: number, request: request, answer: answer, expiry: expiry)
-        state.request = request
-      }
-    } onCancel: {
-      // Unstructured: cancellation arrives off the actor. The viewer left, so its own request is declined.
-      Task { await self.withdraw(request.id) }
-    }
-  }
-
-  private func withdraw(_ id: String) {
-    if waiting?.request.id == id {
-      answer(false)
-    }
-  }
-
-  private func answer(_ allowed: Bool) {
-    waiting?.expiry.cancel()
-    waiting?.answer.resume(returning: allowed)
-    waiting = nil
-    state.request = nil
   }
 }

@@ -232,9 +232,12 @@ struct HostServiceInviteTests {
       advert: advert,
       tailnet: tailnet,
       clock: clock,
-      capturing: { _ in FakeScreen().capturing },
-      posting: { FakeHands().posting },
-      locks: { locks },
+      machine: HostService.Machine(
+        capturing: { _ in FakeScreen().capturing },
+        posting: { FakeHands().posting },
+        landing: { .refusing },
+        locks: { locks }
+      ),
       report: { states.record($0) }
     )
     return (service, store, clock, states, identity)

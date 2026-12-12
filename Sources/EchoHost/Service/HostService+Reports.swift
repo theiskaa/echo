@@ -1,0 +1,40 @@
+import EchoLink
+import EchoWire
+
+extension HostService {
+  func clearViewer() {
+    state.viewer = nil
+    state.viewerKey = nil
+    state.viewerMayControl = false
+    state.pictureBlocked = false
+    state.controlBlocked = false
+    state.transferred = nil
+  }
+
+  // Files went one way or the other in the session running: the banner names them.
+  func transferred(_ name: String, _ count: Int, _ way: Transferred.Way, _ number: Int) {
+    guard current?.number == number, state.viewer != nil else {
+      return
+    }
+    let next = (state.transferred?.number ?? 0) + 1
+    state.transferred = Transferred(name: name, count: count, way: way, number: next)
+  }
+
+  // What the session running told its viewer this Mac can't give, so the person here hears it too; a session already
+  // replaced, or ended here and only saying goodbye, says nothing.
+  func noted(_ notice: Notice, _ number: Int) {
+    guard current?.number == number, state.viewer != nil else {
+      return
+    }
+    switch notice {
+    case .screenRecordingOff:
+      state.pictureBlocked = true
+    case .accessibilityOff:
+      state.controlBlocked = true
+    case .controlBack:
+      state.controlBlocked = false
+    case .locked, .unlocked, .ended, .pictureFailed, .watchOnly, .clipboardNotAllowed, .filesUnreadable:
+      break
+    }
+  }
+}

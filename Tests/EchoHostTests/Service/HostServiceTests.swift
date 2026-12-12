@@ -514,10 +514,15 @@ struct HostServiceTests {
       identity: identity,
       name: "work",
       store: store,
+      advert: nil,
       tailnet: tailnet,
       clock: clock,
-      capturing: { _ in (screen ?? FakeScreen()).capturing },
-      posting: { hands.posting },
+      machine: HostService.Machine(
+        capturing: { _ in (screen ?? FakeScreen()).capturing },
+        posting: { hands.posting },
+        landing: { .refusing },
+        locks: { AsyncStream { $0.finish() } }
+      ),
       report: { states.record($0) }
     )
     return (service, store, clock, states)
