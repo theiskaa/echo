@@ -500,52 +500,31 @@ struct MobileControllerTests {
     await eventually { !input.covered }
   }
 
-  @Test(
-    "forgetting another Mac from its page during a visit gives the window back to the visit",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("forgetting another Mac from its page during a visit gives the window back to the visit")
   func forgetAnotherDuringVisit() async throws {
-    let studioKey = KeyHash.sample("Studio")
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let (controller, close) = try await visiting(with: [work])
     defer { close() }
-    let controller = try await controller(
-      paired: [
-        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
-        PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false),
-      ],
-      nearby: { [] },
-      dial: { _, _, _, _, _ in viewer }
-    )
-    controller.enter(.active)
-    await eventually { controller.state.home.macs.count == 2 }
-    controller.send(.main(.open(id: "Studio.local")))
-    try await host.showPicture()
-    await eventually { controller.state.isOnStage }
     controller.send(.main(.select(.mac("Work.local"))))
-    let work = try #require(controller.state.home.menu.macs["Work.local"]?.forgetEvent)
-    controller.send(.settings(work))
+    let forget = try #require(controller.state.home.menu.macs["Work.local"]?.forgetEvent)
+    controller.send(.settings(forget))
     await eventually { controller.state.home.macs.isEmpty }
     #expect(controller.state.front == .page)
-    #expect(controller.state.stage == .picture)
+    #expect(controller.state.bar?.name == "Studio")
   }
 
-  @Test(
-    "Show brings the visit back in front and puts the list away",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Show brings the visit back in front and puts the list away")
   func showBringsVisitBack() async throws {
-    let (controller, close) = try await controlling()
+    let (controller, close) = try await visiting()
     defer { close() }
     controller.send(.goBack)
     controller.send(.columns(.both))
     controller.send(.main(.select(.add)))
     controller.send(.goBack)
     #expect(controller.state.home.openNow?.id == "Studio.local")
-    #expect(!controller.state.isOnStage)
+    #expect(controller.state.bar == nil)
     controller.send(.showVisit)
     #expect(controller.state.front == .page)
-    #expect(controller.state.stage == .picture)
-    #expect(controller.state.isOnStage)
+    #expect(controller.state.bar?.name == "Studio")
     #expect(controller.state.columns == .page)
   }
 
@@ -1240,6 +1219,34 @@ struct MobileControllerTests {
     await eventually { still.beat == nil }
     #expect(controller.state.home.openNow == nil)
     #expect(still.layer.contents == nil)
+  }
+
+  // Work, paired and listed first.
+  private let work = PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)
+
+  // Studio is paired, after `others`, and visited: it let this device in and says its screen can't be recorded, so
+  // the visit shows that at once, with no picture to draw. For what holds of any visit under way. The other Macs can't
+  // be reached.
+  private func visiting(with others: [PairedMac] = []) async throws -> (MobileController, @Sendable () -> Void) {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    let controller = try await controller(
+      paired: others + [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)],
+      nearby: { [] },
+      dial: { address, _, _, _, _ throws(LinkError) in
+        guard address == "Studio.local" else {
+          throw .closed
+        }
+        return viewer
+      }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == others.count + 1 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.letIn()
+    try await host.control.send(.notice(.screenRecordingOff))
+    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
+    return (controller, close)
   }
 
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
