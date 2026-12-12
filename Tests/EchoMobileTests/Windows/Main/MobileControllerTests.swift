@@ -220,9 +220,14 @@ struct MobileControllerTests {
     await eventually { addPageMacs(controller) == ["Studio.local"] }
   }
 
-  @Test("every way into the page for adding a Mac closes a visit that ended, shows the page and looks again")
+  @Test("every way into the page for adding a Mac closes a visit that ended, shows the page and looks exactly once")
   func everyWayIntoAdd() async throws {
-    for way: MobileEvent in [.main(.select(.add)), .addMac] {
+    let ways: [(String, (MobileController) -> Void)] = [
+      ("Add a Mac", { $0.send(.main(.select(.add))) }),
+      ("Settings", { $0.send(.addMac) }),
+      ("an outside request", { $0.take(.add, counting: FirstPicture()) }),
+    ]
+    for (way, add) in ways {
       let looks = Recorder<Int>()
       let controller = try await controller(
         nearby: {
@@ -236,14 +241,85 @@ struct MobileControllerTests {
       controller.send(.main(.open(id: "Studio.local")))
       await eventually { controller.stage?.visit.shown?.ended == true }
       let before = looks.all.count
-      controller.send(way)
+      add(controller)
       #expect(controller.stage?.visit.shown == nil)
-      await eventually { looks.all.count > before }
+      await eventually { looks.all.count > before && controller.state.home.looking == nil }
+      await settle()
+      #expect(looks.all.count == before + 1, "\(way) looked \(looks.all.count - before) times")
       guard case .add = controller.state.stage else {
         Issue.record("\(way) didn't show the page for adding a Mac: \(controller.state.stage)")
         continue
       }
     }
+  }
+
+  @Test("asking for the page for adding a Mac ends an attempt at a Mac not paired, so the page stays as the list moves")
+  func addEndsPairing() async throws {
+    let looks = Recorder<Int>()
+    let (hold, release) = AsyncStream<Void>.makeStream()
+    defer { release.finish() }
+    let controller = try await controller(
+      nearby: {
+        looks.record(1)
+        return looks.all.count == 1 ? [FoundMac(name: "studio", address: "Studio.local", online: true)] : []
+      },
+      ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
+      dial: { _, _, _, _, _ throws(LinkError) in
+        var waiting = hold.makeAsyncIterator()
+        _ = await waiting.next()
+        throw .closed
+      }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 1 && controller.state.home.looking == nil }
+    controller.send(.main(.open(id: "Studio.local")))
+    await eventually { controller.stage?.visit.shown != nil }
+    controller.send(.main(.select(.add)))
+    await eventually { looks.all.count == 2 && controller.state.home.looking == nil }
+    await settle()
+    #expect(controller.stage?.visit.shown == nil)
+    guard case .add = controller.state.stage else {
+      Issue.record("the attempt came back over the page for adding a Mac: \(controller.state.stage)")
+      return
+    }
+  }
+
+  @Test("asking for the page for adding a Mac during a look looks once more after it, so a Mac shared meanwhile shows")
+  func addAfterLookUnderWay() async throws {
+    let looks = Recorder<Int>()
+    let (hold, release) = AsyncStream<Void>.makeStream()
+    let controller = try await controller(
+      nearby: {
+        looks.record(1)
+        guard looks.all.count > 1 else {
+          for await _ in hold {}
+          return []
+        }
+        return [FoundMac(name: "studio", address: "Studio.local", online: true)]
+      },
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer }
+    )
+    controller.enter(.active)
+    await eventually { looks.all.count == 1 }
+    controller.send(.main(.select(.add)))
+    await settle()
+    release.finish()
+    await eventually { addPageMacs(controller) == ["Studio.local"] }
+  }
+
+  @Test("no look starts for the page for adding a Mac once the scene went to the background before the list was read")
+  func noAddLookInBackground() async throws {
+    let looks = Recorder<Int>()
+    let controller = try await controller {
+      looks.record(1)
+      return []
+    }
+    controller.enter(.active)
+    await eventually { looks.all.count == 1 && controller.state.home.looking == nil }
+    controller.send(.main(.select(.add)))
+    controller.enter(.background)
+    await settle()
+    #expect(looks.all.count == 1)
   }
 
   // The Macs the page for adding a Mac lists to pair with, by id; none while another page shows.

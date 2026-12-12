@@ -869,16 +869,20 @@ final class MobileController {
     return true
   }
 
-  // Every way into the page for adding a Mac: a visit that ended, or never got through, is closed so the page shows
-  // and not its ending, and a look begins, so a Mac that turned sharing on since the last one is listed there.
+  // Every way into the page for adding a Mac: a visit that ended, or an attempt at a Mac not paired that hasn't let
+  // this device in, is closed so the page shows and stays, and one look begins, after any look under way ends, so a
+  // Mac that turned sharing on since the last one is listed there.
   private func showAdd() {
-    if visit?.shown?.ended == true {
-      send(.main(.viewer(.close)))
+    if let shown = visit?.shown {
+      let pairing = !shown.letIn && search.directory.listed.first(where: shown.visits)?.pairedKey == nil
+      if shown.ended || pairing {
+        visit?.send(shown.ended ? .close : .leave)
+      }
     }
     chosen = .add
     front = .page
     stepAside()
-    lookForMacs(asked: true)
+    lookForMacs(asked: true, afresh: true)
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
@@ -1007,9 +1011,10 @@ final class MobileController {
     }
   }
 
-  // The paired Macs as kept now, then the look, which isn't started again while one is under way. One that nobody
-  // asked for starts only if, once the list is read, the scene is still active and no visit has the stage.
-  private func lookForMacs(asked: Bool) {
+  // The paired Macs as kept now, then the look, only if the scene is still active once the list is read. One under way
+  // isn't started again, but one asked `afresh` runs once more after it ends. One that nobody asked for starts only if
+  // no visit has the stage.
+  private func lookForMacs(asked: Bool, afresh: Bool = false) {
     guard case .success(let device) = device else {
       return
     }
@@ -1030,10 +1035,15 @@ final class MobileController {
           openLeft()
         }
       }
-      guard asked || isActive && visit?.shown == nil else {
+      // Never while the scene is away, which it may have left during the read.
+      guard isActive, asked || visit?.shown == nil else {
         return
       }
-      search.look(as: device.identity)
+      if afresh {
+        search.lookAgain(as: device.identity)
+      } else {
+        search.look(as: device.identity)
+      }
     }
   }
 
