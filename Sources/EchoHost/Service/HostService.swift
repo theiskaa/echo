@@ -24,6 +24,14 @@ public actor HostService {
     let done: AsyncStream<Void>
   }
 
+  /// How the service listens: given whether a key may connect here, and the work for each connected Mac, until
+  /// cancelled.
+  typealias Listen =
+    @Sendable (
+      @escaping @Sendable (KeyHash) async -> Bool,
+      @escaping @Sendable (Link) async -> Void
+    ) async throws(LinkError) -> Void
+
   /// What the person chose beyond allowing a Mac.
   struct Choice {
     let control: Bool
@@ -58,6 +66,8 @@ public actor HostService {
   var tailnetAsks = 0
   let pause: @Sendable (Duration) async throws -> Void
   let elapsed: @Sendable () -> Duration
+  // Listens, told whether a key may connect here so its connections skip the door; a test listens its own way.
+  let listen: Listen
   // This Mac's screen, input, landing place and lock.
   let machine: Machine
   // Transfers whose link was cut, held for the same Mac to take up in its next session.
@@ -163,6 +173,7 @@ public actor HostService {
   ///   - tailnet: Where this Mac's own routes into the tailnet come from, if it has any.
   ///   - clock: What every wait and every age is told by.
   ///   - machine: This Mac's screen, input, landing place and lock.
+  ///   - listen: How it listens; on Echo's port, as `LinkListener` does, unless said.
   ///   - report: Called with every change, on no particular thread.
   init<C: Clock>(
     identity: Identity,
@@ -172,8 +183,10 @@ public actor HostService {
     tailnet: Tailnet?,
     clock: C,
     machine: Machine,
+    listen: Listen? = nil,
     report: @escaping @Sendable (HostState) -> Void
   ) where C.Duration == Duration {
+    self.listen = listen ?? Self.listening(as: identity, advert: advert)
     self.identity = identity
     self.name = name
     self.store = store
@@ -188,6 +201,14 @@ public actor HostService {
     self.report = report
   }
 
+  // Listens on Echo's port, as this Mac.
+  private static func listening(as identity: Identity, advert: Advert?) -> Listen {
+    { paired, session throws(LinkError) in
+      try await LinkListener(identity: identity, advert: advert, paired: paired)
+        .run(session)
+    }
+  }
+
   /// Listens until cancelled; cancelling ends the session and a request still waiting.
   ///
   /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/closed`` once cancelled.
@@ -199,11 +220,15 @@ public actor HostService {
       forgetHeld()
       stopWarm()
     }
-    // Any Mac may reach the hello: an unknown one is asked about, within the limit on tries.
-    let listener = LinkListener(identity: identity, advert: advert)
-    try await listener.run { [weak self] link in
+    // Any Mac may reach the hello: an unknown one is asked about, within the limit on tries. A Mac that may connect
+    // here skips the door, as read from the list afresh for each connection, so one taken back waits like any other.
+    let paired: @Sendable (KeyHash) async -> Bool = { [store] key in
+      await store.mac(with: key)?.mayConnectHere == true
+    }
+    let session: @Sendable (Link) async -> Void = { [weak self] link in
       await self?.serve(link)
     }
+    try await listen(paired, session)
   }
 
   /// This Mac's name changed: the next Mac to connect is welcomed with it. The local network's advert keeps the name it
