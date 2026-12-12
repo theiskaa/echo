@@ -17,9 +17,25 @@ struct EndingTests {
       host: hostKey,
       quiet: { quieted.withLock { $0 += 1 } }
     )
-    #expect(!viewer.letGo(endedHere: true))
+    let keeping = KeptParts(most: .max, forGood: true)
+    #expect(!viewer.letGo(endedHere: true, to: keeping))
     #expect(quieted.withLock { $0 } == 0)
-    #expect(viewer.letGo(endedHere: false))
+    #expect(viewer.letGo(endedHere: false, to: keeping))
     #expect(quieted.withLock { $0 } == 1)
+    #expect(keeping.count == 1)
+  }
+
+  @Test("where nothing is kept, a link whose session the other Mac ended goes as it is let go, its pings stopped")
+  func letGoWhereNothingKept() {
+    let quieted = Mutex(0)
+    let (viewer, _, _) = Link.memoryPair(
+      viewer: viewerKey,
+      host: hostKey,
+      quiet: { quieted.withLock { $0 += 1 } }
+    )
+    let letGo = KeptParts(most: .max, forGood: false)
+    #expect(!viewer.letGo(endedHere: false, to: letGo))
+    #expect(quieted.withLock { $0 } == 1)
+    #expect(letGo.count == 0)
   }
 }

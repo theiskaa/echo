@@ -25,6 +25,7 @@
           port: port,
           paired: paired,
           pace: DoorPace(room: 0),
+          kept: EndedConnections.kept,
           clock: ManualClock()
         )
         .run(session)

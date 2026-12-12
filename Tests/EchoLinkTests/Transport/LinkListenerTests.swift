@@ -5,6 +5,8 @@ import Testing
 
 struct LinkListenerTests {
   private static let stranger = KeyHash.sample("stranger")
+  // Where stopping is not what is tested.
+  private static let goesOnTaking: @Sendable () -> Void = {}
 
   @Test(
     "a connection that hasn't opened its three lanes in time is given up, and the lanes it did open are let go",
@@ -84,7 +86,7 @@ struct LinkListenerTests {
   func cancelled() async {
     for throwing in [false, true] {
       let listening = Task {
-        try await LinkListener.listening(until: Ending()) {
+        try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
           do {
             try await ManualClock.never(.seconds(1))
           } catch {
@@ -104,10 +106,12 @@ struct LinkListenerTests {
   @Test("a listener that can't listen, or stops by itself, says it can't listen")
   func cantListen() async {
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening(until: Ending()) { throw LinkError.closed }
+      try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
+        throw LinkError.closed
+      }
     }
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening(until: Ending()) {}
+      try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {}
     }
   }
 
@@ -115,11 +119,38 @@ struct LinkListenerTests {
   func overfull() async {
     let full = Ending()
     let listening = Task {
-      try await LinkListener.listening(until: full) {
+      try await LinkListener.listening(until: full, sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
         try await ManualClock.never(.seconds(1))
       }
     }
     full.finish()
+    await #expect(throws: LinkError.overfull) {
+      try await listening.value
+    }
+  }
+
+  @Test(
+    "a listener too full takes no new connection and starts no new session, and stops once the running one is over",
+    .timeLimit(.minutes(1))
+  )
+  func overfullLetsSessionFinish() async {
+    let full = Ending()
+    let sessions = RunningSessions()
+    let stopped = Ending()
+    let ended = Ending()
+    #expect(await sessions.start())
+    let listening = Task {
+      defer { ended.finish() }
+      try await LinkListener.listening(until: full, sessions: sessions, stopTaking: stopped.finish) {
+        try await ManualClock.never(.seconds(1))
+      }
+    }
+    full.finish()
+    await stopped.wait()
+    #expect(!(await sessions.start()))
+    await settle()
+    #expect(!ended.hasEnded)
+    await sessions.end()
     await #expect(throws: LinkError.overfull) {
       try await listening.value
     }

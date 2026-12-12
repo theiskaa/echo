@@ -10,8 +10,8 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
   case pairedMacsUnsaved
   /// This Mac can't listen for other Macs.
   case cantListen
-  /// This Mac stopped sharing, as it keeps what every connection leaves and so many connections came that it would
-  /// keep too much more.
+  /// This Mac stopped sharing, as below macOS 27 it keeps what every connection leaves and so many connections came
+  /// that it would keep too much more.
   case overfull
   /// The other Mac didn't answer in time.
   case unreachable(String)
@@ -72,7 +72,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .overfull:
       String(
         localized:
-          "So many connections reached this Mac that Echo stopped sharing. Quit Echo and open it again to share.",
+          "Echo has kept too much from earlier connections to take new ones. Quit Echo and open it again to share.",
         comment: "Sharing stopped after a flood of connections"
       )
     case .notOpened:

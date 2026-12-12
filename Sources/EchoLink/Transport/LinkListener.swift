@@ -9,6 +9,7 @@ public struct LinkListener: Sendable {
   private let port: UInt16
   private let paired: @Sendable (KeyHash) async -> Bool
   private let pace: DoorPace<DoorAddress>
+  private let kept: KeptParts
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
 
@@ -42,17 +43,20 @@ public struct LinkListener: Sendable {
       port: LinkParameters.port,
       paired: paired,
       pace: DoorPace(),
+      kept: EndedConnections.kept,
       clock: clock
     )
   }
 
-  // The same, on another port, as a test listens beside a running Echo, with the door's pace it asks for.
+  // The same, on another port, as a test listens beside a running Echo, with the door's pace and the keeping it asks
+  // for.
   init(
     identity: Identity,
     advert: Advert?,
     port: UInt16,
     paired: @escaping @Sendable (KeyHash) async -> Bool,
     pace: DoorPace<DoorAddress>,
+    kept: KeptParts,
     clock: some Clock<Duration>
   ) {
     self.identity = identity
@@ -60,6 +64,7 @@ public struct LinkListener: Sendable {
     self.port = port
     self.paired = paired
     self.pace = pace
+    self.kept = kept
     pause = { try await clock.sleep(for: $0) }
     elapsed = clock.elapsed()
   }
@@ -68,41 +73,62 @@ public struct LinkListener: Sendable {
   ///
   /// - Parameter session: The work for one connected Mac.
   /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/overfull`` once this Mac keeps
-  ///   too much of what connections left (`EndedConnections`), ``LinkError/closed`` once cancelled.
+  ///   too much of what connections left (`EndedConnections`) and the sessions running then are over,
+  ///   ``LinkError/closed`` once cancelled.
   public func run(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
-    guard !EndedConnections.filled.hasEnded else {
+    guard !kept.filled.hasEnded else {
       throw .overfull
     }
-    try await Self.listening(until: EndedConnections.filled) { [identity, advert, port, paired, pace, pause, elapsed] in
-      let bonjour = advert.map { advert in
-        BonjourListenerProvider(
-          name: advert.name,
-          type: Advert.type,
-          txtRecord: NWTXTRecord([Advert.hostKey: advert.host])
-        )
-      }
-      let listener = try NetworkListener<QUIC>(
-        for: bonjour,
+    let listener: NetworkListener<QUIC>
+    do {
+      listener = try NetworkListener<QUIC>(
+        for: advert.map { advert in
+          BonjourListenerProvider(
+            name: advert.name,
+            type: Advert.type,
+            txtRecord: NWTXTRecord([Advert.hostKey: advert.host])
+          )
+        },
         using: LinkParameters.parameters(identity) { _ in true }
           .localPort(NWEndpoint.Port(integerLiteral: port))
       )
-      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired)
+    } catch {
+      Log.link.error("Can't listen: \(String(describing: error), privacy: .public)")
+      throw .cantListen
+    }
+    let sessions = RunningSessions()
+    // Network takes no new connection past this, and goes on with those it took.
+    let stopTaking: @Sendable () -> Void = { listener.newConnectionLimit = 0 }
+    try await Self.listening(until: kept.filled, sessions: sessions, stopTaking: stopTaking) {
+      [identity, paired, pace, kept, pause, elapsed] in
+      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, kept: kept)
       try await listener.run { connection in
-        await Self.serve(connection, local: identity.keyHash, door: door, pause: pause, session)
+        await Self.serve(connection, local: identity.keyHash, door: door, pause: pause) { link in
+          guard await sessions.start() else {
+            return
+          }
+          await session(link)
+          await sessions.end()
+        }
       }
     }
   }
 
   /// Runs `listen` until it ends, which only its failing, `full` firing or the caller being cancelled ends, and says
-  /// how it ended.
+  /// how it ended. Once `full` fires no new connection is taken and no new session starts, and it ends once the
+  /// sessions running then are over, so a person viewing this Mac isn't cut off by a crowd of others.
   ///
   /// - Parameters:
   ///   - full: Fires once the shared Mac keeps too much of what connections left.
+  ///   - sessions: The sessions `listen` runs.
+  ///   - stopTaking: Stops `listen` taking new connections, while it goes on with those it took.
   ///   - listen: Listens.
   /// - Throws: ``LinkError/closed`` once cancelled, whether `listen` then returns or throws; ``LinkError/overfull``
-  ///   once `full` fired; ``LinkError/cantListen`` otherwise.
+  ///   once `full` fired and the sessions running then are over; ``LinkError/cantListen`` otherwise.
   static func listening(
     until full: Ending,
+    sessions: RunningSessions,
+    stopTaking: @escaping @Sendable () -> Void,
     _ listen: @escaping @Sendable () async throws -> Void
   ) async throws(LinkError) {
     do {
@@ -111,6 +137,12 @@ public struct LinkListener: Sendable {
         group.addTask {
           await full.wait()
           // Cancelled as listening ended for another reason: nothing to say.
+          guard !Task.isCancelled else {
+            return
+          }
+          Log.link.error("Stopped taking connections: it keeps too much of those it took")
+          stopTaking()
+          await sessions.finish()
           guard Task.isCancelled else {
             throw LinkError.overfull
           }
@@ -123,7 +155,7 @@ public struct LinkListener: Sendable {
         throw .closed
       }
       if case LinkError.overfull = error {
-        Log.link.error("Stopped sharing: it keeps too much of the connections it took")
+        Log.link.error("Stopped sharing, its sessions over")
         throw .overfull
       }
       Log.link.error("Can't listen: \(String(describing: error), privacy: .public)")
@@ -136,10 +168,12 @@ public struct LinkListener: Sendable {
     throw .closed
   }
 
-  // What every connection the listener takes shares: the door, and how a paired key is known.
+  // What every connection the listener takes shares: the door, how a paired key is known, and what keeps what they
+  // leave.
   private struct Door: Sendable {
     let doorway: Doorway
     let paired: @Sendable (KeyHash) async -> Bool
+    let kept: KeptParts
   }
 
   // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
@@ -155,11 +189,11 @@ public struct LinkListener: Sendable {
     pause: @escaping @Sendable (Duration) async throws -> Void,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async {
-    // Kept for good, as its lanes are. Network's own handlers hold the connection too, and once ours are gone their
-    // release can be its last copy: its deinit then cancels its group from inside the group's cleanup, under the lock
-    // that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's probe that hung
-    // up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
-    EndedConnections.keep(connection, weighing: EndedConnections.connection)
+    // Kept for good below macOS 27, as its lanes are. Network's own handlers hold the connection too, and once ours are
+    // gone their release can be its last copy: its deinit then cancels its group from inside the group's cleanup,
+    // under the lock that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's
+    // probe that hung up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
+    door.kept.keep(connection, weighing: EndedConnections.part)
     // Read while the connection is still being set up: Network names the other end only in its path by then (macOS
     // 27, loopback). Only a finished handshake proves it.
     let address = DoorAddress(connection.currentPath?.remoteEndpoint)
@@ -174,7 +208,7 @@ public struct LinkListener: Sendable {
       }
       LinkParameters.report(state, to: ending)
     }
-    let taken = Taken(connection, local: local, ending: ending, visit: visit) {
+    let taken = Taken(connection, local: local, ending: ending, visit: visit, kept: door.kept, pause: pause) {
       await LinkHealth.read(connection, pause: pause)
     }
     await attend(taken.arrivals, visit: visit, pause: pause) {

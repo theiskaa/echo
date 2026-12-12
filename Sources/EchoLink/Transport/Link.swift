@@ -152,18 +152,28 @@ public struct Link: Sendable {
 
   /// The session is over and this copy of the link is about to go. One this Mac ended itself goes as usual, and its
   /// going ends the connection; one the other Mac ended (it said goodbye, quit, crashed or dropped off the network) is
-  /// kept and never let go, as ``EndedConnections`` says, with its pings stopped so the connection times out by itself.
+  /// kept and never let go where ``EndedConnections`` keeps it, with its pings stopped so the connection times out by
+  /// itself.
   ///
   /// - Parameter endedHere: Whether this Mac ended the session, as the person disconnecting or quitting does.
   /// - Returns: Whether it was kept.
   @discardableResult
   package func letGo(endedHere: Bool) -> Bool {
+    letGo(endedHere: endedHere, to: EndedConnections.kept)
+  }
+
+  /// The same, keeping by `kept`'s rule.
+  ///
+  /// - Parameters:
+  ///   - endedHere: Whether this Mac ended the session.
+  ///   - kept: What keeps a link the other Mac ended.
+  /// - Returns: Whether it was kept.
+  func letGo(endedHere: Bool, to kept: KeptParts) -> Bool {
     guard !endedHere else {
       return false
     }
     quiet()
-    EndedConnections.keep(self)
-    return true
+    return kept.keep(self)
   }
 }
 

@@ -4,14 +4,15 @@ import Synchronization
 /// The side streams the other Mac opens, handed to the session once it takes them. One that arrives before that, or
 /// after the session stopped taking them, is ended at once.
 ///
-/// It also says when the other Mac may open one more. Every stream it opens is kept for as long as Echo runs, as
-/// `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`). A Mac that
-/// was never let in has no session, so it is granted none: what it can leave behind stays within the streams a
-/// connection starts with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as
-/// it does. Once the link's session is over, whether it took them or not, nothing more is granted. Grants take
-/// turns under a lock of their own, as raising Network's allowance is a read and then a write: two at once could lose
-/// one, and the other Mac would be a stream short for good. Network is asked outside the lock that hands streams to the
-/// session, so neither waits on the other.
+/// It also says when the other Mac may open one more. Below macOS 27 every stream it opens is kept for as long as Echo
+/// runs, as `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`);
+/// where nothing is kept, Network grants one as each is let go, and nothing is granted here. A Mac that was never let
+/// in has no session, so it is granted none: what it can leave behind stays within the streams a connection starts
+/// with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as it does. Once the
+/// link's session is over, whether it took them or not, nothing more is granted. Grants take turns under a lock of
+/// their own, as raising Network's allowance is a read and then a write: two at once could lose one, and the other Mac
+/// would be a stream short for good. Network is asked outside the lock that hands streams to the session, so neither
+/// waits on the other.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
 /// stream's end is told from where nothing can.
@@ -24,17 +25,21 @@ package final class SideArrivals: Sendable {
 
   private let phase = Mutex(Phase.waiting(owed: 0))
   private let granting = Mutex(())
+  private let kept: KeptParts
   private let grant: @Sendable (Int) -> Void
 
   /// Nothing taken yet, and nothing to grant, as on the viewer and where there is no QUIC.
   package convenience init() {
-    self.init(grant: { _ in })
+    self.init(keptBy: EndedConnections.kept, grant: { _ in })
   }
 
   /// Nothing taken yet.
   ///
-  /// - Parameter grant: Lets the other Mac open this many more streams.
-  init(grant: @escaping @Sendable (Int) -> Void) {
+  /// - Parameters:
+  ///   - kept: What keeps the streams that arrive.
+  ///   - grant: Lets the other Mac open this many more streams.
+  init(keptBy kept: KeptParts, grant: @escaping @Sendable (Int) -> Void) {
+    self.kept = kept
     self.grant = grant
   }
 
@@ -80,7 +85,7 @@ package final class SideArrivals: Sendable {
     _ stream: Stream,
     as side: (SideHold<Stream>) -> SideStream<FileMessage>
   ) async {
-    let hold = SideHold.accepted(stream, grant: ended)
+    let hold = SideHold.accepted(stream, keptBy: kept, grant: ended)
     let side = side(hold)
     if !offer(side) {
       await side.end()
@@ -126,7 +131,12 @@ package final class SideArrivals: Sendable {
     taking?.finish()
   }
 
+  // Where nothing is kept, Network grants a stream itself as each is let go, so one granted here too would be one more
+  // the other Mac could hold open at once.
   private func granted(_ more: Int) {
+    guard kept.forGood else {
+      return
+    }
     granting.withLock { _ in grant(more) }
   }
 }
