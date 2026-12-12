@@ -43,14 +43,23 @@ extension ViewerSession {
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
     return try await run(link, name: hostName) { limit async throws(LinkError) in
-      try await self.reach(address, called: macName, expecting: link.peer, routes: self.routes, within: limit)
+      // A standby is dialled where this link was reached, then where the Mac is kept, then at its route.
+      let reached = try await self.reach(
+        address,
+        called: macName,
+        expecting: link.peer,
+        kept: kept,
+        routes: self.routes,
+        within: limit
+      )
+      return reached.link
     }
   }
 
   // Dials the Mac at `address`, then where it is kept and at its route, each a head start after the one before, so one
-  // listed at an address gone stale, or that left this network, is still reached. A dial with no key is given no
-  // other address and never raced, as the first to answer would be the one paired; a scanned Mac's dial has the code's
-  // key, so it is raced before it is paired.
+  // listed at an address gone stale, or that left this network, is still reached; returns the link with the address
+  // that reached it. A dial with no key is given no other address and never raced, as the first to answer would be the
+  // one paired; a scanned Mac's dial has the code's key, so it is raced before it is paired.
   func reach(
     _ address: String,
     called macName: String,
@@ -58,20 +67,22 @@ extension ViewerSession {
     kept: String? = nil,
     routes: [TailnetRoute],
     within limit: Duration
-  ) async throws(LinkError) -> Link {
+  ) async throws(LinkError) -> (link: Link, at: String) {
     let addresses = ReachOrder.addresses(asked: address, kept: kept, routes: routes)
     let dial = dial
     let identity = identity
     guard addresses.count > 1 else {
-      return try await dial(address, macName, identity, key, limit)
+      return (try await dial(address, macName, identity, key, limit), address)
     }
     let clock = clock
     return try await LinkDialer.race(
       addresses,
       within: limit,
       pause: { try await clock.sleep(for: $0) },
-      dial: { address, left async throws(LinkError) in try await dial(address, macName, identity, key, left) },
-      lost: { $0.discard() }
+      dial: { address, left async throws(LinkError) in
+        (try await dial(address, macName, identity, key, left), address)
+      },
+      lost: { $0.link.discard() }
     )
   }
 }
