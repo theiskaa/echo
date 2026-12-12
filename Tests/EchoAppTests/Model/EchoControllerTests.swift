@@ -6,15 +6,14 @@ import Testing
 
 @testable import EchoApp
 
-// One fixed domain, emptied after each test, one test at a time: macOS keeps a file for every domain ever named.
+// Each test keeps its preferences in a domain of its own: one shared by every test let what an earlier test's Echo
+// wrote reach the next.
 @MainActor
-@Suite(.serialized)
-final class EchoControllerTests {
-  private nonisolated static let suite = "echo-tests-echo"
+struct EchoControllerTests {
+  private let suite: TestDefaults
 
-  deinit {
-    UserDefaults(suiteName: Self.suite)?
-      .removePersistentDomain(forName: Self.suite)
+  init() throws {
+    suite = try TestDefaults()
   }
 
   // Echo without this Mac's key: nothing is shared or opened, so only its own state moves.
@@ -24,7 +23,7 @@ final class EchoControllerTests {
       thisMac: .failure(.identityUnavailable),
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
-      preferences: try preferences ?? Preferences(try #require(UserDefaults(suiteName: Self.suite))),
+      preferences: preferences ?? Preferences(suite.defaults),
       hidden: HiddenWindows(),
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
       folders: DropFolders(
@@ -39,7 +38,7 @@ final class EchoControllerTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: keeping, seal: seal)
-    let preferences = Preferences(try #require(UserDefaults(suiteName: Self.suite)))
+    let preferences = Preferences(suite.defaults)
     return EchoController(
       thisMac: .success(ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)),
       tailnet: Tailnet { [] },
@@ -171,7 +170,7 @@ final class EchoControllerTests {
 
   @Test("sharing switched off while Echo is closed for an update stays off when Echo opens again")
   func shareOffWhileClosed() async throws {
-    let preferences = Preferences(try #require(UserDefaults(suiteName: Self.suite)))
+    let preferences = Preferences(suite.defaults)
     preferences.shareThisMac = true
     let echo = try keyless(preferences)
     #expect(await echo.closeIfIdle() == .closed)
