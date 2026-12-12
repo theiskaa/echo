@@ -26,8 +26,7 @@
         title: "Add a Mac",
         scan: nil,
         seenAs: seenAs,
-        network: "Nearby on this network",
-        macs: [sidebarMacs[1]],
+        groups: [AddMacGroupState(title: "On this network", macs: [sidebarMacs[1]])],
         pair: "Pair",
         localNetwork: nil,
         openSettings: "Open Settings",
@@ -41,11 +40,17 @@
       )
     }
 
-    /// The page while no Mac is found on this network, as a look is under way or once it found none: no section.
+    /// The page with Macs found on this network and on Tailscale, a group for each.
+    static var addMacFoundBoth: AddMacPageState {
+      var page = addMacFound
+      page.groups.append(AddMacGroupState(title: "On Tailscale", macs: [sidebarMacs[0]]))
+      return page
+    }
+
+    /// The page while no Mac is found, as a look is under way or once it found none: no section.
     static var addMacNone: AddMacPageState {
       var page = addMacFound
-      page.macs = []
-      page.network = nil
+      page.groups = []
       return page
     }
 
@@ -127,6 +132,7 @@
     static var addMacPages: [PreviewSample<AddMacPageState>] {
       [
         PreviewSample(name: "Found", state: addMacFound),
+        PreviewSample(name: "Found here and on Tailscale", state: addMacFoundBoth),
         PreviewSample(name: "None on this network", state: addMacNone),
         PreviewSample(name: "Local Network off", state: addMacLocalNetworkOff),
         PreviewSample(name: "A name typed", state: addMacTyped),

@@ -47,6 +47,16 @@ struct MacPagePresenterTests {
     #expect(pages.map(\.editor) == [onPage, nil, nil])
   }
 
+  @Test("a Mac never paired found on Tailscale also says Allow is clicked there, and one on this network doesn't")
+  func allowThere() {
+    let mac = listed("isswork", at: "100.64.0.2")
+    let tailnet = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .tailnet])
+    let network = PageFacts(here: .iPhone, unpaired: [mac.id], routes: [mac.id: .network])
+    let there = "Opening it asks isswork to allow this iPhone. Click Allow on isswork when you're there."
+    #expect(page(mac, facts: tailnet).note == there)
+    #expect(page(mac, facts: network).note == "Opening it asks isswork to allow this iPhone.")
+  }
+
   @Test("a Mac not sharing can't be opened and says how to open it")
   func notSharing() {
     let shown = page(listed("work", sharing: false))

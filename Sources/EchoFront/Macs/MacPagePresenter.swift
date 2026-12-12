@@ -31,9 +31,8 @@ package enum MacPagePresenter {
     let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
     let lastOpened =
       saysOpened ? LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar) : nil
-    let note =
-      facts.unpaired.contains(mac.id) ? MacWords.asksToAllow(row.name.inSentence, here: facts.here) : lastOpened
     let route = facts.routes[mac.id].map(Self.route)
+    let note = Self.note(mac, row: row, facts: facts, lastOpened: lastOpened)
     var page = MacPageState(
       id: mac.id,
       symbol: row.symbol,
@@ -76,5 +75,18 @@ package enum MacPagePresenter {
     case .tailnet: MacWords.reachedOverTailscale
     case .network: MacWords.onThisNetwork
     }
+  }
+
+  // Under Open: on a Mac never paired, that opening it asks the Mac, and also that Allow is clicked there when it was
+  // found on Tailscale, as the person may be away from it; on any other, when it was last opened.
+  private static func note(_ mac: ListedMac, row: PanelMac, facts: PageFacts, lastOpened: String?) -> String? {
+    guard facts.unpaired.contains(mac.id) else {
+      return lastOpened
+    }
+    let name = row.name.inSentence
+    if facts.routes[mac.id] == .tailnet {
+      return MacWords.asksToAllowThere(name, here: facts.here)
+    }
+    return MacWords.asksToAllow(name, here: facts.here)
   }
 }

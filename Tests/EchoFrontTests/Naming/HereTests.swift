@@ -121,6 +121,12 @@ struct HereTests {
       onMac: "Opening it asks Studio to allow this Mac."
     ),
     Said(
+      { MacWords.asksToAllowThere("Studio", here: $0) },
+      "Opening it asks Studio to allow this iPad. Click Allow on Studio when you're there.",
+      iPhone: "Opening it asks Studio to allow this iPhone. Click Allow on Studio when you're there.",
+      onMac: "Opening it asks Studio to allow this Mac. Click Allow on Studio when you're there."
+    ),
+    Said(
       { MacWords.notOpened($0) },
       "Not opened from this iPad yet",
       iPhone: "Not opened from this iPhone yet",

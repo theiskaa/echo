@@ -33,8 +33,13 @@ enum MobileWords {
     comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
   )
   static let nearby = String(
-    localized: "Nearby on this network",
+    localized: "On this network",
     comment: "Add a Mac: the heading over the Macs found on the local network"
+  )
+
+  static let onTailscale = String(
+    localized: "On Tailscale",
+    comment: "Add a Mac: the heading over the Macs found on the person's tailnet"
   )
   static let typeTailscaleName = String(
     localized: "Or type its Tailscale name",

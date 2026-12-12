@@ -77,7 +77,7 @@ struct MobileControllerTests {
       return
     }
     #expect(emptyPage.localNetwork == nil)
-    #expect(emptyPage.network == nil)
+    #expect(emptyPage.groups.isEmpty)
     #expect(refusedPage.localNetwork == MobileWords.localNetworkOff)
   }
 

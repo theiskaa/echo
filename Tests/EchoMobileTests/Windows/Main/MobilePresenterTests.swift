@@ -344,7 +344,7 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.network == nil)
+    #expect(page.groups.isEmpty)
   }
 
   @Test("until the paired Macs are read, nothing is chosen and the page is bare")
@@ -363,8 +363,9 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.macs.map(\.id) == ["Studio.local"])
-    #expect(page.macs.first?.canOpen == true)
+    let found = page.groups.flatMap(\.macs)
+    #expect(found.map(\.id) == ["Studio.local"])
+    #expect(page.groups.first?.macs.first?.canOpen == true)
     #expect(page.pair == MobileWords.pair)
   }
 
@@ -395,12 +396,35 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(found.network == "Nearby on this network")
-    #expect(found.macs.map(\.id) == ["Studio.local"])
+    #expect(found.groups == [AddMacGroupState(title: "On this network", macs: found.groups.first?.macs ?? [])])
+    let macs = found.groups.flatMap(\.macs)
+    #expect(macs.map(\.id) == ["Studio.local"])
     for page in [looking, none, refused, onlyPaired] {
-      #expect(page.network == nil)
-      #expect(page.macs.isEmpty)
+      #expect(page.groups.isEmpty)
     }
+  }
+
+  @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")
+  func groupedByWhere() {
+    let isswork = ListedMac(
+      id: "100.64.0.2",
+      name: "isswork",
+      address: "100.64.0.2",
+      online: true,
+      sharing: true,
+      otherKey: false
+    )
+    let both = PageFacts(here: .iPhone, routes: [studio.id: .network, isswork.id: .tailnet])
+    let tailnetOnly = PageFacts(here: .iPhone, routes: [isswork.id: .tailnet])
+    guard case .add(let found) = state([studio, isswork], chosen: .add, facts: both).stage,
+      case .add(let away) = state([isswork], chosen: .add, facts: tailnetOnly).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(found.groups.map(\.title) == ["On this network", "On Tailscale"])
+    #expect(found.groups.map { $0.macs.map(\.id) } == [["Studio.local"], ["100.64.0.2"]])
+    #expect(away.groups.map(\.title) == ["On Tailscale"])
   }
 
   @Test("until the first pairing one line says how this device shows on the Mac, with Change")
@@ -493,7 +517,7 @@ struct MobilePresenterTests {
       return
     }
     #expect(page.scan == nil)
-    #expect(page.network != nil)
+    #expect(!page.groups.isEmpty)
     #expect(page.tailscale == "Or type its Tailscale name")
     #expect(page.typedPlaceholder == "studio.example.ts.net")
     #expect(page.getEcho == "No Echo on your Mac yet? Get it at echotail.net.")

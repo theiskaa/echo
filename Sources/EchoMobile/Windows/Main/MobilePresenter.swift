@@ -191,6 +191,7 @@ enum MobilePresenter {
       stage = .add(
         addPage(
           unpaired,
+          routes: facts.routes,
           seenAs: seenAs,
           camera: scan.camera,
           localNetwork: localNetworkOff ? MobileWords.localNetworkOff : nil,
@@ -432,11 +433,12 @@ enum MobilePresenter {
   }
 
   // The page for adding a Mac: what to do on the Mac and Scan Code where the device can scan; that Local Network is off
-  // for Echo, when a look found it so; what the Mac will see this device as, until it first pairs; the Macs found on
-  // this network that this device isn't paired with, under a title only while one is; the field for a Mac's Tailscale
-  // name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
+  // for Echo, when a look found it so; what the Mac will see this device as, until it first pairs; the Macs found that
+  // this device isn't paired with, under where they were found, a title only while one is; the field for a Mac's
+  // Tailscale name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
+    routes: [String: MacRoute],
     seenAs: SeenAsState?,
     camera: CameraAccess?,
     localNetwork: String?,
@@ -447,8 +449,7 @@ enum MobilePresenter {
       title: MacWords.addMacTitle,
       scan: scanOffer(camera, here: here),
       seenAs: seenAs,
-      network: found.isEmpty ? nil : MobileWords.nearby,
-      macs: found,
+      groups: foundGroups(found, routes: routes),
       pair: MobileWords.pair,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
@@ -460,5 +461,17 @@ enum MobilePresenter {
       share: MobileWords.share,
       link: download
     )
+  }
+
+  // The Macs found, in a group for where they were found: those on the tailnet under "On Tailscale", the rest under
+  // "On this network". A group with none isn't there.
+  private static func foundGroups(_ found: [PanelMac], routes: [String: MacRoute]) -> [AddMacGroupState] {
+    let onTailnet = found.filter { routes[$0.id] == .tailnet }
+    let onNetwork = found.filter { routes[$0.id] != .tailnet }
+    let groups = [
+      AddMacGroupState(title: MobileWords.nearby, macs: onNetwork),
+      AddMacGroupState(title: MobileWords.onTailscale, macs: onTailnet),
+    ]
+    return groups.filter { !$0.macs.isEmpty }
   }
 }

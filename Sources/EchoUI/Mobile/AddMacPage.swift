@@ -5,10 +5,10 @@ import SwiftUI
 /// the Mac and Scan Code, blue and as wide as the column, or in the button's place why Echo can't use the camera, with
 /// Open Settings where the person can change that, and that Local Network is off for Echo, with Open Settings, when a
 /// look found it so. Then, until this device first pairs, one quiet line that says what the Mac will see it as, with
-/// Change; the Macs found on this network, each with Pair, a section that shows only with one; the field for a Mac's
-/// Tailscale name, with Pair at its end once what is typed is a name or an address; and at the foot where to get Echo
-/// for the Mac, with Share. The page is iOS's own because pairing starts on it: the Mac's empty page only leads to
-/// Setup, and the Macs it finds are rows of its sidebar.
+/// Change; the Macs found, each with Pair, a section for each place they were found that shows only with one; the field
+/// for a Mac's Tailscale name, with Pair at its end once what is typed is a name or an address; and at the foot where
+/// to get Echo for the Mac, with Share. The page is iOS's own because pairing starts on it: the Mac's empty page only
+/// leads to Setup, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
@@ -92,11 +92,11 @@ struct AddMacPage: View {
     }
   }
 
-  // The Macs on this network, to pair with, a row each.
-  @ViewBuilder private var nearby: some View {
-    if let network = page.network {
-      FormGroup(title: network, look: look) {
-        ForEach(page.macs) { mac in
+  // The Macs found, to pair with, a row each, under where they were found.
+  private var nearby: some View {
+    ForEach(page.groups) { group in
+      FormGroup(title: group.title, look: look) {
+        ForEach(group.macs) { mac in
           FormRow(symbol: mac.symbol, title: mac.name) {
             Button(page.pair) { send(.main(.open(id: mac.id))) }
               .buttonStyle(.capsule(.quiet, .small))

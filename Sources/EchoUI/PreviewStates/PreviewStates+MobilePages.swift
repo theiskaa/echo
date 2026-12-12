@@ -97,6 +97,22 @@
       return state
     }
 
+    /// The page of a Mac never paired that was found on Tailscale, which says Allow is clicked there.
+    static var mobileUnpairedOnTailscale: MobileMainState {
+      var state = mobileHome
+      let device = SampleDevice.current.name
+      var page = mobileMacPage(
+        sharingPage,
+        line: "Sharing · Tailscale",
+        dot: .live,
+        note: "Opening it asks isswork to allow this \(device). Click Allow on isswork when you're there.",
+        paired: false
+      )
+      page.naming = nameFieldTyped
+      state.stage = .mac(page)
+      return state
+    }
+
     static let awayNote = AwayNoteState(
       text: """
         Away from its network, Echo reaches isswork only over Tailscale. Turn on Tailscale on isswork, then open it \
@@ -184,8 +200,11 @@
     /// The page for adding a Mac, chosen, beside the Macs a look found.
     static func mobileAdd(_ page: AddMacPageState) -> MobileMainState {
       var state = mobileHome
-      state.home.macs = page.macs.map { mac in
-        homeMac(mac.id, mac.name, mac.symbol, line: "Sharing · this network", dot: .live, action: .page)
+      state.home.macs = page.groups.flatMap { group in
+        group.macs.map { mac in
+          let line = group.title == "On Tailscale" ? "Sharing · Tailscale" : "Sharing · this network"
+          return homeMac(mac.id, mac.name, mac.symbol, line: line, dot: .live, action: .page)
+        }
       }
       state.home.hint = nil
       state.selected = .add

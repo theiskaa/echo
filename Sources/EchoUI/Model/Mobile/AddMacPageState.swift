@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The page for adding a Mac on iOS, down one column: Echo's icon and the title, then, where the device can scan, what
 /// to do on the Mac and Scan Code; that Local Network is off for Echo, when a look found it so; until this device first
-/// pairs, what the Mac will see it as; the Macs found on this network, each with Pair, a section that shows only with
-/// one; the field for a Mac's Tailscale name; and at the foot where to get Echo for the Mac, with Share.
+/// pairs, what the Mac will see it as; the Macs found, each with Pair, in a group for each place they were found that
+/// shows only with one; the field for a Mac's Tailscale name; and at the foot where to get Echo for the Mac, with
+/// Share.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
@@ -11,10 +12,8 @@ public struct AddMacPageState: Equatable, Sendable {
   public var scan: AddMacScanState?
   /// What the Mac will see this device as, with Change, until it first pairs; nil once it has.
   public var seenAs: SeenAsState?
-  /// "Nearby on this network", the title over the Macs found; nil while none is.
-  public var network: String?
-  /// The Macs found that this device isn't paired with, in the panel's words.
-  public var macs: [PanelMac]
+  /// The Macs found that this device isn't paired with, on this network and then on Tailscale; none while none is.
+  public var groups: [AddMacGroupState]
   /// "Pair", on each of them and at the end of the Tailscale field.
   public var pair: String
   /// That Local Network is off for Echo, so it can't find Macs on this network; nil hides it with Open Settings.
@@ -41,8 +40,7 @@ public struct AddMacPageState: Equatable, Sendable {
     title: String,
     scan: AddMacScanState?,
     seenAs: SeenAsState?,
-    network: String?,
-    macs: [PanelMac],
+    groups: [AddMacGroupState],
     pair: String,
     localNetwork: String?,
     openSettings: String,
@@ -57,8 +55,7 @@ public struct AddMacPageState: Equatable, Sendable {
     self.title = title
     self.scan = scan
     self.seenAs = seenAs
-    self.network = network
-    self.macs = macs
+    self.groups = groups
     self.pair = pair
     self.localNetwork = localNetwork
     self.openSettings = openSettings

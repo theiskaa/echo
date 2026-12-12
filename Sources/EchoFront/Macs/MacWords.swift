@@ -104,6 +104,23 @@ package enum MacWords {
     )
   }
 
+  /// What the page of a Mac never paired says when it was found on Tailscale, so the person may be far from it: that
+  /// opening it asks the Mac, and that Allow is clicked there.
+  ///
+  /// - Parameters:
+  ///   - name: The Mac's name, in a sentence.
+  ///   - here: This device.
+  /// - Returns: "Opening it asks isswork to allow this iPhone. Click Allow on isswork when you're there."
+  package static func asksToAllowThere(_ name: String, here: Here) -> String {
+    String(
+      localized: "Opening it asks \(name) to allow \(here.named). Click Allow on \(name) when you're there.",
+      comment: """
+        Under Open, on the page of a Mac never paired that was found on Tailscale, so the person may be away from it; \
+        the first and last names are that Mac's, the second this device, as "this iPhone"
+        """
+    )
+  }
+
   package static func notOpened(_ here: Here) -> String {
     String(
       localized: "Not opened from \(here.named) yet",
