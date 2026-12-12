@@ -8,11 +8,12 @@ import Synchronization
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
 /// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. A held key's
-/// repeat that waited behind something slow, as a drop, goes only if nothing newer of its key, no release and no lock
-/// came meanwhile (``WaitingRepeats``), and repeats go no faster than this Mac's own (``RepeatSpacing``).
+/// key that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a repeat
+/// only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
+/// (``RepeatSpacing``).
 actor InputPoster {
   private enum Order {
-    case post(InputMessage, repeat: Int?)
+    case post(InputMessage, ticket: WaitingRepeats.Ticket?)
     case pace(KeyRepeatPace)
     case show(UInt32)
     case layout(LayoutTable)
@@ -90,7 +91,7 @@ actor InputPoster {
   nonisolated func post(_ message: InputMessage) {
     // Noted and queued as one, so the numbers follow the queue's order.
     waiting.withLock { waiting in
-      _ = orders.yield(.post(message, repeat: waiting.queue(message)))
+      _ = orders.yield(.post(message, ticket: waiting.queue(message)))
     }
   }
 
@@ -110,6 +111,12 @@ actor InputPoster {
       waiting.lock(locked)
       _ = orders.yield(.lock(locked))
     }
+  }
+
+  /// Whether the screen is locked, and how many times it has locked, as this poster was told: at once, ahead of
+  /// anything waiting in its queue.
+  nonisolated var lockState: (locked: Bool, locks: Int) {
+    waiting.withLock { ($0.locked, $0.locks) }
   }
 
   /// How a held key repeats here, as just read: repeats go no faster from now.
@@ -143,6 +150,12 @@ actor InputPoster {
     PointerMap.point(x: x, y: y, on: CGDisplayBounds(display))
   }
 
+  /// Every key waiting in the queue is dropped at once, as the session ends: nothing queued before now is posted, even
+  /// while something slow ahead of it, as a drop, still holds the queue.
+  nonisolated func cut() {
+    waiting.withLock { $0.cut() }
+  }
+
   /// Lets go of everything held, then ends ``work()``.
   nonisolated func finish() {
     waiting.withLock { waiting in
@@ -154,11 +167,11 @@ actor InputPoster {
 
   private func run(_ order: Order) async {
     switch order {
-    case .post(let message, let number):
+    case .post(let message, let ticket):
       guard !locked else {
         return
       }
-      if case .key(let key) = message, !spaced(key, repeat: number) {
+      if case .key(let key) = message, let ticket, !goes(key, ticket) {
         return
       }
       switch message {
@@ -223,18 +236,21 @@ actor InputPoster {
     }
   }
 
-  // Whether a key goes at its turn: a repeat goes unless something queued after it made it stale or it comes sooner
-  // than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  private func spaced(_ key: Key, repeat number: Int?) -> Bool {
-    guard let number else {
-      if key.down {
-        spacing.down(key.code, at: elapsed())
-      } else {
-        spacing.up(key.code)
-      }
-      return true
+  // Whether a key goes at its turn: none that something queued after it made stale, and a repeat only no sooner than
+  // this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
+  private func goes(_ key: Key, _ ticket: WaitingRepeats.Ticket) -> Bool {
+    guard !waiting.withLock({ $0.isStale(ticket, of: key.code) }) else {
+      return false
     }
-    return !waiting.withLock { $0.isStale(number, of: key.code) } && spacing.allows(key.code, at: elapsed())
+    guard !ticket.isRepeat else {
+      return spacing.allows(key.code, at: elapsed())
+    }
+    if key.down {
+      spacing.down(key.code, at: elapsed())
+    } else {
+      spacing.up(key.code)
+    }
+    return true
   }
 
   // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.

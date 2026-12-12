@@ -49,6 +49,8 @@ final class FakeHands: Sendable {
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
   private let refusals: AsyncStream<SystemAction>
+  /// Whether the screen is locked, and how many times it locked, as the poster would know them at once.
+  let lockState = Mutex((locked: false, locks: 0))
   /// How many times letting go began.
   let finishing = Mutex(0)
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
@@ -121,6 +123,7 @@ final class FakeHands: Sendable {
       look: { look in self.focusLooks.withLock { $0.append(look) } },
       focuses: focuses,
       refusals: refusals,
+      lockState: { self.lockState.withLock { $0 } },
       finish: {
         self.finishing.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -142,6 +145,10 @@ final class FakeHands: Sendable {
   }
 
   func lock(_ locked: Bool) {
+    lockState.withLock { state in
+      state.locks += locked && !state.locked ? 1 : 0
+      state.locked = locked
+    }
     report.yield(locked)
   }
 

@@ -62,7 +62,11 @@ struct HostSession: Sendable {
         }
         group.addTask { await arrivals.take(wires.arriving) }
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }
-        defer { group.cancelAll() }
+        // The keys still queued are dropped first, as nothing waited for below may hold them back.
+        defer {
+          posting.cut()
+          group.cancelAll()
+        }
         while try await group.next() != nil {}
       }
       why = .closed

@@ -42,6 +42,11 @@ struct Posting: Sendable {
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
+  /// Whether the screen is locked, and how many times it has locked, as posting knows it at once.
+  var lockState: @Sendable () -> (locked: Bool, locks: Int) = { (false, 0) }
+  /// Drops every key still waiting to be posted, at once, as the session ends, before it waits for anything.
+  var cut: @Sendable () -> Void = {}
+
   /// Lets go of everything, stops watching, and ends `locks`. The service adds to it, so it hears once all is let
   /// go.
   var finish: @Sendable () async -> Void

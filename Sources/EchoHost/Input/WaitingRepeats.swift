@@ -1,41 +1,50 @@
 import EchoWire
 
-/// The repeats of a held key waiting in the poster's queue, behind something slow there, as a drop of files: a repeat
-/// still waiting as a newer repeat of its key, the key's up, a let go, the end of the session or the screen locking is
-/// queued after it is dropped once its turn comes, so what waited is never posted as a burst, nor after a release. A
-/// repeat is a key going down while it is down already, as queued; a first down, an up and everything else always go.
-/// While the screen is locked, when nothing is posted, no key is counted as down. Pure.
+/// The keys waiting in the poster's queue, behind something slow there, as a drop of files. A let go, the end of the
+/// session or the screen locking cuts every key queued before it, first downs and ups too, so nothing typed before a
+/// release lands after it. A held key's repeat is also dropped once a newer repeat of its key or its up is queued
+/// after it, so what waited is never posted as a burst. A repeat is a key going down while it is down already, as
+/// queued. While the screen is locked, when nothing is posted, no key is counted as down. Pure.
 struct WaitingRepeats: Equatable {
+  /// A key's place in the queue, checked at its turn.
+  struct Ticket: Equatable {
+    /// Its number, in the order queued.
+    let number: Int
+    /// Whether it is a held key's repeat.
+    let isRepeat: Bool
+  }
+
   // The keys down as queued, so far.
   private var down: Set<UInt16> = []
   // How many key messages and let goes have been queued, which numbers each repeat.
   private var queued = 0
   // For each key, the number of the newest message queued that makes the repeats before it stale.
   private var newest: [UInt16: Int] = [:]
-  // The number of the newest let go queued, which makes every repeat before it stale.
+  // The number of the newest cut, which makes every key queued before it stale.
   private var letGo = 0
-  // Whether the screen is locked, as queued.
-  private var locked = false
+  /// Whether the screen is locked, as queued.
+  private(set) var locked = false
+  /// How many times the screen has locked, as queued.
+  private(set) var locks = 0
 
   /// Notes a message as it is queued.
   ///
   /// - Parameter message: The message.
-  /// - Returns: The repeat's number, for ``isStale(_:of:)`` at its turn; nil for anything but a repeat.
-  mutating func queue(_ message: InputMessage) -> Int? {
+  /// - Returns: The key's ticket, for ``isStale(_:of:)`` at its turn; nil for anything but a key.
+  mutating func queue(_ message: InputMessage) -> Ticket? {
     switch message {
     case .key where locked:
       return nil
     case .key(let key):
       queued += 1
-      if key.down {
-        guard !down.insert(key.code).inserted else {
-          return nil
-        }
-      } else {
+      let isRepeat = key.down && !down.insert(key.code).inserted
+      if !key.down {
         down.remove(key.code)
       }
-      newest[key.code] = queued
-      return key.down ? queued : nil
+      if isRepeat || !key.down {
+        newest[key.code] = queued
+      }
+      return Ticket(number: queued, isRepeat: isRepeat)
     case .letGo:
       cut()
       return nil
@@ -50,11 +59,12 @@ struct WaitingRepeats: Equatable {
   mutating func lock(_ locked: Bool) {
     if locked {
       cut()
+      locks += 1
     }
     self.locked = locked
   }
 
-  /// Everything queued so far is let go, as the session ends: no repeat waiting goes.
+  /// Everything queued so far is let go, as the session ends: no key waiting goes.
   mutating func cut() {
     queued += 1
     letGo = queued
@@ -62,13 +72,13 @@ struct WaitingRepeats: Equatable {
     newest = [:]
   }
 
-  /// Whether a repeat whose turn came is dropped, as something queued after it made it stale.
+  /// Whether a key whose turn came is dropped, as something queued after it made it stale.
   ///
   /// - Parameters:
-  ///   - number: Its number, as ``queue(_:)`` gave it.
+  ///   - ticket: Its ticket, as ``queue(_:)`` gave it.
   ///   - code: Its key.
   /// - Returns: Whether it is dropped.
-  func isStale(_ number: Int, of code: UInt16) -> Bool {
-    number <= letGo || newest[code, default: 0] > number
+  func isStale(_ ticket: Ticket, of code: UInt16) -> Bool {
+    ticket.number <= letGo || ticket.isRepeat && newest[code, default: 0] > ticket.number
   }
 }

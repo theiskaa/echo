@@ -180,7 +180,8 @@ extension HostSession {
   // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again.
   private func post(_ message: InputMessage, _ wires: Wires) {
     posting.post(message)
-    if wires.repeatCheck.withLock({ $0.posted(message) }) {
+    let lock = posting.lockState()
+    if wires.repeatCheck.withLock({ $0.posted(message, locked: lock.locked, locks: lock.locks) }) {
       wires.checkRepeat.yield()
     }
   }
@@ -195,7 +196,6 @@ extension HostSession {
     var last: Bool?
     for await locked in posting.locks where locked != last {
       wires.gate.lock(locked)
-      wires.repeatCheck.withLock { $0.lock(locked) }
       wires.follow.yield(.gate)
       // An unlocked screen at the start is the usual case, and says nothing.
       if last != nil || locked {

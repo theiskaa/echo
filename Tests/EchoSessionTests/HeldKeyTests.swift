@@ -44,6 +44,7 @@ struct HeldKeyTests {
       displayChanges: AsyncStream { $0.finish() }
     )
     let (locks, report) = AsyncStream<Bool>.makeStream()
+    let ends = Recorder<String>()
     var posting = Posting(
       post: { posted.record($0) },
       show: { _ in },
@@ -57,10 +58,13 @@ struct HeldKeyTests {
       locks: locks,
       finish: {
         posted.record(nil)
+        ends.record("finish")
         report.finish()
       }
     )
     posting.keyRepeat = { there.withLock { $0 } }
+    // Cutting what waits to be posted is first as the session ends, before anything it waits for.
+    posting.cut = { ends.record("cut") }
     let session = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
@@ -125,6 +129,7 @@ struct HeldKeyTests {
     _ = await watching
     #expect(posted.all.count == 6)
     #expect(posted.all.last == .some(nil))
+    #expect(ends.all == ["cut", "finish"])
     repeater.stop()
   }
 }

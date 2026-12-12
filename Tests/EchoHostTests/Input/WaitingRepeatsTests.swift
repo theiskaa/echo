@@ -9,33 +9,43 @@ struct WaitingRepeatsTests {
     var waiting = WaitingRepeats()
     let down = InputMessage.key(try #require(Key(code: 51, down: true, modifiers: [])))
     let up = InputMessage.key(try #require(Key(code: 51, down: false, modifiers: [])))
-    #expect(waiting.queue(down) == nil)
-    var repeats: [Int] = []
+    let queuedFirst = waiting.queue(down)
+    let first = try #require(queuedFirst)
+    #expect(!first.isRepeat)
+    var repeats: [WaitingRepeats.Ticket] = []
     for _ in 1...9 {
       repeats += [waiting.queue(down)].compactMap(\.self)
     }
-    #expect(repeats.count == 9)
+    let allRepeats = repeats.allSatisfy(\.isRepeat)
+    #expect(allRepeats)
     let older = repeats.dropLast()
     #expect(older.allSatisfy { waiting.isStale($0, of: 51) })
-    #expect(!waiting.isStale(try #require(repeats.last), of: 51))
-    #expect(waiting.queue(up) == nil)
-    #expect(waiting.isStale(try #require(repeats.last), of: 51))
+    let newest = try #require(repeats.last)
+    #expect(!waiting.isStale(newest, of: 51))
+    let queuedUp = waiting.queue(up)
+    let lifted = try #require(queuedUp)
+    #expect(waiting.isStale(newest, of: 51))
+    #expect(!waiting.isStale(first, of: 51))
+    #expect(!waiting.isStale(lifted, of: 51))
   }
 
-  @Test("another key's messages leave a repeat as it is, and a let go queued after it makes it stale")
+  @Test("another key's messages leave a repeat as it is, and a let go queued after them makes every key stale")
   func otherKeysAndLetGo() throws {
     var waiting = WaitingRepeats()
     let down = InputMessage.key(try #require(Key(code: 51, down: true, modifiers: [])))
     let other = InputMessage.key(try #require(Key(code: 0, down: true, modifiers: [])))
-    let otherUp = InputMessage.key(try #require(Key(code: 0, down: false, modifiers: [])))
-    _ = waiting.queue(down)
-    let queued = waiting.queue(down)
-    let again = try #require(queued)
-    _ = waiting.queue(other)
-    _ = waiting.queue(otherUp)
+    let queuedFirst = waiting.queue(down)
+    let first = try #require(queuedFirst)
+    let queuedAgain = waiting.queue(down)
+    let again = try #require(queuedAgain)
+    let queuedOther = waiting.queue(other)
+    let otherDown = try #require(queuedOther)
     #expect(!waiting.isStale(again, of: 51))
     _ = waiting.queue(.letGo(LetGo()))
-    #expect(waiting.isStale(again, of: 51))
-    #expect(waiting.queue(down) == nil)
+    let stale = [(first, 51), (again, 51), (otherDown, 0)].map { waiting.isStale($0.0, of: UInt16($0.1)) }
+    #expect(stale == [true, true, true])
+    let queuedFresh = waiting.queue(down)
+    let fresh = try #require(queuedFresh)
+    #expect(!fresh.isRepeat)
   }
 }

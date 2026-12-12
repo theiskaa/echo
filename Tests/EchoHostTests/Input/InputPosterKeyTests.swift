@@ -64,7 +64,7 @@ final class InputPosterKeyTests {
   }
 
   @Test(
-    "a repeat waiting behind a drop as the screen locks never goes, and the key comes up with the lock",
+    "keys waiting behind a drop as the screen locks never go, a first down among them, and the lock lets go",
     .enabled(if: hasDisplay)
   )
   func lockDropsWaitingRepeat() async throws {
@@ -72,10 +72,31 @@ final class InputPosterKeyTests {
     async let working: Void = poster.work()
     let dropped = try await downThenDrop(poster)
     try post(poster, 51, down: true)
+    try post(poster, 52, down: true)
     poster.lock(true)
     open.yield()
     _ = await dropped.value
+    await eventually { self.events.all.count == 2 }
+    // The lock alone dropped them, before anything ends the session.
+    #expect(events.all == ["51 down", "51 up"])
     poster.lock(false)
+    poster.finish()
+    await working
+  }
+
+  @Test(
+    "keys waiting behind a drop as the session is cut never go, a first down among them, and the end lets go",
+    .enabled(if: hasDisplay)
+  )
+  func cutDropsEveryWaitingKey() async throws {
+    let poster = try poster()
+    async let working: Void = poster.work()
+    let dropped = try await downThenDrop(poster)
+    try post(poster, 51, down: true)
+    try post(poster, 52, down: true)
+    poster.cut()
+    open.yield()
+    _ = await dropped.value
     poster.finish()
     await working
     #expect(events.all == ["51 down", "51 up"])

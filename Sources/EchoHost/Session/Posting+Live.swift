@@ -60,6 +60,8 @@ extension Posting {
       look: { await focus.look($0) },
       focuses: focuses,
       refusals: refusals,
+      lockState: { poster?.lockState ?? (false, 0) },
+      cut: { poster?.cut() },
       finish: {
         watch.stop()
         await layouts.stop()
