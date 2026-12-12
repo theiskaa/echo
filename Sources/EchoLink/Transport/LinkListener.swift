@@ -12,6 +12,8 @@ public struct LinkListener: Sendable {
   private let kept: KeptParts
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
+  /// Fires once Network was told to take no new connection, as this Mac keeps too much.
+  let tookLast = Ending()
 
   /// Creates a listener on Echo's port, on the system's clock.
   ///
@@ -101,7 +103,10 @@ public struct LinkListener: Sendable {
     }
     let sessions = RunningSessions(full: kept.filled)
     // Network takes no new connection past this, and goes on with those it took.
-    let stopTaking: @Sendable () -> Void = { listener.newConnectionLimit = 0 }
+    let stopTaking: @Sendable () -> Void = { [tookLast] in
+      listener.newConnectionLimit = 0
+      tookLast.finish()
+    }
     try await Self.listening(until: kept.filled, sessions: sessions, stopTaking: stopTaking) {
       [identity, paired, pace, kept, pause, elapsed] in
       let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, kept: kept, now: elapsed)
