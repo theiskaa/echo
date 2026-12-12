@@ -208,6 +208,22 @@ enum MobileWords {
     localized: "Touch and hold, then move to drag",
     comment: "The trackpad's lesson, its last step, which teaches a drag"
   )
+  static let lessonMoveShort = String(
+    localized: "Slide to move",
+    comment: "The trackpad's lesson, its first step, short, where the whole line has no room"
+  )
+  static let lessonScrollShort = String(
+    localized: "Two fingers to scroll",
+    comment: "The trackpad's lesson, the scrolling step, short, where the whole line has no room"
+  )
+  static let lessonRightClickShort = String(
+    localized: "Two-finger tap",
+    comment: "The trackpad's lesson, the right click's step, short, where the whole line has no room"
+  )
+  static let lessonDragShort = String(
+    localized: "Hold, then drag",
+    comment: "The trackpad's lesson, its last step, short, where the whole line has no room"
+  )
   static let lessonSkip = String(
     localized: "Skip",
     comment: "The trackpad's lesson: the button that skips the rest of it"

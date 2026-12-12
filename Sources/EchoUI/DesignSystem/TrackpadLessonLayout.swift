@@ -37,8 +37,6 @@ public enum TrackpadLessonLayout {
   static let dotGap: CGFloat = 6
   /// How faint a step still to come is.
   static let dotAhead = 0.3
-  /// How far the words shrink where the lesson has no room for them whole, as at the largest text sizes.
-  static let leastText = 0.5
 
   /// Where the lesson stands.
   ///

@@ -13,10 +13,22 @@ enum TrackpadLessonPresenter {
     TrackpadLessonState(
       gesture: step,
       line: line(step),
+      short: short(step),
       note: MobileWords.lessonNote(mac),
       skip: MobileWords.lessonSkip,
       progress: MobileWords.lessonProgress(step.rawValue + 1, of: PadGesture.allCases.count)
     )
+  }
+
+  // The step's line, short.
+  private static func short(_ step: PadGesture) -> String {
+    switch step {
+    case .move: MobileWords.lessonMoveShort
+    case .click: MobileWords.lessonClick
+    case .scroll: MobileWords.lessonScrollShort
+    case .rightClick: MobileWords.lessonRightClickShort
+    case .drag: MobileWords.lessonDragShort
+    }
   }
 
   // The step's line.

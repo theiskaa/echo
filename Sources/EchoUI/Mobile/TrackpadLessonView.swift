@@ -14,41 +14,49 @@ struct TrackpadLessonView: View {
     case card
   }
 
+  // How much of its words a room has space for: the step's line and the note, the line's short form and the note, or
+  // the short form alone.
+  private enum Words {
+    case whole
+    case short
+    case least
+  }
+
   let lesson: TrackpadLessonState
   let look: Look
   let skip: () -> Void
 
   var body: some View {
-    // The first that fits the room it has: the gesture at its full size, then smaller, then none, its words shrinking
-    // as far as they may. Skip stands first in each, so it never goes past the room's edge.
+    // The first that fits the room it has: the gesture at its full size, then smaller, then none, then the words
+    // shorter. No word is ever cut or shrunk, and Skip stands first in each, on one line, inside the room.
     ViewThatFits(in: .vertical) {
       switch look {
       case .pad:
-        onPad(figure: TrackpadLessonLayout.figure)
-        onPad(figure: TrackpadLessonLayout.smallFigure)
-        onPad(figure: nil)
+        onPad(figure: TrackpadLessonLayout.figure, words: .whole)
+        onPad(figure: TrackpadLessonLayout.smallFigure, words: .whole)
+        onPad(figure: nil, words: .whole)
+        onPad(figure: nil, words: .short)
+        onPad(figure: nil, words: .least)
       case .card:
-        inCard(figure: true)
-        inCard(figure: false)
+        inCard(words: nil)
+        inCard(words: .whole)
+        inCard(words: .short)
+        inCard(words: .least)
       }
     }
     .animation(Motion.strong(Motion.crossFade), value: lesson.gesture)
   }
 
   // On the pad: the dots and Skip at its top, the gesture and the words in the middle of the rest.
-  private func onPad(figure: CGSize?) -> some View {
+  private func onPad(figure: CGSize?, words: Words) -> some View {
     VStack(spacing: TrackpadLessonLayout.gap) {
-      HStack {
-        dots
-        Spacer(minLength: .zero)
-        skipButton
-      }
+      top
       VStack(spacing: TrackpadLessonLayout.gap) {
         if let figure {
           playing(framed: false)
             .frame(width: figure.width, height: figure.height)
         }
-        words(alignment: .center, shrinks: figure == nil)
+        self.words(words, alignment: .center)
           .multilineTextAlignment(.center)
       }
       .frame(maxHeight: .infinity)
@@ -56,19 +64,27 @@ struct TrackpadLessonView: View {
     .padding(TrackpadLessonLayout.padding)
   }
 
-  // In the card: the gesture on its small pad where it has room, the dots over the words, Skip at the top's end.
-  private func inCard(figure: Bool) -> some View {
-    HStack(alignment: .top, spacing: TrackpadLessonLayout.gap) {
-      if figure {
-        playing(framed: true)
-          .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
+  // In the card: with room, the gesture on its small pad beside the dots over the whole words, Skip at the top's end;
+  // else the dots and Skip over the words, as wide as the card.
+  private func inCard(words: Words?) -> some View {
+    Group {
+      if let words {
+        VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
+          top
+          self.words(words, alignment: .leading)
+        }
+      } else {
+        HStack(alignment: .top, spacing: TrackpadLessonLayout.gap) {
+          playing(framed: true)
+            .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
+          VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
+            dots
+            self.words(.whole, alignment: .leading)
+          }
+          Spacer(minLength: .zero)
+          skipButton
+        }
       }
-      VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
-        dots
-        words(alignment: .leading, shrinks: !figure)
-      }
-      Spacer(minLength: .zero)
-      skipButton
     }
     .padding(TrackpadLessonLayout.cardPadding)
     .frame(maxWidth: TrackpadLessonLayout.cardWidth)
@@ -81,6 +97,15 @@ struct TrackpadLessonView: View {
         .allowsHitTesting(false)
     }
     .padding(.horizontal, TrackpadLessonLayout.cardPadding)
+  }
+
+  // The dots of the steps, and Skip at the row's end.
+  private var top: some View {
+    HStack {
+      dots
+      Spacer(minLength: .zero)
+      skipButton
+    }
   }
 
   // The step's gesture, playing; a new one fades in where the last stood.
@@ -96,38 +121,34 @@ struct TrackpadLessonView: View {
       .allowsHitTesting(false)
   }
 
-  // The step's line and the note that it is only practice, in the pad's own ink: wrapped whole, or, where nothing
-  // else fits, shrunk as far as they may into the room left. To VoiceOver they are one, and they take no touch.
-  private func words(alignment: HorizontalAlignment, shrinks: Bool) -> some View {
-    Group {
-      if shrinks {
-        lines(alignment)
-          .minimumScaleFactor(TrackpadLessonLayout.leastText)
-      } else {
-        lines(alignment)
-          .fixedSize(horizontal: false, vertical: true)
+  // The step's line, whole or short, and the note that it is only practice where it has room, in the pad's own ink,
+  // each at its full size and height, never cut. To VoiceOver they are one, the whole line and the note, and they take
+  // no touch.
+  private func words(_ words: Words, alignment: HorizontalAlignment) -> some View {
+    VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
+      Text(words == .whole ? lesson.line : lesson.short)
+        .font(Typography.headline)
+        .foregroundStyle(Palette.padInk)
+      if words != .least {
+        Text(lesson.note)
+          .font(Typography.caption)
+          .foregroundStyle(Palette.padInkSoft)
       }
     }
+    .fixedSize(horizontal: false, vertical: true)
     .id(lesson.gesture)
     .transition(.opacity)
     .allowsHitTesting(false)
-    .accessibilityElement(children: .combine)
-  }
-
-  private func lines(_ alignment: HorizontalAlignment) -> some View {
-    VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
-      Text(lesson.line)
-        .font(Typography.headline)
-        .foregroundStyle(Palette.padInk)
-      Text(lesson.note)
-        .font(Typography.caption)
-        .foregroundStyle(Palette.padInkSoft)
-    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(lesson.line)
+    .accessibilityHint(lesson.note)
   }
 
   private var skipButton: some View {
     Button(action: skip) {
       Text(lesson.skip)
+        .lineLimit(1)
+        .fixedSize()
         .contentShape(ControlTouch.mark)
     }
     .font(Typography.small.weight(.semibold))

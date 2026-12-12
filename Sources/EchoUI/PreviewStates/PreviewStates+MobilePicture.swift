@@ -50,17 +50,18 @@
     static let trackpadLessons: [TrackpadLessonState] = zip(
       PadGesture.allCases,
       [
-        "Slide one finger to move the pointer",
-        "Tap to click",
-        "Slide two fingers to scroll",
-        "Tap with two fingers to right-click",
-        "Touch and hold, then move to drag",
+        ("Slide one finger to move the pointer", "Slide to move"),
+        ("Tap to click", "Tap to click"),
+        ("Slide two fingers to scroll", "Two fingers to scroll"),
+        ("Tap with two fingers to right-click", "Two-finger tap"),
+        ("Touch and hold, then move to drag", "Hold, then drag"),
       ]
     )
-    .map { gesture, line in
+    .map { gesture, words in
       TrackpadLessonState(
         gesture: gesture,
-        line: line,
+        line: words.0,
+        short: words.1,
         note: "Just practice: only pointer moves and typing reach Studio.",
         skip: "Skip",
         progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
