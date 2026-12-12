@@ -39,4 +39,16 @@ struct NearbyHeardTests {
     heard.advert("Mac 0", host: "mac-0.local")
     #expect(heard.adverts.count == NearbyHeard.most)
   }
+
+  @Test("a later advert under the same name takes the earlier one's place, with its host or without one")
+  func laterReplaces() {
+    var heard = NearbyHeard(skipping: nil)
+    heard.advert("Studio", host: nil)
+    heard.advert("Work", host: "work.local")
+    heard.advert("Studio", host: "studio.local")
+    heard.advert("Work", host: "work-2.local")
+    #expect(heard.macs.map(\.address) == ["studio.local", "work-2.local"])
+    let expected: [String: String?] = ["Studio": "studio.local", "Work": "work-2.local"]
+    #expect(heard.adverts == expected)
+  }
 }
