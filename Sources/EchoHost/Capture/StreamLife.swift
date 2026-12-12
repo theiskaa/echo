@@ -1,0 +1,198 @@
+import CoreGraphics
+
+/// Where the picture's capture stands, as one value: whether it is finished, the stream it holds, whether one is
+/// being made or is changing, what the stream leaves out, and whether its filter is being brought up to date.
+/// `Picture` does the capture's work and, after each wait, asks this value whether what it waited for still holds.
+///
+/// The rule it keeps: a frame goes only from the stream held, under the halt count that stream was made under, so
+/// nothing a stopped or replaced stream still delivers goes out; and those waiting on a window to be left out hear
+/// what the stream leaves out as the capture found it, or that nothing runs.
+struct StreamLife<Stream> {
+  /// Once finished, for good: a viewport that comes in after Stop never starts the picture again.
+  private(set) var isFinished = false
+  /// How many times the picture halted. What a stream delivers or reports counts only while this is what it was made
+  /// under; a resize keeps it, so what is left out stays left out throughout.
+  private(set) var halts: UInt32 = 0
+  /// The stream that is the picture's, with the number that tells it from every other the picture held.
+  private(set) var held: (id: UInt64, stream: Stream)?
+  private var made: UInt64 = 0
+  // Starts under way: a stream that is being made counts as running, with nothing left out yet.
+  private var starts = 0
+  /// While a start or a resize waits for its stream: a filter change then is applied as that settles.
+  private(set) var isChanging = false
+  /// The windows the stream's filter leaves out, as the capture found them: none until a new stream has taken its
+  /// first filter.
+  private(set) var leftOut: Set<CGWindowID> = []
+  // Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
+  // it may run again once no such window is left.
+  private var stoppedForWindow = false
+  // A filter update running, and whether one is owed: the set changed since it was read, or applying it failed while
+  // the stream changed.
+  private var updating = false
+  private(set) var owesUpdate = false
+
+  /// What the picture leaves out now, for those waiting on a window: nil while no stream runs and none starts, as
+  /// nothing of it can go then.
+  var told: Set<CGWindowID>? {
+    held == nil && starts == 0 ? nil : leftOut
+  }
+
+  /// Whether this stream is still the picture's.
+  ///
+  /// - Parameter id: The number ``opened(_:)`` gave it.
+  /// - Returns: False once it was let go or another took its place.
+  func holds(_ id: UInt64) -> Bool {
+    held?.id == id
+  }
+
+  /// The picture halts and lets its stream go: nothing captured so far goes out, as it may hold what the picture had
+  /// to leave out.
+  ///
+  /// - Returns: The stream to stop.
+  mutating func stop() -> Stream? {
+    halts &+= 1
+    defer { held = nil }
+    return held?.stream
+  }
+
+  /// The picture is finished: nothing starts again.
+  ///
+  /// - Returns: The stream to stop.
+  mutating func finish() -> Stream? {
+    isFinished = true
+    return stop()
+  }
+
+  /// A new stream is about to be made. From before the old one stops until ``startEnded()``, one counts as running
+  /// with nothing left out: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept
+  /// waiting on one that never ran.
+  ///
+  /// - Returns: The old stream, to stop.
+  mutating func startBegan() -> Stream? {
+    starts += 1
+    leftOut = []
+    return stop()
+  }
+
+  /// The start that began is over, whether its stream runs or not.
+  mutating func startEnded() {
+    starts -= 1
+  }
+
+  /// The capture didn't list a window that must reach no viewer, so no stream was made that might show it.
+  mutating func missedWindow() {
+    stoppedForWindow = true
+  }
+
+  /// A stream was made and is about to start: it is the picture's from now.
+  ///
+  /// - Parameter stream: The stream.
+  /// - Returns: The number that tells it from every other.
+  mutating func opened(_ stream: Stream) -> UInt64 {
+    made += 1
+    held = (made, stream)
+    isChanging = true
+    return made
+  }
+
+  /// A stream's start returned. One that failed, was finished meanwhile or was given up by a filter that couldn't be
+  /// set doesn't run: if it is still the picture's it is let go, and the picture halts.
+  ///
+  /// - Parameters:
+  ///   - id: The stream.
+  ///   - succeeded: Whether it started.
+  /// - Returns: Whether it runs as the picture's.
+  mutating func startReturned(_ id: UInt64, succeeded: Bool) -> Bool {
+    guard changeReturned(id, succeeded: succeeded) else {
+      if holds(id) {
+        _ = stop()
+      }
+      return false
+    }
+    return true
+  }
+
+  /// A stream starts to change size in place.
+  mutating func resizeBegan() {
+    isChanging = true
+  }
+
+  /// A stream's change of size returned.
+  ///
+  /// - Parameters:
+  ///   - id: The stream.
+  ///   - succeeded: Whether it took the size.
+  /// - Returns: Whether it goes on as the picture's at that size.
+  mutating func resizeReturned(_ id: UInt64, succeeded: Bool) -> Bool {
+    changeReturned(id, succeeded: succeeded)
+  }
+
+  private mutating func changeReturned(_ id: UInt64, succeeded: Bool) -> Bool {
+    isChanging = false
+    return succeeded && !isFinished && holds(id)
+  }
+
+  /// A stream took a filter. Said only for the stream still held: one replaced meanwhile says nothing for its
+  /// successor.
+  ///
+  /// - Parameters:
+  ///   - found: The windows the filter leaves out, as the capture found them.
+  ///   - id: The stream that took it.
+  mutating func tookFilter(_ found: Set<CGWindowID>, on id: UInt64) {
+    if holds(id) {
+      leftOut = found
+    }
+  }
+
+  /// A stream started and settled: its frames go from now.
+  mutating func runs() {
+    stoppedForWindow = false
+  }
+
+  /// The windows to leave out changed, or one came to be required. A picture that stopped over a window which must
+  /// reach no viewer may run again once none is left; and the filter is owed an update, which starts now unless one
+  /// runs, which then applies the newest set before it stops, or a stream is changing, which applies it as it settles.
+  ///
+  /// - Parameter noneRequired: Whether a stream leaving nothing out may run.
+  /// - Returns: Whether the picture may run again, and whether an update starts now.
+  mutating func windowsChanged(noneRequired: Bool) -> (restarts: Bool, updates: Bool) {
+    let restarts = stoppedForWindow && held == nil && starts == 0 && noneRequired
+    if restarts {
+      stoppedForWindow = false
+    }
+    owesUpdate = true
+    let updates = !updating && !isChanging
+    updating = updating || updates
+    return (restarts, updates)
+  }
+
+  /// Takes what the update running owes, if anything: the newest set is then read and applied.
+  ///
+  /// - Returns: Whether there is a set to apply.
+  mutating func takeOwed() -> Bool {
+    defer { owesUpdate = false }
+    return owesUpdate
+  }
+
+  /// The update running ended. One that wasn't applied stays owed while there is a stream, so a start or resize under
+  /// way applies it as it settles, and a window to be left out is never left in by a failure that came at the wrong
+  /// moment.
+  ///
+  /// - Parameter applied: Whether the newest set was applied.
+  mutating func updateEnded(applied: Bool) {
+    updating = false
+    if !applied {
+      owesUpdate = held != nil
+    }
+  }
+
+  /// The filter couldn't be brought up to date, so the picture stops rather than show what it must leave out.
+  ///
+  /// - Parameter missedWindow: Whether a window that must reach no viewer was never found, rather than a stream that
+  ///   took no filter.
+  /// - Returns: The stream to stop.
+  mutating func gaveUp(missedWindow: Bool) -> Stream? {
+    stoppedForWindow = missedWindow
+    return stop()
+  }
+}

@@ -41,6 +41,8 @@ final class FakeStreams: Sendable {
     case hid(Int, Set<UInt32>)
     case stopped(Int)
     case encoding(EncodeRequest)
+    /// A held encode answered, by its request's number: what it brought is on the capture queue from now.
+    case answered(UInt32)
     /// A held call that waits, with how long a sleep was asked for.
     case waiting(Call, for: Duration, Gate)
   }
@@ -137,6 +139,14 @@ final class FakeStreams: Sendable {
   func sleeping(_ duration: Duration) async -> Gate? {
     await next { event in
       if case .waiting(.sleep, duration, let gate) = event { gate } else { nil }
+    }
+  }
+
+  /// Waits until a held encode answered, and says which.
+  @discardableResult
+  func answered() async -> UInt32? {
+    await next { event in
+      if case .answered(let id) = event { id } else { nil }
     }
   }
 
@@ -286,6 +296,7 @@ final class FakeStreams: Sendable {
     Task {
       for await _ in wakes {
         done(frame)
+        self.note(.answered(request.id))
         return
       }
     }

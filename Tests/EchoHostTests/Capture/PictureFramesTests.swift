@@ -17,7 +17,7 @@ struct PictureFramesTests {
   private func next(of picture: Picture, on frames: inout AsyncStream<EncodedFrame>.Iterator) async -> EncodedFrame? {
     let frame = await frames.next(isolation: #isolation)
     if let frame {
-      picture.acknowledge(FrameAck(id: frame.id, received: 0), at: 0)
+      picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))
     }
     return frame
   }
@@ -44,6 +44,33 @@ struct PictureFramesTests {
     await picture.finish()
   }
 
+  @Test(
+    "an encode still out as a new stream takes the running one's place goes nowhere, and neither does a capture that waited behind it"
+  )
+  func staleGoesNowhere() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.encode)
+    streams.now.withLock { $0 = 10 }
+    await streams.capture(from: 1)
+    let encode = await streams.waiting(.encode)
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    streams.letThrough(.encode)
+    let started = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    encode?.open()
+    await streams.answered()
+    await streams.drained(2)
+    streams.now.withLock { $0 = 30 }
+    await streams.capture(from: 2)
+    let frame = await next(of: picture, on: &frames)
+    #expect(frame?.capturedAt == 30)
+    #expect(frame?.generation == started.generation)
+    await picture.finish()
+  }
+
   @Test("a capture that can't be converted is tried again a moment later, and no older picture goes in its place")
   func convertedAgain() async throws {
     let picture = picture()
@@ -56,7 +83,7 @@ struct PictureFramesTests {
     streams.converts.withLock { $0 = false }
     streams.now.withLock { $0 = 20 }
     await streams.capture(from: 1)
-    let retry = await streams.sleeping(.nanoseconds(Int64(Picture.retryAfter)))
+    let retry = await streams.sleeping(.nanoseconds(Int64(FrameLine.retryAfter)))
     #expect(streams.encodes == 1)
     streams.converts.withLock { $0 = true }
     retry?.open()
@@ -72,7 +99,7 @@ struct PictureFramesTests {
     _ = try await picture.start(for: viewport)
     await streams.capture(from: 1)
     #expect(await next(of: picture, on: &frames)?.isKey == true)
-    streams.failedEncodes.withLock { $0 = Picture.failuresBeforeRestart }
+    streams.failedEncodes.withLock { $0 = FrameLine.failuresBeforeRemake }
     streams.now.withLock { $0 = 20 }
     await streams.capture(from: 1)
     let frame = await next(of: picture, on: &frames)
@@ -89,7 +116,7 @@ struct PictureFramesTests {
     var notices = ends.notices.makeAsyncIterator()
     _ = try await picture.start(for: viewport)
     streams.makesEncoder.withLock { $0 = false }
-    streams.failedEncodes.withLock { $0 = Picture.failuresBeforeRestart }
+    streams.failedEncodes.withLock { $0 = FrameLine.failuresBeforeRemake }
     await streams.capture(from: 1)
     #expect(await notices.next() == .pictureFailed)
     #expect(await streams.stopped() == 1)

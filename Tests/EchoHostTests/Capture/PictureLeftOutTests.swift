@@ -23,7 +23,7 @@ struct PictureLeftOutTests {
     await streams.capture(from: stream)
     let frame = await frames.next(isolation: #isolation)
     if let frame {
-      picture.acknowledge(FrameAck(id: frame.id, received: 0), at: 0)
+      picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))
     }
     return frame
   }
@@ -72,8 +72,8 @@ struct PictureLeftOutTests {
     streams.unlisted.withLock { $0 = [42] }
     hidden.hide(42)
     async let leftOut = hidden.whenLeftOut(42)
-    for _ in 0...Picture.looks {
-      await streams.sleeping(Picture.lookEvery)?
+    for _ in 0...FilterTries.looksAgain {
+      await streams.sleeping(FilterTries.lookEvery)?
         .open()
     }
     #expect(await notices.next() == .pictureFailed)
@@ -96,7 +96,7 @@ struct PictureLeftOutTests {
     streams.unlisted.withLock { $0 = [42] }
     hidden.hide(42)
     async let leftOut = hidden.whenLeftOut(42)
-    let look = await streams.sleeping(Picture.lookEvery)
+    let look = await streams.sleeping(FilterTries.lookEvery)
     streams.unlisted.withLock { $0 = [] }
     look?.open()
     #expect(await leftOut)
@@ -126,6 +126,44 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
+  @Test(
+    "a stream that started while an update for the one before was still out reports no picture when it doesn't leave out a window that came to be required meanwhile"
+  )
+  func startedUnderAnUpdateStillOut() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    // Stands where a second picture would, leaving nothing out, to hear the window come to be required.
+    let (changes, changed) = AsyncStream<Void>.makeStream()
+    var heard = changes.makeAsyncIterator()
+    let listener = hidden.watch { changed.yield() }
+    hidden.left(out: [], by: listener)
+    streams.hold(.list)
+    hidden.hide(7)
+    _ = await heard.next(isolation: #isolation)
+    let update = await streams.waiting(.list)
+    streams.unlisted.withLock { $0 = [7] }
+    streams.hold(.start)
+    let other = Viewport(display: 2, width: 64, height: 48)
+    async let second = Result { () async throws(HostError) in try await picture.start(for: other) }
+    await streams.waiting(.list)?
+      .open()
+    let start = await streams.waiting(.start)
+    async let leftOut = hidden.whenLeftOut(7)
+    _ = await heard.next(isolation: #isolation)
+    start?.open()
+    let outcome = await second
+    #expect(throws: HostError.captureFailed) {
+      try outcome.get()
+    }
+    let sent = streams.encodes
+    await streams.capture(from: 2)
+    #expect(streams.encodes == sent)
+    await picture.finish()
+    update?.open()
+    hidden.unwatch(listener)
+    _ = await leftOut
+  }
+
   @Test("a listing that misses a window which must reach no viewer never replaces a filter that leaves it out")
   func neverReplacesAFilterThatHides() async throws {
     let picture = picture()
@@ -136,8 +174,8 @@ struct PictureLeftOutTests {
     #expect(await hidden.whenLeftOut(42))
     streams.unlisted.withLock { $0 = [42] }
     hidden.hide(7)
-    for _ in 0...Picture.looks {
-      await streams.sleeping(Picture.lookEvery)?
+    for _ in 0...FilterTries.looksAgain {
+      await streams.sleeping(FilterTries.lookEvery)?
         .open()
     }
     #expect(await notices.next() == .pictureFailed)

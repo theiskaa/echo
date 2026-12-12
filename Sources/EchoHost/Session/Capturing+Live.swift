@@ -21,13 +21,13 @@ extension Capturing {
     return Capturing(
       displays: { () async throws(HostError) in try await Screen.current().described },
       start: { viewport async throws(HostError) in try await picture.start(for: viewport) },
-      acknowledged: { picture.acknowledge($0, at: $1) },
-      probed: { picture.probed($0, oneWay: $1, at: $2) },
-      dropped: { picture.dropped($0) },
-      blocked: { picture.blocked(at: $0) },
-      sideSent: { picture.sideSent($0, at: $1) },
-      keyFrame: { picture.keyFrame(for: $0) },
-      cap: { picture.cap($0) },
+      acknowledged: { picture.hear(.acknowledged($0, at: $1)) },
+      probed: { picture.hear(.probed($0, oneWay: $1, at: $2)) },
+      dropped: { picture.hear(.dropped($0)) },
+      blocked: { picture.hear(.blocked(at: $0)) },
+      sideSent: { picture.hear(.sideSent($0, at: $1)) },
+      keyFrame: { picture.hear(.keyFrame($0)) },
+      cap: { picture.hear(.cap($0)) },
       finish: {
         watch.stop()
         await picture.finish()

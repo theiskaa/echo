@@ -1,44 +1,16 @@
-import CoreVideo
 import Dispatch
-import EchoLink
 import EchoWire
 import Synchronization
 
 /// This Mac's picture, from the screen to encoded frames. Capture, conversion and the start of each encode run on the
-/// capture queue, which is this actor's executor and the queue ScreenCaptureKit delivers on. ``FrameSchedule``
-/// decides what goes and at what quality; this actor only does it.
+/// capture queue, which is this actor's executor and the queue the capture delivers on. ``StreamLife`` says where the
+/// capture stands and ``FrameSchedule`` what goes and at what quality; this actor only does it.
 actor Picture {
-  // Unchecked: a captured or converted buffer is never written after it is handed on, and it only moves between this
-  // actor and the capture queue, which are the same thread.
-  private struct Held: @unchecked Sendable {
-    let picture: CVPixelBuffer
-    let at: UInt64
-    let changed: ChangedArea
+  // What the picture holds of a running stream: the stream, and the display it is of.
+  struct Running {
+    let stream: Streaming.Stream
+    let display: Listing.Display
   }
-
-  private enum Event {
-    case acknowledged(FrameAck, at: UInt64)
-    case probed(UInt64, oneWay: UInt64, at: UInt64)
-    case dropped(UInt32)
-    case blocked(at: UInt64)
-    case sideSent(Int, at: UInt64)
-    case keyFrame(UInt32)
-    case cap(FrameCap)
-  }
-
-  // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke.
-  static let failuresBeforeRestart = 3
-  // How soon a picture that couldn't be converted is tried again: about three frames at 60 Hz, as a conversion fails
-  // only while its buffer pool is spent, which frees as the frames before it go. Not measured; a guess on that basis.
-  static let retryAfter: UInt64 = 50_000_000
-  // Tries at leaving out a window showing another Mac before the picture stops: one retry covers a stream busy with a
-  // change already under way; more would only keep another Mac's screen on longer.
-  private static let filterTries = 2
-  // How often, and how many times, a window that must reach no viewer is looked for again when the capture doesn't
-  // list it yet, as a sheet just coming up may not be: two seconds in all, inside the three the wait for it lasts.
-  // Not measured.
-  static let lookEvery = Duration.milliseconds(250)
-  static let looks = 8
 
   // The ends the session using the picture reads its frames and the problems it is told about from: new ones for each
   // session it is handed over to warm.
@@ -48,55 +20,21 @@ actor Picture {
       restarts: AsyncStream<Void>.Continuation
     )?
   >(nil)
-  private let events: AsyncStream<Event>
-  private let send: AsyncStream<Event>.Continuation
-  private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.capture", qos: .userInteractive)
-  private var listening: Task<Void, Never>?
-  private var stream: (id: UInt64, handle: Streaming.Stream)?
-  private var made: UInt64 = 0
-  // Which capture stream is the picture's: a new one at each start, and none after a halt. A resize keeps the stream
-  // and changes only `generation`, which is what the viewer sees, so what is left out stays left out throughout.
-  private var streamNumber: UInt32 = 0
-  private var display: Listing.Display?
-  private let hidden: HiddenWindows
+  // What the session tells of the link and the viewer, handed over in order by the task that listens.
+  let events: AsyncStream<Event>
+  let send: AsyncStream<Event>.Continuation
+  var listening: Task<Void, Never>?
   private let showingPointer: Bool
-  private let streaming: Streaming
-  private var watching: UInt64?
-  // The windows the running stream's filter leaves out, as the capture found them: none until a new stream has taken
-  // its first filter. Told to `hidden` with each change, for those waiting on a window to be left out.
-  private var leftOut: Set<CGWindowID> = []
-  // Starts under way: a stream that is being made counts as running, with nothing left out yet.
-  private var starts = 0
-  // Whether the picture stopped, or didn't start, because a window that must reach no viewer couldn't be left out:
-  // it may run again once no such window is left.
-  private var stoppedForWindow = false
-  // Once finished, for good: a viewport that comes in after Stop never starts the picture again.
-  private var finished = false
-  // While `start` waits for its stream: a filter change then is applied by `start`, once the stream runs.
-  private var starting = false
-  // Kept for a new session since an encode was still out: until a key frame comes, what it brings is of the picture
-  // before and goes nowhere, as the new viewer couldn't decode it.
-  private var awaitingKey = false
-  // A filter update running, and whether one is owed: the set changed since it was read, or applying it failed while
-  // the stream changed.
-  private var updating = false
-  private var dirty = false
-  private var converter: Streaming.Convert?
-  private var encoder: Streaming.Encode?
-  private var size: StreamSize?
-  private var schedule = FrameSchedule(pixels: 0, captureInterval: ScreenStream.interval)
-  private var tally = PictureTally()
-  // How evenly the new pictures of a viewer that caps its frames went, for the log.
-  private var spacing = SpacingTally()
   // The viewport the stream was last made for: the same one again is the viewer asking for the picture again.
   private var shown: Viewport?
-  private var newest: Held?
-  private var retry: Held?
-  private var last: Held?
-  private var wake: (at: UInt64, task: Task<Void, Never>)?
-  private var ids: UInt32 = 0
-  private var generation: UInt32 = 0
-  private var failures = 0
+  let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.capture", qos: .userInteractive)
+  let streaming: Streaming
+  let hidden: HiddenWindows
+  private var watching: UInt64?
+  // Where the capture stands, changed only through `change`.
+  private(set) var life = StreamLife<Running>()
+  var line = FrameLine()
+  var wake: (at: UInt64, task: Task<Void, Never>)?
 
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -133,54 +71,16 @@ actor Picture {
   /// Keeps the running picture for the same viewer's next session: the last session's ends finish and nothing more is
   /// encoded, though capture goes on, until that session says what it shows.
   func hold() {
-    schedule.linkChanged()
-    awaitingKey = true
+    line.kept()
+    detach()
+  }
+
+  // The session's ends finish: nothing more goes to it.
+  private func detach() {
     let last = outputs.withLock { $0.take() }
     last?.frames.finish()
     last?.notices.finish()
     last?.restarts.finish()
-  }
-
-  /// The viewer received a frame, at host time `at`.
-  ///
-  /// - Parameters:
-  ///   - ack: Its acknowledgement.
-  ///   - at: When the acknowledgement arrived.
-  nonisolated func acknowledge(_ ack: FrameAck, at: UInt64) {
-    send.yield(.acknowledged(ack, at: at))
-  }
-
-  /// One of this Mac's clock probes came back, which times the path to the viewer.
-  ///
-  /// - Parameters:
-  ///   - roundTrip: Its round trip, less the time the viewer held it.
-  ///   - oneWay: From when it left, on this Mac's clock, to when it arrived, on the viewer's.
-  ///   - at: When it came back, in host time.
-  nonisolated func probed(_ roundTrip: UInt64, oneWay: UInt64, at: UInt64) {
-    send.yield(.probed(roundTrip, oneWay: oneWay, at: at))
-  }
-
-  /// A frame never left.
-  ///
-  /// - Parameter id: Its ID.
-  nonisolated func dropped(_ id: UInt32) {
-    send.yield(.dropped(id))
-  }
-
-  /// The link took a frame only after a wait: its own queue is full, so the rate comes down at once.
-  ///
-  /// - Parameter at: When, in host time.
-  nonisolated func blocked(at: UInt64) {
-    send.yield(.blocked(at: at))
-  }
-
-  /// Side bytes left on the link beside the frames, which it counts in what the link delivers.
-  ///
-  /// - Parameters:
-  ///   - bytes: How many.
-  ///   - at: When they left, in host time.
-  nonisolated func sideSent(_ bytes: Int, at: UInt64) {
-    send.yield(.sideSent(bytes, at: at))
   }
 
   /// Starts the picture for what the viewer shows, replacing a running one; its first frame is a key frame.
@@ -189,107 +89,92 @@ actor Picture {
   /// - Returns: The new stream.
   /// - Throws: ``HostError`` when it can't start.
   func start(for viewport: Viewport) async throws(HostError) -> StreamStarted {
-    guard !finished else {
+    guard !life.isFinished else {
       throw .captureFailed
     }
     listen()
-    schedule.viewerShows()
+    line.schedule.viewerShows()
     if let resized = await resize(for: viewport) {
       return resized
     }
     // Finished while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
-    guard !finished else {
+    guard !life.isFinished else {
       throw .captureFailed
     }
     watchHidden()
-    // A stream being made counts as running with nothing left out, from before the old one stops until this start
-    // ends: nobody waiting on a window is answered by a stream that hasn't left it out, nor kept waiting on one that
-    // never ran.
-    starts += 1
-    leftOut = []
-    tellLeftOut()
-    defer {
-      starts -= 1
-      tellLeftOut()
-    }
     // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
-    halt()
-    await stopStream()
-    guard !finished else {
+    let old = change { $0.startBegan() }
+    defer { change { $0.startEnded() } }
+    await old?.stream.stop()
+    guard !life.isFinished else {
       throw .captureFailed
     }
     let hiding = hidden.numbers
-    let screen = try await streaming.list(hiding)
+    let listing = try await streaming.list(hiding)
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
-    guard hidden.allows(screen.hidden) else {
-      stoppedForWindow = true
+    guard hidden.allows(listing.hidden) else {
+      change { $0.missedWindow() }
       throw .captureFailed
     }
-    guard !finished, let display = screen.display(viewport.display) else {
+    guard !life.isFinished, let display = listing.display(viewport.display) else {
       throw .captureFailed
     }
-    let size = StreamSize(
-      display: display.pixels(),
-      region: viewport.region,
-      viewport: (Int(viewport.width), Int(viewport.height))
-    )
-    let current = streamNumber
-    let plan = Streaming.Plan(
-      display: display,
-      hiding: screen,
-      showingPointer: showingPointer,
-      size: size,
-      region: viewport.region
-    )
+    let size = Self.size(of: display, for: viewport)
     guard let converter = streaming.converter(size), let encoder = streaming.encoder(size),
-      let handle = streaming.open(
-        plan,
-        queue,
-        { [weak self] picture, at, changed in self?.deliver(picture, at, changed, of: current) },
-        { [weak self] reason in
-          // Unstructured: macOS reports a stop on its own thread; the picture halts on this actor, for this stream
-          // only.
-          Task { await self?.streamStopped(reason, of: current) }
-        }
-      )
+      let stream = open(display, hiding: listing, size: size, region: viewport.region)
     else {
       throw .captureFailed
     }
-    made += 1
-    let stream = (id: made, handle: handle)
-    schedule.restart(pixels: size.width * size.height)
-    self.converter = converter
-    self.size = size
-    self.stream = stream
-    self.display = display
-    failures = 0
-    starting = true
-    let ran = await Result { () async throws(HostError) in try await stream.handle.start() }
-    starting = false
+    line.prepare(size, converter: converter)
+    let id = change { $0.opened(Running(stream: stream, display: display)) }
+    let ran = await Result { () async throws(HostError) in try await stream.start() }
     // Failed, finished meanwhile, or given up by a filter that couldn't be set: this start's own stream stops and
     // goes, as the picture may no longer hold it, and no picture is reported.
-    guard case .success = ran, !finished, self.stream?.id == stream.id else {
-      if self.stream?.id == stream.id {
-        self.stream = nil
-        self.display = nil
-        halt()
-      }
-      await stream.handle.stop()
+    let succeeded = if case .success = ran { true } else { false }
+    guard change({ $0.startReturned(id, succeeded: succeeded) }) else {
+      await stream.stop()
       try ran.get()
       throw .captureFailed
     }
-    leftOut = screen.hidden
-    tellLeftOut()
+    change { $0.tookFilter(listing.hidden, on: id) }
     // Any filter update owed is applied before a frame can go; captures that came meanwhile go once it is.
-    guard await settled(stream.id, hiding: hiding), self.stream?.id == stream.id else {
+    guard await settled(id, hiding: hiding), life.holds(id) else {
       throw .captureFailed
     }
     let started = started(on: display, size: size, region: viewport.region)
-    self.encoder = encoder
+    line.run(with: encoder)
     shown = viewport
-    stoppedForWindow = false
+    change { $0.runs() }
     proceed()
     return started
+  }
+
+  // A stream of a display, leaving out what a listing found, whose pictures and whose stop count only until the
+  // picture next halts.
+  private func open(
+    _ display: Listing.Display,
+    hiding listing: Listing,
+    size: StreamSize,
+    region: Region?
+  ) -> Streaming.Stream? {
+    let halts = life.halts
+    let plan = Streaming.Plan(
+      display: display,
+      hiding: listing,
+      showingPointer: showingPointer,
+      size: size,
+      region: region
+    )
+    return streaming.open(
+      plan,
+      queue,
+      { [weak self] picture, at, changed in self?.deliver(picture, at, changed, under: halts) },
+      { [weak self] reason in
+        // Unstructured: macOS reports a stop on its own thread; the picture halts on this actor, for this stream
+        // only.
+        Task { await self?.streamStopped(reason, under: halts) }
+      }
+    )
   }
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
@@ -297,102 +182,59 @@ actor Picture {
   // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped.
   // Nil when it can't, and a whole new stream starts instead.
   private func resize(for viewport: Viewport) async -> StreamStarted? {
-    guard let stream, let display, display.id == viewport.display, !starting else {
+    guard let (id, running) = life.held, running.display.id == viewport.display, !life.isChanging else {
       return nil
     }
     let hiding = hidden.numbers
-    let size = StreamSize(
-      display: display.pixels(),
-      region: viewport.region,
-      viewport: (Int(viewport.width), Int(viewport.height))
-    )
+    let size = Self.size(of: running.display, for: viewport)
     // The same size of the same part goes on as it is, rather than a new encoder starting coarse; only the very same
     // viewport again, as when the viewer asks for the picture again, asks for a key frame.
-    if self.size == size, shown?.region == viewport.region, encoder != nil {
+    if line.runs(at: size), shown?.region == viewport.region {
       if viewport == shown {
-        schedule.requestKeyFrame()
+        line.schedule.requestKeyFrame()
       }
       shown = viewport
       proceed()
-      return started(on: display, size: size, region: viewport.region)
+      return started(on: running.display, size: size, region: viewport.region)
     }
     guard let converter = streaming.converter(size), let encoder = streaming.encoder(size) else {
       return nil
     }
     forgetFrames()
-    schedule.restart(pixels: size.width * size.height)
-    self.converter = converter
-    self.size = size
-    starting = true
-    let resized = await stream.handle.resize(size, viewport.region)
-    starting = false
-    guard resized, !finished, self.stream?.id == stream.id else {
+    line.prepare(size, converter: converter)
+    change { $0.resizeBegan() }
+    let resized = await running.stream.resize(size, viewport.region)
+    guard change({ $0.resizeReturned(id, succeeded: resized) }) else {
       return nil
     }
     // Any filter update owed is applied before a frame can go.
-    guard await settled(stream.id, hiding: hiding), self.stream?.id == stream.id else {
+    guard await settled(id, hiding: hiding), life.holds(id) else {
       return nil
     }
-    let started = started(on: display, size: size, region: viewport.region)
-    self.encoder = encoder
-    failures = 0
+    let started = started(on: running.display, size: size, region: viewport.region)
+    line.run(with: encoder)
     shown = viewport
     proceed()
     return started
   }
 
-  // A stream started or resized: a window that opened or closed meanwhile, or an update that failed while the stream
-  // changed, is left out, or let back, now: false if that fails, as the stream is gone, and so is the picture.
-  private func settled(_ stream: UInt64, hiding: Set<CGWindowID>) async -> Bool {
-    if dirty || hidden.numbers != hiding || !hidden.allows(leftOut) {
-      await hiddenChanged()
-      // Still the stream, and leaving out every window that must reach no viewer: else no frame of it may go.
-      return self.stream?.id == stream && hidden.allows(leftOut)
-    }
-    return true
+  private static func size(of display: Listing.Display, for viewport: Viewport) -> StreamSize {
+    StreamSize(
+      display: display.pixels(),
+      region: viewport.region,
+      viewport: (Int(viewport.width), Int(viewport.height))
+    )
   }
 
   // What the viewer is told of the stream now running.
   private func started(on display: Listing.Display, size: StreamSize, region: Region?) -> StreamStarted {
     StreamStarted(
-      generation: generation,
+      generation: line.generation,
       display: display.id,
       width: UInt32(size.width),
       height: UInt32(size.height),
       region: region
     )
-  }
-
-  /// Stops capturing and ends `frames` and `notices`; an encode still out is then of no stream and goes nowhere.
-  func finish() async {
-    finished = true
-    if let watching {
-      hidden.unwatch(watching)
-    }
-    watching = nil
-    halt()
-    await stopStream()
-    send.finish()
-    let last = outputs.withLock { $0.take() }
-    last?.frames.finish()
-    last?.notices.finish()
-    last?.restarts.finish()
-  }
-
-  /// The next frame of this stream decodes alone. Handed over without waiting, as acknowledgements are, so the
-  /// control lane's reader never waits on the capture queue.
-  ///
-  /// - Parameter generation: The stream the viewer asks about; a request about an older one is ignored.
-  nonisolated func keyFrame(for generation: UInt32) {
-    send.yield(.keyFrame(generation))
-  }
-
-  /// The viewer asks for at most this many new pictures a second, from now on; a kept picture's next session starts at
-  /// 60. Handed over without waiting, as key frame requests are.
-  ///
-  /// - Parameter cap: The most new pictures a second.
-  nonisolated func cap(_ cap: FrameCap) {
-    send.yield(.cap(cap))
   }
 
   // A window opening or closing that shows another Mac's screen changes what the picture leaves out at once.
@@ -407,417 +249,77 @@ actor Picture {
     }
   }
 
-  // One update at a time: a change while one runs marks the set dirty, and the running one applies the newest set
-  // before it stops, so an older set never lands last. A start under way checks the set itself once its stream runs,
-  // and an update for a stream that was replaced meanwhile goes no further.
-  private func hiddenChanged() async {
-    // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
-    // the picture again, so a viewer watching gets it back without asking.
-    if stoppedForWindow, stream == nil, starts == 0, hidden.allows([]) {
-      stoppedForWindow = false
-      let restart = outputs.withLock { $0?.restarts }
-      restart?.yield()
+  /// Stops capturing and ends `frames` and `notices`; an encode still out is then of no stream and goes nowhere.
+  func finish() async {
+    if let watching {
+      hidden.unwatch(watching)
     }
-    dirty = true
-    guard !updating, !starting else {
+    watching = nil
+    let running = change { $0.finish() }
+    await running?.stream.stop()
+    send.finish()
+    detach()
+  }
+
+  // macOS stopped a stream: if the picture hasn't halted since it was made, the picture halts and says why; an older
+  // one's stop says nothing over the picture that replaced it.
+  private func streamStopped(_ reason: HostError, under halts: UInt32) async {
+    guard halts == life.halts else {
       return
     }
-    updating = true
-    defer { updating = false }
-    while dirty {
-      dirty = false
-      guard await applyHidden() else {
-        // Not applied: still owed while there is a stream, so a start or resize under way applies it as it settles,
-        // and a window to be left out is never left in by a failure that came at the wrong moment.
-        dirty = stream != nil
-        return
-      }
-    }
+    await stop(telling: reason == .screenRecordingOff ? .screenRecordingOff : .pictureFailed) { $0.stop() }
   }
 
-  // A filter the stream didn't take is tried twice, as one retry covers a stream busy with a change already under way.
-  // A window that must reach no viewer and isn't listed is looked for again, a little apart, as a sheet just coming up
-  // may not be listed at once. A picture that can't leave out what it must stops rather than show it. False when it
-  // stopped, or the stream changed meanwhile.
-  private func applyHidden() async -> Bool {
-    let number = streamNumber
-    var failures = 0
-    var looked = 0
-    while failures < Self.filterTries, looked <= Self.looks {
-      guard let stream, display != nil, number == streamNumber, !starting else {
-        return false
-      }
-      let screen = try? await streaming.list(hidden.numbers)
-      guard number == streamNumber, self.stream?.id == stream.id else {
-        return false
-      }
-      guard let screen else {
-        failures += 1
-        continue
-      }
-      let found = screen.hidden
-      let allowed = hidden.allows(found)
-      // A listing that misses a window which must reach no viewer never takes the place of a filter that leaves it
-      // out. Where the stream doesn't leave it out yet, nothing in it is to be kept from a viewer yet either, and
-      // the rest is left out meanwhile.
-      if allowed || !hidden.allows(leftOut) {
-        guard await stream.handle.hide(screen) else {
-          failures += 1
-          continue
-        }
-        // Said only for the stream still running: one replaced meanwhile says nothing for its successor.
-        if number == streamNumber, self.stream?.id == stream.id {
-          leftOut = found
-          tellLeftOut()
-        }
-      }
-      if allowed {
-        return true
-      }
-      looked += 1
-      guard (try? await streaming.pause(Self.lookEvery)) != nil else {
-        return false
-      }
-    }
-    guard number == streamNumber else {
-      return false
-    }
-    Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
-    stoppedForWindow = looked > Self.looks
-    halt()
-    notify(.pictureFailed)
-    await stopStream()
-    return false
+  /// The picture stops by itself, as `ending` says, and the viewer is told why: nothing more goes out from what was
+  /// captured, no sharpening step of the last picture, no encode still due, as it may hold what the picture had to
+  /// leave out.
+  ///
+  /// - Parameters:
+  ///   - notice: What the viewer is told.
+  ///   - ending: The change that halts the picture and gives the stream to stop.
+  func stop(telling notice: Notice, by ending: (inout StreamLife<Running>) -> Running?) async {
+    let running = change(ending)
+    notify(notice)
+    await running?.stream.stop()
   }
 
-  // macOS stopped a stream: if it is still the picture's, the picture halts and says why; an older one's stop says
-  // nothing over the picture that replaced it.
-  private func streamStopped(_ reason: HostError, of stream: UInt32) async {
-    guard stream == streamNumber else {
-      return
+  /// Every change to where the capture stands goes through here: a halt forgets the frames of the stream before, and
+  /// those waiting on a window hear what the picture leaves out as soon as that changes.
+  ///
+  /// - Parameter transition: The change.
+  /// - Returns: What the change gives.
+  @discardableResult
+  func change<Result>(_ transition: (inout StreamLife<Running>) -> Result) -> Result {
+    let before = (halts: life.halts, told: life.told)
+    let result = transition(&life)
+    if life.halts != before.halts {
+      forgetFrames()
     }
-    halt()
-    notify(reason == .screenRecordingOff ? .screenRecordingOff : .pictureFailed)
-    await stopStream()
+    if life.told != before.told, let watching {
+      hidden.left(out: life.told, by: watching)
+    }
+    return result
   }
 
-  // Nothing more goes out from what was captured: no sharpening step of the last picture, no encode still due, as
-  // it may hold what the picture had to leave out.
-  private func halt() {
-    streamNumber &+= 1
-    forgetFrames()
+  /// Tells the session a picture that stopped itself may run again.
+  func mayRestart() {
+    let restart = outputs.withLock { $0?.restarts }
+    restart?.yield()
   }
 
-  // A new generation: nothing captured, waiting, due or being encoded for the old one goes out.
-  private func forgetFrames() {
-    generation &+= 1
-    schedule.restart(pixels: 0)
-    encoder = nil
-    converter = nil
-    newest = nil
-    retry = nil
-    last = nil
-    wake?.task.cancel()
-    wake = nil
-  }
-
-  private func listen() {
-    guard listening == nil else {
-      return
-    }
-    let events = events
-    // Unstructured: acknowledgements arrive on the input lane's reader, which never waits on the capture queue; this
-    // task hands them over in order, until `finish()` ends the stream.
-    listening = Task { [weak self] in
-      for await event in events {
-        await self?.handle(event)
-      }
-    }
-  }
-
-  private func stopStream() async {
-    let stream = stream
-    self.stream = nil
-    tellLeftOut()
-    await stop(stream?.handle)
-  }
-
-  // What the picture leaves out now, for those waiting on a window: nothing of it can go while no stream runs and
-  // none starts. Every caller that takes the stream away has halted the picture first.
-  private func tellLeftOut() {
-    guard let watching else {
-      return
-    }
-    hidden.left(out: stream == nil && starts == 0 ? nil : leftOut, by: watching)
-  }
-
-  private func stop(_ stream: Streaming.Stream?) async {
-    await stream?.stop()
-  }
-
-  private func handle(_ event: Event) {
-    switch event {
-    case .acknowledged(let ack, let at):
-      // Each stall is logged as it ends, with how long the viewer acknowledged nothing: read beside the viewer's log of
-      // the same moment, it says whether the link or the viewer went quiet.
-      if let since = schedule.acknowledged(ack.id, received: ack.received, at: at), at >= since {
-        let length = (at - since) / 1_000_000
-        Log.picture.notice("Stalled for \(length, privacy: .public) ms after a second with nothing acknowledged")
-      }
-    case .probed(let roundTrip, let oneWay, let at):
-      schedule.probed(roundTrip, oneWay: oneWay, at: at)
-    case .dropped(let id):
-      schedule.dropped(id)
-    case .blocked(let at):
-      schedule.blocked(at: at)
-    case .sideSent(let bytes, let at):
-      schedule.sideSent(bytes, at: at)
-    case .keyFrame(let generation):
-      guard generation == self.generation else {
-        return
-      }
-      schedule.requestKeyFrame()
-    case .cap(let cap):
-      schedule.cap(cap)
-    }
-    proceed()
-  }
-
-  // ScreenCaptureKit calls this on the capture queue, which is this actor's executor. A late sample from a stream
-  // being replaced is dropped, so it never goes out as the new display's first picture.
-  private nonisolated func deliver(_ picture: CVPixelBuffer, _ at: UInt64, _ changed: ChangedArea, of stream: UInt32) {
-    let held = Held(picture: picture, at: at, changed: changed)
-    let width = CVPixelBufferGetWidth(picture)
-    let height = CVPixelBufferGetHeight(picture)
-    assumeIsolated { owner in
-      // A late picture of a replaced stream, or of this one before a resize, never goes out at the wrong size.
-      guard owner.streamNumber == stream, owner.size?.width == width, owner.size?.height == height else {
-        return
-      }
-      owner.arrived(held)
-    }
-  }
-
-  private func arrived(_ held: Held) {
-    // A sample that changed nothing is not a new picture: it neither goes nor restarts the wait to sharpen.
-    guard held.changed.pixels > 0 || schedule.keyNext else {
-      return
-    }
-    tally.captured()
-    // A capture not yet sent is replaced by this one, and what changed in both counts once.
-    let merged = newest.map { $0.changed.union(held.changed) } ?? held.changed
-    let added = merged.pixels - (newest?.changed.pixels ?? 0)
-    newest = Held(picture: held.picture, at: held.at, changed: merged)
-    schedule.captured(changed: added, at: streaming.now())
-    proceed()
-  }
-
-  private func proceed() {
-    // No encoder, no picture: halted, or between streams. Nothing is scheduled until a start makes one.
-    guard encoder != nil else {
-      return
-    }
-    let step = schedule.next(at: streaming.now())
-    switch step {
-    case .new(let qp, let key):
-      guard let encoder, let picture = takeNew() else {
-        // What changed still has to go. A capture that couldn't be converted is tried again shortly, as a still screen
-        // brings no new one; with none held, the next capture brings it, as a key frame goes even unchanged.
-        let held = newest
-        schedule.failed(step, changed: held?.changed.pixels ?? 0)
-        if held != nil {
-          arm(streaming.now() + Self.retryAfter)
-        }
-        return
-      }
-      encode(picture, with: encoder, step: step, qp: qp, key: key)
-    case .sharpen(let qp):
-      guard let encoder, let last else {
-        schedule.failed(step, changed: 0)
-        return
-      }
-      encode(last, with: encoder, step: step, qp: qp, key: false)
-    case .wait(let until):
-      arm(until)
-    }
-  }
-
-  // The newest capture, converted; else, when none came, the picture of an encode that failed, or the last picture
-  // sent, for a key frame asked for while the screen is still. A capture that couldn't be converted is no picture:
-  // the old one never goes in its place.
-  private func takeNew() -> Held? {
-    if let newest {
-      guard let converter, let converted = converter(newest.picture) else {
-        return nil
-      }
-      self.newest = nil
-      retry = nil
-      return Held(picture: converted, at: newest.at, changed: newest.changed)
-    }
-    defer { retry = nil }
-    return retry ?? last
-  }
-
-  private func encode(_ held: Held, with encoder: Streaming.Encode, step: FrameSchedule.Step, qp: UInt8, key: Bool) {
-    ids &+= 1
-    let sharpening = step == .sharpen(qp: qp)
-    let request = EncodeRequest(
-      id: ids,
-      generation: generation,
-      capturedAt: held.at,
-      qp: qp,
-      key: key,
-      sharpening: sharpening
-    )
-    let queue = queue
-    let interval = Log.signposter.beginInterval("Encode", id: Log.signposter.makeSignpostID())
-    let started = streaming.now()
-    encoder(held.picture, request) { frame in
-      Log.signposter.endInterval("Encode", interval)
-      queue.async {
-        self.assumeIsolated { $0.encoded(frame, request, held, step, started: started) }
-      }
-    }
-  }
-
-  private func encoded(
-    _ frame: EncodedFrame?,
-    _ request: EncodeRequest,
-    _ held: Held,
-    _ step: FrameSchedule.Step,
-    started: UInt64
-  ) {
-    guard request.generation == generation else {
-      return
-    }
-    guard let frame else {
-      Log.picture.error("The encoder dropped a frame")
-      if !request.sharpening, newest == nil {
-        retry = held
-      }
-      schedule.failed(step, changed: held.changed.pixels)
-      failures += 1
-      if failures >= Self.failuresBeforeRestart {
-        restartEncoder()
-      }
-      proceed()
-      return
-    }
-    failures = 0
-    // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before.
-    if awaitingKey {
-      guard frame.isKey else {
-        schedule.failed(step, changed: 0)
-        proceed()
-        return
-      }
-      awaitingKey = false
-    }
-    if !request.sharpening {
-      last = held
-    }
-    schedule.encoded(
-      id: frame.id,
-      bytes: frame.bytes,
-      qp: frame.qp,
-      changed: held.changed.pixels,
-      sharpened: request.sharpening,
-      key: frame.isKey,
-      at: frame.encodedAt
-    )
-    let output = outputs.withLock { $0?.frames }
-    output?.yield(frame)
-    // The second before this frame first: after a still spell it may have ended long before this frame came.
-    let size = self.size.map { "\($0.width)×\($0.height)" } ?? "-"
-    let line = tally.line(
-      at: frame.encodedAt,
-      rate: schedule.linkRate,
-      delivered: schedule.delivered,
-      cuts: schedule.cuts,
-      roundTrip: schedule.roundTrip,
-      usual: schedule.usualRoundTrip,
-      size: size
-    )
-    if let line {
-      Log.picture.notice("Sent: \(line, privacy: .public)")
-    }
-    let encoding = frame.encodedAt > started ? frame.encodedAt - started : 0
-    tally.sent(
-      bytes: frame.bytes,
-      qp: frame.qp,
-      sharpening: request.sharpening,
-      encoding: encoding,
-      at: frame.encodedAt
-    )
-    if !request.sharpening {
-      noteSpacing(of: held.at, key: frame.isKey, at: frame.encodedAt)
-    }
-    proceed()
-  }
-
-  // While the viewer caps its frames, how evenly its new pictures went is logged a second at a time, the second before
-  // this picture first; with no cap nothing is kept, and nothing is logged.
-  private func noteSpacing(of capturedAt: UInt64, key: Bool, at now: UInt64) {
-    guard let expected = schedule.spacing else {
-      spacing = SpacingTally()
-      return
-    }
-    if let line = spacing.line(at: now) {
-      Log.picture.notice("Spacing: \(line, privacy: .public)")
-    }
-    spacing.sent(capturedAt: capturedAt, key: key, at: now, gap: expected.gap, slack: expected.slack)
-  }
-
-  private func notify(_ notice: Notice) {
+  /// Tells the viewer of a problem with the picture.
+  ///
+  /// - Parameter notice: The problem.
+  func notify(_ notice: Notice) {
     let notify = outputs.withLock { $0?.notices }
     notify?.yield(notice)
   }
 
-  // One timer, set to the schedule's next moment; an earlier moment replaces it.
-  private func arm(_ until: UInt64?) {
-    guard let until, wake.map({ until < $0.at }) ?? true else {
-      return
-    }
-    wake?.task.cancel()
-    // One reading of the clock: two could straddle `until` and underflow.
-    let now = streaming.now()
-    let delay = until > now ? until - now : 0
-    let pause = streaming.pause
-    // Unstructured: wakes the schedule when nothing else will, such as when a still picture is due to be sharpened;
-    // a sooner moment or a new stream cancels it.
-    let task = Task {
-      // Checked again on this actor: a timer replaced after its sleep ended must not clear its replacement.
-      guard (try? await pause(.nanoseconds(Int64(clamping: delay)))) != nil, !Task.isCancelled else {
-        return
-      }
-      self.woke()
-    }
-    wake = (until, task)
-  }
-
-  private func woke() {
-    wake = nil
-    proceed()
-  }
-
-  private func restartEncoder() {
-    Log.picture.error("The encoder failed \(self.failures) times in a row; making a new one")
-    failures = 0
-    schedule.requestKeyFrame()
-    guard let size, let encoder = streaming.encoder(size) else {
-      // No picture without an encoder: halted at once, so samples still arriving go nowhere, and the stream stops,
-      // as on every other way a picture fails. A new viewport from the viewer starts it again.
-      Log.picture.error("A new encoder couldn't be made; the picture stops")
-      halt()
-      notify(.pictureFailed)
-      // Taken now, so a start that is under way keeps the stream it is making.
-      let stream = stream?.handle
-      self.stream = nil
-      tellLeftOut()
-      // Unstructured: this runs inside an encode's callback, which can't wait; the stop follows on this actor.
-      Task { await self.stop(stream) }
-      return
-    }
-    self.encoder = encoder
+  /// Hands a frame to the session.
+  ///
+  /// - Parameter frame: The frame.
+  func emit(_ frame: EncodedFrame) {
+    let output = outputs.withLock { $0?.frames }
+    output?.yield(frame)
   }
 }

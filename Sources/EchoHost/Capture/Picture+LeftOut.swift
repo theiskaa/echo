@@ -1,0 +1,84 @@
+import CoreGraphics
+
+extension Picture {
+  /// A stream started or resized: a window that opened or closed meanwhile, or an update that failed while the stream
+  /// changed, is left out, or let back, now.
+  ///
+  /// - Parameters:
+  ///   - id: The stream.
+  ///   - hiding: The windows it was asked to leave out as it started or changed.
+  /// - Returns: False if that fails, as the stream is gone, and so is the picture.
+  func settled(_ id: UInt64, hiding: Set<CGWindowID>) async -> Bool {
+    if life.owesUpdate || hidden.numbers != hiding || !hidden.allows(life.leftOut) {
+      await hiddenChanged()
+      // Still the stream, and leaving out every window that must reach no viewer: else no frame of it may go.
+      return life.holds(id) && hidden.allows(life.leftOut)
+    }
+    return true
+  }
+
+  /// The windows to leave out changed. One update at a time: a change while one runs is owed, and the running one
+  /// applies the newest set before it stops, so an older set never lands last. A start under way checks the set
+  /// itself once its stream runs, and an update for a stream that was replaced meanwhile goes no further.
+  func hiddenChanged() async {
+    let (restarts, updates) = change { $0.windowsChanged(noneRequired: hidden.allows([])) }
+    // Stopped over a window that must reach no viewer, and none is left, as once its sheet closed: the session starts
+    // the picture again, so a viewer watching gets it back without asking.
+    if restarts {
+      mayRestart()
+    }
+    guard updates else {
+      return
+    }
+    while change({ $0.takeOwed() }) {
+      guard await applyHidden() else {
+        change { $0.updateEnded(applied: false) }
+        return
+      }
+    }
+    change { $0.updateEnded(applied: true) }
+  }
+
+  // Brings the stream's filter up to the windows hidden now, as ``FilterTries`` says how often. False when the
+  // picture stopped, or the stream changed meanwhile.
+  private func applyHidden() async -> Bool {
+    let halts = life.halts
+    var tries = FilterTries()
+    while tries.goesOn {
+      guard let (id, running) = life.held, halts == life.halts, !life.isChanging else {
+        return false
+      }
+      let listing = try? await streaming.list(hidden.numbers)
+      guard halts == life.halts, life.holds(id) else {
+        return false
+      }
+      guard let listing else {
+        tries.failed()
+        continue
+      }
+      let allowed = hidden.allows(listing.hidden)
+      if FilterTries.takes(allowed: allowed, runningAllowed: hidden.allows(life.leftOut)) {
+        guard await running.stream.hide(listing) else {
+          tries.failed()
+          continue
+        }
+        if halts == life.halts {
+          change { $0.tookFilter(listing.hidden, on: id) }
+        }
+      }
+      if allowed {
+        return true
+      }
+      tries.missed()
+      guard (try? await streaming.pause(FilterTries.lookEvery)) != nil else {
+        return false
+      }
+    }
+    guard halts == life.halts else {
+      return false
+    }
+    Log.picture.error("The picture couldn't leave out one of Echo's windows that must stay out of it, so it stopped")
+    await stop(telling: .pictureFailed) { $0.gaveUp(missedWindow: tries.missedWindow) }
+    return false
+  }
+}

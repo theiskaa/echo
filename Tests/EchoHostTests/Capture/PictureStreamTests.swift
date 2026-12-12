@@ -25,7 +25,7 @@ struct PictureStreamTests {
     await streams.capture(from: stream, width: width, height: height)
     let frame = await frames.next(isolation: #isolation)
     if let frame {
-      picture.acknowledge(FrameAck(id: frame.id, received: 0), at: 0)
+      picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))
     }
     return frame
   }
