@@ -16,7 +16,7 @@ struct SideArrivalsTests {
     #expect(grants.load(ordering: .relaxed) == 0)
   }
 
-  @Test("what ended before the session took the streams is granted as it takes them, and each one after as it ends")
+  @Test("what ended before the session took them is granted as it does, then one as each ends, none once it is over")
   func owed() {
     let grants = Atomic(0)
     let arrivals = SideArrivals { grants.add($0, ordering: .relaxed) }
@@ -28,8 +28,20 @@ struct SideArrivalsTests {
     #expect(grants.load(ordering: .relaxed) == 3)
     arrivals.close()
     arrivals.ended()
-    #expect(grants.load(ordering: .relaxed) == 4)
+    #expect(grants.load(ordering: .relaxed) == 3)
     withExtendedLifetime(streams) {}
+  }
+
+  @Test("a Mac never let in is granted no stream more once its session is over, however many of its streams end")
+  func neverLetInAfterSession() {
+    let grants = Atomic(0)
+    let arrivals = SideArrivals { grants.add($0, ordering: .relaxed) }
+    arrivals.ended()
+    arrivals.close()
+    for _ in 0..<LinkParameters.streams * 2 {
+      arrivals.ended()
+    }
+    #expect(grants.load(ordering: .relaxed) == 0)
   }
 
   @Test(
@@ -70,25 +82,21 @@ struct SideArrivalsTests {
     withExtendedLifetime(streams) {}
   }
 
-  @Test("a grant waiting on Network never holds up a stream being handed to the session")
+  @Test("a grant asks Network outside the lock that hands streams to the session, so one can be handed over meanwhile")
   func grantApart() {
-    let entered = DispatchSemaphore(value: 0)
-    let release = DispatchSemaphore(value: 0)
-    let waitedOut = Atomic(false)
-    let arrivals = SideArrivals { _ in
-      entered.signal()
-      if release.wait(timeout: .now() + .seconds(5)) == .timedOut {
-        waitedOut.store(true, ordering: .relaxed)
-      }
+    let arrivals = Mutex<SideArrivals?>(nil)
+    let handed = Atomic(false)
+    let made = SideArrivals { _ in
+      // Taking the same lock again on this thread stops the process, so this fails loudly if the grant holds it.
+      let offered = arrivals.withLock { $0 }?
+        .offer(Self.side(SideHold("stream") { _ in }))
+      handed.store(offered == true, ordering: .relaxed)
     }
-    let streams = arrivals.take()
-    DispatchQueue.global()
-      .async { arrivals.ended() }
-    entered.wait()
-    #expect(arrivals.offer(Self.side(SideHold("stream") { _ in })))
-    release.signal()
-    let held = waitedOut.load(ordering: .relaxed)
-    #expect(!held)
+    arrivals.withLock { $0 = made }
+    let streams = made.take()
+    made.ended()
+    let wasHanded = handed.load(ordering: .relaxed)
+    #expect(wasHanded)
     withExtendedLifetime(streams) {}
   }
 

@@ -8,9 +8,10 @@ import Synchronization
 /// `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`). A Mac that
 /// was never let in has no session, so it is granted none: what it can leave behind stays within the streams a
 /// connection starts with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as
-/// it does. Grants take turns under a lock of their own, as raising Network's allowance is a read and then a write: two
-/// at once could lose one, and the other Mac would be a stream short for good. Network is asked outside the lock that
-/// hands streams to the session, so neither waits on the other.
+/// it does. Once the link's session is over, whether it took them or not, nothing more is granted. Grants take
+/// turns under a lock of their own, as raising Network's allowance is a read and then a write: two at once could lose
+/// one, and the other Mac would be a stream short for good. Network is asked outside the lock that hands streams to the
+/// session, so neither waits on the other.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
 /// stream's end is told from where nothing can.
@@ -49,15 +50,19 @@ package final class SideArrivals: Sendable {
     }
   }
 
-  /// A stream the other Mac opened is over: it may open one more, now when a session has taken its streams, and
-  /// otherwise only once one does.
+  /// A stream the other Mac opened is over: it may open one more, now while a session takes its streams, once one does
+  /// when none has yet, and never once the session is over.
   func ended() {
     let now = phase.withLock { phase in
-      guard case .waiting(let owed) = phase else {
+      switch phase {
+      case .waiting(let owed):
+        phase = .waiting(owed: owed + 1)
+        return false
+      case .taking:
         return true
+      case .over:
+        return false
       }
-      phase = .waiting(owed: owed + 1)
-      return false
     }
     if now {
       granted(1)
