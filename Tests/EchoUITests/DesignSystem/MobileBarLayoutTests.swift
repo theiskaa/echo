@@ -4,13 +4,17 @@ import Testing
 @testable import EchoUI
 
 struct MobileBarLayoutTests {
-  @Test("a bar with room for Disconnect's words says them, and a narrower one shows the close symbol")
-  func leave() {
-    for oneColumn in [true, false] {
-      let roomy = MobileBarLayout(width: ViewerLayout.leaveInWords, oneColumn: oneColumn)
-      let narrower = MobileBarLayout(width: ViewerLayout.leaveInWords - 1, oneColumn: oneColumn)
-      #expect(roomy.leave == .words)
-      #expect(narrower.leave == .symbol)
+  @Test("Disconnect stands in a glass of its own beside the Mac's controls, on every width")
+  func leaveApart() {
+    for width: CGFloat in [375, 402, 678, 1180] {
+      for oneColumn in [true, false] {
+        #expect(MobileBarLayout(width: width, oneColumn: oneColumn, controls: true).leaveApart)
+      }
     }
+  }
+
+  @Test("with no controls beside it, Disconnect needs no gap of its own")
+  func leaveAlone() {
+    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: false).leaveApart)
   }
 }

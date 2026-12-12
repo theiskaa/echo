@@ -28,11 +28,6 @@ public enum ViewerLayout {
   public static let draggedIcon: CGFloat = 32
   /// A note's distance from the bottom while the corner card sits there.
   static let noteOverCard: CGFloat = 64
-  /// The least width of the bar over a visit on iOS that says Disconnect in words: a narrower one, as an upright
-  /// phone's, shows the system's close symbol in its place, so the Mac's name and where the visit stands show whole.
-  /// Every phone upright, 375 to 466 points, and a folded Duo's outer screen are narrower; a sideways phone, 678 points
-  /// and up, and an iPad's window beside nothing are wider.
-  static let leaveInWords: CGFloat = 600
   /// How a bar shows Watch and Control: two segments among the controls where the window is more than one column
   /// wide; one column wide, where the controls fold into a menu, one round button beside it on a bar as wide as every
   /// phone upright or wider, and in the menu on a narrower one. With the Mac's name over where it stands,

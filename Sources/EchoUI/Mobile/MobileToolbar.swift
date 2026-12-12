@@ -63,7 +63,7 @@ struct MobileToolbar: ToolbarContent {
     }
     // Disconnect in a glass of its own, so a thumb going for the controls never lands on it.
     if let leave = bar.leave {
-      if bar.controls != nil {
+      if layout.leaveApart {
         ToolbarSpacer(.fixed, placement: .primaryAction)
       }
       ToolbarItem(placement: .primaryAction) {
@@ -73,7 +73,7 @@ struct MobileToolbar: ToolbarContent {
   }
 
   private var layout: MobileBarLayout {
-    MobileBarLayout(width: width, oneColumn: oneColumn)
+    MobileBarLayout(width: width, oneColumn: oneColumn, controls: bar.controls != nil)
   }
 
   // The Mac's controls as the bar's width shows Watch and Control, the window's items after them in the menu they
@@ -88,21 +88,17 @@ struct MobileToolbar: ToolbarContent {
     }
   }
 
-  // Disconnect, or Cancel before the Mac let this device in: in words where the bar has room, and as the system's close
-  // symbol in its round button where it hasn't, still named, shown large and told in words.
-  @ViewBuilder private func leaveButton(_ leave: String) -> some View {
-    if layout.leave == .words {
-      Button(leave) { send(.main(.viewer(.leave))) }
-    } else {
-      Button(leave, systemImage: Self.leaveSymbol) { send(.main(.viewer(.leave))) }
-        .labelStyle(.iconOnly)
-        .help(leave)
-        .accessibilityLabel(leave)
-        .accessibilityShowsLargeContentViewer()
-    }
+  // Disconnect, or Cancel before the Mac let this device in: the system's close symbol in its round button on every
+  // width, still named, shown large and told in words.
+  private func leaveButton(_ leave: String) -> some View {
+    Button(leave, systemImage: Self.leaveSymbol) { send(.main(.viewer(.leave))) }
+      .labelStyle(.iconOnly)
+      .help(leave)
+      .accessibilityLabel(leave)
+      .accessibilityShowsLargeContentViewer()
   }
 
-  // Disconnect's symbol where the bar has no room for its words.
+  // Disconnect's symbol.
   private static var leaveSymbol: String {
     "xmark"
   }
