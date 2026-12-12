@@ -7,7 +7,7 @@ struct LoginItem {
   var set: (_ on: Bool) -> Bool
   /// Whether it waits for the person's approval in System Settings, as after they turned Echo off in Login Items: on,
   /// but Echo doesn't open at login until then.
-  var waits: () -> Bool = { false }
+  var waits: () -> Bool
   /// Opens Login Items in System Settings, where it is approved.
-  var openApproval: () -> Void = {}
+  var openApproval: () -> Void
 }
