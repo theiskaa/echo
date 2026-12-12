@@ -31,6 +31,8 @@ final class PostedDrop {
 
   private let opening: DropOpening
   private let hidden: HiddenWindows
+  private let pause: @Sendable (Duration) async throws -> Void
+  private let elapsed: @Sendable () -> Duration
   private var began = false
   private var operation: NSDragOperation?
 
@@ -39,9 +41,18 @@ final class PostedDrop {
   /// - Parameters:
   ///   - opening: The guard's opening, which lets the drop's own posted events reach its panel.
   ///   - hidden: Where the panel is left out of the picture.
-  init(opening: DropOpening, hidden: HiddenWindows) {
+  ///   - pause: Waits between the drop's steps and looks; the clock's sleep outside tests.
+  ///   - elapsed: The time since some fixed moment, which the drop's limits are told by.
+  init(
+    opening: DropOpening,
+    hidden: HiddenWindows,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    elapsed: @escaping @Sendable () -> Duration
+  ) {
     self.opening = opening
     self.hidden = hidden
+    self.pause = pause
+    self.elapsed = elapsed
   }
 
   /// Drops files at a point.
@@ -57,17 +68,17 @@ final class PostedDrop {
     }
     began = false
     operation = nil
-    let view = DropSource(files: files)
-    let panel = Self.panel(with: view)
+    let panel = Self.panel()
     let window = panel.windowNumber
-    view.began = { [weak self] in
-      self?.began = true
-      // The press did its one thing: no other gets in.
-      self?.opening.pressed(window: window)
-    }
-    view.ended = { [weak self] in
-      self?.operation = $0
-    }
+    panel.contentView = DropSource(
+      files: files,
+      began: { [weak self] in
+        self?.began = true
+        // The press did its one thing: no other gets in.
+        self?.opening.pressed(window: window)
+      },
+      ended: { [weak self] in self?.operation = $0 }
+    )
     let area = CGRect(x: point.x - Self.side / 2, y: point.y - Self.side / 2, width: Self.side, height: Self.side)
     hidden.hide(window)
     panel.setFrame(Self.cocoa(area), display: true)
@@ -78,15 +89,15 @@ final class PostedDrop {
       // Only once it is off screen, so no frame of it goes out.
       hidden.unhide(window)
     }
-    let ordered = ContinuousClock.now
+    let ordered = elapsed()
     await wait(until: ordered + Self.toShow) {
       FrontWindow.at(point, in: ScreenWindows.listed())?.number == UInt32(window)
     }
     guard FrontWindow.at(point, in: ScreenWindows.listed())?.number == UInt32(window) else {
-      Log.files.notice("The drop's panel wasn't at the point in \(Self.since(ordered), privacy: .public)")
+      Log.files.notice("The drop's panel wasn't at the point in \(self.since(ordered), privacy: .public)")
       return false
     }
-    let start = ContinuousClock.now
+    let start = elapsed()
     let deadline = start + .nanoseconds(Int64(DropOpening.longest))
     opening.open(area, window: window)
     Self.post(.leftMouseDown, at: point, source)
@@ -94,37 +105,37 @@ final class PostedDrop {
     opening.pressed(window: window)
     guard began else {
       Self.post(.leftMouseUp, at: point, source)
-      Log.files.notice("The drop's drag didn't begin in \(Self.since(start), privacy: .public)")
+      Log.files.notice("The drop's drag didn't begin in \(self.since(start), privacy: .public)")
       return false
     }
     // Out from under the point, so the place there gets the drop, not the panel.
     panel.setFrameOrigin(Self.aside(from: point))
     for offset in Self.path {
-      try? await Task.sleep(for: Self.step)
+      try? await pause(Self.step)
       Self.post(.leftMouseDragged, at: CGPoint(x: point.x + offset.dx, y: point.y + offset.dy), source)
     }
-    try? await Task.sleep(for: Self.hover)
+    try? await pause(Self.hover)
     Self.post(.leftMouseUp, at: point, source)
     await wait(until: deadline) { self.operation != nil }
     let ended = operation.map { "ended taking \($0.rawValue)" } ?? "had no end"
-    Log.files.notice("The drop's drag \(ended, privacy: .public) after \(Self.since(start), privacy: .public)")
+    Log.files.notice("The drop's drag \(ended, privacy: .public) after \(self.since(start), privacy: .public)")
     return operation.map { !$0.isEmpty } ?? false
   }
 
   // How long since the press, in whole milliseconds, for the log.
-  private static func since(_ start: ContinuousClock.Instant) -> String {
-    let taken = ContinuousClock.now - start
+  private func since(_ start: Duration) -> String {
+    let taken = elapsed() - start
     return "\(taken.components.seconds * 1000 + taken.components.attoseconds / 1_000_000_000_000_000) ms"
   }
 
   // A cancelled task's sleep returns at once, so the wait ends rather than spinning on the main actor.
-  private func wait(until deadline: ContinuousClock.Instant, _ done: () -> Bool) async {
-    while !done(), !Task.isCancelled, ContinuousClock.now < deadline {
-      try? await Task.sleep(for: Self.look)
+  private func wait(until deadline: Duration, _ done: () -> Bool) async {
+    while !done(), !Task.isCancelled, elapsed() < deadline {
+      try? await pause(Self.look)
     }
   }
 
-  private static func panel(with view: DropSource) -> NSPanel {
+  private static func panel() -> NSPanel {
     let panel = NSPanel(
       contentRect: NSRect(x: 0, y: 0, width: side, height: side),
       styleMask: [.nonactivatingPanel, .borderless],
@@ -137,7 +148,6 @@ final class PostedDrop {
     panel.becomesKeyOnlyIfNeeded = true
     panel.isReleasedWhenClosed = false
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    panel.contentView = view
     return panel
   }
 

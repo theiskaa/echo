@@ -13,7 +13,14 @@ extension Posting {
   @MainActor
   static func live(opening: DropOpening, hidden: HiddenWindows) -> Posting {
     let clipboard = Clipboard(skipsCurrent: true)
-    let dropper = PostedDrop(opening: opening, hidden: hidden)
+    let clock = ContinuousClock()
+    let origin = clock.now
+    let dropper = PostedDrop(
+      opening: opening,
+      hidden: hidden,
+      pause: { try await clock.sleep(for: $0) },
+      elapsed: { origin.duration(to: clock.now) }
+    )
     let (refusals, refuse) = AsyncStream<SystemAction>.makeStream()
     let poster = InputPoster(
       clipboard: clipboard,

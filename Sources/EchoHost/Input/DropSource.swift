@@ -6,18 +6,21 @@ final class DropSource: NSView, NSDraggingSource {
   // The size of each file's picture under the pointer while it is dragged.
   private static let icon: CGFloat = 32
 
-  /// Called once the drag began.
-  var began: () -> Void = {}
-  /// Called with what the place it was let go did: copy and the like if it took them, nothing if not.
-  var ended: (NSDragOperation) -> Void = { _ in }
+  private let began: () -> Void
+  private let ended: (NSDragOperation) -> Void
   private let files: [URL]
   private var started = false
 
   /// Creates the view.
   ///
-  /// - Parameter files: The files that just arrived, the only ones it can drag.
-  init(files: [URL]) {
+  /// - Parameters:
+  ///   - files: The files that just arrived, the only ones it can drag.
+  ///   - began: Called once the drag began.
+  ///   - ended: Called with what the place it was let go did: copy and the like if it took them, nothing if not.
+  init(files: [URL], began: @escaping () -> Void, ended: @escaping (NSDragOperation) -> Void) {
     self.files = files
+    self.began = began
+    self.ended = ended
     super.init(frame: .zero)
   }
 
