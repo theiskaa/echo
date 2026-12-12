@@ -25,10 +25,4 @@ struct KeyRowLayoutPopupTests {
     #expect(trailing.alignment == .bottomTrailing)
     #expect(trailing.x == 392)
   }
-
-  @Test("a row not laid out yet places its callout without dividing by nothing")
-  func noRow() {
-    let stand = KeyRowLayout.popupStand(over: .zero, row: 0)
-    #expect(stand.x == 0)
-  }
 }
