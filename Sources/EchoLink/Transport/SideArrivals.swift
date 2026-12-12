@@ -8,8 +8,9 @@ import Synchronization
 /// `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`). A Mac that
 /// was never let in has no session, so it is granted none: what it can leave behind stays within the streams a
 /// connection starts with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as
-/// it does. Each grant runs under its lock, as raising Network's allowance is a read and then a write: two at once
-/// could lose one, and the other Mac would be a stream short for good.
+/// it does. Grants take turns under a lock of their own, as raising Network's allowance is a read and then a write: two
+/// at once could lose one, and the other Mac would be a stream short for good. Network is asked outside the lock that
+/// hands streams to the session, so neither waits on the other.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
 /// stream's end is told from where nothing can.
@@ -21,6 +22,7 @@ package final class SideArrivals: Sendable {
   }
 
   private let phase = Mutex(Phase.waiting(owed: 0))
+  private let granting = Mutex(())
   private let grant: @Sendable (Int) -> Void
 
   /// Nothing taken yet, and nothing to grant, as on the viewer and where there is no QUIC.
@@ -50,12 +52,15 @@ package final class SideArrivals: Sendable {
   /// A stream the other Mac opened is over: it may open one more, now when a session has taken its streams, and
   /// otherwise only once one does.
   func ended() {
-    phase.withLock { phase in
+    let now = phase.withLock { phase in
       guard case .waiting(let owed) = phase else {
-        grant(1)
-        return
+        return true
       }
       phase = .waiting(owed: owed + 1)
+      return false
+    }
+    if now {
+      granted(1)
     }
   }
 
@@ -84,19 +89,19 @@ package final class SideArrivals: Sendable {
   /// - Returns: The streams.
   package func take() -> AsyncStream<SideStream<FileMessage>> {
     let (streams, taking) = AsyncStream<SideStream<FileMessage>>.makeStream()
-    let taken = phase.withLock { phase in
+    let owed = phase.withLock { phase -> Int? in
       guard case .waiting(let owed) = phase else {
-        return false
+        return nil
       }
       phase = .taking(taking)
-      if owed > 0 {
-        grant(owed)
-      }
-      return true
+      return owed
     }
-    guard taken else {
+    guard let owed else {
       taking.finish()
       return streams
+    }
+    if owed > 0 {
+      granted(owed)
     }
     taking.onTermination = { [weak self] _ in
       self?.close()
@@ -114,5 +119,9 @@ package final class SideArrivals: Sendable {
       return taking
     }
     taking?.finish()
+  }
+
+  private func granted(_ more: Int) {
+    granting.withLock { _ in grant(more) }
   }
 }

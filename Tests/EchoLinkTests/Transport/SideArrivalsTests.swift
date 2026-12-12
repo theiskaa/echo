@@ -70,6 +70,28 @@ struct SideArrivalsTests {
     withExtendedLifetime(streams) {}
   }
 
+  @Test("a grant waiting on Network never holds up a stream being handed to the session")
+  func grantApart() {
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    let waitedOut = Atomic(false)
+    let arrivals = SideArrivals { _ in
+      entered.signal()
+      if release.wait(timeout: .now() + .seconds(5)) == .timedOut {
+        waitedOut.store(true, ordering: .relaxed)
+      }
+    }
+    let streams = arrivals.take()
+    DispatchQueue.global()
+      .async { arrivals.ended() }
+    entered.wait()
+    #expect(arrivals.offer(Self.side(SideHold("stream") { _ in })))
+    release.signal()
+    let held = waitedOut.load(ordering: .relaxed)
+    #expect(!held)
+    withExtendedLifetime(streams) {}
+  }
+
   // A side stream whose end only settles its hold.
   private static func side(_ hold: SideHold<String>) -> SideStream<FileMessage> {
     SideStream(
