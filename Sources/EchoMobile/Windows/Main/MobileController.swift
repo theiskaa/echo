@@ -540,6 +540,10 @@ final class MobileController {
       gesturesOpen = true
     case .closeGestures:
       gesturesOpen = false
+    case .showLesson:
+      gesturesOpen = false
+      closeSettings()
+      preferences.trackpadLessonDone = false
     case .openSaving:
       savingOpen = visit?.shown?.chrome.saving != nil
     case .closeSaving:

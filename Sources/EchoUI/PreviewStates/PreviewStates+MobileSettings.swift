@@ -142,7 +142,8 @@
             """,
           trackingSpeedTitle: "Tracking Speed",
           trackingSpeed: SliderRowState(title: "Tracking Speed", steps: 5, step: 2, spoken: "3 of 5"),
-          gestures: "Gestures"
+          gestures: "Gestures",
+          lesson: lessonAgain
         ),
         gestures: gestures,
         about: AboutPageState(

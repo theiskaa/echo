@@ -23,12 +23,15 @@ public struct GestureListState: Equatable, Sendable {
   public var lines: [Line]
   /// What the glass doesn't do, and the ways round it.
   public var notes: [String]
+  /// The way to the trackpad's lesson again.
+  public var lesson: LessonAgainState
 
   /// Creates the list.
-  public init(title: String, done: String, lines: [Line], notes: [String]) {
+  public init(title: String, done: String, lines: [Line], notes: [String], lesson: LessonAgainState) {
     self.title = title
     self.done = done
     self.lines = lines
     self.notes = notes
+    self.lesson = lesson
   }
 }

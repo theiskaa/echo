@@ -125,6 +125,9 @@
         state.scan = nil
       case .skipLesson:
         state.picture?.lesson = nil
+      case .showLesson:
+        state.gestures = nil
+        state.settings = nil
       case .openSaving:
         state.savingCard = savingCard
       case .closeSaving:

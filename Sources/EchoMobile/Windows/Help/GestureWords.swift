@@ -5,6 +5,18 @@ import Foundation
 nonisolated enum GestureWords {
   static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet's title")
   static let done = String(localized: "Done", comment: "Help › Gestures: closes the sheet")
+  static let lessonTitle = String(
+    localized: "Trackpad Lesson",
+    comment: "Help › Gestures and Settings › Touch: the group over the button that plays the trackpad's lesson again"
+  )
+  static let lessonAgain = String(
+    localized: "Show Me Again",
+    comment: "Help › Gestures and Settings › Touch: plays the trackpad's short hands-on lesson again"
+  )
+  static let lessonFootnote = String(
+    localized: "It plays on the trackpad the next time you control a Mac with it.",
+    comment: "Help › Gestures and Settings › Touch: when the trackpad's lesson asked for again plays"
+  )
   static let tap = String(localized: "Tap to click", comment: "Help › Gestures: a tap on the Mac's picture")
   static let hold = String(
     localized: "Touch and hold, then move, to drag",

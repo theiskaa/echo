@@ -145,6 +145,19 @@ struct MobileControllerTests {
     #expect(controller.state.gestures == nil)
   }
 
+  @Test("Show Me Again closes Help › Gestures and Settings and puts the trackpad's lesson back, to play once more")
+  func showLessonAgain() async throws {
+    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    preferences.trackpadLessonDone = true
+    let controller = try await controller(nearby: { [] })
+    controller.send(.showGestures)
+    controller.send(.openSettings)
+    controller.send(.showLesson)
+    #expect(controller.state.gestures == nil)
+    #expect(controller.state.settings == nil)
+    #expect(!MobilePreferences(suite.defaults, kind: .iPad).trackpadLessonDone)
+  }
+
   @Test("a look runs when the scene becomes active and never while one is under way")
   func looksWhenActive() async throws {
     let (browse, ends) = AsyncStream<Void>.makeStream()

@@ -44,7 +44,8 @@ extension MobileSettingsPresenter {
         step: tracking.rawValue,
         spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
       ),
-      gestures: MobileSettingsWords.gestures
+      gestures: MobileSettingsWords.gestures,
+      lesson: GestureListPresenter.lessonAgain
     )
   }
 

@@ -126,7 +126,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
-        GestureList(state: gestures) { send(.closeGestures) }
+        GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
           .presentationSizing(.form)
       }
     }

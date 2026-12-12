@@ -13,6 +13,8 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
   public var trackingSpeed: SliderRowState
   /// "Gestures", the row that opens the list of gestures.
   public var gestures: String
+  /// The way to the trackpad's lesson again.
+  public var lesson: LessonAgainState
 
   /// Creates the page.
   public init(
@@ -21,7 +23,8 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     pointingFootnote: String,
     trackingSpeedTitle: String,
     trackingSpeed: SliderRowState,
-    gestures: String
+    gestures: String,
+    lesson: LessonAgainState
   ) {
     self.pointingTitle = pointingTitle
     self.pointing = pointing
@@ -29,5 +32,6 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     self.trackingSpeedTitle = trackingSpeedTitle
     self.trackingSpeed = trackingSpeed
     self.gestures = gestures
+    self.lesson = lesson
   }
 }

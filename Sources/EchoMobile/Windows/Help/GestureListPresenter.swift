@@ -2,8 +2,8 @@ import EchoUI
 
 /// Help › Gestures: each gesture on the Mac's picture in the order a person learns them, the Mac trackpad's own first,
 /// then how Trackpad mode points, with a symbol for each motion; what the glass doesn't do; and, as the person's
-/// keyboard choices have them, the trackpad's swipes with a key held and the keys for switching apps and Spotlight.
-/// Pure.
+/// keyboard choices have them, the trackpad's swipes with a key held and the keys for switching apps and Spotlight;
+/// and the way to the trackpad's lesson again. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
   ///
@@ -17,7 +17,8 @@ nonisolated enum GestureListPresenter {
       title: GestureWords.title,
       done: GestureWords.done,
       lines: lines,
-      notes: notes.compactMap(\.self)
+      notes: notes.compactMap(\.self),
+      lesson: lessonAgain
     )
   }
 
@@ -34,4 +35,11 @@ nonisolated enum GestureListPresenter {
     .init(symbol: KeyRowSymbols.notificationCenter, words: GestureWords.notificationCenter),
     .init(symbol: KeyRowSymbols.trackpadMode, words: GestureWords.trackpad),
   ]
+
+  /// The way to the trackpad's lesson again, which Settings › Touch has too.
+  static let lessonAgain = LessonAgainState(
+    title: GestureWords.lessonTitle,
+    again: GestureWords.lessonAgain,
+    footnote: GestureWords.lessonFootnote
+  )
 }

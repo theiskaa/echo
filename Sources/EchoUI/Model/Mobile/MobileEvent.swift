@@ -85,6 +85,9 @@ public enum MobileEvent: Equatable, Sendable {
   case switchPointing
   /// Skips the rest of the trackpad's lesson, which then shows only when asked for again.
   case skipLesson
+  /// Asks for the trackpad's lesson again, from Help › Gestures or Settings › Touch: what is over the picture goes, and
+  /// the lesson plays the next time the room is a trackpad.
+  case showLesson
   /// Opens Help › Gestures, from the menu bar.
   case showGestures
   /// Closes Help › Gestures.

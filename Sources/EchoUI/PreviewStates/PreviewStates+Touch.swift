@@ -34,7 +34,15 @@
         "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
         "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
         "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
-      ]
+      ],
+      lesson: lessonAgain
+    )
+
+    /// The way to the trackpad's lesson again, in the words iOS shows in English.
+    static let lessonAgain = LessonAgainState(
+      title: "Trackpad Lesson",
+      again: "Show Me Again",
+      footnote: "It plays on the trackpad the next time you control a Mac with it."
     )
 
     /// Studio's picture while controlling, with Help › Gestures over it.
