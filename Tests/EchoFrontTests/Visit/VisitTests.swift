@@ -627,6 +627,7 @@ struct VisitTests {
     defer { close() }
     let front = try await recordedFront(paired: [studio], dials: [.success(link)])
     front.placesGenerations = true
+    front.drawsPointer = true
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
     try await mac.letIn()
@@ -637,8 +638,9 @@ struct VisitTests {
     for started in [whole, part, part] {
       try await mac.control.send(.streamStarted(started))
     }
-    await eventually { front.placed.count >= 2 }
-    await settle(turns: 100)
+    // A pointer's shape is heard after the generations, in the order they came.
+    try await mac.control.send(.pointerShape(.iBeam))
+    await eventually { front.shapes == [.iBeam] }
     #expect(front.placed == [1, 2])
     visit.disconnect()
   }
