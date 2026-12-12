@@ -4,9 +4,8 @@ import SwiftUI
 /// top. It opens as the Mac's empty page does (``PageIntro``), with Share for where to get Echo for the Mac. Under that
 /// stand the field for this device's name until it first pairs, Scan for the code a Mac shows, the Macs found on this
 /// network, each with Pair, under a title that ends in Look Again, and the field for a Mac's Tailscale name or address
-/// with Pair. The page is iOS's
-/// own because pairing starts on it: the Mac's empty page only leads to Setup, and the Macs it finds are rows of its
-/// sidebar. Each of its parts is a view the Mac draws with too.
+/// with Pair. The page is iOS's own because pairing starts on it: the Mac's empty page only leads to Setup, and the
+/// Macs it finds are rows of its sidebar. Each of its parts is a view the Mac draws with too.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
