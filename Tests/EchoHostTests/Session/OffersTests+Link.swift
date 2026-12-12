@@ -127,18 +127,7 @@ extension OffersTests {
     hands.copies.withLock { $0 = [.files([URL(filePath: "/c/big")])] }
     // The first session: the viewer takes part of the copy, then the link is cut under both.
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let first: Void? = try? HostSession.run(
-      host,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      fetches: fetches,
-      files: files.source,
-      paceWait: { _ in }
-    )
+    async let first: Void = Self.serve(host, hands: hands, fetches: fetches, files: files)
     _ = try await Self.answered(on: viewer)
     let offered = try await Self.offered(viewer)
     let stream = try await viewer.openFileStream()
@@ -148,26 +137,7 @@ extension OffersTests {
       return
     }
     try await stream.send(.accept)
-    var breaking = target.store(at: "/in")
-    let file = breaking.file
-    let written = Mutex(0)
-    breaking.file = { path in
-      file(path)
-        .map { opened in
-          FileWrite(
-            write: { bytes in
-              if written.withLock({ count in
-                count += bytes.count
-                return count > 300_000
-              }) {
-                close()
-              }
-              return opened.write(bytes)
-            },
-            close: opened.close
-          )
-        }
-    }
+    let breaking = Self.cutting(target.store(at: "/in"), past: 300_000, by: close)
     guard case .cut(let partial) = await FileReceiving.receive(offer, on: stream, into: breaking) else {
       Issue.record("the fetch wasn't cut")
       return
@@ -177,18 +147,7 @@ extension OffersTests {
     _ = await first
     // The next session: the viewer takes it up where it stands.
     let (next, nextHost, closeNext) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    async let second: Void? = try? HostSession.run(
-      nextHost,
-      capturing: FakeScreen().capturing,
-      posting: hands.posting,
-      mayControl: true,
-      pause: ManualClock.never,
-      ended: AsyncStream { _ in },
-      told: { _ in },
-      fetches: fetches,
-      files: files.source,
-      paceWait: { _ in }
-    )
+    async let second: Void = Self.serve(nextHost, hands: hands, fetches: fetches, files: files)
     _ = try await Self.answered(on: next)
     let resuming = try await next.openFileStream()
     try await resuming.send(.resume(FileResume(offer: offer)))
@@ -201,5 +160,55 @@ extension OffersTests {
     await resuming.end()
     closeNext()
     _ = await second
+  }
+
+  // A session that may control, offering `files` copied here and holding the fetches the link cuts in `fetches`.
+  private static func serve(
+    _ host: Link,
+    hands: FakeHands,
+    fetches: HeldTransfers<Offered>,
+    files: FileTree
+  ) async {
+    _ = try? await HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: AsyncStream { _ in },
+      told: { _ in },
+      fetches: fetches,
+      files: files.source,
+      paceWait: { _ in }
+    )
+  }
+
+  // A store that cuts the link with `close` once more than `bytes` were written through it, and writes on.
+  private static func cutting(
+    _ store: FileStore,
+    past bytes: Int,
+    by close: @escaping @Sendable () -> Void
+  ) -> FileStore {
+    var cutting = store
+    let file = store.file
+    let written = Mutex(0)
+    cutting.file = { path in
+      file(path)
+        .map { opened in
+          FileWrite(
+            write: { chunk in
+              if written.withLock({ count in
+                count += chunk.count
+                return count > bytes
+              }) {
+                close()
+              }
+              return opened.write(chunk)
+            },
+            close: opened.close
+          )
+        }
+    }
+    return cutting
   }
 }
