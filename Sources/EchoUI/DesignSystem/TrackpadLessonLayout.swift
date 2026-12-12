@@ -22,6 +22,8 @@ public enum TrackpadLessonLayout {
   static let cardWidth: CGFloat = 440
   static let cardCorner = Spacing.xl
   static let cardPadCorner = Spacing.s
+  /// How far the card's shadow spreads over the picture.
+  static let cardShadow: CGFloat = 12
   /// The room inside the lesson's edge, on the pad and in the card.
   static let padding = Spacing.l
   static let cardPadding = Spacing.m

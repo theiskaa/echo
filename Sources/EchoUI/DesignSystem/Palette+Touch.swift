@@ -20,6 +20,9 @@ extension Palette {
   /// The words on the pad: its lesson's line, and its quieter note, each at least 4.5 to 1 against the pad.
   static let padInk = adaptive(light: PlatformColor(hex: 0x1C1C1E), dark: PlatformColor(hex: 0xF2F2F7))
   static let padInkSoft = adaptive(light: PlatformColor(hex: 0x56565B), dark: PlatformColor(hex: 0xAEAEB4))
+  /// The accent on the pad, for Skip and the lesson's dots: the system's blue, a step deeper in light and lighter in
+  /// dark, so it too stands at least 4.5 to 1 against the pad.
+  static let padLink = adaptive(light: PlatformColor(hex: 0x0058B9), dark: PlatformColor(hex: 0x5AAEFF))
   /// The light under a finger on the pad; under one that drags it takes the accent.
   public static let contact = Color.white
   /// How strong a finger's light is at its middle in light.

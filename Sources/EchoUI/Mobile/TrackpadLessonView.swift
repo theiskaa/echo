@@ -2,15 +2,15 @@ import SwiftUI
 
 /// The trackpad's lesson, one step at a time: the dots of its steps and Skip, the step's gesture playing as fingers on
 /// the pad (``LessonFigureView``), its line, and that it is only practice. On the pad it fills the pad, its words on
-/// the pad's own ink; where no pad has room for it, it is a glass card over the picture's foot, its gesture on a small
-/// pad of its own. Only Skip takes a touch: a finger on the rest of it is on the trackpad under it, doing the step. A
-/// new step fades in where the last stood.
+/// the pad's own ink; where no pad has room for it, it is a card of the pad's own surface over the picture's foot, so
+/// its words read the same on any picture, its gesture on a small pad of its own. Only Skip takes a touch: a finger on
+/// the rest of it is on the trackpad under it, doing the step. A new step fades in where the last stood.
 struct TrackpadLessonView: View {
   /// Where it stands.
   enum Look: Equatable {
     /// On the pad, filling it.
     case pad
-    /// In a glass card over the picture's foot.
+    /// In a card over the picture's foot.
     case card
   }
 
@@ -60,9 +60,11 @@ struct TrackpadLessonView: View {
       .padding(TrackpadLessonLayout.cardPadding)
       .frame(maxWidth: TrackpadLessonLayout.cardWidth)
       .background {
-        // The glass takes no touch, so a finger on it moves the pointer.
-        Color.clear
-          .glassCard(radius: TrackpadLessonLayout.cardCorner)
+        // The card takes no touch, so a finger on it moves the pointer.
+        RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardCorner, style: .continuous)
+          .fill(Palette.padTop)
+          .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
+          .shadow(color: Palette.padShade, radius: TrackpadLessonLayout.cardShadow)
           .allowsHitTesting(false)
       }
       .padding(.horizontal, TrackpadLessonLayout.cardPadding)
@@ -70,7 +72,7 @@ struct TrackpadLessonView: View {
   }
 
   private var dots: some View {
-    StepDots(count: lesson.steps, current: lesson.step, label: lesson.progress)
+    StepDots(count: lesson.steps, current: lesson.step, label: lesson.progress, tint: Palette.padLink)
       .allowsHitTesting(false)
   }
 
@@ -97,6 +99,7 @@ struct TrackpadLessonView: View {
         .contentShape(ControlTouch.mark)
     }
     .font(Typography.small.weight(.semibold))
+    .foregroundStyle(Palette.padLink)
     .buttonStyle(.borderless)
   }
 }

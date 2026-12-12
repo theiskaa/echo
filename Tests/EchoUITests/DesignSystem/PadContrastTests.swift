@@ -32,7 +32,7 @@ struct PadContrastTests {
   @Test("the words on the pad stand at least 4.5 to 1 against it, in light and dark, at its top and at its foot")
   func wordsReadOnThePad() {
     for scheme in [ColorScheme.light, .dark] {
-      for ink in [Palette.padInk, Palette.padInkSoft] {
+      for ink in [Palette.padInk, Palette.padInkSoft, Palette.padLink] {
         for part in [Palette.padTop, Palette.padFoot] {
           #expect(contrast(luminance(ink, in: scheme), luminance(part, in: scheme)) >= Self.words)
         }
