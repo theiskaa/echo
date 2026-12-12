@@ -38,7 +38,7 @@ extension HostService {
         }
         return await self.spend(proof, on: link, number)
       },
-      ask: { [weak self] request in await self?.ask(request, number) ?? false },
+      ask: { [weak self] request in await self?.ask(request, number, from: link.peer) ?? false },
       remember: { [weak self] name async throws(LinkError) in
         guard let self else {
           throw .closed
@@ -98,13 +98,21 @@ extension HostService {
     do {
       let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
       try await store.remember(mac)
+      remembered.insert(number)
     } catch {
       state.problem = error
       throw error
     }
   }
 
-  func ask(_ request: PairingRequest, _ number: Int) async -> Bool {
+  func ask(_ request: PairingRequest, _ number: Int, from key: KeyHash) async -> Bool {
+    // Allowed by another copy of Echo since this one read the list, as the list says read whole: let in as the person
+    // there chose, without asking again. Read only here, one Mac at a time, so others never queue behind it.
+    if let mac = await store.confirmed(key), mac.mayConnectHere {
+      choices[number] = Choice(control: mac.mayControl, remember: false)
+      remembered.insert(number)
+      return true
+    }
     // A scan whose code stopped showing since its proof was used has nowhere to be answered: it is told no at once,
     // rather than holding the one exchange for a minute.
     guard waiting == nil, request.code != nil || scanned == number else {

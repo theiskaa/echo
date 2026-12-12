@@ -1,0 +1,92 @@
+import EchoTestSupport
+import Security
+import Synchronization
+import Testing
+
+@testable import EchoHost
+@testable import EchoLink
+
+extension HostServiceTests {
+  @Test(
+    "a Mac remembered as it is let in, then forgotten before its session starts, gets no session",
+    .timeLimit(.minutes(1))
+  )
+  func forgottenBeforeSeat() async throws {
+    let reached = Ending()
+    let gate = Ending()
+    let (service, _, _, states) = try make(beforePosting: {
+      reached.finish()
+      await gate.wait()
+    })
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    await service.decide(true, id: try await waitForRequest(states), control: true, remember: true)
+    await reached.wait()
+    try await service.stopAllowing(viewerKey)
+    gate.finish()
+    _ = await entered
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test(
+    "a Mac another copy of Echo allowed since this one read the list is let in without asking the person here",
+    .timeLimit(.minutes(1))
+  )
+  func allowedElsewhere() async throws {
+    let keeping = ListKeeping.unsaved()
+    let seal = TestSeal.make()
+    let (service, _, _, states) = try make(keeping: keeping, seal: seal)
+    let elsewhere = PairedMacsStore(keeping: keeping, seal: seal)
+    try await elsewhere.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    #expect(try await Self.enter(viewer, knowsMac: false) == "work")
+    await eventually { states.last?.viewer != nil }
+    #expect(states.all.allSatisfy { $0.request == nil })
+    close()
+    await served
+  }
+
+  @Test(
+    "Macs the list doesn't allow read the saved list only as one of them is asked about, one at a time",
+    .timeLimit(.minutes(1))
+  )
+  func strangersDontRead() async throws {
+    let reads = Atomic(0)
+    let seal = try Self.seal { reads.add(1, ordering: .relaxed) }
+    let (service, _, _, states) = try make(seal: seal)
+    let before = reads.load(ordering: .relaxed)
+    let strangers = (0..<5)
+      .map { Link.memoryPair(viewer: KeyHash.sample("stranger \($0)"), host: hostKey) }
+    await withTaskGroup(of: Void.self) { group in
+      for stranger in strangers {
+        group.addTask { await service.serve(stranger.host) }
+        group.addTask { _ = try? await Self.enter(stranger.viewer, knowsMac: false) }
+      }
+      _ = try? await waitForRequest(states)
+      await settle()
+      #expect(reads.load(ordering: .relaxed) - before <= 2)
+      for stranger in strangers {
+        stranger.close()
+      }
+    }
+  }
+
+  // A seal whose newest serial lives in memory, calling `read` each time it is read.
+  private static func seal(_ read: @escaping @Sendable () -> Void) throws -> Seal {
+    let value = Mutex<UInt64>(0)
+    let counter = SealCounter(
+      read: {
+        read()
+        return value.withLock { $0 }
+      },
+      write: { serial in value.withLock { $0 = serial } }
+    )
+    let attributes: [CFString: Any] = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
+    let key = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, nil))
+    return try #require(Seal(privateKey: key, counter: counter))
+  }
+}

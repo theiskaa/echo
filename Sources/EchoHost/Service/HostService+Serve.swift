@@ -79,9 +79,15 @@ extension HostService {
 
   // Lets the Mac in, by its place among the paired Macs or by the person's answer; nil when it wasn't, once it was
   // given a moment to read why.
+  // A Mac the list in memory doesn't allow is asked about without a read of the saved list here, so a crowd of them
+  // never queues one that is allowed behind their reads; one it allows is read again whole first, as another copy of
+  // Echo may have taken its leave back.
   private func admit(_ link: Link, _ number: Int) async -> Guest? {
-    let known = await store.mac(with: link.peer)
-      .flatMap { $0.mayConnectHere ? $0 : nil }
+    var known: PairedMac?
+    if store.allowedHere.contains(link.peer) {
+      known = await store.confirmed(link.peer)
+        .flatMap { $0.mayConnectHere ? $0 : nil }
+    }
     let viewer: String
     do {
       viewer = try await Admission.admit(
@@ -94,6 +100,7 @@ extension HostService {
     } catch {
       endExchange(number)
       choices[number] = nil
+      remembered.remove(number)
       Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
       // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
       await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
@@ -141,8 +148,11 @@ extension HostService {
   // session reach it from then on.
   private func seat(_ guest: Guest, control: Bool, posting: Posting) async -> Seat? {
     let link = guest.link
-    let still = await store.mac(with: link.peer)
-    let forgotten = guest.paired && still?.mayConnectHere != true
+    // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, as
+    // Forget may have come since.
+    let listed = remembered.remove(guest.number) != nil || guest.known != nil
+    let still = listed ? await store.confirmed(link.peer) : nil
+    let forgotten = listed && still?.mayConnectHere != true
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil

@@ -2,8 +2,8 @@ import Synchronization
 
 /// The keys of the Macs that may connect to this one, as the paired list was last read or saved, asked without waiting:
 /// the shared Mac's door asks it of every connection, and must not queue a paired Mac behind the list's Keychain reads
-/// for a crowd of others. A change saved by another copy of Echo shows here once this copy reads the list again, as it
-/// does for every Mac that says hello.
+/// for a crowd of others. A change saved by another copy of Echo shows here once this copy reads the list again: a Mac
+/// this says may connect is read again whole before it is let in, and so is a Mac about to be asked about.
 ///
 /// A class, as the list replaces what it holds while the door reads it, and not an actor, as the door's question
 /// can't wait.

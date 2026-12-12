@@ -99,6 +99,17 @@ public actor PairedMacsStore {
     return list.mac(with: key)
   }
 
+  /// The Mac with this key, if it is paired, as the saved list says now: read again whole, whatever the newest serial
+  /// says, as a save whose serial couldn't be recorded leaves it as it was. What letting a Mac in asks, as the list
+  /// another copy of Echo saved, such as one that took a Mac's leave back, must hold here at once.
+  ///
+  /// - Parameter key: A key's hash from a connection.
+  /// - Returns: The Mac, or nil, as for any Mac while the list can't be read.
+  public func confirmed(_ key: KeyHash) async -> PairedMac? {
+    await lock.holding { held in _ = reread(saving: held, whole: true) }
+    return list.mac(with: key)
+  }
+
   /// The Mac of another key that this one opens where a scanned invite says its Mac is.
   ///
   /// - Parameter invite: The invite scanned.
@@ -206,13 +217,16 @@ public actor PairedMacsStore {
   }
 
   // The same, for a caller in the lock: whether `list` is the newest saved, so a change may be saved on it, a copy
-  // behind repaired only while `saving`. A serial that can't be read now says no, as does a newer list that can't be
-  // trusted, which leaves none in memory.
-  private func reread(saving: Bool) -> Bool {
+  // behind repaired only while `saving`, and read whole even at the serial last read when said. A serial that can't be
+  // read now says no, as does a newer list that can't be trusted, and either leaves none in memory until a read can
+  // say again: a list kept from before could hold a Mac another copy of Echo has taken back since.
+  private func reread(saving: Bool, whole: Bool = false) -> Bool {
     guard let latest = copies.seal.latest else {
+      list = PairedMacs()
+      serial = nil
       return false
     }
-    guard latest != serial else {
+    guard whole || latest != serial else {
       return true
     }
     let (_, choice) = copies.choose(recording: saving)

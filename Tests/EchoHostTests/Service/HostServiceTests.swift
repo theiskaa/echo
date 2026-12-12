@@ -154,12 +154,15 @@ struct HostServiceTests {
     hands: FakeHands = FakeHands(),
     screen: FakeScreen? = nil,
     tailnet: Tailnet? = nil,
-    full: Ending = Ending()
+    full: Ending = Ending(),
+    keeping: ListKeeping = .unsaved(),
+    seal: Seal = TestSeal.make(),
+    beforePosting: @escaping @Sendable () async -> Void = {}
   ) throws -> (
     HostService, PairedMacsStore, ManualClock, Recorder<HostState>
   ) {
     let identity = Identity.sample("work")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
+    let store = PairedMacsStore(keeping: keeping, seal: seal)
     let clock = ManualClock()
     let states = Recorder<HostState>()
     let service = HostService(
@@ -171,7 +174,10 @@ struct HostServiceTests {
       clock: clock,
       machine: HostService.Machine(
         capturing: { _ in (screen ?? FakeScreen()).capturing },
-        posting: { hands.posting },
+        posting: {
+          await beforePosting()
+          return hands.posting
+        },
         landing: { .refusing },
         locks: { AsyncStream { $0.finish() } }
       ),

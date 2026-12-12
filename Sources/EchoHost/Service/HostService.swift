@@ -92,6 +92,8 @@ public actor HostService {
   var exchanging: Int?
   var waiting: Waiting?
   var choices: [Int: Choice] = [:]
+  // The links whose Mac the person allowed and asked to remember, saved, until their session is seated.
+  var remembered: Set<Int> = []
   var current: Current?
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
