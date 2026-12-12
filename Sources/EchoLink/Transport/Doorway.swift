@@ -7,8 +7,9 @@ import Synchronization
 /// Past `room` of them, the oldest from the address with the most waiting is turned away, so a crowd turns its own away
 /// first, and reaches one waiting from elsewhere only with one each from as many proven addresses as the room holds;
 /// then the oldest waiting goes, as a Mac that answers is let in within moments of its request. One that is turned
-/// away, or ends still waiting, was never let in: what it leaves is kept for good, so each address takes such
-/// connections only at ``DoorPace``'s pace, and one from an address with no place left is turned away as its key shows.
+/// away, or ends still waiting, was never let in: below macOS 27 what it leaves is kept for good, so each address takes
+/// such connections only at ``DoorPace``'s pace, and one from an address with no place left is turned away as its key
+/// shows.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as a link says it was let in from where nothing waits
 /// (`Link.cleared`).
