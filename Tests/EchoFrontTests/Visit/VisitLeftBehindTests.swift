@@ -94,10 +94,10 @@ struct VisitLeftBehindTests {
     try await studioMac.control.send(.notice(.locked))
     try await studioMac.untilHeard()
     closeFirst()
-    await eventually {
-      clock.advance(by: .seconds(1))
-      return visit.drainingVisits == 0
-    }
+    // Beside the wait for Studio's last copy, once its link is gone: Work's session, the moment before Connecting
+    // shows, and the time Connecting may take before it says what to check.
+    await clock.passLastCopy(beside: ManualClock.sessionWaits + 2)
+    await eventually { visit.drainingVisits == 0 }
     #expect(visit.shown?.address == "Work.local")
     #expect(visit.shown?.letIn == true)
     #expect(visit.shown?.ended == false)
@@ -197,10 +197,10 @@ struct VisitLeftBehindTests {
     return (front, visit)
   }
 
-  // Moves the clock past the wait for a last copy, once the visit left waits on nothing else, until it is let go.
+  // Moves the clock past the wait for a last copy, once only that and the session left wait on it, until the visit is
+  // let go.
   private func drained(_ visit: Visit) async {
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .seconds(1))
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await eventually { visit.drainingVisits == 0 }
   }
 }

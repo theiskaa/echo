@@ -69,9 +69,10 @@ struct VisitTests {
     try await macLast.letIn()
     await eventually { visit.shown?.letIn == true }
     async let left: Void = visit.leave()
-    // Once it let go: the leaving's own wait, and both visits left letting their last copy come.
-    await eventually { visit.visiting == nil && clock.sleeping == 3 }
-    clock.advance(by: .seconds(1))
+    // Once it let go: the leaving's own wait, and both visits left letting their last copy come, each with its
+    // session still running.
+    await eventually { visit.visiting == nil }
+    await clock.passLastCopy(beside: 2 + 2 * ManualClock.sessionWaits)
     await left
     await eventually { visit.drainingVisits == 0 }
     let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
@@ -163,7 +164,7 @@ struct VisitTests {
     await eventually { visit.carried == first.tally.carried + second.tally.carried + third.tally.carried }
   }
 
-  @Test("a visit's data goes on as a standby takes over from a silent link", .timeLimit(.minutes(1)))
+  @Test("a visit's data goes on as a standby takes over from a silent link")
   func carriedOverStandby() async throws {
     let (first, mac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
     let (standby, macAgain, closeStandby) = Link.memoryPair(viewer: homeKey, host: studioKey)
@@ -176,8 +177,11 @@ struct VisitTests {
     let front = try await recordedFront(paired: [studio], dials: [.success(first), .success(standby)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    // Let in, then silent: no clock probe is answered, so the session dials a standby, which takes over.
+    // Let in, then silent: no clock probe is answered, so a second on, the session dials a standby, which takes over.
     try await mac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    await eventually { clock.sleeping == 2 + ManualClock.sessionWaits }
+    clock.advance(by: .seconds(1))
     try await macAgain.letIn()
     await eventually { visit.carried == first.tally.carried + standby.tally.carried }
     visit.disconnect()
@@ -589,17 +593,16 @@ struct VisitTests {
     }
     await settle(turns: 100)
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .seconds(1))
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
   }
 
-  // Pauses the visit, moving its clock past the wait for a last copy, once it waits on nothing else.
+  // Pauses the visit, moving its clock past the wait for a last copy, once only that and the paused session wait on
+  // it.
   private func pause(_ visit: Visit) async {
     let drained = visit.pause()
     #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .seconds(1))
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
   }
 
@@ -711,9 +714,13 @@ struct VisitTests {
     await eventually { visit.shown?.letIn == true }
     closeFirst()
     try await macAgain.letIn()
-    // The session judges the screen once a second on its own clock, the real one: lit at the first judgement after
-    // a change came, and let go by the third, so the waits allow turns for some seconds. A frame as big as a typed
-    // letter's, which needn't decode to count.
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    // The moment before Connecting would have shown passes first, so only the session and the wait over the paused
+    // picture wait after.
+    let waits = ManualClock.sessionWaits + 1
+    await eventually { clock.sleeping == waits + 1 }
+    clock.advance(by: Motion.connectingDelay)
+    // A frame as big as a typed letter's, which needn't decode to count.
     let change = Frame(
       id: 1,
       generation: 1,
@@ -725,8 +732,13 @@ struct VisitTests {
       units: Data(count: 2_000)
     )
     try await macAgain.video.send(try #require(change))
-    await eventually(turns: 1_000_000) { visit.screenAwake }
-    await eventually(turns: 3_000_000) { !visit.screenAwake }
+    // The session judges the screen once a second on the visit's clock: lit at the first judgement after a change
+    // came, and let go once the picture has been still for the two seconds asked, whichever second the change fell in.
+    await clock.pass(.seconds(1), while: waits)
+    await eventually { visit.screenAwake }
+    await clock.pass(.seconds(3), while: waits)
+    await eventually { !visit.screenAwake }
+    #expect(visit.shown?.ended == false)
     visit.disconnect()
   }
 

@@ -3,8 +3,8 @@ import EchoViewer
 
 /// A visit's files and input: made fresh for it, and let go a moment after it, so a late copy still lands.
 extension Visit {
-  // A last copy made there arrives after the let go a disconnect sends, within this.
-  private static let lastCopy = Duration.milliseconds(500)
+  /// A last copy made there arrives after the let go a disconnect sends, within this.
+  static let lastCopy = Duration.milliseconds(500)
   // A copy that came by itself as the visit was left is let finish within this from leaving: the most that comes by
   // itself, 32 MiB, at the 1.1 MB/s measured over the internet.
   private static let lastFetch = Duration.seconds(30)

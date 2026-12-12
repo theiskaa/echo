@@ -112,6 +112,7 @@ extension Visit {
       identity: front.identity,
       name: state.macs(front.facts()).thisDevice,
       store: front.store,
+      clock: clock,
       copied: { report.yield(.copied($0)) },
       offered: { report.yield(.offered($0, $1)) },
       dragged: { report.yield(.dragged($0, $1)) },

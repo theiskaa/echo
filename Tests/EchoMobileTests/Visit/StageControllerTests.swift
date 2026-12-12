@@ -316,16 +316,23 @@ struct StageControllerTests {
     await eventually { script.isFollowed }
     script.say { $0.heat = .hot }
     await eventually { caps.all == [.fifteen] }
-    let sleeping = clock.sleeping
+    // Before it cools, the visit's own waits pass: the moment before Connecting would have shown, then the time
+    // Connecting may take before it says what to check, as this Mac sends no picture. Then only the session's waits
+    // are left: its next probe, its next stats and its next look for silence.
+    let sessionWaits = 3
+    await eventually { clock.sleeping == sessionWaits + 2 }
+    clock.advance(by: Motion.connectingDelay)
+    await clock.pass(Motion.stillConnecting - Motion.connectingDelay, while: sessionWaits + 1)
     script.say { $0.heat = .cool }
-    await eventually { clock.sleeping > sleeping }
-    clock.advance(by: HeatSteps.stepDown - .seconds(1))
-    await settle(turns: 100)
+    // The wait for the step down joins them. The Mac answers every probe as the minutes pass, so the session hears no
+    // silence however far the clock moves.
+    let waits = sessionWaits + 1
+    await clock.pass(HeatSteps.stepDown - .seconds(1), while: waits)
+    await eventually { clock.sleeping == waits }
     #expect(caps.all == [.fifteen])
-    clock.advance(by: .seconds(1))
+    await clock.pass(.seconds(1), while: waits)
     await eventually { caps.all == [.fifteen, .thirty] }
-    await settle(turns: 100)
-    clock.advance(by: HeatSteps.stepDown)
+    await clock.pass(HeatSteps.stepDown, while: waits)
     await eventually { caps.all == [.fifteen, .thirty, .sixty] }
   }
 

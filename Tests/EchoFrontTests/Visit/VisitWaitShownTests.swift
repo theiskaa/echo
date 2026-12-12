@@ -81,15 +81,22 @@ struct VisitWaitShownTests {
     let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
     let visit = Visit(front: front.front, clock: clock)
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
-    try await mac.letInWithPicture()
+    try await mac.showPicture()
     await eventually { visit.shown?.chrome.hasPicture == true }
+    // The moment before Connecting would have shown passes first, so only the session and the note wait after.
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    clock.advance(by: Motion.connectingDelay)
     try await mac.control.send(.actionOff(ActionOff(.notificationCenter)))
     let note = try #require(ViewerWords.actionOff(.notificationCenter, on: "Studio"))
     await eventually { visit.shown?.chrome.note == note }
-    // The moment before Connecting would have shown, and the note's few seconds.
-    await eventually { clock.sleeping == 2 }
-    clock.advance(by: Motion.passingNote)
+    // The note's few seconds pass while the Mac goes on answering, so the picture stays live under it.
+    let short = Duration.milliseconds(100)
+    await clock.pass(Motion.passingNote - short, while: ManualClock.sessionWaits + 1)
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    #expect(visit.shown?.chrome.note == note)
+    clock.advance(by: short)
     await eventually { visit.shown?.chrome.note == nil }
+    #expect(visit.shown?.chrome.dimmed == false)
     visit.disconnect()
   }
 }

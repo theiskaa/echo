@@ -66,8 +66,7 @@ struct VisitGuardTests {
     let drained = visit.pause()
     #expect(visit.shown?.serial == 2)
     #expect(visit.drainingVisits == 1)
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .seconds(1))
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
     #expect(visit.drainingVisits == 0)
     visit.resume()
@@ -108,8 +107,7 @@ struct VisitGuardTests {
     #expect(never.shown == nil)
     let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
     let drained = visit.pause()
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .seconds(1))
+    await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
     visit.isClosing = true
     let paused = front.calls.count
