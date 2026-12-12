@@ -6,7 +6,7 @@ import EchoLink
 /// the Mac is in it. Pure.
 package struct FirstPicture: Equatable, Sendable {
   /// A moment on the way to a first picture, in the order they come.
-  package enum Mark: Int, CaseIterable, Sendable {
+  package enum Mark: CaseIterable, Sendable {
     /// The person asked for the Mac.
     case asked
     /// The paired Macs were read.
