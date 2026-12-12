@@ -154,12 +154,15 @@
     ///   - fingers: Where each finger down on the trackpad is, on the stage, by its touch; none off the trackpad.
     ///   - dragging: Whether a finger drags, which lights them in the accent.
     func light(_ fingers: [ObjectIdentifier: CGPoint], dragging: Bool) {
-      guard let stage else {
+      guard let stage, !fingers.isEmpty || !lights.isEmpty else {
         return
       }
       for (finger, light) in lights where fingers[finger] == nil {
         lights[finger] = nil
         fade(light)
+      }
+      guard !fingers.isEmpty else {
+        return
       }
       let dark = stage.traitCollection.userInterfaceStyle == .dark
       let ink: UIColor = dragging ? stage.tintColor : UIColor(Palette.contact)

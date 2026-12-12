@@ -76,18 +76,20 @@
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
-    /// The light tap one finger's hold gives as its button goes down, made ready as a finger lands.
-    private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .light, view: self)
+    /// The firm tap one finger's hold gives as its button goes down, made ready as a finger lands.
+    private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .rigid, view: self)
     /// The tap a tap to click gives in Trackpad mode, made ready as a finger lands.
     private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
+    /// The watch of every finger on the stage.
+    weak var fingerWatch: FingerWatch?
     /// VoiceOver's ways to zoom, made once the visit's words are known.
     var zoomActions: [UIAccessibilityCustomAction] = []
     /// VoiceOver's ways to move the view while zoomed past Fit.
     private(set) lazy var moveActions = viewMoves()
-    // Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
-    private var pictureFrame: CGRect?
+    /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
+    private(set) var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
     /// What it last laid out for, so a change lays it out again.
@@ -551,6 +553,7 @@
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
       }
+      watchFingers(onTrackpad: mode == .trackpad && controlling)
       scrollsItself()
       backSwipes()
     }

@@ -43,6 +43,18 @@
       }
       watch.placed = { [weak self] in self?.light($0) }
       gestures.watch(watch, on: self)
+      fingerWatch = watch
+    }
+
+    /// The fingers' places are followed only while the room is a trackpad, whose lights show them; off it the lights
+    /// go at once.
+    ///
+    /// - Parameter onTrackpad: Whether the room is a trackpad.
+    func watchFingers(onTrackpad: Bool) {
+      fingerWatch?.placing = onTrackpad
+      if !onTrackpad {
+        marks.light([:], dragging: false)
+      }
     }
 
     // A tap of one finger or two: a click there in Touch mode, with a ring where one finger's landed, or at the drawn
@@ -325,15 +337,22 @@
       }
     }
 
-    // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,
-    // and a hold's light tap is readied.
-    // Each finger on the trackpad shows a soft light, in the accent while it drags; off the trackpad, none.
+    // Each finger on the pad shows a soft light, in the accent while it drags, by a tap's drag or a hold's; off the
+    // pad, over the picture or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
-      guard let input = pane?.input, input.roomIsTrackpad else {
+      guard let input = pane?.input, input.roomIsTrackpad, let pad else {
         marks.light([:], dragging: false)
         return
       }
-      marks.light(fingers, dragging: input.fingerDrags)
+      marks.light(fingers.filter { pad.contains($0.value) }, dragging: input.fingerDrags || self.fingers.held != nil)
+    }
+
+    // The pad as the room under the picture draws it, on the stage; nil where none shows.
+    private var pad: CGRect? {
+      guard let picture = pictureFrame else {
+        return nil
+      }
+      return DeckRule.pad(in: bounds.size, picture: picture, cover: pane?.room?.cover)
     }
 
     // Every finger lifted: no button the fingers pressed stays down on the Mac.
@@ -341,6 +360,8 @@
       pane?.input.fingersLifted(in: canvas.bounds.size)
     }
 
+    // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,
+    // and a hold's and a tap's feel are readied.
     private func fingerLanded(_ touch: UITouch) {
       catchZoom()
       stopFollowing()
@@ -400,7 +421,7 @@
         speed: speed,
         time: time,
         display: display,
-        room: bounds.width,
+        room: pad?.width ?? bounds.width,
         tracking: pane?.trackingSpeed() ?? .standard
       )
     }

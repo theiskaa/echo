@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The surface under the picture, set into the room a step darker than the page, with its top edge lit and a hairline
-/// round it: the trackpad while the person controls in Trackpad mode, and what the watching card stands on before. A
+/// The surface under the picture, set into the room a step off the page, with its top edge lit and a hairline round
+/// it: the trackpad while the person controls in Trackpad mode, and what the watching card stands on before. A
 /// tap to click dips it for a moment, as a trackpad gives under a press; with Reduce Motion it only dims for that
 /// moment. Until a finger first moves the pointer on it, it says what it is at its foot.
 struct TrackpadSurface: View {
@@ -16,7 +16,7 @@ struct TrackpadSurface: View {
       .fill(LinearGradient(colors: [Palette.padTop, Palette.padFoot], startPoint: .top, endPoint: .bottom))
       .overlay {
         shape
-          .strokeBorder(Palette.cardStroke, lineWidth: ControlLayout.hairline)
+          .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
       }
       .overlay(alignment: .top) {
         // The lit top edge, inside the corner's curve.

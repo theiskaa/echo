@@ -1,15 +1,27 @@
 import CoreGraphics
+import EchoUI
 import Testing
 
 @testable import EchoMobile
 
 struct PointerAccelerationTests {
-  // A 14-inch MacBook Pro's display in its points, in an upright phone's room and an iPad Air's.
+  // A 14-inch MacBook Pro's display in its points.
   private let display = CGSize(width: 1512, height: 982)
-  private let phoneRoom: CGFloat = 402
-  private let iPadRoom: CGFloat = 820
-  // The picture's width at Fit in the phone's room.
-  private let phonePicture: CGFloat = 386
+  // The stage on an upright iPhone 17 Pro and on an upright iPad Air 11-inch, as the simulators lay it out, and the
+  // picture at its top at Fit.
+  private let phoneStage = CGSize(width: 386, height: 700)
+  private let phonePicture = CGRect(x: 0, y: 0, width: 386, height: 251)
+  private let iPadStage = CGSize(width: 804, height: 1000)
+  private let iPadPicture = CGRect(x: 0, y: 0, width: 804, height: 522)
+
+  // The pad a finger moves on, under the picture.
+  private var phonePad: CGFloat {
+    DeckRule.pad(in: phoneStage, picture: phonePicture)?.width ?? .zero
+  }
+
+  private var iPadPad: CGFloat {
+    DeckRule.pad(in: iPadStage, picture: iPadPicture)?.width ?? .zero
+  }
 
   @Test("while the finger aims the gain stays at its least, and from crossing speed on it stays at its most")
   func ends() {
@@ -33,30 +45,37 @@ struct PointerAccelerationTests {
     #expect(steeper)
   }
 
-  @Test("one medium swipe across an upright phone's room crosses about four fifths of the display")
+  @Test("the rooms are the pads the stage draws on an upright phone and iPad")
+  func rooms() {
+    #expect(phonePad == 362)
+    #expect(iPadPad == 780)
+  }
+
+  @Test("one medium swipe across an upright phone's pad crosses about the whole display")
   func mediumSwipe() {
-    let swipe = move(phoneRoom, speed: 500, room: phoneRoom)
-    #expect(abs(swipe / display.width - 0.87) < 0.01)
+    let swipe = move(phonePad, speed: 500, room: phonePad)
+    #expect(abs(swipe / display.width - 1.08) < 0.01)
   }
 
-  @Test("a slow aim on an upright phone moves the pointer about two thirds as far on the picture as the finger moved")
+  @Test("a slow aim moves the pointer about as far on the picture as the finger moved, on a phone and on an iPad")
   func slowAim() {
-    let aim = move(10, speed: 50, room: phoneRoom)
-    let onPicture = aim * phonePicture / display.width
-    #expect(abs(onPicture - 6.7) < 0.1)
+    let phone = move(10, speed: 50, room: phonePad) * phonePicture.width / display.width
+    let iPad = move(10, speed: 50, room: iPadPad) * iPadPicture.width / display.width
+    #expect(abs(phone - 10) < 0.1)
+    #expect(abs(iPad - 9.7) < 0.1)
   }
 
-  @Test("a swipe across the room crosses as much of the display on a phone as on an iPad")
+  @Test("a swipe across the pad crosses as much of the display on a phone as on an iPad")
   func sameOnEveryRoom() {
-    let phone = move(phoneRoom, speed: 700, room: phoneRoom)
-    let iPad = move(iPadRoom, speed: 700, room: iPadRoom)
+    let phone = move(phonePad, speed: 700, room: phonePad)
+    let iPad = move(iPadPad, speed: 700, room: iPadPad)
     #expect(abs(phone - iPad) < 0.001)
   }
 
   @Test("each tracking speed goes a quarter farther than the one below it, the middle at the standard")
   func trackingSpeed() {
-    let standard = move(10, speed: 50, room: phoneRoom)
-    let factors = TrackingSpeed.allCases.map { move(10, speed: 50, room: phoneRoom, tracking: $0) / standard }
+    let standard = move(10, speed: 50, room: phonePad)
+    let factors = TrackingSpeed.allCases.map { move(10, speed: 50, room: phonePad, tracking: $0) / standard }
     #expect(TrackingSpeed(step: 2) == .standard)
     let above = factors.dropFirst()
     let quarters = zip(above, factors)

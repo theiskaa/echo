@@ -67,4 +67,13 @@ struct DeckRuleTests {
       }
     }
   }
+
+  @Test("the pad stands on the deck, in from its sides as the surface draws it, and nowhere the deck isn't")
+  func pad() throws {
+    let room = CGSize(width: 402, height: 700)
+    let picture = CGRect(x: 8, y: 8, width: 386, height: 241)
+    let deck = try #require(DeckRule.frame(in: room, picture: picture))
+    #expect(DeckRule.pad(in: room, picture: picture) == deck.insetBy(dx: TouchLayout.padInset, dy: .zero))
+    #expect(DeckRule.pad(in: room, picture: CGRect(origin: .zero, size: room)) == nil)
+  }
 }

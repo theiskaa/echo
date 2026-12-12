@@ -14,8 +14,12 @@
     var travelled: (CGPoint, Duration) -> Void = { _, _ in }
     /// A finger lifted, or its touch was cancelled, at this time.
     var lifted: (Duration) -> Void = { _ in }
-    /// Where each finger down is now in the watched view, by its touch, told as any lands, moves or lifts.
+    /// Where each finger down is now in the watched view, by its touch, told as any lands, moves or lifts while
+    /// ``placing`` says.
     var placed: ([ObjectIdentifier: CGPoint]) -> Void = { _ in }
+    /// Whether where the fingers are is told, as while the trackpad's lights follow them; nothing is worked out for it
+    /// otherwise.
+    var placing = false
 
     // The fingers down.
     private var fingers: Set<UITouch> = []
@@ -82,8 +86,11 @@
       }
     }
 
-    // Where the fingers down are now.
+    // Where the fingers down are now, while anyone asks.
     private func place() {
+      guard placing else {
+        return
+      }
       placed(Dictionary(uniqueKeysWithValues: fingers.map { (ObjectIdentifier($0), $0.location(in: view)) }))
     }
   }

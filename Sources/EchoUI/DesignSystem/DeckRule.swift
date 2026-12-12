@@ -24,4 +24,17 @@ public enum DeckRule {
     }
     return CGRect(x: .zero, y: top, width: room.width, height: foot - top)
   }
+
+  /// The pad drawn on the deck: the deck less ``TouchLayout/padInset`` at each side, as the surface draws it.
+  ///
+  /// - Parameters:
+  ///   - room: The picture's room.
+  ///   - picture: Where the picture stands in it.
+  ///   - cover: The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no
+  ///     keyboard is up.
+  /// - Returns: The pad's frame in the room; nil where there is no deck.
+  public static func pad(in room: CGSize, picture: CGRect, cover: CGFloat? = nil) -> CGRect? {
+    frame(in: room, picture: picture, cover: cover)?
+      .insetBy(dx: TouchLayout.padInset, dy: .zero)
+  }
 }

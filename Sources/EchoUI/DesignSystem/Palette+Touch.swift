@@ -5,12 +5,16 @@ extension Palette {
   public static let cursorInk = Color.black
   /// The light edge round it, as round the Mac's own.
   public static let cursorEdge = Color.white
-  /// The trackpad under the picture: a step darker than the page, darkening a touch to its foot, as a pad set into
-  /// the room.
-  static let padTop = adaptive(light: PlatformColor(hex: 0xE2E2E7), dark: PlatformColor(hex: 0x1C1C1E))
-  static let padFoot = adaptive(light: PlatformColor(hex: 0xDCDCE1), dark: PlatformColor(hex: 0x18181A))
+  /// The trackpad under the picture, darkening a touch to its foot: in light a step darker than the page, as a pad
+  /// set into the room; in dark a step lighter, as a dark page leaves nothing darker to step to, by at least 1.3 to 1
+  /// against the page at its foot.
+  static let padTop = adaptive(light: PlatformColor(hex: 0xE2E2E7), dark: PlatformColor(hex: 0x323236))
+  /// The pad's foot.
+  static let padFoot = adaptive(light: PlatformColor(hex: 0xDCDCE1), dark: PlatformColor(hex: 0x2E2E32))
+  /// The hairline round the pad: in dark a stronger one than a card's, so its edge shows on the dark page.
+  static let padEdge = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.14))
   /// The pad's lit top edge, where the room's light catches it.
-  static let padHighlight = adaptive(light: .white.withAlphaComponent(0.9), dark: .white.withAlphaComponent(0.08))
+  static let padHighlight = adaptive(light: .white.withAlphaComponent(0.9), dark: .white.withAlphaComponent(0.12))
   /// The light under a finger on the pad; under one that drags it takes the accent.
   public static let contact = Color.white
   /// How strong a finger's light is at its middle in light.
