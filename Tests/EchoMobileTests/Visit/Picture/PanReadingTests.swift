@@ -28,5 +28,16 @@
       pan.travel = CGPoint(x: 50, y: 25)
       #expect(PanReading(pan, in: view, travel: &travel).travel == CGPoint(x: 20, y: -15))
     }
+
+    @Test("a pan that begins again counts its first reading from nothing, not from where the last one ended")
+    func beginsAfresh() {
+      let pan = SettlingPan(travel: CGPoint(x: 30, y: 40), velocity: .zero)
+      let view = UIView()
+      var travel = PanTravel()
+      _ = PanReading(pan, in: view, travel: &travel)
+      pan.phase = .began
+      pan.travel = CGPoint(x: 5, y: 10)
+      #expect(PanReading(pan, in: view, travel: &travel).travel == CGPoint(x: 5, y: 10))
+    }
   }
 #endif
