@@ -4,7 +4,7 @@ import SwiftUI
 /// disc in the accent with its edge, pressing and ringing out as it taps, a ring filling round it as it holds, solid
 /// while it drags, over the faint tracks it follows. With Reduce Motion it is a still picture of the gesture at the
 /// moment that says it best, its tracks showing which way it goes. On a small pad of its own where it stands in the
-/// card over the picture, smaller.
+/// card over the picture, smaller. Its fingers shrink with it where it is drawn smaller than its full size.
 struct LessonFigureView: View {
   let gesture: PadGesture
   /// Whether it stands on a small pad of its own, in the card, rather than on the trackpad itself.
@@ -38,7 +38,7 @@ struct LessonFigureView: View {
   // The tracks, then each finger: its ring of a tap, its face, its edge and its hold's ring.
   private func draw(in context: inout GraphicsContext, size: CGSize, at phase: Double) {
     let ink = GraphicsContext.Shading.color(.accentColor)
-    let scale = framed ? TrackpadLessonLayout.cardFinger : 1
+    let scale = framed ? TrackpadLessonLayout.cardFinger : min(1, size.height / TrackpadLessonLayout.figure.height)
     let finger = LessonFigure.finger * scale
     var tracks = Path()
     for track in LessonFigure.tracks(gesture, in: size) {

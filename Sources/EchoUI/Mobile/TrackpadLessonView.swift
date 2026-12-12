@@ -19,56 +19,76 @@ struct TrackpadLessonView: View {
   let skip: () -> Void
 
   var body: some View {
-    face
-      .animation(Motion.strong(Motion.crossFade), value: lesson.gesture)
+    // The first that fits the room it has: the gesture at its full size, then smaller, then none, its words shrinking
+    // as far as they may. Skip stands first in each, so it never goes past the room's edge.
+    ViewThatFits(in: .vertical) {
+      switch look {
+      case .pad:
+        onPad(figure: TrackpadLessonLayout.figure)
+        onPad(figure: TrackpadLessonLayout.smallFigure)
+        onPad(figure: nil)
+      case .card:
+        inCard(figure: true)
+        inCard(figure: false)
+      }
+    }
+    .animation(Motion.strong(Motion.crossFade), value: lesson.gesture)
   }
 
-  @ViewBuilder private var face: some View {
-    switch look {
-    case .pad:
-      VStack(spacing: TrackpadLessonLayout.gap) {
-        HStack {
-          dots
-          Spacer(minLength: .zero)
-          skipButton
-        }
-        Spacer(minLength: .zero)
-        LessonFigureView(gesture: lesson.gesture)
-          .frame(width: TrackpadLessonLayout.figure.width, height: TrackpadLessonLayout.figure.height)
-          .id(lesson.gesture)
-          .transition(.opacity)
-          .allowsHitTesting(false)
-        words(alignment: .center)
-          .multilineTextAlignment(.center)
-        Spacer(minLength: .zero)
-      }
-      .padding(TrackpadLessonLayout.padding)
-    case .card:
-      HStack(spacing: TrackpadLessonLayout.gap) {
-        LessonFigureView(gesture: lesson.gesture, framed: true)
-          .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
-          .id(lesson.gesture)
-          .transition(.opacity)
-          .allowsHitTesting(false)
-        VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
-          dots
-          words(alignment: .leading)
-        }
+  // On the pad: the dots and Skip at its top, the gesture and the words in the middle of the rest.
+  private func onPad(figure: CGSize?) -> some View {
+    VStack(spacing: TrackpadLessonLayout.gap) {
+      HStack {
+        dots
         Spacer(minLength: .zero)
         skipButton
       }
-      .padding(TrackpadLessonLayout.cardPadding)
-      .frame(maxWidth: TrackpadLessonLayout.cardWidth)
-      .background {
-        // The card takes no touch, so a finger on it moves the pointer.
-        RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardCorner, style: .continuous)
-          .fill(Palette.padTop)
-          .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
-          .shadow(color: Palette.padShade, radius: TrackpadLessonLayout.cardShadow)
-          .allowsHitTesting(false)
+      VStack(spacing: TrackpadLessonLayout.gap) {
+        if let figure {
+          playing(framed: false)
+            .frame(width: figure.width, height: figure.height)
+        }
+        words(alignment: .center, shrinks: figure == nil)
+          .multilineTextAlignment(.center)
       }
-      .padding(.horizontal, TrackpadLessonLayout.cardPadding)
+      .frame(maxHeight: .infinity)
     }
+    .padding(TrackpadLessonLayout.padding)
+  }
+
+  // In the card: the gesture on its small pad where it has room, the dots over the words, Skip at the top's end.
+  private func inCard(figure: Bool) -> some View {
+    HStack(alignment: .top, spacing: TrackpadLessonLayout.gap) {
+      if figure {
+        playing(framed: true)
+          .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
+      }
+      VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
+        dots
+        words(alignment: .leading, shrinks: !figure)
+      }
+      Spacer(minLength: .zero)
+      skipButton
+    }
+    .padding(TrackpadLessonLayout.cardPadding)
+    .frame(maxWidth: TrackpadLessonLayout.cardWidth)
+    .background {
+      // The card takes no touch, so a finger on it moves the pointer.
+      RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardCorner, style: .continuous)
+        .fill(Palette.padTop)
+        .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
+        .shadow(color: Palette.padShade, radius: TrackpadLessonLayout.cardShadow)
+        .allowsHitTesting(false)
+    }
+    .padding(.horizontal, TrackpadLessonLayout.cardPadding)
+  }
+
+  // The step's gesture, playing; a new one fades in where the last stood.
+  private func playing(framed: Bool) -> some View {
+    LessonFigureView(gesture: lesson.gesture, framed: framed)
+      .id(lesson.gesture)
+      .transition(.opacity)
+      .allowsHitTesting(false)
   }
 
   private var dots: some View {
@@ -76,8 +96,25 @@ struct TrackpadLessonView: View {
       .allowsHitTesting(false)
   }
 
-  // The step's line and the note that it is only practice, in the pad's own ink.
-  private func words(alignment: HorizontalAlignment) -> some View {
+  // The step's line and the note that it is only practice, in the pad's own ink: wrapped whole, or, where nothing
+  // else fits, shrunk as far as they may into the room left. To VoiceOver they are one, and they take no touch.
+  private func words(alignment: HorizontalAlignment, shrinks: Bool) -> some View {
+    Group {
+      if shrinks {
+        lines(alignment)
+          .minimumScaleFactor(TrackpadLessonLayout.leastText)
+      } else {
+        lines(alignment)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .id(lesson.gesture)
+    .transition(.opacity)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func lines(_ alignment: HorizontalAlignment) -> some View {
     VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
       Text(lesson.line)
         .font(Typography.headline)
@@ -86,11 +123,6 @@ struct TrackpadLessonView: View {
         .font(Typography.caption)
         .foregroundStyle(Palette.padInkSoft)
     }
-    .fixedSize(horizontal: false, vertical: true)
-    .id(lesson.gesture)
-    .transition(.opacity)
-    .allowsHitTesting(false)
-    .accessibilityElement(children: .combine)
   }
 
   private var skipButton: some View {
