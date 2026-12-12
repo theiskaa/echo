@@ -45,11 +45,11 @@ final class SideHold<Stream: Sendable>: Sendable {
   }
 
   /// Holds a stream the viewer opened, on the shared Mac: kept for good from now, so neither a cancelled read nor its
-  /// last copy going can ever let it go, and the viewer granted one stream more once it is settled.
+  /// last copy going can ever let it go, and `grant` told once it is settled.
   ///
   /// - Parameters:
   ///   - stream: The stream.
-  ///   - grant: Lets the viewer open one more stream.
+  ///   - grant: What lets the viewer open one more stream, or notes it is owed one (`SideArrivals`).
   /// - Returns: The hold.
   static func accepted(_ stream: Stream, grant: @escaping @Sendable () -> Void) -> SideHold {
     EndedConnections.keep(stream)

@@ -2,18 +2,37 @@ import EchoWire
 import Synchronization
 
 /// The side streams the other Mac opens, handed to the session once it takes them. One that arrives before that, or
-/// after the session stopped taking them, is ended at once. A class, as its `Mutex` can't be copied.
+/// after the session stopped taking them, is ended at once.
+///
+/// It also says when the other Mac may open one more. Every stream it opens is kept for as long as Echo runs, as
+/// `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`). A Mac that
+/// was never let in has no session, so it is granted none: what it can leave behind stays within the streams a
+/// connection starts with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as
+/// it does.
+///
+/// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
+/// stream's end is told from where nothing can.
 package final class SideArrivals: Sendable {
   private enum Phase {
-    case waiting
+    case waiting(owed: Int)
     case taking(AsyncStream<SideStream<FileMessage>>.Continuation)
     case over
   }
 
-  private let phase = Mutex(Phase.waiting)
+  private let phase = Mutex(Phase.waiting(owed: 0))
+  private let grant: @Sendable () -> Void
+
+  /// Nothing taken yet, and nothing to grant, as on the viewer and where there is no QUIC.
+  package convenience init() {
+    self.init(grant: {})
+  }
 
   /// Nothing taken yet.
-  package init() {}
+  ///
+  /// - Parameter grant: Lets the other Mac open one more stream.
+  init(grant: @escaping @Sendable () -> Void) {
+    self.grant = grant
+  }
 
   /// Hands a stream the other Mac opened to the session.
   ///
@@ -27,22 +46,40 @@ package final class SideArrivals: Sendable {
     }
   }
 
+  /// A stream the other Mac opened is over: it may open one more, now when a session has taken its streams, and
+  /// otherwise only once one does.
+  func ended() {
+    let granted = phase.withLock { phase in
+      guard case .waiting(let owed) = phase else {
+        return true
+      }
+      phase = .waiting(owed: owed + 1)
+      return false
+    }
+    if granted {
+      grant()
+    }
+  }
+
   /// The streams the other Mac opens from now on, until the session stops reading them. Only the first call gets them;
   /// a later one ends at once.
   ///
   /// - Returns: The streams.
   package func take() -> AsyncStream<SideStream<FileMessage>> {
     let (streams, taking) = AsyncStream<SideStream<FileMessage>>.makeStream()
-    let taken = phase.withLock { phase in
-      guard case .waiting = phase else {
-        return false
+    let owed = phase.withLock { phase -> Int? in
+      guard case .waiting(let owed) = phase else {
+        return nil
       }
       phase = .taking(taking)
-      return true
+      return owed
     }
-    guard taken else {
+    guard let owed else {
       taking.finish()
       return streams
+    }
+    for _ in 0..<owed {
+      grant()
     }
     taking.onTermination = { [weak self] _ in
       self?.close()

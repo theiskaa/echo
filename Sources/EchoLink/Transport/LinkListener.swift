@@ -123,9 +123,8 @@ public struct LinkListener: Sendable {
     into arrivals: LaneArrivals,
     _ session: @escaping @Sendable (Link) async -> Void
   ) async throws(LinkError) {
-    let sides = SideArrivals()
+    let sides = SideArrivals { Self.grantStream(on: connection, unless: ending) }
     let tally = LinkTally()
-    let grant: @Sendable () -> Void = { Self.grantStream(on: connection, unless: ending) }
     do {
       try await connection.inboundStreams { stream in
         // A stream whose lane byte never came, as a probe that hangs up at once leaves, is kept, as are those of a lane
@@ -137,7 +136,7 @@ public struct LinkListener: Sendable {
         }
         tally.received(1)
         guard !lane.isSide else {
-          await Self.side(stream, grant: grant, into: sides, counting: tally)
+          await Self.side(stream, into: sides, counting: tally)
           return
         }
         // Every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side Network cancels the
@@ -177,15 +176,15 @@ public struct LinkListener: Sendable {
 
   // A side stream goes to the session behind a hold that keeps it for good from the moment it arrives, as the lanes are
   // kept: on macOS 26.2 a stream let go once it is no longer connected traps, and the viewer may reset one at any
-  // moment. The session ends it once its transfer is over, or it is ended at once when no session takes it; then the
-  // viewer is granted one stream more. The handler waits until then, so the stream lives no shorter than it does.
+  // moment. The session ends it once its transfer is over, or it is ended at once when no session takes it; then
+  // `sides` says whether the viewer is granted one stream more. The handler waits until then, so the stream lives no
+  // shorter than it does.
   private static func side(
     _ stream: QUIC.Stream<QUICStream>,
-    grant: @escaping @Sendable () -> Void,
     into sides: SideArrivals,
     counting tally: LinkTally
   ) async {
-    let hold = SideHold.accepted(stream, grant: grant)
+    let hold = SideHold.accepted(stream, grant: sides.ended)
     let side = SideStream<FileMessage>(holding: hold, counting: tally)
     if !sides.offer(side) {
       await side.end()
