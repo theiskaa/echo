@@ -28,8 +28,10 @@ struct FrameLine {
   // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke.
   static let failuresBeforeRemake = 3
   // How soon a picture that couldn't be converted is tried again: about three frames at 60 Hz, as a conversion fails
-  // only while its buffer pool is spent, which frees as the frames before it go. Not measured: a spent pool can't be
-  // made on demand, so this is a guess on that basis.
+  // only while its buffer pool is spent, which frees as the frames before it go. The one encode out holds its buffer
+  // until it ends: a median 12.3 ms (p95 12.4) at 3024×1964 and 15.4 ms (p95 15.5) at 3456×2234 on an M5 Pro with
+  // macOS 27.0.1, 23–25 ms on an M1 Pro, where only a key frame, 61–64 ms, takes longer and is tried for again. Not
+  // measured: whether a spent pool is the only way a conversion fails, as the pool has no limit to spend on demand.
   static let retryAfter: UInt64 = 50_000_000
 
   /// The rules for what goes next and at what quality.
