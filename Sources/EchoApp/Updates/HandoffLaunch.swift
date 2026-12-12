@@ -51,17 +51,6 @@ enum HandoffLaunch {
     let opening: @Sendable () async throws(UpdateFailure) -> NSRunningApplication = { () throws(UpdateFailure) in
       do { return try await open(url, arguments) } catch { throw .launch }
     }
-    let late: @Sendable (NSRunningApplication) -> Void = { late in
-      // Unstructured: a copy that opened after the wait gave up is stopped, as one that opened in time and wasn't
-      // ready is; one given no install would otherwise run beside this one.
-      Task { @MainActor in
-        do throws(UpdateFailure) {
-          try await HandoffStop.stop(late, pause: pause)
-        } catch {
-          Log.updates.error("A copy that opened late didn't quit: \(String(describing: error), privacy: .public)")
-        }
-      }
-    }
     do {
       // Launch Services can wait for a person at a prompt; the new process gets its own time after that.
       opened = try await withDeadline(
@@ -69,7 +58,7 @@ enum HandoffLaunch {
         failure: UpdateFailure.slowLaunch,
         cancelled: .launch,
         pause: pause,
-        lost: late,
+        lost: stopLate(pause: pause),
         opening
       )
     } catch { failure = error }
@@ -86,6 +75,36 @@ enum HandoffLaunch {
         }
       if isReady { return }
     }
+    try await withdraw(url, opened: opened, transaction: transaction, signer: signer, pause: pause, failure: failure)
+  }
+
+  // What becomes of a copy that opened only after the wait for it gave up.
+  private static func stopLate(
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) -> @Sendable (NSRunningApplication) -> Void {
+    { late in
+      // Unstructured: a copy that opened after the wait gave up is stopped, as one that opened in time and wasn't
+      // ready is; one given no install would otherwise run beside this one.
+      Task { @MainActor in
+        do throws(UpdateFailure) {
+          try await HandoffStop.stop(late, pause: pause)
+        } catch {
+          Log.updates.error("A copy that opened late didn't quit: \(String(describing: error), privacy: .public)")
+        }
+      }
+    }
+  }
+
+  // A launch that failed is withdrawn, and every copy it opened is stopped: the one opened, and one that registered for
+  // the install under another process, if it runs the code from `url`.
+  private static func withdraw(
+    _ url: URL,
+    opened: NSRunningApplication?,
+    transaction: UpdateTransaction?,
+    signer: CodeCheck,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    failure: UpdateFailure
+  ) async throws(UpdateFailure) -> Never {
     let withdrawn: Bool
     do throws(UpdateFailure) {
       try transaction?.handshake.withdraw()

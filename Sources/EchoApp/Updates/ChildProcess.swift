@@ -53,36 +53,18 @@ nonisolated enum ChildProcess {
     limit: Duration = limit,
     pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async -> Bool {
-    let process = Process()
-    process.executableURL = URL(filePath: tool)
-    process.arguments = arguments
-    process.standardInput = FileHandle.nullDevice
-    process.standardOutput = FileHandle.nullDevice
-    process.standardError = FileHandle.nullDevice
+    let process = quiet(tool, arguments)
     // Resumed once: by the tool ending, by a start that failed, or by giving up on a tool that won't end.
     let waiting = Mutex<CheckedContinuation<Bool, Never>?>(nil)
     let end: @Sendable (Bool) -> Void = { ended in
       let waiter = waiting.withLock { $0.take() }
       waiter?.resume(returning: ended)
     }
-    let stopping = Mutex<Task<Void, Never>?>(nil)
-    let stop: @Sendable () -> Void = {
-      stopping.withLock { task in
-        guard task == nil else { return }
-        // Unstructured: stopping runs on its own, ended by the tool ending, and gives up on a tool that won't.
-        task = Task {
-          process.terminate()
-          guard (try? await pause(grace)) != nil else { return }
-          kill(process.processIdentifier, SIGKILL)
-          guard (try? await pause(grace)) != nil else { return }
-          end(false)
-        }
-      }
-    }
+    let (stop, endStopping) = stopper(process, pause: pause, end: end)
     let timer = Mutex<Task<Void, Never>?>(nil)
     defer {
       timer.withLock { $0?.cancel() }
-      stopping.withLock { $0?.cancel() }
+      endStopping()
     }
     let ended = await withTaskCancellationHandler {
       await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
@@ -113,5 +95,40 @@ nonisolated enum ChildProcess {
       }
     }
     return ended && process.terminationReason == .exit && process.terminationStatus == 0
+  }
+
+  // The tool, with no input or output.
+  private static func quiet(_ tool: String, _ arguments: [String]) -> Process {
+    let process = Process()
+    process.executableURL = URL(filePath: tool)
+    process.arguments = arguments
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    return process
+  }
+
+  // Stops `process` once, however often `stop` is asked: asked to quit, then killed, then given up on with
+  // `end(false)`, a grace apart. `ended` cancels the stopping once the tool ended.
+  private static func stopper(
+    _ process: Process,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    end: @escaping @Sendable (Bool) -> Void
+  ) -> (stop: @Sendable () -> Void, ended: @Sendable () -> Void) {
+    let stopping = Mutex<Task<Void, Never>?>(nil)
+    let stop: @Sendable () -> Void = {
+      stopping.withLock { task in
+        guard task == nil else { return }
+        // Unstructured: stopping runs on its own, ended by the tool ending, and gives up on a tool that won't.
+        task = Task {
+          process.terminate()
+          guard (try? await pause(grace)) != nil else { return }
+          kill(process.processIdentifier, SIGKILL)
+          guard (try? await pause(grace)) != nil else { return }
+          end(false)
+        }
+      }
+    }
+    return (stop, { stopping.withLock { $0?.cancel() } })
   }
 }
