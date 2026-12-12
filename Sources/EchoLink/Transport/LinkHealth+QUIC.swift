@@ -9,11 +9,15 @@ extension LinkHealth {
 
   /// Reads a connection's health from Network's data transfer report, across all its paths.
   ///
+  /// - Parameters:
+  ///   - connection: The connection.
+  ///   - pause: The clock's sleep, which bounds the wait for the report.
   /// - Returns: The reading, or nil when Network gives none in time or the caller is cancelled.
-  static func read(_ connection: NetworkConnection<QUIC>) async -> LinkHealth? {
-    // A real report is read on the real clock: never in a unit test.
-    let pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
-    return try? await withDeadline(reportLimit, failure: .closed, pause: pause) { () async throws(LinkError) in
+  static func read(
+    _ connection: NetworkConnection<QUIC>,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async -> LinkHealth? {
+    try? await withDeadline(reportLimit, failure: .closed, pause: pause) { () async throws(LinkError) in
       guard let path = try? await connection.dataTransferReport().aggregatePathReport else {
         throw .closed
       }

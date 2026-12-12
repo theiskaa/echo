@@ -30,20 +30,29 @@
 
     /// Asks the Tailscale app once each time: for the Macs when the list is opened, for this Mac's routes and its
     /// own user's other Macs as a session starts; never polled. No Tailscale, or no answer within two seconds, is no
-    /// Mac and no answer.
-    public static let live = Tailnet(
-      macs: {
-        let answer = await status()
-        return answer.map(FoundMac.macs(inTailscaleStatus:)) ?? []
-      },
-      answer: {
-        let answer = await status()
-        return answer.flatMap(TailnetAnswer.init(tailscaleStatus:))
-      }
-    )
+    /// Mac and no answer. The two seconds are counted on the system's clock.
+    public static let live = live(clock: ContinuousClock())
+
+    /// The tailnet as ``live`` asks it, the time Tailscale is given to answer counted on `clock`.
+    ///
+    /// - Parameter clock: The clock.
+    /// - Returns: The tailnet.
+    public static func live(clock: some Clock<Duration>) -> Tailnet {
+      let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+      return Tailnet(
+        macs: {
+          let answer = await status(pause: pause)
+          return answer.map(FoundMac.macs(inTailscaleStatus:)) ?? []
+        },
+        answer: {
+          let answer = await status(pause: pause)
+          return answer.flatMap(TailnetAnswer.init(tailscaleStatus:))
+        }
+      )
+    }
 
     // `tailscale status --json`, or nil without Tailscale or an answer.
-    private static func status() async -> Data? {
+    private static func status(pause: @escaping @Sendable (Duration) async throws -> Void) async -> Data? {
       // Without Tailscale there is no status, and nothing went wrong.
       guard isInstalled else {
         return nil
@@ -86,12 +95,12 @@
         }
         // Past the limit, Tailscale is told to end, and killed if it doesn't, so its pipe closes and the reader ends.
         group.addTask {
-          guard (try? await Task.sleep(for: limit)) != nil else {
+          guard (try? await pause(limit)) != nil else {
             return nil
           }
           late.withLock { $0 = true }
           process.terminate()
-          if (try? await Task.sleep(for: killAfter)) != nil, process.isRunning {
+          if (try? await pause(killAfter)) != nil, process.isRunning {
             kill(process.processIdentifier, SIGKILL)
           }
           return nil

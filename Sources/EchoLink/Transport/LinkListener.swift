@@ -1,4 +1,3 @@
-import EchoWire
 import Network
 
 /// The shared Mac's side: listens on Echo's port and hands each connection on as a ``Link`` once its three lanes are
@@ -104,20 +103,19 @@ public struct LinkListener: Sendable {
     let turnedAway = Ending()
     let ticket = doorway.enter { turnedAway.finish() }
     defer { doorway.leave(ticket) }
-    let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
     let ending = Ending()
     _ = connection.onStateUpdate { _, state in
       LinkParameters.report(state, to: ending)
     }
-    await attend(arrivals, turnedAway: turnedAway, pause: pause) {
-      try await Self.lanes(
-        of: connection,
-        local: local,
-        ending: ending,
-        cleared: { doorway.letIn(ticket) },
-        into: arrivals,
-        session
-      )
+    let taken = Taken(
+      connection,
+      local: local,
+      ending: ending,
+      cleared: { doorway.letIn(ticket) },
+      health: { await LinkHealth.read(connection, pause: pause) }
+    )
+    await attend(taken.arrivals, turnedAway: turnedAway, pause: pause) {
+      try await taken.lanes(session)
     }
   }
 
@@ -162,93 +160,5 @@ public struct LinkListener: Sendable {
         throw error
       }
     }
-  }
-
-  private static func lanes(
-    of connection: NetworkConnection<QUIC>,
-    local: KeyHash,
-    ending: Ending,
-    cleared: @escaping @Sendable () -> Void,
-    into arrivals: LaneArrivals<QUIC.Stream<QUICStream>>,
-    _ session: @escaping @Sendable (Link) async -> Void
-  ) async throws(LinkError) {
-    let sides = SideArrivals { Self.grantStream(on: connection, unless: ending) }
-    let tally = LinkTally()
-    do {
-      try await connection.inboundStreams { stream in
-        // A stream whose lane byte never came, as a probe that hangs up at once leaves, is kept, as are those of a lane
-        // this version doesn't know, which end that stream only, so a later viewer's extra lanes don't end the link.
-        // Read as bytes: a stream that ends empty hands back none, which Network's typed receive traps on.
-        guard let byte = try? await stream.receive(exactly: 1).content.first, let lane = try? Lane(byte: byte) else {
-          EndedConnections.keep(stream)
-          return
-        }
-        tally.received(1)
-        guard !lane.isSide else {
-          await Self.side(stream, into: sides, counting: tally)
-          return
-        }
-        // Every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side Network cancels the
-        // handlers itself when the viewer goes, so nothing here can tell who ended a connection, and a probe from a
-        // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
-        // a connection the viewer left times out by itself.
-        EndedConnections.keep(stream)
-        guard let streams = await arrivals.add(stream, as: lane) else {
-          await arrivals.untilFinished()
-          return
-        }
-        if let peer = LinkParameters.peer(of: connection) {
-          tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
-          await session(
-            Link(
-              local: local,
-              peer: peer,
-              control: LaneStream(stream: streams.control, counting: tally),
-              input: LaneStream(stream: streams.input, counting: tally),
-              video: LaneStream(stream: streams.video, counting: tally),
-              ending: ending,
-              arrivals: sides,
-              cleared: cleared,
-              health: { await LinkHealth.read(connection) },
-              tally: tally
-            )
-          )
-        }
-        sides.close()
-        await arrivals.finish()
-        throw LinkError.closed
-      }
-    } catch {
-      throw .closed
-    }
-  }
-
-  // A side stream goes to the session behind a hold that keeps it for good from the moment it arrives, as the lanes are
-  // kept: on macOS 26.2 a stream let go once it is no longer connected traps, and the viewer may reset one at any
-  // moment. The session ends it once its transfer is over, or it is ended at once when no session takes it; then
-  // `sides` says whether the viewer is granted one stream more. The handler waits until then, so the stream lives no
-  // shorter than it does.
-  private static func side(
-    _ stream: QUIC.Stream<QUICStream>,
-    into sides: SideArrivals,
-    counting tally: LinkTally
-  ) async {
-    let hold = SideHold.accepted(stream, grant: sides.ended)
-    let side = SideStream<FileMessage>(holding: hold, counting: tally)
-    if !sides.offer(side) {
-      await side.end()
-    }
-    await hold.released.wait()
-  }
-
-  // Lets the viewer open one more stream. Network grants a new one only as an earlier one is let go, which this side
-  // never does, so it raises the limit itself; with the connection ended there is nothing to grant.
-  private static func grantStream(on connection: NetworkConnection<QUIC>, unless ending: Ending) {
-    guard !ending.hasEnded,
-      let quic = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
-    else {
-      return
-    }
-    quic.localMaxStreamsBidirectional += 1
   }
 }

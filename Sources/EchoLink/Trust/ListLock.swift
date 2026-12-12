@@ -13,15 +13,29 @@ public struct ListLock: Sendable {
 
   private let url: URL?
   private let patience: Duration
+  private let pause: @Sendable (Duration) async throws -> Void
+  private let elapsed: @Sendable () -> Duration
+
+  /// A lock on the file at `url`, made the first time it is taken, its wait counted on the system's clock.
+  ///
+  /// - Parameters:
+  ///   - url: The lock file; nil for none, as for a list only a test reads.
+  ///   - patience: How long to wait for it.
+  public init(_ url: URL?, patience: Duration = ListLock.patience) {
+    self.init(url, patience: patience, clock: ContinuousClock())
+  }
 
   /// A lock on the file at `url`, made the first time it is taken.
   ///
   /// - Parameters:
   ///   - url: The lock file; nil for none, as for a list only a test reads.
   ///   - patience: How long to wait for it.
-  public init(_ url: URL?, patience: Duration = ListLock.patience) {
+  ///   - clock: The clock the wait is counted on.
+  public init(_ url: URL?, patience: Duration = ListLock.patience, clock: some Clock<Duration>) {
     self.url = url
     self.patience = patience
+    pause = { try await clock.sleep(for: $0) }
+    elapsed = clock.elapsed()
   }
 
   /// Runs `body` holding the lock, waiting while another copy holds it, for `patience` at most.
@@ -36,12 +50,11 @@ public struct ListLock: Sendable {
       return try body(true)
     }
     defer { close(descriptor) }
-    let clock = ContinuousClock()
-    let deadline = clock.now + patience
+    let deadline = elapsed() + patience
     var held = take(descriptor)
     // A cancelled task stops waiting at once: its sleep would no longer pause.
-    while held == nil, clock.now < deadline, !Task.isCancelled {
-      try? await Task.sleep(for: Self.between)
+    while held == nil, elapsed() < deadline, !Task.isCancelled {
+      try? await pause(Self.between)
       held = take(descriptor)
     }
     if held == nil {

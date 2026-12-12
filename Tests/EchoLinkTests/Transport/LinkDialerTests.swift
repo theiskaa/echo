@@ -42,4 +42,56 @@ struct LinkDialerTests {
     #expect(!LinkDialer.findsTailscaleOff(at: "work.example.ts.net", over: [.wifi]))
     #expect(!LinkDialer.findsTailscaleOff(at: "work.local", over: []))
   }
+
+  @Test("a dial of four seconds or more that nobody answered by half its time is tried once more, in what is left")
+  func triedAgain() async throws {
+    let limits = Recorder<Duration>()
+    let answer = try await LinkDialer.trying(within: .seconds(5)) { (limit: Duration) async throws(LinkError) in
+      limits.record(limit)
+      guard limits.all.count > 1 else {
+        throw .unreachable("work")
+      }
+      return "answered"
+    }
+    #expect(answer == "answered")
+    #expect(limits.all == [.milliseconds(2500), .milliseconds(2500)])
+  }
+
+  @Test("Tailscale found off is tried once more too, as it may still be coming up, and the second answer stands")
+  func tailscaleComingUp() async {
+    let tries = Recorder<Duration>()
+    await #expect(throws: LinkError.unreachable("work")) {
+      try await LinkDialer.trying(within: .seconds(4)) { (limit: Duration) async throws(LinkError) -> String in
+        tries.record(limit)
+        throw tries.all.count > 1 ? .unreachable("work") : .tailscaleOff("work")
+      }
+    }
+    #expect(tries.all.count == 2)
+  }
+
+  @Test("a dial under four seconds, as a probe's, is tried once, for all its time")
+  func triedOnce() async {
+    let limits = Recorder<Duration>()
+    await #expect(throws: LinkError.unreachable("work")) {
+      try await LinkDialer.trying(within: .seconds(2)) { (limit: Duration) async throws(LinkError) -> String in
+        limits.record(limit)
+        throw .unreachable("work")
+      }
+    }
+    #expect(limits.all == [.seconds(2)])
+  }
+
+  @Test("a Mac that answered, with another key or by ending the connection, isn't tried again")
+  func answered() async {
+    for answer in [LinkError.otherKey("work"), .closed] {
+      let tries = Recorder<Duration>()
+      await #expect(throws: answer) {
+        try await LinkDialer.trying(within: .seconds(5)) { (limit: Duration) async throws(LinkError) -> String in
+          tries.record(limit)
+          throw answer
+        }
+      }
+      #expect(tries.all.count == 1)
+    }
+  }
 }

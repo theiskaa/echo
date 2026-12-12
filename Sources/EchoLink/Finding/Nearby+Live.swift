@@ -9,15 +9,27 @@ extension Nearby {
   /// first look since launch, while the browse waits on Local Network's alert, until a moment after the person answers
   /// it; never left running. Each Mac whose advert came at any time in the look is listed by its name, to be dialled at
   /// the host name its advert gives, also one whose advert went before the look ended; the look says each advert it
-  /// heard, at most ``NearbyHeard/most``, and how its browse went: under way, held by Local Network, or failed.
+  /// heard, at most ``NearbyHeard/most``, and how its browse went: under way, held by Local Network, or failed. The
+  /// look's time is counted on the system's clock.
   ///
   /// - Parameter own: This Mac's own host name, left out.
   /// - Returns: The neighbourhood.
   public static func live(skipping own: String?) -> Nearby {
+    live(skipping: own, clock: ContinuousClock())
+  }
+
+  /// The neighbourhood as ``live(skipping:)`` browses it, each look's time counted on `clock`.
+  ///
+  /// - Parameters:
+  ///   - own: This Mac's own host name, left out.
+  ///   - clock: The clock.
+  /// - Returns: The neighbourhood.
+  public static func live(skipping own: String?, clock: some Clock<Duration>) -> Nearby {
     // Whether a look has ended since launch, so the next one isn't the first.
     let looked = Atomic(false)
     return Nearby {
-      let start = ContinuousClock.now
+      let start = clock.now
+      let elapsed: @Sendable () -> Duration = { start.duration(to: clock.now) }
       let isFirst = !looked.load(ordering: .relaxed)
       let listening = Mutex(NearbyListening(isFirst: isFirst))
       let browse = Mutex(NearbyLook.Browse.starting)
@@ -26,7 +38,7 @@ extension Nearby {
         .onStateUpdate { _, state in
           Log.link.info("The local network's browse is \(String(describing: state), privacy: .public)")
           let waits = NearbyListening.waits(in: state)
-          let now = start.duration(to: .now)
+          let now = elapsed()
           listening.withLock { $0.browse(waits: waits, at: now) }
           browse.withLock { $0 = $0.after(state, at: now, isFirst: isFirst) }
         }
@@ -51,8 +63,8 @@ extension Nearby {
       }
       await NearbyListening.wait(
         end: { now in listening.withLock { $0.end(at: now) } },
-        now: { start.duration(to: .now) },
-        pause: { try await Task.sleep(until: start + $0, clock: .continuous) }
+        now: elapsed,
+        pause: { try await clock.sleep(until: start.advanced(by: $0), tolerance: nil) }
       )
       looked.store(true, ordering: .relaxed)
       browsing.cancel()
