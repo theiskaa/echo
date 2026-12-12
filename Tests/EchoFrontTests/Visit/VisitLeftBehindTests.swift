@@ -1,0 +1,206 @@
+import EchoLink
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import EchoWire
+import Testing
+
+@testable import EchoFront
+
+/// What a visit left, switched from or closed may still do, and what it never does to the one after it.
+@MainActor
+struct VisitLeftBehindTests {
+  // The visits' waits, which pass only as a test moves it.
+  private let clock = ManualClock()
+  private let homeKey = KeyHash.sample("Home")
+  private let studioKey = KeyHash.sample("Studio")
+  private let workKey = KeyHash.sample("Work")
+
+  private var studio: PairedMac {
+    PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+  }
+
+  private var work: PairedMac {
+    PairedMac(name: "Work", address: "Work.local", key: workKey, mayConnectHere: false)
+  }
+
+  @Test(
+    "a copy made on a Mac just left still lands here when control was taken there",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func lastCopyLands() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioShown(by: mac, over: link)
+    visit.send(.control)
+    #expect(visit.menu.controlling)
+    visit.disconnect()
+    let copy = try #require(ClipboardText("made there"))
+    try await mac.control.send(.clipboard(copy))
+    await eventually { front.clipboard.written == [copy] }
+    await drained(visit)
+  }
+
+  @Test(
+    "a copy made on a Mac only watched never lands here, during the visit or as it is left",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func watchedCopyNeverLands() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioShown(by: mac, over: link)
+    try await mac.control.send(.clipboard(try #require(ClipboardText("made while watched"))))
+    try await mac.untilHeard()
+    visit.disconnect()
+    try await mac.control.send(.clipboard(try #require(ClipboardText("made as it was left"))))
+    try await mac.untilHeard()
+    await drained(visit)
+    #expect(front.clipboard.written.isEmpty)
+  }
+
+  @Test("input of a Mac switched from never reaches the Mac switched to")
+  func oldInputUnsent() async throws {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let (_, visit) = try await studioThenWork(studioMac, workMac, dials: [.success(first), .success(second)])
+    let old = try #require(visit.input)
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    let late = try #require(Key(code: 0, down: true, modifiers: []))
+    let fresh = try #require(Key(code: 11, down: true, modifiers: []))
+    old.input(.key(late))
+    visit.input?.input(.key(fresh))
+    guard case .key(let first) = try await workMac.input.receive() else {
+      Issue.record("something other than a key came first")
+      return
+    }
+    #expect(first.code == fresh.code)
+  }
+
+  @Test("what a Mac switched from still says, and its link dropping, change nothing of the Mac switched to")
+  func switchedFromUnheard() async throws {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    defer { closeSecond() }
+    let (_, visit) = try await studioThenWork(studioMac, workMac, dials: [.success(first), .success(second)])
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    try await studioMac.control.send(.notice(.locked))
+    try await studioMac.untilHeard()
+    closeFirst()
+    await eventually {
+      clock.advance(by: .seconds(1))
+      return visit.drainingVisits == 0
+    }
+    #expect(visit.shown?.address == "Work.local")
+    #expect(visit.shown?.letIn == true)
+    #expect(visit.shown?.ended == false)
+    #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
+  }
+
+  @Test("Pair Again that forgets the Mac only after its visit was closed reads the paired Macs again and opens nothing")
+  func pairAgainTooLate() async throws {
+    let front = try await RecordedFront.home(paired: [studio], dials: [.failure(.otherKey("Studio"))])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    await eventually { visit.shown?.chrome.message?.secondary?.event == .pairAgain }
+    visit.send(.pairAgain)
+    visit.disconnect()
+    let closed = front.calls.count
+    await eventually { front.calls.count > closed }
+    #expect(Array(front.calls[closed...]) == [.changed])
+    #expect(visit.shown == nil)
+    #expect(visit.visiting == nil)
+  }
+
+  @Test("a Mac left before it let this device in is given up at once, with no wait for a last copy")
+  func leftBeforeLetIn() async throws {
+    let dials = Recorder<Bool>()
+    let front = try await RecordedFront.home(paired: [studio]) { _, name, _, _, limit throws(LinkError) in
+      dials.record(false)
+      try? await ManualClock.never(limit)
+      dials.record(true)
+      throw .unreachable(name)
+    }
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    await eventually { dials.all == [false] }
+    visit.disconnect()
+    await eventually { dials.all == [false, true] }
+    #expect(visit.drainingVisits == 1)
+  }
+
+  @Test("a Mac left after it let this device in keeps its link until a last copy had time to come")
+  func leftAfterLetIn() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    visit.disconnect()
+    #expect(visit.drainingVisits == 1)
+    try await mac.untilHeard()
+    await drained(visit)
+    await #expect(throws: LinkError.self) {
+      while true {
+        _ = try await mac.control.receive()
+      }
+    }
+  }
+
+  @Test("an ended visit opened again lets go of the files it ended with, as a visit left does")
+  func openedAgainDrains() async throws {
+    let unreachable = Result<Link, LinkError>.failure(.unreachable("Studio"))
+    let front = try await RecordedFront.home(dials: [unreachable, unreachable])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    await eventually { visit.shown?.ended == true }
+    #expect(visit.drainingVisits == 0)
+    visit.send(.again)
+    #expect(visit.drainingVisits == 1)
+    await eventually { visit.shown?.ended == true }
+    // Beside the wait for a last copy, the moment before Connecting would have shown, which an ending leaves be.
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: .seconds(1))
+    await eventually { visit.drainingVisits == 0 }
+  }
+
+  // A visit to Studio whose picture has drawn, on `link`, with nothing answering on `mac` after.
+  private func studioShown(by mac: Link, over link: Link) async throws -> (RecordedFront, Visit) {
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letInWithPicture()
+    await eventually { visit.shown?.chrome.hasPicture == true }
+    return (front, visit)
+  }
+
+  // A visit to Studio, which let this device in, with Work paired too and dialled next.
+  private func studioThenWork(
+    _ studioMac: Link,
+    _ workMac: Link,
+    dials: [Result<Link, LinkError>]
+  ) async throws -> (RecordedFront, Visit) {
+    let front = try await RecordedFront.home(paired: [studio, work], dials: dials)
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await studioMac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    return (front, visit)
+  }
+
+  // Moves the clock past the wait for a last copy, once the visit left waits on nothing else, until it is let go.
+  private func drained(_ visit: Visit) async {
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: .seconds(1))
+    await eventually { visit.drainingVisits == 0 }
+  }
+}

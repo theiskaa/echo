@@ -1,4 +1,5 @@
 import EchoLink
+import EchoWire
 
 @testable import EchoFront
 
@@ -10,6 +11,8 @@ final class FakeClipboard {
   private let asks: Bool
   private var made: ClipboardCopy?
   private var handed: ClipboardCopy?
+  /// The text written on it so far, as copies made on the other Mac land here.
+  private(set) var written: [ClipboardText] = []
 
   /// A clipboard with nothing copied.
   ///
@@ -36,7 +39,7 @@ final class FakeClipboard {
         return text
       },
       again: { [self] in made = made ?? handed },
-      writeText: { _ in },
+      writeText: { [self] in written.append($0) },
       writeFiles: { _ in true },
       count: { 0 }
     )

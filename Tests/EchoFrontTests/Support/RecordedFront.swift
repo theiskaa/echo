@@ -58,6 +58,8 @@ final class RecordedFront {
   @ObservationIgnored private(set) var placed: [UInt32] = []
   /// Each visit's count to its first picture, as it drew.
   @ObservationIgnored private(set) var firstPictures: [FirstPicture] = []
+  /// This device's clipboard, which every input of every visit reads and writes.
+  @ObservationIgnored let clipboard = FakeClipboard()
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -120,7 +122,7 @@ final class RecordedFront {
       dial: dialling ?? inTurn,
       rule: ReconnectRule(),
       awake: awake,
-      clipboard: { FakeClipboard().seam },
+      clipboard: { [clipboard] in clipboard.seam },
       arriving: { .refusing },
       surface: VisitSurface(
         renderer: { [self] in
