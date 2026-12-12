@@ -35,11 +35,21 @@ enum HomePresenter {
   ) -> HomeState {
     let visited = visit?.row(in: macs)
     let open = visit.flatMap { $0.letIn && !$0.ended ? $0 : nil }
-    let card = open.map { openNow($0, id: visited ?? $0.address, route: visited.flatMap { facts.routes[$0] }) }
+    let card = open.map { visit in
+      let id = visit.row(in: macs)
+      return openNow(visit, id: id, route: facts.routes[id])
+    }
     let listed = zip(macs, rows)
       .filter { mac, _ in card == nil || mac.id != visited }
       .map { mac, row in
-        self.mac(mac, row: row, visit: mac.id == visited ? visit : nil, facts: facts, hasPaired: hasPaired)
+        self.mac(
+          mac,
+          row: row,
+          visit: mac.id == visited ? visit : nil,
+          facts: facts,
+          visiting: card != nil,
+          hasPaired: hasPaired
+        )
       }
     let none = read && card == nil && listed.isEmpty
     return HomeState(
@@ -71,6 +81,7 @@ enum HomePresenter {
       id: id,
       name: chrome.name,
       symbol: visit.icon.symbol,
+      status: chrome.status,
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       show: MacWords.show,
       isDimmed: chrome.dimmed,
@@ -85,10 +96,16 @@ enum HomePresenter {
     row: PanelMac,
     visit: VisitShown?,
     facts: PageFacts,
+    visiting: Bool,
     hasPaired: Bool
   ) -> HomeMacState {
-    let ended = visit?.ended == true
-    let action = HomeRowAction.of(mac, row: row, ended: ended, hasPaired: hasPaired)
+    let tap = HomeTap.of(
+      mac,
+      opening: row.reach == .opening,
+      ended: visit?.ended == true,
+      visiting: visiting,
+      hasPaired: hasPaired
+    )
     let away = visit == nil && !mac.otherKey && (mac.online == false || mac.isOutOfReach)
     let state = visit?.chrome.status ?? row.detail
     let more = visit == nil ? self.more(mac, row: row, away: away, facts: facts) : nil
@@ -96,12 +113,13 @@ enum HomePresenter {
       id: mac.id,
       name: row.name,
       symbol: row.symbol,
+      status: state,
       line: HomeWords.line(state, then: more?.shown),
       dot: visit == nil ? row.dot : nil,
       isDimmed: away,
-      action: action,
+      action: tap.action,
       spoken: HomeWords.spoken(row.name, state, then: more?.spoken),
-      hint: HomeWords.hint(action, name: row.name.inSentence, ended: ended)
+      hint: HomeWords.hint(tap, name: row.name.inSentence)
     )
   }
 

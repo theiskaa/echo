@@ -6,7 +6,8 @@ import SwiftUI
 /// row does what its end shows, and the home stands on the ground of a page of lists. With room for the list and the
 /// page each row stands alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's
 /// row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details
-/// shows its page, and Forget asks first, as in Settings. Pulling the list down looks for the Macs again.
+/// shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the
+/// list down looks for the Macs again.
 struct HomeList: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -27,6 +28,7 @@ struct HomeList: View {
             section(open.heading) {
               OpenNowCard(card: open) { send(.showVisit) }
                 .contextMenu { menu(for: open.id, details: false) }
+                .accessibilityActions { menu(for: open.id, details: false) }
                 .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
                   send(.settings(.editor($0)))
                 }
@@ -71,6 +73,9 @@ struct HomeList: View {
     .forgetQuestion($forgetting, forget: home.menu.forget) { send(.settings($0)) }
     .navigationTitle(home.title)
     .toolbarTitleDisplayMode(.inlineLarge)
+    // With the editor's role the system's bar keeps the title at the leading side where it has no room to be large,
+    // as on a phone held sideways.
+    .toolbarRole(.editor)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
@@ -96,6 +101,7 @@ struct HomeList: View {
           send(.main(oneColumn ? mac.action.event(for: mac.id) : .select(.mac(mac.id))))
         }
         .contextMenu { menu(for: mac.id, details: true) }
+        .accessibilityActions { menu(for: mac.id, details: true) }
         .macEditor(home.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
           send(.settings(.editor($0)))
         }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A Mac's row on the home on iOS, one button: its icon on a tile, its name, where it stands in one line, and at its
+/// A Mac's row on the home on iOS, one button: its icon on a tile, faded for a Mac out of reach, its name, where it
+/// stands in one line that keeps to its first half where the row is narrow (``HomeLine``), and at its
 /// end what a tap does while the window is one column wide: a grey pill with a word, a chevron, or a spinner. The pill
 /// is a sign, not a second button. With room for the list and the page a tap chooses the row, nothing stands at its
 /// end, and it is drawn chosen while its page shows. Where text is at an accessibility size, what stands at the end
@@ -48,13 +49,12 @@ struct HomeMacRow: View {
     VStack(alignment: .leading, spacing: Typography.lineGap) {
       Text(mac.name)
         .font(isChosen ? Typography.headline : Typography.name)
-        .foregroundStyle(mac.isDimmed ? .secondary : .primary)
-        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
-      StateLine(detail: mac.line, dot: mac.dot?.color, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
+        // A long name wraps between its words before it is cut.
+        .lineLimit(2)
+      HomeLine(line: mac.line, status: mac.status, dot: mac.dot?.color)
         .font(Typography.caption)
-        .foregroundStyle(mac.isDimmed ? .tertiary : .secondary)
+        .foregroundStyle(.secondary)
         .contentTransition(.opacity)
-        .lineLimit(textSize.isAccessibilitySize ? nil : 1)
     }
     .multilineTextAlignment(.leading)
   }

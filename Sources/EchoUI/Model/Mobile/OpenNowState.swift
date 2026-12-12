@@ -8,6 +8,8 @@ public struct OpenNowState: Equatable, Sendable {
   public var name: String
   /// The symbol for its kind of Mac, which stands in the picture's place.
   public var symbol: String
+  /// "Watching", "Reconnecting", "Locked": the line's first half, which stands alone where the whole doesn't fit.
+  public var status: String
   /// "Watching · this network", "Reconnecting", "Locked".
   public var line: String
   /// "Show".
@@ -25,6 +27,7 @@ public struct OpenNowState: Equatable, Sendable {
     id: String,
     name: String,
     symbol: String,
+    status: String,
     line: String,
     show: String,
     isDimmed: Bool,
@@ -35,6 +38,7 @@ public struct OpenNowState: Equatable, Sendable {
     self.id = id
     self.name = name
     self.symbol = symbol
+    self.status = status
     self.line = line
     self.show = show
     self.isDimmed = isDimmed

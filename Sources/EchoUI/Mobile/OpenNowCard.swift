@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The Mac a visit is open to, first on the home on iOS, one button that shows the visit again: the picture's place,
 /// which holds the Mac's icon, its name, where the visit stands, and Show as a blue sign. In a narrow card the visit's
-/// line wraps before it is cut. Where text is at an accessibility size the three stand one under another.
+/// line keeps to its first half (``HomeLine``). Where text is at an accessibility size the three stand one under
+/// another.
 struct OpenNowCard: View {
   let card: OpenNowState
   let show: () -> Void
@@ -17,8 +18,8 @@ struct OpenNowCard: View {
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(card.name)
             .font(Typography.headline)
-            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
-          Text(card.line)
+            .lineLimit(2)
+          HomeLine(line: card.line, status: card.status)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)

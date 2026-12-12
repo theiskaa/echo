@@ -230,6 +230,7 @@ struct HomePresenterTests {
     let opened = [away.choiceID: now.addingTimeInterval(-72 * 3600)]
     let shown = home([away], routes: [away.id: .network], lastOpened: opened)
     #expect(shown.macs.map(\.line) == ["Can't reach · opened Tuesday"])
+    #expect(shown.macs.map(\.status) == ["Can't reach"])
     #expect(shown.macs.map(\.spoken) == ["Studio. Can't reach, opened Tuesday."])
     #expect(shown.macs.map(\.isDimmed) == [true])
     #expect(shown.macs.map(\.action) == [.page])
@@ -262,6 +263,7 @@ struct HomePresenterTests {
     let shown = home([studio], visit: visit(.connected(.studio)), routes: [studio.id: .network])
     let card = try #require(shown.openNow)
     #expect(card.line == "Watching · this network")
+    #expect(card.status == "Watching")
     #expect(card.spoken == "Studio. Watching, on this network.")
     #expect(card.hint == "Shows Studio.")
     #expect(!card.isDimmed)

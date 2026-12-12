@@ -6,6 +6,8 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
   public var name: String
   /// The symbol for its kind of Mac.
   public var symbol: String
+  /// "Sharing", "Can't reach", "Connecting…": the line's first half, which stands alone where the whole doesn't fit.
+  public var status: String
   /// "Sharing · Tailscale", "Can't reach · opened Tuesday", "Connecting…".
   public var line: String
   /// The dot before the line, if any.
@@ -24,6 +26,7 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
     id: String,
     name: String,
     symbol: String,
+    status: String,
     line: String,
     dot: PanelMac.Dot?,
     isDimmed: Bool,
@@ -34,6 +37,7 @@ public struct HomeMacState: Equatable, Sendable, Identifiable {
     self.id = id
     self.name = name
     self.symbol = symbol
+    self.status = status
     self.line = line
     self.dot = dot
     self.isDimmed = isDimmed

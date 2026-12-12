@@ -26,13 +26,13 @@ struct HomeWordsTests {
 
   @Test("a row's hint says what its tap does")
   func hints() {
-    #expect(HomeWords.hint(.open("Open"), name: "Studio", ended: false) == "Opens Studio.")
-    #expect(HomeWords.hint(.open("Check…"), name: "Studio", ended: false) == "Opens Studio.")
-    #expect(HomeWords.hint(.open("Switch"), name: "Studio", ended: false) == "Switches to Studio.")
-    #expect(HomeWords.hint(.open("Pair"), name: "Studio", ended: false) == "Pairs with Studio.")
-    #expect(HomeWords.hint(.page, name: "Studio", ended: false) == "Shows its details.")
-    #expect(HomeWords.hint(.page, name: "Studio", ended: true) == "Shows where it stands.")
-    #expect(HomeWords.hint(.busy, name: "Studio", ended: false) == "Shows where it stands.")
+    #expect(HomeWords.hint(.open, name: "Studio") == "Opens Studio.")
+    #expect(HomeWords.hint(.check, name: "Studio") == "Opens Studio.")
+    #expect(HomeWords.hint(.switchTo, name: "Studio") == "Switches to Studio.")
+    #expect(HomeWords.hint(.pair, name: "Studio") == "Pairs with Studio.")
+    #expect(HomeWords.hint(.page, name: "Studio") == "Shows its details.")
+    #expect(HomeWords.hint(.ended, name: "Studio") == "Shows where it stands.")
+    #expect(HomeWords.hint(.busy, name: "Studio") == "Shows where it stands.")
     #expect(HomeWords.shows("Studio") == "Shows Studio.")
   }
 

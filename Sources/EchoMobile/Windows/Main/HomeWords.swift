@@ -95,22 +95,21 @@ enum HomeWords {
   /// What VoiceOver says a tap on a row does.
   ///
   /// - Parameters:
-  ///   - action: What the tap does.
+  ///   - tap: What the tap does.
   ///   - name: The Mac's name.
-  ///   - ended: Whether the row says how a visit to the Mac ended.
   /// - Returns: "Opens Studio.", "Switches to Studio.", "Pairs with Studio.", or that it shows the Mac's details or
   ///   where its visit stands.
-  static func hint(_ action: HomeRowAction, name: String, ended: Bool) -> String {
-    switch action {
-    case .open(MacWords.switchTo):
+  static func hint(_ tap: HomeTap, name: String) -> String {
+    switch tap {
+    case .switchTo:
       String(localized: "Switches to \(name).", comment: "VoiceOver: what a tap does on a Mac's row, beside a visit")
-    case .open(MobileWords.pair):
+    case .pair:
       String(localized: "Pairs with \(name).", comment: "VoiceOver: what a tap does on the row of a Mac never paired")
-    case .open:
+    case .open, .check:
       String(localized: "Opens \(name).", comment: "VoiceOver: what a tap does on the row of a Mac that can open")
     case .page:
-      ended ? showsWhereItStands : showsDetails
-    case .busy:
+      showsDetails
+    case .ended, .busy:
       showsWhereItStands
     }
   }
