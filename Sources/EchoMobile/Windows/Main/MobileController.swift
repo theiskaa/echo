@@ -304,7 +304,7 @@ final class MobileController {
       lift: stage?.pane.lift ?? 0,
       footCover: stage?.pane.covered.bottom ?? 0,
       last: stage?.pane.input.lastInput,
-      gestures: gesturesOpen ? GestureListPresenter.state : nil,
+      gestures: gesturesOpen ? GestureListPresenter.state(preferences.keyboard) : nil,
       savingOpen: savingOpen,
       between: stage?.pane.between ?? false,
       trackpadTip: showsTrackpadTip,

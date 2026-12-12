@@ -1,6 +1,7 @@
 import Foundation
 
-/// The words of Help › Gestures: each gesture on the Mac's picture, and what the glass doesn't do.
+/// The words of Help › Gestures: each gesture on the Mac's picture, what the glass doesn't do, and the keyboard's and
+/// trackpad's ways to the swipes.
 nonisolated enum GestureWords {
   static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet's title")
   static let done = String(localized: "Done", comment: "Help › Gestures: closes the sheet")
@@ -26,11 +27,11 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: a tap of three fingers is the Mac's Look Up"
   )
   static let desktops = String(
-    localized: "Three fingers sideways to switch desktops",
+    localized: "Three fingers sideways on the screen to switch desktops",
     comment: "Help › Gestures: three fingers sideways move between the Mac's desktops"
   )
   static let missionControl = String(
-    localized: "Three fingers up for Mission Control, down for the app's windows",
+    localized: "Three fingers up on the screen for Mission Control, down for the app's windows",
     comment: "Help › Gestures: three fingers up or down on the Mac's picture"
   )
   static let notificationCenter = String(
@@ -55,6 +56,22 @@ nonisolated enum GestureWords {
       """,
     comment: "Help › Gestures: the three-finger swipes go as the Mac's own keyboard shortcuts"
   )
+  static let switchApps = String(
+    localized: "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
+    comment: "Help › Gestures: the keys that stand in for ⌘Tab and ⌘Space, which this device keeps for itself"
+  )
+
+  /// With a key chosen for Trackpad Swipes: how a trackpad makes the three-finger swipes.
+  ///
+  /// - Parameter key: The key's symbol, ⌃ or ⌥.
+  /// - Returns: The note.
+  static func trackpadSwipes(_ key: String) -> String {
+    String(
+      localized:
+        "On a trackpad, hold \(key) and swipe two fingers for the desktops, Mission Control and the app's windows.",
+      comment: "Help › Gestures: the trackpad's way to the three-finger swipes; the key's symbol, ⌃ or ⌥"
+    )
+  }
   static let zoom = String(
     localized: "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
     comment: "Help › Gestures: this device's own Zoom takes some three-finger gestures for itself"

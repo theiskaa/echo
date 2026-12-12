@@ -362,7 +362,7 @@ enum MobileWords {
   }
 
   static let gestureTip = String(
-    localized: "Swipe three fingers to switch desktops, or up for Mission Control.",
+    localized: "Swipe three fingers on the screen to switch desktops, or up for Mission Control.",
     comment: "Picture: the tip shown once ever, the first time control begins by touch, just after the control note"
   )
 

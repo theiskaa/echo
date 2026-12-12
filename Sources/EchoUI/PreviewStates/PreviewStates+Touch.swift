@@ -11,8 +11,11 @@
         .init(symbol: "contextualmenu.and.cursorarrow", words: "Two-finger tap for a right click"),
         .init(symbol: "hand.pinch", words: "Pinch to zoom the picture"),
         .init(symbol: "character.book.closed", words: "Three-finger tap to look up a word"),
-        .init(symbol: "rectangle.on.rectangle", words: "Three fingers sideways to switch desktops"),
-        .init(symbol: "rectangle.3.group", words: "Three fingers up for Mission Control, down for the app's windows"),
+        .init(symbol: "rectangle.on.rectangle", words: "Three fingers sideways on the screen to switch desktops"),
+        .init(
+          symbol: "rectangle.3.group",
+          words: "Three fingers up on the screen for Mission Control, down for the app's windows"
+        ),
         .init(symbol: "bell.badge", words: "Two fingers in from the right edge for Notification Center"),
         .init(
           symbol: "rectangle.and.hand.point.up.left",
@@ -29,6 +32,8 @@
         swipes may move a window instead.
         """,
         "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
+        "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
+        "On a keyboard, ⌥Tab switches apps on your Mac and ⌥Space opens Spotlight.",
       ]
     )
 

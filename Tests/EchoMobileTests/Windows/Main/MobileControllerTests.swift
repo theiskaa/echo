@@ -140,7 +140,7 @@ struct MobileControllerTests {
     let controller = try await controller(nearby: { [] })
     #expect(controller.state.gestures == nil)
     controller.send(.showGestures)
-    #expect(controller.state.gestures == GestureListPresenter.state)
+    #expect(controller.state.gestures == GestureListPresenter.state(KeyboardChoice()))
     controller.send(.closeGestures)
     #expect(controller.state.gestures == nil)
   }

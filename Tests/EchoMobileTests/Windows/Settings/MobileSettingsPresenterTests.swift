@@ -119,7 +119,7 @@ struct MobileSettingsPresenterTests {
   @Test("Touch opens the gestures Help › Gestures lists")
   func gestures() {
     #expect(settings().touch.gestures == "Gestures")
-    #expect(settings().gestures == GestureListPresenter.state)
+    #expect(settings().gestures == GestureListPresenter.state(KeyboardChoice()))
   }
 
   @Test("About's row shows the version, and its page the app's name with the version and build")

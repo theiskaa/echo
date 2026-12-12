@@ -107,7 +107,7 @@ enum MobileSettingsPresenter {
       picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
       keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar, locale: locale),
       touch: touch(pointing, tracking: tracking, here: here),
-      gestures: GestureListPresenter.state,
+      gestures: GestureListPresenter.state(keys.keyboard),
       about: AboutPageState(
         name: MobileSettingsWords.appName,
         version: AboutWords.version(version.number, version.build),
