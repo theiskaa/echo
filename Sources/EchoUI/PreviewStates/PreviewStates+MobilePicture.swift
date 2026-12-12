@@ -154,6 +154,14 @@
       return mobileShowing(picture)
     }
 
+    /// Studio's picture controlled in Trackpad mode before a finger first moved the pointer, its card put away: the
+    /// pad says what it is at its foot.
+    static var mobileTrackpadNew: MobileMainState {
+      var state = mobileControlling
+      state.picture?.padWord = "Trackpad"
+      return state
+    }
+
     /// Studio's picture while controlling, after ⌘Tab went to this device.
     static var mobileSwitchLine: MobileMainState {
       var chrome = mobileControlled

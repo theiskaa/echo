@@ -55,6 +55,7 @@
         PreviewSample(name: "watching", state: mobileWatching),
         PreviewSample(name: "controlling", state: mobileControlling),
         PreviewSample(name: "trackpad-tip", state: mobileTrackpadTip),
+        PreviewSample(name: "trackpad-new", state: mobileTrackpadNew),
         PreviewSample(name: "controlling-switch-line", state: mobileSwitchLine),
         PreviewSample(name: "controlling-view-menu", state: mobileViewMenu),
         PreviewSample(name: "keys", state: mobileKeys(keyRow)),
