@@ -8,6 +8,12 @@ public struct HomeState: Equatable, Sendable {
   public var add: String
   /// "Settings", the bar's gear.
   public var settings: String
+  /// "Hide Sidebar", the button after the gear where the bar draws its own glass
+  /// (``HomeLayout/barDrawsGlass(oneColumn:)``).
+  public var hideSidebar: String
+  /// "Show Sidebar", the button at the leading end of the page's bar that brings the list back, where the list's bar
+  /// has Hide Sidebar.
+  public var showSidebar: String
   /// The Mac a visit is open to, once that Mac let this device in and until the visit ends.
   public var openNow: OpenNowState?
   /// "All", over the other Macs while one is open; nil with none open, where the list has no heading.
@@ -31,6 +37,8 @@ public struct HomeState: Equatable, Sendable {
     title: String,
     add: String,
     settings: String,
+    hideSidebar: String,
+    showSidebar: String,
     openNow: OpenNowState?,
     heading: String?,
     macs: [HomeMacState],
@@ -43,6 +51,8 @@ public struct HomeState: Equatable, Sendable {
     self.title = title
     self.add = add
     self.settings = settings
+    self.hideSidebar = hideSidebar
+    self.showSidebar = showSidebar
     self.openNow = openNow
     self.heading = heading
     self.macs = macs

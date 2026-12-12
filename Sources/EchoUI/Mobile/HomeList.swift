@@ -84,13 +84,27 @@ struct HomeList<Live: View>: View {
     .toolbarTitleDisplayMode(.inline)
     // With the editor's role the system's bar keeps the title's place at its leading side, in any room.
     .toolbarRole(.editor)
+    // Where the bar has its own Hide Sidebar, the system's is left out, and the page's bar has Echo's own Show Sidebar
+    // (``MobileMainView``).
+    .toolbar(removing: drawsGlass ? .sidebarToggle : nil)
     .toolbar {
       ToolbarItem(placement: .principal) {
         lockup
       }
-      ToolbarItemGroup(placement: .primaryAction) {
-        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
-        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+      // On a list that is a card of glass the system draws the bar's buttons bare, so the bar draws its glass itself,
+      // with its own Hide Sidebar in place of the system's.
+      if drawsGlass {
+        ToolbarItem(placement: .primaryAction) {
+          HomeBarButtons(home: home, send: send)
+            .padding(.trailing, HomeLayout.barTrailing)
+            .offset(y: drop)
+        }
+        .sharedBackgroundVisibility(.hidden)
+      } else {
+        ToolbarItemGroup(placement: .primaryAction) {
+          Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
+          Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+        }
       }
     }
   }
@@ -117,6 +131,7 @@ struct HomeList<Live: View>: View {
     HomeLockup(name: home.title)
       .dynamicTypeSize(...HomeLayout.lockupLargest)
       .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
+      .offset(y: drop)
       // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.
       .frame(maxWidth: .infinity, alignment: .leading)
       .onGeometryChange(for: CGFloat.self) { proxy in
@@ -124,6 +139,16 @@ struct HomeList<Live: View>: View {
       } action: { leading in
         lockupLeading = leading
       }
+  }
+
+  // Whether the bar draws the glass under its buttons itself, the list being a card of glass.
+  private var drawsGlass: Bool {
+    HomeLayout.barDrawsGlass(oneColumn: oneColumn)
+  }
+
+  // How far down the bar's lockup and buttons stand: off the card's top where the list is one.
+  private var drop: CGFloat {
+    drawsGlass ? HomeLayout.barDrop : .zero
   }
 
   // How wide the list's column may grow: wider for the home with no Mac standing its words beside its steps.

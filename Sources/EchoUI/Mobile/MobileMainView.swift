@@ -152,6 +152,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
     #endif
     .toolbar {
+      // Where the list's bar has its own Hide Sidebar, the page's bar has the way back to the list, where the system's
+      // stood.
+      if showsListButton {
+        ToolbarItem(placement: HomeLayout.showListPlacement) {
+          Button(state.home.showSidebar, systemImage: "sidebar.leading") { send(.columns(.both)) }
+        }
+      }
       if let bar = state.bar {
         MobileToolbar(
           bar: bar,
@@ -196,6 +203,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
     .padding(cardInsets)
     .ignoresSafeArea(edges: [.horizontal, .bottom])
+  }
+
+  // Whether the page's bar has Show Sidebar: while the list is hidden, where its bar has its own Hide Sidebar.
+  private var showsListButton: Bool {
+    HomeLayout.barDrawsGlass(oneColumn: oneColumn) && state.columns == .page
   }
 
   // The columns in sight, as the state has them; the person's change of them is sent.

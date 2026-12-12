@@ -82,6 +82,39 @@ enum HomeLayout {
     max(.zero, column - place)
   }
 
+  /// Whether the list's bar draws the glass under Add a Mac and Settings itself, and its own Hide Sidebar after them in
+  /// a glass of its own: on iPadOS 26, where the list beside the page stands on a card of glass and the system draws
+  /// the bar's buttons there as bare symbols far apart. From iPadOS 27 the system draws them in glass, as it does one
+  /// column wide on any version.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: True on iPadOS 26 with the list beside the page.
+  static func barDrawsGlass(oneColumn: Bool) -> Bool {
+    if #available(iOS 27, *) {
+      return false
+    }
+    return Platform.pick(mac: false, mobile: !oneColumn)
+  }
+
+  /// A button in the glass the list's bar draws itself, across and down: as the system's bar draws them on the card,
+  /// whose top is the bar's.
+  static let barButton: CGFloat = 36
+  /// Between Add a Mac and Settings' capsule and Hide Sidebar's circle, as the system stands its own apart.
+  static let barGap = Spacing.s
+  /// How far down the lockup and the bar's buttons stand where the list is a card, so they keep as far off its top as
+  /// off its side.
+  static let barDrop = Spacing.s
+  /// How far in from the bar's trailing end its glass stands where the list is a card, so Hide Sidebar ends where the
+  /// rows do.
+  static let barTrailing = Spacing.m
+  /// Where Show Sidebar stands in the page's bar while the list is hidden: at its leading end, where the system's own
+  /// stands.
+  #if os(iOS)
+    static var showListPlacement: ToolbarItemPlacement { .topBarLeading }
+  #else
+    static var showListPlacement: ToolbarItemPlacement { .navigation }
+  #endif
+
   /// Whether the home with no Mac stands its words beside its steps and buttons, rather than over them.
   ///
   /// - Parameter room: The list's size.
