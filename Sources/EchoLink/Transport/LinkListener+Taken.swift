@@ -7,6 +7,8 @@ extension LinkListener {
   struct Taken: Sendable {
     /// The session's lanes as they come.
     let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
+    /// Fires once the connection's session is over, or it can have none.
+    let over = Ending()
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
     private let ending: Ending
@@ -111,6 +113,7 @@ extension LinkListener {
       }
       sides.close()
       await arrivals.finish()
+      over.finish()
       throw .closed
     }
 

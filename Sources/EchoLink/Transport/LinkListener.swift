@@ -178,10 +178,9 @@ public struct LinkListener: Sendable {
 
   // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
   // turned away at the door is dropped at once, for a crowd behind it. Every way out ends in an error that only means
-  // the connection is over, which is the normal end of a session. Network isn't done with one whose session ended
-  // until the listener stops: its `inboundStreams` went on after a handler threw and after the viewer hung up (macOS
-  // 27, loopback), so such a connection waits here, at the door too when it was never let in, until it is turned away
-  // or the listener stops.
+  // the connection is over, which is the normal end of a session. Network isn't done with a connection whose session
+  // ended until its handler returns: its `inboundStreams` went on after a handler threw and after the viewer hung up
+  // (macOS 27, loopback), so the handler returns itself once the session is over (`attend`).
   private static func serve(
     _ connection: NetworkConnection<QUIC>,
     local: KeyHash,
@@ -211,23 +210,29 @@ public struct LinkListener: Sendable {
     let taken = Taken(connection, local: local, ending: ending, visit: visit, kept: door.kept, pause: pause) {
       await LinkHealth.read(connection, pause: pause)
     }
-    await attend(taken.arrivals, visit: visit, pause: pause) {
+    await attend(taken.arrivals, visit: visit, over: taken.over, ending: ending, pause: pause) {
       try await taken.lanes(session)
     }
   }
 
-  /// Waits on one connection until it is over: its time to open its lanes ran out, it was turned away at the door, or
-  /// the listener stopped. The door turns a connection away only from a stream's handler, so only once its lanes were
-  /// asked for, which is what ends a connection. Generic over the stream, so the rules are tested without a connection.
+  /// Waits on one connection until it is over: its session ended, it ended before all three lanes came, its time to
+  /// open them ran out, it was turned away at the door, or the listener stopped. Every task and stream it holds is let
+  /// go then, unless kept for good (`EndedConnections`). The door turns a connection away only from a stream's
+  /// handler, so only once its lanes were asked for, which is what ends a connection. Generic over the stream, so the
+  /// rules are tested without a connection.
   ///
   /// - Parameters:
   ///   - arrivals: The connection's lanes as they come.
   ///   - visit: The connection at the door, told when it ends.
+  ///   - over: Fires once the connection's session is over, or it can have none.
+  ///   - ending: Fires once the connection ends.
   ///   - pause: The clock's sleep.
-  ///   - lanes: Takes the connection's streams and runs its session; it ends, throwing, as the connection does.
+  ///   - lanes: Takes the connection's streams and runs its session; Network may go on handing it streams after that.
   static func attend<Stream: Sendable>(
     _ arrivals: LaneArrivals<Stream>,
     visit: DoorVisit,
+    over: Ending,
+    ending: Ending,
     pause: @escaping @Sendable (Duration) async throws -> Void,
     lanes: @escaping @Sendable () async throws -> Void
   ) async {
@@ -235,6 +240,21 @@ public struct LinkListener: Sendable {
     try? await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask {
         try await lanes()
+      }
+      group.addTask {
+        await over.wait()
+        // Cancelled as the group ends for another reason: nothing to end.
+        guard Task.isCancelled else {
+          throw LinkError.closed
+        }
+      }
+      group.addTask {
+        await ending.wait()
+        // With all three lanes here its session runs, and ends by itself as the connection did.
+        let completed = await arrivals.completed
+        guard Task.isCancelled || completed else {
+          throw LinkError.closed
+        }
       }
       group.addTask {
         try await pause(LinkParameters.laneLimit)

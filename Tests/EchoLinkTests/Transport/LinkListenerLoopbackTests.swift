@@ -1,8 +1,10 @@
 #if DEBUG
+  import Darwin
   import EchoTestSupport
   import EchoWire
   import Foundation
   import Network
+  import Synchronization
   import Testing
 
   @testable import EchoLink
@@ -56,7 +58,7 @@
       let viewer = Identity.sample("viewer")
       let port = UInt16.random(in: 40_000...60_000)
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
-      let kept = KeptParts(most: .max, forGood: true)
+      let kept = Self.keeping()
       let listening = Task {
         defer { arrived.finish() }
         try await Self.listener(as: host, on: port, keeping: kept)
@@ -143,11 +145,12 @@
     )
     func neverLetIn() async throws {
       let port = UInt16.random(in: 40_000...60_000)
+      let kept = Self.keeping()
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       // A session that never takes the file lane's streams, as a Mac waiting at the door has none that does.
       let listening = Task {
         defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port)
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept)
           .run { link in
             arrived.yield(link)
             await link.untilClosed()
@@ -157,24 +160,33 @@
       let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
       var arriving = links.makeAsyncIterator()
       let host = try #require(await arriving.next())
-      var opened = 0
-      while opened < LinkParameters.streams * 2, let stream = try? await viewer.openFileStream() {
-        opened += 1
-        await stream.end()
+      let before = kept.count
+      // Twice what it may open, all at once, each ended as it opens: those past what a connection starts with wait for
+      // a grant that never comes. The shared Mac keeps each it is given, so it counts them.
+      await withTaskGroup(of: Void.self) { group in
+        for _ in 0..<LinkParameters.streams * 2 {
+          group.addTask {
+            if let stream = try? await viewer.openFileStream() {
+              await stream.end()
+            }
+          }
+        }
       }
-      #expect(opened == LinkParameters.streams - Lane.session.count)
+      let allowed = LinkParameters.streams - Lane.session.count
+      await eventually(turns: 50_000_000) { kept.count - before >= allowed }
+      #expect(kept.count - before == allowed)
       withExtendedLifetime(host) {}
     }
 
     @Test(
       "a Mac that was let in goes on opening a stream for each transfer, past those a connection starts with, whether this Mac keeps them or lets them go",
       .timeLimit(.minutes(1)),
-      arguments: [true, false]
+      arguments: Self.rules
     )
     func letIn(forGood: Bool) async throws {
       let port = UInt16.random(in: 40_000...60_000)
       let listening = Task {
-        try await Self.listener(as: Identity.sample("host"), on: port, keeping: KeptParts(most: .max, forGood: forGood))
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood))
           .run { link in
             for await stream in link.fileStreams() {
               await stream.end()
@@ -212,7 +224,7 @@
           port: port,
           paired: { $0 == paired.keyHash },
           pace: DoorPace(room: 1),
-          kept: KeptParts(most: .max, forGood: true),
+          kept: Self.keeping(),
           clock: ManualClock()
         )
         .run { link in
@@ -247,7 +259,7 @@
     func unreadReadToEnd() async throws {
       let viewer = Identity.sample("viewer")
       let port = UInt16.random(in: 40_000...60_000)
-      let kept = KeptParts(most: .max, forGood: true)
+      let kept = Self.keeping()
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       let listening = Task {
         defer { arrived.finish() }
@@ -285,7 +297,7 @@
     func overfull() async throws {
       let port = UInt16.random(in: 40_000...60_000)
       // A connection and its three lanes fit; one stream more is past it.
-      let kept = KeptParts(most: 4 * EndedConnections.part, forGood: true)
+      let kept = Self.keeping(most: 4 * EndedConnections.part)
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       let stopped = Ending()
       let listening = Task {
@@ -317,6 +329,50 @@
       withExtendedLifetime(side) {}
     }
 
+    @Test(
+      "a visit whose session the shared Mac ended is let go there, so the viewer sees its connection close",
+      .timeLimit(.minutes(1)),
+      arguments: Self.rules
+    )
+    func visitLetGo(forGood: Bool) async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let listening = Task {
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(forGood))
+          .run { _ in }
+      }
+      defer { listening.cancel() }
+      for _ in 0..<3 {
+        let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+        await viewer.untilClosed()
+      }
+    }
+
+    @Test(
+      "where nothing is kept, a hundred finished visits leave nothing behind once Network's own caches lapse",
+      .enabled(if: !EndedConnections.forGood, "letting go of what Network hands over traps below macOS 27"),
+      .timeLimit(.minutes(3))
+    )
+    func visitsLeaveNothing() async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let listening = Task {
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: Self.kept(false))
+          .run { _ in }
+      }
+      defer { listening.cancel() }
+      let viewer = Identity.sample("viewer")
+      // Warmed up first, so what Network and the test keep once is in both counts.
+      for _ in 0..<20 {
+        await Self.visit(port, as: viewer)
+      }
+      let before = Self.inUse()
+      for _ in 0..<100 {
+        await Self.visit(port, as: viewer)
+      }
+      // Network keeps each connection's path and parameters, about 10 KB a visit, for some 30 s after it ends (macOS
+      // 27, loopback), so the count is read until that has lapsed; a visit Echo held on to costs far more, for good.
+      await eventually(turns: 100_000_000) { Self.inUse() - before < 100_000 }
+    }
+
     @Test("the listener ends in closed once cancelled", .timeLimit(.minutes(1)))
     func cancelled() async throws {
       let port = UInt16.random(in: 40_000...60_000)
@@ -333,11 +389,27 @@
       withExtendedLifetime(link) {}
     }
 
+    // Keeping, then letting go too where this Mac's own rule does: letting go of what Network hands over traps below
+    // macOS 27, so it isn't tried there.
+    private static let rules = EndedConnections.forGood ? [true] : [true, false]
+    // What keeps for good is never let go itself, as a test's own would be as it ends, letting go of all it kept.
+    private static let held = Mutex<[KeptParts]>([])
+
+    private static func keeping(most: Int = .max) -> KeptParts {
+      let kept = KeptParts(most: most, forGood: true)
+      held.withLock { $0.append(kept) }
+      return kept
+    }
+
+    private static func kept(_ forGood: Bool) -> KeptParts {
+      forGood ? keeping() : KeptParts(most: .max, forGood: false)
+    }
+
     // On the system's clock: a real connection's time is real. Keeping as below macOS 27 unless said.
     private static func listener(
       as host: Identity,
       on port: UInt16,
-      keeping kept: KeptParts = KeptParts(most: .max, forGood: true)
+      keeping kept: KeptParts = Self.keeping()
     ) -> LinkListener {
       LinkListener(
         identity: host,
@@ -348,6 +420,19 @@
         kept: kept,
         clock: ContinuousClock()
       )
+    }
+
+    // A visit the shared Mac ends at once, over once the viewer sees it close.
+    private static func visit(_ port: UInt16, as viewer: Identity) async {
+      let link = try? await dial("127.0.0.1", port: port, as: viewer)
+      await link?.untilClosed()
+    }
+
+    // The bytes malloc has handed out and not had back, in every zone.
+    private static func inUse() -> Int {
+      var statistics = malloc_statistics_t()
+      malloc_zone_statistics(nil, &statistics)
+      return statistics.size_in_use
     }
 
     private static func dial(

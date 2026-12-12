@@ -5,6 +5,8 @@ import EchoWire
 actor LaneArrivals<Stream: Sendable> {
   private var streams: [Lane: Stream] = [:]
   private var finished = false
+  /// Whether all three lanes came, so a session was handed them.
+  private(set) var completed = false
   private var waiting: [CheckedContinuation<Void, Never>] = []
 
   /// Adds a session lane's stream.
@@ -19,6 +21,7 @@ actor LaneArrivals<Stream: Sendable> {
     guard let control = streams[.control], let input = streams[.input], let video = streams[.video] else {
       return nil
     }
+    completed = true
     return (control, input, video)
   }
 
@@ -26,7 +29,7 @@ actor LaneArrivals<Stream: Sendable> {
   ///
   /// - Returns: Whether it was given up.
   func timeUp() -> Bool {
-    guard streams.count < Lane.session.count else {
+    guard !completed else {
       return false
     }
     finish()
@@ -44,6 +47,7 @@ actor LaneArrivals<Stream: Sendable> {
   /// Ends the session: every stream held open is let go.
   func finish() {
     finished = true
+    streams.removeAll()
     for continuation in waiting {
       continuation.resume()
     }
