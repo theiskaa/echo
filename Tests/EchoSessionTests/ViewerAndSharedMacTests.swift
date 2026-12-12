@@ -10,7 +10,7 @@ import Testing
 
 /// A viewer and a shared Mac against each other in one process, through the in-memory link.
 struct ViewerAndSharedMacTests {
-  private let seal = TestSeal.make()
+  let seal = TestSeal.make()
   @Test(
     "every frame the shared Mac sends is acknowledged as it arrives, even one that can't be decoded, and a copy made there reaches the viewer when it lets go"
   )
@@ -606,6 +606,7 @@ struct ViewerAndSharedMacTests {
         clock.advance(by: .seconds(1))
       }
     }
+    let reports = Recorder<ViewerState>()
     let first = ViewerSession(
       identity: Identity.sample("Home"),
       name: "Home",
@@ -614,9 +615,10 @@ struct ViewerAndSharedMacTests {
       copied: { _ in },
       transfers: transfers,
       awake: .activities,
-      report: { _ in },
+      report: { reports.record($0) },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
+    first.showStats(true)
     let screen = Self.stillScreen()
     async let sharedFirst: Void? = try? HostSession.run(
       silentHost,
@@ -633,8 +635,15 @@ struct ViewerAndSharedMacTests {
     async let running = Result { () async throws(LinkError) in
       try await first.run(silent.held(by: fault), name: "work") { _ async throws(LinkError) in standby }
     }
-    // Every loop of the viewer asleep, its first probe gone, then nothing more crosses the lanes.
+    // Every loop of the viewer asleep and the shared Mac heard, so drops go on this link, then nothing more crosses the
+    // lanes.
     await eventually { clock.sleeping == 3 }
+    await eventually {
+      guard case .connected(let watching) = reports.last else {
+        return false
+      }
+      return watching.roundTrip != nil
+    }
     fault.hold()
     transfers.add(FileDrop(files: [URL(filePath: "/d/big")], x: 1, y: 2))
     let handedOver = try await running.get()

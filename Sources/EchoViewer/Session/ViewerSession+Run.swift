@@ -46,12 +46,21 @@ extension ViewerSession {
             return nil
           }
         }
-        add { try await self.control(link) }
+        // The shared Mac takes the session's streams before its session says anything, and ends one that came
+        // before: none is opened until it has spoken.
+        let spoken = Ending()
+        add { try await self.control(link, spoken: spoken) }
         if let transfers {
-          add { await transfers.serve(link) }
+          add {
+            await spoken.wait()
+            await transfers.serve(link)
+          }
         }
         if let fetches, let fetching {
-          add { await fetches.serve(link, as: fetching) }
+          add {
+            await spoken.wait()
+            await fetches.serve(link, as: fetching)
+          }
         }
         add { try await Self.probe(link, every: self.clock) }
         add { await self.keepRoutes(for: link) }

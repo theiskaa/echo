@@ -320,6 +320,7 @@ struct ViewerSessionTests {
     focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
     awake: AwakeRule = .activities,
+    transfers: Transfers? = nil,
     report: @escaping @Sendable (ViewerState) -> Void
   ) throws -> ViewerSession {
     let identity = Identity.sample("Home")
@@ -332,6 +333,7 @@ struct ViewerSessionTests {
       pointerShape: pointerShape,
       focus: focus,
       refused: refused,
+      transfers: transfers,
       awake: awake,
       report: report,
       dial: dial

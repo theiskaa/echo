@@ -44,6 +44,9 @@ struct HostSession: Sendable {
       arrived: ties.arrived
     )
     let offers = Offers(for: self, wires)
+    // Taken before the session says anything: the viewer opens no stream until it does, and one that came before the
+    // session took them would be ended at once.
+    let streams = link.fileStreams()
     let why: LinkError
     do {
       try await withThrowingTaskGroup(of: Void.self) { group in
@@ -55,7 +58,7 @@ struct HostSession: Sendable {
         addSending(to: &group, wires)
         addEnding(to: &group, wires)
         group.addTask {
-          await FileDoor.sort(link.fileStreams(), pause: waits.pause, arriving: wires.arrive, leaving: wires.leave)
+          await FileDoor.sort(streams, pause: waits.pause, arriving: wires.arrive, leaving: wires.leave)
         }
         group.addTask { await arrivals.take(wires.arriving) }
         group.addTask { await offers.serve(wires.leaving, sent: ties.sent) }

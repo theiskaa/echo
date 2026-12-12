@@ -3,7 +3,7 @@ import EchoWire
 
 // What the shared Mac says on the control lane.
 extension ViewerSession {
-  func control(_ link: Link) async throws(LinkError) {
+  func control(_ link: Link, spoken: Ending) async throws(LinkError) {
     var tailnet = TailnetAsk()
     var dropped = 0
     while true {
@@ -12,13 +12,6 @@ extension ViewerSession {
       guard message.sender != .viewer else {
         throw .garbled
       }
-      if case .clockProbe(let probe) = message {
-        // The shared Mac times the path with these for its pacing: answered at once, from this reader.
-        let received = HostTime.now()
-        let reply = ClockReply(answering: probe, received: received, replied: HostTime.now())
-        try await link.control.send(.clockReply(reply))
-        continue
-      }
       if case .welcome = message {
         // Welcomed again once let in, as only a shared Mac that reads the ask is: one from before would end the session
         // on it. Asked once, from this reader, so only an answer read after the ask is taken: only a viewer that can't
@@ -26,6 +19,16 @@ extension ViewerSession {
         if calls.tailnetMacs != nil, tailnet.ask() {
           try await link.control.send(.tailnetWanted(TailnetWanted()))
         }
+        continue
+      }
+      // The second welcome comes as the viewer is let in, before the session takes its streams; all else comes from the
+      // session, the first word of a Mac from before the second welcome too.
+      spoken.finish()
+      if case .clockProbe(let probe) = message {
+        // The shared Mac times the path with these for its pacing: answered at once, from this reader.
+        let received = HostTime.now()
+        let reply = ClockReply(answering: probe, received: received, replied: HostTime.now())
+        try await link.control.send(.clockReply(reply))
         continue
       }
       if case .tailnetMacs(let macs) = message {
