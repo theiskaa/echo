@@ -17,14 +17,4 @@ struct PaneEvents {
   var dropped: (NSPasteboard, UInt16, UInt16) -> Void
   /// A click on the picture, or a key, while only watching.
   var watchingInput: () -> Void
-
-  /// Nothing to tell, before a visit's runner is attached.
-  static let none = PaneEvents(
-    resized: { _ in },
-    event: { _ in },
-    dragging: { _ in false },
-    dragEnded: {},
-    dropped: { _, _, _ in },
-    watchingInput: {}
-  )
 }

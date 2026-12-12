@@ -8,63 +8,68 @@ import QuartzCore
 /// the place the person's pointer, clicks, scrolls and keys are taken from while its window is key.
 final class PictureView: NSView {
   let metalLayer = CAMetalLayer()
-  /// Where the input goes.
+  /// Where the visit's input goes, while a visit shows.
   var input: VisitInput?
-  /// The shortcut that takes control and gives it back, as the person has it now, which stays this Mac's.
-  var shortcut: () -> ControlShortcut = { .standard }
-  /// Called on the control shortcut, to take control or give it back.
-  var onToggle: () -> Void = {}
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
       if !isTakingInput {
-        stopGliding()
+        glide.stop()
         drag.interrupt()
       }
     }
   }
-  /// Called when the person clicks the picture, or types, while only watching: Control shows where control is.
-  var onWatchingInput: () -> Void = {}
   /// Whether the picture is at 100%, larger than its scroll view: near an edge while controlling, it moves.
   var isScrolling = false {
     didSet {
       if !isScrolling {
-        stopGliding()
+        glide.stop()
       }
     }
   }
   /// The other display's shape, which input maps to; at Fit the view is given that shape, so no bars are drawn.
   var shape = CGSize.zero
-  /// Called as files are dragged over the view, with whether they are over the picture itself; answers whether they
-  /// would go there if let go. Only the kinds of what is dragged are looked at, never the files.
-  var onDragging: (Bool) -> Bool = { _ in false }
-  /// Called when the drag leaves the view or ends.
-  var onDragEnded: () -> Void = {}
-  /// Called with what was let go on the picture and where, as a pointer's place.
-  var onDrop: (_ pasteboard: NSPasteboard, _ x: UInt16, _ y: UInt16) -> Void = { _, _, _ in }
-  /// The window the view is in, where a drag out of the picture maps the screen: AppKit's own reference is unsafe to
-  /// read.
-  weak var hostWindow: NSWindow?
+
+  private let events: PaneEvents
+  private let shortcut: () -> ControlShortcut
+  private let hostWindow: () -> NSWindow?
 
   // Where the picture is drawn, as the renderer letterboxes it.
   private var area: CGRect {
     InputMapping.picture(of: shape, in: bounds)
   }
 
-  // At 100% while controlling, how the picture glides with the pointer near the visible part's edge, and the link that
-  // moves it.
-  private var edgeGlide = EdgeGlide()
-  private var gliding: CADisplayLink?
-  // Where the pointer last was, in the window: still while the picture glides under it, so its place on the picture
-  // follows the glide.
-  private var pointerInWindow: CGPoint?
+  // At 100% while controlling, the picture glides with the pointer near the visible part's edge, and the pointer's
+  // place on the picture follows the glide.
+  private lazy var glide = PictureGlide(view: self) { [weak self] in
+    guard let self else { return false }
+    return isScrolling && isTakingInput
+  } moved: { [weak self] in
+    self?.sendPointer(at: $0)
+  }
   // The control shortcut's key, from its press to its key up, which never goes to the other Mac.
-  private var shortcutHeld: UInt16?
+  private var shortcutPress = ShortcutPress()
   // A press carried out of the picture, and the drag here that may take over from it.
-  private let drag = PictureDrag()
+  private lazy var drag = PictureDrag { [weak self] in
+    self?.input?.input($0)
+  } onPicture: { [weak self] in
+    self?.place(onScreen: $0)
+  }
 
-  override init(frame: NSRect) {
-    super.init(frame: frame)
+  /// Creates the view, taking no input yet.
+  ///
+  /// - Parameters:
+  ///   - events: What the person does on the picture while only watching, the control shortcut, and files dragged
+  ///     and dropped on it.
+  ///   - shortcut: The shortcut that takes control and gives it back, as the person has it now, which stays this
+  ///     Mac's.
+  ///   - window: The window the view is in, where a drag out of the picture maps the screen: AppKit's own reference
+  ///     is unsafe to read.
+  init(events: PaneEvents, shortcut: @escaping () -> ControlShortcut, window: @escaping () -> NSWindow?) {
+    self.events = events
+    self.shortcut = shortcut
+    hostWindow = window
+    super.init(frame: .zero)
     PictureLayer.setUp(metalLayer)
     // While the view changes size, as the window is resized, the last picture keeps its own shape until the next is
     // drawn, rather than stretching.
@@ -73,8 +78,6 @@ final class PictureView: NSView {
     layerContentsPlacement = .scaleProportionallyToFit
     let promised = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
     registerForDraggedTypes([.fileURL] + promised)
-    drag.send = { [weak self] in self?.input?.input($0) }
-    drag.onPicture = { [weak self] in self?.place(onScreen: $0) }
   }
 
   /// The shared Mac offered what its drag carries, as the press left the picture: a drag of it begins here, if the
@@ -143,20 +146,20 @@ final class PictureView: NSView {
   }
 
   override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-    onDragEnded()
+    events.dragEnded()
   }
 
   override func draggingEnded(_ sender: any NSDraggingInfo) {
-    onDragEnded()
+    events.dragEnded()
   }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let point = convert(sender.draggingLocation, from: nil)
-    guard sender.draggingSource == nil, area.contains(point), onDragging(true) else {
+    guard sender.draggingSource == nil, area.contains(point), events.dragging(true) else {
       return false
     }
     let (x, y) = InputMapping.position(point, in: area)
-    onDrop(sender.draggingPasteboard, x, y)
+    events.dropped(sender.draggingPasteboard, x, y)
     return true
   }
 
@@ -165,17 +168,17 @@ final class PictureView: NSView {
     guard sender.draggingSource == nil else {
       return []
     }
-    return onDragging(area.contains(convert(sender.draggingLocation, from: nil))) ? .copy : []
+    return events.dragging(area.contains(convert(sender.draggingLocation, from: nil))) ? .copy : []
   }
 
   override func mouseExited(with event: NSEvent) {
-    stopGliding()
+    glide.stop()
   }
 
   override func viewWillMove(toWindow newWindow: NSWindow?) {
     super.viewWillMove(toWindow: newWindow)
     if newWindow == nil {
-      stopGliding()
+      glide.stop()
     }
   }
 
@@ -196,7 +199,7 @@ final class PictureView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     guard isTakingInput else {
-      onWatchingInput()
+      events.watchingInput()
       return
     }
     drag.pressed(onPicture: area.contains(convert(event.locationInWindow, from: nil)))
@@ -251,7 +254,7 @@ final class PictureView: NSView {
       return
     }
     guard isTakingInput else {
-      onWatchingInput()
+      events.watchingInput()
       return
     }
     key(event, down: true)
@@ -297,10 +300,9 @@ final class PictureView: NSView {
   }
 
   private func move(_ event: NSEvent) {
-    pointerInWindow = event.locationInWindow
     let point = convert(event.locationInWindow, from: nil)
     if isScrolling, isTakingInput {
-      follow(point)
+      glide.follow(point, inWindow: event.locationInWindow)
     }
     sendPointer(at: point)
   }
@@ -309,44 +311,6 @@ final class PictureView: NSView {
     if let pointer = InputMapping.move(to: point, in: area, pressed: NSEvent.pressedMouseButtons) {
       send(.pointer(pointer))
     }
-  }
-
-  // At 100% the picture moves by itself while the pointer rests near the visible part's edge, as long as it stays
-  // there, on the screen's own refresh.
-  private func follow(_ point: CGPoint) {
-    edgeGlide = EdgeGlide(pointer: point, shown: visibleRect)
-    if !edgeGlide.isGliding {
-      stopGliding()
-    } else if gliding == nil {
-      gliding = displayLink(target: self, selector: #selector(glide))
-      gliding?.add(to: .main, forMode: .common)
-    }
-  }
-
-  @objc private func glide(_ link: CADisplayLink) {
-    guard isScrolling, isTakingInput else {
-      stopGliding()
-      return
-    }
-    let offset = edgeGlide.offset(over: CGFloat(link.targetTimestamp - link.timestamp))
-    let before = visibleRect
-    var shown = before
-    shown.origin.x += offset.dx
-    shown.origin.y += offset.dy
-    scrollToVisible(shown)
-    // At the picture's edge there is nowhere left to go.
-    guard visibleRect != before else {
-      stopGliding()
-      return
-    }
-    if let pointerInWindow {
-      sendPointer(at: convert(pointerInWindow, from: nil))
-    }
-  }
-
-  private func stopGliding() {
-    gliding?.invalidate()
-    gliding = nil
   }
 
   private func click(_ event: NSEvent, down: Bool) {
@@ -363,15 +327,8 @@ final class PictureView: NSView {
   }
 
   private func key(_ event: NSEvent, down: Bool) {
-    // The shortcut's repeats and key up, however its modifiers went, stay here; a fresh press of its key is its own.
-    if event.keyCode == shortcutHeld {
-      if down, event.isARepeat {
-        return
-      }
-      shortcutHeld = nil
-      guard down else {
-        return
-      }
+    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: down && event.isARepeat) else {
+      return
     }
     if let key = InputMapping.key(code: event.keyCode, down: down, flags: event.modifierFlags) {
       send(.key(key))
@@ -385,9 +342,8 @@ final class PictureView: NSView {
     guard shortcut.matches(event.keyCode, InputMapping.modifiers(event.modifierFlags)) else {
       return false
     }
-    shortcutHeld = event.keyCode
-    if !event.isARepeat {
-      onToggle()
+    if shortcutPress.pressed(event.keyCode, isRepeat: event.isARepeat) {
+      events.event(.toggleControl)
     }
     return true
   }
@@ -395,7 +351,8 @@ final class PictureView: NSView {
   // Where a point on the screen is on the other Mac's display, when it is over the part of the picture that can be
   // seen, in this window and with no other window over it there.
   private func place(onScreen point: NSPoint) -> (x: UInt16, y: UInt16)? {
-    guard let hostWindow, NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == hostWindow.windowNumber
+    guard let hostWindow = hostWindow(),
+      NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == hostWindow.windowNumber
     else {
       return nil
     }

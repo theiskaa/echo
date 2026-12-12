@@ -76,7 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let container = AppContainer(
       configuration: configuration,
       checkUpdates: checkUpdates,
-      present: { [weak self] in self?.presentMain() }
+      present: { [weak self] in self?.presentMain() },
+      window: .main { [weak self] in self?.main },
+      visit: { [weak self] in self?.container?.echo.viewer?.visit }
     )
     self.container = container
     if let recoveryFailure { container.updates.recoveryFailed(recoveryFailure) }

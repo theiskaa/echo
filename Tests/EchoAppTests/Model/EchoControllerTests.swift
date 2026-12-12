@@ -48,7 +48,7 @@ final class EchoControllerTests {
         ViewerController(
           thisMac: thisMac,
           preferences: preferences,
-          pane: PicturePane(preferences: preferences, leftOut: HiddenWindows()),
+          pane: .bare(preferences),
           present: {},
           download: {},
           onChange: onChange

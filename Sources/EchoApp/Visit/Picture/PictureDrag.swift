@@ -18,14 +18,24 @@ final class PictureDrag: NSObject, NSDraggingSource {
     case dragging
   }
 
-  /// Sends input to the shared Mac, whether or not the window takes input still, as the end of a drag must go.
-  var send: (InputMessage) -> Void = { _ in }
-  /// Where a point on the screen is on the shared Mac's display, as a pointer's place, when it is over the picture.
-  var onPicture: (NSPoint) -> (x: UInt16, y: UInt16)? = { _ in nil }
+  private let send: (InputMessage) -> Void
+  private let onPicture: (NSPoint) -> (x: UInt16, y: UInt16)?
   private var phase = Phase.idle
   // The last drag's promises, held past its end, as a place asks to have them kept only after the drop and AppKit
   // holds their delegate weakly; the next drag's take their place.
   private var promises: PromisedFiles?
+
+  /// Creates it, with no press down.
+  ///
+  /// - Parameters:
+  ///   - send: Sends input to the shared Mac, whether or not the window takes input still, as the end of a drag must
+  ///     go.
+  ///   - onPicture: Where a point on the screen is on the shared Mac's display, as a pointer's place, when it is over
+  ///     the picture.
+  init(send: @escaping (InputMessage) -> Void, onPicture: @escaping (NSPoint) -> (x: UInt16, y: UInt16)?) {
+    self.send = send
+    self.onPicture = onPicture
+  }
 
   /// The primary button went down.
   ///

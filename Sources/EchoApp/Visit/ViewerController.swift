@@ -4,14 +4,14 @@ import EchoViewer
 
 /// The main window's visits: a ``Visit`` on the window's card, given this Mac's name, certificate and paired Macs, the
 /// person's choices, the clipboard and the picture's pane. The app reads and drives the visit itself; what stays here
-/// is what only the Mac has: the pane's events and, in a debug build, the hold on the links.
+/// is what only the Mac has: in a debug build, the hold on the links.
 final class ViewerController {
   /// Every visit in turn, on the window's card.
   let visit: Visit
   #if DEBUG
     // The stall the Debug menu makes on the links dialled so far, and the end of the hold under way.
     private let fault: LinkFault
-    private var holding: Task<Void, Never>?
+    private let holding = Hold()
   #endif
 
   /// Creates the controller for the main window's card.
@@ -77,16 +77,6 @@ final class ViewerController {
       )
     )
     self.visit = visit
-    pane.events = PaneEvents(
-      resized: { [weak visit] in visit?.resize($0) },
-      event: { [weak visit] in visit?.send($0) },
-      dragging: { [weak visit] over in visit?.files?.drag(over: over) ?? false },
-      dragEnded: { [weak visit] in visit?.files?.drag(over: false) },
-      dropped: { [weak visit] pasteboard, x, y in
-        visit?.files?.drop(x: x, y: y) { DropReader.dropped(on: pasteboard) }
-      },
-      watchingInput: { [weak visit] in visit?.watchingInput() }
-    )
   }
 
   #if DEBUG
@@ -95,13 +85,9 @@ final class ViewerController {
     ///
     /// - Parameter duration: How long.
     func holdLink(for duration: Duration) {
-      holding?.cancel()
       fault.hold()
-      // Unstructured: the hold lasts its time, then lets the links go on; a newer hold cancels it and ends instead.
-      holding = Task { [fault] in
-        guard (try? await Task.sleep(for: duration)) != nil else {
-          return
-        }
+      // The hold lasts its time, then lets the links go on; a newer hold takes its place and ends instead.
+      holding.start(for: duration) { [fault] in
         fault.release()
       }
     }

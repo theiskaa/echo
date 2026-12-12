@@ -15,7 +15,15 @@ struct PaneInputTests {
   func caughtNotControlling() throws {
     let suite = try TestDefaults()
     let recorder = Recorder<InputMessage>()
-    let routing = PaneInput(picture: PictureView(), preferences: Preferences(suite.defaults)) {}
+    let preferences = Preferences(suite.defaults)
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { nil },
+      onToggle: {},
+      controlChanged: {}
+    )
     routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
     let key = try #require(Key(code: KeyCode.c, down: true, modifiers: .command))
     routing.caught(key, isPaste: false)

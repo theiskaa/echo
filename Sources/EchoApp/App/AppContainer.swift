@@ -1,4 +1,5 @@
 import AppKit
+import EchoFront
 import EchoHost
 import EchoLink
 import EchoViewer
@@ -23,14 +24,22 @@ final class AppContainer {
   ///   - configuration: The launch settings for this copy of Echo.
   ///   - checkUpdates: Checks for a newer version in the main window, or opens where Echo is downloaded from.
   ///   - present: Brings the main window forward, where a visit shows.
-  init(configuration: Configuration, checkUpdates: @escaping () -> Void, present: @escaping () -> Void) {
+  ///   - window: The main window, as the picture's pane needs it, once it is made.
+  ///   - visit: The visit on the main window's card, which is made after the pane it shows on.
+  init(
+    configuration: Configuration,
+    checkUpdates: @escaping () -> Void,
+    present: @escaping () -> Void,
+    window: PaneWindow,
+    visit: @escaping () -> Visit?
+  ) {
     self.configuration = configuration
     let hidden = HiddenWindows()
     self.hidden = hidden
     let presence = Presence(from: .at(locked: LockWatch.isLocked, onConsole: LockWatch.isOnConsole))
     self.presence = presence
     let preferences = preferences
-    let pane = PicturePane(preferences: preferences, leftOut: hidden)
+    let pane = PicturePane(preferences: preferences, leftOut: hidden, events: .telling(visit), window: window)
     self.pane = pane
     echo = EchoController(
       thisMac: Result { () throws(LinkError) in try ThisMac(configuration) },

@@ -11,29 +11,17 @@ import SwiftUI
 /// transfer card over it. One pane lives as long as the app and serves each visit in turn; between visits it is hidden,
 /// and while one shows, the window it is in is left out of the picture this Mac shares.
 final class PicturePane: NSView {
-  private let picture = PictureView()
+  private let picture: PictureView
   private let scroller = NSScrollView()
   // Made with the first visit's chrome, as it has nothing to draw before.
   private var overlay: PassThroughHostingView<ViewerOverlay>?
   private let card = CornerCardView()
-  private let preferences: Preferences
   private let leftOut: LeftOutWindow
-  private lazy var input = PaneInput(picture: picture, preferences: preferences) { [weak self] in
-    self?.events.event(.toggleControl)
-  }
+  private let input: PaneInput
+  private let events: PaneEvents
+  private let host: PaneWindow
   private var report = ViewportReport()
   private var chrome: ViewerChromeState?
-  /// Called as the picture's card comes, goes or moves, so a card of the window's own stands clear of it.
-  var cardMoved: () -> Void = {}
-
-  /// Where the picture's card stands in `view`, while one shows there.
-  ///
-  /// - Parameter view: A view the pane is in.
-  /// - Returns: The card's frame in it, or nil while no card shows.
-  func cardFrame(in view: NSView) -> CGRect? {
-    guard card.isShown, !isHiddenOrHasHiddenAncestor, isDescendant(of: view) else { return nil }
-    return convert(card.cardFrame, to: view)
-  }
   private var covered = false
   // Whether the stage takes the screen: the picture on black, its corners square.
   private var takesScreen = false
@@ -42,7 +30,8 @@ final class PicturePane: NSView {
   private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat)?
   private var noteRule = ControlNoteRule()
   private var noteShown = false
-  private var noteTimer: Task<Void, Never>?
+  // The time the control note holds before it fades.
+  private let noteHold: Hold
 
   /// The display shown, once known, until the visit ends.
   private(set) var display: DisplayInfo?
@@ -52,40 +41,9 @@ final class PicturePane: NSView {
     scale == .fit ? display : nil
   }
 
-  /// Whoever runs the visits shown here.
-  var events = PaneEvents.none {
-    didSet {
-      picture.onDragging = events.dragging
-      picture.onDragEnded = events.dragEnded
-      picture.onDrop = events.dropped
-      picture.onWatchingInput = events.watchingInput
-    }
-  }
-
-  /// Called as a display of a new shape arrives at Fit, before the picture's size is told: a window grows to its shape,
-  /// telling the size it goes to ahead (``tellAhead(room:)``) and holding the rest meanwhile; full screen keeps its
-  /// room.
-  var reshaped: (DisplayInfo) -> Void = { _ in }
-  /// Called once a visit here ended, its picture gone: the window goes back to the frame it had before the visit.
-  var ended: () -> Void = {}
-  /// Called as control starts or stops reaching the other Mac: in full screen the screen's edges follow it.
-  var controlChanged: () -> Void {
-    get { input.controlChanged }
-    set { input.controlChanged = newValue }
-  }
-
   /// Whether the person's input goes to the other Mac now.
   var isControlling: Bool {
     input.controlling
-  }
-
-  /// The window the pane is in, which routing asks whether it is key. Kept here, as AppKit's own reference from a view
-  /// to its window is unsafe to read.
-  weak var hostWindow: NSWindow? {
-    didSet {
-      input.window = hostWindow
-      picture.hostWindow = hostWindow
-    }
   }
 
   /// The layer the picture is drawn into.
@@ -98,9 +56,29 @@ final class PicturePane: NSView {
   /// - Parameters:
   ///   - preferences: Whether system shortcuts go to the other Mac.
   ///   - leftOut: Where the window showing a visit is left out of the picture this Mac shares.
-  init(preferences: Preferences, leftOut: HiddenWindows) {
-    self.preferences = preferences
+  ///   - events: Whoever runs the visits shown here.
+  ///   - window: The window the pane is in, once it is made.
+  ///   - noteHold: Waits out the time the control note holds.
+  init(
+    preferences: Preferences,
+    leftOut: HiddenWindows,
+    events: PaneEvents,
+    window: PaneWindow,
+    noteHold: Hold = Hold()
+  ) {
     self.leftOut = LeftOutWindow(leftOut)
+    self.events = events
+    host = window
+    self.noteHold = noteHold
+    let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: window.window)
+    self.picture = picture
+    input = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: window.window,
+      onToggle: { events.event(.toggleControl) },
+      controlChanged: window.controlChanged
+    )
     super.init(frame: .zero)
     scroller.contentView = CenteringClipView()
     scroller.documentView = picture
@@ -120,12 +98,21 @@ final class PicturePane: NSView {
     nil
   }
 
+  /// Where the picture's card stands in `view`, while one shows there.
+  ///
+  /// - Parameter view: A view the pane is in.
+  /// - Returns: The card's frame in it, or nil while no card shows.
+  func cardFrame(in view: NSView) -> CGRect? {
+    guard card.isShown, !isHiddenOrHasHiddenAncestor, isDescendant(of: view) else { return nil }
+    return convert(card.cardFrame, to: view)
+  }
+
   /// A visit begins here: the window is left out of the picture this Mac shares before the pane shows, everything of
   /// the last visit is forgotten, and input goes through `input`. Whoever starts a visit calls this once.
   ///
   /// - Parameter input: Where the visit's input goes.
   func begin(_ input: VisitInput) {
-    leftOut.leaveOut(hostWindow)
+    leftOut.leaveOut(host.window())
     report.newVisit()
     display = nil
     chrome = nil
@@ -150,11 +137,11 @@ final class PicturePane: NSView {
     chrome = nil
     noteRule.pictureGone()
     display = nil
-    noteTimer?.cancel()
+    noteHold.stop()
     isHidden = true
     CATransaction.flush()
-    cardMoved()
-    ended()
+    host.cardMoved()
+    host.ended()
     leftOut.putBack()
   }
 
@@ -199,7 +186,7 @@ final class PicturePane: NSView {
     if reshaped, scale == .actual {
       sizeActual()
     } else if reshaped {
-      self.reshaped(display)
+      host.reshaped(display)
     }
     relayOut()
   }
@@ -262,7 +249,7 @@ final class PicturePane: NSView {
     } cancel: { [weak self] in
       self?.events.event(.cancelTransfer)
     }
-    cardMoved()
+    host.cardMoved()
     if chrome.transfer != nil {
       needsLayout = true
     }
@@ -397,7 +384,7 @@ final class PicturePane: NSView {
   // The card's corner of the picture, at every layout: a transfer coming or changing lays the pane out again.
   private func placeCard(in area: NSRect) {
     card.place(in: area)
-    cardMoved()
+    host.cardMoved()
   }
 
   // Tells the other Mac the picture's viewport, if it is to be told now.
@@ -413,15 +400,14 @@ final class PicturePane: NSView {
   }
 
   private func showControlNote() {
-    noteTimer?.cancel()
     noteShown = true
-    // Unstructured: the note holds a moment, then fades; a new note or the visit ending cancels it.
-    noteTimer = Task { [weak self] in
-      guard (try? await Task.sleep(for: Motion.noteHold)) != nil, let self, let chrome = self.chrome else {
+    // The note holds a moment, then fades; a new note or the visit ending takes its hold away.
+    noteHold.start(for: Motion.noteHold) { [weak self] in
+      guard let self, let chrome else {
         return
       }
-      self.noteShown = false
-      self.apply(chrome)
+      noteShown = false
+      apply(chrome)
     }
   }
 }

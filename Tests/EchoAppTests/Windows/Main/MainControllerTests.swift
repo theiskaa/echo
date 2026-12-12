@@ -12,7 +12,7 @@ struct MainControllerTests {
   private func controller(_ preferences: Preferences) -> MainController {
     let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-main-nowhere")
     let hidden = HiddenWindows()
-    let pane = PicturePane(preferences: preferences, leftOut: hidden)
+    let pane = PicturePane.bare(preferences, leftOut: hidden)
     let echo = EchoController(
       thisMac: .failure(.identityUnavailable),
       tailnet: Tailnet { [] },

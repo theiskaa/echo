@@ -30,10 +30,9 @@ struct PicturePaneTests {
   private func pane(_ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
     let suite = "echo-tests-pane"
     let defaults = try #require(UserDefaults(suiteName: suite))
-    let pane = PicturePane(preferences: Preferences(defaults), leftOut: HiddenWindows())
     var events = PaneEvents.none
     events.resized = told
-    pane.events = events
+    let pane = PicturePane.bare(Preferences(defaults), events: events)
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     return pane
   }

@@ -89,12 +89,7 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     root.addSubview(updateCard)
     contentView = root
     hosting.frame = root.bounds
-    pane.cardMoved = { [weak self] in self?.placeUpdateCard() }
     delegate = self
-    pane.hostWindow = self
-    pane.reshaped = { [weak self] in self?.grow(to: $0) }
-    pane.ended = { [weak self] in self?.goBack() }
-    pane.controlChanged = { [weak self] in self?.settleEdges() }
     layoutRectObservation = observe(\.contentLayoutRect) { [weak self] _, _ in
       MainActor.assumeIsolated {
         self?.measureBand()
@@ -164,8 +159,8 @@ final class MainWindow: NSWindow, NSWindowDelegate {
     super.sendEvent(event)
   }
 
-  // The update card in the window's bottom-trailing corner, above the picture's card where the two would meet.
-  private func placeUpdateCard() {
+  /// Places the update card in the window's bottom-trailing corner, above the picture's card where the two would meet.
+  func placeUpdateCard() {
     guard let root = contentView else { return }
     updateCard.place(in: CornerCardPlace.area(in: root.bounds, above: pane.cardFrame(in: root)))
   }

@@ -64,7 +64,7 @@ final class ViewerControllerTests {
     return ViewerController(
       thisMac: thisMac,
       preferences: preferences,
-      pane: PicturePane(preferences: preferences, leftOut: HiddenWindows()),
+      pane: .bare(preferences),
       dial: { _, name, _, _, _ async throws(LinkError) in throw .unreachable(name) },
       present: {},
       download: {},

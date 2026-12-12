@@ -10,7 +10,9 @@ import EchoWire
 final class PaneInput {
   private let picture: PictureView
   private let preferences: Preferences
+  private let window: () -> NSWindow?
   private let onToggle: () -> Void
+  private let controlChanged: () -> Void
   private var input: VisitInput?
   private var chrome: ViewerChromeState?
   private var covered = false
@@ -31,10 +33,6 @@ final class PaneInput {
     self?.onToggle()
   }
 
-  /// The window the picture is in, asked whether it is key.
-  weak var window: NSWindow?
-  /// Called as control starts or stops reaching the other Mac.
-  var controlChanged: () -> Void = {}
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
 
@@ -43,13 +41,21 @@ final class PaneInput {
   /// - Parameters:
   ///   - picture: The view the person's pointer, clicks, scrolls and keys are taken from.
   ///   - preferences: Whether system shortcuts go to the other Mac, and the control shortcut.
-  ///   - onToggle: Called on the control shortcut, which takes control or gives it back.
-  init(picture: PictureView, preferences: Preferences, onToggle: @escaping () -> Void) {
+  ///   - window: The window the picture is in, asked whether it is key, once it is made.
+  ///   - onToggle: Called on the control shortcut the tap caught, which takes control or gives it back.
+  ///   - controlChanged: Called as control starts or stops reaching the other Mac.
+  init(
+    picture: PictureView,
+    preferences: Preferences,
+    window: @escaping () -> NSWindow?,
+    onToggle: @escaping () -> Void,
+    controlChanged: @escaping () -> Void
+  ) {
     self.picture = picture
     self.preferences = preferences
+    self.window = window
     self.onToggle = onToggle
-    picture.shortcut = { [preferences] in preferences.controlShortcut }
-    picture.onToggle = onToggle
+    self.controlChanged = controlChanged
   }
 
   /// A key the tap caught, sent only while control reaches the other Mac: the tap can outlast control for a moment,
@@ -125,6 +131,7 @@ final class PaneInput {
     }
     controlling = wanted
     if wanted, let input {
+      let window = window()
       window?.makeFirstResponder(picture)
       picture.isTakingInput = true
       input.arrive()
@@ -133,7 +140,7 @@ final class PaneInput {
         input.input(.key(key))
       }
       keyUps = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
-        guard let self, let window = self.window, event.window === window, event.modifierFlags.contains(.command)
+        guard let self, let window = self.window(), event.window === window, event.modifierFlags.contains(.command)
         else {
           return event
         }
@@ -161,7 +168,8 @@ final class PaneInput {
 
   // The window's focus as AppKit and this Mac have it now.
   private var focus: WindowFocus {
-    WindowFocus(
+    let window = window()
+    return WindowFocus(
       isKey: window?.isKeyWindow == true,
       isOnActiveSpace: window?.isOnActiveSpace == true,
       isAway: away.isAway
