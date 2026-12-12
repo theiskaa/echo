@@ -88,6 +88,27 @@ struct DoorPace<Address: Hashable & Sendable>: Sendable {
     places[address] = taking
   }
 
+  /// A connection from `address` that took a place was let in after all: the place it took is given back, unless it
+  /// came back already.
+  ///
+  /// - Parameters:
+  ///   - address: Where it came from.
+  ///   - now: The time on the clock.
+  mutating func gaveBack(_ address: Address, at now: Duration) {
+    guard var taking = places[address] else {
+      return
+    }
+    let back = back(taking, at: now)
+    taking.taken -= back
+    taking.since += every * back
+    guard taking.taken > 0 else {
+      places[address] = nil
+      return
+    }
+    taking.taken -= 1
+    places[address] = taking
+  }
+
   // Makes room for one more address: the one whose places all come back soonest is forgotten, one whose places are
   // all back already first of all.
   private mutating func forget() {

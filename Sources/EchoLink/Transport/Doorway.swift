@@ -47,8 +47,9 @@ final class Doorway: Sendable {
   }
 
   /// A connection's first stream showed a key that isn't paired. One from an address with no place left is turned away
-  /// at once; otherwise it waits, and when that makes too many, the oldest from the address
-  /// with the most waiting is turned away.
+  /// at once; otherwise it takes one of its address's places as it starts to wait, so connections arriving together
+  /// never share the last place, and gets it back once let in. When that makes too many waiting, the oldest from the
+  /// address with the most waiting is turned away.
   ///
   /// - Parameters:
   ///   - address: Where it came from; those whose address can't be read are never paced, and count as one address in
@@ -60,15 +61,17 @@ final class Doorway: Sendable {
       let ticket = state.next
       state.next += 1
       let time = now()
-      if let address, state.pace.free(for: address, at: time) == 0 {
-        return (ticket, turnAway)
+      if let address {
+        guard state.pace.free(for: address, at: time) > 0 else {
+          return (ticket, turnAway)
+        }
+        state.pace.left(address, at: time)
       }
       state.waiting.append(Waiting(ticket: ticket, address: address, turnAway: turnAway))
       guard state.waiting.count > room else {
         return (ticket, nil)
       }
       let crowded = state.waiting.remove(at: Self.crowded(state.waiting))
-      Self.left(crowded, in: &state, at: time)
       return (ticket, crowded.turnAway)
     }
     turned?()
@@ -81,20 +84,20 @@ final class Doorway: Sendable {
   /// - Parameter ticket: Its ticket.
   func letIn(_ ticket: Int) {
     state.withLock { state in
-      _ = Self.stopsWaiting(ticket, in: &state)
+      let waiting = Self.stopsWaiting(ticket, in: &state)
+      if let address = waiting?.address {
+        state.pace.gaveBack(address, at: now())
+      }
     }
   }
 
-  /// The connection ended. One that was still waiting, so never let in, takes one of its address's places for a while.
-  /// Calling it again, or after the connection was let in or turned away, does nothing.
+  /// The connection ended. One that was still waiting, so never let in, keeps the place it took for a while. Calling it
+  /// again, or after the connection was let in or turned away, does nothing.
   ///
   /// - Parameter ticket: Its ticket.
   func leave(_ ticket: Int) {
     state.withLock { state in
-      guard let waiting = Self.stopsWaiting(ticket, in: &state) else {
-        return
-      }
-      Self.left(waiting, in: &state, at: now())
+      _ = Self.stopsWaiting(ticket, in: &state)
     }
   }
 
@@ -135,12 +138,5 @@ final class Doorway: Sendable {
     }
     let most = counts.values.max() ?? 0
     return waiting.firstIndex { counts[$0.address] == most } ?? 0
-  }
-
-  // A connection that waited leaves without being let in: its address, when known, gives up a place.
-  private static func left(_ waiting: Waiting, in state: inout State, at now: Duration) {
-    if let address = waiting.address {
-      state.pace.left(address, at: now)
-    }
   }
 }

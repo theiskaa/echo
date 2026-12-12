@@ -19,6 +19,18 @@ struct DoorwayTests {
     #expect(turned.all == ["first"])
   }
 
+  @Test("connections arriving together never share an address's last place, and one let in gives back the one it took")
+  func placeTakenAsItWaits() {
+    let doorway = Doorway(room: 8, pace: DoorPace(room: 1, every: .seconds(10)), now: { .zero })
+    let turned = Recorder<String>()
+    let first = doorway.enter(from: "10.0.0.1") { turned.record("first") }
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("second") }
+    #expect(turned.all == ["second"])
+    doorway.letIn(first)
+    _ = doorway.enter(from: "10.0.0.1") { turned.record("third") }
+    #expect(turned.all == ["second"])
+  }
+
   @Test("a crowd over several addresses turns its own away while it has more waiting than a lone Mac from elsewhere")
   func severalAddresses() {
     let doorway = Doorway(room: 8, now: { .zero })
