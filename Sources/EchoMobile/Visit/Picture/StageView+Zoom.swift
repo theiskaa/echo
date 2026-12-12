@@ -293,7 +293,10 @@
       }
       scroll(to: offset, by: .hand)
       rests(at: offset)
-      UIAccessibility.post(notification: .pageScrolled, argument: accessibilityValue)
+      if let said = accessibilityValue {
+        AccessibilityNotification.PageScrolled(said)
+          .post()
+      }
       return true
     }
 
