@@ -1,0 +1,212 @@
+#if DEBUG
+  extension PreviewStates {
+    /// The window under Settings, at `settings`.
+    static func mobileWithSettings(_ settings: MobileSettingsState) -> MobileMainState {
+      var state = mobileHome
+      state.settings = settings
+      return state
+    }
+
+    /// isswork's page in Settings with the editor of its name and icon open, the sidebar following the draft too.
+    static var mobileSettingsMacEditing: MobileMainState {
+      var state = mobileRenaming
+      state.settings = mobileSettingsEditing
+      return state
+    }
+
+    static var mobileSettings: MobileSettingsState {
+      MobileSettingsState(
+        title: "Settings",
+        close: "Close",
+        closesOnEscape: true,
+        path: [],
+        sections: [
+          [
+            SettingsSectionRow(section: .general, title: "General", value: SampleDevice.current.name),
+            SettingsSectionRow(section: .macs, title: "Macs", badge: "2"),
+          ],
+          [
+            SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
+            SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
+            SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
+          ],
+          [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
+        ],
+        general: MobileGeneralSettingsState(
+          thisDevice: "This \(SampleDevice.current.name)",
+          name: NameFieldState(label: "Name", text: "", placeholder: SampleDevice.current.name),
+          footnote: "Your Macs see this name."
+        ),
+        macs: MobileMacsSettingsState(
+          list: MacListState(
+            title: "Paired Macs",
+            macs: [
+              pairedMac("isswork", "isswork.local", "laptopcomputer"),
+              pairedMac("Studio", "studio.example.ts.net", "macstudio"),
+            ],
+            empty: "None yet. A Mac you pair with is listed here.",
+            footnote: nil
+          ),
+          add: "Add a Mac…",
+          edit: "Edit…",
+          editor: nil,
+          address: "Address",
+          pointing: [
+            "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0),
+            "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2),
+          ],
+          pointingFootnote: "Default follows Settings › Touch.",
+          forgetMac: "Forget This Mac",
+          forget: "Forget"
+        ),
+        picture: PicturePageState(
+          title: nil,
+          showStats: nil,
+          saveEnergy: SwitchRowState(title: "Save Energy", detail: "Automatically", isOn: true),
+          saveEnergyNote: """
+            In Low Power Mode or Low Data Mode, the Mac's picture shows up to 30 frames a second, and in Low Power Mode \
+            this \(SampleDevice.current.name)'s screen sleeps sooner. A warm \(SampleDevice.current.name) slows the \
+            picture either way.
+            """
+        ),
+        keyboard: MobileKeyboardSettingsState(
+          keys: "Keys",
+          customize: "Customize Keys",
+          editor: keyRowEditor,
+          shortcutForm: shortcutEditor,
+          showKeys: MenuRowState(title: "Show Keys", choices: ["Always", "Automatically", "Never"], chosen: 1),
+          haptics: SwitchRowState(title: "Haptics", detail: "A light tap as you press a key", isOn: true),
+          keysFootnote: """
+            Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
+            them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
+            """,
+          keyRepeat: "Key Repeat",
+          repeatDelay: StepperRowState(
+            title: "Delay Until Repeat",
+            steps: 7,
+            step: 2,
+            value: "0.5s",
+            spoken: "0.5 seconds"
+          ),
+          repeatRate: StepperRowState(
+            title: "Key Repeat Rate",
+            steps: 7,
+            step: 4,
+            value: "12 a second",
+            spoken: "12 a second"
+          ),
+          repeatFootnote: """
+            For keys you hold on the keys row and on a keyboard. \(SampleDevice.current.system) doesn't share its own Key \
+            Repeat setting.
+            """,
+          hardwareKeyboard: "Hardware Keyboard",
+          shortcut: ShortcutCardState(
+            keys: ["⌘", "/"],
+            spoken: "⌘/",
+            isRecording: false,
+            title: "Take or give back control",
+            detail: nil,
+            change: "Change Shortcut…",
+            reset: nil
+          ),
+          remaps: SwitchRowState(
+            title: "Use ⌥Tab and ⌥Space for ⌘Tab and ⌘Space on your Mac",
+            detail: nil,
+            isOn: true
+          ),
+          periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
+          hardwareFootnote: """
+            \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
+            key can still send it, as in \(SampleDevice.current.system).
+            """
+        ),
+        touch: MobileTouchSettingsState(
+          pointingTitle: "Pointing",
+          pointing: PointingTilesState(
+            title: "Pointing",
+            choices: [
+              .init(ways: [.touch, .trackpad], title: "Automatically"),
+              .init(ways: [.touch], title: "Touch"),
+              .init(ways: [.trackpad], title: "Trackpad"),
+            ],
+            chosen: 0
+          ),
+          pointingFootnote: """
+            Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
+            Touch: tap what you want to click.
+            Trackpad: slide to move a pointer, tap to click.
+            Use Touch or Use Trackpad in the View menu sets it for one Mac.
+            """,
+          gestures: "Gestures"
+        ),
+        gestures: gestures,
+        about: AboutPageState(
+          name: "Echo",
+          version: "Version 0.1.0 (1)",
+          note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
+          checksForUpdates: nil
+        )
+      )
+    }
+
+    /// A paired Mac as Settings on iOS lists it, by its name, with its address and Forget's question.
+    static func pairedMac(_ name: String, _ address: String, _ symbol: String) -> RememberedMac {
+      RememberedMac(
+        id: name,
+        name: name,
+        detail: address,
+        symbol: symbol,
+        forgetQuestion: "Forget \(name)?",
+        forgetDetail: """
+          To open it again, pair again while you're near it. On \(name), forget this \(SampleDevice.current.name) \
+          too.
+          """,
+        forgetEvent: .forgetOpened(name)
+      )
+    }
+
+    /// Settings with `path` open over its first page.
+    static func mobileSettings(at path: [MobileSettingsPage]) -> MobileSettingsState {
+      var settings = mobileSettings
+      settings.path = path
+      return settings
+    }
+
+    /// Settings' Macs with none paired: no count on the first page, and the list's sentence in its place.
+    static var mobileSettingsNoMacs: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.macs)])
+      settings.sections[0][1].badge = nil
+      settings.macs.list.macs = []
+      return settings
+    }
+
+    /// isswork's page with the editor of its name and icon open, a name typed and Mac mini picked.
+    static var mobileSettingsEditing: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.macs), .mac("isswork")])
+      settings.macs.editor = editor(
+        .mac("isswork"),
+        place: .onPage,
+        name: "Desk",
+        own: "isswork",
+        icon: .macMini,
+        note: "Only this \(SampleDevice.current.name) uses this name."
+      )
+      settings.macs.list.macs[0].name = "Desk"
+      settings.macs.list.macs[0].symbol = MacIcon.macMini.symbol
+      settings.closesOnEscape = false
+      return settings
+    }
+
+    /// Keyboard recording a new control shortcut, after ⌘Tab was typed.
+    static var mobileSettingsRecording: MobileSettingsState {
+      var settings = mobileSettings(at: [.section(.keyboard)])
+      settings.keyboard.shortcut.keys = ["Type a shortcut"]
+      settings.keyboard.shortcut.spoken = "Type a shortcut"
+      settings.keyboard.shortcut.isRecording = true
+      settings.keyboard.shortcut.detail = "\(SampleDevice.current.system) keeps ⌘Tab for itself."
+      settings.keyboard.shortcut.change = "Cancel"
+      settings.closesOnEscape = false
+      return settings
+    }
+  }
+#endif

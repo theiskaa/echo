@@ -1,0 +1,229 @@
+#if DEBUG
+  import SwiftUI
+
+  extension PreviewStates {
+    /// The size in pixels of a MacBook's own display, of a wide one, and of one turned upright.
+    static let displayShape = CGSize(width: 2880, height: 1800)
+    static let wideDisplayShape = CGSize(width: 3440, height: 1440)
+    static let uprightDisplayShape = CGSize(width: 1440, height: 2560)
+
+    /// A stand-in for the Mac's picture on iOS with no live stage over it, where the picture stands in its card's
+    /// room, drawn as the stage draws the picture in the product (``SampleStandIn``).
+    ///
+    /// - Parameter picture: The sample's picture, which says whether its visit controls the Mac.
+    /// - Returns: The stand-in.
+    @MainActor
+    static func mobileStandIn(for picture: MobilePictureState?) -> some View {
+      wallpaper
+        .modifier(SampleStandIn(onStage: false, controlling: picture?.chrome.mode == .controlling))
+    }
+
+    /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its
+    /// control shortcut is iOS's.
+    static var mobileWatched: ViewerChromeState {
+      var chrome = mobileControlled
+      chrome.status = "Watching"
+      chrome.dot = .live
+      chrome.mode = .watching
+      chrome.modeHint = "Switches to Control  ⌘/"
+      return chrome
+    }
+
+    /// What a visit from iOS shows round Studio's picture while the person controls it.
+    static var mobileControlled: ViewerChromeState {
+      var chrome = controlling
+      chrome.showsStats = false
+      chrome.statsLines = []
+      chrome.controlNote.keys = "⌘ /"
+      chrome.modeHint = "Switches to Watch  ⌘/"
+      return chrome
+    }
+
+    /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
+    static let mobileHint = ControlHintState(keys: "⌘ /", words: "takes control", visit: 1)
+
+    /// The trackpad's first-use card, in the words iOS shows in English.
+    static let trackpadTip = TrackpadTipState(
+      title: "This is your trackpad",
+      words: """
+        Slide a thumb here to move the pointer. Tap to click. Two fingers scroll, and a two-finger tap right-clicks.
+        """,
+      note: "Slide to move the pointer. Tap to click.",
+      done: "Got It"
+    )
+
+    /// The line at the picture's foot after ⌘Tab went to this device.
+    static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
+
+    /// Studio's picture paused by a reconnect that has lasted: dimmed, under Reconnecting and what to check.
+    static let mobilePaused = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
+
+    /// A picture in each shape a room may have to fit, and one before the Mac says its display.
+    static let mobilePictures = [
+      PreviewSample(name: "wide", state: MobilePictureState(shape: wideDisplayShape, chrome: mobileWatched)),
+      PreviewSample(name: "upright", state: MobilePictureState(shape: uprightDisplayShape, chrome: mobileWatched)),
+      PreviewSample(name: "unknown", state: MobilePictureState(shape: nil, chrome: mobileWatched)),
+    ]
+
+    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
+    /// controls, with the list of Macs away.
+    static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
+      let controls = picture.chrome
+      var state = mobileHome
+      state.stage = .picture
+      state.isOnStage = true
+      state.columns = .page
+      state.bar = HeaderState(
+        name: picture.chrome.name,
+        status: picture.chrome.status,
+        dot: picture.chrome.dot,
+        controls: controls,
+        leave: picture.chrome.trailing,
+        pulse: 0
+      )
+      state.picture = picture
+      state.picture?.trackpadRoom = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
+      state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
+      let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
+      let line = steady ? "\(picture.chrome.status) · this network" : picture.chrome.status
+      return visiting(line, isDimmed: picture.chrome.dimmed, in: state)
+    }
+
+    /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
+    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and Studio's own, in a View
+    /// menu of their own two columns wide.
+    static func windowItems(
+      keys: String,
+      keyboard: String? = nil,
+      keyboardUp: Bool = false,
+      sends: Bool
+    ) -> WindowItemsState {
+      // While controlling, the way to point switches to the other of the device's own.
+      let other =
+        SampleDevice.current.trackpad
+        ? PointingItemState(title: "Use Touch", symbol: KeyRowSymbols.touchMode)
+        : PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
+      let pointing = sends ? other : nil
+      guard !SampleDevice.current.menuBar else {
+        return WindowItemsState(keys: keys, customize: customizeKeys, pointing: pointing)
+      }
+      let studio = MacItemsState(
+        name: "Studio",
+        symbol: MacIcon.macStudio.symbol,
+        switchApps: "Switch Apps on Studio",
+        spotlight: "Spotlight on Studio",
+        quitApp: "Quit App on Studio",
+        sends: sends
+      )
+      return WindowItemsState(
+        keys: keys,
+        customize: customizeKeys,
+        keyboard: keyboard,
+        keyboardUp: keyboardUp,
+        pointing: pointing,
+        mac: studio,
+        ownMenu: true
+      )
+    }
+
+    static var mobileWatching: MobileMainState {
+      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched, hint: mobileHint))
+    }
+
+    /// Studio's picture as control begins, under the control note.
+    static var mobileControlling: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
+    }
+
+    /// Studio's picture the first time it is controlled in Trackpad mode: the trackpad's first-use card in the room.
+    static var mobileTrackpadTip: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      var picture = MobilePictureState(shape: displayShape, chrome: chrome)
+      picture.trackpadTip = trackpadTip
+      return mobileShowing(picture)
+    }
+
+    /// Studio's picture while controlling, after ⌘Tab went to this device.
+    static var mobileSwitchLine: MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, hint: mobileSwitchHint))
+    }
+
+    /// Studio's picture while controlling, above the keys row at the foot of its room, as Show Keys asked, the card
+    /// risen `lift` points, as it rises clear of a keyboard.
+    static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
+      var chrome = mobileControlled
+      chrome.status = "Controlling"
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, lift: lift))
+      state.keys = row
+      state.windowItems?.keys = hideKeys
+      return state
+    }
+
+    /// The bar's menu item that brings the keys row back, the one that hides it, and the one that opens Customize Keys.
+    static let showKeys = "Show Keys"
+    static let hideKeys = "Hide Keys"
+    static let customizeKeys = "Customize Keys…"
+
+    /// Studio's picture while controlling with Show Keys at Never and no hardware keyboard: no keys row, so the View
+    /// menu brings Echo's keyboard up and puts it away, here with the keyboard up.
+    static var mobileNeverKeyboard: MobileMainState {
+      var state = mobileControlling
+      state.windowItems = windowItems(keys: showKeys, keyboard: "Hide Keyboard", keyboardUp: true, sends: true)
+      return state
+    }
+
+    /// Studio's picture while controlling with the keys row hidden: the View menu holds Show Keyboard, and, with no
+    /// menu bar, Studio's own items.
+    static var mobileViewMenu: MobileMainState {
+      var state = mobileControlling
+      state.windowItems = windowItems(keys: showKeys, keyboard: "Show Keyboard", sends: true)
+      return state
+    }
+
+    /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
+    static var mobileKeysPaused: MobileMainState {
+      var chrome = stillReconnecting
+      chrome.controlReturns = true
+      var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+      state.keys = keyRowPaused
+      return state
+    }
+
+    /// Studio's picture at 100%, where it has its whole room and scrolls in it.
+    static var mobileActualSize: MobileMainState {
+      var chrome = mobileWatched
+      chrome.scale = .actual
+      return mobileShowing(MobilePictureState(shape: nil, chrome: chrome))
+    }
+
+    /// Studio's picture at 100% while controlling: it has its whole room, the keys row over the room's foot, where the
+    /// picture scrolls clear of it.
+    static var mobileKeysActualSize: MobileMainState {
+      var state = mobileKeys(keyRow)
+      state.picture?.shape = nil
+      state.picture?.chrome.scale = .actual
+      return state
+    }
+
+    /// Studio's picture with the stats over it.
+    static var mobileStats: MobileMainState {
+      var chrome = mobileWatched
+      chrome.showsStats = true
+      chrome.statsLines = controlling.statsLines
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+    }
+
+    /// Studio's picture with one display, so no display menu shows.
+    static var mobileOneDisplay: MobileMainState {
+      var chrome = mobileWatched
+      chrome.displays = []
+      chrome.shownDisplayName = nil
+      return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
+    }
+  }
+#endif
