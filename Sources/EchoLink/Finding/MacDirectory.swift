@@ -1,3 +1,5 @@
+import Network
+
 /// The Macs one look knows of, and which of them are one Mac: the paired Macs, the Macs found on the tailnet and on
 /// the local network, and what each address answered when asked whether it is sharing. Once an address has answered,
 /// its key says which Mac it is, so another Mac of the same name is never taken for a paired one; until then its name
@@ -59,10 +61,10 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   /// The Macs found, each once. The same Mac on both lists, as "work.tail1234.ts.net" and "work.local", is
-  /// listed once, by the tailnet, which reaches it anywhere, unless the tailnet can't reach it now (offline there, or
-  /// not answering as sharing while its local address does): then by the local network, where it is. Two that share a
-  /// name but answered with different keys are two Macs; two addresses that answered with one key are one Mac, listed
-  /// by the first.
+  /// listed once, by the tailnet, which reaches it anywhere, unless the tailnet can't reach it now (offline there, not
+  /// known to be online there and not answering as sharing, or not answering as sharing while its local address does):
+  /// then by the local network, where it is. Two that share a name but answered with different keys are two Macs; two
+  /// addresses that answered with one key are one Mac, listed by the first.
   public var found: [FoundMac] {
     var shadowed: Set<String> = []
     let network = onNetwork.filter { mac in
@@ -70,7 +72,8 @@ public struct MacDirectory: Equatable, Sendable {
         if let one = key(at: known.address), let other = key(at: mac.address), one != other {
           continue
         }
-        let unreachable = !known.online || (isSharing(known.address) == false && isSharing(mac.address) == true)
+        let reaches = known.online == true || isSharing(known.address) == true
+        let unreachable = !reaches || (isSharing(known.address) == false && isSharing(mac.address) == true)
         guard unreachable else {
           return false
         }
@@ -89,10 +92,12 @@ public struct MacDirectory: Equatable, Sendable {
   }
 
   /// The addresses to ask whether they are sharing, each once: the paired Macs first, found, or at the address each
-  /// was opened at and at its route, then the other Macs found online, at most ``othersAsked`` of them, so a large
-  /// tailnet or a busy network never holds a paired Mac back or sends this Mac's certificate to everything on it.
-  /// Every address is asked, also one that shares another's name, so two Macs of one name are told apart. The others
-  /// are chosen before those already asked are left out, so a look's second round never asks more of them.
+  /// was opened at and at its route, then the other Macs found and not offline, at most ``othersAsked`` of them, so a
+  /// large tailnet or a busy network never holds a paired Mac back or sends this Mac's certificate to everything on
+  /// it. Of the others, those known to be online come first, the tailnet's then the local network's, and those only
+  /// kept from a list last, so a list gone stale never crowds out a Mac heard now. Every address is asked, also one
+  /// that shares another's name, so two Macs of one name are told apart. The others are chosen before those already
+  /// asked are left out, so a look's second round never asks more of them.
   ///
   /// - Parameter asked: Addresses already asked in this look.
   /// - Returns: Each address once.
@@ -105,9 +110,9 @@ public struct MacDirectory: Equatable, Sendable {
       }
       asking.append(address)
     }
-    let online = everyFound.filter(\.online)
+    let present = everyFound.filter { $0.online != false }
     let isPaired = { (mac: FoundMac) in paired.contains { Self.sameByName($0, mac) } }
-    for mac in online where isPaired(mac) {
+    for mac in present where isPaired(mac) {
       add(mac.address)
     }
     for mac in paired where !everyFound.contains(where: { Self.sameByName(mac, $0) }) {
@@ -118,9 +123,11 @@ public struct MacDirectory: Equatable, Sendable {
         }
       }
     }
-    for mac in online.filter({ !isPaired($0) })
-      .prefix(Self.othersAsked)
-    {
+    let others = present.filter { !isPaired($0) }
+    let known = others.filter { $0.online == true }
+    let kept = others.filter { $0.online == nil }
+    let first = known + kept
+    for mac in first.prefix(Self.othersAsked) {
       add(mac.address)
     }
     return asking.filter { !asked.contains($0) }
@@ -184,8 +191,12 @@ public struct MacDirectory: Equatable, Sendable {
     return address == found.name || host(address) == host(found.address)
   }
 
-  // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work".
+  // A host name's first label, lowercased: "Work.local" and "work.tail1234.ts.net" are both "work". An address, as
+  // "100.64.0.1" or "fd7a:115c:a1e0::1", is whole, so no two addresses are taken for one Mac by their first part.
   static func host(_ address: String) -> String {
+    if IPv4Address(address) != nil || IPv6Address(address) != nil {
+      return address.lowercased()
+    }
     let labels = address.split(separator: ".")
     let label = labels.first.map(String.init) ?? address
     return label.lowercased()

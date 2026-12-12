@@ -24,6 +24,6 @@ extension FoundMac {
           .map(String.init)
         return FoundMac(name: name ?? address, address: address, online: peer.online ?? false)
       }
-      .sorted { ($0.online ? 0 : 1, $0.name) < ($1.online ? 0 : 1, $1.name) }
+      .sorted { ($0.online == true ? 0 : 1, $0.name) < ($1.online == true ? 0 : 1, $1.name) }
   }
 }

@@ -23,7 +23,7 @@ enum SetupPresenter {
       }
     let left = rows.filter { !$0.isOn }
       .map(\.title)
-    let online = facts.onTailnet.filter(\.online)
+    let online = facts.onTailnet.filter { $0.online == true }
       .map(\.name)
     let nearby = facts.onNetwork.map(\.name)
     return SetupState(

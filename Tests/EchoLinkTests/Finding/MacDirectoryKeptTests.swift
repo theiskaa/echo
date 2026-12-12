@@ -1,0 +1,70 @@
+import Foundation
+import Testing
+
+@testable import EchoLink
+
+/// Macs only kept from a list another Mac handed over, which may be long gone, beside those found now.
+struct MacDirectoryKeptTests {
+  private static let key = KeyHash(bytes: Data(repeating: 3, count: 32))
+  private static let other = KeyHash(bytes: Data(repeating: 4, count: 32))
+
+  private static func kept(_ name: String, at address: String) -> FoundMac {
+    FoundMac(name: name, address: address, online: nil)
+  }
+
+  @Test("two tailnet addresses are two Macs, never one taken for the other by their first part")
+  func addressesWhole() {
+    #expect(MacDirectory.host("100.64.0.1") == "100.64.0.1")
+    #expect(MacDirectory.host("FD7A:115C:A1E0::1") == "fd7a:115c:a1e0::1")
+    #expect(MacDirectory.host("Work.local") == "work")
+    let paired = PairedMac(name: "Studio", address: "100.64.0.1", key: Self.key, mayConnectHere: false)
+    let directory = MacDirectory(
+      paired: [paired],
+      onTailnet: [FoundMac(name: "desk", address: "100.64.0.2", online: true)]
+    )
+    #expect(directory.listed.first?.address == "100.64.0.1")
+    #expect(directory.opening("100.64.0.2").expecting == nil)
+  }
+
+  @Test("a full kept list never crowds out a Mac heard on this network now")
+  func keptLast() {
+    let numbers = 0..<MacDirectory.othersAsked
+    let kept = numbers.map { Self.kept("kept\($0)", at: "100.64.1.\($0)") }
+    let heard = FoundMac(name: "desk", address: "desk.local", online: true)
+    let directory = MacDirectory(onTailnet: kept, onNetwork: [heard])
+    let asking = directory.toAsk()
+    #expect(asking.first == "desk.local")
+    #expect(asking.count == MacDirectory.othersAsked)
+  }
+
+  @Test("a paired Mac only kept on a list, not answering, reads as out of reach and can still be opened")
+  func keptNeverOnline() {
+    let paired = PairedMac(name: "Studio", address: "studio.local", key: Self.key, mayConnectHere: false)
+    var directory = MacDirectory(paired: [paired], onTailnet: [Self.kept("studio", at: "100.64.0.2")])
+    directory.answered("studio.local", with: nil)
+    directory.answered("100.64.0.2", with: nil)
+    let row = directory.listed.first
+    #expect(row?.online == nil)
+    #expect(row?.sharing == false)
+    #expect(row?.address == "studio.local")
+  }
+
+  @Test("a kept address that answers with the paired Mac's key is where the paired Mac is")
+  func keptAnswering() {
+    let paired = PairedMac(name: "Studio", address: "studio.local", key: Self.key, mayConnectHere: false)
+    var directory = MacDirectory(paired: [paired], onTailnet: [Self.kept("studio", at: "100.64.0.2")])
+    directory.answered("studio.local", with: nil)
+    directory.answered("100.64.0.2", with: Self.key)
+    #expect(directory.listed.first?.address == "100.64.0.2")
+    #expect(directory.listed.first?.sharing == true)
+  }
+
+  @Test("a kept address that doesn't answer never hides the same Mac found on this network")
+  func keptNeverShadows() {
+    let directory = MacDirectory(
+      onTailnet: [Self.kept("desk", at: "desk.tail1234.ts.net")],
+      onNetwork: [FoundMac(name: "desk", address: "desk.local", online: true)]
+    )
+    #expect(directory.found.map(\.address) == ["desk.local"])
+  }
+}

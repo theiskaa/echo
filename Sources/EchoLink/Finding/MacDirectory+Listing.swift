@@ -32,7 +32,10 @@ extension MacDirectory {
     return paired.compactMap { mac in
       mac.address.map { address in
         let seen = found.first { same(mac, $0) } ?? found.first { $0.address == address }
-        let shown = reached(mac, near: seen?.online == true ? seen?.address ?? address : address)
+        // Where it was found, when that is known to be online or answered with its key: a Mac only kept from a list
+        // may be long gone.
+        let there = seen.map { $0.online == true || key(at: $0.address) == mac.key } ?? false
+        let shown = reached(mac, near: there ? seen?.address ?? address : address)
         let answered = key(at: shown)
         let elsewhere = answered.map { $0 != mac.key && pairedKeys.contains($0) } ?? false
         guard !elsewhere, listed.insert(shown).inserted else {
@@ -51,7 +54,7 @@ extension MacDirectory {
           id: shown,
           name: mac.name,
           address: shown,
-          online: seen?.online,
+          online: seen?.online ?? nil,
           sharing: isSharing(shown),
           otherKey: answered.map { $0 != mac.key } ?? false,
           pairedKey: mac.key
