@@ -186,6 +186,13 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults, kind: .iPhone).trackpadTipDone)
   }
 
+  @Test("a trackpad's card put away before this version shows once more, as it may have gone before it could be read")
+  func trackpadTipShowsAgain() throws {
+    let suite = try TestDefaults()
+    suite.defaults.set(true, forKey: "trackpadTip")
+    #expect(!MobilePreferences(suite.defaults, kind: .iPhone).trackpadTipDone)
+  }
+
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")
   func refusedReadsAsStandard() throws {
     let suite = try TestDefaults()

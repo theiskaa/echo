@@ -22,11 +22,11 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
-  /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click, so the trackpad's
-  /// first-use card has done its work.
+  /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click once the trackpad's
+  /// first-use card had stood long enough to be read, so it has done its work.
   private(set) var learnedTrackpad = false
-  // What of the trackpad the person has used: a finger moving the pointer, and a tap.
-  @ObservationIgnored private var trackpadUse = (moved: false, tapped: false)
+  // What of the trackpad the person has used since its card was read.
+  @ObservationIgnored private var learning = TrackpadLearning()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
   /// focus on the Mac entered a field.
   var typing = false {
@@ -91,6 +91,7 @@ final class StageInput {
       withMutation(keyPath: \.touchMode) {
         touch.mode = newValue
       }
+      trackpadRoomChanged()
     }
   }
   /// Whether the picture's room is a trackpad now: while the person controls the Mac in Trackpad mode, when a finger
@@ -321,6 +322,7 @@ final class StageInput {
       for follower in followers.values {
         follower.controlChanged(wanted)
       }
+      trackpadRoomChanged()
     }
     if taking != takesKeys {
       takesKeys = taking
@@ -341,16 +343,21 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
-  // The person used the trackpad: once a finger has moved the pointer and a tap clicked in Trackpad mode, they know it.
+  // The person used the trackpad: once a finger has moved the pointer and a tap clicked in Trackpad mode, after its
+  // card could be read, they know it.
   func usedTrackpad(moved: Bool = false, tapped: Bool = false) {
-    guard touchMode == .trackpad, !learnedTrackpad else {
+    guard roomIsTrackpad, !learnedTrackpad else {
       return
     }
-    trackpadUse.moved = trackpadUse.moved || moved
-    trackpadUse.tapped = trackpadUse.tapped || tapped
-    if trackpadUse.moved, trackpadUse.tapped {
+    learning.used(moved: moved, tapped: tapped, at: elapsed())
+    if learning.learned {
       learnedTrackpad = true
     }
+  }
+
+  // The room became a trackpad, or stopped being one, as control or the way to point changed.
+  private func trackpadRoomChanged() {
+    learning.room(isTrackpad: roomIsTrackpad, at: elapsed())
   }
 
   // What the person last used on the picture.

@@ -38,7 +38,8 @@ final class MobilePreferences {
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
-    static let trackpadTip = "trackpadTip"
+    // Not "trackpadTip", which the first touches set before the card could be read: every device shows it once more.
+    static let trackpadTip = "trackpadTipRead"
   }
 
   // The zoom to type at first: 100%.
@@ -133,8 +134,8 @@ final class MobilePreferences {
     didSet { defaults.set(gestureTipShown, forKey: Key.gestureTip) }
   }
 
-  /// Whether the trackpad's first-use card was put away, or the person moved the pointer and clicked with it, so it
-  /// never shows again.
+  /// Whether the trackpad's first-use card was put away, or the person moved the pointer and clicked with it once it
+  /// could be read, so it never shows again.
   var trackpadTipDone: Bool {
     didSet { defaults.set(trackpadTipDone, forKey: Key.trackpadTip) }
   }

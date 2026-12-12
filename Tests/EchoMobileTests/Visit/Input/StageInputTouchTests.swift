@@ -72,15 +72,29 @@ struct StageInputTouchTests {
     #expect(pointer.buttons.isEmpty)
   }
 
-  @Test("the trackpad is learned once a finger moved the pointer and a tap clicked in Trackpad mode, not in Touch mode")
-  func learnsTheTrackpad() {
+  @Test("a move and a tap the moment control starts in Trackpad mode leave the trackpad's card up, unread")
+  func firstTouchesLeaveTheCard() {
     let (input, _) = StageInput.controlling()
     input.touchMode = .trackpad
+    input.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
+    input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
+    #expect(!input.learnedTrackpad)
+  }
+
+  @Test("the trackpad is learned by a move and a tap once its card could be read, in Trackpad mode, not in Touch mode")
+  func learnsTheTrackpad() {
+    let clock = ManualClock()
+    let (input, _) = StageInput.kept(clock: clock)
+    input.show(.controlling)
+    input.touchMode = .trackpad
+    clock.advance(by: TrackpadLearning.reading)
     input.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
     #expect(!input.learnedTrackpad)
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
     #expect(input.learnedTrackpad)
-    let (touch, _) = StageInput.controlling()
+    let (touch, _) = StageInput.kept(clock: clock)
+    touch.show(.controlling)
+    clock.advance(by: TrackpadLearning.reading)
     touch.tap(Click.primary, at: landed, in: picture, time: .zero)
     touch.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
     #expect(!touch.learnedTrackpad)
