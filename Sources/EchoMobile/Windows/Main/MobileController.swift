@@ -103,7 +103,7 @@ final class MobileController {
   @ObservationIgnored private var noting: Task<Void, Never>?
   // Where the visit was opened, and whether its Mac has let this device in since: where leaving it lands.
   @ObservationIgnored private var began = LeaveLanding.home
-  @ObservationIgnored private var letIn = false
+  @ObservationIgnored private(set) var letIn = false
 
   /// Creates the controller; nothing is looked for until the scene becomes active.
   ///

@@ -322,8 +322,8 @@ struct MobileControllerScanTests {
     controller.send(.main(.select(.mac("studio.local"))))
     controller.send(.main(.open(id: "studio.local")))
     try await host.letIn()
-    await eventually { controller.stage?.visit.shown?.letIn == true }
-    await settle()
+    // The window takes in that the Mac let this device in a turn after the visit says so, and leaving lands by it.
+    await eventually { controller.letIn }
     controller.send(.goBack)
     controller.send(.main(.select(.add)))
     controller.send(.scan(.open))
