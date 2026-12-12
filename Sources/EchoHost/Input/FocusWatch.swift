@@ -2,21 +2,19 @@ import CoreGraphics
 import EchoWire
 
 /// The focus of the app in front while it follows a display, observing only that app, and only while following: told
-/// on each change for a viewer showing a part of the display, as a phone zoomed in to read sharp follows the caret, and
-/// otherwise only as whether it takes typing or its turn changes, for a viewer whose on-screen keyboard follows the
-/// Mac's text fields. The turn goes up as focus is newly placed: another element or another app, or a click on the
-/// element that has focus, never as following starts. An app that didn't answer a read in time isn't looked at again
-/// until it is heard from or another comes to the front. An app that refuses observers, as Chromium's do unless their
-/// whole accessibility tree is switched on, which Echo never does, is told as nothing known. A class, as the
-/// workspace's and Accessibility's callbacks reach it from the observers they hold.
+/// on each change, the caret moving as the person types among them, so a zoomed view follows the caret and an
+/// on-screen keyboard follows the Mac's text fields, but never the same focus twice in a row. The turn goes up as
+/// focus is newly placed: another element or another app, or a click on the element that has focus, never as following
+/// starts. An app that didn't answer a read in time isn't looked at again until it is heard from or another comes to
+/// the front. An app that refuses observers, as Chromium's do unless their whole accessibility tree is switched on,
+/// which Echo never does, is told as nothing known. A class, as the workspace's and Accessibility's callbacks reach it
+/// from the observers they hold.
 @MainActor
 final class FocusWatch {
   private let source: FocusSource
   private let report: @Sendable (Focus) -> Void
   // The display followed, in global points.
   private var display: CGRect?
-  // Whether every change is told, for a viewer showing a part of the display.
-  private var everything = false
   private var app: pid_t?
   private var stopFronts: (() -> Void)?
   private var stopApp: (() -> Void)?
@@ -40,24 +38,16 @@ final class FocusWatch {
 
   /// Follows the focus on a display, telling it at once, or stops.
   ///
-  /// - Parameters:
-  ///   - display: The display's bounds in global points; nil stops.
-  ///   - everything: Whether every change is told, the caret and the window moving among them, or only whether what
-  ///     has focus takes typing and its turn.
-  func follow(_ display: CGRect?, everything: Bool) {
+  /// - Parameter display: The display's bounds in global points; nil stops.
+  func follow(_ display: CGRect?) {
     self.display = display
     guard display != nil else {
       stop()
       return
     }
-    let modeChanged = everything != self.everything
-    self.everything = everything
     if stopFronts == nil {
       stopFronts = source.fronts { [weak self] app in self?.frontChanged(app) }
     } else {
-      if modeChanged {
-        observe()
-      }
       tell()
     }
   }
@@ -91,7 +81,7 @@ final class FocusWatch {
 
   private func observe() {
     stopApp?()
-    stopApp = app.flatMap { source.observe($0, everything) { [weak self] in self?.tell() } }
+    stopApp = app.flatMap { source.observe($0) { [weak self] in self?.tell() } }
   }
 
   // Reads the focus and tells it, but for an app that refuses observers, which is read only when looked at, in case a
@@ -119,7 +109,7 @@ final class FocusWatch {
     } else {
       focus = Focus(window: nil, caret: nil, turn: turn)
     }
-    guard everything || focus.field != told?.field || focus.turn != told?.turn else {
+    guard focus != told else {
       return
     }
     told = focus

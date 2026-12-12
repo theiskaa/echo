@@ -32,7 +32,7 @@ extension Posting {
       drags: drags,
       locks: locks,
       pointerShape: nil,
-      follow: { _, _ in },
+      follow: { _ in },
       look: { _ in },
       focuses: AsyncStream { $0.finish() },
       refusals: AsyncStream { $0.finish() },

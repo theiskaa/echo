@@ -82,15 +82,17 @@ struct StagePaneFocusTests {
     #expect(pane.input.typing)
   }
 
-  @Test("with a hardware keyboard a zoomed view follows a typed caret, and at Fit asks for no focus")
+  @Test("with a hardware keyboard a zoomed view follows a caret typed along one field, and at Fit asks for no focus")
   func hardwareKeyboardFollowsTheCaret() {
     let pane = typingOnHardware(on: ManualClock())
     let followed = Recorder<CGRect>()
     pane.stage.followCaret = { followed.record($0) }
     #expect(pane.input.focusWanted)
     _ = pane.input.began(.test(0x04, 0, "a"))
-    pane.heard(focus(.text, turn: 0))
-    #expect(followed.all.count == 1)
+    pane.heard(Focus(window: nil, caret: Region(x: 0, y: 32768, width: 2, height: 2), field: .text, turn: 0))
+    _ = pane.input.began(.test(0x05, 0, "b"))
+    pane.heard(Focus(window: nil, caret: Region(x: 200, y: 32768, width: 2, height: 2), field: .text, turn: 0))
+    #expect(followed.all.count == 2)
     pane.zoomed(to: .fit, middle: StagePane.centre)
     #expect(!pane.input.focusWanted)
   }

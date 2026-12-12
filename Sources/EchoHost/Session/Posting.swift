@@ -30,9 +30,8 @@ struct Posting: Sendable {
   let locks: AsyncStream<Bool>
   /// The pointer's shape now, in whichever app shows it; nil where none is read.
   let pointerShape: (@Sendable () async -> PointerShape)?
-  /// Follows the focus in the app in front on this display, or stops; told in `focuses`, every change with
-  /// `everything`, else only whether what has focus takes typing and its turn.
-  let follow: @Sendable (_ display: UInt32?, _ everything: Bool) async -> Void
+  /// Follows the focus in the app in front on this display, or stops; each change is told in `focuses`.
+  let follow: @Sendable (_ display: UInt32?) async -> Void
   /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
   let look: @Sendable (FocusLook) async -> Void
   /// The focus while followed, the newest only, so one that waits is replaced.

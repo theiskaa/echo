@@ -5,15 +5,16 @@ extension HostSession {
   /// What decides whether the focus there is followed: what the picture now shows, whether the viewer wants focus, or
   /// the gate opening or shutting.
   enum Follow {
-    case shown(Followed)
+    case shown(Shown)
     case wanted(Bool)
     case gate
   }
 
-  /// What is followed: the display, and whether every change there is told, for a picture showing a region of it.
-  struct Followed: Equatable {
+  /// What the picture shows: its display, and whether only a part of it, whose focus is followed whether the viewer
+  /// wants it or not.
+  struct Shown: Equatable {
     let display: UInt32
-    let everything: Bool
+    let part: Bool
   }
 
   // How often the pointer's shape is read while the viewer controls: a new shape is at most this late. A read costs a
@@ -51,17 +52,17 @@ extension HostSession {
     }
   }
 
-  /// The focus there is followed while the picture shows to a viewer that controls, with the screen unlocked, and the
-  /// viewer wants focus or the picture shows a region, and stops being followed the moment any of these ends.
-  /// Following goes to the main actor only when what is followed changes, so a viewer that never wants focus and shows
-  /// a whole display never waits on it.
+  /// The focus there is followed, each change told, while the picture shows to a viewer that controls, with the screen
+  /// unlocked, and the viewer wants focus or the picture shows a region, and stops being followed the moment any of
+  /// these ends. Following goes to the main actor only when the display followed changes, so a viewer that never wants
+  /// focus and shows a whole display never waits on it.
   ///
   /// - Parameter wires: What the session's tasks share.
   func followFocus(_ wires: Wires) async {
     let gate = wires.gate
-    var shown: Followed?
+    var shown: Shown?
     var wanted = false
-    var followed: Followed?
+    var followed: UInt32?
     for await change in wires.follows {
       switch change {
       case .shown(let said):
@@ -72,7 +73,7 @@ extension HostSession {
         break
       }
       let now = shown.flatMap { shown in
-        gate.isAllowed && !gate.isLocked && (wanted || shown.everything) ? shown : nil
+        gate.isAllowed && !gate.isLocked && (wanted || shown.part) ? shown.display : nil
       }
       guard now != followed else {
         continue
@@ -84,7 +85,7 @@ extension HostSession {
       }
       followed = now
       wires.following.withLock { $0 = now != nil }
-      await posting.follow(now?.display, now?.everything ?? false)
+      await posting.follow(now)
     }
   }
 

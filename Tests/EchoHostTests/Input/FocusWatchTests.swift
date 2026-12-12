@@ -16,12 +16,12 @@ struct FocusWatchTests {
   private final class Apps {
     var refusing: Set<pid_t> = []
     var observed: [pid_t: () -> Void] = [:]
-    var everything: [pid_t: Bool] = [:]
     var frontChanged: ((pid_t?) -> Void)?
     var reads = 0
     var panel: pid_t?
     var element = 1
     var field = Focus.Field.text
+    var caret: CGRect?
     var timedOut = false
 
     var source: FocusSource {
@@ -31,12 +31,11 @@ struct FocusWatchTests {
           changed(1)
           return { self.frontChanged = nil }
         },
-        observe: { app, everything, changed in
+        observe: { app, changed in
           guard !self.refusing.contains(app) else {
             return nil
           }
           self.observed[app] = changed
-          self.everything[app] = everything
           return { self.observed[app] = nil }
         },
         read: { app in
@@ -46,6 +45,7 @@ struct FocusWatchTests {
             element: self.element,
             frame: CGRect(x: 0, y: 0, width: 500, height: 250),
             window: CGRect(x: 0, y: 0, width: 500, height: 250),
+            caret: self.caret,
             field: self.field,
             timedOut: self.timedOut
           )
@@ -64,7 +64,7 @@ struct FocusWatchTests {
     let apps = Apps()
     apps.refusing = [1]
     let (watch, told) = watch(apps)
-    watch.follow(display, everything: true)
+    watch.follow(display)
     #expect(told.all == [Focus(window: nil, caret: nil)])
     #expect(apps.reads == 0)
   }
@@ -73,24 +73,25 @@ struct FocusWatchTests {
   func follows() throws {
     let apps = Apps()
     let (watch, told) = watch(apps)
-    watch.follow(display, everything: true)
+    watch.follow(display)
     let half = try #require(Region(covering: window, on: display))
     #expect(told.all == [Focus(window: half, caret: nil, field: .text)])
+    apps.field = .notText
     apps.observed[1]?()
     #expect(told.all.count == 2)
     apps.frontChanged?(2)
     #expect(Array(apps.observed.keys) == [2])
     #expect(told.all.count == 3)
-    watch.follow(nil, everything: false)
+    watch.follow(nil)
     #expect(apps.observed.isEmpty)
     #expect(apps.frontChanged == nil)
   }
 
-  @Test("with no region only a changed field or turn is told, the turn going up as another element or app has focus")
+  @Test("a focus the same as the last isn't told again, and the turn goes up as another element or app has focus")
   func turns() {
     let apps = Apps()
     let (watch, told) = watch(apps)
-    watch.follow(display, everything: false)
+    watch.follow(display)
     apps.observed[1]?()
     apps.field = .notText
     apps.observed[1]?()
@@ -105,7 +106,7 @@ struct FocusWatchTests {
   func looks() {
     let apps = Apps()
     let (watch, told) = watch(apps)
-    watch.follow(display, everything: false)
+    watch.follow(display)
     watch.look(.keys)
     watch.look(.click(x: .max, y: .max))
     watch.look(.click(x: 0, y: 0))
@@ -118,7 +119,7 @@ struct FocusWatchTests {
   func timedOut() {
     let apps = Apps()
     let (watch, _) = watch(apps)
-    watch.follow(display, everything: false)
+    watch.follow(display)
     apps.timedOut = true
     watch.look(.keys)
     watch.look(.click(x: 0, y: 0))
@@ -129,14 +130,20 @@ struct FocusWatchTests {
     #expect(apps.reads == 4)
   }
 
-  @Test("with no region only focus and window changes are observed, and every change once a region shows")
-  func observes() {
+  @Test("a caret moving inside one field is told each time it moves, with no new turn")
+  func caretMoves() {
     let apps = Apps()
-    let (watch, _) = watch(apps)
-    watch.follow(display, everything: false)
-    #expect(apps.everything[1] == false)
-    watch.follow(display, everything: true)
-    #expect(apps.everything[1] == true)
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    let first = CGRect(x: 100, y: 100, width: 2, height: 20)
+    let second = first.offsetBy(dx: 10, dy: 0)
+    apps.caret = first
+    apps.observed[1]?()
+    apps.caret = second
+    apps.observed[1]?()
+    let carets = [first, second].map { Region(covering: $0, on: display) }
+    #expect(told.all.map(\.caret) == [nil] + carets)
+    #expect(told.all.map(\.turn) == [0, 0, 0])
   }
 
   @Test("a look finds a panel of another app holding the keyboard's focus over an app in front that refuses observers")
@@ -144,7 +151,7 @@ struct FocusWatchTests {
     let apps = Apps()
     apps.refusing = [1]
     let (watch, told) = watch(apps)
-    watch.follow(display, everything: false)
+    watch.follow(display)
     apps.panel = 2
     watch.look(.keys)
     #expect(told.all.map(\.field) == [.unknown, .text])

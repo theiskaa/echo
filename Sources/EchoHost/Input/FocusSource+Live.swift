@@ -3,11 +3,12 @@ import ApplicationServices
 import EchoWire
 
 extension FocusSource {
-  // What an app is observed for: focus, and its focused window changing; with everything, the selection, where the
-  // caret is, moving, and the window moving or resizing too, which typing does on every key.
-  private static let focusChanges = [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification]
-  private static let everyChange =
-    focusChanges + [kAXSelectedTextChangedNotification, kAXWindowMovedNotification, kAXWindowResizedNotification]
+  // What an app is observed for: focus and its focused window changing, the selection, where the caret is, moving,
+  // which typing does on every key, and the window moving or resizing.
+  private static let changes = [
+    kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification, kAXSelectedTextChangedNotification,
+    kAXWindowMovedNotification, kAXWindowResizedNotification,
+  ]
   // How long an app may take to answer, in seconds, so one that hangs never holds the main thread for long. The reads
   // a look makes, 1,240 of them over eight running apps on macOS 27.0.1, took a median 0.05 ms, 8 ms at the 99th
   // percentile and 15 ms at the slowest, and none ran out: an app that answers at all has this many times over.
@@ -46,7 +47,6 @@ extension FocusSource {
 
   private static func observe(
     _ app: pid_t,
-    _ everything: Bool,
     _ changed: @escaping @MainActor () -> Void
   ) -> (() -> Void)? {
     var made: AXObserver?
@@ -72,8 +72,7 @@ extension FocusSource {
     // Unsafe: the pointer is to `called`, which the stop below keeps alive for as long as the observer may call.
     let context = unsafe Unmanaged.passUnretained(called)
       .toOpaque()
-    let names = everything ? everyChange : focusChanges
-    let added = names.filter { name in
+    let added = changes.filter { name in
       unsafe AXObserverAddNotification(observer, element, name as CFString, context) == .success
     }
     guard !added.isEmpty else {

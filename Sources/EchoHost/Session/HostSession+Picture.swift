@@ -59,7 +59,7 @@ extension HostSession {
       case .success(let started):
         posting.show(started.display)
         try await link.control.send(.streamStarted(started))
-        wires.follow.yield(.shown(Followed(display: started.display, everything: started.region != nil)))
+        wires.follow.yield(.shown(Shown(display: started.display, part: started.region != nil)))
       case .failure(let error):
         Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
         try await say(Self.notice(for: error))

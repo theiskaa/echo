@@ -51,7 +51,7 @@ extension Posting {
       drags: .live,
       locks: locks,
       pointerShape: { await PointerShapes.current() },
-      follow: { display, everything in await focus.follow(display.map(CGDisplayBounds), everything: everything) },
+      follow: { await focus.follow($0.map(CGDisplayBounds)) },
       look: { await focus.look($0) },
       focuses: focuses,
       refusals: refusals,
@@ -59,7 +59,7 @@ extension Posting {
         watch.stop()
         await layouts.stop()
         report.finish()
-        await focus.follow(nil, everything: false)
+        await focus.follow(nil)
         focused.finish()
         poster?.finish()
         await working.value
