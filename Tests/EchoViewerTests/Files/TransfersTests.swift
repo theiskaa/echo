@@ -2,6 +2,7 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EchoViewer
@@ -188,9 +189,11 @@ struct TransfersTests {
   }
 
   // Serves a.txt, cut once the shared Mac has written some of it, with b.txt waiting behind: what the shared Mac kept.
+  // `meanwhile` runs once the shared Mac took a.txt, before any of it is written.
   private func cutFirst(
     _ transfers: Transfers,
-    finished: @escaping @Sendable (String) -> Void = { _ in }
+    finished: @escaping @Sendable (String) -> Void = { _ in },
+    meanwhile: () async -> Void = {}
   ) async throws -> PartialArrival {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var streams = host.fileStreams()
@@ -204,6 +207,7 @@ struct TransfersTests {
       throw CancellationError()
     }
     try await first.send(.accept)
+    await meanwhile()
     var store = FileTree()
       .store(at: "/in")
     let file = store.file
@@ -243,6 +247,40 @@ struct TransfersTests {
     transfers.close()
     #expect(Self.ended(reports) == ["a.txt": .dropped, "b.txt": .dropped])
     #expect(finished.all.sorted() == ["a.txt", "b.txt"])
+  }
+
+  @Test("a drop made once the visit is over fails at once, and its copies are removed")
+  func droppedAfterClose() async throws {
+    let reports = Recorder<TransferReport>()
+    let finished = Recorder<String>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    transfers.close()
+    transfers.add(FileDrop(files: [URL(filePath: "/d/b.txt")], x: 1, y: 2) { finished.record("b.txt") })
+    #expect(Self.ended(reports) == ["b.txt": .dropped])
+    #expect(finished.all == ["b.txt"])
+  }
+
+  @Test("a paste waiting as its session ends fails, and the drop waiting for the connection shows again")
+  func pasteFailsBehindACut() async throws {
+    let reports = Recorder<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: Self.pause(on: ManualClock())) { reports.record($0) }
+    let pasted = Mutex<Task<PasteHold.Step, Never>?>(nil)
+    _ = try await cutFirst(
+      transfers,
+      meanwhile: {
+        pasted.withLock { $0 = Task { await transfers.paste(picture: Data("png".utf8), named: "Picture.png") } }
+        await eventually { reports.last?.waiting == 2 }
+      }
+    )
+    #expect(await pasted.withLock { $0 }?.value == .missed)
+    #expect(Self.ended(reports) == ["Picture.png": .dropped])
+    #expect(reports.last?.name == "a.txt")
+    #expect(reports.last?.waiting == 1)
+    guard case .paused = reports.last?.stage else {
+      Issue.record("the drop waiting for the connection doesn't show: \(String(describing: reports.last))")
+      return
+    }
+    transfers.close()
   }
 
   @Test("a session ending while a drop waits at the pace keeps it to be taken up, not cancelled")

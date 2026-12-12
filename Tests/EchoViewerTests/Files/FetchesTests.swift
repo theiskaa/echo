@@ -512,11 +512,9 @@ struct FetchesTests {
     await serving.value
   }
 
-  @Test("a fetch the link cut waits for the connection, and goes on from where it stopped on the next session")
-  func resumedNext() async throws {
-    let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+  // A fetch of movie.mov that came by itself, cut by the link once 100,000 bytes of it came: it waits for the
+  // connection, with no session serving. The walk and the offer it came as.
+  private func cut(_ fetches: Fetches, _ reports: Recorder<FetchReport?>) async throws -> (FileWalk, FileOffer) {
     let offered = try Self.offered(["/d/movie.mov"])
     let walk = FileWalk([URL(filePath: "/d/movie.mov")], source: Self.tree.source)
     let offer = try #require(
@@ -526,7 +524,6 @@ struct FetchesTests {
     let entry = item.entry
     let file = try #require(item.source.flatMap(Self.tree.source.open))
     let bytes = try #require(file.read(100_000))
-    // The first session: the shared Mac sends part of the file, then the link drops.
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -547,6 +544,16 @@ struct FetchesTests {
     close()
     serving.cancel()
     await serving.value
+    return (walk, offer)
+  }
+
+  @Test("a fetch the link cut waits for the connection, and goes on from where it stopped on the next session")
+  func resumedNext() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    // The first session: the shared Mac sends part of the file, then the link drops.
+    let (walk, offer) = try await cut(fetches, reports)
     guard case .paused(let taken, _) = reports.last??.stage else {
       Issue.record("not waiting for the connection: \(String(describing: reports.last))")
       return
@@ -577,5 +584,77 @@ struct FetchesTests {
     closeNext()
     nextServing.cancel()
     await nextServing.value
+  }
+
+  @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")
+  func cancelledWaiting() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    _ = try await cut(fetches, reports)
+    fetches.cancel()
+    #expect(Self.ended(reports) == .failed(.cancelled))
+    #expect(fake.tree.events.last == "discard /in")
+    // Nothing is left to cancel or to end with the visit.
+    let told = reports.all.count
+    fetches.cancel()
+    fetches.close()
+    #expect(reports.all.count == told)
+  }
+
+  @Test("a fetch waiting for the connection as the visit ends is dropped, and what came of it is thrown away")
+  func closedWaiting() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    _ = try await cut(fetches, reports)
+    fetches.close()
+    #expect(Self.ended(reports) == .dropped)
+    #expect(fake.tree.events.last == "discard /in")
+  }
+
+  @Test("nothing is waited for with no fetch under way, nor for one kept while no session serves")
+  func settledAtOnce() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    await fetches.settled()
+    _ = try await cut(fetches, reports)
+    await fetches.settled()
+    fetches.close()
+  }
+
+  @Test("an offer waiting for Bring that the person puts away leaves no card, and Bring then fetches nothing")
+  func putAway() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let session = fetches.begin()
+    let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
+    fetches.letGo(since: 0)
+    fetches.offer(big, from: session, writes: true)
+    #expect(reports.last??.stage == .asking)
+    fetches.cancel()
+    #expect(reports.all.count == 2)
+    #expect(reports.last == .some(nil))
+    fetches.bring(since: 0)
+    await fetches.settled()
+  }
+
+  @Test("a picture larger than one is held is said to be too big, and a second offer after one let go is left")
+  func tooBig() async throws {
+    let fake = FakeBringing()
+    let reports = Recorder<FetchReport?>()
+    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
+    let session = fetches.begin()
+    let huge = try #require(
+      FilesOffered(id: 3, purpose: .pastedPicture, items: 1, bytes: HeldPicture.longest + 1, name: "Picture.png")
+    )
+    fetches.letGo(since: 0)
+    fetches.offer(huge, from: session, writes: true)
+    #expect(reports.last??.stage == .tooBig)
+    fetches.offer(try Self.offered(["/d/report.pdf"]), from: session, writes: true)
+    #expect(reports.all.count == 1)
+    await fetches.settled()
   }
 }
