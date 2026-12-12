@@ -19,6 +19,8 @@ struct KeyRowKeyFace: View {
   let haptics: Bool
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
+  /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
+  var hold = Wait.keyHold()
   let send: (KeyRowEvent) -> Void
   @GestureState private var pressed = false
   // Whether a finger is on it, as its button says, in a middle that scrolls.
@@ -26,7 +28,6 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: Typography.rowKeyWordStyle) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
-  @Environment(\.clock) private var clock
 
   var body: some View {
     pressable
@@ -78,7 +79,7 @@ struct KeyRowKeyFace: View {
         }
       }
       .task(id: waitPressed) {
-        guard waitPressed, (try? await clock.sleep(for: KeyRowLayout.hold)) != nil else {
+        guard waitPressed, await hold.lasts() else {
           return
         }
         waiting.stay(cap.key)
