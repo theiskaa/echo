@@ -1,0 +1,13 @@
+import Testing
+
+@testable import EchoUI
+
+struct WindowItemsStateTests {
+  @Test("the keyboard's item shows the symbol that puts it away only while the keyboard is up")
+  func keyboardSymbol() {
+    var items = WindowItemsState(keys: "Hide Keys", customize: "Customize Keys…", keyboard: "Show Keyboard")
+    #expect(items.keyboardSymbol == KeyRowSymbols.keyboard)
+    items.keyboardUp = true
+    #expect(items.keyboardSymbol == KeyRowSymbols.hideKeyboard)
+  }
+}

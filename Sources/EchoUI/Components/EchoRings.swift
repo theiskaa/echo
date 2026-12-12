@@ -12,7 +12,7 @@ struct EchoRings: View {
         TimelineView(.animation) { context in
           ZStack {
             ForEach(0..<MainLayout.ringCount, id: \.self) { ring in
-              pulse(Self.phase(ring, at: context.date.timeIntervalSince(start)))
+              pulse(RingPulse.at(context.date.timeIntervalSince(start), ring: ring))
             }
           }
         }
@@ -26,29 +26,11 @@ struct EchoRings: View {
     .accessibilityHidden(true)
   }
 
-  private func pulse(_ phase: Double?) -> some View {
+  private func pulse(_ ring: RingPulse) -> some View {
     Circle()
       .stroke(Color.accentColor, lineWidth: MainLayout.ringWidth)
-      .scaleEffect(Self.scale(phase))
-      .opacity(Self.opacity(phase))
-  }
-
-  // How far a ring is through its pulse, eased, or nil before it first starts.
-  private static func phase(_ ring: Int, at elapsed: TimeInterval) -> Double? {
-    let since = elapsed - Motion.ringStagger * Double(ring)
-    guard since >= 0 else { return nil }
-    let through = since.truncatingRemainder(dividingBy: Motion.ringPulse) / Motion.ringPulse
-    return Motion.ringCurve.value(at: through)
-  }
-
-  private static func scale(_ phase: Double?) -> Double {
-    guard let phase else { return MainLayout.ringFrom }
-    return MainLayout.ringFrom + (MainLayout.ringTo - MainLayout.ringFrom) * phase
-  }
-
-  private static func opacity(_ phase: Double?) -> Double {
-    guard let phase else { return 0 }
-    return MainLayout.ringOpacity * (1 - phase)
+      .scaleEffect(ring.scale)
+      .opacity(ring.opacity)
   }
 }
 

@@ -11,14 +11,12 @@ struct KeyRowEditorPreview: View {
   @State private var room: CGFloat = 0
 
   var body: some View {
-    let width = width ?? room
-    let scale = width > .zero ? min(room / width, 1) : 1
     KeyRow(state: state) { event in
       if case .laidOut(let mode, _) = event {
         laidOut(mode)
       }
     }
-    .frame(width: width)
+    .frame(width: drawn)
     .scaleEffect(scale)
     .frame(width: room, height: KeyRowFit.height(key: scaled) * scale)
     .frame(maxWidth: .infinity)
@@ -29,6 +27,16 @@ struct KeyRowEditorPreview: View {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  // The width the row lays out at: the window's, or the page's own.
+  private var drawn: CGFloat {
+    width ?? room
+  }
+
+  // How much smaller the row is drawn where the page is narrower than that width; never larger.
+  private var scale: CGFloat {
+    drawn > .zero ? min(room / drawn, 1) : 1
   }
 }
 

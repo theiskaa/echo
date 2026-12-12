@@ -10,7 +10,7 @@ struct ViewMenuItems: View {
     Button(state.keys, systemImage: KeyRowSymbols.keyboard) { send(.toggleKeys) }
     Button(state.customize, systemImage: KeyRowSymbols.customize) { send(.customizeKeys) }
     if let keyboard = state.keyboard {
-      Button(keyboard, systemImage: state.keyboardUp ? KeyRowSymbols.hideKeyboard : KeyRowSymbols.keyboard) {
+      Button(keyboard, systemImage: state.keyboardSymbol) {
         send(.toggleKeyboard)
       }
     }

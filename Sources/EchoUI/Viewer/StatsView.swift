@@ -20,8 +20,8 @@ public struct StatsView: View {
   /// The overlay's content.
   public var body: some View {
     HStack(alignment: .top, spacing: Spacing.l) {
-      ForEach(parts.indices, id: \.self) { part in
-        column(parts[part])
+      ForEach(runs.indices, id: \.self) { run in
+        column(runs[run])
       }
     }
     .font(Typography.stats)
@@ -51,12 +51,8 @@ public struct StatsView: View {
     }
   }
 
-  // The lines in a run for each column, in their order, each as long as the next or one longer.
-  private var parts: [[StatsLine]] {
-    let count = max(1, columns)
-    let length = max(1, (state.lines.count + count - 1) / count)
-    return stride(from: .zero, to: state.lines.count, by: length)
-      .map { Array(state.lines[$0..<min($0 + length, state.lines.count)]) }
+  private var runs: [[StatsLine]] {
+    state.columns(columns)
   }
 
   private func label(_ line: StatsLine) -> some View {

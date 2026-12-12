@@ -1,0 +1,34 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+
+@testable import EchoUI
+
+struct KeyRowLayoutPopupTests {
+  private func key(at x: CGFloat) -> CGRect {
+    CGRect(x: x, y: 0, width: 40, height: 40)
+  }
+
+  @Test("a callout stands centred over a key in the row's middle")
+  func centred() {
+    let stand = KeyRowLayout.popupStand(over: key(at: 180), row: 400)
+    #expect(stand.alignment == .bottom)
+    #expect(stand.x == 200)
+  }
+
+  @Test("near an end of the row a callout lines up with its key's outer side, so it stays on the screen")
+  func ends() {
+    let leading = KeyRowLayout.popupStand(over: key(at: 8), row: 400)
+    #expect(leading.alignment == .bottomLeading)
+    #expect(leading.x == 8)
+    let trailing = KeyRowLayout.popupStand(over: key(at: 352), row: 400)
+    #expect(trailing.alignment == .bottomTrailing)
+    #expect(trailing.x == 392)
+  }
+
+  @Test("a row not laid out yet places its callout without dividing by nothing")
+  func noRow() {
+    let stand = KeyRowLayout.popupStand(over: .zero, row: 0)
+    #expect(stand.x == 0)
+  }
+}

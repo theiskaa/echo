@@ -174,14 +174,10 @@ struct KeyRow<Strip: View>: View {
   // with the key's outer side.
   private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
     let key = room[popup.anchor]
-    let share = key.midX / max(room.size.width, 1)
-    let (alignment, x): (Alignment, CGFloat) =
-      share < KeyRowLayout.popupCentred.lowerBound
-      ? (.bottomLeading, key.minX)
-      : share > KeyRowLayout.popupCentred.upperBound ? (.bottomTrailing, key.maxX) : (.bottom, key.midX)
+    let stand = KeyRowLayout.popupStand(over: key, row: room.size.width)
     return Color.clear
       .frame(width: .zero, height: .zero)
-      .overlay(alignment: alignment) {
+      .overlay(alignment: stand.alignment) {
         switch popup.kind {
         case .callout(let cap):
           KeyRowCallout(cap: cap)
@@ -189,7 +185,7 @@ struct KeyRow<Strip: View>: View {
           ArrowDial(lit: lit, side: side * KeyRowLayout.dialScale)
         }
       }
-      .position(x: x, y: key.minY - KeyRowLayout.lift)
+      .position(x: stand.x, y: key.minY - KeyRowLayout.lift)
   }
 
   private var trayMotion: AnyTransition {
