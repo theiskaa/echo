@@ -234,31 +234,60 @@ enum MobileWords {
   static let zoomIn = String(localized: "Zoom In", comment: "VoiceOver: an action on the Mac's picture, a step closer")
   static let zoomOut = String(localized: "Zoom Out", comment: "VoiceOver: an action on the Mac's picture, a step back")
 
-  static func zoomedTo(_ percent: Int) -> String {
-    String(
-      localized: "Zoomed to \(percent)%",
-      comment: "VoiceOver: how large the Mac's picture shows, between Fit and its largest, in whole percents"
-    )
-  }
-
-  /// What VoiceOver says of the stage: where the visit stands, then the zoom, "Fit", "100%" or "Zoomed to 62%".
+  /// What VoiceOver says of the stage: where the visit stands, then the zoom as the zoom hint says it, "Fit", "Actual
+  /// size" or "3.2×" (``ZoomHint``), and past Fit, where the view's middle stands on the display.
   ///
   /// - Parameters:
   ///   - chrome: The visit as its window draws it.
   ///   - zoom: The zoom.
   ///   - fit: The picture's Fit as a zoom, once known.
+  ///   - middle: The middle of what shows, as shares of the display across and down; nil at Fit.
   /// - Returns: What it says.
-  static func stageValue(_ chrome: ViewerChromeState, zoom: StageZoom, fit: CGFloat?) -> String {
-    let percent = Int(round(zoom.value(fit: fit ?? .zero) * whole))
-    let said = zoom == .fit ? chrome.fit : percent == Int(whole) ? chrome.actual : zoomedTo(percent)
+  static func stageValue(
+    _ chrome: ViewerChromeState,
+    zoom: StageZoom,
+    fit: CGFloat?,
+    middle: CGPoint? = nil
+  ) -> String {
+    let fit = fit ?? .zero
+    let figure = ZoomHint.figure(zoom.value(fit: fit), fit: fit, fitName: chrome.fit, actualName: actualSize)
+    let said = zoom == .fit ? chrome.fit : figure
+    guard zoom != .fit, let middle else {
+      return String(
+        localized: "\(chrome.status), \(said)",
+        comment: "VoiceOver: the Mac's picture's value, where the visit stands, then how large it shows"
+      )
+    }
+    let across = Int(round(middle.x * whole))
+    let down = Int(round(middle.y * whole))
     return String(
-      localized: "\(chrome.status), \(said)",
-      comment: "VoiceOver: the Mac's picture's value, where the visit stands, then how large it shows"
+      localized: "\(chrome.status), \(said), showing \(across)% across, \(down)% down",
+      comment: """
+        VoiceOver: the zoomed picture's value: where the visit stands, how large it shows, and where the middle of \
+        what shows stands on the Mac's display, in percents from its left and its top
+        """
     )
   }
 
   // A hundred percent.
   private static let whole: CGFloat = 100
+
+  static let moveViewUp = String(
+    localized: "Move View Up",
+    comment: "VoiceOver: an action on the zoomed Mac's picture that shows the part above what shows"
+  )
+  static let moveViewDown = String(
+    localized: "Move View Down",
+    comment: "VoiceOver: an action on the zoomed Mac's picture that shows the part below what shows"
+  )
+  static let moveViewLeft = String(
+    localized: "Move View Left",
+    comment: "VoiceOver: an action on the zoomed Mac's picture that shows the part left of what shows"
+  )
+  static let moveViewRight = String(
+    localized: "Move View Right",
+    comment: "VoiceOver: an action on the zoomed Mac's picture that shows the part right of what shows"
+  )
 
   static func typingTo(_ name: String) -> String {
     String(

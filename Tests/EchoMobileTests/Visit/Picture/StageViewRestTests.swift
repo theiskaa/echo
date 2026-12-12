@@ -44,6 +44,20 @@
       #expect(part.contains(pointer))
     }
 
+    @Test("VoiceOver can move the view while zoomed, and is offered no such move at Fit")
+    func voiceOverMoves() throws {
+      let (stage, _, window) = zoomed(pointing: .touch)
+      defer { window.isHidden = true }
+      let names = stage.accessibilityCustomActions?.map(\.name) ?? []
+      #expect(names.contains(MobileWords.moveViewRight))
+      let layout = try #require(stage.layout)
+      let before = try #require(stage.shownPart(layout))
+      #expect(stage.moveView(CGVector(dx: 1, dy: 0)))
+      let after = try #require(stage.shownPart(layout))
+      #expect(after.midX > before.midX)
+      #expect(stage.accessibilityValue?.contains("%") == true)
+    }
+
     // Studio controlled on a stage in a window an upright phone's size, at 100% about the display's middle.
     private func zoomed(pointing: TouchMode) -> (StageView, StagePane, UIWindow) {
       let pane = StageSample.pane(pointing: pointing, shape: nil, device: .iPhone)

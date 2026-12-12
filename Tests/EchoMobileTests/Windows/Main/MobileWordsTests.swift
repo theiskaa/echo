@@ -41,12 +41,16 @@ struct MobileWordsTests {
     #expect(iPhone.hasSuffix("then point this iPhone at the code."))
   }
 
-  @Test("the stage's value says the zoom: Fit, 100% at the Mac's own size, and the percent between")
+  @Test("the stage's value says the zoom as the hint does, and past Fit where the view's middle stands")
   func stageValue() {
     let chrome = ViewerChromeState.studio(.watching)
     let status = chrome.status
-    #expect(MobileWords.stageValue(chrome, zoom: .fit, fit: 0.25) == "\(status), \(chrome.fit)")
-    #expect(MobileWords.stageValue(chrome, zoom: .zoomed(1), fit: 0.25) == "\(status), \(chrome.actual)")
-    #expect(MobileWords.stageValue(chrome, zoom: .zoomed(0.62), fit: 0.25) == "\(status), Zoomed to 62%")
+    let middle = CGPoint(x: 0.25, y: 0.6)
+    #expect(MobileWords.stageValue(chrome, zoom: .fit, fit: 0.25, middle: middle) == "\(status), \(chrome.fit)")
+    let actual = MobileWords.stageValue(chrome, zoom: .zoomed(1), fit: 0.25, middle: middle)
+    #expect(actual == "\(status), \(MobileWords.actualSize), showing 25% across, 60% down")
+    let times = ZoomHint.figure(0.79, fit: 0.25, fitName: chrome.fit, actualName: MobileWords.actualSize)
+    let zoomed = MobileWords.stageValue(chrome, zoom: .zoomed(0.79), fit: 0.25)
+    #expect(zoomed.hasSuffix(", \(times)"))
   }
 }

@@ -52,7 +52,9 @@ public enum ViewerLayout {
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
   static let statsWidth: CGFloat = 196
-  static let statsTop: CGFloat = 36
+  /// How far down the stats card stands from the picture's top: on iOS clear under the zoom map and the zoom hint's
+  /// reach (``ZoomHintLook/foot``), so none covers another.
+  public static let statsTop: CGFloat = Platform.pick(mac: 36, mobile: ZoomHintLook.foot + Spacing.s)
   static let statsTrailing: CGFloat = 12
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.

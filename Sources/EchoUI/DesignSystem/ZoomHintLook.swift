@@ -26,6 +26,8 @@ public enum ZoomHintLook {
   public static let partCorner: CGFloat = 2
   /// How far in from the corner of what shows of the picture the map stands.
   public static let mapInset = Spacing.s
+  /// How far down from the top of what shows the map and the hint's reach go at most: the map's foot at its tallest.
+  public static let foot = mapInset + map.height
   /// The capsule's height at the default text size; it grows with the figure.
   public static let height: CGFloat = 28
   /// The room inside the capsule's ends.

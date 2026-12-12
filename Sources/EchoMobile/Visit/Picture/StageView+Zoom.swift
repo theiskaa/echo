@@ -233,6 +233,73 @@
       ]
     }
 
+    /// What VoiceOver says of the stage as it reads it: where the visit stands, the zoom as the hint says it, and past
+    /// Fit where the view's middle stands on the display.
+    override var accessibilityValue: String? {
+      get {
+        guard let pane, let chrome = pane.chrome else {
+          return nil
+        }
+        let part = layout.flatMap { shownPart($0) }
+        let middle = part.map { CGPoint(x: $0.midX, y: $0.midY) }
+        return MobileWords.stageValue(chrome, zoom: pane.zoom, fit: pane.fit, middle: middle)
+      }
+      set {
+        super.accessibilityValue = newValue
+      }
+    }
+
+    /// VoiceOver's actions on the stage: its ways to zoom, and while zoomed past Fit, its ways to move the view.
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+      get {
+        let zoomed = layout.map { !$0.fits } ?? false
+        return zoomActions + (zoomed ? moveActions : [])
+      }
+      set {
+        super.accessibilityCustomActions = newValue
+      }
+    }
+
+    /// VoiceOver's ways to move the view while zoomed: up, down, left and right, each by most of what shows.
+    ///
+    /// - Returns: The actions.
+    func viewMoves() -> [UIAccessibilityCustomAction] {
+      let moves = [
+        (MobileWords.moveViewUp, CGVector(dx: .zero, dy: -1)),
+        (MobileWords.moveViewDown, CGVector(dx: .zero, dy: 1)),
+        (MobileWords.moveViewLeft, CGVector(dx: -1, dy: .zero)),
+        (MobileWords.moveViewRight, CGVector(dx: 1, dy: .zero)),
+      ]
+      return moves.map { name, way in
+        UIAccessibilityCustomAction(name: name) { [weak self] _ in self?.moveView(way) ?? false }
+      }
+    }
+
+    /// Moves the zoomed view by most of what shows, `way`, as VoiceOver asks, and says where it shows now.
+    ///
+    /// - Parameter way: Which way, as a unit step across or down.
+    /// - Returns: Whether it moved; not at Fit, nor at the display's edge that way.
+    @discardableResult
+    func moveView(_ way: CGVector) -> Bool {
+      guard zooming.isIdle, let layout, !layout.fits else {
+        return false
+      }
+      let now = scroller.contentOffset
+      let room = uncovered.size
+      let step = CGPoint(x: room.width * way.dx * Self.moveShare, y: room.height * way.dy * Self.moveShare)
+      let offset = layout.offset(CGPoint(x: now.x + step.x, y: now.y + step.y), room: room)
+      guard offset != now else {
+        return false
+      }
+      scroll(to: offset, by: .hand)
+      rests(at: offset)
+      UIAccessibility.post(notification: .pageScrolled, argument: accessibilityValue)
+      return true
+    }
+
+    // How much of what shows a move by VoiceOver goes, leaving a little of what showed in sight to keep one's place.
+    private static let moveShare: CGFloat = 0.8
+
     /// A finger landed: a settle under way stops where it is, and is the zoom from there, so what the finger does
     /// next starts from what shows.
     func catchZoom() {

@@ -1,12 +1,11 @@
 import CoreGraphics
 import EchoUI
+import Foundation
 import Testing
 
 @testable import EchoMobile
 
 struct ZoomHintTests {
-  private let fitName = "Fit"
-
   @Test("a pinch shows the hint")
   func pinchShows() {
     var hint = ZoomHint()
@@ -53,8 +52,14 @@ struct ZoomHintTests {
     #expect(words(0.79, fit: fit) == "3.2×")
   }
 
-  // The hint's words for a zoom, in a region that writes a tenth after a point.
-  private func words(_ value: CGFloat, fit: CGFloat) -> String {
-    ZoomHint.figure(value, fit: fit, fitName: "Fit", actualName: "Actual size")
+  @Test("the times Fit are written as the person's region writes a tenth")
+  func figureFollowsTheRegion() {
+    #expect(words(0.945, fit: 0.27, in: Locale(identifier: "de_DE")) == "3,5×")
+    #expect(words(0.54, fit: 0.27, in: Locale(identifier: "de_DE")) == "2×")
+  }
+
+  // The hint's words for a zoom, in a region that writes a tenth after a point unless another is given.
+  private func words(_ value: CGFloat, fit: CGFloat, in locale: Locale = Locale(identifier: "en_US")) -> String {
+    ZoomHint.figure(value, fit: fit, fitName: "Fit", actualName: "Actual size", locale: locale)
   }
 }

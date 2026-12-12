@@ -64,16 +64,26 @@ nonisolated struct ZoomHint: Equatable {
   ///   - fit: The room's Fit.
   ///   - fitName: Fit's name.
   ///   - actualName: Actual Size's name.
+  ///   - locale: How the figure is written, as the person's region writes a tenth.
   /// - Returns: The words.
-  static func figure(_ value: CGFloat, fit: CGFloat, fitName: String, actualName: String) -> String {
+  static func figure(
+    _ value: CGFloat,
+    fit: CGFloat,
+    fitName: String,
+    actualName: String,
+    locale: Locale = .autoupdatingCurrent
+  ) -> String {
     guard pastFit(value, fit: fit) else {
       return fitName
     }
     guard abs(value - 1) > atActual else {
       return actualName
     }
+    let style = FloatingPointFormatStyle<Double>.number
+      .precision(.fractionLength(0...1))
+      .locale(locale)
     let times = Double(value / fit)
-      .formatted(.number.precision(.fractionLength(0...1)))
+      .formatted(style)
     return "\(times)×"
   }
 

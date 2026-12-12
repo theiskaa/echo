@@ -82,6 +82,10 @@
     private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
+    /// VoiceOver's ways to zoom, made once the visit's words are known.
+    var zoomActions: [UIAccessibilityCustomAction] = []
+    /// VoiceOver's ways to move the view while zoomed past Fit.
+    private(set) lazy var moveActions = viewMoves()
     // Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
@@ -236,10 +240,9 @@
       apply(pane.input.touchMode)
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      accessibilityValue = pane.chrome.map { MobileWords.stageValue($0, zoom: pane.zoom, fit: pane.fit) }
       accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
-      if let chrome = pane.chrome, accessibilityCustomActions?.isEmpty ?? true {
-        accessibilityCustomActions = zoomActions(fit: chrome.fit, actual: chrome.actual)
+      if let chrome = pane.chrome, zoomActions.isEmpty {
+        zoomActions = zoomActions(fit: chrome.fit, actual: chrome.actual)
       }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
