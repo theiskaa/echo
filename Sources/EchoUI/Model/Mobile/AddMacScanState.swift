@@ -2,8 +2,8 @@
 /// while the camera can't scan, the other ways to add a Mac, and in the button's place why, with Open Settings where
 /// the person can change that.
 public struct AddMacScanState: Equatable, Sendable {
-  /// "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows."; while the camera can't
-  /// scan, the other ways to add a Mac.
+  /// "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it
+  /// shows."; while the camera can't scan, the other ways to add a Mac.
   public var line: String
   /// "Scan Code", the button.
   public var scan: String

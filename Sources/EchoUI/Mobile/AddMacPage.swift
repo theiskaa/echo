@@ -58,6 +58,8 @@ struct AddMacPage: View {
         NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
       }
       .multilineTextAlignment(.leading)
+      // At its whole height: without it the page drew the group shorter than its sentence and button.
+      .fixedSize(horizontal: false, vertical: true)
     } else {
       Button {
         send(.scan(.open))

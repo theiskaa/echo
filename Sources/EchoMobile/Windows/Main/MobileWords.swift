@@ -50,7 +50,8 @@ enum MobileWords {
     comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"
   )
   static let scanLine = String(
-    localized: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
+    localized:
+      "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
     comment: "Add a Mac: under the title, above Scan Code; says where the Mac shows its code"
   )
   static let pairWithoutCamera = String(

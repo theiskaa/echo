@@ -521,7 +521,8 @@ struct MobilePresenterTests {
         return
       }
       let scan = AddMacScanState(
-        line: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
+        line:
+          "On your Mac, open Echo's menu, turn on Share this Mac, choose Pair iPhone or iPad, and scan the code it shows.",
         scan: "Scan Code",
         note: nil,
         openSettings: nil
