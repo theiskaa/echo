@@ -1,0 +1,206 @@
+import Testing
+
+@testable import EchoHost
+
+struct StreamLifeTests {
+  // A life whose stream started and runs, with the number it was given.
+  private static func running(_ stream: String = "first") -> (life: StreamLife<String>, id: UInt64) {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    let id = life.opened(stream)
+    _ = life.startReturned(id, succeeded: true)
+    life.runs()
+    life.startEnded()
+    return (life, id)
+  }
+
+  @Test(
+    "nothing is said left out while no stream runs and none starts, and a stream being made counts as running with nothing left out, whatever the one before left out"
+  )
+  func told() {
+    var life = StreamLife<String>()
+    #expect(life.told == nil)
+    _ = life.startBegan()
+    #expect(life.told == [])
+    let id = life.opened("first")
+    _ = life.startReturned(id, succeeded: true)
+    life.tookFilter([7], on: id)
+    life.startEnded()
+    #expect(life.told == [7])
+    let replaced = life.startBegan()
+    #expect(replaced == "first")
+    #expect(life.told == [])
+    life.startEnded()
+    #expect(life.told == nil)
+  }
+
+  @Test("a stream whose start failed doesn't run: it is let go, and the picture halts")
+  func startFailed() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    let id = life.opened("first")
+    let halts = life.halts
+    let runs = life.startReturned(id, succeeded: false)
+    #expect(!runs)
+    #expect(life.held == nil)
+    #expect(life.halts == halts &+ 1)
+    #expect(!life.isChanging)
+  }
+
+  @Test("a stream that started under a picture finished meanwhile doesn't run, and counts as running no longer")
+  func finishedWhileStarting() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    let id = life.opened("first")
+    let stopped = life.finish()
+    let runs = life.startReturned(id, succeeded: true)
+    #expect(stopped == "first")
+    #expect(!runs)
+    #expect(life.isFinished)
+    life.startEnded()
+    #expect(life.told == nil)
+  }
+
+  @Test("a stream replaced while it started doesn't run, and neither halts the picture nor lets its successor go")
+  func replacedWhileStarting() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    let first = life.opened("first")
+    let second = life.opened("second")
+    let halts = life.halts
+    let firstRuns = life.startReturned(first, succeeded: true)
+    #expect(!firstRuns)
+    #expect(life.holds(second))
+    #expect(life.halts == halts)
+    let secondRuns = life.startReturned(second, succeeded: true)
+    #expect(secondRuns)
+  }
+
+  @Test("a filter is said only for the stream held: one replaced meanwhile says nothing for its successor")
+  func filterOfTheStreamHeld() {
+    var (life, first) = Self.running()
+    life.tookFilter([7], on: first)
+    _ = life.startBegan()
+    let second = life.opened("second")
+    life.tookFilter([9], on: first)
+    #expect(life.leftOut == [])
+    life.tookFilter([9], on: second)
+    #expect(life.leftOut == [9])
+  }
+
+  @Test("a change of size neither halts the picture nor lets its stream go, so what is left out stays left out")
+  func resizeKeeps() {
+    var (life, id) = Self.running()
+    life.tookFilter([7], on: id)
+    let halts = life.halts
+    life.resizeBegan()
+    #expect(life.isChanging)
+    let resized = life.resizeReturned(id, succeeded: false)
+    #expect(!resized)
+    #expect(!life.isChanging)
+    #expect(life.holds(id))
+    #expect(life.halts == halts)
+    #expect(life.told == [7])
+  }
+
+  @Test("every way the picture stops is a halt that lets its stream go, so nothing that stream still delivers counts")
+  func stopsHalt() {
+    let halts = Self.running().life.halts
+    let ways: [(inout StreamLife<String>) -> String?] = [
+      { $0.stop() }, { $0.finish() }, { $0.startBegan() }, { $0.gaveUp(missedWindow: true) },
+    ]
+    for stop in ways {
+      var (life, _) = Self.running()
+      let stream = stop(&life)
+      #expect(stream == "first")
+      #expect(life.held == nil)
+      #expect(life.halts == halts &+ 1)
+    }
+  }
+
+  @Test("a change while an update runs is owed, and the update running takes it before it ends, so only one runs")
+  func oneUpdate() {
+    var (life, _) = Self.running()
+    let first = life.windowsChanged(noneRequired: true)
+    let second = life.windowsChanged(noneRequired: true)
+    #expect(first.updates)
+    #expect(!second.updates)
+    let owed = life.takeOwed()
+    let owedAgain = life.takeOwed()
+    #expect(owed)
+    #expect(!owedAgain)
+    life.updateEnded(applied: true)
+    let later = life.windowsChanged(noneRequired: true)
+    #expect(later.updates)
+  }
+
+  @Test("a change while a stream starts or changes size starts no update: it is owed, for the stream to settle")
+  func owedWhileChanging() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    _ = life.opened("first")
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(!changed.updates)
+    #expect(life.owesUpdate)
+  }
+
+  @Test("an update that wasn't applied stays owed while there is a stream, and not once there is none")
+  func owedAfterFailure() {
+    var (life, _) = Self.running()
+    _ = life.windowsChanged(noneRequired: true)
+    _ = life.takeOwed()
+    life.updateEnded(applied: false)
+    #expect(life.owesUpdate)
+    _ = life.windowsChanged(noneRequired: true)
+    _ = life.takeOwed()
+    _ = life.stop()
+    life.updateEnded(applied: false)
+    #expect(!life.owesUpdate)
+  }
+
+  @Test(
+    "a picture that stopped over a window it couldn't find may run again once no window is required, once, and one that stopped because its stream took no filter doesn't"
+  )
+  func runsAgain() {
+    var (missed, _) = Self.running()
+    _ = missed.gaveUp(missedWindow: true)
+    let stillRequired = missed.windowsChanged(noneRequired: false)
+    let letBack = missed.windowsChanged(noneRequired: true)
+    let again = missed.windowsChanged(noneRequired: true)
+    #expect(!stillRequired.restarts)
+    #expect(letBack.restarts)
+    #expect(!again.restarts)
+    var (refused, _) = Self.running()
+    _ = refused.gaveUp(missedWindow: false)
+    let changed = refused.windowsChanged(noneRequired: true)
+    #expect(!changed.restarts)
+  }
+
+  @Test("a start refused over a window that wasn't listed may be tried again once none is required, but not mid-start")
+  func refusedStartRunsAgain() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    life.missedWindow()
+    let midStart = life.windowsChanged(noneRequired: true)
+    life.startEnded()
+    let after = life.windowsChanged(noneRequired: true)
+    #expect(!midStart.restarts)
+    #expect(after.restarts)
+  }
+
+  @Test("a stream that runs clears what stopped the picture before, so a later change starts nothing again")
+  func runningClears() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    life.missedWindow()
+    life.startEnded()
+    _ = life.startBegan()
+    let id = life.opened("first")
+    _ = life.startReturned(id, succeeded: true)
+    life.runs()
+    life.startEnded()
+    _ = life.stop()
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(!changed.restarts)
+  }
+}
