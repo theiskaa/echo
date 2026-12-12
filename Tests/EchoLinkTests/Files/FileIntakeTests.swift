@@ -1,3 +1,4 @@
+import Darwin
 import EchoLink
 import EchoWire
 import Testing
@@ -87,7 +88,8 @@ struct FileIntakeTests {
   }
 
   // Takes a chain of folders this deep, then files in the deepest, as many as fill the count; the least of a few
-  // runs, so a busy moment doesn't count.
+  // runs. Timed on this thread's own processor time, not the wall clock: the intake has no count of its work to read,
+  // and a thread that waits for a core while the Mac is busy spends none of it.
   private static func timed(depth: Int, entries: Int) throws -> Duration {
     // Long names with accents, which cost the most to normalize.
     let name = String(repeating: "dossiér", count: 6)
@@ -100,11 +102,12 @@ struct FileIntakeTests {
     var least = Duration.seconds(1_000)
     for _ in 0..<5 {
       var intake = FileIntake(try offer(items: UInt32(entries)))
-      let began = ContinuousClock.now
+      let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
       for entry in folders + files {
         _ = intake.take(entry)
       }
-      least = min(least, .now - began)
+      let spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began
+      least = min(least, .nanoseconds(Int64(clamping: spent)))
     }
     return least
   }

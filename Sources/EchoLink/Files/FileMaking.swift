@@ -71,6 +71,7 @@ struct FileMaking {
   private let walk: FileWalk
   private let source: FileSource
   private let rate: @Sendable () -> Int
+  private let now: @Sendable () -> Duration
   private let start: Start?
   private var choice = PackChoice()
   private var tally = Tally()
@@ -87,11 +88,19 @@ struct FileMaking {
   ///   - walk: The entries.
   ///   - source: Where files are read.
   ///   - rate: The link's speed now, in bytes a second: the side pace's rate.
+  ///   - now: The time on the clock each method's packing is timed on, which ``PackChoice`` judges it by.
   ///   - start: Where a transfer taken up starts; nil for one from the beginning.
-  init(_ walk: FileWalk, source: FileSource, rate: @escaping @Sendable () -> Int, from start: Start? = nil) {
+  init(
+    _ walk: FileWalk,
+    source: FileSource,
+    rate: @escaping @Sendable () -> Int,
+    now: @escaping @Sendable () -> Duration,
+    from start: Start? = nil
+  ) {
     self.walk = walk
     self.source = source
     self.rate = rate
+    self.now = now
     self.start = start
   }
 
@@ -255,9 +264,9 @@ struct FileMaking {
     let picked = choice.pick(filled, at: rate()) { method, room in
       let whole = bytes ?? FileBlock.bytes(of: messages)
       bytes = whole
-      let began = ContinuousClock.now
+      let began = now()
       let packed = FilePacking.pack(whole, with: method, room: room)
-      let took = ContinuousClock.now - began
+      let took = now() - began
       let before = tried[method] ?? (0, .zero)
       tried[method] = (before.bytes + whole.count, before.took + took)
       return (packed, took)

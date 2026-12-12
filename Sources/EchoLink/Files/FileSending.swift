@@ -227,7 +227,7 @@ public enum FileSending {
       let ahead = FileAhead()
       group.addTask(priority: .utility) {
         var maker = ahead.maker()
-        var making = FileMaking(walk, source: parts.source, rate: parts.pace.rate, from: start)
+        var making = FileMaking(walk, source: parts.source, rate: parts.pace.rate, now: parts.pace.now, from: start)
         let tally = await making.make(into: &maker)
         Log.files.notice("Files packed: \(tally.line, privacy: .public)")
         return .made

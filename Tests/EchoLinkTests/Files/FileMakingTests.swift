@@ -11,7 +11,8 @@ struct FileMakingTests {
   private static let lzfsePace = 10_000_000
   private static let fastPace = 200_000_000
 
-  // Makes every step of a walk, the sender taking them as they come.
+  // Makes every step of a walk, the sender taking them as they come. Packing is timed on a clock nobody moves, so a
+  // method is as fast as the rule could ask whatever else runs on this Mac, and only the pace decides what is tried.
   private static func steps(
     _ dropped: [String],
     from tree: FileTree,
@@ -23,7 +24,7 @@ struct FileMakingTests {
     let ahead = FileAhead()
     async let made: FileMaking.Tally = {
       var maker = ahead.maker()
-      var making = FileMaking(walk, source: tree.source, rate: { rate })
+      var making = FileMaking(walk, source: tree.source, rate: { rate }, now: { .zero })
       return await making.make(into: &maker)
     }()
     var taker = ahead.taker()
