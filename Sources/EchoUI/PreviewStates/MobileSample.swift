@@ -1,0 +1,197 @@
+#if DEBUG
+  import SwiftUI
+
+  /// One of the window's samples on iOS as it stands while it is tried on a device (``MobileGallery``): the sample's
+  /// state, and what the few things the gallery answers bring in, each made for the device it is drawn for. What an
+  /// event makes of the sample is decided here, with no view around it; whatever it doesn't name goes nowhere.
+  struct MobileSample {
+    /// The sample as it stands now.
+    private(set) var state: MobileMainState
+    // The device it is drawn for.
+    private let device: SampleDevice
+    // The shape the sample's picture takes at Fit.
+    private let fitShape: CGSize?
+    // What the gear shows: the sample's own Settings, or the usual one when the sample has none.
+    private let settings: MobileSettingsState
+    // The sample's keys row, which Show Keys brings back.
+    private let keys: KeyRowState?
+    // What the saving mark opens: the sample's own card, or the usual one for its mark.
+    private let savingCard: SavingCardState
+    // The editor of a Mac's name and icon, as the sample's row and page open it.
+    private let rowEditor: MacEditorState?
+
+    /// Finds the sample by its name; nil when no sample has it.
+    ///
+    /// - Parameters:
+    ///   - name: The sample's name, one of ``PreviewStates/mobileMains``'s.
+    ///   - device: The device to make it for.
+    ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
+    ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
+    init?(name: String, device: SampleDevice, shape: CGSize?, typing: Bool) {
+      let found = device.samples {
+        PreviewStates.mobileMains.first { $0.name == name }?
+          .state
+      }
+      guard var sample = found else {
+        return nil
+      }
+      if let shape, sample.picture?.shape != nil {
+        sample.picture?.shape = shape
+      }
+      if typing, let row = sample.keys {
+        sample.keys = PreviewStates.keyRowTyping(row)
+      }
+      self.device = device
+      state = sample
+      fitShape = sample.picture?.shape
+      keys = sample.keys
+      settings = sample.settings ?? device.samples { PreviewStates.mobileSettings }
+      savingCard = sample.savingCard ?? device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
+      rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
+    }
+
+    /// Whether the sample's visit controls the Mac, which the stand-in for its picture then shows.
+    var controlling: Bool {
+      state.picture?.chrome.mode == .controlling
+    }
+
+    /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
+    /// update and with its animation: at 100% the picture has the whole room.
+    ///
+    /// - Parameter scale: The live stage's scale.
+    /// - Returns: The state to draw.
+    func drawn(at scale: ViewerScale) -> MobileMainState {
+      var scaled = state
+      scaled.picture?.chrome.scale = scale
+      scaled.picture?.shape = scale == .fit ? fitShape : nil
+      return scaled
+    }
+
+    /// Does what the person asks, where the sample answers it.
+    ///
+    /// - Parameter event: What they did.
+    mutating func answer(_ event: MobileEvent) {
+      switch event {
+      case .main(let event):
+        answer(event)
+      case .showVisit:
+        state.front = .page
+        state.columns = .page
+      case .goBack:
+        state.front = .list
+      case .columns(let columns):
+        state.columns = columns
+      case .openSettings:
+        state.settings = settings
+      case .deviceName:
+        state.settings = settings
+        state.settings?.path = [.section(.general)]
+      case .closeSettings:
+        state.settings = nil
+      case .settingsPath(let path):
+        state.settings?.path = path
+      case .settings(.editor(.save)), .settings(.editor(.cancel)):
+        state.home.editor = nil
+        state.settings?.macs.editor = nil
+        state.settings?.closesOnEscape = true
+      case .keys(let event):
+        answer(event)
+      case .toggleKeys:
+        state.keys = state.keys == nil ? keys : nil
+        state.windowItems?.keys = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
+      case .closeGestures:
+        state.gestures = nil
+      case .scan(.open):
+        state.scan = device.samples { PreviewStates.scanSheet }
+      case .scan(.cancel):
+        state.scan = nil
+      case .trackpadTipDone:
+        state.picture?.trackpadTip = nil
+      case .openSaving:
+        state.savingCard = savingCard
+      case .closeSaving:
+        state.savingCard = nil
+      case .saveEnergy(let on):
+        state.savingCard?.saveEnergy.isOn = on
+        state.settings?.picture.saveEnergy?.isOn = on
+      default:
+        break
+      }
+    }
+
+    // What the views the window shares with the Mac's send: a row chosen or opened, an editor, Watch and Control.
+    private mutating func answer(_ event: MainEvent) {
+      switch event {
+      case .select:
+        state.front = .page
+      case .open:
+        opens()
+      case .edit(let target, .onRow):
+        state.home.editor = rowEditor
+        state.home.editor?.target = target
+      case .edit(_, .onPage):
+        var editor = rowEditor
+        editor?.place = .onPage
+        pageEditor(editor)
+      case .editor(.save), .editor(.cancel):
+        pageEditor(nil)
+      case .viewer(.control):
+        switchMode { PreviewStates.mobileControlling }
+      case .viewer(.watch):
+        switchMode { PreviewStates.mobileWatching }
+      default:
+        break
+      }
+    }
+
+    // More opens or closes its tray, and the paste tip's button takes the tip away.
+    private mutating func answer(_ event: KeyRowEvent) {
+      switch event {
+      case .press(.more):
+        guard var row = state.keys else {
+          return
+        }
+        row.trayOpen.toggle()
+        if let more = row.caps.firstIndex(where: { $0.key == .more }) {
+          row.caps[more].isOn = row.trayOpen
+        }
+        state.keys = row
+      case .openSystemSettings:
+        state.keys?.tip = nil
+      default:
+        break
+      }
+    }
+
+    // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a
+    // visit's do, so the switch can be watched.
+    private mutating func switchMode(to other: () -> MobileMainState) {
+      let made = device.samples(other)
+      guard state.picture != nil, let picture = made.picture else {
+        return
+      }
+      state.bar = made.bar
+      state.picture?.chrome = picture.chrome
+      state.picture?.showsControlNote = picture.showsControlNote
+      state.keys = made.keys
+    }
+
+    // A Mac opened from its row or its page: the page that connects to it comes in front, under the visit's bar.
+    private mutating func opens() {
+      let connecting = device.samples { PreviewStates.mobileConnecting(PreviewStates.connecting) }
+      state.stage = connecting.stage
+      state.bar = connecting.bar
+      state.front = .page
+    }
+
+    // The sample's Mac page with the editor on it for its Mac, or with none.
+    private mutating func pageEditor(_ editor: MacEditorState?) {
+      guard case .mac(var shown) = state.stage else {
+        return
+      }
+      shown.page.editor = editor
+      shown.page.editor?.target = .mac(shown.page.id)
+      state.stage = .mac(shown)
+    }
+  }
+#endif
