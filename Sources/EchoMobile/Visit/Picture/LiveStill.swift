@@ -25,10 +25,8 @@ final class LiveStill {
   private var isHidden = false
   // How many pictures were drawn when the still held was made; nil while none is held.
   private var seen: Int?
-  // Counts each time the still is let go, so one being made across it is dropped.
-  private var letGo = 0
-  // Makes a still now and at each beat.
-  private var making: Task<Void, Never>?
+  /// What makes a still now and at each beat, while one is wanted.
+  private(set) var making: Task<Void, Never>?
 
   // The key the first still's fade in is under.
   private static let fade = "fade"
@@ -88,19 +86,20 @@ final class LiveStill {
     isHidden = hidden
     if hidden {
       forget()
+    } else {
+      restart()
     }
-    restart()
   }
 
   /// Lets go of the still, as the visit ends or another display shows: the layer is empty, and one being made of the
-  /// picture before is dropped.
+  /// picture before is cancelled, so it never lands.
   func forget() {
-    letGo &+= 1
     seen = nil
     at {
       layer.removeAnimation(forKey: Self.fade)
       layer.contents = nil
     }
+    restart()
   }
 
   private func pace(_ beat: Duration?) {
@@ -129,15 +128,14 @@ final class LiveStill {
   }
 
   // A still of the picture last drawn, unless none was drawn since the one held. Scaled off the main actor; let go
-  // of, hidden or asked for anew meanwhile, it is dropped.
+  // of, hidden or asked for anew meanwhile, its making is cancelled and it is dropped.
   private func make() async {
     let last = drawn.last()
     guard last.count != seen else {
       return
     }
-    let letGo = letGo
     let image = await Self.scaled(last.picture, sample: last.image, to: pixels)
-    guard letGo == self.letGo, !Task.isCancelled else {
+    guard !Task.isCancelled else {
       return
     }
     seen = last.count

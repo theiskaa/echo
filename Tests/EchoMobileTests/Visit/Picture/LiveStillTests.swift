@@ -119,13 +119,25 @@ struct LiveStillTests {
 
   @Test("a still being made as the scene hides never lands")
   func madeAcrossHideDropped() async throws {
-    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
-    pane.drawn.drew(try Self.sample(), of: 1)
-    pane.still.fit(tile)
-    pane.still.want(.fresh(every: HomeLive.beat))
-    await Task.yield()
+    let (pane, making) = try await paneMaking()
     pane.hide(true)
-    await settle()
+    await making.value
+    #expect(pane.still.layer.contents == nil)
+  }
+
+  @Test("a still being made as the visit ends never lands")
+  func madeAcrossEndDropped() async throws {
+    let (pane, making) = try await paneMaking()
+    pane.end()
+    await making.value
+    #expect(pane.still.layer.contents == nil)
+  }
+
+  @Test("a still being made as another display is chosen never lands")
+  func madeAcrossDisplayDropped() async throws {
+    let (pane, making) = try await paneMaking()
+    pane.show(display: Self.display(2))
+    await making.value
     #expect(pane.still.layer.contents == nil)
   }
 
@@ -158,6 +170,20 @@ struct LiveStillTests {
     pane.still.want(.fresh(every: HomeLive.beat))
     await eventually { pane.still.layer.contents != nil }
     return pane
+  }
+
+  // A pane in a visit that shows the first display, whose first still is being made off the main actor, and what
+  // makes it: the test holds the main actor, so the still can't land before the test's next step.
+  private func paneMaking() async throws -> (StagePane, Task<Void, Never>) {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    pane.show(display: Self.display(1))
+    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.still.fit(tile)
+    pane.still.want(.fresh(every: HomeLive.beat))
+    let making = try #require(pane.still.making)
+    await Task.yield()
+    return (pane, making)
   }
 
   private static func display(_ id: UInt32) -> DisplayInfo {
