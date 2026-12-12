@@ -4,15 +4,18 @@
 
   /// The camera in the scan sheet: the system's own scanner, reading QR codes one at a time, with its guidance, its
   /// highlight and pinch to zoom. It hands over the text of each code it reads and decides nothing: what a read means
-  /// is ``ScanRule``'s, and whether it runs is ``ScanSheetRule``'s, so it stops as that says and as its sheet goes.
+  /// is ``ScanRule``'s, and whether it runs is ``ScanSheetRule``'s, so it stops as that says and as its sheet goes. A
+  /// scanner that can't start, or stops by itself, says so, so the person is never left at a dead camera.
   struct ScanCameraView: UIViewControllerRepresentable {
     /// Whether it scans now.
     let runs: Bool
     /// Receives the text of each code read.
     let read: (String) -> Void
+    /// Called when the scanner couldn't start, or stopped by itself.
+    let failed: () -> Void
 
     func makeCoordinator() -> ScanReader {
-      ScanReader(read: read)
+      ScanReader(read: read, failed: failed)
     }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -29,6 +32,7 @@
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
       context.coordinator.read = read
+      context.coordinator.failed = failed
       guard runs else {
         scanner.stopScanning()
         return
@@ -40,6 +44,10 @@
         try scanner.startScanning()
       } catch {
         Log.scan.error("The scanner didn't start: \(String(describing: error), privacy: .public)")
+        // Unstructured: says so once this update is over, as nothing a view draws from may change during one.
+        Task { [reader = context.coordinator] in
+          reader.failed()
+        }
       }
     }
 

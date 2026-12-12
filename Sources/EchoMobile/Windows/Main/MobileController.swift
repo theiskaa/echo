@@ -307,6 +307,9 @@ final class MobileController {
   ///
   /// - Parameter event: What they did.
   func send(_ event: MobileEvent) {
+    if ScanSheetRule.givesWay(to: event) {
+      closeScan()
+    }
     switch event {
     case .main(.select(.add)):
       chosen = .add
@@ -449,10 +452,18 @@ final class MobileController {
     case .scan(.read(let code)):
       read(code.text)
     case .scan(.cancel):
-      noting?.cancel()
-      refused = nil
-      scanSheet.cancel()
+      closeScan()
+    case .scan(.failed):
+      closeScan()
+      cameraAccess = .unavailable
     }
+  }
+
+  // The scan sheet comes down with nothing read, and what it said of the last read goes with it.
+  private func closeScan() {
+    noting?.cancel()
+    refused = nil
+    scanSheet.close()
   }
 
   // Whether Echo may use the camera, as the system says now, kept only when it changed.
@@ -464,7 +475,7 @@ final class MobileController {
   }
 
   // Scan: the person is asked for the camera the first time, and the scan sheet goes up if the scanner can start; if
-  // it can't, the page says why in Scan's place.
+  // it can't, the page says why in Scan's place, also when the camera is allowed and still can't scan.
   private func scan() {
     guard cameraAccess != nil else {
       return
@@ -477,15 +488,17 @@ final class MobileController {
       readCamera()
       if camera.isAvailable() {
         scanSheet.scan()
+      } else if cameraAccess == .allowed {
+        cameraAccess = .unavailable
       }
     }
   }
 
-  // The camera read a code while the scan sheet was up. One that isn't a code to act on is said under the camera, a
-  // newer Echo's until the next read and anything else for a moment, and nothing is opened for it. One that is closes
-  // the sheet, is felt and said, and opens its Mac.
+  // The camera read a code while it ran: one read as the sheet is down or the scene isn't active counts for nothing.
+  // One that isn't a code to act on is said under the camera, a newer Echo's until the next read and anything else
+  // for a moment, and nothing is opened for it. One that is closes the sheet, is felt and said, and opens its Mac.
   private func read(_ text: String) {
-    guard scanSheet.isUp else {
+    guard scanSheet.cameraRuns else {
       return
     }
     let read = ScanRule.read(text, paired: search.directory.paired)

@@ -6,4 +6,6 @@ public enum ScanEvent: Equatable, Sendable {
   case read(CodeText)
   /// Cancel, or the sheet put away.
   case cancel
+  /// The camera couldn't start, or stopped by itself.
+  case failed
 }

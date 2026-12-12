@@ -238,7 +238,8 @@ enum MobilePresenter {
   }
 
   // Scan, first on the page for adding a Mac where the device can scan: its row and button, or in the row's place why
-  // Echo can't use the camera, with Open Settings where the person said no and can say yes there.
+  // Echo can't use the camera, with Open Settings where the person said no and can say yes there, and the other ways
+  // to add a Mac where the camera can't scan though it is allowed.
   private static func scanSection(_ camera: CameraAccess?, here: Here) -> ScanSectionState? {
     guard let camera else {
       return nil
@@ -248,6 +249,7 @@ enum MobilePresenter {
       case .notAsked, .allowed: nil
       case .denied: MobileWords.cameraDenied
       case .restricted: MobileWords.cameraRestricted(here)
+      case .unavailable: MobileWords.cameraUnavailable
       }
     return ScanSectionState(
       title: MobileWords.scan,

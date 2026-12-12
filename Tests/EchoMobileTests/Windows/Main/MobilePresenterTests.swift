@@ -432,6 +432,16 @@ struct MobilePresenterTests {
     #expect(restricted.scan?.openSettings == nil)
   }
 
+  @Test("a camera that is allowed and still can't scan says the other ways to add a Mac, with no button")
+  func cameraUnavailable() {
+    guard case .add(let page) = state([], scan: ScanFacts(camera: .unavailable)).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(page.scan?.note == MobileWords.cameraUnavailable)
+    #expect(page.scan?.openSettings == nil)
+  }
+
   @Test("where the device can scan, the Tailscale hint and a Mac with no route away end with scanning its code")
   func hintsEndWithScanning() {
     var away = studio

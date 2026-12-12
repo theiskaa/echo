@@ -115,6 +115,14 @@
       return page
     }
 
+    /// The page once the camera, though allowed, couldn't scan: the other ways to add a Mac stand below.
+    static var addMacScanUnavailable: AddMacPageState {
+      var page = addMacScan
+      page.scan?.note =
+        "The camera can't scan right now. Pair your Mac from the list below, or type its Tailscale name."
+      return page
+    }
+
     static var addMacScans: [PreviewSample<AddMacPageState>] {
       [
         PreviewSample(name: "Scan", state: addMacScan),
@@ -869,6 +877,7 @@
         PreviewSample(name: "add-scan", state: mobileAdd(addMacScan)),
         PreviewSample(name: "add-scan-denied", state: mobileAdd(addMacScanDenied)),
         PreviewSample(name: "add-scan-restricted", state: mobileAdd(addMacScanRestricted)),
+        PreviewSample(name: "add-scan-unavailable", state: mobileAdd(addMacScanUnavailable)),
         PreviewSample(name: "scan", state: mobileScanning(scanSheets[0].state)),
         PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
         PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),

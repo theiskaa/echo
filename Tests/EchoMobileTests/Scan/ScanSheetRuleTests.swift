@@ -1,5 +1,6 @@
 import EchoLink
 import EchoTestSupport
+import EchoUI
 import EchoWire
 import Testing
 
@@ -48,12 +49,38 @@ struct ScanSheetRuleTests {
     #expect(!rule.isUp)
   }
 
-  @Test("putting the sheet away brings it down and stops the camera")
-  func cancelled() {
+  @Test("closing the sheet brings it down and stops the camera")
+  func closed() {
     var rule = scanning
-    rule.cancel()
+    rule.close()
     #expect(!rule.isUp)
     #expect(!rule.cameraRuns)
+  }
+
+  @Test("a code read while the scene isn't active leaves the sheet up, as that read counts for nothing")
+  func readWhileInactive() {
+    var rule = scanning
+    rule.scene(active: false)
+    rule.read(pair)
+    #expect(rule.isUp)
+  }
+
+  @Test(
+    "the sheet gives way to what opens Settings or Help's gestures",
+    arguments: [
+      MobileEvent.openSettings, .showGestures, .customizeKeys, .keys(.lift(.customize)), .keys(.activate(.customize)),
+    ]
+  )
+  func givesWay(to event: MobileEvent) {
+    #expect(ScanSheetRule.givesWay(to: event))
+  }
+
+  @Test(
+    "the sheet stays for what opens no sheet",
+    arguments: [MobileEvent.scan(.open), .typed("studio"), .main(.lookAgain), .openSystemSettings, .closeSettings]
+  )
+  func stays(for event: MobileEvent) {
+    #expect(!ScanSheetRule.givesWay(to: event))
   }
 
   @Test("the camera stops as the scene stops being active, the sheet still up, and runs again as it comes back")

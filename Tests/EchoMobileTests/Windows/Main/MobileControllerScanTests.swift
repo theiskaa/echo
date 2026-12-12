@@ -108,6 +108,34 @@ struct MobileControllerScanTests {
     #expect(!controller.cameraRuns)
   }
 
+  // What stands in Scan's place on the page for adding a Mac, if anything does.
+  private func scanNote(_ controller: MobileController) -> String? {
+    guard case .add(let page) = controller.state.stage else {
+      return nil
+    }
+    return page.scan?.note
+  }
+
+  @Test("a camera that is allowed but can't scan opens no sheet, and the page says so with the other ways to add a Mac")
+  func allowedButUnavailable() async throws {
+    let (controller, _) = try await window(camera: .test(starts: false))
+    controller.send(.scan(.open))
+    await eventually { scanNote(controller) == MobileWords.cameraUnavailable }
+    #expect(controller.state.scan == nil)
+  }
+
+  @Test("a camera that fails with the sheet up closes it and says so on the page, and Scan is back once the scene is")
+  func cameraFails() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.scan(.failed))
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
+    #expect(scanNote(controller) == MobileWords.cameraUnavailable)
+    controller.enter(.inactive)
+    controller.enter(.active)
+    #expect(scanNote(controller) == nil)
+  }
+
   @Test("a read that isn't an Echo code dials nothing, says so for a moment, and leaves the scanner open")
   func notEcho() async throws {
     let (controller, _) = try await scanning()
@@ -177,6 +205,29 @@ struct MobileControllerScanTests {
     await settle()
     #expect(controller.stage?.visit.shown == nil)
     #expect(dials.all.isEmpty)
+  }
+
+  @Test("a code read while the scene isn't active opens nothing, and the sheet stays for when it is again")
+  func readWhileInactive() async throws {
+    let (controller, _) = try await scanning()
+    controller.enter(.inactive)
+    controller.send(read(Invite.sample(for: studioKey).text))
+    await settle()
+    #expect(controller.state.scan != nil)
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+  }
+
+  @Test(
+    "Settings and Help's gestures, asked for while the scan sheet is up, put it away first: one sheet at a time",
+    arguments: [MobileEvent.openSettings, .showGestures, .customizeKeys]
+  )
+  func givesWay(to event: MobileEvent) async throws {
+    let (controller, _) = try await scanning()
+    controller.send(event)
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
+    #expect(controller.state.settings != nil || controller.state.gestures != nil)
   }
 
   @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")

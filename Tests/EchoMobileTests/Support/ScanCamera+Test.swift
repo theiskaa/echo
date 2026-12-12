@@ -11,12 +11,17 @@ extension ScanCamera {
   /// - Parameters:
   ///   - access: Whether Echo may use the camera at first.
   ///   - answer: What the person says when asked.
+  ///   - starts: Whether the scanner can start once the camera is allowed.
   /// - Returns: The camera.
-  static func test(_ access: CameraAccess = .allowed, answer: CameraAccess = .allowed) -> ScanCamera {
+  static func test(
+    _ access: CameraAccess = .allowed,
+    answer: CameraAccess = .allowed,
+    starts: Bool = true
+  ) -> ScanCamera {
     let now = Mutex(access)
     return ScanCamera(
       isSupported: { true },
-      isAvailable: { now.withLock { $0 } == .allowed },
+      isAvailable: { starts && now.withLock { $0 } == .allowed },
       access: { now.withLock { $0 } },
       ask: { now.withLock { $0 = answer } }
     )

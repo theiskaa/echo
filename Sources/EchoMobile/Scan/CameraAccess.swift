@@ -9,4 +9,6 @@ nonisolated enum CameraAccess: Equatable, Sendable {
   /// The device doesn't let its camera be used, as under Screen Time or on a managed device; the person can't change
   /// it for Echo.
   case restricted
+  /// The person allowed it, but the scanner couldn't start, or stopped by itself: the other ways to add a Mac stay.
+  case unavailable
 }

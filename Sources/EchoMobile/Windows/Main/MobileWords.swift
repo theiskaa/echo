@@ -96,6 +96,11 @@ enum MobileWords {
     comment: "Add a Mac: in Scan's place once the person said no to the camera, above Open Settings"
   )
 
+  static let cameraUnavailable = String(
+    localized: "The camera can't scan right now. Pair your Mac from the list below, or type its Tailscale name.",
+    comment: "Add a Mac: in Scan's place when the camera is allowed but the scanner couldn't start, or stopped"
+  )
+
   static func cameraRestricted(_ here: Here) -> String {
     switch here {
     case .mac, .iPad:
