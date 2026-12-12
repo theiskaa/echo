@@ -29,7 +29,7 @@ struct DoorVisitTests {
         crowd.append(visit)
       }
     }
-    #expect(doorway.places(for: "10.0.0.9") == 0)
+    #expect(doorway.refuses("10.0.0.9"))
     let mac = DoorVisit(at: doorway, from: "10.0.0.9", paired: isPaired)
     mac.handshook()
     #expect(await mac.through(Self.paired))
@@ -46,46 +46,67 @@ struct DoorVisitTests {
 
   @Test("a paired key is never charged, even when it ends before it was let in")
   func pairedNeverCharged() async {
-    let doorway = Doorway(now: { .zero })
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
     let visit = DoorVisit(at: doorway, from: "10.0.0.1") { _ in true }
     visit.handshook()
     #expect(await visit.through(Self.paired))
     visit.left()
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room)
+    #expect(!doorway.refuses("10.0.0.1"))
   }
 
   @Test("a connection whose handshake never finished proved no address, so it charges none")
   func unprovenFree() {
-    let doorway = Doorway(now: { .zero })
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
     let visit = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
     visit.left()
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room)
+    #expect(!doorway.refuses("10.0.0.1"))
   }
 
-  @Test("a connection whose handshake finished and that ends before its key shows takes one place, however often told")
-  func unshownCharged() {
-    let doorway = Doorway(now: { .zero })
+  @Test("a connection whose handshake finished and on which no stream came takes one place, however often told")
+  func streamlessCharged() {
+    let doorway = Doorway(pace: DoorPace(room: 2), now: { .zero })
     let visit = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
     visit.handshook()
     visit.left()
     visit.left()
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room - 1)
+    #expect(!doorway.refuses("10.0.0.1"))
+    let again = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
+    again.handshook()
+    again.left()
+    #expect(doorway.refuses("10.0.0.1"))
+  }
+
+  @Test("a paired Mac's connection that ends while its first stream shows the key is never charged")
+  func endedWhileShowingFree() async {
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
+    let gate = Ending()
+    let visit = DoorVisit(at: doorway, from: "10.0.0.1") { _ in
+      await gate.wait()
+      return true
+    }
+    visit.handshook()
+    let showing = Task { await visit.through(Self.paired) }
+    await settle()
+    visit.left()
+    gate.finish()
+    _ = await showing.value
+    #expect(!doorway.refuses("10.0.0.1"))
   }
 
   @Test("a key not paired that is let in costs nothing; one that ends waiting takes a place")
   func strangerCharged() async {
-    let doorway = Doorway(now: { .zero })
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
     let letIn = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
     letIn.handshook()
     #expect(await letIn.through(Self.stranger))
     letIn.letIn()
     letIn.left()
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room)
+    #expect(!doorway.refuses("10.0.0.1"))
     let left = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
     left.handshook()
     #expect(await left.through(nil))
     left.left()
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room - 1)
+    #expect(doorway.refuses("10.0.0.1"))
   }
 
   @Test("an address with no place left is turned away only once a stream shows its key is not paired")

@@ -97,23 +97,15 @@ final class Doorway: Sendable {
     }
   }
 
-  /// A connection whose handshake finished, so proved where it came from, ended before any stream showed its key: it
-  /// takes one of its address's places, as it may not be paired.
+  /// A connection whose handshake finished, so proved where it came from, ended with no stream arrived to show its key:
+  /// it takes one of its address's places, as it may not be paired.
   ///
   /// - Parameter address: Where it came from.
-  func leftUnshown(from address: DoorAddress?) {
+  func leftWithoutStream(from address: DoorAddress?) {
     guard let address else {
       return
     }
     state.withLock { $0.pace.left(address, at: now()) }
-  }
-
-  /// The places free now for an address.
-  ///
-  /// - Parameter address: The address.
-  /// - Returns: How many more of its connections may leave without being let in.
-  func places(for address: DoorAddress) -> Int {
-    state.withLock { $0.pace.free(for: address, at: now()) }
   }
 
   /// Notes a connection whose address can't be read.

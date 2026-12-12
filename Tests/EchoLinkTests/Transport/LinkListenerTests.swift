@@ -37,7 +37,7 @@ struct LinkListenerTests {
 
   @Test("a connection that was let in costs its address nothing as it ends, and one never let in takes a place")
   func letInCostsNothing() async {
-    let doorway = Doorway(now: { .zero })
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
     let letIn = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
     await LinkListener.attend(LaneArrivals<String>(), visit: letIn, pause: ManualClock.never) {
       _ = await letIn.through(Self.stranger)
@@ -49,8 +49,8 @@ struct LinkListenerTests {
       _ = await never.through(Self.stranger)
       throw LinkError.closed
     }
-    #expect(doorway.places(for: "10.0.0.1") == DoorPace<DoorAddress>.room)
-    #expect(doorway.places(for: "10.0.0.2") == DoorPace<DoorAddress>.room - 1)
+    #expect(!doorway.refuses("10.0.0.1"))
+    #expect(doorway.refuses("10.0.0.2"))
   }
 
   @Test(

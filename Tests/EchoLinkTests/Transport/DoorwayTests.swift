@@ -43,24 +43,23 @@ struct DoorwayTests {
   @Test("one connection is charged once: as it leaves waiting, or as it is turned away, and never again after")
   func chargedOnce() {
     let clock = Mutex(Duration.zero)
-    let doorway = Doorway(room: 1, pace: DoorPace(room: 4, every: .seconds(10)), now: { clock.withLock { $0 } })
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 2, every: .seconds(10)), now: { clock.withLock { $0 } })
     let letIn = doorway.enter(from: "10.0.0.1") {}
     doorway.letIn(letIn)
     doorway.leave(letIn)
-    #expect(doorway.places(for: "10.0.0.1") == 4)
     let left = doorway.enter(from: "10.0.0.1") {}
     doorway.leave(left)
     doorway.leave(left)
     doorway.letIn(left)
-    #expect(doorway.places(for: "10.0.0.1") == 3)
+    #expect(!doorway.refuses("10.0.0.1"))
     let turned = doorway.enter(from: "10.0.0.1") {}
     let after = doorway.enter(from: "10.0.0.2") {}
     doorway.leave(turned)
-    #expect(doorway.places(for: "10.0.0.1") == 2)
     doorway.letIn(after)
-    clock.withLock { $0 = .seconds(20) }
-    #expect(doorway.places(for: "10.0.0.1") == 4)
-    #expect(doorway.places(for: "10.0.0.2") == 4)
+    #expect(doorway.refuses("10.0.0.1"))
+    #expect(!doorway.refuses("10.0.0.2"))
+    clock.withLock { $0 = .seconds(10) }
+    #expect(!doorway.refuses("10.0.0.1"))
   }
 
   @Test("a connection from an address with no place left is turned away at once and never waits")
@@ -77,15 +76,16 @@ struct DoorwayTests {
     doorway.letIn(waiting)
     #expect(turned.all == [1])
     clock.withLock { $0 = .milliseconds(1_200) }
-    #expect(doorway.places(for: "10.0.0.1") == 1)
+    #expect(!doorway.refuses("10.0.0.1"))
   }
 
-  @Test("a connection whose handshake proved its address and whose key never showed takes a place; none without one")
-  func unshown() {
-    let doorway = Doorway(pace: DoorPace(room: 2, every: .seconds(1)), now: { .zero })
-    doorway.leftUnshown(from: "10.0.0.1")
-    doorway.leftUnshown(from: nil)
-    #expect(doorway.places(for: "10.0.0.1") == 1)
+  @Test("a connection whose handshake proved its address and on which no stream came takes a place; none without one")
+  func withoutStream() {
+    let doorway = Doorway(pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    doorway.leftWithoutStream(from: nil)
+    #expect(!doorway.refuses("10.0.0.1"))
+    doorway.leftWithoutStream(from: "10.0.0.1")
+    #expect(doorway.refuses("10.0.0.1"))
   }
 
   @Test("connections whose address can't be read are never paced, and share one address in the room")

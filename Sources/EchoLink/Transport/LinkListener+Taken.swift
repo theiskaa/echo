@@ -57,6 +57,12 @@ extension LinkListener {
       _ stream: QUIC.Stream<QUICStream>,
       _ session: @escaping @Sendable (Link) async -> Void
     ) async throws(LinkError) {
+      // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before.
+      guard await visit.through(LinkParameters.peer(of: connection)) else {
+        EndedConnections.keep(stream, weighing: EndedConnections.stream)
+        await arrivals.untilFinished()
+        return
+      }
       // A stream whose lane byte never came, as a probe that hangs up at once leaves, is kept, as are those of a lane
       // this version doesn't know, which end that stream only, so a later viewer's extra lanes don't end the link.
       // Read as bytes: a stream that ends empty hands back none, which Network's typed receive traps on.
@@ -74,11 +80,6 @@ extension LinkListener {
       // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
       // a connection the viewer left times out by itself.
       EndedConnections.keep(stream, weighing: EndedConnections.stream)
-      // The first lane shows the key, now that a stream has arrived, and the door decides; no lane counts before.
-      guard await visit.through(LinkParameters.peer(of: connection)) else {
-        await arrivals.untilFinished()
-        return
-      }
       guard let streams = await arrivals.add(stream, as: lane) else {
         await arrivals.untilFinished()
         return

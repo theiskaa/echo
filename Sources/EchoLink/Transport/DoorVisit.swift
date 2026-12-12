@@ -3,10 +3,11 @@ import Synchronization
 /// One connection at the shared Mac's door, from when the listener takes it until it ends.
 ///
 /// Network hands a connection over before its handshake, and the other Mac's key can be read only once a stream has
-/// arrived, so the door decides as the first stream comes: a paired key goes through, never waiting or charged, and any
-/// other key goes to the ``Doorway``. Until then the connection proved nothing, not even its address, so one whose
-/// handshake never finishes charges no address. One whose handshake finished and that ends before any stream showed
-/// its key charges its address, as it may not be paired.
+/// arrived, so the door decides as the first stream comes, of any lane or none: a paired key goes through, never
+/// waiting or charged, and any other key goes to the ``Doorway``. Until then the connection proved nothing, not even
+/// its address, so one whose handshake never finishes charges no address. One whose handshake finished and on which no
+/// stream at all arrived charges its address, as it may not be paired: a paired Mac's dial that lost its race, or a
+/// probe that hung up, once it opened a stream, showed its key and is never charged, and one that opened none can be.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as Network says the handshake finished from a handler
 /// that can't wait, and a link says it was let in from where nothing waits.
@@ -46,8 +47,8 @@ final class DoorVisit: Sendable {
     state.withLock { $0.handshook = true }
   }
 
-  /// A stream arrived with the key the handshake showed. The first decides, as a paired key goes through and any other
-  /// goes to the door; the others wait for that.
+  /// A stream arrived, of any lane, with the key the handshake showed. The first decides, as a paired key goes through
+  /// and any other goes to the door; the others wait for that.
   ///
   /// - Parameter key: The other Mac's key; nil when it can't be read, as for a key that isn't paired.
   /// - Returns: Whether the connection goes on: false once it was turned away or ended.
@@ -82,17 +83,17 @@ final class DoorVisit: Sendable {
     }
   }
 
-  /// The connection ended. One still waiting at the door takes a place; one whose handshake finished but whose key
-  /// never showed does too. Calling it again does nothing.
+  /// The connection ended. One still waiting at the door takes a place; one whose handshake finished and on which no
+  /// stream arrived does too. Calling it again does nothing.
   func left() {
-    let (ticket, unshown) = state.withLock { state in
+    let (ticket, streamless) = state.withLock { state in
       defer { state.over = true }
-      return state.over ? (nil, false) : (state.ticket, state.handshook && !state.shown)
+      return state.over ? (nil, false) : (state.ticket, state.handshook && !state.asked)
     }
     if let ticket {
       doorway.leave(ticket)
-    } else if unshown {
-      doorway.leftUnshown(from: address)
+    } else if streamless {
+      doorway.leftWithoutStream(from: address)
     }
   }
 }
