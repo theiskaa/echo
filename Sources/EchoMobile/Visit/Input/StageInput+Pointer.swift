@@ -44,6 +44,7 @@ extension StageInput {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
     case .goes:
+      pressed.insert(button)
       for message in pointer.press(button, at: point, in: picture, time: time, reach: reach) {
         send(message)
       }
@@ -96,14 +97,14 @@ extension StageInput {
     return .goes
   }
 
-  /// A button came up.
+  /// A button came up: it comes up on the Mac only if its press went there.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
   func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) {
-    guard controlling, picking.remove(button) == nil else {
+    guard controlling, picking.remove(button) == nil, pressed.remove(button) != nil else {
       return
     }
     send(pointer.release(button, at: point, in: picture))

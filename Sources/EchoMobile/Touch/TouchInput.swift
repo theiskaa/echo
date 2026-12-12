@@ -82,6 +82,16 @@ nonisolated struct TouchInput {
     }
   }
 
+  /// Something but a finger on the picture came between, as a touch on the zoom's controls or control changing: the
+  /// tap before it arms no drag, and a drag it armed is disarmed. A drag under way goes on, so its button still comes
+  /// up as it ends.
+  mutating func forgetTap() {
+    cursor.forgetTap()
+    if drag == .armed {
+      drag = .none
+    }
+  }
+
   /// Whether a finger drags in Trackpad mode, its button down.
   var drags: Bool {
     drag == .dragging

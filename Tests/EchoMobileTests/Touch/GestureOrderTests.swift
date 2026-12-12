@@ -109,6 +109,14 @@ struct GestureOrderTests {
     #expect(!GestureOrder.reachesBeside(.tap, controlling: false, mode: .trackpad))
   }
 
+  @Test("on the zoom's controls only the watch takes a finger, and nothing of the stage's takes a Pencil or a pointer")
+  func aside() {
+    #expect(GestureOrder.takesAside(watches: true, direct: true))
+    #expect(!GestureOrder.takesAside(watches: false, direct: true))
+    #expect(!GestureOrder.takesAside(watches: false, direct: false))
+    #expect(!GestureOrder.takesAside(watches: true, direct: false))
+  }
+
   @Test("watching, the hint waits for the double tap, and controlling nothing waits for it")
   func doubleTapWaits() {
     #expect(GestureOrder.waits(.tap, for: .doubleTap, controlling: false))

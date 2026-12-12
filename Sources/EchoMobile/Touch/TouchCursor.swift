@@ -78,6 +78,12 @@ nonisolated struct TouchCursor {
     tapLifted = time
   }
 
+  /// Something but a finger on the picture came between, as a touch on the zoom's controls or control changing: the
+  /// tap before it arms no drag.
+  mutating func forgetTap() {
+    tapLifted = nil
+  }
+
   /// A finger landed: whether it drags, landing soon after a tap's lift. A tap arms one landing only. Its speed starts
   /// from rest.
   ///

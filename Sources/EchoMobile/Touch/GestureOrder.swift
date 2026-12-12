@@ -79,4 +79,16 @@ nonisolated enum GestureOrder {
   static func reachesBeside(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
     [.pinch, .doubleTap, .system].contains(gesture) || controlling && mode == .trackpad
   }
+
+  /// Whether a gesture of the stage takes a touch that landed on a control over the picture, the zoom hint or the
+  /// map: none but the watch of every finger, which counts a finger there among those down; a Pencil's or a pointer's
+  /// touch there is the control's alone, so it never presses the Mac under it.
+  ///
+  /// - Parameters:
+  ///   - watches: Whether the gesture is the watch of every finger.
+  ///   - direct: Whether the touch is a finger's.
+  /// - Returns: Whether it takes it.
+  static func takesAside(watches: Bool, direct: Bool) -> Bool {
+    watches && direct
+  }
 }

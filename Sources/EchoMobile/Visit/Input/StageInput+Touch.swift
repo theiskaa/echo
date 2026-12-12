@@ -142,11 +142,20 @@ extension StageInput {
   }
 
   /// Every finger lifted from the stage: a drag still under way lets its button up where the pointer is, so no button
-  /// stays down on the Mac whatever order the fingers' gestures ended in.
+  /// stays down on the Mac whatever order the fingers' gestures ended in. A drag only armed stays armed, as the pan of
+  /// a short one may begin only once its finger lifted.
   ///
   /// - Parameter picture: The picture's size.
   func fingersLifted(in picture: CGSize) {
-    pointerPanEnded(in: picture)
+    if touch.drags {
+      pointerPanEnded(in: picture)
+    }
+  }
+
+  /// A touch landed on a control over the picture, the zoom hint or the map: the tap before it arms no drag, so the
+  /// next finger moves the pointer rather than dragging from wherever the control moved the view.
+  func controlTouched() {
+    touch.forgetTap()
   }
 
   /// The picture glided under Trackpad mode's pointer, which stays where it is on the glass: it is over another point

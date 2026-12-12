@@ -53,6 +53,17 @@ struct StageInputTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("a click pressed while watching and let go once control began sends the Mac nothing, as its press never went")
+  func clickAcrossTakeover() {
+    let (input, sent) = made()
+    input.show(.watching)
+    input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.show(.controlling)
+    let before = sent.all.count
+    input.release(Click.primary, at: inside, in: picture)
+    #expect(sent.all.count == before)
+  }
+
   @Test("the stage takes the keys while a Mac it could control shows, watching too, but not while something covers it")
   func takesKeys() {
     let (input, _) = made()

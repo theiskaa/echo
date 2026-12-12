@@ -128,6 +128,9 @@ final class StageInput {
   @ObservationIgnored private var isActive = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
   @ObservationIgnored var picking: Set<UInt8> = []
+  // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
+  // settled as it is pressed, so one pressed while watching never lets a button up there once control begins.
+  @ObservationIgnored var pressed: Set<UInt8> = []
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
   /// after the remaps.
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
@@ -269,6 +272,8 @@ final class StageInput {
     keys.stop()
     pointer.letGo()
     picking = []
+    pressed = []
+    touch.forgetTap()
     for follower in followers.values {
       follower.letGo()
     }
