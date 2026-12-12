@@ -46,11 +46,14 @@ struct PictureCard<Picture: View>: View {
           }
         }
         .overlay(alignment: .topLeading) {
-          if let lesson = state?.lesson, case .pad(let pad) = TrackpadLessonLayout.place(pad: deck) {
-            TrackpadLessonView(lesson: lesson, look: .pad, skip: skipLesson)
-              .frame(width: pad.width, height: pad.height)
-              .offset(x: pad.minX, y: pad.minY)
-              .transition(lessonFade)
+          if let lesson = state?.lesson {
+            lessonView(
+              lesson,
+              place: TrackpadLessonLayout.place(pad: deck),
+              picture: shown(lifted(frame)),
+              room: room.size
+            )
+            .transition(lessonFade)
           } else if let watching = state?.watching {
             watchingCard(watching, picture: shown(lifted(frame)), deck: deck)
               .transition(switching)
@@ -91,10 +94,26 @@ struct PictureCard<Picture: View>: View {
       .transaction(value: deck == nil) { $0.animation = nil }
   }
 
-  // Where the trackpad's lesson stands: on the pad under the picture as it stands now, risen clear of a keyboard,
-  // where it has room.
-  private func lessonPlace(_ frame: CGRect, room: CGSize) -> TrackpadLessonLayout.Place {
-    TrackpadLessonLayout.place(pad: DeckRule.frame(in: room, picture: lifted(frame), cover: cover))
+  // The trackpad's lesson: on the pad where it has room, else in a card over the foot of the picture as it shows, risen
+  // clear of what covers the room's foot, and as wide as its words need where the picture shows narrower.
+  @ViewBuilder
+  private func lessonView(
+    _ lesson: TrackpadLessonState,
+    place: TrackpadLessonLayout.Place,
+    picture: CGRect,
+    room: CGSize
+  ) -> some View {
+    switch place {
+    case .pad(let pad):
+      TrackpadLessonView(lesson: lesson, look: .pad, skip: skipLesson)
+        .frame(width: pad.width, height: pad.height)
+        .offset(x: pad.minX, y: pad.minY)
+    case .card:
+      let card = TrackpadLessonLayout.card(picture: picture, in: room, foot: MainLayout.hintBottom + footCover)
+      TrackpadLessonView(lesson: lesson, look: .card, skip: skipLesson)
+        .frame(width: card.width, height: card.height, alignment: .bottom)
+        .offset(x: card.minX, y: card.minY)
+    }
   }
 
   // What shows of the picture in its frame: zoomed past Fit, only as tall as the stage shows it, from the frame's top.
@@ -134,11 +153,7 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .overlay(alignment: .bottom) {
-        if let lesson = state?.lesson, lessonPlace(frame, room: room) == .card {
-          TrackpadLessonView(lesson: lesson, look: .card, skip: skipLesson)
-            .padding(.bottom, MainLayout.hintBottom + footCover)
-            .transition(lessonFade)
-        } else if let hint = state?.hint {
+        if state?.lesson == nil, let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)
         }

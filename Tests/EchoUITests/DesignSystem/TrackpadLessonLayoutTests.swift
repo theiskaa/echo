@@ -23,4 +23,30 @@ struct TrackpadLessonLayoutTests {
     #expect(TrackpadLessonLayout.place(pad: short) == .card)
     #expect(TrackpadLessonLayout.place(pad: nil) == .card)
   }
+
+  @Test("the card stands on the foot of the picture as it shows, at its width, or wider over a narrow one")
+  func cardOverThePicture() {
+    let room = CGSize(width: 700, height: 185)
+    let tall = PictureFit.frame(display: CGSize(width: 1080, height: 1920), in: room, top: true)
+    let narrow = TrackpadLessonLayout.card(picture: tall, in: room, foot: MainLayout.hintBottom)
+    #expect(narrow.width == TrackpadLessonLayout.cardRoom.width)
+    #expect(narrow.midX == tall.midX)
+    #expect(narrow.maxY == tall.maxY - MainLayout.hintBottom)
+    let zoomed = CGRect(x: 0, y: 0, width: 386, height: 300)
+    let card = TrackpadLessonLayout.card(
+      picture: zoomed,
+      in: CGSize(width: 386, height: 760),
+      foot: MainLayout.hintBottom
+    )
+    #expect(card == CGRect(x: 0, y: 0, width: 386, height: 300 - MainLayout.hintBottom))
+  }
+
+  @Test("a card wider than the picture at the room's edge stays inside the room")
+  func cardInsideTheRoom() {
+    let room = CGSize(width: 700, height: 185)
+    let edge = CGRect(x: 650, y: 0, width: 50, height: 185)
+    let card = TrackpadLessonLayout.card(picture: edge, in: room, foot: MainLayout.hintBottom)
+    #expect(card.maxX == room.width)
+    #expect(card.width == TrackpadLessonLayout.cardRoom.width)
+  }
 }

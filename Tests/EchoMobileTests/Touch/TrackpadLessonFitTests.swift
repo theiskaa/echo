@@ -6,19 +6,32 @@
   @testable import EchoUI
 
   struct TrackpadLessonFitTests {
-    // A room the lesson is drawn in: on the pad or in the card over the picture, and the text size.
+    // A room the lesson is drawn in: on the pad or in the card over the picture, the text size, and the Mac's display
+    // where it fills less than the room.
     struct Room: CustomTestStringConvertible, Sendable {
       let size: CGSize
       let onPad: Bool
       let text: DynamicTypeSize
+      var display: CGSize?
 
       var testDescription: String {
-        "\(onPad ? "pad" : "card") \(Int(size.width))×\(Int(size.height)) at \(text)"
+        let shown = display.map { " showing \(Int($0.width))×\(Int($0.height))" } ?? ""
+        return "\(onPad ? "pad" : "card") \(Int(size.width))×\(Int(size.height))\(shown) at \(text)"
+      }
+
+      // What the lesson is offered: the pad, or the card's frame over the picture's foot.
+      var offered: CGSize {
+        guard !onPad else {
+          return size
+        }
+        let picture = PictureFit.frame(display: display ?? size, in: size, top: true)
+        return TrackpadLessonLayout.card(picture: picture, in: size, foot: MainLayout.hintBottom).size
       }
     }
 
     // The rooms the lesson was seen to overflow, an upright phone's least pad, a phone's picture sideways and a zoomed
-    // one, then the same at the largest text, and an upright iPad's pad.
+    // one, then the same at the largest text, an upright iPad's pad, and a tall Mac's narrow picture on a phone held
+    // sideways at the largest text.
     static let rooms = [
       Room(size: CGSize(width: 386, height: 260), onPad: true, text: .large),
       Room(size: CGSize(width: 250, height: 165), onPad: false, text: .large),
@@ -27,6 +40,12 @@
       Room(size: CGSize(width: 397, height: 226), onPad: false, text: .accessibility5),
       Room(size: CGSize(width: 250, height: 165), onPad: false, text: .accessibility5),
       Room(size: CGSize(width: 804, height: 420), onPad: true, text: .large),
+      Room(
+        size: CGSize(width: 700, height: 185),
+        onPad: false,
+        text: .accessibility5,
+        display: CGSize(width: 1080, height: 1920)
+      ),
     ]
 
     @Test(
@@ -35,11 +54,7 @@
     )
     @MainActor
     func fits(_ room: Room) {
-      // The card stands clear of the picture's foot.
-      let offered = CGSize(
-        width: room.size.width,
-        height: room.onPad ? room.size.height : room.size.height - MainLayout.hintBottom
-      )
+      let offered = room.offered
       let look: TrackpadLessonView.Look = room.onPad ? .pad : .card
       for lesson in PreviewStates.trackpadLessons {
         let view = TrackpadLessonView(lesson: lesson, look: look) {}

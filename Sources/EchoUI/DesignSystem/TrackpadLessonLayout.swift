@@ -38,6 +38,10 @@ public enum TrackpadLessonLayout {
   /// How faint a step still to come is.
   static let dotAhead = 0.3
 
+  /// The least room the card is given where the picture shows smaller, as a tall Mac's on a phone held sideways: it
+  /// reaches past the picture's sides and above its top, so its words and Skip still fit.
+  static let cardRoom = CGSize(width: 250, height: 165)
+
   /// The largest text the card is drawn at: past it, the shortest of its words and Skip no longer fit a phone's
   /// picture held sideways.
   static let cardText = DynamicTypeSize.accessibility1
@@ -65,6 +69,22 @@ public enum TrackpadLessonLayout {
         LessonFit(figure: .none, words: .least),
       ]
     }
+  }
+
+  /// The frame the card stands in, its foot over the foot of the picture as it shows: the picture's own frame, or the
+  /// card's least room where the picture is smaller, centred on it and kept inside the room.
+  ///
+  /// - Parameters:
+  ///   - picture: The picture as it shows, in the room.
+  ///   - room: The room's size.
+  ///   - foot: How far above the picture's foot the card stands.
+  /// - Returns: The frame, in the room.
+  static func card(picture: CGRect, in room: CGSize, foot: CGFloat) -> CGRect {
+    let width = min(room.width, max(picture.width, cardRoom.width))
+    let x = min(max(.zero, picture.midX - width / 2), room.width - width)
+    let top = max(.zero, min(picture.minY, picture.maxY - cardRoom.height))
+    let bottom = picture.maxY - foot
+    return CGRect(x: x, y: top, width: width, height: max(.zero, bottom - top))
   }
 
   /// Where the lesson stands.
