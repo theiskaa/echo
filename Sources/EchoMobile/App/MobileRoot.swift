@@ -102,9 +102,9 @@ struct MobileRoot: View {
       let made = Self.controller(kind: kind)
       controller = made
       #if DEBUG
-        // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes
-        // (``GlancePin``).
-        if let pin = GlancePin.current {
+        // A launch that asks for a Mac hands its ask before the scene's phase, as one from outside the window comes,
+        // and once: a scene made again later in the launch asks for nothing (``GlancePin``).
+        if let pin = GlancePin.current.take() {
           made?.glance(pin.ask)
         }
       #endif
