@@ -28,4 +28,23 @@ struct TailnetRouteTests {
     #expect(TailnetAnswer(tailscaleStatus: Data("{}".utf8)) == TailnetAnswer(routes: []))
     #expect(TailnetAnswer(tailscaleStatus: Data()) == nil)
   }
+
+  @Test("one status gives both this Mac's routes and its own user's other Macs, and no one else's")
+  func bothFromOne() throws {
+    let status = Data(
+      """
+      {"Self": {"DNSName": "home.example.ts.net.", "OS": "macOS", "UserID": 7, "Online": true, "Tags": [],
+                "TailscaleIPs": ["100.64.0.1"]},
+       "Peer": {"a": {"DNSName": "work.example.ts.net.", "OS": "macOS", "UserID": 7, "Online": true, "Tags": [],
+                      "TailscaleIPs": ["100.64.0.9"]},
+                "b": {"DNSName": "theirs.example.ts.net.", "OS": "macOS", "UserID": 8, "Online": true, "Tags": [],
+                      "TailscaleIPs": ["100.64.0.8"]}}}
+      """.utf8
+    )
+    let answer = try #require(TailnetAnswer(tailscaleStatus: status))
+    let route = try #require(TailnetRoute.address("100.64.0.9"))
+    let work = try #require(TailnetMac(name: "work", route: route))
+    #expect(answer.routes.map(\.address) == ["home.example.ts.net", "100.64.0.1"])
+    #expect(answer.macs == [work])
+  }
 }
