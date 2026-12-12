@@ -39,4 +39,20 @@ struct TakenTests {
     }
     #expect(reads.load(ordering: .relaxed) == 1)
   }
+
+  @Test("a stream's lane byte is waited for only as long as its second has left, and none once it is up")
+  func laneByteWithin() async {
+    let asked = Recorder<Duration>()
+    let late: UInt8? = await LinkListener.Taken.within(.milliseconds(300), pause: asked.record) {
+      try await ManualClock.never(.seconds(1))
+      return 1
+    }
+    #expect(late == nil)
+    #expect(asked.all == [.milliseconds(300)])
+    let spent: UInt8? = await LinkListener.Taken.within(.zero, pause: asked.record) { 1 }
+    #expect(spent == nil)
+    #expect(asked.all == [.milliseconds(300)])
+    let came: UInt8? = await LinkListener.Taken.within(.seconds(1), pause: ManualClock.never) { 7 }
+    #expect(came == 7)
+  }
 }

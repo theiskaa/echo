@@ -43,11 +43,14 @@ package final class SideArrivals: Sendable {
     self.grant = grant
   }
 
-  /// Hands a stream the other Mac opened to the session.
+  /// Hands a stream the other Mac opened to the session, unless this Mac keeps too much.
   ///
   /// - Returns: Whether the session took it; when not, the caller ends it.
   package func offer(_ stream: SideStream<FileMessage>) -> Bool {
-    phase.withLock { phase in
+    guard !kept.filled.hasEnded else {
+      return false
+    }
+    return phase.withLock { phase in
       guard case .taking(let taking) = phase, case .enqueued = taking.yield(stream) else {
         return false
       }
@@ -77,26 +80,30 @@ package final class SideArrivals: Sendable {
     }
   }
 
-  /// A stream the other Mac opened arrived: it is held for good from now, handed to the session or ended at once when
-  /// none takes it, and waited on until it is settled, when ``ended()`` is told. Generic over the stream, so the rules
-  /// are tested without a connection.
+  /// A stream the other Mac opened arrived: it is held from now, for good below macOS 27 and weighed as it is, then
+  /// handed to the session, or read and ended at once when none takes it or this Mac keeps too much, and waited on
+  /// until it is settled, when ``ended()`` is told; what the session left unread on it is read then. Generic over the
+  /// stream, so the rules are tested without a connection.
   ///
   /// - Parameters:
   ///   - stream: The stream, past its lane byte.
-  ///   - unread: Reads what a stream no session takes carried, dropping it, before it is ended.
+  ///   - reading: Reads what it carried that no session will, dropping it.
   ///   - side: The side stream on its hold.
   func arrived<Stream: Sendable>(
     _ stream: Stream,
-    unread: (Stream) async -> Void,
+    reading: SideReading<Stream>,
     as side: (SideHold<Stream>) -> SideStream<FileMessage>
   ) async {
     let hold = SideHold.accepted(stream, keptBy: kept, grant: ended)
     let side = side(hold)
-    if !offer(side) {
-      _ = await hold.lending(unread)
+    guard offer(side) else {
+      _ = await hold.lending(reading.unread)
       await side.end()
+      await hold.released.wait()
+      return
     }
     await hold.released.wait()
+    await reading.leftover(stream)
   }
 
   /// The streams the other Mac opens from now on, until the session stops reading them. Only the first call gets them;
