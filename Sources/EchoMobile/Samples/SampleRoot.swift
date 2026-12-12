@@ -39,6 +39,12 @@
         scale: pane?.scale ?? .fit,
         presses: pane?.padPresses ?? 0,
         shownHeight: pane?.shownHeight,
+        pad: pane.map { pane in
+          let input = pane.input
+          let lesson = input.lesson?.step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
+          return (room: input.roomIsTrackpad, lesson: lesson, steps: input.lessonSteps)
+        },
+        skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },
         mode: { mode in
           controlling = mode == .controlling
@@ -67,6 +73,9 @@
             caret: sample.caret
           )
           pane = made
+          if sample.lesson {
+            made.input.startLesson()
+          }
           wantStill(of: made, inSight: cardInSight)
           if sample.frames {
             feed = SampleFeed(layer: made.metalLayer)

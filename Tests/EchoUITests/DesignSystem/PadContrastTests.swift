@@ -8,6 +8,8 @@ struct PadContrastTests {
   // The least contrast the pad keeps against the page, so its surface reads apart from the room around it.
   private static let least = 1.3
 
+  // The least contrast words keep against what they stand on, as small text needs.
+  private static let words = 4.5
   // The least contrast the light pad keeps against the light page, which leaves less room between white and grey.
   private static let leastLight = 1.15
 
@@ -24,6 +26,17 @@ struct PadContrastTests {
     let page = luminance(Palette.groundRecessed, in: .light)
     for part in [Palette.padTop, Palette.padFoot] {
       #expect(contrast(luminance(part, in: .light), page) >= Self.leastLight)
+    }
+  }
+
+  @Test("the words on the pad stand at least 4.5 to 1 against it, in light and dark, at its top and at its foot")
+  func wordsReadOnThePad() {
+    for scheme in [ColorScheme.light, .dark] {
+      for ink in [Palette.padInk, Palette.padInkSoft] {
+        for part in [Palette.padTop, Palette.padFoot] {
+          #expect(contrast(luminance(ink, in: scheme), luminance(part, in: scheme)) >= Self.words)
+        }
+      }
     }
   }
 

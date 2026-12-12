@@ -16,6 +16,8 @@
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
     private static let studio = CGSize(width: 2880, height: 1800)
+    /// The Mac's name.
+    static let mac = "Studio"
 
     /// The pane, controlling Studio.
     ///
@@ -143,12 +145,12 @@
       device: DeviceKind,
       mode: ViewerMode
     ) -> ViewerChromeState {
-      var watching = Watching(name: "Studio")
+      var watching = Watching(name: mac)
       watching.display = display
       watching.pictureShown = true
       return ViewerPresenter.chrome(
         macs: VisitMacs(
-          own: "Studio",
+          own: mac,
           id: "studio",
           thisDevice: device.defaultName,
           looks: MacLooks(),

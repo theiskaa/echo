@@ -47,6 +47,11 @@
     private let presses: Int
     // How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     private let shownHeight: CGFloat?
+    // What the live stage's trackpad shows: whether its room is one, its lesson and the steps passed; nil for the
+    // sample's own.
+    private let pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int)?
+    // Skips the live stage's lesson.
+    private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
     // The sample as it stands now, which answers what the person does (``MobileSample``), or nil when no sample has
     // the name.
@@ -83,6 +88,9 @@
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and the steps passed; nil for
+    ///     the sample's own.
+    ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
@@ -100,6 +108,8 @@
       scale: ViewerScale = .fit,
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
+      pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int)? = nil,
+      skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
@@ -111,6 +121,8 @@
       self.scale = scale
       self.presses = presses
       self.shownHeight = shownHeight
+      self.pad = pad
+      self.skip = skip
       self.ask = ask
       self.mode = mode
       self.room = room
@@ -140,7 +152,10 @@
 
     @ViewBuilder private var window: some View {
       if let sample {
-        MobileMainView(state: sample.drawn(at: scale, presses: presses, shownHeight: shownHeight), send: answer) {
+        MobileMainView(
+          state: sample.drawn(at: scale, presses: presses, shownHeight: shownHeight, pad: pad),
+          send: answer
+        ) {
           ZStack {
             standIn
               .modifier(SampleStandIn(onStage: stage != nil, controlling: sample.controlling))
@@ -191,6 +206,8 @@
             mode(chosen)
           }
         }
+      case .skipLesson:
+        skip()
       default:
         sample?.answer(event)
       }

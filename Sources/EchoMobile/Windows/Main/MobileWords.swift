@@ -188,28 +188,47 @@ enum MobileWords {
   }
 
   static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
-  static let trackpad = String(
-    localized: "Trackpad",
-    comment: "The word at the trackpad's foot under the Mac's picture, until a finger first moves the pointer on it"
+  static let lessonMove = String(
+    localized: "Slide one finger to move the pointer",
+    comment: "The trackpad's lesson, its first step: the line under the moving picture of the gesture"
   )
-  static let trackpadTipTitle = String(
-    localized: "This is your trackpad",
-    comment: "The card under the Mac's picture the first time the person controls it in Trackpad mode: its title"
+  static let lessonClick = String(
+    localized: "Tap to click",
+    comment: "The trackpad's lesson, the step that teaches a click"
   )
-  static let trackpadTipWords = String(
-    localized: """
-      Slide a thumb here to move the pointer. Tap to click. Two fingers scroll, and a two-finger tap right-clicks.
-      """,
-    comment: "The trackpad's first-use card: what a thumb and two fingers do in the room around the Mac's picture"
+  static let lessonScroll = String(
+    localized: "Slide two fingers to scroll",
+    comment: "The trackpad's lesson, the step that teaches scrolling"
   )
-  static let trackpadTipNote = String(
-    localized: "Slide to move the pointer. Tap to click.",
-    comment: "The trackpad's first-use tip, short, over the Mac's picture where the room has no space for its card"
+  static let lessonRightClick = String(
+    localized: "Tap with two fingers to right-click",
+    comment: "The trackpad's lesson, the step that teaches a right click"
   )
-  static let gotIt = String(
-    localized: "Got It",
-    comment: "The trackpad's first-use card: the button that puts it away for good"
+  static let lessonDrag = String(
+    localized: "Touch and hold, then move to drag",
+    comment: "The trackpad's lesson, its last step, which teaches a drag"
   )
+  static let lessonSkip = String(
+    localized: "Skip",
+    comment: "The trackpad's lesson: the button that skips the rest of it"
+  )
+
+  /// That the lesson is only practice, so a click doesn't reach the Mac: "Just practice: only the pointer moves on
+  /// Studio."
+  static func lessonNote(_ mac: String) -> String {
+    String(
+      localized: "Just practice: only the pointer moves on \(mac.inSentence).",
+      comment: "The trackpad's lesson, under each step: clicks, scrolls and drags don't reach the Mac while it runs"
+    )
+  }
+
+  /// Where the lesson is, as VoiceOver says it: "Step 2 of 5".
+  static func lessonProgress(_ step: Int, of steps: Int) -> String {
+    String(
+      localized: "Step \(step) of \(steps)",
+      comment: "The trackpad's lesson: which of its steps is under way, read by VoiceOver for its dots"
+    )
+  }
 
   static func yourMacSees(_ name: String, here: Here) -> String {
     let name = name.inSentence

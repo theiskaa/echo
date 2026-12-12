@@ -11,9 +11,10 @@ import SwiftUI
 /// (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card rises as the
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
 /// foot. While the room is a trackpad, the room under the picture is drawn as the pad (``DeckRule``,
-/// ``TrackpadSurface``), as wide as the picture and with its corner, which the trackpad's first-use card stands on,
-/// dips under a tap that clicks, ends above what a keyboard brings to the room's foot and is gone once a zoom gives
-/// the picture the whole room. While the
+/// ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks, ends above
+/// what a keyboard brings to the room's foot and is gone once a zoom gives the picture the whole room. The trackpad's
+/// lesson stands on the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and
+/// each step passed is felt. While the
 /// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
 /// deck, the card's pill stands at the picture's foot in the line's place: one card in one place at a time, which
 /// changes its look in place, never animated, as a zoom takes the deck away or gives it back. Watching and controlling
@@ -24,8 +25,8 @@ struct PictureCard<Picture: View>: View {
   let state: MobilePictureState?
   /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
   var cover: CGFloat?
-  /// Puts the trackpad's first-use card away for good.
-  var tipDone: () -> Void = {}
+  /// Skips the rest of the trackpad's lesson.
+  var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the watching card asks.
   var take: () -> Void = {}
   @ViewBuilder let picture: Picture
@@ -38,18 +39,18 @@ struct PictureCard<Picture: View>: View {
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
-            TrackpadSurface(presses: state?.padPresses ?? .zero, word: state?.padWord)
+            TrackpadSurface(presses: state?.padPresses ?? .zero)
               .frame(width: deck.width, height: deck.height)
               .offset(x: deck.minX, y: deck.minY)
               .transition(.opacity)
           }
         }
         .overlay(alignment: .topLeading) {
-          if let tip = state?.trackpadTip, case .room(let space) = tipPlace(frame, room: room.size) {
-            TrackpadTipCard(tip: tip, done: tipDone)
-              .frame(width: space.width, height: space.height)
-              .offset(x: space.minX, y: space.minY)
-              .transition(tipFade)
+          if let lesson = state?.lesson, case .pad(let pad) = TrackpadLessonLayout.place(pad: deck) {
+            TrackpadLessonView(lesson: lesson, look: .pad, skip: skipLesson)
+              .frame(width: pad.width, height: pad.height)
+              .offset(x: pad.minX, y: pad.minY)
+              .transition(lessonFade)
           } else if let watching = state?.watching {
             watchingCard(watching, picture: shown(lifted(frame)), deck: deck)
               .transition(switching)
@@ -64,6 +65,16 @@ struct PictureCard<Picture: View>: View {
     .sensoryFeedback(.impact(weight: .medium), trigger: state?.switches) { old, new in
       MobilePictureState.switchFelt(from: old, to: new)
     }
+    // Felt once for each step of the trackpad's lesson the person passes, the last too, as the lesson goes.
+    .sensoryFeedback(.success, trigger: state?.lessonSteps, condition: Self.passed)
+  }
+
+  // Whether a step of the lesson was passed between two counts of them, rather than a visit beginning.
+  private static func passed(_ old: Int?, _ new: Int?) -> Bool {
+    guard let old, let new else {
+      return false
+    }
+    return new > old
   }
 
   // The watching card: in the deck where there is one, else its pill at the picture's foot. As a zoom takes the deck
@@ -80,10 +91,10 @@ struct PictureCard<Picture: View>: View {
       .transaction(value: deck == nil) { $0.animation = nil }
   }
 
-  // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard,
-  // above what stands on one.
-  private func tipPlace(_ frame: CGRect, room: CGSize) -> TrackpadTipLayout.Place {
-    TrackpadTipLayout.place(in: room, picture: lifted(frame), cover: cover)
+  // Where the trackpad's lesson stands: on the pad under the picture as it stands now, risen clear of a keyboard,
+  // where it has room.
+  private func lessonPlace(_ frame: CGRect, room: CGSize) -> TrackpadLessonLayout.Place {
+    TrackpadLessonLayout.place(pad: DeckRule.frame(in: room, picture: lifted(frame), cover: cover))
   }
 
   // What shows of the picture in its frame: zoomed past Fit, only as tall as the stage shows it, from the frame's top.
@@ -123,10 +134,10 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .overlay(alignment: .bottom) {
-        if let tip = state?.trackpadTip, tipPlace(frame, room: room) == .note {
-          TrackpadTipNote(tip: tip, done: tipDone)
+        if let lesson = state?.lesson, lessonPlace(frame, room: room) == .card {
+          TrackpadLessonView(lesson: lesson, look: .card, skip: skipLesson)
             .padding(.bottom, MainLayout.hintBottom + footCover)
-            .transition(tipFade)
+            .transition(lessonFade)
         } else if let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)
@@ -135,9 +146,9 @@ struct PictureCard<Picture: View>: View {
       .position(x: frame.midX, y: frame.midY - lift)
   }
 
-  // The trackpad's card and its note fade as they come and go, on an animation of their own, as nothing else animates
-  // the state that shows them: Got It would put them away at once.
-  private var tipFade: some Transition {
+  // The trackpad's lesson fades as it comes and goes, on an animation of its own, as nothing else animates the state
+  // that shows it: Skip would put it away at once.
+  private var lessonFade: some Transition {
     OpacityTransition()
       .animation(Motion.strong(Motion.crossFade))
   }

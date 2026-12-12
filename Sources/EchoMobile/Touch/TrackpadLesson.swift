@@ -36,6 +36,15 @@ nonisolated struct TrackpadLesson: Equatable {
     step == nil
   }
 
+  /// The lesson came into sight again: its step stands long enough to be seen before what is done counts, from the
+  /// start.
+  ///
+  /// - Parameter time: When.
+  mutating func shown(at time: Duration) {
+    since = time
+    travel = .zero
+  }
+
   /// One finger moved the pointer, its button up or held.
   ///
   /// - Parameters:

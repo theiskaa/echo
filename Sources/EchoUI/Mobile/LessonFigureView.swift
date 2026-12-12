@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// A gesture of the trackpad's lesson, played on a loop as fingers on the pad (``LessonFigure``): each finger a soft
+/// disc in the accent with its edge, pressing and ringing out as it taps, a ring filling round it as it holds, solid
+/// while it drags, over the faint tracks it follows. With Reduce Motion it is a still picture of the gesture at the
+/// moment that says it best, its tracks showing which way it goes. On a small pad of its own where it stands in the
+/// card over the picture, smaller.
+struct LessonFigureView: View {
+  let gesture: PadGesture
+  /// Whether it stands on a small pad of its own, in the card, rather than on the trackpad itself.
+  var framed = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    TimelineView(.animation(paused: reduceMotion)) { timeline in
+      Canvas { context, size in
+        draw(in: &context, size: size, at: phase(timeline.date))
+      }
+    }
+    .background {
+      if framed {
+        RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardPadCorner, style: .continuous)
+          .fill(Palette.padTop)
+          .overlay {
+            RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardPadCorner, style: .continuous)
+              .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
+          }
+      }
+    }
+    .accessibilityHidden(true)
+  }
+
+  // Where in the loop the picture is: held still with Reduce Motion.
+  private func phase(_ date: Date) -> Double {
+    reduceMotion ? LessonFigure.still(gesture) : LessonFigure.phase(of: date)
+  }
+
+  // The tracks, then each finger: its ring of a tap, its face, its edge and its hold's ring.
+  private func draw(in context: inout GraphicsContext, size: CGSize, at phase: Double) {
+    let ink = GraphicsContext.Shading.color(.accentColor)
+    let scale = framed ? TrackpadLessonLayout.cardFinger : 1
+    let finger = LessonFigure.finger * scale
+    var tracks = Path()
+    for track in LessonFigure.tracks(gesture, in: size) {
+      tracks.addLines(track)
+    }
+    context.opacity = LessonFigure.track
+    context.stroke(
+      tracks,
+      with: ink,
+      style: StrokeStyle(lineWidth: LessonFigure.line, lineCap: .round, dash: LessonFigure.dash)
+    )
+    for one in LessonFigure.fingers(gesture, at: phase, in: size) {
+      context.opacity = one.shown
+      if let ripple = one.ripple {
+        var ring = context
+        ring.opacity = one.shown * (1 - ripple)
+        let across = finger * (1 + (LessonFigure.ripple - 1) * ripple)
+        ring.stroke(Path(ellipseIn: square(at: one.at, across: across)), with: ink, lineWidth: LessonFigure.line)
+      }
+      let across = finger * (1 - (1 - LessonFigure.pressed) * one.press)
+      let disc = Path(ellipseIn: square(at: one.at, across: across))
+      var face = context
+      face.opacity = one.shown * LessonFigure.strength(of: one)
+      face.fill(disc, with: ink)
+      context.stroke(disc, with: ink, lineWidth: LessonFigure.line)
+      if let hold = one.hold {
+        let ring = LessonFigure.holdRing(round: one.at, across: across, done: hold)
+        context.stroke(ring, with: ink, style: StrokeStyle(lineWidth: LessonFigure.line * 2, lineCap: .round))
+      }
+    }
+  }
+
+  // A square of a size round a point.
+  private func square(at middle: CGPoint, across: CGFloat) -> CGRect {
+    CGRect(x: middle.x - across / 2, y: middle.y - across / 2, width: across, height: across)
+  }
+}
+
+#if DEBUG
+  #Preview("Each gesture, on the pad and framed") {
+    VStack(spacing: Spacing.l) {
+      ForEach(PadGesture.allCases, id: \.self) { gesture in
+        HStack(spacing: Spacing.l) {
+          LessonFigureView(gesture: gesture)
+            .frame(width: TrackpadLessonLayout.figure.width, height: TrackpadLessonLayout.figure.height)
+            .background(Palette.padTop)
+          LessonFigureView(gesture: gesture, framed: true)
+            .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
+        }
+      }
+    }
+    .padding()
+  }
+#endif

@@ -14,6 +14,11 @@ nonisolated struct StagePointer {
   // Where the row of clicks being counted began, with a tap or a press: a counted tap clicks there.
   private var rowStart = CGPoint.zero
 
+  /// Whether a button is held.
+  var holds: Bool {
+    !buttons.isEmpty
+  }
+
   /// Whether the coast after a lift goes on: the stage's refreshes step it.
   var isCoasting: Bool {
     momentum.isCoasting

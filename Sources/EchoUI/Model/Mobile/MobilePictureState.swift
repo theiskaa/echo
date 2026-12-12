@@ -21,16 +21,15 @@ public struct MobilePictureState: Equatable, Sendable {
   /// How much of the picture's foot is covered, which the notes and the line stand above: by a keyboard that reaches
   /// it at Fit, and by the keys row too at 100%.
   public var footCover: CGFloat
-  /// The trackpad's first-use card, the first time the person controls a Mac in Trackpad mode, until they put it away
-  /// or move the pointer and click; nil otherwise.
-  public var trackpadTip: TrackpadTipState?
   /// Whether the picture's room is a trackpad: while the person controls the Mac in Trackpad mode, when a finger
   /// anywhere in it moves the pointer. The room under the picture is then drawn as the deck where it has space for
   /// one (``DeckRule``).
   public var trackpadRoom = false
-  /// The word at the trackpad's foot, which says what it is until a finger first moves the pointer on it; nil once one
-  /// did, and while its first-use card stands there.
-  public var padWord: String?
+  /// The trackpad's lesson while it runs and the room is a trackpad, the first time the person controls a Mac in
+  /// Trackpad mode and again when they ask; nil otherwise.
+  public var lesson: TrackpadLessonState?
+  /// Counts the lesson's steps passed: each new one is felt as a success.
+  public var lessonSteps = 0
   /// What stands under the picture while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
   public var watching: WatchingCardState?

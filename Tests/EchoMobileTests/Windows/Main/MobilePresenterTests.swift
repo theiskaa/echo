@@ -58,9 +58,8 @@ struct MobilePresenterTests {
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
     facts: PageFacts? = nil,
-    trackpadTip: Bool = false,
     trackpadRoom: Bool = false,
-    trackpadNew: Bool = false,
+    lesson: PadGesture? = nil,
     shownHeight: CGFloat? = nil,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
@@ -94,9 +93,8 @@ struct MobilePresenterTests {
       last: last,
       gestures: nil,
       savingOpen: savingOpen,
-      trackpadTip: trackpadTip,
       trackpadRoom: trackpadRoom,
-      trackpadNew: trackpadNew,
+      lesson: lesson,
       shownHeight: shownHeight,
       picks: picks
     )
@@ -918,17 +916,16 @@ struct MobilePresenterTests {
     #expect(try #require(keyed.picture).chrome.controlNote != note)
   }
 
-  @Test("the pad says Trackpad until a finger first moves the pointer on it, and not under its first-use card")
-  func padWord() throws {
+  @Test("the trackpad's lesson shows its step while the room is a trackpad, naming the Mac, and never off it")
+  func lessonShowsOnTheTrackpad() throws {
     let visit = visit(.connected(watching), mode: .controlling)
-    let new = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, trackpadNew: true)
-    #expect(try #require(new.picture).padWord == MobileWords.trackpad)
-    let used = state([studio], chosen: chosen, visit: visit, trackpadRoom: true)
-    #expect(try #require(used.picture).padWord == nil)
-    let tip = state([studio], chosen: chosen, visit: visit, trackpadTip: true, trackpadRoom: true, trackpadNew: true)
-    #expect(try #require(tip.picture).padWord == nil)
-    let touch = state([studio], chosen: chosen, visit: visit, trackpadNew: true)
-    #expect(try #require(touch.picture).padWord == nil)
+    let shown = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, lesson: .scroll)
+    let picture = try #require(shown.picture)
+    let lesson = try #require(picture.lesson)
+    #expect(lesson == TrackpadLessonPresenter.state(.scroll, mac: "Studio"))
+    #expect(lesson.note == MobileWords.lessonNote("Studio"))
+    let touch = state([studio], chosen: chosen, visit: visit, lesson: .scroll)
+    #expect(try #require(touch.picture).lesson == nil)
   }
 
   @Test("the picture counts the person's own switches, which are what is felt")

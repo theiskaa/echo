@@ -197,21 +197,20 @@ final class StageController {
         preferences.gestureTipShown = true
       }
     }
-    // The trackpad's first-use card goes for good once the person moved the pointer and clicked with a finger after it
-    // stood long enough to be read (``TrackpadLearning/reading``).
+    // The trackpad's lesson begins the first time the room is a trackpad on this device, and again once the person
+    // asks for it; it is kept as done only once it ran to its end or was skipped.
     follow { [weak pane] in
-      pane?.input.learnedTrackpad ?? false
-    } apply: { learned in
-      if learned {
-        preferences.trackpadTipDone = true
+      (pane?.input.roomIsTrackpad ?? false) && !preferences.trackpadLessonDone
+    } apply: { [weak pane] wanted in
+      if wanted {
+        pane?.input.startLesson()
       }
     }
-    // The pad's word goes for good once a finger moved the pointer on it.
     follow { [weak pane] in
-      pane?.input.movedTrackpad ?? false
-    } apply: { moved in
-      if moved {
-        preferences.trackpadUsed = true
+      pane?.input.lessonEnded ?? false
+    } apply: { ended in
+      if ended {
+        preferences.trackpadLessonDone = true
       }
     }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.

@@ -31,12 +31,17 @@ nonisolated struct PracticeGate {
     case .scroll(let scroll):
       return scrolls(scroll, practising: practising)
     case .letGo:
-      pressed = []
-      scrolling = false
+      letGo()
       return true
     default:
       return true
     }
+  }
+
+  /// Everything was let go on the Mac: nothing practised is held back any more.
+  mutating func letGo() {
+    pressed = []
+    scrolling = false
   }
 
   // A scroll goes unless practised: one practised holds back the rest of its gesture and its coast, until a new

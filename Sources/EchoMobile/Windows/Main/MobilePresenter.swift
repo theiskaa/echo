@@ -63,10 +63,9 @@ enum MobilePresenter {
   ///   - gestures: Help › Gestures, while open.
   ///   - savingOpen: Whether the person opened the card of the bar's saving mark; it shows while the bar has the mark.
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
-  ///   - trackpadTip: Whether the trackpad's first-use card shows.
   ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
-  ///   - trackpadNew: Whether no finger ever moved the pointer on the trackpad on this device, so the pad says what it
-  ///     is.
+  ///   - lesson: The trackpad lesson's step under way, while it runs; it shows only while the room is a trackpad.
+  ///   - lessonSteps: How many of the lesson's steps were passed, each of which is felt.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
@@ -102,9 +101,9 @@ enum MobilePresenter {
     gestures: GestureListState?,
     savingOpen: Bool,
     between: Bool = false,
-    trackpadTip: Bool = false,
     trackpadRoom: Bool = false,
-    trackpadNew: Bool = false,
+    lesson: PadGesture? = nil,
+    lessonSteps: Int = 0,
     padPresses: Int = 0,
     shownHeight: CGFloat? = nil,
     picks: [String: TouchMode] = [:]
@@ -235,9 +234,9 @@ enum MobilePresenter {
           lift: lift,
           cover: footCover,
           last: last,
-          trackpadTip: trackpadTip,
           trackpadRoom: trackpadRoom,
-          trackpadNew: trackpadNew,
+          lesson: lesson,
+          lessonSteps: lessonSteps,
           padPresses: padPresses,
           shownHeight: shown.chrome.scale == .fit ? nil : shownHeight
         )
@@ -385,9 +384,9 @@ enum MobilePresenter {
     lift: CGFloat,
     cover: CGFloat,
     last: LastInput?,
-    trackpadTip: Bool,
     trackpadRoom: Bool,
-    trackpadNew: Bool,
+    lesson: PadGesture?,
+    lessonSteps: Int,
     padPresses: Int,
     shownHeight: CGFloat?
   ) -> MobilePictureState {
@@ -407,19 +406,12 @@ enum MobilePresenter {
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
-    picture.padWord = trackpadRoom && trackpadNew && !trackpadTip ? MobileWords.trackpad : nil
+    picture.lesson = trackpadRoom ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
+    picture.lessonSteps = lessonSteps
     picture.padPresses = padPresses
     picture.shownHeight = shownHeight
     picture.switches = visit.switches
     picture.watching = watching
-    if trackpadTip {
-      picture.trackpadTip = TrackpadTipState(
-        title: MobileWords.trackpadTipTitle,
-        words: MobileWords.trackpadTipWords,
-        note: MobileWords.trackpadTipNote,
-        done: MobileWords.gotIt
-      )
-    }
     return picture
   }
 

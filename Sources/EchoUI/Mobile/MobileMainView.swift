@@ -173,7 +173,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       PictureCard(
         state: state.picture,
         cover: room.cover,
-        tipDone: { send(.trackpadTipDone) },
+        skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) }
       ) {
         picture

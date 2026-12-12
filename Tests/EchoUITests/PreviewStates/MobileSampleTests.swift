@@ -90,13 +90,13 @@ struct MobileSampleTests {
     #expect(gestures.state.gestures == nil)
   }
 
-  @Test("the trackpad's tip goes once it is done, and the picture stays")
-  func trackpadTip() throws {
-    var tip = try sample("trackpad-tip")
-    #expect(tip.state.picture?.trackpadTip != nil)
-    tip.answer(.trackpadTipDone)
-    #expect(tip.state.picture != nil)
-    #expect(tip.state.picture?.trackpadTip == nil)
+  @Test("skipping the trackpad's lesson puts it away, and the picture stays")
+  func skipLesson() throws {
+    var lesson = try sample("lesson-scroll")
+    #expect(lesson.state.picture?.lesson?.gesture == .scroll)
+    lesson.answer(.skipLesson)
+    #expect(lesson.state.picture != nil)
+    #expect(lesson.state.picture?.lesson == nil)
   }
 
   @Test("the saving mark opens the card for its own mark, and closing puts it away")

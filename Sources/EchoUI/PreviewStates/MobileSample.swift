@@ -57,18 +57,30 @@
 
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
     /// update and with its animation: at 100% the picture has the whole room. Its trackpad dips as the live stage's
-    /// taps click.
+    /// taps click, and shows the live stage's lesson where it has one.
     ///
     /// - Parameters:
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and the steps passed; nil
+    ///     for the sample's own.
     /// - Returns: The state to draw.
-    func drawn(at scale: ViewerScale, presses: Int = 0, shownHeight: CGFloat? = nil) -> MobileMainState {
+    func drawn(
+      at scale: ViewerScale,
+      presses: Int = 0,
+      shownHeight: CGFloat? = nil,
+      pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int)? = nil
+    ) -> MobileMainState {
       var scaled = state
       scaled.picture?.chrome.scale = scale
       scaled.picture?.padPresses = presses
       scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight
+      if let pad {
+        scaled.picture?.trackpadRoom = pad.room
+        scaled.picture?.lesson = pad.room ? pad.lesson : nil
+        scaled.picture?.lessonSteps = pad.steps
+      }
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled
     }
@@ -111,8 +123,8 @@
         state.scan = device.samples { PreviewStates.scanSheet }
       case .scan(.cancel):
         state.scan = nil
-      case .trackpadTipDone:
-        state.picture?.trackpadTip = nil
+      case .skipLesson:
+        state.picture?.lesson = nil
       case .openSaving:
         state.savingCard = savingCard
       case .closeSaving:

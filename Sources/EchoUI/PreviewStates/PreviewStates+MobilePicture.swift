@@ -46,15 +46,26 @@
       take: "Take Control"
     )
 
-    /// The trackpad's first-use card, in the words iOS shows in English.
-    static let trackpadTip = TrackpadTipState(
-      title: "This is your trackpad",
-      words: """
-        Slide a thumb here to move the pointer. Tap to click. Two fingers scroll, and a two-finger tap right-clicks.
-        """,
-      note: "Slide to move the pointer. Tap to click.",
-      done: "Got It"
+    /// Each step of the trackpad's lesson, in the words iOS shows in English.
+    static let trackpadLessons: [TrackpadLessonState] = zip(
+      PadGesture.allCases,
+      [
+        "Slide one finger to move the pointer",
+        "Tap to click",
+        "Slide two fingers to scroll",
+        "Tap with two fingers to right-click",
+        "Touch and hold, then move to drag",
+      ]
     )
+    .map { gesture, line in
+      TrackpadLessonState(
+        gesture: gesture,
+        line: line,
+        note: "Just practice: only the pointer moves on Studio.",
+        skip: "Skip",
+        progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
+      )
+    }
 
     /// The line at the picture's foot after ⌘Tab went to this device.
     static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
@@ -145,20 +156,15 @@
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome, showsControlNote: true))
     }
 
-    /// Studio's picture the first time it is controlled in Trackpad mode: the trackpad's first-use card in the room.
-    static var mobileTrackpadTip: MobileMainState {
+    /// Studio's picture the first time it is controlled in Trackpad mode: a step of the trackpad's lesson on the pad,
+    /// or over the picture where no pad has room for it.
+    static func mobileTrackpadLesson(_ step: Int) -> MobileMainState {
       var chrome = mobileControlled
       chrome.status = "Controlling"
       var picture = MobilePictureState(shape: displayShape, chrome: chrome)
-      picture.trackpadTip = trackpadTip
-      return mobileShowing(picture)
-    }
-
-    /// Studio's picture controlled in Trackpad mode before a finger first moved the pointer, its card put away: the
-    /// pad says what it is at its foot.
-    static var mobileTrackpadNew: MobileMainState {
-      var state = mobileControlling
-      state.picture?.padWord = "Trackpad"
+      picture.lesson = trackpadLessons[step]
+      var state = mobileShowing(picture)
+      state.picture?.trackpadRoom = true
       return state
     }
 

@@ -197,20 +197,20 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(suite.defaults, kind: .iPad).gestureTipShown)
   }
 
-  @Test("the trackpad's first-use card is kept as put away once it is, so it shows once")
-  func keepsTrackpadTip() throws {
+  @Test("the trackpad's lesson is kept as done once it is, so it shows once unless asked for again")
+  func keepsTrackpadLesson() throws {
     let suite = try TestDefaults()
     let first = MobilePreferences(suite.defaults, kind: .iPhone)
-    #expect(!first.trackpadTipDone)
-    first.trackpadTipDone = true
-    #expect(MobilePreferences(suite.defaults, kind: .iPhone).trackpadTipDone)
+    #expect(!first.trackpadLessonDone)
+    first.trackpadLessonDone = true
+    #expect(MobilePreferences(suite.defaults, kind: .iPhone).trackpadLessonDone)
   }
 
-  @Test("a trackpad's card put away before this version shows once more, as it may have gone before it could be read")
-  func trackpadTipShowsAgain() throws {
+  @Test("a trackpad's first-use card put away before the lesson came doesn't stand for the lesson")
+  func oldCardDoesntSkipTheLesson() throws {
     let suite = try TestDefaults()
-    suite.defaults.set(true, forKey: "trackpadTip")
-    #expect(!MobilePreferences(suite.defaults, kind: .iPhone).trackpadTipDone)
+    suite.defaults.set(true, forKey: "trackpadTipRead")
+    #expect(!MobilePreferences(suite.defaults, kind: .iPhone).trackpadLessonDone)
   }
 
   @Test("a kept shortcut that iPadOS keeps reads as ⌘/")

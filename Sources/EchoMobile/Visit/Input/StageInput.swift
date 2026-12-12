@@ -22,13 +22,15 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
-  /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click once the trackpad's
-  /// first-use card had stood long enough to be read (``TrackpadLearning/reading``), so it has done its work.
-  private(set) var learnedTrackpad = false
-  /// Whether a finger moved the pointer on the trackpad during this visit.
-  private(set) var movedTrackpad = false
-  // What of the trackpad the person has used since its card was read.
-  @ObservationIgnored private var learning = TrackpadLearning()
+  /// The trackpad's lesson while it runs; nil otherwise. Its steps pass only while the room is a trackpad, where it
+  /// shows.
+  private(set) var lesson: TrackpadLesson?
+  /// Counts the lesson's steps passed, each of which is felt.
+  private(set) var lessonSteps = 0
+  /// Whether the lesson ran to its end or was skipped since it last began, so it needn't show again.
+  private(set) var lessonEnded = false
+  // What of the fingers' input reaches the Mac while the lesson is practised.
+  @ObservationIgnored private var practice = PracticeGate()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
   /// focus on the Mac entered a field.
   var typing = false {
@@ -284,6 +286,7 @@ final class StageInput {
     forgetTail()
     keys.stop()
     pointer.letGo()
+    practice.letGo()
     picking = []
     pressed = []
     squeezeGoes = squeezeGoes.map { _ in false }
@@ -368,24 +371,50 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
-  // The person used the trackpad: once a finger has moved the pointer and a tap clicked in Trackpad mode, after its
-  // card could be read, they know it.
-  func usedTrackpad(moved: Bool = false, tapped: Bool = false) {
-    if moved, roomIsTrackpad, !movedTrackpad {
-      movedTrackpad = true
-    }
-    guard roomIsTrackpad, !learnedTrackpad else {
+  /// The trackpad's lesson begins at its first step, unless it runs already.
+  func startLesson() {
+    guard lesson == nil else {
       return
     }
-    learning.used(moved: moved, tapped: tapped, at: elapsed())
-    if learning.learned {
-      learnedTrackpad = true
-    }
+    lesson = TrackpadLesson(at: elapsed())
+    lessonEnded = false
   }
 
-  // The room became a trackpad, or stopped being one, as control or the way to point changed.
+  /// The rest of the trackpad's lesson is skipped.
+  func skipLesson() {
+    guard lesson != nil else {
+      return
+    }
+    lesson = nil
+    lessonEnded = true
+  }
+
+  /// Whether the lesson is practised now: while it runs and the room is a trackpad, where it shows.
+  var practising: Bool {
+    lesson != nil && roomIsTrackpad
+  }
+
+  // The person did something on the trackpad, which may pass the lesson's step; only while it shows.
+  func practised(_ done: (inout TrackpadLesson, Duration) -> Bool) {
+    guard practising, var lesson else {
+      return
+    }
+    let passed = done(&lesson, elapsed())
+    guard passed else {
+      self.lesson = lesson
+      return
+    }
+    lessonSteps += 1
+    self.lesson = lesson.isDone ? nil : lesson
+    lessonEnded = lesson.isDone
+  }
+
+  // The room became a trackpad, or stopped being one, as control or the way to point changed: a lesson coming back
+  // into sight stands its step again before what is done counts.
   private func trackpadRoomChanged() {
-    learning.room(isTrackpad: roomIsTrackpad, at: elapsed())
+    if roomIsTrackpad {
+      lesson?.shown(at: elapsed())
+    }
   }
 
   // What the person last used on the picture.
@@ -397,7 +426,7 @@ final class StageInput {
 
   /// A message goes to the Mac, while controlling.
   func send(_ message: InputMessage?) {
-    guard controlling, let message else {
+    guard controlling, let message, practice.passes(message, practising: practising) else {
       return
     }
     noted(message)

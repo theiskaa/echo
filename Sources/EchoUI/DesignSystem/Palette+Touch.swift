@@ -17,6 +17,9 @@ extension Palette {
   static let padShade = adaptive(light: .black.withAlphaComponent(0.06), dark: .black.withAlphaComponent(0.35))
   /// The pad's lit top edge, where the room's light catches it.
   static let padHighlight = adaptive(light: .white.withAlphaComponent(0.9), dark: .white.withAlphaComponent(0.12))
+  /// The words on the pad: its lesson's line, and its quieter note, each at least 4.5 to 1 against the pad.
+  static let padInk = adaptive(light: PlatformColor(hex: 0x1C1C1E), dark: PlatformColor(hex: 0xF2F2F7))
+  static let padInkSoft = adaptive(light: PlatformColor(hex: 0x56565B), dark: PlatformColor(hex: 0xAEAEB4))
   /// The light under a finger on the pad; under one that drags it takes the accent.
   public static let contact = Color.white
   /// How strong a finger's light is at its middle in light.

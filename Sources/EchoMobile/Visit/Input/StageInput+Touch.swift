@@ -57,7 +57,7 @@ extension StageInput {
         send(message)
       }
       touch.tapped(button, at: time)
-      usedTrackpad(tapped: true)
+      practised { $0.tapped(fingers: button == Click.primary ? 1 : 2, at: $1) }
       keys.row { $0.use(held: $1) }
       return place
     }
@@ -220,6 +220,7 @@ extension StageInput {
     for message in pointer.touchScroll(translation, picture: picture, display: display, phase: phase) {
       send(message)
     }
+    practised { $0.scrolled(by: hypot(translation.x, translation.y), at: $1) }
     if phase == .ended || phase == .cancelled {
       keys.row { $0.use(held: $1) }
     }
@@ -307,7 +308,8 @@ extension StageInput {
     note(.touch)
     let point = touch.cursor.move(finger, in: picture)
     send(pointer.move(to: point, in: picture))
-    usedTrackpad(moved: true)
+    let dragging = pointer.holds
+    practised { $0.moved(by: hypot(finger.travel.x, finger.travel.y), dragging: dragging, at: $1) }
     return point
   }
 }
