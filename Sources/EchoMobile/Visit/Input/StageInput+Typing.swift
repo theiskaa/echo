@@ -23,12 +23,16 @@ extension StageInput {
   ///
   /// - Parameter text: The text.
   func type(_ text: String) {
-    go(buffer.insert(text))
+    logged("insertText", length: text.utf16.count) {
+      go(buffer.insert(text))
+    }
   }
 
   /// Delete from the keyboard.
   func typeDelete() {
-    go(buffer.deleteBackward())
+    logged("deleteBackward") {
+      go(buffer.deleteBackward())
+    }
   }
 
   /// The keyboard replaced `range` of its text with `text`.
@@ -37,7 +41,9 @@ extension StageInput {
   ///   - range: The range, in UTF-16 units of the keyboard's text.
   ///   - text: The new text.
   func typeReplacing(_ range: Range<Int>, with text: String) {
-    go(buffer.replace(range, with: text))
+    logged("replace", length: text.utf16.count, range: range) {
+      go(buffer.replace(range, with: text))
+    }
   }
 
   /// An input method composes `text`, with its own selection inside it.
@@ -59,7 +65,9 @@ extension StageInput {
   ///
   /// - Parameter range: The selection, in UTF-16 units of its text.
   func selectTyped(_ range: Range<Int>) {
-    buffer.select(range)
+    logged("select", range: range) {
+      buffer.select(range)
+    }
   }
 
   /// Whether the person dictates, whose words wait in the strip until Send and never fix what was sent.
@@ -131,8 +139,9 @@ extension StageInput {
   }
 
   // What the keyboard's call sends goes to the Mac. A character typed by itself goes through the shared Mac's own
-  // layout, checked first against the chords that would cut the person off; Return, Tab and Delete pressed by
-  // themselves go as keys with the row's latches; each uses up a once. Longer text and a fix of what was sent go with
+  // layout, checked first against the chords that would cut the person off; Return and Tab pressed by themselves go as
+  // keys with the row's latches, each using up a once; Delete goes as one held Delete for a run of calls, whose up
+  // uses up a once. Longer text and a fix of what was sent go with
   // nothing held there, so no piece of them becomes a shortcut, and leave the latches as they were.
   private func go(_ sent: [TypingBuffer.Sent]) {
     if buffer.changedItself {
@@ -153,7 +162,7 @@ extension StageInput {
         }
       case .delete:
         pressing()
-        keys.row { $0.typed(KeyCode.delete, held: $1) }
+        keys.typeDelete()
       case .text(let text):
         plainly(deletes: 0, text)
       case .fix(let deletes, let text):
@@ -194,6 +203,33 @@ extension StageInput {
     }
     return down
   }
+
+  // Does what the keyboard called for. In a debug build it also logs the call, for measuring on a device how the
+  // keyboard calls while its Delete is held: when, whether the text input had text, the length of what it typed and of
+  // the range it named, whether that range reached what was sent, and the Delete run (number and call) before and
+  // after. Never what was typed, and nothing in a build that ships.
+  private func logged(_ call: StaticString, length: Int = 0, range: Range<Int>? = nil, _ body: () -> Void) {
+    #if DEBUG
+      let hadText = buffer.length > .zero
+      let reachesTail = range.map { $0.lowerBound < buffer.tail.utf16.count } ?? false
+      let before = keys.deleteRun
+      let at = elapsed() / .milliseconds(1)
+    #endif
+    body()
+    #if DEBUG
+      let after = keys.deleteRun
+      Log.stage.notice(
+        "Typing \(String(describing: call), privacy: .public) at \(at, format: .fixed(precision: 1), privacy: .public) ms: hasText \(hadText, privacy: .public), typed \(length, privacy: .public), range \(range?.count ?? 0, privacy: .public) reaching sent \(reachesTail, privacy: .public), Delete run \(Self.run(before), privacy: .public) then \(Self.run(after), privacy: .public)"
+      )
+    #endif
+  }
+
+  #if DEBUG
+    // A Delete run as the log reads it: its number and how many calls it had, or none.
+    private static func run(_ run: DeleteRun) -> String {
+      run.isRunning ? "\(run.runs).\(run.calls)" : "none"
+    }
+  #endif
 
   // What the strip shows, said only as it changes.
   private func showTyped() {

@@ -230,6 +230,27 @@ nonisolated struct KeyRowPresses {
     interrupt(held: held) + tap(code, modifiers.union(held)) + use(held: held)
   }
 
+  /// Delete from the on-screen keyboard held (``DeleteRun``): as its run begins, Switch Apps' ⌘ goes up first, then
+  /// Delete goes down with the latched modifiers; as the run goes on, it goes down again with them, as a held key
+  /// repeats. No once is used up until its up.
+  ///
+  /// - Parameters:
+  ///   - again: Whether the run is under way already.
+  ///   - held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func deleteDown(again: Bool, held: Modifiers) -> [Key] {
+    let before = again ? [] : interrupt(held: held)
+    return before + [Key(code: KeyCode.delete, down: true, modifiers: modifiers.union(held))].compactMap(\.self)
+  }
+
+  /// The held Delete's run ended: Delete comes up, and a once is used up.
+  ///
+  /// - Parameter held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func deleteUp(held: Modifiers) -> [Key] {
+    [Key(code: KeyCode.delete, down: false, modifiers: modifiers.union(held))].compactMap(\.self) + use(held: held)
+  }
+
   /// Another input began, as a key from a hardware keyboard, a click or a scroll: Switch Apps' ⌘ goes up first, which
   /// picks the app there, and a touch held on a modifier is a hold.
   ///

@@ -32,11 +32,14 @@ final class StageInput {
   // What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored private(set) var practice = PracticeGate()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
-  /// focus on the Mac entered a field.
+  /// focus on the Mac entered a field. Its going ends a held Delete.
   var typing = false {
     didSet {
       guard typing != oldValue else {
         return
+      }
+      if !typing {
+        keys.endDelete()
       }
       for follower in followers.values {
         follower.keysChanged()
@@ -455,10 +458,14 @@ final class StageInput {
     }
   }
 
-  /// A message goes to the Mac, while controlling.
+  /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer.
   func send(_ message: InputMessage?) {
     guard controlling, let message, practice.passes(message, practising: practising) else {
       return
+    }
+    switch message {
+    case .pointer: break
+    default: keys.endDelete()
     }
     noted(message)
     visit?.input(message)

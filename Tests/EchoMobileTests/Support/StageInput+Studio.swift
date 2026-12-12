@@ -26,9 +26,10 @@ extension StageInput {
 
   /// Input over a visit controlling Studio, whose messages are kept.
   ///
+  /// - Parameter clock: The clock keys repeat by, and a held Delete waits on.
   /// - Returns: The input and what it sent.
-  static func controlling() -> (StageInput, Recorder<InputMessage>) {
-    let (input, sent) = kept()
+  static func controlling(clock: ManualClock = ManualClock()) -> (StageInput, Recorder<InputMessage>) {
+    let (input, sent) = kept(clock: clock)
     input.show(.controlling)
     return (input, sent)
   }
