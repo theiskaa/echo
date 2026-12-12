@@ -198,7 +198,7 @@ actor Picture {
     }
     forgetFrames()
     line.prepare(size, converter: converter)
-    change { $0.resizeBegan() }
+    change { $0.resizeBegan(id) }
     let resized = await running.stream.resize(size, viewport.region)
     guard change({ $0.resizeReturned(id, succeeded: resized) }) else {
       return nil

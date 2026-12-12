@@ -18,8 +18,8 @@ struct StreamLife<Stream> {
   private var made: UInt64 = 0
   // Starts under way: a stream that is being made counts as running, with nothing left out yet.
   private var starts = 0
-  /// While a start or a resize waits for its stream: a filter change then is applied as that settles.
-  private(set) var isChanging = false
+  // The streams whose start or resize hasn't returned: a start that a newer one replaced may still be among them.
+  private var changing: Set<UInt64> = []
   /// The windows the stream's filter leaves out, as the capture found them: none until a new stream has taken its
   /// first filter.
   private(set) var leftOut: Set<CGWindowID> = []
@@ -35,6 +35,12 @@ struct StreamLife<Stream> {
   /// nothing of it can go then.
   var told: Set<CGWindowID>? {
     held == nil && starts == 0 ? nil : leftOut
+  }
+
+  /// While the stream held waits for its start or its resize: a filter change then is applied as that settles. A
+  /// replaced stream still starting doesn't count, as it never settles.
+  var isChanging: Bool {
+    held.map { changing.contains($0.id) } ?? false
   }
 
   /// Whether this stream is still the picture's.
@@ -91,7 +97,7 @@ struct StreamLife<Stream> {
   mutating func opened(_ stream: Stream) -> UInt64 {
     made += 1
     held = (made, stream)
-    isChanging = true
+    changing.insert(made)
     return made
   }
 
@@ -113,8 +119,10 @@ struct StreamLife<Stream> {
   }
 
   /// A stream starts to change size in place.
-  mutating func resizeBegan() {
-    isChanging = true
+  ///
+  /// - Parameter id: The stream.
+  mutating func resizeBegan(_ id: UInt64) {
+    changing.insert(id)
   }
 
   /// A stream's change of size returned.
@@ -128,7 +136,7 @@ struct StreamLife<Stream> {
   }
 
   private mutating func changeReturned(_ id: UInt64, succeeded: Bool) -> Bool {
-    isChanging = false
+    changing.remove(id)
     return succeeded && !isFinished && holds(id)
   }
 

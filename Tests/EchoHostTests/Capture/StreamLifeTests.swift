@@ -61,19 +61,46 @@ struct StreamLifeTests {
     #expect(life.told == nil)
   }
 
-  @Test("a stream replaced while it started doesn't run, and neither halts the picture nor lets its successor go")
+  @Test(
+    "a start that a newer one replaced returns without running, halting nothing more, and the newer stream still counts as starting, so a filter change waits for it to settle"
+  )
   func replacedWhileStarting() {
     var life = StreamLife<String>()
     _ = life.startBegan()
     let first = life.opened("first")
+    let replaced = life.startBegan()
     let second = life.opened("second")
     let halts = life.halts
     let firstRuns = life.startReturned(first, succeeded: true)
+    life.startEnded()
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(replaced == "first")
     #expect(!firstRuns)
     #expect(life.holds(second))
     #expect(life.halts == halts)
+    #expect(life.isChanging)
+    #expect(!changed.updates)
     let secondRuns = life.startReturned(second, succeeded: true)
     #expect(secondRuns)
+    #expect(!life.isChanging)
+  }
+
+  @Test("a replaced start still under way doesn't hold back a filter change on the newer stream, which runs")
+  func replacedStillStarting() {
+    var life = StreamLife<String>()
+    _ = life.startBegan()
+    let first = life.opened("first")
+    _ = life.startBegan()
+    let second = life.opened("second")
+    _ = life.startReturned(second, succeeded: true)
+    life.runs()
+    life.startEnded()
+    let changed = life.windowsChanged(noneRequired: true)
+    #expect(!life.isChanging)
+    #expect(changed.updates)
+    let firstRuns = life.startReturned(first, succeeded: true)
+    #expect(!firstRuns)
+    #expect(life.holds(second))
   }
 
   @Test("a filter is said only for the stream held: one replaced meanwhile says nothing for its successor")
@@ -93,7 +120,7 @@ struct StreamLifeTests {
     var (life, id) = Self.running()
     life.tookFilter([7], on: id)
     let halts = life.halts
-    life.resizeBegan()
+    life.resizeBegan(id)
     #expect(life.isChanging)
     let resized = life.resizeReturned(id, succeeded: false)
     #expect(!resized)
