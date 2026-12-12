@@ -34,4 +34,13 @@ struct ShortcutPressTests {
     let fresh = [true, false].map { press.sends(KeyCode.escape, down: $0, isRepeat: false) }
     #expect(fresh == [true, true])
   }
+
+  @Test("a repeat that looks like the shortcut, as Esc held before ⌘, never makes the key the shortcut's: its up goes")
+  func repeatNeverOwns() {
+    var press = ShortcutPress()
+    let switches = press.pressed(KeyCode.escape, isRepeat: true)
+    let up = press.sends(KeyCode.escape, down: false, isRepeat: false)
+    #expect(!switches)
+    #expect(up)
+  }
 }

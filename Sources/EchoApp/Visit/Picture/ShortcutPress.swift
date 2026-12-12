@@ -1,5 +1,7 @@
 /// The control shortcut's key from its press to its key up, which stays this Mac's: it switches control once however
 /// long it is held, and neither its repeats nor its key up go to the other Mac, however its modifiers went meanwhile.
+/// Only the key's first down makes it the shortcut's: a key whose down went as itself stays itself, though modifiers
+/// pressed after it make its repeats look like the shortcut, so its up always goes.
 nonisolated struct ShortcutPress: Equatable, Sendable {
   private var held: UInt16?
 
@@ -8,10 +10,13 @@ nonisolated struct ShortcutPress: Equatable, Sendable {
   /// - Parameters:
   ///   - keyCode: Its key.
   ///   - isRepeat: Whether the key is repeating, held down.
-  /// - Returns: Whether control switches: once for each press.
+  /// - Returns: Whether control switches: once for each press, and never for a repeat.
   mutating func pressed(_ keyCode: UInt16, isRepeat: Bool) -> Bool {
+    guard !isRepeat else {
+      return false
+    }
     held = keyCode
-    return !isRepeat
+    return true
   }
 
   /// Whether a key event goes to the other Mac. The shortcut's key, once pressed, doesn't until it has come up; a

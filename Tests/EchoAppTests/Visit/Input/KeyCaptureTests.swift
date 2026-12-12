@@ -78,7 +78,27 @@ struct KeyCaptureTests {
     #expect(KeyCapture.decide(.keyDown, event, everything: false, shortcut: .standard, held: &held) == .toggle)
     event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
     #expect(KeyCapture.decide(.keyDown, event, everything: false, shortcut: .standard, held: &held) == .swallow)
-    #expect(KeyCapture.decide(.keyUp, event, everything: false, shortcut: .standard, held: &held) == .swallow)
+    #expect(KeyCapture.decide(.keyUp, event, everything: false, shortcut: .standard, held: &held) == .lift(53))
+  }
+
+  @Test("Esc held, then ⌘: its repeats never switch control and its up still goes, so nothing repeats it after")
+  func keyBeforeModifierStaysItsOwn() throws {
+    var held: UInt16?
+    let escape = try key(53, flags: [])
+    let down = try #require(Key(code: 53, down: true, modifiers: []))
+    #expect(
+      KeyCapture.decide(.keyDown, escape, everything: true, shortcut: .standard, held: &held)
+        == .send(down, isPaste: false)
+    )
+    let repeated = try key(53, flags: .maskCommand)
+    repeated.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    #expect(KeyCapture.decide(.keyDown, repeated, everything: true, shortcut: .standard, held: &held) == .swallow)
+    let lifted = try key(53, flags: .maskCommand)
+    lifted.type = .keyUp
+    let up = try #require(Key(code: 53, down: false, modifiers: .command))
+    #expect(
+      KeyCapture.decide(.keyUp, lifted, everything: true, shortcut: .standard, held: &held) == .send(up, isPaste: false)
+    )
   }
 
   @Test("the shortcut's key up never reaches the other Mac though its modifiers were let go first; a new press does")
@@ -88,7 +108,7 @@ struct KeyCaptureTests {
     #expect(KeyCapture.decide(.keyDown, pressed, everything: true, shortcut: controlC, held: &held) == .toggle)
     let bare = try key(8, flags: [])
     bare.type = .keyUp
-    #expect(KeyCapture.decide(.keyUp, bare, everything: true, shortcut: controlC, held: &held) == .swallow)
+    #expect(KeyCapture.decide(.keyUp, bare, everything: true, shortcut: controlC, held: &held) == .lift(8))
     bare.type = .keyDown
     let down = try #require(Key(code: 8, down: true, modifiers: []))
     let decision = KeyCapture.decide(.keyDown, bare, everything: true, shortcut: controlC, held: &held)
@@ -136,6 +156,20 @@ struct KeyCaptureTests {
     allowed = false
     capture.start(everything: false)
     #expect(!capture.isCatching)
+  }
+
+  @Test("a tap macOS turned off and turned back on lets go of what was held, as ups went to this Mac meanwhile")
+  func resumeLetsGo() {
+    var resumed = 0
+    let capture = KeyCapture(
+      isAllowed: { false },
+      shortcut: { .standard },
+      onKey: { _, _ in },
+      onToggle: {},
+      onResume: { resumed += 1 }
+    )
+    capture.resume()
+    #expect(resumed == 1)
   }
 
   @Test("while watching, every key but the shortcut goes on as usual")

@@ -33,6 +33,12 @@ final class PaneInput {
     self?.caught(key, isPaste: isPaste)
   } onToggle: { [weak self] in
     self?.onToggle()
+  } onLift: { [weak self] code in
+    self?.repeater.lifted(code)
+  } onResume: { [weak self] in
+    if self?.controlling == true {
+      self?.letGo()
+    }
   }
   private let catchesKeys: () -> Bool
 
@@ -70,6 +76,9 @@ final class PaneInput {
     }
     picture.onKey = { [weak self] in
       self?.caught($0, isPaste: $1)
+    }
+    picture.onLift = { [weak self] in
+      self?.repeater.lifted($0)
     }
   }
 
@@ -210,7 +219,8 @@ final class PaneInput {
     keyUps = nil
   }
 
-  // Lets go of anything held on the other Mac, and nothing repeats any more.
+  // Lets go of anything held on the other Mac, and nothing repeats any more: as control stops, or as the tap comes
+  // back on after macOS turned it off, as the ups of keys held may have gone to this Mac meanwhile.
   private func letGo() {
     repeater.stop()
     input?.input(.letGo(LetGo()))
@@ -221,6 +231,6 @@ final class PaneInput {
     guard controlling else {
       return
     }
-    input?.input(.key(key))
+    input?.repeated(key)
   }
 }

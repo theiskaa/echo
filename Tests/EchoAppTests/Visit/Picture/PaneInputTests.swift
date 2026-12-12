@@ -84,6 +84,80 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("a shortcut held on a Mac viewer, as ⌘Z, never sends this Mac's own repeats either")
+  func ownShortcutRepeatStays() throws {
+    let suite = try TestDefaults()
+    let preferences = Preferences(suite.defaults)
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
+    let keys = Recorder<Key>()
+    picture.onKey = { key, _ in keys.record(key) }
+    picture.isTakingInput = true
+    for isARepeat in [false, true] {
+      #expect(picture.performKeyEquivalent(with: try event(6, "z", .command, isARepeat: isARepeat)))
+    }
+    #expect(keys.all == [try #require(Key(code: 6, down: true, modifiers: .command))])
+  }
+
+  @Test("Esc held, then ⌘: its repeats never switch control, and its up, held back by AppKit, still goes and stops it")
+  func keyBeforeShortcutModifiers() async throws {
+    let suite = try TestDefaults()
+    let preferences = Preferences(suite.defaults)
+    let clock = ManualClock()
+    let window = KeyWindow()
+    let toggles = Recorder<ViewerEvent>()
+    var events = PaneEvents.none
+    events.event = { toggles.record($0) }
+    let picture = PictureView(events: events, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: clock,
+      catchesKeys: { false }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    picture.keyDown(with: try event(KeyCode.escape, "\u{1B}", [], isARepeat: false))
+    await eventually { clock.sleeping == 1 }
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.escape, "\u{1B}", .command, isARepeat: true)))
+    picture.keyUpWithCommand(try event(KeyCode.escape, "\u{1B}", .command, isARepeat: false, type: .keyUp))
+    let up = try #require(Key(code: KeyCode.escape, down: false, modifiers: .command))
+    #expect(recorder.all.contains(.key(up)))
+    #expect(toggles.all.isEmpty)
+    await eventually { clock.sleeping == 0 }
+    let before = recorder.all.count
+    clock.advance(by: .seconds(1))
+    #expect(recorder.all.count == before)
+    routing.end()
+  }
+
+  private func event(
+    _ code: UInt16,
+    _ characters: String,
+    _ flags: NSEvent.ModifierFlags,
+    isARepeat: Bool,
+    type: NSEvent.EventType = .keyDown
+  ) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: type,
+        location: .zero,
+        modifierFlags: flags,
+        timestamp: 0,
+        windowNumber: 0,
+        context: nil,
+        characters: characters,
+        charactersIgnoringModifiers: characters,
+        isARepeat: isARepeat,
+        keyCode: code
+      )
+    )
+  }
+
   private func deleteDown(isARepeat: Bool) throws -> NSEvent {
     try #require(
       NSEvent.keyEvent(

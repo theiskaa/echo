@@ -19,7 +19,7 @@ final class KeyCapture {
   enum Decision: Equatable {
     /// Leave it to this Mac.
     case pass
-    /// Turn the tap back on.
+    /// Turn the tap back on: keys went to this Mac while it was off, so what is held there is let go.
     case resume
     /// Send it to the shared Mac.
     case send(Key, isPaste: Bool)
@@ -27,12 +27,16 @@ final class KeyCapture {
     case toggle
     /// Drop it.
     case swallow
+    /// Drop a key's up whose down never went, as the control shortcut's.
+    case lift(UInt16)
   }
 
   private let isAllowed: () -> Bool
   private let shortcut: () -> ControlShortcut
   private let onKey: (Key, _ isPaste: Bool) -> Void
   private let onToggle: () -> Void
+  private let onLift: (UInt16) -> Void
+  private let onResume: () -> Void
   // Whether every key is caught, or the control shortcut alone.
   private var everything = false
   // The control shortcut's key, from its press here to its key up.
@@ -48,16 +52,22 @@ final class KeyCapture {
   ///   - shortcut: The control shortcut as the person has it now.
   ///   - onKey: Receives each key, and whether it is the ⌘V that pastes.
   ///   - onToggle: Called for the control shortcut, to take control or give it back.
+  ///   - onLift: Called for a key's up that is dropped, as its down never went, so nothing repeats it.
+  ///   - onResume: Called as the tap macOS turned off is turned back on, as keys went to this Mac meanwhile.
   init(
     isAllowed: @escaping () -> Bool = { AXIsProcessTrusted() },
     shortcut: @escaping () -> ControlShortcut,
     onKey: @escaping (Key, _ isPaste: Bool) -> Void,
-    onToggle: @escaping () -> Void
+    onToggle: @escaping () -> Void,
+    onLift: @escaping (UInt16) -> Void = { _ in },
+    onResume: @escaping () -> Void = {}
   ) {
     self.isAllowed = isAllowed
     self.shortcut = shortcut
     self.onKey = onKey
     self.onToggle = onToggle
+    self.onLift = onLift
+    self.onResume = onResume
   }
 
   /// Whether keys are caught now.
@@ -141,6 +151,9 @@ final class KeyCapture {
             return nil
           case .swallow:
             return nil
+          case .lift(let code):
+            MainActor.assumeIsolated { capture.onLift(code) }
+            return nil
           }
         },
         userInfo: me
@@ -172,11 +185,13 @@ final class KeyCapture {
     held = nil
   }
 
-  // macOS turns a slow tap off; it is turned back on rather than lose the keys.
-  private func resume() {
+  /// macOS turned the tap off, as it does a slow one: it is turned back on rather than lose the keys. The keys that
+  /// went to this Mac meanwhile may have been ups, so what was held is let go.
+  func resume() {
     if let tap {
       CGEvent.tapEnable(tap: tap, enable: true)
     }
+    onResume()
   }
 
   /// What to do with a key event the tap caught.
@@ -214,15 +229,23 @@ final class KeyCapture {
     }
     let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
     let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
-    // The shortcut goes down once to switch; its repeats and its key up are swallowed, so nothing else sees half of
-    // it, even once its modifiers are let go first. A fresh press of its key alone is that key's own.
+    // The shortcut is told by its key's first down alone: it switches once, and its repeats and its key up are
+    // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as
+    // itself stays itself: modifiers pressed after it never make its repeats or its up the shortcut's. A fresh press
+    // of its key alone is that key's own.
     if type != .flagsChanged, code == shortcut.keyCode || code == held {
       let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-      let pressed = shortcut.matches(code, InputMapping.modifiers(flags))
-      let rest = held == code && (type == .keyUp || repeated)
-      held = type == .keyDown && (pressed || rest) ? code : nil
-      if pressed || rest {
-        return pressed && type == .keyDown && !repeated ? .toggle : .swallow
+      if type == .keyDown, !repeated {
+        held = shortcut.matches(code, InputMapping.modifiers(flags)) ? code : nil
+        if held != nil {
+          return .toggle
+        }
+      } else if held == code {
+        if type == .keyUp {
+          held = nil
+          return .lift(code)
+        }
+        return .swallow
       }
     }
     guard everything else {

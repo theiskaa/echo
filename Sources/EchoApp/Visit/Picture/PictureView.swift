@@ -12,6 +12,8 @@ final class PictureView: NSView {
   var input: VisitInput?
   /// Receives each key the view takes, and whether it is the ⌘V that pastes: this Mac's own repeats never come.
   var onKey: (Key, _ isPaste: Bool) -> Void = { _, _ in }
+  /// Receives the code of each key up the view drops as its down never went, as the control shortcut's.
+  var onLift: (UInt16) -> Void = { _ in }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -335,7 +337,13 @@ final class PictureView: NSView {
   // A key goes, but for the control shortcut's and for this Mac's own repeats: the other Mac's pace makes them there.
   private func key(_ event: NSEvent, down: Bool) {
     let isRepeat = down && event.isARepeat
-    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: isRepeat), !isRepeat, isTakingInput else {
+    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: isRepeat) else {
+      if !down {
+        onLift(event.keyCode)
+      }
+      return
+    }
+    guard !isRepeat, isTakingInput else {
       return
     }
     if let key = InputMapping.key(code: event.keyCode, down: down, flags: event.modifierFlags) {
