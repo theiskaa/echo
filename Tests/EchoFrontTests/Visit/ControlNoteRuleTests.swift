@@ -48,19 +48,21 @@ struct ControlNoteRuleTests {
     )
     watching.pictureShown = true
     return ViewerPresenter.chrome(
-      macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
-      phase: .connected(watching),
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘Esc",
-      keysCapped: "⌘ Esc"
+      ChromeFacts(
+        macs: VisitMacs(own: "Studio", id: "studio", thisDevice: "MacBook Pro", looks: MacLooks(), here: .mac),
+        phase: .connected(watching),
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
     )
   }
 }

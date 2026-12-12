@@ -14,19 +14,21 @@ struct InputRouteTests {
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: VisitMacs(own: "a", id: "", thisDevice: "b", looks: MacLooks(), here: .mac),
-      phase: phase,
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘Esc",
-      keysCapped: "⌘ Esc"
+      ChromeFacts(
+        macs: VisitMacs(own: "a", id: "", thisDevice: "b", looks: MacLooks(), here: .mac),
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
     )
   }
 

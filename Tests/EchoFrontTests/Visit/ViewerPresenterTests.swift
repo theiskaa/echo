@@ -56,21 +56,23 @@ struct ViewerPresenterTests {
     var macs = VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: here)
     macs.name = name
     return ViewerPresenter.chrome(
-      macs: macs,
-      phase: phase,
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: shown,
-      reconnectingShown: chip,
-      stillWaiting: still,
-      passingNote: note,
-      pairAgainFailed: pairAgainFailed,
-      routed: routed,
-      code: code,
-      keys: keys,
-      keysCapped: keysCapped,
-      canDownload: here == .mac
+      ChromeFacts(
+        macs: macs,
+        phase: phase,
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: shown,
+        reconnectingShown: chip,
+        stillWaiting: still,
+        passingNote: note,
+        pairAgainFailed: pairAgainFailed,
+        routed: routed,
+        code: code,
+        keys: keys,
+        keysCapped: keysCapped,
+        canDownload: here == .mac
+      )
     )
   }
 
@@ -621,21 +623,23 @@ struct ViewerPresenterTests {
     var macs = VisitMacs(own: "Studio", id: "", thisDevice: "iPad", looks: MacLooks(), here: .mac)
     macs.here = .iPad
     return ViewerPresenter.chrome(
-      macs: macs,
-      phase: .connected(watching ?? self.watching()),
-      mode: .watching,
-      scale: .fit,
-      showsStats: true,
-      connectingShown: true,
-      reconnectingShown: true,
-      stillWaiting: false,
-      passingNote: note,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘/",
-      keysCapped: "⌘ /",
-      saving: saving,
-      carried: carried
+      ChromeFacts(
+        macs: macs,
+        phase: .connected(watching ?? self.watching()),
+        mode: .watching,
+        scale: .fit,
+        showsStats: true,
+        connectingShown: true,
+        reconnectingShown: true,
+        stillWaiting: false,
+        passingNote: note,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘/",
+        keysCapped: "⌘ /",
+        saving: saving,
+        carried: carried
+      )
     )
   }
 

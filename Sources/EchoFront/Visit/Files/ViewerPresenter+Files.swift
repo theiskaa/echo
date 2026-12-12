@@ -21,24 +21,12 @@ extension ViewerPresenter {
   ///
   /// - Parameters:
   ///   - chrome: The chrome without them.
-  ///   - dragging: Whether files are being dragged over the picture.
-  ///   - getting: The first promised file's name while an app still hands them over.
-  ///   - transfer: The transfer under way, or how the last one ended while that shows.
-  ///   - fetch: The offer or fetch shown, or how the last one ended while that shows.
-  ///   - fetchFirst: Whether the fetch began after the transfer.
+  ///   - files: What the visit's files show now.
   ///   - control: Whether the other Mac lets this one control it.
   /// - Returns: The chrome.
-  static func files(
-    _ chrome: ViewerChromeState,
-    dragging: Bool,
-    getting: String?,
-    transfer: TransferReport?,
-    fetch: FetchReport?,
-    fetchFirst: Bool,
-    control: ControlLeave
-  ) -> ViewerChromeState {
+  static func files(_ chrome: ViewerChromeState, _ files: FilesShown, control: ControlLeave) -> ViewerChromeState {
     var state = chrome
-    if dragging, state.hasPicture, state.message == nil {
+    if files.dragging, state.hasPicture, state.message == nil {
       let takes = takesDrops(chrome)
       state.dropping = takes
       state.note = takes ? ViewerWords.dropHere(chrome.name) : refusal(chrome.name, control)
@@ -46,11 +34,11 @@ extension ViewerPresenter {
     guard state.message == nil else {
       return state
     }
-    if let getting {
+    if let getting = files.getting {
       state.transfer = CornerCardState(line: ViewerWords.getting(getting), mark: .going)
-    } else if let fetch, showsFetch(transfer: transfer, fetch: fetch, fetchFirst: fetchFirst) {
+    } else if let fetch = files.fetch, showsFetch(files) {
       state.transfer = Self.fetch(fetch, from: chrome.name, control: control)
-    } else if let transfer, shows(transfer) {
+    } else if let transfer = files.transfer, shows(transfer) {
       state.transfer = Self.transfer(transfer, to: chrome.name, control: control)
     }
     return state
@@ -59,16 +47,13 @@ extension ViewerPresenter {
   /// Whether the one card shows the fetch rather than the transfer: the one that began last, or the fetch when the
   /// transfer shows nothing.
   ///
-  /// - Parameters:
-  ///   - transfer: The transfer under way, or how the last one ended while that shows.
-  ///   - fetch: The offer or fetch shown, or how the last one ended while that shows.
-  ///   - fetchFirst: Whether the fetch began after the transfer.
+  /// - Parameter files: What the visit's files show now.
   /// - Returns: Whether the fetch shows.
-  static func showsFetch(transfer: TransferReport?, fetch: FetchReport?, fetchFirst: Bool) -> Bool {
-    guard fetch != nil else {
+  static func showsFetch(_ files: FilesShown) -> Bool {
+    guard files.fetch != nil else {
       return false
     }
-    return fetchFirst || !(transfer.map(shows) ?? false)
+    return files.fetchFirst || !(files.transfer.map(shows) ?? false)
   }
 
   /// Whether a transfer shows its card: a paste not while its ⌘V waits for it, as the paste itself shows how it went,

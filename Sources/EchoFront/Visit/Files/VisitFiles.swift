@@ -33,6 +33,10 @@ package final class VisitFiles {
   }
   /// Whether the card shows the fetch rather than the transfer: whichever began last.
   private(set) var fetchFirst = false
+  /// What the files show now, as the chrome draws them.
+  var shown: FilesShown {
+    FilesShown(dragging: dragging, getting: getting, transfer: transfer, fetch: fetch, fetchFirst: fetchFirst)
+  }
   /// Whether something is over the picture, when nothing dragged there is the picture's, and the card can't be read.
   var covered = false {
     didSet { seenChanged() }
@@ -141,7 +145,7 @@ package final class VisitFiles {
 
   /// Cancels whichever the card shows: the transfer under way, or the fetch, or puts away files waiting for Bring.
   func cancel() {
-    if ViewerPresenter.showsFetch(transfer: transfer, fetch: fetch, fetchFirst: fetchFirst) {
+    if ViewerPresenter.showsFetch(shown) {
       fetches.cancel()
     } else {
       transfers.cancel()

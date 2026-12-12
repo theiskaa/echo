@@ -1,0 +1,139 @@
+import EchoUI
+import EchoViewer
+import EchoWire
+
+/// What a visit shows once the Mac let this device in: its displays, why its picture doesn't come, the picture with
+/// who controls it, and the picture paused.
+extension ViewerPresenter {
+  /// Draws a session that was let in: its displays, then why its picture doesn't come, or Connecting until its first
+  /// frame, or the picture.
+  static func picture(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
+    nameDisplays(&state, watching)
+    if let stop = noPicture(watching, facts) {
+      say(stop, in: &state)
+      return
+    }
+    // Until a frame is drawn, the stage stays as it was: the Mac's page for a quick connect, Connecting once it has
+    // taken a moment, so nothing flashes between the two or fades in before there is a picture to show. The Mac let
+    // this one in, so Disconnect keeps its place in the header, the one way out: the picture may wait on that Mac
+    // until the person disconnects, as while its display sleeps.
+    guard watching.display != nil, watching.pictureShown, !watching.retrying else {
+      let says = facts.connectingShown || watching.retrying
+      state.status = ViewerWords.connectingState
+      state.dot = .waiting
+      state.message = says ? connecting(facts.name, still: facts.stillWaiting, cancel: false) : nil
+      return
+    }
+    live(&state, watching, facts)
+  }
+
+  /// A picture that isn't live: dimmed, Reconnecting in the header, and nothing typed is sent, control coming back
+  /// with the next picture if it was on; the chip says so over it once the pause has lasted, so a short one shows
+  /// little. Only a Mac says that nothing typed is sent: an iPad sends none.
+  static func pause(_ state: inout ViewerChromeState, _ facts: ChromeFacts) {
+    state.controlReturns = state.canControl && facts.mode == .controlling
+    state.status = ViewerWords.reconnectingState
+    state.dot = .waiting
+    state.canControl = false
+    state.mode = .watching
+    state.note = nil
+    state.dimmed = true
+    guard facts.reconnectingShown else {
+      return
+    }
+    state.reconnecting = ViewerWords.reconnecting
+    if facts.stillWaiting {
+      state.reconnectingDetail = ViewerWords.stillTrying(facts.name)
+    } else if !facts.here.isTapped {
+      state.reconnectingDetail = ViewerWords.reconnectingDetail
+    }
+  }
+
+  // The Mac's displays to choose from, once it has more than one, each by its name or its place.
+  private static func nameDisplays(_ state: inout ViewerChromeState, _ watching: Watching) {
+    guard watching.displays.count > 1 else {
+      return
+    }
+    state.displays = watching.displays.enumerated()
+      .map { index, display in display.name.isEmpty ? ViewerWords.display(index + 1) : display.name }
+    let shown = watching.displays.firstIndex { $0.id == watching.display?.id } ?? 0
+    state.shownDisplayName = state.displays[shown]
+    state.shownDisplay = shown
+  }
+
+  // Why the session's picture doesn't come, if something stops it. Only a locked Mac, or one without Screen Recording,
+  // waits on someone there; any other stop can be tried again from here.
+  private static func noPicture(_ watching: Watching, _ facts: ChromeFacts) -> Said? {
+    let name = facts.name
+    if watching.locked {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: orange(ViewerFigure.locked),
+        title: ViewerWords.locked(name),
+        body: ViewerWords.lockedBody(name),
+        waiting: ViewerWords.waitingToUnlock(name)
+      )
+      return Said(status: ViewerWords.lockedState, dot: .waiting, message: message)
+    }
+    if watching.pictureProblem == .screenRecordingOff {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: orange(ViewerFigure.recording),
+        title: ViewerWords.noPicture(name),
+        body: ViewerWords.noPictureBody(name),
+        waiting: ViewerWords.waitingFor(name)
+      )
+      return Said(status: ViewerWords.waitingTitle(name), dot: .waiting, message: message)
+    }
+    if watching.pictureProblem != nil {
+      let message = ViewerMessage(
+        device: facts.otherFigure,
+        badge: grey(ViewerFigure.failed),
+        title: ViewerWords.pictureStopped(name),
+        body: ViewerWords.pictureStoppedBody(name),
+        action: next(ViewerWords.tryAgain, .retryPicture),
+        help: ViewerWords.pictureStoppedHelp(name)
+      )
+      return Said(status: ViewerWords.noPictureState, message: message)
+    }
+    if watching.cantDecode {
+      let message = ViewerMessage(
+        device: facts.hereFigure,
+        badge: grey(ViewerFigure.failed),
+        title: ViewerWords.cantDecode(name, here: facts.here),
+        body: ViewerWords.cantDecodeBody,
+        action: next(ViewerWords.tryAgain, .retryPicture),
+        help: ViewerWords.cantDecodeHelp(facts.here)
+      )
+      return Said(status: ViewerWords.noPictureState, message: message)
+    }
+    return nil
+  }
+
+  // The picture shows: its stats, who controls it and why not, and what the device saves.
+  private static func live(_ state: inout ViewerChromeState, _ watching: Watching, _ facts: ChromeFacts) {
+    state.hasPicture = true
+    state.statsLines = state.showsStats ? stats(watching, device: deviceLines(facts)) : []
+    state.canControl = watching.control == .allowed
+    state.mode = state.canControl ? facts.mode : .watching
+    state.status =
+      !state.canControl
+      ? ViewerWords.watchingOnlyState
+      : state.mode == .controlling ? ViewerWords.controlling : ViewerWords.watching
+    state.dot = state.mode == .controlling ? .acting : .live
+    switch watching.control {
+    case .needsAccessibility:
+      state.note = ViewerWords.needsAccessibility(facts.name)
+    case .watchOnly:
+      state.note = ViewerWords.watchOnly(facts.name)
+    case .allowed:
+      state.note = facts.passingNote
+    }
+    if let saving = facts.saving {
+      state.saving = savingMark(saving, here: facts.here)
+      state.savingCard = savingCard(saving, name: facts.name, here: facts.here)
+      // Why the picture is slower gives way to a note already there.
+      state.note = state.note ?? saving.note.map { ViewerWords.savingNote($0, name: facts.name, here: facts.here) }
+    }
+  }
+}

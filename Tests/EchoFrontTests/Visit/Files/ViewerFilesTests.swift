@@ -25,32 +25,26 @@ struct ViewerFilesTests {
       watching.note(control)
     }
     return ViewerPresenter.chrome(
-      macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
-      phase: .connected(watching),
-      mode: mode,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘Esc",
-      keysCapped: "⌘ Esc"
+      ChromeFacts(
+        macs: VisitMacs(own: "work", id: "", thisDevice: "home iMac", looks: MacLooks(), here: .mac),
+        phase: .connected(watching),
+        mode: mode,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
     )
   }
 
   private func dragged(_ chrome: ViewerChromeState, _ control: ControlLeave = .allowed) -> ViewerChromeState {
-    ViewerPresenter.files(
-      chrome,
-      dragging: true,
-      getting: nil,
-      transfer: nil,
-      fetch: nil,
-      fetchFirst: false,
-      control: control
-    )
+    ViewerPresenter.files(chrome, FilesShown(dragging: true), control: control)
   }
 
   @Test("files dragged over a picture being controlled light its edge and say where they go")
@@ -161,25 +155,9 @@ struct ViewerFilesTests {
   func onlyWithPicture() {
     var locked = chrome(.controlling, control: .locked)
     let report = TransferReport(name: "a", count: 1, stage: .reading)
-    locked = ViewerPresenter.files(
-      locked,
-      dragging: false,
-      getting: nil,
-      transfer: report,
-      fetch: nil,
-      fetchFirst: false,
-      control: .allowed
-    )
+    locked = ViewerPresenter.files(locked, FilesShown(transfer: report), control: .allowed)
     #expect(locked.transfer == nil)
-    let shown = ViewerPresenter.files(
-      chrome(.controlling),
-      dragging: false,
-      getting: "IMG.heic",
-      transfer: nil,
-      fetch: nil,
-      fetchFirst: false,
-      control: .allowed
-    )
+    let shown = ViewerPresenter.files(chrome(.controlling), FilesShown(getting: "IMG.heic"), control: .allowed)
     #expect(shown.transfer?.line == ViewerWords.getting("IMG.heic"))
   }
 

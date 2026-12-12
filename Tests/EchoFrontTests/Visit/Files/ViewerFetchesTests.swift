@@ -107,30 +107,28 @@ struct ViewerFetchesTests {
     watching.display = DisplayInfo(id: 1, name: "", pixelWidth: 1, pixelHeight: 1, pointWidth: 1, pointHeight: 1)
     watching.pictureShown = true
     let chrome = ViewerPresenter.chrome(
-      macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: .mac),
-      phase: .connected(watching),
-      mode: .controlling,
-      scale: .fit,
-      showsStats: false,
-      connectingShown: true,
-      reconnectingShown: false,
-      stillWaiting: false,
-      passingNote: nil,
-      pairAgainFailed: nil,
-      routed: false,
-      keys: "⌘Esc",
-      keysCapped: "⌘ Esc"
+      ChromeFacts(
+        macs: VisitMacs(own: "work", id: "", thisDevice: "home", looks: MacLooks(), here: .mac),
+        phase: .connected(watching),
+        mode: .controlling,
+        scale: .fit,
+        showsStats: false,
+        connectingShown: true,
+        reconnectingShown: false,
+        stillWaiting: false,
+        passingNote: nil,
+        pairAgainFailed: nil,
+        routed: false,
+        keys: "⌘Esc",
+        keysCapped: "⌘ Esc"
+      )
     )
     let transfer = TransferReport(name: "b.txt", count: 1, stage: .reading)
     let fetch = try Self.report(.asking)
     func shown(fetchFirst: Bool) -> String? {
       ViewerPresenter.files(
         chrome,
-        dragging: false,
-        getting: nil,
-        transfer: transfer,
-        fetch: fetch,
-        fetchFirst: fetchFirst,
+        FilesShown(transfer: transfer, fetch: fetch, fetchFirst: fetchFirst),
         control: .allowed
       )
       .transfer?
@@ -139,7 +137,7 @@ struct ViewerFetchesTests {
     #expect(shown(fetchFirst: true) == Self.card(fetch).line)
     #expect(shown(fetchFirst: false) == ViewerWords.sending("b.txt", count: 1, to: "work"))
     // With no transfer shown, the fetch shows whichever began last; with no fetch, never.
-    #expect(ViewerPresenter.showsFetch(transfer: nil, fetch: fetch, fetchFirst: false))
-    #expect(!ViewerPresenter.showsFetch(transfer: transfer, fetch: nil, fetchFirst: true))
+    #expect(ViewerPresenter.showsFetch(FilesShown(fetch: fetch)))
+    #expect(!ViewerPresenter.showsFetch(FilesShown(transfer: transfer, fetchFirst: true)))
   }
 }

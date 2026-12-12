@@ -1032,11 +1032,7 @@ package final class Visit {
     let facts = front.facts()
     return ViewerPresenter.files(
       chrome(in: macs(facts), facts: facts),
-      dragging: files?.dragging ?? false,
-      getting: files?.getting,
-      transfer: files?.transfer,
-      fetch: files?.fetch,
-      fetchFirst: files?.fetchFirst ?? false,
+      files?.shown ?? FilesShown(),
       control: state.watched?.control ?? .allowed
     )
   }
@@ -1055,24 +1051,26 @@ package final class Visit {
   // What the visit shows between the two devices named, before its files are drawn in.
   private func chrome(in macs: VisitMacs, facts: VisitFacts) -> ViewerChromeState {
     ViewerPresenter.chrome(
-      macs: macs,
-      phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
-      mode: state.chosen,
-      scale: state.scale,
-      showsStats: state.showsStats,
-      connectingShown: state.connectingShown,
-      reconnectingShown: state.reconnectingShown,
-      stillWaiting: state.stillWaiting,
-      passingNote: state.passingNote,
-      pairAgainFailed: state.pairAgainFailed,
-      routed: state.routed,
-      typed: visit?.typed == true && visit?.key == nil,
-      code: visit?.scanned == true ? ScannedCode(isNew: visit?.key == nil, isGood: visit?.invite != nil) : nil,
-      keys: facts.shortcut.shown,
-      keysCapped: facts.shortcut.capped,
-      canDownload: front.download != nil,
-      saving: facts.saving,
-      carried: carried
+      ChromeFacts(
+        macs: macs,
+        phase: ViewerPresenter.shown(state.phase, paused: state.paused?.picture),
+        mode: state.chosen,
+        scale: state.scale,
+        showsStats: state.showsStats,
+        connectingShown: state.connectingShown,
+        reconnectingShown: state.reconnectingShown,
+        stillWaiting: state.stillWaiting,
+        passingNote: state.passingNote,
+        pairAgainFailed: state.pairAgainFailed,
+        routed: state.routed,
+        typed: visit?.typed == true && visit?.key == nil,
+        code: visit?.scanned == true ? ScannedCode(isNew: visit?.key == nil, isGood: visit?.invite != nil) : nil,
+        keys: facts.shortcut.shown,
+        keysCapped: facts.shortcut.capped,
+        canDownload: front.download != nil,
+        saving: facts.saving,
+        carried: carried
+      )
     )
   }
 }
