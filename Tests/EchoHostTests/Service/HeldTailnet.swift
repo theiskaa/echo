@@ -5,7 +5,7 @@ import Synchronization
 @testable import EchoHost
 
 /// A Tailscale whose every ask is counted, and answered at once or, from the ask numbered `heldFrom` on, once a test
-/// lets it go, with what `listed` holds then: for a shared Mac's tailnet tested through its sessions.
+/// lets it go, with the answer that ask has in turn: for a shared Mac's tailnet tested through its sessions.
 final class HeldTailnet: Sendable {
   private let asks = Mutex(0)
   private let answers: Mutex<[TailnetAnswer?]>

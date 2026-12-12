@@ -166,7 +166,13 @@ extension HostServiceTests {
     await settle()
     close()
     await served
-    _ = try? await entered
+    do {
+      _ = try await entered
+      Issue.record("let in while waiting for Allow")
+    } catch {
+      // A routes or tailnet Macs message the pairing reader took would end it as garbled, never as closed.
+      #expect(error as? LinkError == .closed)
+    }
     let heard = await Self.rest(of: viewer)
     #expect(!heard.contains(where: Self.isMacs))
     #expect(!heard.contains(.routes(Routes(firstOf: answer.routes))))
