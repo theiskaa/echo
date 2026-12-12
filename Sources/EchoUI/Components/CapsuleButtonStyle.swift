@@ -83,6 +83,8 @@ struct CapsuleButtonStyle: ButtonStyle {
   var kind = Kind.plain
   var size = Size.small
   var outline = Outline.pill(fills: false)
+  /// How wide a capsule is, whatever its words and its size's least; nil for as its outline says.
+  var width: CGFloat?
 
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.colorScheme) private var colorScheme
@@ -94,7 +96,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .lineLimit(ControlLayout.growsWithText ? nil : 1)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
-      .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: size.height, maxHeight: maxHeight)
+      .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
         shape
           .fill(fill(pressed: configuration.isPressed))
@@ -199,11 +201,15 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
     CapsuleButtonStyle()
   }
 
-  /// A capsule of a given kind and size.
-  static func capsule(_ kind: CapsuleButtonStyle.Kind, _ size: CapsuleButtonStyle.Size, fills: Bool = false)
-    -> CapsuleButtonStyle
-  {
-    CapsuleButtonStyle(kind: kind, size: size, outline: .pill(fills: fills))
+  /// A capsule of a given kind and size, as wide as its words, as wide as it is offered where it fills, or `width`
+  /// wide where one is given.
+  static func capsule(
+    _ kind: CapsuleButtonStyle.Kind,
+    _ size: CapsuleButtonStyle.Size,
+    fills: Bool = false,
+    width: CGFloat? = nil
+  ) -> CapsuleButtonStyle {
+    CapsuleButtonStyle(kind: kind, size: size, outline: .pill(fills: fills), width: width)
   }
 
   /// A circle of a given kind and size, for a symbol alone.

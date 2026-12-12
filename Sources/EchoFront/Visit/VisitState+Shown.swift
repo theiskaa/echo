@@ -112,6 +112,7 @@ extension VisitState {
         ended: isEnded,
         onStage: onStage,
         pulse: pulse,
+        switches: switches,
         typed: opened.typed,
         scanned: opened.scanned,
         icon: icon

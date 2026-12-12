@@ -7,14 +7,18 @@ enum WatchingCardLayout {
   static let gap = Spacing.s
   /// Above Take Control.
   static let buttonGap = Spacing.l
-  /// Take Control's width, a thumb's reach across the card's middle.
+  /// Take Control's width, its edges included: a thumb's reach across the card's middle.
   static let button: CGFloat = 260
   /// Inside the card's edge.
   static let padding = Spacing.l
-  /// Inside the pill's edge, and between its words and its button.
+  /// Inside the pill's edge.
   static let pillPadding = Spacing.xs
+  /// Before the pill's words, more than inside its other edges.
   static let pillLead = Spacing.l
+  /// Between the pill's words and its button.
   static let pillGap = Spacing.m
+  /// The least room kept between the pill and the picture's sides.
+  static let pillInset = Spacing.m
   /// How strong the control shortcut's ink is beside Take Control's words.
   static let keysInk = 0.75
   /// How small the card's words and button grow from as they come in, and shrink to as they go, of their size.

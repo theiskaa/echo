@@ -386,17 +386,19 @@ enum MobilePresenter {
     } else if last == .touch {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
+    let watching = watchingCard(visit, last: last)
     var picture = MobilePictureState(
       shape: shape,
       chrome: chrome,
       showsControlNote: lines.noteShown || lines.gestureTip,
-      hint: hint(visit, lines: lines, last: last),
+      hint: hint(visit, lines: lines, last: last, card: watching != nil),
       lift: lift,
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
     picture.padPresses = padPresses
-    picture.watching = watchingCard(visit, last: last)
+    picture.switches = visit.switches
+    picture.watching = watching
     if trackpadTip {
       picture.trackpadTip = TrackpadTipState(
         title: MobileWords.trackpadTipTitle,
@@ -423,15 +425,18 @@ enum MobilePresenter {
     )
   }
 
-  // The line at the picture's foot while it has the stage: the Mac's control hint, with the keys that send the Mac
-  // what went to this device in its place while that line plays, and to a finger, to tap Control.
-  private static func hint(_ visit: VisitShown, lines: StageLines, last: LastInput?) -> ControlHintState? {
+  // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
+  // place while that line plays, and otherwise, while watching, the Mac's control hint, to a finger to tap Control.
+  // The watching card takes the hint's place while it shows, and once control began no line says how to take it.
+  private static func hint(_ visit: VisitShown, lines: StageLines, last: LastInput?, card: Bool) -> ControlHintState? {
     guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil
     }
     if let line = lines.switchLine {
       hint.keys = line.keys
       hint.words = line.words(on: visit.chrome.name)
+    } else if card || visit.chrome.chosen != .watching {
+      return nil
     } else if last == .touch {
       hint.keys = nil
       hint.words = MobileWords.tapControl(visit.chrome.name)

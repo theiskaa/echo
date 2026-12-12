@@ -101,6 +101,9 @@ extension VisitState {
   ///
   /// - Parameter next: Watching or controlling.
   mutating func choose(_ next: ViewerMode) {
+    if next != chosen {
+      switches += 1
+    }
     mode = next
     if next == .controlling {
       tookControl = true

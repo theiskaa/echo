@@ -33,6 +33,8 @@ public struct MobilePictureState: Equatable, Sendable {
   public var watching: WatchingCardState?
   /// Counts the taps that clicked on the trackpad: each new one dips the pad under the picture.
   public var padPresses = 0
+  /// Counts the person's own switches between watching and controlling: each new one is felt.
+  public var switches = 0
 
   /// Creates the state.
   public init(

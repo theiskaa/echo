@@ -48,6 +48,19 @@ struct VisitStateTests {
     #expect([first, again, other, nextVisit] == [true, false, true, true])
   }
 
+  @Test("each switch the person makes is counted, choosing what shows already counts none, and a visit's end none")
+  func switchesCounted() {
+    var state = VisitState()
+    state.choose(.watching)
+    #expect(state.switches == 0)
+    state.choose(.controlling)
+    state.choose(.watching)
+    #expect(state.switches == 2)
+    state.choose(.controlling)
+    state.end(.stopped)
+    #expect(state.switches == 3)
+  }
+
   @Test("control given back while the picture is paused stays given back when it returns")
   func givenBackWhilePaused() {
     var state = VisitState()

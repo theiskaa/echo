@@ -14,9 +14,10 @@ import SwiftUI
 /// surface (``TrackpadSurface``) the trackpad's first-use card stands on, which dips under a tap that clicks, ends
 /// above what a keyboard brings to the room's foot and is gone once a zoom gives the picture the whole room. While the
 /// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
-/// deck, the card's pill stands at the picture's foot in the line's place. Watching and controlling switch as one
-/// springy move, felt once. iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's
-/// card; the rule that fits it and what is over it are the Mac's.
+/// deck, the card's pill stands at the picture's foot in the line's place: one card in one place at a time, which
+/// changes its look in place, never animated, as a zoom takes the deck away or gives it back. Watching and controlling
+/// switch as one springy move, felt once for each switch the person makes. iOS's own, as the Mac's window places its
+/// picture with an AppKit pane inside the window's card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
@@ -48,10 +49,8 @@ struct PictureCard<Picture: View>: View {
               .frame(width: space.width, height: space.height)
               .offset(x: space.minX, y: space.minY)
               .transition(tipFade)
-          } else if let watching = state?.watching, let deck {
-            WatchingCard(card: watching, look: .room, take: take)
-              .frame(width: deck.width, height: deck.height)
-              .offset(x: deck.minX, y: deck.minY)
+          } else if let watching = state?.watching {
+            watchingCard(watching, picture: lifted(frame), deck: deck)
               .transition(switching)
           }
         }
@@ -59,10 +58,22 @@ struct PictureCard<Picture: View>: View {
     // Watching and controlling switch as one move: the card under the picture, the trackpad it gives way to, the bar's
     // words and the control ring all on one spring, which takes over from wherever the last switch stood.
     .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: state?.chrome.chosen)
-    // Felt once for each switch, whatever switched: the card, the bar or a key; never as a visit opens.
-    .sensoryFeedback(.impact(weight: .medium), trigger: state?.chrome.chosen) { old, new in
+    // Felt once for each switch the person makes: from the card, the bar or a key; never as a visit opens, nor as the
+    // Mac locks or stops letting this device control it.
+    .sensoryFeedback(.impact(weight: .medium), trigger: state?.switches) { old, new in
       old != nil && new != nil
     }
+  }
+
+  // The watching card: in the deck where there is one, else its pill at the picture's foot. As a zoom takes the deck
+  // away or gives it back, the card changes its look and place at once, with no animation the zoom brings.
+  private func watchingCard(_ watching: WatchingCardState, picture: CGRect, deck: CGRect?) -> some View {
+    let place = deck ?? picture
+    return WatchingCard(card: watching, look: deck == nil ? .pill : .room, take: take)
+      .padding(.bottom, deck == nil ? MainLayout.hintBottom + footCover : .zero)
+      .frame(width: place.width, height: place.height, alignment: deck == nil ? .bottom : .center)
+      .offset(x: place.minX, y: place.minY)
+      .transaction(value: deck == nil) { $0.animation = nil }
   }
 
   // Where the trackpad's card stands in the room: around the picture as it stands now, risen clear of a keyboard,
@@ -104,10 +115,6 @@ struct PictureCard<Picture: View>: View {
           TrackpadTipNote(tip: tip, done: tipDone)
             .padding(.bottom, MainLayout.hintBottom + footCover)
             .transition(tipFade)
-        } else if let watching = state?.watching, deck == nil {
-          WatchingCard(card: watching, look: .pill, take: take)
-            .padding(.bottom, MainLayout.hintBottom + footCover)
-            .transition(switching)
         } else if let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)

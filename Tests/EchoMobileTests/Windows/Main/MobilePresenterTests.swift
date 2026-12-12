@@ -121,7 +121,8 @@ struct MobilePresenterTests {
     scale: ViewerScale = .fit,
     keys: String = "",
     saving: SavingShown? = nil,
-    mode: ViewerMode = .watching
+    mode: ViewerMode = .watching,
+    switches: Int = 0
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -154,6 +155,7 @@ struct MobilePresenterTests {
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
+      switches: switches,
       typed: typed,
       scanned: scanned
     )
@@ -853,12 +855,18 @@ struct MobilePresenterTests {
     #expect(try #require(noted.picture).showsControlNote)
   }
 
-  @Test("as the picture arrives, the line at its foot names the control shortcut in use")
-  func hintNamesTheShortcut() throws {
-    let visit = visit(.connected(watching), keys: "⌃ ⌘ `")
-    let shown = state([studio], chosen: chosen, visit: visit)
-    let hint = ControlHintState(keys: "⌃ ⌘ `", words: ViewerWords.takesControl, visit: 1)
-    #expect(try #require(shown.picture).hint == hint)
+  @Test("the watching card takes the control hint's place, and no line says how to take control once it began")
+  func cardTakesTheHintsPlace() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /")
+    let watched = try #require(state([studio], chosen: chosen, visit: visit).picture)
+    #expect(watched.watching != nil)
+    #expect(watched.hint == nil)
+    let touched = try #require(state([studio], chosen: chosen, visit: visit, last: .touch).picture)
+    #expect(touched.hint == nil)
+    let taken = self.visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let controlled = try #require(state([studio], chosen: chosen, visit: taken).picture)
+    #expect(controlled.watching == nil)
+    #expect(controlled.hint == nil)
   }
 
   @Test("once ⌘Tab went to this device, the line says the keys that switch the Mac's apps, and plays again")
@@ -874,17 +882,20 @@ struct MobilePresenterTests {
     #expect(try #require(shown.picture).hint == hint)
   }
 
-  @Test("after a touch the line says to tap Control and the note says the taps go there, neither with a key")
+  @Test("after a touch the note says the taps go to the Mac, with no key")
   func touchWords() throws {
-    let visit = visit(.connected(watching), keys: "⌘ /")
+    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
     let lines = StageLines(noteShown: true)
     let shown = state([studio], chosen: chosen, visit: visit, lines: lines, last: .touch)
     let picture = try #require(shown.picture)
-    #expect(picture.hint == ControlHintState(keys: nil, words: MobileWords.tapControl("Studio"), visit: 1))
     let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
     #expect(picture.chrome.controlNote == note)
-    let clicked = state([studio], chosen: chosen, visit: visit, last: .keyOrClick)
-    #expect(try #require(clicked.picture).hint?.keys == "⌘ /")
+  }
+
+  @Test("the picture counts the person's own switches, which are what is felt")
+  func switchesFelt() throws {
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), switches: 3))
+    #expect(try #require(shown.picture).switches == 3)
   }
 
   @Test("the gesture tip shows in the control note's place, with no key")

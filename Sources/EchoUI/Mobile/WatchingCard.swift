@@ -4,7 +4,8 @@ import SwiftUI
 /// room under the picture, on its surface, the eye, "Watching Studio", that touches stay here, and Take Control; where
 /// that room has no space for it, as on a phone held sideways, the title and Take Control in a glass pill over the
 /// picture's foot. Take Control shows the control shortcut beside its words once a hardware keyboard was used. Only
-/// Take Control takes a touch.
+/// Take Control takes a touch. The pill is as wide as its words and button take, up to the room it is offered, where
+/// the title gives way first, so Take Control is never cut.
 struct WatchingCard: View {
   /// Where the card stands.
   enum Look: Equatable {
@@ -34,14 +35,15 @@ struct WatchingCard: View {
           .allowsHitTesting(false)
         Button(action: take) {
           label
+            .lineLimit(1)
         }
         .buttonStyle(.capsule(.primary, .small))
+        .fixedSize()
       }
       .padding(.leading, WatchingCardLayout.pillLead)
       .padding(WatchingCardLayout.pillPadding)
-      // As wide as its words and button take, never cutting Take Control.
-      .fixedSize()
       .glassEffect(.regular, in: .capsule)
+      .padding(.horizontal, WatchingCardLayout.pillInset)
     }
   }
 
@@ -66,9 +68,8 @@ struct WatchingCard: View {
   private var button: some View {
     Button(action: take) {
       label
-        .frame(maxWidth: WatchingCardLayout.button)
     }
-    .buttonStyle(.capsule(.primary, .page))
+    .buttonStyle(.capsule(.primary, .page, width: WatchingCardLayout.button))
   }
 
   private var label: some View {
@@ -92,7 +93,7 @@ struct WatchingCard: View {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         WatchingCard(card: PreviewStates.watchingCard, look: .room) {}
-          .frame(width: PreviewStates.phoneWidth, height: 360)
+          .frame(width: PreviewStates.phoneWidth)
           .background(TrackpadSurface(presses: .zero))
         WatchingCard(card: PreviewStates.watchingCard, look: .pill) {}
       }

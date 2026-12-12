@@ -61,6 +61,8 @@ struct VisitState {
   var earlier: [LinkTally] = []
   /// Bumped by a click on the picture while watching, so Control bounces once.
   private(set) var pulse = 0
+  /// Bumped each time the person's own choice switches between watching and controlling.
+  var switches = 0
   /// The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
   /// stops trying.
   var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
