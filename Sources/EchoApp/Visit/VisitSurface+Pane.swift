@@ -3,7 +3,7 @@ import EchoFront
 import EchoViewer
 
 extension VisitSurface {
-  /// The main window's pane, which every visit uses in turn.
+  /// The main window's pane, which every visit uses in turn. Held keys repeat at the other Mac's own pace.
   ///
   /// - Returns: The surface over it.
   static func pane(_ pane: PicturePane) -> VisitSurface {
@@ -19,7 +19,8 @@ extension VisitSurface {
       askForPicture: { pane.askForPicture() },
       draw: { pane.apply($0) },
       endDrag: { pane.endDrag() },
-      dragOut: { pane.drag($0, start: $1) }
+      dragOut: { pane.drag($0, start: $1) },
+      keyRepeat: { pane.keyRepeat = $0 }
     )
   }
 }

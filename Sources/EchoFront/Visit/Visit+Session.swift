@@ -12,6 +12,7 @@ extension Visit {
     case dragged(DragOffered, Fetches.Session)
     case pointerShape(PointerShape)
     case focus(Focus)
+    case keyRepeat(KeyRepeatPace)
     case refused(SystemAction)
     case tailnetMacs(KeyHash, [TailnetMac])
   }
@@ -121,6 +122,7 @@ extension Visit {
       dragged: { report.yield(.dragged($0, $1)) },
       pointerShape: front.surface.pointerShape.map { _ in shapes },
       focus: front.surface.focus.map { _ in focuses },
+      keyRepeat: { report.yield(.keyRepeat($0)) },
       refused: { report.yield(.refused($0)) },
       tailnetMacs: front.tailnetMacs.map { _ in tailnets },
       transfers: files?.transfers,
@@ -196,6 +198,10 @@ extension Visit {
     case .focus(let focus):
       if isCurrent {
         front.surface.focus?(focus)
+      }
+    case .keyRepeat(let pace):
+      if isCurrent {
+        front.surface.keyRepeat(pace)
       }
     case .refused(let action):
       if isCurrent {

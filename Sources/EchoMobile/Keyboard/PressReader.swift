@@ -45,7 +45,7 @@ nonisolated struct PressReader: Equatable {
       return nil
     }
     let flags = ModifierKeys.modifiers(press.flags)
-    if ModifierKeys.isModifier(code) {
+    if KeyCode.isModifier(code) {
       let modifiers = keys.note(code, down: down, flags: flags)
       return Read(code: code, modifiers: modifiers, isModifier: true, character: "")
     }

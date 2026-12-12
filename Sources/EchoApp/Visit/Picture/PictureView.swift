@@ -10,6 +10,8 @@ final class PictureView: NSView {
   let metalLayer = CAMetalLayer()
   /// Where the visit's input goes, while a visit shows.
   var input: VisitInput?
+  /// Receives each key the view takes, and whether it is the ⌘V that pastes: this Mac's own repeats never come.
+  var onKey: (Key, _ isPaste: Bool) -> Void = { _, _ in }
   /// Whether input is taken: only while controlling with the window key.
   var isTakingInput = false {
     didSet {
@@ -265,8 +267,8 @@ final class PictureView: NSView {
   }
 
   override func flagsChanged(with event: NSEvent) {
-    if let key = InputMapping.modifierKey(code: event.keyCode, flags: event.modifierFlags) {
-      send(.key(key))
+    if isTakingInput, let key = InputMapping.modifierKey(code: event.keyCode, flags: event.modifierFlags) {
+      onKey(key, false)
     }
   }
 
@@ -282,10 +284,14 @@ final class PictureView: NSView {
     guard isTakingInput else {
       return false
     }
+    // This Mac's own repeats: the other Mac's pace makes them there.
+    guard !event.isARepeat else {
+      return true
+    }
     if InputMapping.isPaste(event.characters(byApplyingModifiers: .command), event.modifierFlags),
       let key = InputMapping.key(code: event.keyCode, down: true, flags: event.modifierFlags)
     {
-      input?.paste(key)
+      onKey(key, true)
     } else {
       key(event, down: true)
     }
@@ -326,12 +332,14 @@ final class PictureView: NSView {
     }
   }
 
+  // A key goes, but for the control shortcut's and for this Mac's own repeats: the other Mac's pace makes them there.
   private func key(_ event: NSEvent, down: Bool) {
-    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: down && event.isARepeat) else {
+    let isRepeat = down && event.isARepeat
+    guard shortcutPress.sends(event.keyCode, down: down, isRepeat: isRepeat), !isRepeat, isTakingInput else {
       return
     }
     if let key = InputMapping.key(code: event.keyCode, down: down, flags: event.modifierFlags) {
-      send(.key(key))
+      onKey(key, false)
     }
   }
 

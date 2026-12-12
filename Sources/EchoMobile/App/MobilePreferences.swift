@@ -4,16 +4,16 @@ import Foundation
 import Observation
 
 /// What this device keeps in its user defaults across launches: the name the Macs see it by, when each Mac was last
-/// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
-/// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
-/// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys
-/// row shows, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, the key that makes a
-/// trackpad's swipe the Mac's, how many times the tip about pasting from the keys row has shown, how fingers point on
-/// each Mac's picture and on a Mac with no pick, whether the tip about the Mac trackpad's gestures has shown, whether
-/// Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the
-/// person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's
-/// displays were last left at, the zoom the picture zooms to as the keyboard comes over text too small to type into,
-/// how fast Trackpad mode's pointer goes, and the Macs each paired Mac said its tailnet has.
+/// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the scene
+/// went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab and
+/// ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys row
+/// shows, whether its keys play haptics, whether ⌘. goes as Esc, the key that makes a trackpad's swipe the Mac's, how
+/// many times the tip about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac
+/// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
+/// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
+/// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
+/// zoom the picture zooms to as the keyboard comes over text too small to type into, how fast Trackpad mode's pointer
+/// goes, and the Macs each paired Mac said its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -26,8 +26,6 @@ final class MobilePreferences {
     static let switchHints = "switchHints"
     static let showsKeys = "showsKeys"
     static let haptics = "haptics"
-    static let repeatDelay = "repeatDelay"
-    static let repeatInterval = "repeatInterval"
     static let periodEscapes = "periodEscapes"
     static let swipeKey = "swipeKey"
     static let pasteTips = "pasteTips"
@@ -97,14 +95,6 @@ final class MobilePreferences {
   /// Whether the keys row's keys play haptics, where the device plays them: on unless the person turned them off.
   var haptics: Bool {
     didSet { defaults.set(haptics, forKey: Key.haptics) }
-  }
-
-  /// How a held key repeats, on the keys row and on a keyboard: macOS's own pace unless the person chose another.
-  var keyRepeat: KeyRepeatPace {
-    didSet {
-      defaults.set(Int(keyRepeat.delay / .nanoseconds(1)), forKey: Key.repeatDelay)
-      defaults.set(Int(keyRepeat.interval / .nanoseconds(1)), forKey: Key.repeatInterval)
-    }
   }
 
   /// Whether ⌘., which iPadOS gives as a bare Escape, goes to the Mac as Esc: on unless the person turned it off.
@@ -223,18 +213,6 @@ final class MobilePreferences {
     // The switch it once was reads as its number, off as Automatically and on as Always.
     showKeys = ShowKeys(rawValue: defaults.integer(forKey: Key.showsKeys)) ?? .automatically
     haptics = defaults.bool(forKey: Key.haptics)
-    let standard = KeyRepeatPace.standard
-    let delay = defaults.object(forKey: Key.repeatDelay) as? Int
-    let interval = defaults.object(forKey: Key.repeatInterval) as? Int
-    // Each as the nearest of Settings' steps, so a stored value out of reach, as none, can't stall the repeats.
-    let delays = KeyRepeatPace.delays
-    let intervals = KeyRepeatPace.intervals
-    let storedDelay = delay.map(Duration.nanoseconds) ?? standard.delay
-    let storedInterval = interval.map(Duration.nanoseconds) ?? standard.interval
-    keyRepeat = KeyRepeatPace(
-      delay: delays[KeyRepeatPace.step(of: storedDelay, in: delays)],
-      interval: intervals[KeyRepeatPace.step(of: storedInterval, in: intervals)]
-    )
     periodEscapes = defaults.bool(forKey: Key.periodEscapes)
     swipeKey =
       defaults.string(forKey: Key.swipeKey)
@@ -272,7 +250,6 @@ final class MobilePreferences {
     KeyboardChoice(
       shortcut: controlShortcut,
       remaps: remaps,
-      pace: keyRepeat,
       periodEscapes: periodEscapes,
       shortcuts: keyRow.shortcuts,
       swipeKey: swipeKey

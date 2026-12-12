@@ -7,7 +7,7 @@ import Foundation
 /// General, with this device's name as typed; Macs, the paired Macs, each with a page of its own, where the Mac's
 /// editor changes its name and icon, with how fingers point on it and Forget; Picture
 /// (``picture(saveEnergy:sleepsSooner:here:)``), with Save Energy; Keyboard
-/// (``keyboard(_:shortcut:here:menuBar:locale:)``), with the control shortcut drawn as the Mac's Settings draws it;
+/// (``keyboard(_:shortcut:here:menuBar:)``), with the control shortcut drawn as the Mac's Settings draws it;
 /// Touch (``touch(_:)``), how fingers point on a Mac with no pick, and the gestures; and About, as the Mac's.
 /// The pages open over the first stay as the person left them, but for a Mac's page once its Mac is no longer paired,
 /// which goes with any page over it. Esc closes Settings unless the control shortcut is being recorded or a Mac's name
@@ -35,7 +35,6 @@ enum MobileSettingsPresenter {
   ///   - version: The app's version and build.
   ///   - here: The device, which Settings' words name, and whose system a refused shortcut names.
   ///   - menuBar: Whether the device has a menu bar; with none, Never says the keyboard comes from View in the bar.
-  ///   - locale: The region whose numbers the values Settings shows are written in.
   /// - Returns: What Settings draws.
   static func state(
     name: String?,
@@ -53,8 +52,7 @@ enum MobileSettingsPresenter {
     path: [MobileSettingsPage],
     version: (number: String, build: String),
     here: Here,
-    menuBar: Bool,
-    locale: Locale = .current
+    menuBar: Bool
   ) -> MobileSettingsState {
     let macs = paired.map { remembered($0, looks: looks, here: here) }
     let shortcut = ShortcutCardPresenter.card(
@@ -105,7 +103,7 @@ enum MobileSettingsPresenter {
         forget: MacWords.forget
       ),
       picture: picture(saveEnergy: saveEnergy, sleepsSooner: sleepsSooner, here: here),
-      keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar, locale: locale),
+      keyboard: keyboard(keys, shortcut: shortcut, here: here, menuBar: menuBar),
       touch: touch(pointing, tracking: tracking, here: here),
       gestures: GestureListPresenter.state(keys.keyboard),
       about: AboutPageState(

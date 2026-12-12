@@ -124,6 +124,8 @@ package final class Visit {
     state.open(mac, showsStats: front.facts().showsStats)
     visiting = state.visiting
     beginFilesAndInput()
+    // Held keys repeat at macOS's own pace until this Mac says its own, as its first session starts.
+    front.surface.keyRepeat(.standard)
     front.present()
     renderer = front.surface.renderer()
     beginPicture()

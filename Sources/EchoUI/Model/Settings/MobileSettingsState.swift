@@ -18,7 +18,7 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var macs: MobileMacsSettingsState
   /// Picture: Save Energy.
   public var picture: PicturePageState
-  /// Keyboard: the keys row, how held keys repeat, and the hardware keyboard's control shortcut and switches.
+  /// Keyboard: the keys row, and the hardware keyboard's control shortcut and switches.
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
   public var touch: MobileTouchSettingsState

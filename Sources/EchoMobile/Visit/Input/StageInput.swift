@@ -472,7 +472,7 @@ final class StageInput {
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
-      if key.down, !ModifierKeys.isModifier(key.code) {
+      if key.down, !KeyCode.isModifier(key.code) {
         tellKeyTyped()
       }
     case .text:

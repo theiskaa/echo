@@ -3,10 +3,6 @@ import Foundation
 
 /// The words of Settings on iOS.
 enum MobileSettingsWords {
-  /// The digits a delay's seconds show after the point, at most: 0.375s is a step.
-  private static let delayDigits = 0...3
-  /// The digits a rate shows after the point, at most: 5.5 a second is a step.
-  private static let rateDigits = 0...1
   static let title = String(localized: "Settings", comment: "Settings: the title of its first page")
   static let close = String(localized: "Close", comment: "Settings: what VoiceOver reads for the button that closes it")
   static let name = String(localized: "Name", comment: "Settings › General: this device's name, as the Macs see it")
@@ -66,18 +62,6 @@ enum MobileSettingsWords {
   static let keyboardFromView = String(
     localized: "Bring the keyboard up or put it away from View in the bar.",
     comment: "Settings › Keyboard: after the keys row's footnote, with Never chosen on a device with no menu bar"
-  )
-  static let keyRepeat = String(
-    localized: "Key Repeat",
-    comment: "Settings › Keyboard: the group over how held keys repeat"
-  )
-  static let repeatDelay = String(
-    localized: "Delay Until Repeat",
-    comment: "Settings › Keyboard: the stepper for how long a key is held before it repeats"
-  )
-  static let repeatRate = String(
-    localized: "Key Repeat Rate",
-    comment: "Settings › Keyboard: the stepper for how fast a held key repeats"
   )
   static let hardwareKeyboard = String(
     localized: "Hardware Keyboard",
@@ -214,22 +198,6 @@ enum MobileSettingsWords {
     }
   }
 
-  static func repeatFootnote(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized:
-          "For keys you hold on the keys row and on a keyboard. iPadOS doesn't share its own Key Repeat setting.",
-        comment: "Settings › Keyboard: under the Key Repeat steppers"
-      )
-    case .iPhone:
-      String(
-        localized: "For keys you hold on the keys row and on a keyboard. iOS doesn't share its own Key Repeat setting.",
-        comment: "Settings › Keyboard on an iPhone: under the Key Repeat steppers"
-      )
-    }
-  }
-
   static func hardwareFootnote(_ here: Here) -> String {
     switch here {
     case .mac, .iPad:
@@ -288,60 +256,6 @@ enum MobileSettingsWords {
         comment: "Settings › Picture on an iPhone: under Save Energy"
       )
     }
-  }
-
-  /// A delay as its stepper shows it, short: "0.5s".
-  ///
-  /// - Parameters:
-  ///   - delay: The delay.
-  ///   - locale: The region whose numbers and units it is written in.
-  /// - Returns: The delay in seconds.
-  static func repeatDelayValue(_ delay: Duration, locale: Locale) -> String {
-    seconds(delay, width: .narrow, locale: locale)
-  }
-
-  /// A delay as VoiceOver reads it, in words: "0.5 seconds".
-  ///
-  /// - Parameters:
-  ///   - delay: The delay.
-  ///   - locale: The region whose numbers and units it is written in.
-  /// - Returns: The delay in seconds.
-  static func repeatDelaySpoken(_ delay: Duration, locale: Locale) -> String {
-    seconds(delay, width: .wide, locale: locale)
-  }
-
-  /// How many times a held key repeats a second, as its stepper shows it and VoiceOver reads it: "5.5 a second".
-  ///
-  /// - Parameters:
-  ///   - perSecond: The repeats a second.
-  ///   - locale: The region whose numbers it is written in.
-  /// - Returns: The rate.
-  static func repeatRateValue(perSecond: Double, locale: Locale) -> String {
-    let digits = FloatingPointFormatStyle<Double>(locale: locale)
-      .precision(.fractionLength(rateDigits))
-    let rate = perSecond.formatted(digits)
-    return String(
-      localized: "\(rate) a second",
-      locale: locale,
-      comment: "Settings › Keyboard: how many times a held key repeats a second, beside its stepper"
-    )
-  }
-
-  private static func seconds(
-    _ delay: Duration,
-    width: Measurement<UnitDuration>.FormatStyle.UnitWidth,
-    locale: Locale
-  ) -> String {
-    let digits = FloatingPointFormatStyle<Double>(locale: locale)
-      .precision(.fractionLength(delayDigits))
-    let style = Measurement<UnitDuration>.FormatStyle(
-      width: width,
-      locale: locale,
-      usage: .asProvided,
-      numberFormatStyle: digits
-    )
-    return Measurement(value: delay / .seconds(1), unit: UnitDuration.seconds)
-      .formatted(style)
   }
 
   static func forgetDetail(_ name: String, here: Here) -> String {

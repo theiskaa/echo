@@ -15,7 +15,6 @@ struct MobileWordsTests {
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },
     { MobileSettingsWords.thisDevice($0) },
-    { MobileSettingsWords.repeatFootnote($0) },
     { MobileSettingsWords.hardwareFootnote($0) },
     { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: true, here: $0) },
     { MobileSettingsWords.saveEnergyNote(frames: 30, sleepsSooner: false, here: $0) },

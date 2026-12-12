@@ -31,14 +31,6 @@ nonisolated struct ModifierKeys: Equatable {
     }
   }
 
-  /// Whether a key is a modifier key: one of a pair, or Caps Lock.
-  ///
-  /// - Parameter code: The key's code.
-  /// - Returns: Whether it is.
-  static func isModifier(_ code: UInt16) -> Bool {
-    sides[code] != nil || code == KeyCode.capsLock
-  }
-
   /// The modifiers the keys held make.
   var modifiers: Modifiers {
     held.reduce(into: Modifiers()) { result, code in

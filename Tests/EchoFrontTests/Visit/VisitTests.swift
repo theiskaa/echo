@@ -621,6 +621,18 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("held keys repeat at macOS's own pace as a visit opens, then at each pace the Mac says, in turn")
+  func keyRepeatPace() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioOpen(mac, dials: [.success(link)])
+    let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
+    try await mac.control.send(.keyRepeatPace(quick))
+    try await mac.control.send(.keyRepeatPace(.off))
+    await eventually { front.paces == [.standard, quick, .off] }
+    visit.disconnect()
+  }
+
   @Test("a picture that stands its layer over each generation is told each new one once, in turn")
   func generationsPlaced() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)

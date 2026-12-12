@@ -290,7 +290,6 @@ struct MobileSettingsPresenterTests {
   func iPhone() throws {
     let state = settings(paired: [studio], here: .iPhone)
     #expect(state.general.thisDevice == "This iPhone")
-    #expect(state.keyboard.repeatFootnote.hasSuffix("iOS doesn't share its own Key Repeat setting."))
     #expect(state.keyboard.hardwareFootnote.hasPrefix("iOS keeps ⌘Tab and ⌘Space for itself."))
     #expect(state.picture.saveEnergyNote?.hasSuffix("A warm iPhone slows the picture either way.") == true)
     let row = try #require(state.macs.list.macs.first)
@@ -303,54 +302,6 @@ struct MobileSettingsPresenterTests {
     let haptics = settings(MobileKeysChoice(haptics: false, playsHaptics: true)).keyboard.haptics
     #expect(haptics?.title == "Haptics")
     #expect(haptics?.isOn == false)
-  }
-
-  @Test("the steppers stand at macOS's own pace, showing its values, and a step moves the pace to it")
-  func repeatSteppers() {
-    let keyboard = settings().keyboard
-    #expect(keyboard.repeatDelay.steps == EchoMobile.KeyRepeatPace.delays.count)
-    #expect(EchoMobile.KeyRepeatPace.delays[keyboard.repeatDelay.step] == .milliseconds(500))
-    #expect(keyboard.repeatDelay.value == "0.5s")
-    #expect(EchoMobile.KeyRepeatPace.intervals[keyboard.repeatRate.step] == EchoMobile.KeyRepeatPace.standard.interval)
-    #expect(keyboard.repeatRate.value == "12 a second")
-    #expect(keyboard.repeatFootnote.hasSuffix("iPadOS doesn't share its own Key Repeat setting."))
-    let shortest = MobileSettingsPresenter.pace(.standard, delay: 0)
-    #expect(shortest.delay == EchoMobile.KeyRepeatPace.delays[0])
-    #expect(shortest.interval == EchoMobile.KeyRepeatPace.standard.interval)
-    #expect(MobileSettingsPresenter.pace(.standard, rate: 99).interval == EchoMobile.KeyRepeatPace.intervals.last)
-  }
-
-  @Test("the plus on Delay Until Repeat makes the delay longer, and the plus on Key Repeat Rate the repeats faster")
-  func stepUp() {
-    let keyboard = settings().keyboard
-    let longer = MobileSettingsPresenter.pace(.standard, delay: keyboard.repeatDelay.step + 1)
-    #expect(longer.delay == .milliseconds(750))
-    let faster = MobileSettingsPresenter.pace(.standard, rate: keyboard.repeatRate.step + 1)
-    #expect(faster.interval < EchoMobile.KeyRepeatPace.standard.interval)
-  }
-
-  @Test("a step between whole repeats a second shows its tenth, and the shortest delay its thousandths")
-  func stepperValues() {
-    let slow = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, rate: 2)))
-    #expect(settings(slow).keyboard.repeatRate.value == "5.5 a second")
-    let quick = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, delay: 0)))
-    #expect(settings(quick).keyboard.repeatDelay.value == "0.225s")
-  }
-
-  @Test("VoiceOver reads a stepper's value in words")
-  func stepperSpoken() {
-    let keyboard = settings().keyboard
-    #expect(keyboard.repeatDelay.spoken == "0.5 seconds")
-    #expect(keyboard.repeatRate.spoken == "12 a second")
-  }
-
-  @Test("a stepper's value is written with the region's decimal mark")
-  func stepperRegion() {
-    let keys = MobileKeysChoice(keyboard: KeyboardChoice(pace: MobileSettingsPresenter.pace(.standard, rate: 2)))
-    let keyboard = settings(keys, locale: Locale(identifier: "de_DE")).keyboard
-    #expect(keyboard.repeatDelay.value.hasPrefix("0,5"))
-    #expect(keyboard.repeatDelay.spoken.hasPrefix("0,5"))
-    #expect(keyboard.repeatRate.value.hasPrefix("5,5"))
   }
 
   @Test("the iPad's Picture page has Save Energy, Automatically while on and Off once turned off, and no stats switch")
@@ -377,7 +328,7 @@ struct MobileSettingsPresenterTests {
   }
 
   // Settings with this iPad's name, the Macs, the keys, the way to point and the pages open as given, at version 1.0,
-  // build 7, its numbers written as in the United States unless told another region.
+  // build 7.
   private func settings(
     _ keys: MobileKeysChoice = MobileKeysChoice(),
     name: String? = nil,
@@ -388,8 +339,7 @@ struct MobileSettingsPresenterTests {
     picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
     here: Here = .iPad,
-    menuBar: Bool = true,
-    locale: Locale = Locale(identifier: "en_US")
+    menuBar: Bool = true
   ) -> MobileSettingsState {
     MobileSettingsPresenter.state(
       name: name,
@@ -406,8 +356,7 @@ struct MobileSettingsPresenterTests {
       path: path,
       version: ("1.0", "7"),
       here: here,
-      menuBar: menuBar,
-      locale: locale
+      menuBar: menuBar
     )
   }
 

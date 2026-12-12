@@ -52,6 +52,8 @@ final class RecordedFront {
   @ObservationIgnored var awake = AwakeRule.activities
   /// The other Mac's pointer's shapes drawn so far, while the picture draws the pointer.
   @ObservationIgnored private(set) var shapes: [PointerShape] = []
+  /// How the other Mac repeats a held key, each time a visit said, in order.
+  @ObservationIgnored private(set) var paces: [KeyRepeatPace] = []
   /// Whether the picture stands its layer over each generation's part of the display, set before the front is given.
   @ObservationIgnored var placesGenerations = false
   /// The generations the layer was stood over so far, while it stands over each.
@@ -149,6 +151,7 @@ final class RecordedFront {
         draw: { [self] in draw($0) },
         endDrag: { [self] in record(.endDrag) },
         dragOut: { [self] _, _ in record(.dragOut) },
+        keyRepeat: { [self] in paces.append($0) },
         pointerShape: drawing,
         started: placing
       ),

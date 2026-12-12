@@ -93,12 +93,12 @@ struct StageKeysTests {
     keys.start(input(sent))
     _ = keys.began(.test(a))
     await eventually { clock.sleeping == 1 }
-    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 2 }
     #expect(try sent.all.last == key(0x00, down: true))
     _ = keys.ended(.test(a))
     await eventually { clock.sleeping == 0 }
-    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
   }
 
@@ -128,7 +128,7 @@ struct StageKeysTests {
     #expect(try sent.all.last == key(KeyCode.grave, down: false, [.control, .command]))
     await eventually { clock.sleeping == 0 }
     let before = sent.all.count
-    clock.advance(by: EchoMobile.KeyRepeatPace.standard.delay)
+    clock.advance(by: KeyRepeatPace.standard.delay)
     #expect(sent.all.count == before)
   }
 

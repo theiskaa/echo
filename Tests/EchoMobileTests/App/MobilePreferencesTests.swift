@@ -95,23 +95,18 @@ struct MobilePreferencesTests {
     #expect(!MobilePreferences(suite.defaults, kind: .iPad).saveEnergy)
   }
 
-  @Test("haptics and ⌘. as Esc are on and keys repeat at macOS's pace until the person changes them, all kept")
+  @Test("haptics and ⌘. as Esc are on until the person changes them, all kept")
   func keepsKeyboard() throws {
     let suite = try TestDefaults()
     let defaults = suite.defaults
     let first = MobilePreferences(defaults, kind: .iPad)
     #expect(first.haptics)
     #expect(first.periodEscapes)
-    #expect(first.keyRepeat == .standard)
-    let pace = EchoMobile.KeyRepeatPace(delay: .milliseconds(225), interval: .nanoseconds(33_333_333))
     first.haptics = false
     first.periodEscapes = false
-    first.keyRepeat = pace
     let again = MobilePreferences(defaults, kind: .iPad)
     #expect(!again.haptics)
     #expect(!again.periodEscapes)
-    #expect(again.keyRepeat == pace)
-    #expect(again.keyboard.pace == pace)
     #expect(!again.keyboard.periodEscapes)
   }
 
@@ -122,6 +117,16 @@ struct MobilePreferencesTests {
     #expect(first.keyboard.swipeKey == .control)
     first.swipeKey = .off
     #expect(MobilePreferences(suite.defaults, kind: .iPad).keyboard.swipeKey == .off)
+  }
+
+  @Test("a key repeat an earlier Echo kept here, however it reads, is ignored and changes no other choice")
+  func oldKeyRepeatIgnored() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    let fresh = MobilePreferences(defaults, kind: .iPad).keyboard
+    defaults.set(225_000_000, forKey: "repeatDelay")
+    defaults.set("fast", forKey: "repeatInterval")
+    #expect(MobilePreferences(defaults, kind: .iPad).keyboard == fresh)
   }
 
   @Test("the tip about pasting from the keys row has shown no times until it does, and that is kept")

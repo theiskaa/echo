@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoWire
 
 /// The Mac trackpad's system swipes as fingers make them on the glass, or on a trackpad with a key held: three fingers
@@ -78,7 +79,7 @@ nonisolated struct SystemSwipe {
     switch message {
     case .pointer:
       break
-    case .key(let key) where ModifierKeys.isModifier(key.code):
+    case .key(let key) where KeyCode.isModifier(key.code):
       break
     case .systemAction(let request):
       switch request.action {

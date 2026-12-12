@@ -105,6 +105,15 @@ struct KeyCaptureTests {
     #expect(KeyCapture.decide(.keyDown, repeated, everything: true, shortcut: controlC, held: &held) == .swallow)
   }
 
+  @Test("a key this Mac marked as a repeat never goes to the shared Mac, whose pace makes the repeats there")
+  func ownRepeatSwallowed() throws {
+    let event = try key(51, flags: [])
+    let down = try #require(Key(code: 51, down: true, modifiers: []))
+    #expect(decide(.keyDown, event, everything: true) == .send(down, isPaste: false))
+    event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+    #expect(decide(.keyDown, event, everything: true) == .swallow)
+  }
+
   @Test("while watching, the shortcut's key alone goes on to this Mac, down and up")
   func bareKeyWatching() throws {
     var held: UInt16?

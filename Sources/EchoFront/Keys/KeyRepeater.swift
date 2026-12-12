@@ -1,20 +1,21 @@
 import EchoLink
 import EchoWire
 
-/// A held key repeating on a clock, as a Mac's own keyboard repeats it (``KeyRepeat``): each repeat goes to `send` as
-/// it falls due, until the key comes up, a new key goes, or it stops.
-final class KeyRepeater {
+/// A held key repeating on a clock at the shared Mac's pace (``KeyRepeat``), for every front end: each repeat goes to
+/// `send` as it falls due, until the key comes up, a new key goes, or it stops.
+@MainActor
+package final class KeyRepeater {
   /// Sends a repeat.
-  var send: (Key) -> Void = { _ in }
+  package var send: (Key) -> Void = { _ in }
   private let clock: any Clock<Duration>
   private let elapsed: () -> Duration
   private var repeating = KeyRepeat()
   private var task: Task<Void, Never>?
 
-  /// Creates the repeater, with nothing repeating.
+  /// Creates the repeater, with nothing repeating, at macOS's own pace until the shared Mac says its own.
   ///
   /// - Parameter clock: What the repeats are timed on.
-  init(clock: any Clock<Duration>) {
+  package init(clock: any Clock<Duration>) {
     self.clock = clock
     elapsed = clock.elapsed()
   }
@@ -23,19 +24,29 @@ final class KeyRepeater {
     task?.cancel()
   }
 
+  /// How a held key repeats, as the shared Mac said: from the repeat after the one already due, and off stops it.
+  package var pace: KeyRepeatPace {
+    get { repeating.pace }
+    set {
+      repeating.pace = newValue
+      if repeating.next == nil {
+        stop()
+      }
+    }
+  }
+
   /// A key went to the Mac: a key going down repeats from now, unless it goes once, and its up stops it.
   ///
   /// - Parameters:
   ///   - key: The key, with the modifiers it went with.
   ///   - repeats: Whether it repeats while held.
-  ///   - pace: How it repeats.
-  func note(_ key: Key, repeats: Bool = true, pace: KeyRepeatPace = .standard) {
-    repeating.note(key, at: elapsed(), repeats: repeats, pace: pace)
+  package func note(_ key: Key, repeats: Bool = true) {
+    repeating.note(key, at: elapsed(), repeats: repeats)
     wait()
   }
 
   /// Nothing repeats any more.
-  func stop() {
+  package func stop() {
     repeating.stop()
     task?.cancel()
     task = nil

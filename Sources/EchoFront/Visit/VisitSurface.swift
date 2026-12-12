@@ -36,6 +36,9 @@ package struct VisitSurface: Sendable {
   /// Where the other Mac's focus is, for a front end whose on-screen keyboard follows the other Mac's text fields; nil
   /// where the device's own keyboard types, as on a Mac.
   package var focus: (@MainActor @Sendable (Focus) -> Void)?
+  /// How the other Mac repeats a held key, which every front end's held keys repeat at: as each session starts there,
+  /// and as it changes; macOS's own as a visit opens, until the other Mac says.
+  package var keyRepeat: @MainActor @Sendable (KeyRepeatPace) -> Void
   /// A new generation of the picture started, for a front end that stands its layer over the part of the display each
   /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
   /// show, which may first take a still of the picture before it. Nil where the layer always shows the whole display,
@@ -57,6 +60,7 @@ package struct VisitSurface: Sendable {
   ///   - draw: Draws the chrome.
   ///   - endDrag: Ends a drag out.
   ///   - dragOut: Begins a drag out.
+  ///   - keyRepeat: Takes how the other Mac repeats a held key.
   ///   - pointerShape: Draws the other Mac's pointer's shape; nil, as on a Mac, for none.
   ///   - focus: Hears the other Mac's focus; nil, as on a Mac, for none.
   ///   - started: Stands the layer where a new generation shows; nil, as on a Mac, for a layer that shows it all.
@@ -73,6 +77,7 @@ package struct VisitSurface: Sendable {
     draw: @escaping @MainActor @Sendable (ViewerChromeState) -> Void,
     endDrag: @escaping @MainActor @Sendable () -> Void,
     dragOut: @escaping @MainActor @Sendable (DragOffered, _ start: @escaping @Sendable (DragDelivery) -> Void) -> Void,
+    keyRepeat: @escaping @MainActor @Sendable (KeyRepeatPace) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
     focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
     started: (@MainActor @Sendable (StreamStarted) async -> Void)? = nil
@@ -89,6 +94,7 @@ package struct VisitSurface: Sendable {
     self.draw = draw
     self.endDrag = endDrag
     self.dragOut = dragOut
+    self.keyRepeat = keyRepeat
     self.pointerShape = pointerShape
     self.focus = focus
     self.started = started

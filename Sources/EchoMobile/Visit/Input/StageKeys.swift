@@ -80,6 +80,12 @@ final class StageKeys {
     row.modifiers
   }
 
+  /// How a held key repeats: the Mac's own, as it said.
+  var pace: KeyRepeatPace {
+    get { repeater.pace }
+    set { repeater.pace = newValue }
+  }
+
   /// Control began: keys go to `input` from now, the modifier keys held going down first, through the remaps, so a ⌥
   /// held now comes up there after a remap as one pressed later does. The keys row begins afresh, as nothing of it is
   /// down on the Mac.
@@ -343,7 +349,7 @@ final class StageKeys {
       return .handled
     }
     for key in keys {
-      if !ModifierKeys.isModifier(key.code) {
+      if !KeyCode.isModifier(key.code) {
         let shortcut = choice().shortcut
         let caught =
           key.down
@@ -382,7 +388,7 @@ final class StageKeys {
       return
     }
     sendRemapped(key)
-    repeater.note(key, repeats: repeats, pace: choice().pace)
+    repeater.note(key, repeats: repeats)
   }
 
   // A key goes to the Mac through the remaps, as itself or with ⌥ and ⌘ swapped around it.

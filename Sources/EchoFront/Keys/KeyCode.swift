@@ -22,6 +22,8 @@ package enum KeyCode {
   package static let leftCommand: UInt16 = 55
   package static let rightCommand: UInt16 = 54
   package static let capsLock: UInt16 = 57
+  /// Fn, which only a Mac's own keyboard sends.
+  package static let function: UInt16 = 63
   /// The key left of 1, ` on an ANSI keyboard.
   package static let grave: UInt16 = 50
   /// ., which iPadOS turns into Escape with ⌘.
@@ -60,6 +62,19 @@ package enum KeyCode {
   package static let pageDown: UInt16 = 121
   /// The number pad's keys, which type what the number row and others type.
   package static let keypad: Set<UInt16> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
+
+  /// Whether a key is a modifier key: one of a pair, Caps Lock or Fn. None of them repeats while held.
+  ///
+  /// - Parameter code: The key's code.
+  /// - Returns: Whether it is.
+  package static func isModifier(_ code: UInt16) -> Bool {
+    modifierKeys.contains(code)
+  }
+
+  private static let modifierKeys: Set<UInt16> = [
+    leftShift, rightShift, leftControl, rightControl, leftOption, rightOption, leftCommand, rightCommand, capsLock,
+    function,
+  ]
 
   /// Whether a key's events carry Fn whether or not Fn is held: the function keys, the arrows and the keys above them.
   ///

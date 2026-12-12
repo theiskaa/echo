@@ -228,6 +228,10 @@ final class KeyCapture {
     guard everything else {
       return .pass
     }
+    // This Mac's own repeats never go: the shared Mac's pace makes them there.
+    if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
+      return .swallow
+    }
     // Characters are read only for a key down with ⌘, the only kind that can be the paste.
     let typed = type == .keyDown && flags.contains(.command) ? NSEvent(cgEvent: event) : nil
     let isPaste = InputMapping.isPaste(typed?.characters(byApplyingModifiers: .command), flags)

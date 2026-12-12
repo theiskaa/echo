@@ -1,6 +1,6 @@
 /// Keyboard in Settings on iOS: the way to Customize Keys, when the keys row shows and whether its keys play haptics,
-/// how held keys repeat, and the hardware keyboard's control shortcut, switches and Trackpad Swipes; and Customize
-/// Keys' page itself, with the form for a shortcut of the person's own while one is open.
+/// and the hardware keyboard's control shortcut, switches and Trackpad Swipes; and Customize Keys' page itself, with
+/// the form for a shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -16,14 +16,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var haptics: SwitchRowState?
   /// Under the keys row's choices.
   public var keysFootnote: String
-  /// "Key Repeat", over its steppers.
-  public var keyRepeat: String
-  /// How long a key is held before it repeats.
-  public var repeatDelay: StepperRowState
-  /// How fast a held key repeats.
-  public var repeatRate: StepperRowState
-  /// Under the steppers.
-  public var repeatFootnote: String
   /// "Hardware Keyboard", over the control shortcut and the switches.
   public var hardwareKeyboard: String
   /// The control shortcut, as the Mac's Settings draws it.
@@ -46,10 +38,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     showKeys: MenuRowState,
     haptics: SwitchRowState?,
     keysFootnote: String,
-    keyRepeat: String,
-    repeatDelay: StepperRowState,
-    repeatRate: StepperRowState,
-    repeatFootnote: String,
     hardwareKeyboard: String,
     shortcut: ShortcutCardState,
     remaps: SwitchRowState,
@@ -64,10 +52,6 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.showKeys = showKeys
     self.haptics = haptics
     self.keysFootnote = keysFootnote
-    self.keyRepeat = keyRepeat
-    self.repeatDelay = repeatDelay
-    self.repeatRate = repeatRate
-    self.repeatFootnote = repeatFootnote
     self.hardwareKeyboard = hardwareKeyboard
     self.shortcut = shortcut
     self.remaps = remaps

@@ -50,6 +50,12 @@ final class PicturePane: NSView {
     input.controlling
   }
 
+  /// How a held key repeats: the other Mac's own, as it said.
+  var keyRepeat: KeyRepeatPace {
+    get { input.pace }
+    set { input.pace = newValue }
+  }
+
   /// The layer the picture is drawn into.
   var metalLayer: CAMetalLayer {
     picture.metalLayer

@@ -497,10 +497,6 @@ final class MobileController {
       preferences.showKeys = MobileSettingsPresenter.showKeys(place)
     case .haptics(let on):
       preferences.haptics = on
-    case .repeatDelay(let step):
-      preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, delay: step)
-    case .repeatRate(let step):
-      preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, rate: step)
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .swipeKey(let place):

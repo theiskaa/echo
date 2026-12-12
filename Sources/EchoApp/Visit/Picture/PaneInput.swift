@@ -6,13 +6,15 @@ import EchoWire
 /// Where the person's input goes while a visit shows: to the other Mac only while controlling with the window key and
 /// on the Space on screen, the picture uncovered and this Mac at its screen; keys through the tap when system shortcuts
 /// are on, and the key ups AppKit holds back while ⌘ is down. The modifier keys held as control starts go first, as
-/// the other Mac never saw them go down, and anything held is let go when it stops.
+/// the other Mac never saw them go down, and anything held is let go when it stops. A held key repeats at the other
+/// Mac's pace, not this Mac's: this Mac's own repeats never go.
 final class PaneInput {
   private let picture: PictureView
   private let preferences: Preferences
   private let window: () -> NSWindow?
   private let onToggle: () -> Void
   private let controlChanged: () -> Void
+  private let repeater: KeyRepeater
   private var input: VisitInput?
   private var chrome: ViewerChromeState?
   private var covered = false
@@ -25,13 +27,14 @@ final class PaneInput {
   private lazy var spaces = SpaceWatch { [weak self] in
     self?.route()
   }
-  private lazy var keys = KeyCapture { [preferences] in
+  private lazy var keys = KeyCapture(isAllowed: catchesKeys) { [preferences] in
     preferences.controlShortcut
   } onKey: { [weak self] key, isPaste in
     self?.caught(key, isPaste: isPaste)
   } onToggle: { [weak self] in
     self?.onToggle()
   }
+  private let catchesKeys: () -> Bool
 
   /// Whether input goes to the other Mac now (``InputRoute/isControlling(_:_:covered:)``).
   private(set) var controlling = false
@@ -44,22 +47,41 @@ final class PaneInput {
   ///   - window: The window the picture is in, asked whether it is key, once it is made.
   ///   - onToggle: Called on the control shortcut the tap caught, which takes control or gives it back.
   ///   - controlChanged: Called as control starts or stops reaching the other Mac.
+  ///   - clock: What held keys' repeats are timed on.
+  ///   - catchesKeys: Whether this Mac lets Echo catch keys before macOS acts on them: while Accessibility is on.
   init(
     picture: PictureView,
     preferences: Preferences,
     window: @escaping () -> NSWindow?,
     onToggle: @escaping () -> Void,
-    controlChanged: @escaping () -> Void
+    controlChanged: @escaping () -> Void,
+    clock: any Clock<Duration> = ContinuousClock(),
+    catchesKeys: @escaping () -> Bool = { AXIsProcessTrusted() }
   ) {
+    self.catchesKeys = catchesKeys
     self.picture = picture
     self.preferences = preferences
     self.window = window
     self.onToggle = onToggle
     self.controlChanged = controlChanged
+    repeater = KeyRepeater(clock: clock)
+    repeater.send = { [weak self] in
+      self?.repeated($0)
+    }
+    picture.onKey = { [weak self] in
+      self?.caught($0, isPaste: $1)
+    }
   }
 
-  /// A key the tap caught, sent only while control reaches the other Mac: the tap can outlast control for a moment,
-  /// as when Accessibility is turned off or the window stops being key.
+  /// How a held key repeats: the other Mac's own, as it said.
+  var pace: KeyRepeatPace {
+    get { repeater.pace }
+    set { repeater.pace = newValue }
+  }
+
+  /// A key the tap or the picture caught, sent only while control reaches the other Mac: the tap can outlast control
+  /// for a moment, as when Accessibility is turned off or the window stops being key. The newest key held repeats
+  /// until its up; the paste never does.
   ///
   /// - Parameters:
   ///   - key: The key.
@@ -69,9 +91,11 @@ final class PaneInput {
       return
     }
     if isPaste {
+      repeater.stop()
       input.paste(key)
     } else {
       input.input(.key(key))
+      repeater.note(key)
     }
   }
 
@@ -84,6 +108,7 @@ final class PaneInput {
     chrome = nil
     covered = false
     stopInput()
+    repeater.stop()
     let wasControlling = controlling
     controlling = false
     away.start()
@@ -97,6 +122,7 @@ final class PaneInput {
   /// nothing is followed any more.
   func end() {
     stopInput()
+    repeater.stop()
     keys.stop()
     away.stop()
     spaces.stop()
@@ -184,8 +210,17 @@ final class PaneInput {
     keyUps = nil
   }
 
-  // Lets go of anything held on the other Mac.
+  // Lets go of anything held on the other Mac, and nothing repeats any more.
   private func letGo() {
+    repeater.stop()
     input?.input(.letGo(LetGo()))
+  }
+
+  // A held key's repeat goes, while control still reaches the other Mac.
+  private func repeated(_ key: Key) {
+    guard controlling else {
+      return
+    }
+    input?.input(.key(key))
   }
 }

@@ -51,10 +51,6 @@ public enum MobileEvent: Equatable, Sendable {
   case keyEditor(KeyRowEditorEvent)
   /// What the person does in the form for a shortcut of their own.
   case shortcutEditor(ShortcutEditorEvent)
-  /// How long a key is held before it repeats: the step of its stepper.
-  case repeatDelay(Int)
-  /// How fast a held key repeats: the step of its stepper.
-  case repeatRate(Int)
   /// Whether ⌘. goes to the Mac as Esc.
   case periodEscapes(Bool)
   /// The key that, held, makes a trackpad's two-finger swipe the Mac's: the choice of Trackpad Swipes' menu, by its
