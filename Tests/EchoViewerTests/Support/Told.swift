@@ -38,15 +38,16 @@ final class Told<Value: Sendable>: Sendable {
     }
   }
 
-  /// Waits until what was told makes the condition hold; at once when it does already. One that never comes fails the
-  /// test where it waited, within as many turns of other tasks as `eventually` gives, and a cancelled wait ends.
+  /// Waits until what was told makes the condition hold; at once when it does already. It takes no turns while it
+  /// waits: one that never comes holds its test until the suite's time limit cancels it, which ends the wait and fails
+  /// the test where it waited.
   ///
   /// - Parameters:
   ///   - sourceLocation: Where the test waited.
   ///   - holds: The condition, asked again at each telling.
   func until(sourceLocation: SourceLocation = #_sourceLocation, _ holds: @escaping @Sendable () -> Bool) async {
-    let held = try? await within { await self.waited(for: holds) }
-    if held != true, !holds() {
+    let held = await waited(for: holds)
+    if !held, !holds() {
       Issue.record("what the test waited for was never told", sourceLocation: sourceLocation)
     }
   }

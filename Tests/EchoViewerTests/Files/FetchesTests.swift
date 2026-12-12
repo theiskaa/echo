@@ -7,6 +7,8 @@ import Testing
 @testable import EchoViewer
 
 // Fetches of what the other Mac offered, against a shared Mac played by hand on the other end of a link in memory.
+// A wait for what never comes is cancelled at the time limit, which fails the test that waited.
+@Suite(.timeLimit(.minutes(1)))
 struct FetchesTests {
   let keys = (
     viewer: KeyHash.sample("viewer"),

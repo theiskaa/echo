@@ -107,10 +107,10 @@ extension ViewerSessionTests {
     _ = await run
   }
 
-  // The next thing the session tells the Mac on the control lane that isn't a clock probe, within as many turns of
-  // other tasks as `within` gives: one that never comes fails the test then rather than holding it.
+  // The next thing the session tells the Mac on the control lane that isn't a clock probe. One that never comes holds
+  // the test until the suite's time limit cancels the read, which fails it here.
   private func told(on host: Link) async throws -> ControlMessage {
-    let message = try await within {
+    do {
       while true {
         let message = try await host.control.receive()
         if case .clockProbe = message {
@@ -118,8 +118,10 @@ extension ViewerSessionTests {
         }
         return message
       }
+    } catch {
+      Issue.record("the session told the Mac nothing more")
+      throw error
     }
-    return try #require(message, "the session told the Mac nothing more")
   }
 
   // A frame of `bytes` that doesn't decode, so the session asks for a key frame once it has taken it in.
@@ -138,17 +140,19 @@ extension ViewerSessionTests {
     )
   }
 
-  // Waits until the session asked for a key frame, by when it has taken in the frame that did not decode; a session
-  // that never asks fails the test.
+  // Waits until the session asked for a key frame, by when it has taken in the frame that did not decode. A session
+  // that never asks holds the test until the suite's time limit cancels the read, which fails it here.
   private func keyFrameAsked(on host: Link) async throws {
-    let asked: Void? = try await within {
+    do {
       while true {
         if case .keyFrameRequest = try await host.control.receive() {
           return
         }
       }
+    } catch {
+      Issue.record("the session never asked for a key frame")
+      throw error
     }
-    try #require(asked != nil, "the session never asked for a key frame")
   }
 
   // A second on the session's clock, a quarter at a time, each once its three loops sleep (probes, stats, silence).
