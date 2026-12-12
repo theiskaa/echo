@@ -2,6 +2,7 @@ import EchoLink
 import EchoTestSupport
 import EchoWire
 import Foundation
+import Synchronization
 import Testing
 
 struct LaneStreamTests {
@@ -62,6 +63,42 @@ struct LaneStreamTests {
     )
     await #expect(throws: LinkError.otherVersion(newer: newer)) {
       try await lane.receive()
+    }
+  }
+
+  // A lane that reads these messages, each a kind and a body, then ends.
+  private static func scripted(_ messages: [(UInt8, Data)]) -> LaneStream<ControlMessage> {
+    let waiting = Mutex(messages)
+    return LaneStream<ControlMessage>(
+      send: { _ in },
+      receive: { _ throws(LinkError) in
+        guard let next = waiting.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else {
+          throw .closed
+        }
+        return next
+      }
+    )
+  }
+
+  @Test("a session's reader drops a kind a later build added and reads the next message, as the handshake's refuses it")
+  func laterKind() async throws {
+    let welcome = ControlMessage.welcome(Welcome(name: "work", paired: true))
+    let bytes = welcome.encoded()
+    let later = (UInt8(200), Data([1, 2, 3]))
+    let known = (bytes[4], Data(bytes.dropFirst(Framing.headerSize)))
+    let session = Self.scripted([later, known])
+    let handshake = Self.scripted([later, known])
+    #expect(try await session.receiveKnown() == welcome)
+    await #expect(throws: LinkError.garbled) {
+      try await handshake.receive()
+    }
+  }
+
+  @Test("a session's reader refuses a kind it reads whose body isn't one")
+  func knownKindBadBody() async {
+    let session = Self.scripted([(11, Data([0]))])
+    await #expect(throws: LinkError.garbled) {
+      try await session.receiveKnown()
     }
   }
 }

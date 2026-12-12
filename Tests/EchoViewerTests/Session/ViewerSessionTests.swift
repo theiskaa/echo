@@ -1,6 +1,7 @@
 import EchoLink
 import EchoTestSupport
 import EchoWire
+import Foundation
 import Synchronization
 import Testing
 
@@ -59,6 +60,25 @@ struct ViewerSessionTests {
     let ended = await run
     #expect(throws: LinkError.closed) { try ended.get() }
     close()
+  }
+
+  @Test("a control message of a kind a later shared Mac added is dropped, and the session reads on")
+  func laterKindDropped() async throws {
+    let (viewer, host, close, toViewer, _) = Link.rawPair(viewer: viewerKey, host: hostKey)
+    let session = try makeSession { _ in }
+    // Kind 200, with three bytes of body.
+    try toViewer(Data([3, 0, 0, 0, 200, 1, 2, 3]))
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    try await host.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
+    var reply: ClockReply?
+    while reply == nil {
+      if case .clockReply(let answer) = try await host.control.receive() {
+        reply = answer
+      }
+    }
+    #expect(reply?.id == 7)
+    close()
+    _ = await run
   }
 
   @Test("the shared Mac's clock probes are answered at once, with its own send time back")

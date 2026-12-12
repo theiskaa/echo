@@ -45,6 +45,27 @@ public struct LaneStream<Message: LaneMessage>: Sendable {
     }
   }
 
+  /// Waits for the next message of a kind this build reads, for a session's reader once the handshake is over: a
+  /// message of a kind a later build added is read whole, no longer than the lane allows, and dropped, so it changes
+  /// nothing here and is never read as another. A kind this build reads is refused as by ``receive(longest:)`` when
+  /// its body isn't one.
+  ///
+  /// - Returns: The message.
+  /// - Throws: ``LinkError/closed`` when the connection ends, ``LinkError/garbled`` when the bytes aren't a message of
+  ///   this lane.
+  public func receiveKnown() async throws(LinkError) -> Message {
+    while true {
+      let (kind, body) = try await receiveBody(Message.lane.longest)
+      do {
+        return try Message.decode(kind: kind, body: body)
+      } catch .unknownKind {
+        Log.link.debug("Dropped a message of kind \(kind, privacy: .public), which a later Echo sends")
+      } catch {
+        throw .garbled
+      }
+    }
+  }
+
   /// A header's length and kind, refused when it isn't this lane's or is longer than `longest`.
   package static func unframe(_ header: Data, longest: Int) throws(LinkError) -> (length: Int, kind: UInt8) {
     guard let (length, kind) = try? Framing.header(header, on: Message.lane), length <= longest else {

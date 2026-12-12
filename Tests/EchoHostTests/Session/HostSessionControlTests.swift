@@ -28,6 +28,21 @@ struct HostSessionControlTests {
     _ = await session
   }
 
+  @Test(
+    "a control message of a kind a later viewer added is dropped, and the session reads on",
+    .timeLimit(.minutes(1))
+  )
+  func laterKindDropped() async throws {
+    let (viewer, host, close, _, toHost) = Link.rawPair(viewer: keys.viewer, host: keys.host)
+    let screen = FakeScreen()
+    // Kind 200, with three bytes of body.
+    try toHost(Data([3, 0, 0, 0, 200, 1, 2, 3]))
+    async let session: Void = SessionFixture.run(host, screen: screen)
+    #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+    close()
+    _ = await session
+  }
+
   @Test("a file the session has nowhere to land is refused, and the session goes on")
   func fileStreamEnded() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

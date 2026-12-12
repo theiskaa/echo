@@ -2,14 +2,15 @@ import EchoLink
 import EchoWire
 
 extension HostSession {
-  /// Reads the control lane for the session's life, never waiting on the screen.
+  /// Reads the control lane for the session's life, never waiting on the screen. A kind a later viewer added is
+  /// dropped.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError/garbled`` when the viewer sends what only this Mac may, or pairing, which has no place in a
   ///   session.
   func control(_ wires: Wires) async throws(LinkError) {
     while true {
-      switch try await link.control.receive() {
+      switch try await link.control.receiveKnown() {
       case .viewport(let viewport):
         wires.show(viewport)
       case .keyFrameRequest(let request):
