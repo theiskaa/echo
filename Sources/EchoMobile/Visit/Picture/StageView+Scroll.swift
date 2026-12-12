@@ -25,7 +25,10 @@
       }
     }
 
-    @objc private func scrolled(_ pan: UIPanGestureRecognizer) {
+    /// A trackpad's two fingers scrolled, read from the pan's whole translation.
+    ///
+    /// - Parameter pan: The scroll's pan.
+    @objc func scrolled(_ pan: UIPanGestureRecognizer) {
       guard let input = pane?.input else {
         return
       }
