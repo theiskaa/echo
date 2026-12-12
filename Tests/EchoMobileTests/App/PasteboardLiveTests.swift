@@ -12,7 +12,7 @@
 
     @Test("a copy its app marks concealed or transient is private, and a plain one isn't")
     func privateCopies() {
-      let pasteboard = Pasteboard.over(board)
+      let pasteboard = Pasteboard.over { board }
       board.string = "plain"
       #expect(!pasteboard.isPrivate())
       for marker in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
@@ -24,7 +24,7 @@
 
     @Test("text put on it is the text read from it, and the copy moves its count")
     func text() {
-      let pasteboard = Pasteboard.over(board)
+      let pasteboard = Pasteboard.over { board }
       let count = pasteboard.changeCount()
       #expect(!pasteboard.hasText())
       #expect(pasteboard.text() == nil)
