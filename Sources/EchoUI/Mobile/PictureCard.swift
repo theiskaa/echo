@@ -66,13 +66,16 @@ struct PictureCard<Picture: View>: View {
   }
 
   // The watching card: in the deck where there is one, else its pill at the picture's foot. As a zoom takes the deck
-  // away or gives it back, the card changes its look and place at once, with no animation the zoom brings.
+  // away or gives it back, one look goes and the other stands in its place at once, never both at a time, whatever
+  // animation the zoom brings.
   private func watchingCard(_ watching: WatchingCardState, picture: CGRect, deck: CGRect?) -> some View {
     let place = deck ?? picture
     return WatchingCard(card: watching, look: deck == nil ? .pill : .room, take: take)
       .padding(.bottom, deck == nil ? MainLayout.hintBottom + footCover : .zero)
       .frame(width: place.width, height: place.height, alignment: deck == nil ? .bottom : .center)
       .offset(x: place.minX, y: place.minY)
+      .id(deck == nil)
+      .transition(.identity)
       .transaction(value: deck == nil) { $0.animation = nil }
   }
 
