@@ -441,6 +441,9 @@ final class MobileController {
         columns.visitStartsAgain()
         aside = nil
       }
+      if event == .control || event == .toggleControl {
+        uncoverToControl()
+      }
       // No look starts by itself as the visit is changed, so the Macs still read as they did before it; only a list of
       // a tailnet's Macs heard during it starts one.
       let wasShown = visit?.shown != nil
@@ -511,6 +514,7 @@ final class MobileController {
     case .trackingSpeed(let step):
       preferences.trackingSpeed = TrackingSpeed(step: step)
     case .toggleControl:
+      uncoverToControl()
       stage?.pane.input.toggleFromMenu()
     case .switchApps:
       stage?.switchApps()
@@ -783,6 +787,14 @@ final class MobileController {
   private func uncover() {
     if listCoversPicture {
       keepColumns(.page)
+    }
+  }
+
+  // Control asked for while watching, from the card, the bar or the menu, puts away the list of Macs over the picture
+  // first, so the picture takes the person's input as the bar and the ring say it does.
+  private func uncoverToControl() {
+    if visit?.shown?.chrome.chosen == .watching {
+      uncover()
     }
   }
 

@@ -532,6 +532,24 @@ struct MobileControllerTests {
     await eventually { !input.covered }
   }
 
+  @Test(
+    "Take Control with the list of Macs over the picture puts the list away, so input goes where the bar says",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func takeControlUncovers() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    controller.send(.main(.viewer(.watch)))
+    await eventually { !input.controlling }
+    controller.send(.columns(.both))
+    await eventually { input.covered }
+    controller.send(.main(.viewer(.control)))
+    await eventually { input.controlling }
+    #expect(!input.covered)
+    #expect(controller.state.columns == .page)
+  }
+
   @Test("forgetting another Mac from its page during a visit gives the window back to the visit")
   func forgetAnotherDuringVisit() async throws {
     let (controller, close) = try await visiting(with: [work])
