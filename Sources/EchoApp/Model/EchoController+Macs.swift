@@ -19,7 +19,7 @@ extension EchoController {
           try await thisMac.store.stopAllowing(mac.key)
         }
       } catch {
-        failure = .link(error)
+        linkFailed(error)
       }
       await refreshMacs()
       forgetLook(of: mac)
@@ -38,7 +38,7 @@ extension EchoController {
       do throws(LinkError) {
         try await thisMac.store.stopOpening(mac.key)
       } catch {
-        failure = .link(error)
+        linkFailed(error)
       }
       await refreshMacs()
       forgetLook(of: mac)

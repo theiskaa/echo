@@ -74,44 +74,10 @@ extension EchoController {
     return .closed
   }
 
-  private func shutForUpdate(_ shut: Bool) {
-    closedForUpdate = shut
-    viewer?.visit.isClosing = shut
-  }
-
-  /// Reopen was clicked: until it opens or fails, it isn't asked again.
-  func beginReopen() {
-    reopening = true
-  }
-
-  /// Reopen couldn't open the new copy: sharing comes back as the person left it, and the panel says what happened.
-  func reopenFailed() {
-    reopening = false
-    resumeSharing()
-    failure = .reopenFailed
-  }
-
   /// An update that closed Echo didn't install: sessions open again, and sharing comes back as the person left it.
   func resumeAfterUpdate() {
     shutForUpdate(false)
     resumeSharing()
   }
 
-  /// Before a new copy opens: as before quitting, and this copy stops listening too, so the new one can, with
-  /// sharing as the person left it.
-  func letGoForReopen() async {
-    let stopping = service
-    await prepareToQuit()
-    let task = sharingTask
-    task?.cancel()
-    await task?.value
-    // Only the service this stopped: one started meanwhile, after a failed Reopen, stays.
-    if service === stopping {
-      service = nil
-    }
-    // Reopen failed, or the update was called off, while this was still letting go: sharing comes back now that it can.
-    if !isClosed {
-      resumeSharing()
-    }
-  }
 }

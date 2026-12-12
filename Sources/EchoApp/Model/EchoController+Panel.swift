@@ -1,0 +1,66 @@
+import EchoFront
+import EchoLink
+import EchoUI
+
+extension EchoController {
+  /// This Mac's name, as other Macs see it: the one the person chose, else its own.
+  var name: String {
+    preferences.looks.thisDevice.shownName(own: ownName)
+  }
+
+  /// This Mac's own name, which the person's choice takes the place of.
+  var ownName: String {
+    thisMac?.name ?? ""
+  }
+
+  /// The names and icons the person chose.
+  var looks: MacLooks {
+    preferences.looks
+  }
+
+  /// Whether a look for the other Macs can find any: not without this Mac's key.
+  var canLook: Bool {
+    thisMac != nil
+  }
+
+  /// The paired Macs.
+  var macs: [PairedMac] {
+    directory.paired
+  }
+
+  /// The Macs found that this one neither opens nor lets in as paired, for Settings.
+  var otherMacs: [ListedMac] {
+    directory.unpaired
+  }
+
+  /// What the menu bar panel draws.
+  var panel: PanelState {
+    panel(looks: preferences.looks)
+  }
+
+  /// What the menu bar panel draws, with the names and icons given, as while the main window shows a name being typed.
+  ///
+  /// - Parameter looks: The names and icons to show.
+  /// - Returns: The panel.
+  func panel(looks: MacLooks) -> PanelState {
+    PanelPresenter.state(
+      PanelFacts(
+        sharing: sharing,
+        host: host,
+        since: personSince,
+        macs: directory.listed,
+        connection: viewer?.visit.connection ?? .idle,
+        problem: problem,
+        looking: isLooking,
+        visiting: viewer?.visit.visiting,
+        looks: looks,
+        now: now()
+      )
+    )
+  }
+
+  /// What the menu bar glyph shows.
+  var glyph: GlyphState {
+    PanelPresenter.glyph(sharing: sharing, host: host, connection: viewer?.visit.connection ?? .idle)
+  }
+}
