@@ -168,6 +168,40 @@ struct StageInputTests {
     #expect(sent.all == [.pointer(try #require(Pointer(x: x, y: y, buttons: []))), .scroll(step)])
   }
 
+  @Test("a trackpad's scroll begun with ⌃ held sends one Mission Control and nothing else, ending a coast first")
+  func keySwipe() throws {
+    let (input, sent) = StageInput.controlling()
+    input.scroll(CGPoint(x: 0, y: -40), phase: .began, at: inside, in: picture)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    #expect(input.lift(CGPoint(x: 0, y: -2_000), at: .zero))
+    _ = input.coast(at: .milliseconds(20))
+    let before = sent.all.count
+    input.scroll(CGPoint(x: 0, y: -30), phase: .began, at: inside, in: picture, holding: .control)
+    input.scroll(CGPoint(x: 0, y: -40), phase: .changed, at: inside, in: picture)
+    input.scroll(CGPoint(x: 0, y: -90), phase: .changed, at: inside, in: picture)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    #expect(!input.lift(CGPoint(x: 0, y: -2_000), at: .seconds(1)))
+    let coastEnds = Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)
+    let missionControl = InputMessage.systemAction(SystemActionRequest(.missionControl))
+    #expect(Array(sent.all.dropFirst(before)) == [.scroll(coastEnds), missionControl])
+    #expect(!input.isCoasting)
+  }
+
+  @Test("a scroll begun without the key stays a scroll as the key goes down, and with Off one with ⌃ held scrolls")
+  func keySwipeOnlyAsBegun() {
+    let (input, sent) = StageInput.controlling()
+    input.scroll(CGPoint(x: 0, y: -30), phase: .began, at: inside, in: picture)
+    input.scroll(CGPoint(x: 0, y: -90), phase: .changed, at: inside, in: picture, holding: .control)
+    input.scroll(.zero, phase: .ended, at: inside, in: picture)
+    let (off, offSent) = StageInput.kept(choice: KeyboardChoice(swipeKey: .off))
+    off.show(.controlling)
+    off.scroll(CGPoint(x: 0, y: -90), phase: .began, at: inside, in: picture, holding: .control)
+    for messages in [sent.all, offSent.all] {
+      #expect(!messages.contains { if case .systemAction = $0 { true } else { false } })
+      #expect(messages.contains { if case .scroll = $0 { true } else { false } })
+    }
+  }
+
   // ⌘'s press as UIKit gives it: the left ⌘ key's HID usage, with the ⌘ flag.
   private let leftCommand = 0xE3
   private let command = 1 << 20

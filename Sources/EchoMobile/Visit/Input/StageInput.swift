@@ -120,6 +120,10 @@ final class StageInput {
 
   // The Mac's one pointer, from a trackpad, a mouse or fingers.
   @ObservationIgnored var pointer = StagePointer()
+  // A trackpad's scroll begun with the chosen key held, which is a system swipe.
+  @ObservationIgnored var keySwipe = KeySwipe()
+  // Reads the person's choices for the keys.
+  @ObservationIgnored let choice: () -> KeyboardChoice
   // How fingers point, Trackpad mode's pointer and drag, and what the system swipes left open.
   @ObservationIgnored var touch = TouchInput()
   @ObservationIgnored private(set) var chrome: ViewerChromeState?
@@ -153,6 +157,7 @@ final class StageInput {
     hardwareKeyboard: Bool = false
   ) {
     self.clipboard = clipboard
+    self.choice = choice
     self.hardwareKeyboard = hardwareKeyboard
     elapsed = clock.elapsed()
     keys = StageKeys(choice: choice, clock: clock)

@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoWire
 import Testing
 
@@ -74,6 +75,15 @@ struct SystemSwipeTests {
     _ = Self.swipe(&swipe, CGPoint(x: 0, y: -80))
     swipe.sent(.pointer(try #require(Pointer(x: 10, y: 10, buttons: []))))
     _ = Self.swipe(&swipe, CGPoint(x: -80, y: 0))
+    #expect(Self.swipe(&swipe, CGPoint(x: 0, y: 80)) == .missionControl)
+  }
+
+  @Test("a modifier key going down and up keeps Mission Control open for the swipe down")
+  func modifierKeeps() throws {
+    var swipe = SystemSwipe()
+    _ = Self.swipe(&swipe, CGPoint(x: 0, y: -80))
+    swipe.sent(.key(try #require(Key(code: KeyCode.leftControl, down: true, modifiers: .control))))
+    swipe.sent(.key(try #require(Key(code: KeyCode.leftControl, down: false, modifiers: []))))
     #expect(Self.swipe(&swipe, CGPoint(x: 0, y: 80)) == .missionControl)
   }
 

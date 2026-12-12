@@ -4,8 +4,9 @@
 
   extension StageView {
     /// The scrolls: a trackpad's two fingers, in their phases, with the coast after their lift that the refreshes
-    /// step; and a mouse wheel's steps. They are the Mac's only while controlling; while watching, either with ⌘ zooms
-    /// the picture about the pointer, to its end, even if control starts meanwhile.
+    /// step, or a system swipe when they begin with the key chosen for it held; and a mouse wheel's steps. They are
+    /// the Mac's only while controlling; while watching, either with ⌘ zooms the picture about the pointer, to its end,
+    /// even if control starts meanwhile.
     func addScrolls() {
       let fingers = UIPanGestureRecognizer(target: self, action: #selector(scrolled(_:)))
       fingers.allowedScrollTypesMask = .continuous
@@ -38,7 +39,8 @@
       switch pan.state {
       case .began:
         coaster.stop()
-        input.scroll(translation, phase: .began, at: point, in: size)
+        let held = ModifierKeys.modifiers(pan.modifierFlags.rawValue)
+        input.scroll(translation, phase: .began, at: point, in: size, holding: held)
       case .changed:
         input.scroll(translation, phase: .changed, at: point, in: size)
       case .ended:

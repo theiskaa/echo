@@ -1,16 +1,17 @@
 import CoreGraphics
 import EchoWire
 
-/// The Mac trackpad's system swipes as fingers make them on the glass: three fingers sideways for the next desktop, up
-/// for Mission Control and down for the front app's windows, and two fingers in from the right edge for Notification
-/// Center. Each swipe sends one action, once its main direction is decided: the axis whose travel first reaches
-/// ``reach`` while it is at least twice the other's. A swipe that ends first, or stays diagonal, sends nothing.
+/// The Mac trackpad's system swipes as fingers make them on the glass, or on a trackpad with a key held: three fingers
+/// sideways for the next desktop, up for Mission Control and down for the front app's windows, and two fingers in from
+/// the right edge for Notification Center. Each swipe sends one action, once its main direction is decided: the axis
+/// whose travel first reaches ``reach`` while it is at least twice the other's. A swipe that ends first, or stays
+/// diagonal, sends nothing.
 ///
 /// It remembers what the last of its own actions left open, Mission Control or the app's windows, from what the stage
 /// sends: a swipe the other way then sends the same action again, which closes it there, and one the same way sends
 /// nothing, as it is open already, as on the Mac. A move of the pointer keeps it, as moving the pointer in Mission
-/// Control doesn't close it, and so does a desktop's, which Mission Control stays open across; anything else the stage
-/// sends forgets it. Pure.
+/// Control doesn't close it, and so do a desktop's and a modifier key's, which Mission Control stays open across, as
+/// the key that swipes on a trackpad goes down and up between swipes; anything else the stage sends forgets it. Pure.
 nonisolated struct SystemSwipe {
   /// Which fingers make the swipe.
   enum Fingers {
@@ -18,10 +19,13 @@ nonisolated struct SystemSwipe {
     case three
     /// Two fingers that landed near the picture's right edge, which only swipe left.
     case twoFromRightEdge
+    /// Two fingers on a trackpad with the key chosen for it held (``KeySwipe``), which swipe as three on the glass.
+    case trackpadWithKey
   }
 
   /// How far the fingers' middle travels on one axis, in points, before the swipe's direction is decided: a sixth of a
-  /// phone's width, where three fingers span about 100. Unmeasured.
+  /// phone's width, where three fingers span about 100. Unmeasured. On a trackpad, in its scroll's points: an iPad
+  /// Air's Magic Keyboard gave 56 to 251 for each stroke of an ordinary scroll.
   private static let reach: CGFloat = 60
   /// How many times the other axis's travel the main one must be.
   private static let lead: CGFloat = 2
@@ -56,8 +60,9 @@ nonisolated struct SystemSwipe {
     switch (fingers, sideways) {
     case (.twoFromRightEdge, true): return travel.x < 0 ? .notificationCenter : nil
     case (.twoFromRightEdge, false): return nil
-    case (.three, true): return travel.x < 0 ? .desktopRight : .desktopLeft
-    case (.three, false): return travel.y < 0 ? swiped(opening: .missionControl) : swiped(opening: .appWindows)
+    case (.three, true), (.trackpadWithKey, true): return travel.x < 0 ? .desktopRight : .desktopLeft
+    case (.three, false), (.trackpadWithKey, false):
+      return travel.y < 0 ? swiped(opening: .missionControl) : swiped(opening: .appWindows)
     }
   }
 
@@ -71,6 +76,8 @@ nonisolated struct SystemSwipe {
   mutating func sent(_ message: InputMessage) {
     switch message {
     case .pointer:
+      break
+    case .key(let key) where ModifierKeys.isModifier(key.code):
       break
     case .systemAction(let request):
       switch request.action {

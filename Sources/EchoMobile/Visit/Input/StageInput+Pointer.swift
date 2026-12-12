@@ -125,15 +125,32 @@ extension StageInput {
     keys.row { $0.use(held: $1) }
   }
 
-  /// A trackpad's two fingers scrolled, as the Mac's pointer goes to where they begin.
+  /// A trackpad's two fingers scrolled, as the Mac's pointer goes to where they begin; or, begun with the key chosen
+  /// for it held, they swipe as three fingers on a Mac's trackpad do (``KeySwipe``), and nothing of theirs scrolls.
   ///
   /// - Parameters:
   ///   - translation: The movement since the last, in points.
   ///   - phase: Where the gesture is.
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
-  func scroll(_ translation: CGPoint, phase: ScrollPhase, at point: CGPoint, in picture: CGSize) {
+  ///   - held: The modifiers held on the keyboard.
+  func scroll(
+    _ translation: CGPoint,
+    phase: ScrollPhase,
+    at point: CGPoint,
+    in picture: CGSize,
+    holding held: Modifiers = []
+  ) {
     guard controlling else {
+      return
+    }
+    if phase == .began, keySwipe.began(holding: held, key: choice().swipeKey) {
+      closeTray()
+      send(pointer.endCoast())
+      touch.swipe.began(.trackpadWithKey)
+    }
+    guard !keySwipe.isSwiping else {
+      keySwiped(translation, phase: phase)
       return
     }
     if phase == .began {
@@ -181,7 +198,19 @@ extension StageInput {
   ///   - now: When, on the refreshes' clock.
   /// - Returns: Whether it coasts.
   func lift(_ velocity: CGPoint, at now: Duration) -> Bool {
-    controlling && pointer.lift(velocity, at: now)
+    controlling && !keySwipe.isSwiping && pointer.lift(velocity, at: now)
+  }
+
+  // The key's swipe moved, its one action going once its direction is decided, or it ended.
+  private func keySwiped(_ translation: CGPoint, phase: ScrollPhase) {
+    switch phase {
+    case .began, .changed:
+      swipeMoved(by: keySwipe.moved(by: translation))
+    case .ended, .cancelled:
+      swipeEnded()
+    case .none, .mayBegin:
+      break
+    }
   }
 
   /// A refresh while coasting.
