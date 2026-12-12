@@ -24,6 +24,8 @@ struct HomeEmpty: View {
           }
         }
         .frame(width: HomeLayout.emptyBeside)
+        // VoiceOver reads the words first, as it does with them over the steps, though the steps start higher.
+        .accessibilitySortPriority(1)
         VStack(spacing: Spacing.l) {
           steps
           if actions {
@@ -31,6 +33,7 @@ struct HomeEmpty: View {
           }
         }
       }
+      .accessibilityElement(children: .contain)
     } else {
       VStack(spacing: Spacing.xl) {
         Spacer(minLength: .zero)

@@ -206,28 +206,53 @@ struct MobileControllerTests {
   @Test("asking for the page for adding a Mac looks again, so a Mac that just turned sharing on is listed there")
   func addLooksAgain() async throws {
     let looks = Recorder<Int>()
-    let controller = try await controller {
-      looks.record(1)
-      return looks.all.count > 1 ? [FoundMac(name: "studio", address: "Studio.local", online: true)] : []
-    }
+    let controller = try await controller(
+      nearby: {
+        looks.record(1)
+        return looks.all.count > 1 ? [FoundMac(name: "studio", address: "Studio.local", online: true)] : []
+      },
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(KeyHash.sample("Studio")) : .noAnswer }
+    )
     controller.enter(.active)
     await eventually { looks.all.count == 1 && controller.state.home.looking == nil }
+    #expect(addPageMacs(controller).isEmpty)
     controller.send(.main(.select(.add)))
-    await eventually { looks.all.count == 2 }
+    await eventually { addPageMacs(controller) == ["Studio.local"] }
   }
 
-  @Test("asking for the page for adding a Mac closes a visit that ended in its place, and the page shows")
-  func addClosesEnded() async throws {
-    let controller = try await controller(nearby: { [] })
-    controller.enter(.active)
-    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
-    await eventually { controller.stage?.visit.shown?.ended == true }
-    controller.send(.main(.select(.add)))
-    #expect(controller.stage?.visit.shown == nil)
-    guard case .add = controller.state.stage else {
-      Issue.record("the page for adding a Mac isn't shown: \(controller.state.stage)")
-      return
+  @Test("every way into the page for adding a Mac closes a visit that ended, shows the page and looks again")
+  func everyWayIntoAdd() async throws {
+    for way: MobileEvent in [.main(.select(.add)), .addMac] {
+      let looks = Recorder<Int>()
+      let controller = try await controller(
+        nearby: {
+          looks.record(1)
+          return [FoundMac(name: "studio", address: "Studio.local", online: true)]
+        },
+        ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) }
+      )
+      controller.enter(.active)
+      await eventually { controller.state.home.macs.count == 1 && controller.state.home.looking == nil }
+      controller.send(.main(.open(id: "Studio.local")))
+      await eventually { controller.stage?.visit.shown?.ended == true }
+      let before = looks.all.count
+      controller.send(way)
+      #expect(controller.stage?.visit.shown == nil)
+      await eventually { looks.all.count > before }
+      guard case .add = controller.state.stage else {
+        Issue.record("\(way) didn't show the page for adding a Mac: \(controller.state.stage)")
+        continue
+      }
     }
+  }
+
+  // The Macs the page for adding a Mac lists to pair with, by id; none while another page shows.
+  private func addPageMacs(_ controller: MobileController) -> [String] {
+    guard case .add(let page) = controller.state.stage else {
+      return []
+    }
+    return page.groups.flatMap(\.macs)
+      .map(\.id)
   }
 
   @Test("no look runs in the background")

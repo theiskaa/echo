@@ -386,9 +386,7 @@ final class MobileController {
     case .show:
       showVisit()
     case .add:
-      chosen = .add
-      front = .page
-      stepAside()
+      showAdd()
     case .home:
       front = .list
     case .page(let choiceID):
@@ -423,12 +421,7 @@ final class MobileController {
     }
     switch event {
     case .main(.select(.add)):
-      closeEndedInAddsPlace()
-      chosen = .add
-      front = .page
-      stepAside()
-      // A Mac that turned sharing on since the last look is listed on the page that pairs with it.
-      lookForMacs(asked: false)
+      showAdd()
     case .main(.select(.mac(let id))):
       select(id)
     case .main(.lookAgain):
@@ -479,9 +472,7 @@ final class MobileController {
       openPages(path)
     case .addMac:
       closeSettings()
-      chosen = .add
-      front = .page
-      stepAside()
+      showAdd()
     case .deviceName:
       keepLook(settings.open())
       openPages([.section(.general)])
@@ -608,15 +599,14 @@ final class MobileController {
     scanSheet.close()
   }
 
-  // Whether Echo may use the camera, as the system says now, kept only when it changed. A scanner that couldn't scan
-  // stays so, though the camera is allowed, until it can start.
+  // Whether Echo may use the camera, as the system says now, kept only when it changed. An allowed camera whose
+  // scanner can't start counts as one that can't scan, so Scan Code isn't offered only to fail.
   private func readCamera() {
     guard cameraAccess != nil else {
       return
     }
     let access = camera.access()
-    let stillCant = access == .allowed && cameraAccess == .unavailable && !camera.isAvailable()
-    let now = stillCant ? .unavailable : access
+    let now = access == .allowed && !camera.isAvailable() ? .unavailable : access
     if cameraAccess != now {
       cameraAccess = now
     }
@@ -879,15 +869,16 @@ final class MobileController {
     return true
   }
 
-  // A visit that ended where it was asked for, by a name typed, a scan or a Mac no look lists, holds the page for
-  // adding a Mac until its ending is closed; the person asking for that page closes it.
-  private func closeEndedInAddsPlace() {
-    guard let shown = visit?.shown, shown.ended,
-      shown.typed || shown.scanned || !search.directory.listed.contains(where: shown.visits)
-    else {
-      return
+  // Every way into the page for adding a Mac: a visit that ended, or never got through, is closed so the page shows
+  // and not its ending, and a look begins, so a Mac that turned sharing on since the last one is listed there.
+  private func showAdd() {
+    if visit?.shown?.ended == true {
+      send(.main(.viewer(.close)))
     }
-    send(.main(.viewer(.close)))
+    chosen = .add
+    front = .page
+    stepAside()
+    lookForMacs(asked: true)
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac

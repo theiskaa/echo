@@ -263,6 +263,7 @@
     static var mobileHomeNoneCameraDenied: MobileMainState {
       var page = addMacScanDenied
       page.groups = []
+      page.scan?.line = "Type your Mac's Tailscale name below."
       var state = atHome(mobileAdd(page))
       state.home.empty = homeEmptyCameraDenied
       return state

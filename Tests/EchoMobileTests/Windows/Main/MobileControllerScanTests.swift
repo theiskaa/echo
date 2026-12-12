@@ -5,6 +5,7 @@ import EchoViewer
 import EchoWire
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 
 @testable import EchoLink
@@ -130,6 +131,23 @@ struct MobileControllerScanTests {
     controller.send(.scan(.open))
     await eventually { scanNote(controller) == MobileWords.cameraUnavailable }
     controller.enter(.inactive)
+    controller.enter(.active)
+    #expect(scanNote(controller) == MobileWords.cameraUnavailable)
+  }
+
+  @Test("a scanner that stopped being able to start while Echo was away isn't offered as it comes back")
+  func unavailableWhileAway() async throws {
+    let starts = Mutex(true)
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { starts.withLock { $0 } },
+      access: { .allowed },
+      ask: {}
+    )
+    let (controller, _) = try await window(camera: camera)
+    #expect(scanNote(controller) == nil)
+    controller.enter(.background)
+    starts.withLock { $0 = false }
     controller.enter(.active)
     #expect(scanNote(controller) == MobileWords.cameraUnavailable)
   }
