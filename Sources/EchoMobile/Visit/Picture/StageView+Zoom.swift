@@ -424,13 +424,13 @@
         pane.movedByHand(to: target)
       }
       guard pinch.shown > 0, target > 0, pinch.shown != target else {
-        rest(at: landed)
+        rest(at: landed, by: mover)
         return
       }
       // With Reduce Motion the picture fades to its new place rather than growing there.
       guard !fades else {
         UIView.transition(with: self, duration: Motion.crossFade, options: .transitionCrossDissolve) {
-          self.rest(at: landed)
+          self.rest(at: landed, by: mover)
         }
         return
       }
@@ -439,8 +439,9 @@
     }
 
     // A settle came to rest: the picture is laid out again in true points at the zoom it rests at, scrolled to where
-    // the settle left it.
-    private func rest(at landed: ZoomLanding) {
+    // the settle left it. As the layout read the view before it scrolled there, the Mac is asked again for what shows,
+    // the map and the hint say where it rests, as `mover` moved it, and Trackpad mode's pointer comes back into sight.
+    private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
       zooming = .idle
       zoomFrames.stop()
       stand(at: landed.frame)
@@ -449,6 +450,27 @@
       layoutIfNeeded()
       if let layout, !layout.fits {
         scroller.contentOffset = layout.offset(landed.offset, room: uncovered.size)
+      }
+      rests(at: scroller.contentOffset)
+      hintFollows(scale: 1, offset: scroller.contentOffset, by: mover)
+      keepPointerInSight()
+    }
+
+    // Trackpad mode's pointer, while the person controls a zoomed picture, comes back into what shows once the view
+    // moved without it (``PointerPush/kept(_:in:)``), and the Mac's pointer with it.
+    private func keepPointerInSight() {
+      guard let input = pane?.input, input.controlling, input.touchMode == .trackpad, let layout, !layout.fits else {
+        return
+      }
+      let size = canvas.bounds.size
+      let pointer = convert(input.pointerPoint(in: size), from: canvas)
+      guard let kept = PointerPush.kept(pointer, in: uncovered) else {
+        return
+      }
+      let point = convert(kept, to: canvas)
+      input.pointerGlided(to: point, in: size)
+      if marks.showsPointer {
+        marks.showPointer(at: point)
       }
     }
 
@@ -462,7 +484,7 @@
       }
       let step = motion.step(at: link.targetTimestamp - began)
       guard !step.rests else {
-        rest(at: landed)
+        rest(at: landed, by: mover)
         return
       }
       show(scale: step.scale, offset: step.offset, by: mover)

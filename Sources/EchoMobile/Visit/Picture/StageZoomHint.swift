@@ -13,6 +13,11 @@
     // Whether it shows, or is on its way in.
     private(set) var shows = false
 
+    /// The zoom in words, as it says it.
+    var words: String? {
+      figure.text
+    }
+
     /// Creates the hint, hidden.
     init() {
       super.init(frame: .zero)

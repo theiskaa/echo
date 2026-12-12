@@ -110,7 +110,7 @@
     }
 
     @objc private func drag(_ pan: UIPanGestureRecognizer) {
-      guard pan.state == .began || pan.state == .changed else {
+      guard pan.state == .began || pan.state == .changed || pan.state == .ended else {
         return
       }
       dragged(ZoomMap.place(pan.location(in: self), in: bounds.size))

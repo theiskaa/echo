@@ -7,6 +7,16 @@ struct PointerPushTests {
   // What shows on an upright phone.
   private let shown = CGRect(x: 8, y: 116, width: 386, height: 600)
 
+  @Test("a pointer the view left behind comes back to the nearest margin's line, and one that shows stays")
+  func keptInSight() throws {
+    let margin = PointerPush.margin(shown.width)
+    let down = PointerPush.margin(shown.height)
+    #expect(PointerPush.kept(CGPoint(x: 200, y: 400), in: shown) == nil)
+    let kept = try #require(PointerPush.kept(CGPoint(x: 900, y: 50), in: shown))
+    #expect(abs(kept.x - (shown.maxX - margin)) < 0.001)
+    #expect(abs(kept.y - (shown.minY + down)) < 0.001)
+  }
+
   @Test("inside the margins nothing moves")
   func inside() {
     #expect(PointerPush.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
