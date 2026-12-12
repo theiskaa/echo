@@ -1,0 +1,75 @@
+import EchoWire
+
+/// What the front end asked of a session, each set from the app without waiting and read by the session's tasks:
+/// what the shared Mac is still to be told of how this viewer wants its picture, against what the Mac holds, and what
+/// the window shows now. A cap or focus wanted leaves before the viewport given after it, so a capped session's
+/// picture starts capped, and the same one again isn't told twice.
+struct SessionAsks {
+  private var viewport: Viewport?
+  private var cap: FrameCap?
+  private var focus: Bool?
+  // The cap the shared Mac holds in this session: 60 until it is told another.
+  private var capTold = FrameCap.sixty
+  // Whether the shared Mac was told focus is wanted in this session: none is until it is.
+  private var focusTold = false
+
+  /// Whether the stats show: they are summarised, and published, only then.
+  var showsStats = false
+  /// Whether the window can be seen: the picture is drawn only while it can.
+  private(set) var pictureVisible = true
+  /// Whether frames are still decoded: not once the viewer is leaving.
+  var decodes = true
+  /// How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
+  var screenQuiet: Duration?
+
+  /// The window's size changed: the newest stands.
+  ///
+  /// - Parameter viewport: The display and the pixels the window now shows it in.
+  mutating func resize(_ viewport: Viewport) {
+    self.viewport = viewport
+  }
+
+  /// At most this many new pictures a second are wanted from now on: the newest stands.
+  ///
+  /// - Parameter cap: The most new pictures a second.
+  mutating func cap(_ cap: FrameCap) {
+    self.cap = cap
+  }
+
+  /// Where the Mac's focus is is wanted, or no longer: the newest stands.
+  ///
+  /// - Parameter wanted: Whether it is.
+  mutating func wantFocus(_ wanted: Bool) {
+    focus = wanted
+  }
+
+  /// The window can now be seen, or no longer.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  /// - Returns: Whether that changed.
+  mutating func picture(visible: Bool) -> Bool {
+    defer { pictureVisible = visible }
+    return visible != pictureVisible
+  }
+
+  /// What to tell the Mac now, in order: the cap and whether focus is wanted, each when it isn't what the Mac holds,
+  /// then the viewport, if a new one waits. The Mac holds them from now.
+  ///
+  /// - Returns: The messages, none when nothing new waits.
+  mutating func take() -> [ControlMessage] {
+    var messages: [ControlMessage] = []
+    if let cap, cap != capTold {
+      capTold = cap
+      messages.append(.frameCap(cap))
+    }
+    if let focus, focus != focusTold {
+      focusTold = focus
+      messages.append(.focusWanted(FocusWanted(focus)))
+    }
+    if let viewport {
+      self.viewport = nil
+      messages.append(.viewport(viewport))
+    }
+    return messages
+  }
+}

@@ -1,0 +1,139 @@
+import EchoLink
+import EchoWire
+
+// The session once let in: its lanes, each a task that ends the session by throwing.
+extension ViewerSession {
+  /// The session once let in.
+  ///
+  /// - Parameters:
+  ///   - link: The link.
+  ///   - name: The shared Mac's name.
+  ///   - standby: Dials a standby link while this one is silent; none is dialled when nil.
+  /// - Returns: The standby that took over from a silent link, or nil when cancelled.
+  /// - Throws: ``LinkError/closed`` when the link ends or is given up, ``LinkError/garbled`` when the shared Mac sends
+  ///   what only a viewer may.
+  func run(_ link: Link, name: String, standby: Standby? = nil) async throws(LinkError) -> Link? {
+    stayAwake()
+    defer { letSleep() }
+    // Silence counts from here, not from pairing, which may take the person a while.
+    liveness.admitted(at: elapsed())
+    watching = Watching(name: name, key: link.peer, interface: link.interface)
+    counting.withLock { $0 = link.tally }
+    publish()
+    fetching = fetches?.begin()
+    do {
+      return try await lanes(link, standby: standby)
+    } catch let error as LinkError {
+      endSilence(.ended)
+      Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
+      throw error
+    } catch {
+      endSilence(.ended)
+      Log.viewing.notice("Ended")
+      throw .closed
+    }
+  }
+
+  // Every lane of the session, until one ends it or a standby takes over.
+  private func lanes(_ link: Link, standby: Standby?) async throws -> Link? {
+    let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
+    let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
+    let standbysWanted = Newest<Void>()
+    let backlog = FrameBacklog()
+    return try await withThrowingTaskGroup(of: Link?.self) { group in
+      // Every task but the standby's ends the session only by throwing.
+      func add(_ work: @escaping @Sendable () async throws -> Void) {
+        group.addTask {
+          try await work()
+          return nil
+        }
+      }
+      add { try await self.control(link) }
+      if let transfers {
+        add { await transfers.serve(link) }
+      }
+      if let fetches, let fetching {
+        add { await fetches.serve(link, as: fetching) }
+      }
+      add { try await Self.probe(link, every: self.clock) }
+      add { await self.keepRoutes(for: link) }
+      add { try await self.receive(link, into: decode, counting: backlog) }
+      add { try await self.sendInput(on: link) }
+      add { try await self.decode(frames, counted: backlog, on: link, shown: show) }
+      add { await self.record(shown) }
+      add { try await self.tellAsks(link) }
+      add { await self.tick() }
+      add { await self.readHealth(of: link) }
+      add { try await self.watchSilence(of: link, wantStandby: standbysWanted) }
+      if let standby {
+        group.addTask { await self.standbys(standby, wanted: standbysWanted.values) }
+      }
+      add { await self.followSights() }
+      defer { group.cancelAll() }
+      for try await next in group {
+        if let next {
+          return next
+        }
+      }
+      return nil
+    }
+  }
+
+  private nonisolated func keepRoutes(for link: Link) async {
+    for await routes in routeLists.values {
+      do throws(LinkError) {
+        try await store.keepRoutes(routes.list, for: link.peer)
+      } catch {
+        let reason = String(describing: error)
+        Log.viewing.error("The shared Mac's routes couldn't be kept: \(reason, privacy: .public)")
+      }
+    }
+  }
+
+  private nonisolated func sendInput(on link: Link) async throws(LinkError) {
+    while let message = await outbox.next() {
+      try await link.input.send(message)
+    }
+  }
+
+  // Tells the shared Mac what waits to be told, each time something is asked: the cap and whether focus is wanted
+  // first, then the viewport, before which the picture is drawn again.
+  private nonisolated func tellAsks(_ link: Link) async throws(LinkError) {
+    for await _ in asked.values {
+      for message in asks.withLock({ $0.take() }) {
+        if case .viewport = message {
+          await playback.redraw()
+        }
+        try await link.control.send(message)
+      }
+    }
+  }
+
+  private nonisolated func tick() async {
+    var ticks = 0
+    while (try? await clock.sleep(for: Self.statsInterval)) != nil {
+      await publishStats()
+      ticks += 1
+      healthAsks.say(ticks.isMultiple(of: Self.healthEvery))
+    }
+  }
+
+  // One read at a time: a report that never comes holds the connection until Network answers, so reads asked
+  // meanwhile are skipped rather than piled up, the newest kept.
+  private nonisolated func readHealth(of link: Link) async {
+    for await logged in healthAsks.values {
+      await read(await link.health(), logged: logged)
+    }
+  }
+
+  private nonisolated func followSights() async {
+    for await visible in sights.values {
+      await pictureSeen(visible)
+      // Frames go on being decoded while hidden, so the newest is here: drawing it again is enough. A session
+      // whose first frames came while the window was hidden shows its picture now it is drawn.
+      if visible, await playback.redraw() {
+        await pictureDrawn()
+      }
+    }
+  }
+}

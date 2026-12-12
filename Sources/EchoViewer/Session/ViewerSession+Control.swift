@@ -1,0 +1,103 @@
+import EchoLink
+import EchoWire
+
+// What the shared Mac says on the control lane.
+extension ViewerSession {
+  func control(_ link: Link) async throws(LinkError) {
+    while true {
+      let message = try await link.control.receive()
+      guard message.sender != .viewer else {
+        throw .garbled
+      }
+      if case .clockProbe(let probe) = message {
+        // The shared Mac times the path with these for its pacing: answered at once, from this reader.
+        let received = HostTime.now()
+        let reply = ClockReply(answering: probe, received: received, replied: HostTime.now())
+        try await link.control.send(.clockReply(reply))
+        continue
+      }
+      if try heard(message) {
+        publish()
+      }
+    }
+  }
+
+  // Takes in one message, and says whether what the session shows may have changed with it: what is told on its own,
+  // a shape changing or the like, never reports the session again.
+  private func heard(_ message: ControlMessage) throws(LinkError) -> Bool {
+    switch message {
+    case .clockReply(let reply):
+      replied(reply)
+    case .displays(let displays):
+      watching?.describe(displays)
+    case .notice(.ended):
+      // Stopped there: shown at once, and the visit ends rather than connecting again.
+      watching?.note(.ended)
+      publish()
+      throw .closed
+    case .notice(let notice):
+      watching?.note(notice)
+    case .streamStarted(let started):
+      watching?.pictureStarted(started)
+    case .clipboard(let text):
+      calls.copied(text)
+    case .filesOffered(let files):
+      if let fetching {
+        calls.offered(files, fetching)
+      }
+    case .dragOffered(let drag):
+      if let fetching {
+        calls.dragged(drag, fetching)
+      }
+    case .routes(let routes):
+      self.routes = routes.list
+      routeLists.say(routes)
+      return false
+    case .pointerShape(let shape):
+      calls.pointerShape?(shape)
+      return false
+    case .actionOff(let off):
+      calls.refused(off.action)
+      return false
+    case .focus(let focus):
+      calls.focus?(focus)
+      return false
+    // Pairing ends before the session starts, a probe was answered by the reader, and what only a viewer sends was
+    // refused there.
+    case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
+      .keyFrameRequest, .frameCap, .beat, .focusWanted, .clockProbe:
+      break
+    }
+    return true
+  }
+
+  // A clock reply: the link answers, the clocks are aligned by it, and it sets the transfers' pace.
+  private func replied(_ reply: ClockReply) {
+    if let line = liveness.replied(at: elapsed(), arrived: arrivals.total) {
+      Log.viewing.notice("\(line, privacy: .public)")
+      healthAsks.say(true)
+    }
+    watching?.silent = false
+    let sample = ClockSample(reply, back: HostTime.now())
+    clocks.add(sample)
+    transfers?.heard(sample.roundTrip, at: sample.back)
+    // Shown only in the stats: while they are hidden it changes nothing on screen, so it isn't published.
+    if asks.withLock({ $0.showsStats }) {
+      watching?.roundTrip = clocks.roundTrip.map(Self.wholeMilliseconds)
+    }
+  }
+
+  // The round trip as shown: in whole milliseconds, so a clock reply every 50 ms changes it only when it moves.
+  private static func wholeMilliseconds(_ duration: Duration) -> Duration {
+    let milliseconds = duration / .milliseconds(1)
+    return .milliseconds(milliseconds.rounded())
+  }
+
+  static func probe(_ link: Link, every clock: any Clock<Duration>) async throws(LinkError) {
+    var id: UInt32 = 0
+    repeat {
+      id &+= 1
+      try await link.control.send(.clockProbe(ClockProbe(id: id, sent: HostTime.now())))
+    } while (try? await clock.sleep(for: probeInterval)) != nil
+  }
+}
