@@ -115,7 +115,7 @@ enum MobileSettingsWords {
     String(
       localized: """
         Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
-        three fingers do on a Mac.
+        three fingers do on a Mac. A Magic Mouse's scroll with \(key) held swipes too, as the two can't be told apart.
         """,
       comment: "Settings › Keyboard: under the hardware keyboard's switches, what Trackpad Swipes does; the key held"
     )

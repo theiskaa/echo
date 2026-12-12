@@ -252,7 +252,7 @@ struct MobileSettingsPresenterTests {
     #expect(control.swipeKey.chosen == 0)
     let line = """
       Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as three \
-      fingers do on a Mac.
+      fingers do on a Mac. A Magic Mouse's scroll with ⌃ held swipes too, as the two can't be told apart.
       """
     #expect(control.hardwareFootnote.hasSuffix(line))
     let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(swipeKey: .off))).keyboard

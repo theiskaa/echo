@@ -119,7 +119,8 @@
           hardwareFootnote: """
             \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
             key can still send it, as in \(SampleDevice.current.system). Hold ⌃ and swipe two fingers on a trackpad \
-            for Mission Control, the app's windows and your desktops, as three fingers do on a Mac.
+            for Mission Control, the app's windows and your desktops, as three fingers do on a Mac. A Magic Mouse's \
+            scroll with ⌃ held swipes too, as the two can't be told apart.
             """
         ),
         touch: MobileTouchSettingsState(
