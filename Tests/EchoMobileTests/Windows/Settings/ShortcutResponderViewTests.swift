@@ -10,7 +10,6 @@
   @MainActor
   struct ShortcutResponderViewTests {
     private let suite: TestDefaults
-    private let window: UIWindow
     private let catcher = PressCatcher()
     private let recorder: MobileShortcutRecorder
     private let view: ShortcutResponderView
@@ -20,15 +19,21 @@
 
     init() throws {
       suite = try TestDefaults()
-      window = try .test()
       recorder = MobileShortcutRecorder(preferences: MobilePreferences(suite.defaults, kind: .iPad))
       view = ShortcutResponderView(recorder: recorder)
       catcher.addSubview(view)
-      window.addSubview(catcher)
+    }
+
+    // The view joins the tests' window, inside the view that catches what it passes on. Within a test, not before,
+    // as the window is each test's only while it runs.
+    private func join() throws {
+      try UIWindow.test()
+        .addSubview(catcher)
     }
 
     @Test("it takes the keys while the recorder records, and gives them up once it stops")
-    func follows() {
+    func follows() throws {
+      try join()
       #expect(!view.isFirstResponder)
       recorder.toggle()
       view.follow(recording: recorder.isRecording)
@@ -39,15 +44,15 @@
     }
 
     @Test("joining a window while the recorder records, it takes the keys at once")
-    func joins() {
-      view.removeFromSuperview()
+    func joins() throws {
       recorder.toggle()
-      catcher.addSubview(view)
+      try join()
       #expect(view.isFirstResponder)
     }
 
     @Test("told to take the keys while the recorder doesn't record, it takes none")
-    func idle() {
+    func idle() throws {
+      try join()
       view.follow(recording: true)
       #expect(!view.isFirstResponder)
     }
