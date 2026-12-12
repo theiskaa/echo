@@ -15,7 +15,15 @@ import Synchronization
 public actor Fetches {
   /// One session's turn at fetching: what it offers is fetched only on its own link.
   public struct Session: Equatable, Sendable {
-    let number: Int
+    private let number: Int
+
+    /// No session yet: the turn before the first.
+    static let none = Session(number: 0)
+
+    /// The turn after this one.
+    var next: Session {
+      Session(number: number + 1)
+    }
   }
 
   // How long the other Mac is given to answer a fetch, as it gives a new stream to say what it is: it answers at once,

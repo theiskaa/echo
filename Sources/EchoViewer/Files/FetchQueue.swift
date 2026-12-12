@@ -32,7 +32,7 @@ struct FetchQueue {
   private static let percent: UInt64 = 100
 
   // The session fetching now, counted up, and whether it still is.
-  private var session = 0
+  private var session = Fetches.Session.none
   private var serving = false
   // When this Mac last let go, the clipboard's change count then, and whether an offer was taken since.
   private var letGo: Duration?
@@ -66,9 +66,9 @@ struct FetchQueue {
   ///
   /// - Returns: The session's turn, and the drag that was waiting, whose promises fail.
   mutating func begin() -> (session: Fetches.Session, dropped: FetchWanted?) {
-    session += 1
+    session = session.next
     serving = true
-    return (Fetches.Session(number: session), forget())
+    return (session, forget())
   }
 
   /// This Mac let go of the other: an offer may follow.
@@ -97,7 +97,7 @@ struct FetchQueue {
     writes: Bool,
     at now: Duration
   ) -> (choice: BringRule.Choice, wake: Hook?) {
-    guard serving, self.session == session.number else {
+    guard serving, self.session == session else {
       return (.leave, nil)
     }
     var choice = BringRule.choice(for: offered, writes: writes, sinceLetGo: letGo.map { now - $0 }, taken: taken)
@@ -141,7 +141,7 @@ struct FetchQueue {
     from session: Fetches.Session,
     delivery: DragDelivery
   ) -> (taken: Bool, replaced: FetchWanted?, wake: Hook?) {
-    guard serving, self.session == session.number else {
+    guard serving, self.session == session else {
       return (false, nil, nil)
     }
     let replaced = dragging
@@ -348,7 +348,7 @@ struct FetchQueue {
   /// - Returns: The card of what was waiting, as dropped, and the drag that was waiting, whose promises fail; nil when
   ///   the session is no longer the one fetching.
   mutating func ended(_ session: Fetches.Session) -> (shown: FetchReport?, dropped: FetchWanted?)? {
-    guard self.session == session.number else {
+    guard self.session == session else {
       return nil
     }
     defer {
