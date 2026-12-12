@@ -15,8 +15,8 @@ struct ReconnectRuleTests {
     tries: Int = 1,
     givenUp: Bool = false
   ) -> ReconnectRule.Step {
-    rule.next(
-      after: error,
+    let end = ReconnectRule.End(
+      error: error,
       wasIn: wasIn,
       stopped: stopped,
       reopening: reopening,
@@ -24,6 +24,7 @@ struct ReconnectRuleTests {
       tries: tries,
       givenUp: givenUp
     )
+    return rule.next(after: end)
   }
 
   @Test("a drop after the Mac let this one in is tried again every two seconds, for two minutes")

@@ -24,41 +24,43 @@ public struct ReconnectRule: Sendable {
   /// The rule as Echo uses it.
   public init() {}
 
+  /// A link's end, and where the visit's tries stood at it.
+  struct End: Equatable {
+    /// Why it ended.
+    var error: LinkError
+    /// Whether the Mac had let this one in.
+    var wasIn: Bool
+    /// Whether the person there ended the session.
+    var stopped: Bool
+    /// Whether Echo is reopening on the other Mac after Screen Recording was turned on there, so an end, even its
+    /// goodbye, is the copy there quitting.
+    var reopening: Bool
+    /// How long ago the link first dropped, while trying again.
+    var since: Duration
+    /// The tries since it dropped: the first goes at once, as most drops are a link that died while the path is fine.
+    var tries: Int
+    /// Whether the link was given up after a silence, standbys tried meanwhile.
+    var givenUp: Bool
+  }
+
   /// The next step after a link ended.
   ///
-  /// - Parameters:
-  ///   - error: Why it ended.
-  ///   - wasIn: Whether the Mac had let this one in.
-  ///   - stopped: Whether the person there ended the session.
-  ///   - reopening: Whether Echo is reopening on the other Mac after Screen Recording was turned on there, so an end,
-  ///     even its goodbye, is the copy there quitting.
-  ///   - since: How long ago the link first dropped, while trying again.
-  ///   - tries: The tries since it dropped: the first goes at once, as most drops are a link that died while the path
-  ///     is fine.
-  ///   - givenUp: Whether the link was given up after a silence, standbys tried meanwhile.
+  /// - Parameter end: How it ended, and where the visit's tries stood.
   /// - Returns: Whether to connect again, and when.
-  func next(
-    after error: LinkError,
-    wasIn: Bool,
-    stopped: Bool,
-    reopening: Bool,
-    since: Duration,
-    tries: Int,
-    givenUp: Bool
-  ) -> Step {
-    if stopped, !reopening {
+  func next(after end: End) -> Step {
+    if end.stopped, !end.reopening {
       return .end(.stopped)
     }
-    let ending = ViewerEnding(error)
+    let ending = ViewerEnding(end.error)
     // A real answer from the Mac, such as a no or another key, ends the visit even while it reopens. Tailscale off here
     // is no answer: the Mac may yet be back on this network.
-    guard wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
+    guard end.wasIn, ending == .cantReach(afterDrop: false) || ending == .tailscaleOff else {
       return .end(ending)
     }
-    guard since < lasting else {
+    guard end.since < lasting else {
       return .end(.cantReach(afterDrop: true))
     }
-    return .retry(after: tries == 0 && !reopening && !givenUp ? .zero : every)
+    return .retry(after: end.tries == 0 && !end.reopening && !end.givenUp ? .zero : every)
   }
 
   /// Whether an end is Echo reopening on the other Mac: the person there ended nothing, but turned on Screen
