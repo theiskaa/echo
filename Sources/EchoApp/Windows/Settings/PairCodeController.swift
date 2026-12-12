@@ -1,30 +1,29 @@
-import AppKit
 import EchoFront
 import EchoHost
 import EchoLink
 import EchoUI
-import SwiftUI
 
 /// The life of the sheet that pairs an iPhone or iPad, over Settings: the sheet is left out of the picture this Mac
 /// shares before any code draws in it, a new code shows every 30 seconds, and once a device scanned one the sheet asks
 /// whether to allow it, by the prompt's own rule. Closing the sheet, locking the screen or closing Settings ends every
 /// code.
 final class PairCodeController {
-  // How often, and how many times, the sheet's window is looked for once the sheet is asked for: SwiftUI brings it
-  // up a turn or more later. Not measured; two seconds bound a sheet that never comes.
-  private static let lookEvery = Duration.milliseconds(20)
-  private static let looks = 100
-  // The countdown shows whole seconds.
-  private static let tick = Duration.seconds(1)
-  // How long the sheet's window stays out of the picture when macOS never says the sheet ended.
-  private static let goneWithin = Duration.seconds(2)
+  /// How often the sheet's window is looked for once the sheet is asked for: SwiftUI brings it up a turn or more
+  /// later. Not measured; with ``looks``, two seconds bound a sheet that never comes.
+  static let lookEvery = Duration.milliseconds(20)
+  /// How many times the sheet's window is looked for.
+  static let looks = 100
+  /// The countdown shows whole seconds.
+  static let tick = Duration.seconds(1)
+  /// How long the sheet's window stays out of the picture when macOS never says the sheet ended.
+  static let goneWithin = Duration.seconds(2)
 
-  private let echo: EchoController
+  private let sharing: PairCodeSharing
   private let hidden: HiddenWindows
-  private let presence: Presence
-  private let window: NSWindow
-  private let changed: () -> Void
+  private let sheet: PairCodeSheet
   private let press: AllowPress
+  private let pause: (Duration) async throws -> Void
+  private let changed: () -> Void
   /// What the sheet keeps while it is up or going away; nil otherwise.
   private(set) var session: PairCodeSession?
   private var following: Following?
@@ -33,29 +32,31 @@ final class PairCodeController {
   private var showing: Task<Void, Never>?
   private var counting: Task<Void, Never>?
   private var going: Task<Void, Never>?
-  private var ended: (any NSObjectProtocol)?
-  // The sheet's window while it is left out of the picture.
-  private var leftOut: Int?
-  private var asking: String?
-  // Whether the sheet was asked for while the last one still went away: it comes up once that has ended.
-  private var wanted = false
+  private var stopWaitingForEnd: (() -> Void)?
 
   /// Creates the controller, with no sheet up.
   ///
   /// - Parameters:
-  ///   - echo: The app's state.
+  ///   - sharing: This Mac's sharing, its invites and who waits for Allow.
   ///   - hidden: Where windows are left out of the picture this Mac shares.
-  ///   - presence: Whether the person is at this Mac.
-  ///   - window: Settings' window, which the sheet shows over.
+  ///   - sheet: The sheet's window, as AppKit has it over Settings.
+  ///   - press: What a press on Allow does.
+  ///   - pause: Waits for a while, or throws once cancelled.
   ///   - changed: Draws Settings again.
-  init(echo: EchoController, hidden: HiddenWindows, presence: Presence, window: NSWindow, changed: @escaping () -> Void)
-  {
-    self.echo = echo
+  init(
+    sharing: PairCodeSharing,
+    hidden: HiddenWindows,
+    sheet: PairCodeSheet,
+    press: AllowPress,
+    pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    changed: @escaping () -> Void
+  ) {
+    self.sharing = sharing
     self.hidden = hidden
-    self.presence = presence
-    self.window = window
+    self.sheet = sheet
+    self.press = press
+    self.pause = pause
     self.changed = changed
-    press = AllowPress(echo: echo)
   }
 
   /// Does what the person asked of the sheet.
@@ -68,13 +69,13 @@ final class PairCodeController {
     case .closePairCode:
       close()
     case .allowScan:
-      guard let request = SettingsPresenter.scan(echo.host.request), let sheet = window.attachedSheet else {
+      // The press is read while AppKit is still handling the click or key that ran the action, if one did.
+      guard let request = sharing.asking(), let origin = sheet.pressOrigin() else {
         return
       }
-      // Read while AppKit is still handling the click or key that ran the action, if one did.
-      press.allow(request, from: PressOrigin.now(in: sheet))
+      press.allow(request, from: origin)
     case .denyScan:
-      if let request = SettingsPresenter.scan(echo.host.request) {
+      if let request = sharing.asking() {
         press.deny(request)
       }
     default:
@@ -85,9 +86,9 @@ final class PairCodeController {
   /// The time left to answer the device that scanned a code, counted on the clock Allow is judged by, from when the
   /// sheet began to ask.
   var left: Duration {
-    let scan = SettingsPresenter.scan(echo.host.request)
-    let asked = scan.map { press.upFor($0) } ?? .zero
-    return Admission.decisionWindow - asked
+    let asked = sharing.asking()
+      .map { press.upFor($0) }
+    return Admission.decisionWindow - (asked ?? .zero)
   }
 
   /// Brings the sheet up. One already up stays as it is, and only its own button starts it over, once it stopped or
@@ -99,11 +100,9 @@ final class PairCodeController {
     case .open:
       open()
     case .openOnceGone:
-      wanted = true
+      session?.wanted = true
     case .again:
-      session?.stopped = false
-      session?.trouble = nil
-      session?.shown = 0
+      session?.startOver()
       changed()
       if session?.leftOut == true {
         advance(due: true)
@@ -120,28 +119,23 @@ final class PairCodeController {
     guard var session, session.isShown else {
       return
     }
-    session.isShown = false
-    session.code = nil
+    session.close()
     self.session = session
     stopWork()
-    echo.endInvites()
+    sharing.endInvites()
     changed()
     // Back in the picture once the sheet has gone from the screen, which by now shows no code.
-    guard leftOut != nil, window.attachedSheet != nil else {
+    guard session.window != nil, sheet.attached() != nil else {
       gone()
       return
     }
-    ended = NotificationCenter.default.addObserver(
-      forName: NSWindow.didEndSheetNotification,
-      object: window,
-      queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.gone() }
+    stopWaitingForEnd = sheet.whenEnded { [weak self] in
+      self?.gone()
     }
     // Unstructured: the wait for a sheet whose end macOS never told; cancelled once it is told, or the sheet opens
     // again.
-    going = Task { [weak self] in
-      guard (try? await Task.sleep(for: Self.goneWithin)) != nil, !Task.isCancelled else {
+    going = Task { [weak self, pause] in
+      guard (try? await pause(Self.goneWithin)) != nil, !Task.isCancelled else {
         return
       }
       self?.gone()
@@ -151,19 +145,19 @@ final class PairCodeController {
   /// Settings' window closes: the sheet goes with it, and its window comes back into the picture only once it has
   /// gone from the screen.
   func windowClosed() {
-    wanted = false
+    session?.wanted = false
     close()
   }
 
   // Only with no sheet on the window: the one found next is then this one's own, never the last one's still going.
   private func open() {
-    guard session == nil, window.attachedSheet == nil else {
+    guard session == nil, sheet.attached() == nil else {
       return
     }
     session = PairCodeSession()
     changed()
-    following = follow { [echo, presence] in
-      (echo.sharing, SettingsPresenter.scan(echo.host.request), presence.isAway)
+    following = follow { [sharing] in
+      (sharing.isOn(), sharing.asking(), sharing.isAway())
     } apply: { [weak self] _, request, away in
       self?.factsChanged(asking: request, away: away)
     }
@@ -178,8 +172,7 @@ final class PairCodeController {
 
   // Whether the sheet up now is the one whose window was left out: only in it may a code draw.
   private var isLeftOut: Bool {
-    session?.leftOut == true
-      && PairCodeRule.mayDraw(leftOut: leftOut, attached: window.attachedSheet?.windowNumber)
+    session?.leftOut == true && PairCodeRule.mayDraw(leftOut: session?.window, attached: sheet.attached())
   }
 
   // The sheet's window is left out of the picture, and only once every picture running has left it out may a code
@@ -188,18 +181,19 @@ final class PairCodeController {
     leavingOut?.cancel()
     // Unstructured: the sheet's own wait, cancelled as the sheet closes or asks again.
     leavingOut = Task { [weak self] in
-      guard let self, let sheet = await self.sheet() else {
+      // A wait cancelled as its sheet came leaves nothing out: whoever cancelled it has the sheet from there.
+      guard let self, let number = await self.sheetNumber(), !Task.isCancelled else {
         self?.fail(.inPicture)
         return
       }
       // For capture paths that still honour it; Echo's own picture is what the wait below is for.
-      sheet.sharingType = .none
-      if let last = self.leftOut, last != sheet.windowNumber {
+      self.sheet.conceal()
+      if let last = self.session?.window, last != number {
         self.hidden.unhide(last)
       }
-      self.leftOut = sheet.windowNumber
-      self.hidden.hide(sheet.windowNumber)
-      guard await self.hidden.whenLeftOut(sheet.windowNumber), !Task.isCancelled else {
+      self.session?.window = number
+      self.hidden.hide(number)
+      guard await self.hidden.whenLeftOut(number), !Task.isCancelled else {
         self.fail(.inPicture)
         return
       }
@@ -208,12 +202,12 @@ final class PairCodeController {
     }
   }
 
-  private func sheet() async -> NSWindow? {
+  private func sheetNumber() async -> Int? {
     for _ in 0..<Self.looks {
-      if let sheet = window.attachedSheet, sheet.windowNumber > 0 {
-        return sheet
+      if let number = sheet.attached(), number > 0 {
+        return number
       }
-      guard (try? await Task.sleep(for: Self.lookEvery)) != nil else {
+      guard (try? await pause(Self.lookEvery)) != nil else {
         return nil
       }
     }
@@ -221,11 +215,9 @@ final class PairCodeController {
   }
 
   private func fail(_ trouble: PairCodeSession.Trouble) {
-    guard !Task.isCancelled, session?.isShown == true else {
+    guard !Task.isCancelled, session?.fail(trouble) == true else {
       return
     }
-    session?.trouble = trouble
-    session?.code = nil
     changed()
   }
 
@@ -243,8 +235,8 @@ final class PairCodeController {
     }
     let step = PairCodeRule.next(
       leftOut: session.leftOut,
-      sharing: echo.sharing,
-      asking: asking != nil,
+      sharing: sharing.isOn(),
+      asking: session.asking != nil,
       stopped: session.stopped,
       shown: session.shown,
       due: due || session.code == nil
@@ -256,8 +248,7 @@ final class PairCodeController {
       showCode()
     case .hide, .stop:
       showing?.cancel()
-      self.session?.code = nil
-      self.session?.stopped = step == .stop
+      self.session?.hide(stopping: step == .stop)
       changed()
     }
   }
@@ -265,8 +256,8 @@ final class PairCodeController {
   private func showCode() {
     showing?.cancel()
     // Unstructured: one code and its half minute, cancelled as the sheet closes, hides its code or asks again.
-    showing = Task { [weak self, echo] in
-      let invite = await echo.newInvite()
+    showing = Task { [weak self, sharing, pause] in
+      let invite = await sharing.newInvite()
       guard let self, !Task.isCancelled, self.session?.isShown == true else {
         return
       }
@@ -279,11 +270,9 @@ final class PairCodeController {
         self.fail(.nowhere)
         return
       }
-      self.session?.code = code
-      self.session?.hasRoute = invite.route != nil
-      self.session?.shown += 1
+      self.session?.show(code, hasRoute: invite.route != nil)
       self.changed()
-      guard (try? await Task.sleep(for: PairCodeRule.every)) != nil, !Task.isCancelled else {
+      guard (try? await pause(PairCodeRule.every)) != nil, !Task.isCancelled else {
         return
       }
       self.advance(due: true)
@@ -299,11 +288,10 @@ final class PairCodeController {
       close()
       return
     }
-    let was = asking
-    asking = request?.id
+    let was = session?.asking
+    session?.asking = request?.id
     if let request, press.shows(request) {
-      AccessibilityNotification.Announcement(PairCodeWords.allow(ApprovalPresenter.shown(request.name)))
-        .post()
+      sheet.announce(PairCodeWords.allow(ApprovalPresenter.shown(request.name)))
       count()
     }
     if request == nil, was != nil {
@@ -322,8 +310,8 @@ final class PairCodeController {
   private func count() {
     counting?.cancel()
     // Unstructured: the countdown's redraws, cancelled as the request goes or the sheet closes.
-    counting = Task { [weak self] in
-      while (try? await Task.sleep(for: Self.tick)) != nil, !Task.isCancelled {
+    counting = Task { [weak self, pause] in
+      while (try? await pause(Self.tick)) != nil, !Task.isCancelled {
         self?.changed()
       }
     }
@@ -339,29 +327,25 @@ final class PairCodeController {
     following?.stop()
     following = nil
     press.stop()
-    asking = nil
   }
 
   // The sheet has gone from the screen: its window is back in the picture, and nothing of it is kept.
   private func gone() {
     going?.cancel()
     going = nil
-    if let ended {
-      NotificationCenter.default.removeObserver(ended)
+    stopWaitingForEnd?()
+    stopWaitingForEnd = nil
+    if let window = session?.window {
+      hidden.unhide(window)
     }
-    ended = nil
-    if let leftOut {
-      hidden.unhide(leftOut)
-    }
-    leftOut = nil
+    session?.window = nil
     guard let session, !session.isShown else {
       return
     }
     self.session = nil
     changed()
     // Asked for while this one went away: it comes up now, unless a sheet is somehow still on the window.
-    if wanted {
-      wanted = false
+    if session.wanted {
       open()
     }
   }

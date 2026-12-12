@@ -1,0 +1,180 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Foundation
+import Observation
+import Testing
+
+@testable import EchoApp
+@testable import EchoHost
+
+/// The sheet that pairs an iPhone or iPad with everything around it stood in for: this Mac's sharing, the sheet's
+/// window, the clock, and a picture this Mac shares that leaves a window out only when the test says so.
+@MainActor
+final class PairCodeBench {
+  /// This Mac's sharing, as the test sets it.
+  @Observable
+  final class Sharing {
+    var isOn = true
+    var asking: PairingRequest?
+    var isAway = false
+  }
+
+  /// The window number the sheet comes up with.
+  static let sheet = 7
+
+  let sharing = Sharing()
+  let hidden: HiddenWindows
+  /// The controller's waits.
+  let pauses = HeldPauses()
+  /// The longest wait for a window to be left out.
+  let limits = HeldPauses()
+  /// The number of the window of the sheet up now, if one is.
+  var attached: Int?
+  /// How many invites were asked for, and how many times they were all ended.
+  private(set) var invites = 0
+  private(set) var endings = 0
+  /// What the sheet said aloud.
+  private(set) var announced: [String] = []
+  private(set) var concealed = 0
+  /// The route the next invite carries, if any.
+  var route: TailnetRoute?
+  /// Whether the next invite can be made.
+  var hasInvite = true
+  private var ended: (@MainActor () -> Void)?
+  private let drawn: AsyncStream<PairCodeSession?>
+  private let draw: AsyncStream<PairCodeSession?>.Continuation
+  private let waitedOn: AsyncStream<Void>
+  private var picture: UInt64?
+  private let echo: EchoController
+  private let defaults: TestDefaults
+  private(set) lazy var controller: PairCodeController = PairCodeController(
+    sharing: PairCodeSharing(
+      isOn: { [sharing] in sharing.isOn },
+      asking: { [sharing] in sharing.asking },
+      isAway: { [sharing] in sharing.isAway },
+      newInvite: { [weak self] in self?.newInvite() },
+      endInvites: { [weak self] in self?.endings += 1 }
+    ),
+    hidden: hidden,
+    sheet: PairCodeSheet(
+      attached: { [weak self] in self?.attached },
+      conceal: { [weak self] in self?.concealed += 1 },
+      pressOrigin: { .elsewhere },
+      announce: { [weak self] in self?.announced.append($0) },
+      whenEnded: { [weak self] ended in
+        self?.ended = ended
+        return { self?.ended = nil }
+      }
+    ),
+    press: AllowPress(echo: echo),
+    pause: { [pauses] in try await pauses.pause($0) },
+    changed: { [weak self] in
+      guard let self else { return }
+      draw.yield(controller.session)
+    }
+  )
+
+  /// Stands everything up, with no sheet and no picture.
+  init() throws {
+    let limits = limits
+    let hidden = HiddenWindows(pause: { try await limits.pause($0) })
+    self.hidden = hidden
+    (drawn, draw) = AsyncStream.makeStream()
+    let (waitedOn, tell) = AsyncStream<Void>.makeStream()
+    self.waitedOn = waitedOn
+    defaults = try TestDefaults()
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    // Echo without this Mac's key shares nothing: it only stands behind the press on Allow.
+    echo = EchoController(
+      thisMac: .failure(.identityUnavailable),
+      tailnet: Tailnet { [] },
+      nearby: Nearby { [] },
+      preferences: Preferences(defaults.defaults),
+      hidden: hidden,
+      makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
+      arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
+      kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+    )
+    self.tell = tell
+  }
+
+  private let tell: AsyncStream<Void>.Continuation
+
+  deinit {
+    pauses.cancelAll()
+    limits.cancelAll()
+  }
+
+  /// A picture this Mac shares starts, leaving no window out until ``pictureLeavesOut(_:)``.
+  func startPicture() {
+    let token = hidden.watch { [hidden, tell] in
+      // Heard only once a window the picture hasn't left out is waited on.
+      if !hidden.allows([]) {
+        tell.yield()
+      }
+    }
+    picture = token
+    hidden.left(out: [], by: token)
+  }
+
+  /// Waits until the picture hears that a window it hasn't left out is waited on.
+  func windowWaitedOn() async {
+    for await _ in waitedOn {
+      return
+    }
+  }
+
+  /// The picture's stream takes its windows again, leaving these out.
+  ///
+  /// - Parameter numbers: The windows it leaves out.
+  /// - Throws: When no picture was started.
+  func pictureLeavesOut(_ numbers: Set<Int>) throws {
+    hidden.left(out: Set(numbers.map { UInt32($0) }), by: try #require(picture))
+  }
+
+  /// The sheet is asked for, and SwiftUI brings its window up one look later.
+  ///
+  /// - Parameter number: The window it comes up with.
+  func show(as number: Int = PairCodeBench.sheet) async {
+    controller.show()
+    await pauses.asked(for: PairCodeController.lookEvery)
+    attached = number
+    pauses.end(PairCodeController.lookEvery)
+  }
+
+  /// The sheet has gone from the screen, and macOS says so.
+  func sheetEnded() {
+    attached = nil
+    ended?()
+  }
+
+  /// Waits for Settings to be drawn again with a sheet that matches.
+  ///
+  /// - Parameter matches: What the sheet must be.
+  /// - Returns: The sheet as it was drawn then.
+  @discardableResult
+  func drawn(_ matches: (PairCodeSession?) -> Bool) async -> PairCodeSession? {
+    for await session in drawn where matches(session) {
+      return session
+    }
+    return nil
+  }
+
+  /// Waits for a code to be drawn other than `last`.
+  ///
+  /// - Parameter last: The code that showed before, if one did.
+  /// - Returns: The sheet as it was drawn then.
+  @discardableResult
+  func code(after last: PairCodeSession? = nil) async -> PairCodeSession? {
+    await drawn { $0?.code != nil && $0?.shown != last?.shown }
+  }
+
+  private func newInvite() -> Invite? {
+    invites += 1
+    guard hasInvite else {
+      return nil
+    }
+    return Invite.sample(for: .sample("studio"), secret: UInt8(truncatingIfNeeded: invites), route: route)
+  }
+}

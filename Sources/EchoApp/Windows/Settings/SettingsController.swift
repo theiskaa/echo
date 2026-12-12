@@ -52,10 +52,10 @@ final class SettingsController: NSObject, NSWindowDelegate {
     // A place kept by an earlier Settings of another size keeps only its origin.
     window.setContentSize(SettingsLayout.size)
     pairCode = PairCodeController(
-      echo: handler.echo,
+      sharing: .live(handler.echo, presence: handler.presence),
       hidden: handler.hidden,
-      presence: handler.presence,
-      window: window
+      sheet: .over(window),
+      press: AllowPress(echo: handler.echo)
     ) { [weak self] in
       self?.redraw()
     }
