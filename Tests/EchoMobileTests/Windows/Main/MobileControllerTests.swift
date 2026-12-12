@@ -484,6 +484,45 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
+  @Test("one column wide, nothing goes to the Mac while the home is in front of its visit, and Show gives it back")
+  func homeInFrontCoversPicture() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    #expect(!input.covered)
+    controller.send(.goBack)
+    await eventually { input.covered }
+    #expect(controller.state.keys == nil)
+    controller.send(.showVisit)
+    await eventually { !input.covered }
+  }
+
+  @Test("forgetting another Mac from its page during a visit gives the window back to the visit")
+  func forgetAnotherDuringVisit() async throws {
+    let studioKey = KeyHash.sample("Studio")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let controller = try await controller(
+      paired: [
+        PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false),
+        PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false),
+      ],
+      nearby: { [] },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 2 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.showPicture()
+    await eventually { controller.state.isOnStage }
+    controller.send(.main(.select(.mac("Work.local"))))
+    let work = try #require(controller.state.home.menu.macs["Work.local"]?.forgetEvent)
+    controller.send(.settings(work))
+    await eventually { controller.state.home.macs.isEmpty }
+    #expect(controller.state.front == .page)
+    #expect(controller.state.stage == .picture)
+  }
+
   @Test("Show brings the visit back in front and puts the list away")
   func showBringsVisitBack() async throws {
     let (controller, close) = try await controlling()

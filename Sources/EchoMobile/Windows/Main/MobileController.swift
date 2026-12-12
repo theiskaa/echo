@@ -867,9 +867,14 @@ final class MobileController {
     if visit?.shown?.choiceID == id {
       send(.main(.viewer(.leave)))
     }
-    // Forgotten from its own page, the page gives way to the home, where the Mac no longer is.
+    // Forgotten from its own page, the page gives way to the visit under way, or with none to the home, where the
+    // Mac no longer is.
     if chosen == .mac(choiceID: id) {
-      front = .list
+      if let shown = visit?.shown, !shown.ended {
+        showVisit()
+      } else {
+        front = .list
+      }
     }
   }
 
@@ -1061,9 +1066,10 @@ final class MobileController {
   }
 
   // Whether the list of Macs, a page chosen in its place, Settings or Help › Gestures is over a visit's picture, so
-  // nothing goes to the Mac meanwhile and the keys row goes.
+  // nothing goes to the Mac meanwhile and the keys row goes. The list counts too while it is the one in front in a
+  // window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
-    listCoversPicture || steppedAside || settings.isOpen || gesturesOpen
+    listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen
   }
 
   // The visit on the stage, while there is one.
