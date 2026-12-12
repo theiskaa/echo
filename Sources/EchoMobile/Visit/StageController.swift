@@ -430,6 +430,9 @@ final class StageController {
       case .end:
         preferences.left = nil
         visit.disconnect()
+        // The paused visit is over here and now: a Mac opened before the stage next looks at its visit is a visit
+        // newly under way, whose device is followed again.
+        wasUnderWay = false
       }
     }
   }

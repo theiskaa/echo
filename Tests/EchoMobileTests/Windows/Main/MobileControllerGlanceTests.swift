@@ -18,6 +18,8 @@ struct MobileControllerGlanceTests {
   // The far end of every link dialed, held so none closes before its test ends.
   private let macs = Recorder<EchoLink.Link>()
   private let looks = Recorder<Int>()
+  // What the device says of itself, and whether anything follows it.
+  private let device = SignalScript()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
   private let mini = PairedMac(name: "Mini", address: "Mini.local", key: .sample("Mini"), mayConnectHere: false)
   // Longer than a visit left carries on for.
@@ -52,7 +54,8 @@ struct MobileControllerGlanceTests {
           looks.record(1)
           return []
         }),
-        tailnet: Tailnet(macs: { [] })
+        tailnet: Tailnet(macs: { [] }),
+        ask: { _, _, _ in nil }
       ),
       preferences: preferences,
       seams: .test(
@@ -63,6 +66,7 @@ struct MobileControllerGlanceTests {
           dials.record(address)
           return viewer
         },
+        signals: device.signals,
         camera: camera
       )
     )
@@ -121,6 +125,7 @@ struct MobileControllerGlanceTests {
     #expect(!shown.ended)
     #expect(shown.choiceID == id(studio))
     await dialled(["Studio.local", "Studio.local"])
+    #expect(device.isFollowed)
   }
 
   @Test("an ask for another Mac than the one a scene left long ago opens it, and the scene's ending ends the old visit")
@@ -131,6 +136,7 @@ struct MobileControllerGlanceTests {
     #expect(shown.choiceID == id(mini))
     await dialled(["Studio.local", "Mini.local"])
     #expect(controller.state.selected == .mac("Mini.local"))
+    #expect(device.isFollowed)
   }
 
   @Test("an ask for another Mac than the one a scene left a moment ago shows its page, and the visit carries on")
