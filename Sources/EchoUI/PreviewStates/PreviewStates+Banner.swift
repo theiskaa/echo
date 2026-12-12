@@ -1,0 +1,33 @@
+#if DEBUG
+  extension PreviewStates {
+    static let banner = BannerState(
+      title: "Maya's iMac is connected",
+      detail: "Controlling this Mac · since 10:31",
+      stop: "Stop"
+    )
+
+    /// Screen Recording off here, never asked for.
+    static let bannerNoPicture = BannerState(
+      title: "MacBook Pro can't see this screen",
+      detail: "Connected · since 10:31",
+      stop: "Stop",
+      fix: BannerState.Fix(
+        line: "Echo needs Screen Recording to share it.",
+        action: RowAction(title: "Allow…", event: .allow("screenRecording")),
+        isPrimary: true
+      )
+    )
+
+    /// Accessibility off here, for a Mac allowed to control.
+    static let bannerWatchingOnly = BannerState(
+      title: "MacBook Pro is connected",
+      detail: "Watching only · since 10:31",
+      stop: "Stop",
+      fix: BannerState.Fix(
+        line: "To let it control this Mac, turn on Accessibility for Echo.",
+        action: RowAction(title: "Allow…", event: .allow("accessibility")),
+        isPrimary: false
+      )
+    )
+  }
+#endif
