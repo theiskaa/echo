@@ -9,12 +9,13 @@ struct HostSessionRepeatTests {
   private let keys = SessionFixture.keys
 
   @Test(
-    "how a held key repeats here goes as the session starts, and a change goes at the first key down after all were up"
+    "how a held key repeats here goes once the viewer asks, and a change goes at the first key down after all were up"
   )
   func paceSent() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
     async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
     hands.repeating.withLock { $0.now = quick }
@@ -39,6 +40,7 @@ struct HostSessionRepeatTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
     async let session: Void = SessionFixture.run(host, hands: hands, mayControl: false)
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     let notice = try await SessionFixture.next(on: viewer) { message -> Notice? in
       if case .keyRepeatPace = message {
         Issue.record("a watching viewer was told the pace")
@@ -67,6 +69,7 @@ struct HostSessionRepeatTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
     async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     for message in [try key(1, down: true), try key(1, down: false)] {
       try await viewer.input.send(SessionFixture.fresh(message))
@@ -114,6 +117,7 @@ struct HostSessionRepeatTests {
       ended: AsyncStream { _ in },
       told: { _ in }
     )
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
     await eventually { hands.repeating.withLock { $0.reads } == 2 }
@@ -168,6 +172,7 @@ struct HostSessionRepeatTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
     async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     let capsLock = try #require(Key(code: 57, down: true, modifiers: .capsLock))
     for message in [capsLock, try key(1, down: true), try key(1, down: false)] {
@@ -189,6 +194,7 @@ struct HostSessionRepeatTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
     async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     #expect(try await pace(on: viewer) == .standard)
     try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
     await eventually { hands.repeating.withLock { $0.reads } == 2 }
@@ -213,6 +219,31 @@ struct HostSessionRepeatTests {
     #expect(try await pace(on: viewer) == .off)
     close()
     _ = await session
+  }
+
+  @Test("a viewer that never asks, as one from before, is never told how keys repeat here, and nothing is read for it")
+  func neverAskedNeverTold() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(readsRepeat: true)
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    for message in [try key(1, down: true), try key(1, down: false), try key(2, down: true)] {
+      try await viewer.input.send(SessionFixture.fresh(message))
+    }
+    await eventually { hands.posted.withLock { $0.count } == 3 }
+    // Everything the shared Mac said before it answers the probe.
+    try await viewer.control.send(.clockProbe(ClockProbe(id: 7, sent: 42)))
+    var heard: [ControlMessage] = []
+    while true {
+      let message = try await viewer.control.receive()
+      if case .clockReply(let reply) = message, reply.id == 7 {
+        break
+      }
+      heard.append(message)
+    }
+    close()
+    _ = await session
+    #expect(!heard.contains { if case .keyRepeatPace = $0 { true } else { false } })
+    #expect(hands.repeating.withLock { $0.reads } == 0)
   }
 
   private func key(_ code: UInt16, down: Bool) throws -> Key {

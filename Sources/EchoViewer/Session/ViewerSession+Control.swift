@@ -6,6 +6,7 @@ extension ViewerSession {
   func control(_ link: Link, spoken: Ending) async throws(LinkError) {
     var tailnet = TailnetAsk()
     var dropped = 0
+    var repeatAsked = false
     while true {
       // A kind a later shared Mac added is dropped.
       let message = try await link.control.receiveKnown(dropped: &dropped)
@@ -18,6 +19,11 @@ extension ViewerSession {
         // read Tailscale itself asks.
         if calls.tailnetMacs != nil, tailnet.ask() {
           try await link.control.send(.tailnetWanted(TailnetWanted()))
+        }
+        // How a held key repeats there is asked for the same way, once, by a viewer that makes the repeats.
+        if calls.keyRepeat != nil, !repeatAsked {
+          repeatAsked = true
+          try await link.control.send(.keyRepeatWanted(KeyRepeatWanted()))
         }
         continue
       }
@@ -87,12 +93,13 @@ extension ViewerSession {
       calls.focus?(focus)
       return false
     case .keyRepeatPace(let pace):
-      calls.keyRepeat(pace)
+      calls.keyRepeat?(pace)
       return false
     // Pairing ends before the session starts, a probe, a welcome and the tailnet's Macs were taken by the reader, and
     // what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
-      .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .clockProbe:
+      .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
+      .clockProbe:
       break
     }
     return true

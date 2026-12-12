@@ -51,6 +51,9 @@ extension HostSession {
     private let tailnetClosed = Mutex(false)
     /// The keys the viewer holds down here, by what was posted, the let go as Accessibility goes off among it.
     let repeatCheck = Mutex(RepeatCheck())
+    /// The viewer's ask for how a held key repeats here, the first waiting, until the session ends.
+    let repeatWanted: AsyncStream<Void>
+    let wantRepeat: AsyncStream<Void>.Continuation
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
@@ -66,6 +69,7 @@ extension HostSession {
       (follows, follow) = AsyncStream.makeStream()
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
+      (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -102,6 +106,7 @@ extension HostSession {
       follow.finish()
       look.finish()
       wantTailnet.finish()
+      wantRepeat.finish()
       checkRepeat.finish()
     }
   }

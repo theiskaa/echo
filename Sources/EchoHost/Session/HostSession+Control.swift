@@ -31,6 +31,8 @@ extension HostSession {
         wires.follow.yield(.wanted(said.wanted))
       case .tailnetWanted:
         wires.wantTailnet.yield()
+      case .keyRepeatWanted:
+        wires.wantRepeat.yield()
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,

@@ -1,6 +1,7 @@
 /// How the shared Mac repeats a held key, as its own Keyboard settings say: how long a key is held before it first
 /// repeats, then how long between repeats, or not at all. The viewer makes the repeats, as only it knows a key is still
-/// held, and makes them at this pace. The shared Mac sends it as a session starts, and again only when it changed.
+/// held, and makes them at this pace. The shared Mac sends it once the viewer asked (``KeyRepeatWanted``), as one from
+/// before reads neither, and again only when it changed.
 public struct KeyRepeatPace: WireMessage {
   static let kind: UInt8 = 29
 

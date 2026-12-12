@@ -76,6 +76,8 @@ struct HeldKeyTests {
       report: { _ in },
       dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
     )
+    // Welcomed again once let in, as a shared Mac of this build is, so the viewer asks how keys repeat there.
+    try await host.welcomeAgain(as: "work")
     async let shared: Void? = try? HostSession.run(
       host,
       capturing: capturing,

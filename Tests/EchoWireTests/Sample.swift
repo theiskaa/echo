@@ -90,6 +90,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
         try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
       )
     },
+    Sample("control-key-repeat-wanted") { ControlMessage.keyRepeatWanted(KeyRepeatWanted()) },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
       ControlMessage.clockReply(ClockReply(id: 9, sent: 1_000_000_123, received: 2_000_000_456, replied: 2_000_000_789))
