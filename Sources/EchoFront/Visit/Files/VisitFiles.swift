@@ -21,6 +21,8 @@ package final class VisitFiles {
   let fetches: Fetches
   /// Where what the visit brings arrives and is kept, cleared once the visit's last fetch is done.
   let folder: ArrivalFolder
+  /// The visit's input, with which a paste that never landed goes again.
+  let input: VisitInput
   /// Whether files are being dragged over the picture now.
   private(set) var dragging = false
   /// The first promised file's name, while an app still hands over the files dropped from it.
@@ -41,8 +43,6 @@ package final class VisitFiles {
   var covered = false {
     didSet { seenChanged() }
   }
-  /// The visit's input, with which a paste that never landed goes again.
-  weak var input: VisitInput?
   /// Whether the window is key, without which the person isn't reading the card.
   var isKey = false {
     didSet { seenChanged() }
@@ -67,17 +67,20 @@ package final class VisitFiles {
   ///   - takesDrops: Whether the picture takes files now, as while controlling it.
   ///   - bringing: Where files brought from the other Mac arrive and go.
   ///   - clock: What the card's waits are timed on.
+  ///   - input: Makes the visit's input over its transfers and fetches, so it pastes on them and lets go of them.
   ///   - changed: Called whenever what the window shows of them changed.
   init(
     takesDrops: @escaping () -> Bool,
     bringing: Bringing,
     clock: any Clock<Duration>,
+    input: (Transfers, Fetches) -> VisitInput,
     changed: @escaping () -> Void
   ) {
     let (moves, move) = AsyncStream<Moved>.makeStream()
     transfers = Transfers { move.yield(.transfer($0)) }
     fetches = Fetches(bringing: bringing) { move.yield(.fetch($0)) }
     folder = bringing.folder
+    self.input = input(transfers, fetches)
     self.takesDrops = takesDrops
     self.changed = changed
     self.clock = clock
@@ -222,9 +225,9 @@ package final class VisitFiles {
     transfer = report
     endShown?.cancel()
     if case .ended = report.stage, report.hold?.goesAgain == true {
-      input?.again()
+      input.again()
     }
-    if case .ended(let end) = report.stage, report.hold?.isLate == true, input?.latePasteEnded(end) == true {
+    if case .ended(let end) = report.stage, report.hold?.isLate == true, input.latePasteEnded(end) {
       transfer = nil
       changed()
       return

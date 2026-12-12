@@ -1,0 +1,235 @@
+import EchoLink
+import EchoUI
+import EchoViewer
+import EchoWire
+
+/// What a visit's sessions change in it: what each reports, the picture a drop pauses, the display and the mode the
+/// person chose, and what a session left behind may still write here.
+extension VisitState {
+  /// What a session's report asks of the window, beside drawing the visit again.
+  struct Heard {
+    /// What to ask of the window for the display shown, if anything.
+    var ask: DisplayAsk?
+    /// Whether to say the Mac's clipboard can't be read.
+    var clipboardUnread = false
+    /// Whether to say the files copied on the Mac can't be read.
+    var filesUnread = false
+    /// The count to the visit's first picture, as it drew.
+    var firstPicture: FirstPicture?
+    /// The Mac's ``ListedMac/choiceID``, as its first picture took the card.
+    var cameOnStage: String?
+    /// Whether the visit learned which paired Mac it is, so the paired Macs are read again.
+    var learned = false
+  }
+
+  /// A session reported where it has got to.
+  ///
+  /// - Parameter update: What it reported.
+  /// - Returns: What that asks of the window; nil when nothing changed, as a session connecting again leaves the
+  ///   paused picture be.
+  mutating func heard(_ update: ViewerState) -> Heard? {
+    var heard = Heard()
+    switch update {
+    case .connecting:
+      if case .reconnecting = phase {
+        return nil
+      }
+      phase = .connecting
+    case .comparing(let code):
+      phase = .waiting(code, matched: false)
+    case .asking:
+      phase = .waiting(nil, matched: true)
+    case .connected(let watching):
+      heard.learned = letIn(watching)
+      heard.firstPicture = pass(watching)
+      let wasOnStage = onStage
+      let (ask, notes) = connected(watching)
+      heard.ask = ask
+      heard.clipboardUnread = notes.clipboard
+      heard.filesUnread = notes.files
+      heard.cameOnStage = onStage && !wasOnStage ? opened?.choiceID : nil
+    }
+    return heard
+  }
+
+  // The marks the Mac's session shows it reached are passed. Returns the count once the picture drew, which ends it.
+  private mutating func pass(_ watching: Watching) -> FirstPicture? {
+    guard var counted = first else {
+      return nil
+    }
+    let now = counted.since()
+    counted.picture.dialled(over: watching.interface)
+    counted.picture.pass(.letIn, at: now)
+    if watching.stream != nil {
+      counted.picture.pass(.streamStarted, at: now)
+    }
+    if watching.pictureShown {
+      counted.picture.pass(.pictureDrawn, at: now)
+    }
+    first = counted.picture.isDrawn ? nil : counted
+    return counted.picture.isDrawn ? counted.picture : nil
+  }
+
+  /// What the person chose: while a reconnect is under way, what comes back with the picture.
+  var chosen: ViewerMode {
+    paused?.mode ?? mode
+  }
+
+  /// Whether the visit ended, and shows how.
+  var isEnded: Bool {
+    guard case .ended = phase else {
+      return false
+    }
+    return true
+  }
+
+  /// Whether the Mac let this device in: the visit shows its picture, or tries again for it after a drop or a pause.
+  var isLetIn: Bool {
+    watched != nil
+  }
+
+  /// What the window shows of the Mac while in or reconnecting.
+  var watched: Watching? {
+    switch phase {
+    case .connected(let watching), .reconnecting(let watching): watching
+    default: nil
+    }
+  }
+
+  /// Watches or controls from now on. Watching holds when a paused picture comes back, so control given back while
+  /// paused stays given back.
+  ///
+  /// - Parameter next: Watching or controlling.
+  mutating func choose(_ next: ViewerMode) {
+    mode = next
+    if next == .controlling {
+      tookControl = true
+    } else {
+      paused?.mode = .watching
+    }
+  }
+
+  /// The person chose one of the Mac's displays: it is asked for now, and again after a reconnect.
+  ///
+  /// - Parameter index: Its place among the displays the Mac has.
+  /// - Returns: What to ask of the window, or nil when there is no such display.
+  mutating func choose(display index: Int) -> DisplayAsk? {
+    guard let displays = watched?.displays, displays.indices.contains(index) else {
+      return nil
+    }
+    chosenDisplay = displays[index].id
+    requested = displays[index].id
+    return DisplayAsk(display: displays[index], newSession: false, actualSize: scale == .actual)
+  }
+
+  /// A new session starts, on the Mac's first display: nothing has been asked of it yet.
+  mutating func startSession() {
+    requested = nil
+  }
+
+  /// A session gives way to the next, or to none: what its link carried is kept, so the visit's count goes on.
+  ///
+  /// - Parameter tally: What counts its link, if it had one.
+  mutating func sessionGaveWay(_ tally: LinkTally?) {
+    if let tally {
+      earlier.append(tally)
+    }
+  }
+
+  /// What the visit's links have carried both ways: its sessions' before the one now, and that one's so far.
+  ///
+  /// - Parameter now: What the session now has carried.
+  /// - Returns: The sum.
+  func carried(with now: DataCount?) -> DataCount {
+    earlier.reduce(now ?? .zero) { $0 + $1.carried }
+  }
+
+  /// A session that was let in ended, its link dropped or handed over to a standby: the picture pauses, and the person
+  /// watches until it comes back.
+  ///
+  /// - Parameter wasIn: What the visit showed when the link ended.
+  mutating func retry(from wasIn: Watching) {
+    // A reconnect that got in and dropped before drawing keeps the picture paused before it, not its own empty one:
+    // `paused` is set exactly while nothing has drawn since the drop.
+    let picture = paused?.picture ?? wasIn
+    paused = (picture, paused?.mode ?? mode)
+    phase = .reconnecting(picture)
+    mode = .watching
+  }
+
+  /// A session reported it is in, with what it shows. Control the person had comes back once its picture draws, unless
+  /// the Mac no longer allows it.
+  ///
+  /// - Parameter watching: What it shows.
+  /// - Returns: What to ask of the window, if anything, and whether to say the Mac's clipboard, or the files copied
+  ///   there, can't be read.
+  mutating func connected(_ watching: Watching) -> (ask: DisplayAsk?, notes: (clipboard: Bool, files: Bool)) {
+    let before = watched
+    var ask: DisplayAsk?
+    // The display the person chose, while it is there and not yet shown: nothing else is asked for over it meanwhile,
+    // such as an earlier choice confirmed late.
+    let awaited = chosenDisplay.flatMap { id in
+      watching.display?.id == id ? nil : watching.displays.first { $0.id == id }
+    }
+    if let awaited {
+      // Asked for once by this session, which starts on the Mac's first; then waited for.
+      if requested != awaited.id {
+        requested = awaited.id
+        ask = DisplayAsk(display: awaited, newSession: true, actualSize: false)
+      }
+    } else if let display = watching.display, display != before?.display || before == nil {
+      // A new session, as after a reconnect, needs the size even when the window's is unchanged.
+      requested = display.id
+      ask = DisplayAsk(display: display, newSession: before?.display == nil, actualSize: scale == .actual)
+    }
+    let clipboardNote = watching.clipboardNotAllowed && before?.clipboardNotAllowed != true
+    let filesNote = watching.filesUnreadable && before?.filesUnreadable != true
+    phase = .connected(watching)
+    if watching.pictureShown {
+      onStage = true
+    }
+    if watching.pictureShown, let paused {
+      mode = paused.mode
+      self.paused = nil
+    }
+    if watching.control != .allowed {
+      mode = .watching
+    }
+    return (ask, (clipboardNote, filesNote))
+  }
+
+  /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
+  /// let in: it shows Connecting at once, with nothing of an ending left, and watching, so nothing copied there is
+  /// written here until control is taken again.
+  mutating func again() {
+    onStage = false
+    phase = .connecting
+    connectingShown = true
+    reconnectingShown = false
+    stillWaiting = false
+    pairAgainFailed = nil
+    paused = nil
+    mode = .watching
+    tookControl = false
+  }
+
+  /// Whether what a session copied on the other Mac is written here: only from the visit under way, or the one just
+  /// left while its last copy may still arrive.
+  ///
+  /// - Parameter serial: The serial the session began under.
+  /// - Returns: Whether to write it.
+  func writesCopy(from serial: Int) -> Bool {
+    writesCopy(current: isCurrent(serial), justLeft: leaving == serial)
+  }
+
+  /// Whether text copied on the other Mac is written here: only from a visit in which the person took control, this
+  /// one, or the one just left while its last copy may still arrive. One only watched never writes here.
+  ///
+  /// - Parameters:
+  ///   - current: Whether the copy came from this visit.
+  ///   - justLeft: Whether it came from the visit just left, in which the person took control.
+  /// - Returns: Whether to write it.
+  func writesCopy(current: Bool, justLeft: Bool) -> Bool {
+    current && tookControl || justLeft
+  }
+}

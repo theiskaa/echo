@@ -1,0 +1,197 @@
+import EchoLink
+import EchoUI
+import EchoViewer
+import EchoWire
+
+/// What the person and the front end ask of a visit under way: its controls, and what the window tells it.
+extension Visit {
+  /// What the View menu shows of this visit.
+  package var menu: ViewerMenuState {
+    guard state.opened != nil else {
+      return ViewerMenuState(connected: false, canControl: false, controlling: false, showsStats: false, scale: .fit)
+    }
+    return state.menu(current)
+  }
+
+  /// Does what the person asks of the visit: on its header, its messages, or the picture.
+  ///
+  /// - Parameter event: What they did.
+  package func send(_ event: ViewerEvent) {
+    guard !isClosing else {
+      return
+    }
+    switch event {
+    case .watch:
+      set(.watching)
+    case .control:
+      set(.controlling)
+    case .toggleControl:
+      toggleControl()
+    case .toggleStats:
+      toggleStats()
+    case .scale(let next):
+      show(scale: next)
+    case .showDisplay(let index):
+      if let ask = state.choose(display: index) {
+        show(ask)
+      }
+    case .leave, .close:
+      disconnect()
+    case .codesMatch:
+      codesMatch()
+    case .codesDiffer:
+      codesDiffer()
+    case .retryPicture:
+      retryPicture()
+    case .again:
+      tryAgain()
+    case .pairAgain:
+      pairAgain()
+    case .download:
+      front.download?()
+    case .scanAgain:
+      // The front end that scans leaves the visit and opens its scanner.
+      break
+    case .cancelTransfer:
+      files?.cancel()
+    case .bringFiles:
+      files?.bring(since: input?.count ?? 0)
+    }
+  }
+
+  /// The picture's viewport changed: the session tells the other Mac.
+  ///
+  /// - Parameter viewport: The viewport shown now.
+  package func resize(_ viewport: Viewport) {
+    session?.resize(viewport)
+  }
+
+  /// The person clicked the picture while watching, so Control bounces once.
+  package func watchingInput() {
+    state.pulse += 1
+    redraw()
+  }
+
+  /// Takes control, or gives it back, as Watch · Control shows it: one that shows watching takes control, and one
+  /// that shows control coming back with a paused picture gives it back.
+  package func toggleControl() {
+    set(current.chosen == .watching ? .controlling : .watching)
+  }
+
+  /// Fits the picture to the window, or shows it one pixel per pixel.
+  ///
+  /// - Parameter scale: Fit, or one pixel per pixel.
+  package func show(scale: ViewerScale) {
+    guard case .connected = state.phase else {
+      return
+    }
+    state.scale = scale
+    front.surface.scale(scale)
+    redraw()
+  }
+
+  /// Asks the Mac visited, and every Mac visited after it, for at most this many new pictures a second, as when this
+  /// device runs warm or saves energy: the session under way is told at once, and each later one before its first
+  /// viewport.
+  ///
+  /// - Parameter cap: The most new pictures a second; 60 is no cap at all.
+  package func cap(_ cap: FrameCap) {
+    frameCap = cap
+    session?.cap(cap)
+  }
+
+  /// Asks the Mac visited for where its focus is, or stops asking: the session under way is told at once, and each
+  /// later one of the visit before its first viewport.
+  ///
+  /// - Parameter wanted: Whether focus is wanted.
+  package func wantFocus(_ wanted: Bool) {
+    focusWanted = wanted
+    session?.wantFocus(wanted)
+  }
+
+  /// Lets the screen sleep once a picture has been still this long, in this visit and every one after it, where the
+  /// visit says when the screen stays lit (``AwakeRule/screen(quietAfter:)``).
+  ///
+  /// - Parameter quiet: How long a still picture keeps the screen lit.
+  package func sleepScreen(after quiet: Duration) {
+    screenQuiet = quiet
+    session?.sleepScreen(after: quiet)
+  }
+
+  /// Whether something is over the picture: nothing goes to the other Mac meanwhile.
+  ///
+  /// - Parameter covered: Whether something is over the picture.
+  package func cover(_ covered: Bool) {
+    self.covered = covered
+    files?.covered = covered
+    front.surface.cover(covered)
+  }
+
+  /// Whether the window is key: how a transfer or a fetch ended stays on the card until the person is back to read it.
+  ///
+  /// - Parameter isKey: Whether it is key.
+  package func keyChanged(_ isKey: Bool) {
+    self.isKey = isKey
+    files?.isKey = isKey
+  }
+
+  /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  package func showPicture(_ visible: Bool) {
+    state.pictureVisible = visible
+    session?.showPicture(visible)
+  }
+
+  /// Shows or hides the stats over the picture.
+  package func toggleStats() {
+    state.showsStats.toggle()
+    session?.showStats(state.showsStats)
+    redraw()
+  }
+
+  // Control is taken only while the window shows a picture the other Mac lets this one control, so a control shortcut
+  // refused, or pressed while reconnecting, doesn't wait to take effect later.
+  private func set(_ next: ViewerMode) {
+    let shown = current
+    guard shown.hasPicture, next == .watching || shown.canControl else {
+      return
+    }
+    state.choose(next)
+    redraw()
+  }
+
+  private func retryPicture() {
+    // Unstructured: the session is an actor; the window asks for the picture once it shows the picture coming,
+    // so a quick answer can't land before it.
+    Task { [weak self, session] in
+      await session?.retryPicture()
+      self?.front.surface.askForPicture()
+    }
+  }
+
+  // The person opens the same Mac again after its visit ended.
+  private func tryAgain() {
+    guard state.tryAgain() else {
+      return
+    }
+    visiting = state.visiting
+    renewFilesAndInput()
+    beginPicture()
+    redraw()
+    start()
+  }
+
+  // Shows the display asked for on the surface.
+  func show(_ ask: DisplayAsk) {
+    if ask.newSession {
+      front.surface.newSession()
+    }
+    front.surface.display(ask.display)
+    // 100% again only while the visit still shows it: a surface that keeps a zoom for each display may have taken Fit
+    // for this one as it was shown.
+    if ask.actualSize, state.scale == .actual {
+      front.surface.scale(.actual)
+    }
+  }
+}

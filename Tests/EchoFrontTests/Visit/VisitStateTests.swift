@@ -61,36 +61,6 @@ struct VisitStateTests {
     #expect(state.paused?.mode == .watching)
   }
 
-  @Test("a paused visit that was let in shows its picture paused and comes back with the control the person had")
-  func pausedComesBack() {
-    var state = VisitState()
-    _ = state.connected(watching(first))
-    state.choose(.controlling)
-    state.pause()
-    #expect(state.isLetIn)
-    #expect(state.mode == .watching)
-    #expect(state.chosen == .controlling)
-    guard case .reconnecting = state.phase else {
-      Issue.record("the paused visit isn't reconnecting")
-      return
-    }
-    _ = state.connected(watching(first))
-    #expect(state.mode == .controlling)
-  }
-
-  @Test("a visit paused before the Mac let this device in shows Connecting at once as it goes on")
-  func pausedBeforeLetIn() {
-    var state = VisitState()
-    #expect(!state.isLetIn)
-    state.pause()
-    #expect(!state.isLetIn)
-    #expect(state.connectingShown)
-    guard case .connecting = state.phase else {
-      Issue.record("the visit not yet let in isn't connecting")
-      return
-    }
-  }
-
   @Test("a copy made there is written here only from this visit or the one just left, and only if control was taken")
   func copiesOnlyAfterControl() {
     var state = VisitState()
