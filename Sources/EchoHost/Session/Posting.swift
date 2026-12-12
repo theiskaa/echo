@@ -6,40 +6,41 @@ import Foundation
 /// This Mac's input as a session uses it: a seam, live through `CGEvent` and faked in tests.
 struct Posting: Sendable {
   /// Posts one message from the viewer, after those before it; never waits.
-  var post: @Sendable (InputMessage) -> Void
+  let post: @Sendable (InputMessage) -> Void
   /// The picture now shows this display, which positions are fractions of.
-  var show: @Sendable (_ display: UInt32) -> Void
+  let show: @Sendable (_ display: UInt32) -> Void
   /// Whether Echo may control this Mac.
-  var mayControl: @Sendable () -> Bool
+  let mayControl: @Sendable () -> Bool
   /// Where a point the viewer sent is on this Mac's screen, on the display shown; nil when none is.
-  var point: @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?
+  let point: @Sendable (_ x: UInt16, _ y: UInt16) async -> CGPoint?
   /// Drops files at a point ``point`` gave, as a person's drag would, in turn with the input, which waits for it, and
   /// only while it is on the display shown: whether the place there took them.
-  var drop: @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool
+  let drop: @Sendable (_ files: [URL], _ point: CGPoint) async -> Bool
   /// What was copied on this Mac since the last look, read only where macOS doesn't ask: text, and files or a picture
   /// only when they are taken now; otherwise such a copy waits for a look that takes it.
-  var copied: @Sendable (_ files: Bool) async -> ClipboardCopy?
+  let copied: @Sendable (_ files: Bool) async -> ClipboardCopy?
   /// The files or picture handed out last go again at the next look, as they never reached the viewer; unless a newer
   /// copy was looked at since.
-  var again: @Sendable () async -> Void
+  let again: @Sendable () async -> Void
   /// Puts what the viewer pasted on this Mac's clipboard, for the ⌘V that follows: whether it went on.
-  var copy: @Sendable (ClipboardFiles) async -> Bool
+  let copy: @Sendable (ClipboardFiles) async -> Bool
   /// What a drag on this Mac carries.
-  var drags: DragLook
+  let drags: DragLook
   /// Whether the screen is locked: now, then on every change.
-  var locks: AsyncStream<Bool>
-  /// The pointer's shape now, in whichever app shows it; none is read unless given.
-  var pointerShape: (@Sendable () async -> PointerShape)? = nil
+  let locks: AsyncStream<Bool>
+  /// The pointer's shape now, in whichever app shows it; nil where none is read.
+  let pointerShape: (@Sendable () async -> PointerShape)?
   /// Follows the focus in the app in front on this display, or stops; told in `focuses`, every change with
   /// `everything`, else only whether what has focus takes typing and its turn.
-  var follow: @Sendable (_ display: UInt32?, _ everything: Bool) async -> Void = { _, _ in }
+  let follow: @Sendable (_ display: UInt32?, _ everything: Bool) async -> Void
   /// Looks at the focus followed, a moment after the viewer's input that may have moved it.
-  var look: @Sendable (FocusLook) async -> Void = { _ in }
+  let look: @Sendable (FocusLook) async -> Void
   /// The focus while followed, the newest only, so one that waits is replaced.
-  var focuses = AsyncStream<Focus> { $0.finish() }
+  let focuses: AsyncStream<Focus>
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
-  var refusals = AsyncStream<SystemAction> { $0.finish() }
-  /// Lets go of everything, stops watching, and ends `locks`.
+  let refusals: AsyncStream<SystemAction>
+  /// Lets go of everything, stops watching, and ends `locks`. The service adds to it, so it hears once all is let
+  /// go.
   var finish: @Sendable () async -> Void
 }
