@@ -61,7 +61,7 @@
       TrackpadLessonState(
         gesture: gesture,
         line: line,
-        note: "Just practice: only the pointer moves on Studio.",
+        note: "Just practice: only pointer moves and typing reach Studio.",
         skip: "Skip",
         progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
       )

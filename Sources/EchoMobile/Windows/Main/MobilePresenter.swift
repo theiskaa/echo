@@ -391,8 +391,11 @@ enum MobilePresenter {
     shownHeight: CGFloat?
   ) -> MobilePictureState {
     var chrome = visit.chrome
+    let practising = trackpadRoom && lesson != nil
     if lines.gestureTip {
       chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
+    } else if practising {
+      chrome.controlNote = ControlNote(lead: MobileWords.lessonNote(chrome.name), keys: nil, tail: nil)
     } else if last != .keyOrClick {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
@@ -406,7 +409,7 @@ enum MobilePresenter {
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
-    picture.lesson = trackpadRoom ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
+    picture.lesson = practising ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
     picture.lessonSteps = lessonSteps
     picture.padPresses = padPresses
     picture.shownHeight = shownHeight

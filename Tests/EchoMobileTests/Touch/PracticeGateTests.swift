@@ -34,6 +34,18 @@ struct PracticeGateTests {
     #expect(after == [false, false, true, true])
   }
 
+  @Test("a scroll begun for real keeps its rest and its coast as practice starts, and the next is practice")
+  func realScrollKeepsItsEnd() {
+    var gate = PracticeGate()
+    let real = gate.passes(scroll(.began), practising: false)
+    let rest = [scroll(.changed), scroll(.ended), scroll(.none, momentum: .began), scroll(.none, momentum: .ended)]
+      .map { gate.passes($0, practising: true) }
+    let next = gate.passes(scroll(.began), practising: true)
+    #expect(real)
+    #expect(rest == [true, true, true, true])
+    #expect(!next)
+  }
+
   @Test("with no lesson everything goes")
   func noLesson() throws {
     var gate = PracticeGate()

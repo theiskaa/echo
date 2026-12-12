@@ -30,6 +30,7 @@ struct MobileControllerTests {
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
+    clock: any Clock<Duration> = ContinuousClock(),
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -50,7 +51,7 @@ struct MobileControllerTests {
         ask: ask
       ),
       preferences: preferences,
-      seams: .test(clock: ContinuousClock(), dial: dial, signals: signals, openSettings: openSettings)
+      seams: .test(clock: clock, dial: dial, signals: signals, openSettings: openSettings)
     )
   }
 
@@ -156,6 +157,28 @@ struct MobileControllerTests {
     #expect(controller.state.gestures == nil)
     #expect(controller.state.settings == nil)
     #expect(!MobilePreferences(suite.defaults, kind: .iPad).trackpadLessonDone)
+  }
+
+  @Test("Show Me Again partway through the trackpad's lesson starts it over at its first step")
+  func showLessonStartsOver() async throws {
+    let clock = ManualClock()
+    let controller = try await controller(nearby: { [] }, clock: clock)
+    let input = try #require(controller.stage?.pane.input)
+    let picture = CGSize(width: 1000, height: 500)
+    let slide = CGPoint(x: TrackpadLesson.moveTravel, y: 0)
+    input.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    input.show(.controlling)
+    input.cover(false)
+    input.touchMode = .trackpad
+    input.startLesson()
+    clock.advance(by: TrackpadLesson.seen)
+    input.pointerMoved(
+      FingerMove(travel: slide, speed: 50, time: .zero, display: picture, room: picture.width),
+      in: picture
+    )
+    #expect(input.lesson?.step == .click)
+    controller.send(.showLesson)
+    #expect(input.lesson?.step == .move)
   }
 
   @Test("a look runs when the scene becomes active and never while one is under way")

@@ -19,6 +19,14 @@ nonisolated struct StagePointer {
     !buttons.isEmpty
   }
 
+  /// Whether this button is held, and no other.
+  ///
+  /// - Parameter button: The button's number for the wire.
+  /// - Returns: Whether it alone is held.
+  func holdsOnly(_ button: UInt8) -> Bool {
+    buttons == Self.held(button)
+  }
+
   /// Whether the coast after a lift goes on: the stage's refreshes step it.
   var isCoasting: Bool {
     momentum.isCoasting
@@ -82,15 +90,18 @@ nonisolated struct StagePointer {
     return down
   }
 
-  /// A button came up, wherever the pointer is: its release always goes, as its press may have.
+  /// A button came up, wherever the pointer is: its release goes if its press went, so the Mac never gets an up whose
+  /// down it never had, as from a press outside the picture.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
   ///   - point: Where the pointer is, in the picture's own points.
   ///   - picture: The picture's size.
-  /// - Returns: The release.
+  /// - Returns: The release; nil for a button not held.
   mutating func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) -> InputMessage? {
-    buttons.remove(Self.held(button))
+    guard buttons.remove(Self.held(button)) != nil else {
+      return nil
+    }
     let (x, y) = Self.position(point, in: picture)
     return Click(button: button, down: false, count: clicks.release(button), x: x, y: y)
       .map(InputMessage.click)

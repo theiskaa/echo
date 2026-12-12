@@ -10,6 +10,8 @@ import Observation
 /// modifier held once is used up by a click's up or a scroll's end, never by a system action.
 @Observable
 final class StageInput {
+  // The picture as shares of itself, where the drawn pointer's place is a point.
+  private static let whole = CGSize(width: 1, height: 1)
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
@@ -30,7 +32,7 @@ final class StageInput {
   /// Whether the lesson ran to its end or was skipped since it last began, so it needn't show again.
   private(set) var lessonEnded = false
   // What of the fingers' input reaches the Mac while the lesson is practised.
-  @ObservationIgnored private var practice = PracticeGate()
+  @ObservationIgnored private(set) var practice = PracticeGate()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
   /// focus on the Mac entered a field.
   var typing = false {
@@ -380,13 +382,22 @@ final class StageInput {
     lessonEnded = false
   }
 
+  /// The trackpad's lesson again, from Show Me Again: one under way starts over at its first step; one that ended
+  /// starts as the room is next a trackpad.
+  func lessonAgain() {
+    guard lesson != nil else {
+      return
+    }
+    lesson = TrackpadLesson(at: elapsed())
+  }
+
   /// The rest of the trackpad's lesson is skipped.
   func skipLesson() {
     guard lesson != nil else {
       return
     }
     lesson = nil
-    lessonEnded = true
+    lessonOver()
   }
 
   /// Whether the lesson is practised now: while it runs and the room is a trackpad, where it shows.
@@ -406,7 +417,21 @@ final class StageInput {
     }
     lessonSteps += 1
     self.lesson = lesson.isDone ? nil : lesson
-    lessonEnded = lesson.isDone
+    if lesson.isDone {
+      lessonOver()
+    }
+  }
+
+  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms a drag, and
+  // with no button held the Mac's pointer goes where the pointer is drawn, with none; a practised press still held
+  // sends it there as it comes up.
+  private func lessonOver() {
+    lessonEnded = true
+    pointer.startOver()
+    touch.forgetTap()
+    if touch.mode == .trackpad, !pointer.holds {
+      send(pointer.move(to: touch.cursor.place, in: Self.whole))
+    }
   }
 
   // The room became a trackpad, or stopped being one, as control or the way to point changed: a lesson coming back

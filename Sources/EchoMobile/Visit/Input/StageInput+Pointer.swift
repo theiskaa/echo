@@ -111,7 +111,9 @@ extension StageInput {
     }
   }
 
-  /// A button came up: it comes up on the Mac only if its press went down there.
+  /// A button came up: it comes up on the Mac only if its press went down there. One pressed as practice for the
+  /// trackpad's lesson, which held the pointer's moves back while it was down, sends the pointer to where it is drawn
+  /// as it comes up, with no button, so the Mac's is there too.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -121,7 +123,11 @@ extension StageInput {
     guard controlling, picking.remove(button) == nil, pressed.remove(button) != nil else {
       return
     }
+    let practised = practice.holds
     send(pointer.release(button, at: point, in: picture))
+    if practised, !practice.holds {
+      send(pointer.move(to: point, in: picture))
+    }
     keys.row { $0.use(held: $1) }
   }
 

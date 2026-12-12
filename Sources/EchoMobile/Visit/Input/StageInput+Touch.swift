@@ -37,27 +37,41 @@ extension StageInput {
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
   /// whose tap of one finger arms a drag for a finger landing soon after. While watching or covered, nothing clicks.
+  /// While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no click and arms no
+  /// drag, and fingers' tap may pass its step.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
   ///   - point: Where they landed, in the picture's own points.
   ///   - picture: The picture's size.
   ///   - time: When.
+  ///   - fingers: Whether fingers tapped, rather than the Pencil's squeeze, which passes no step of the lesson.
   /// - Returns: Where it clicked; nil while watching or covered.
   @discardableResult
-  func tap(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
+  func tap(
+    _ button: UInt8,
+    at point: CGPoint,
+    in picture: CGSize,
+    time: Duration,
+    fingers: Bool = true
+  ) -> TouchInput.Place? {
     let place = touch.place(point, in: picture)
     switch clickBegins(at: place.point, in: picture, by: .touch) {
     case .watching:
       return nil
     case .picksApp:
       return place
+    case .goes where practising:
+      if fingers {
+        practised { $0.tapped(fingers: button == Click.primary ? 1 : 2, at: $1) }
+      }
+      keys.row { $0.use(held: $1) }
+      return place
     case .goes:
       for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
         send(message)
       }
       touch.tapped(button, at: time)
-      practised { $0.tapped(fingers: button == Click.primary ? 1 : 2, at: $1) }
       keys.row { $0.use(held: $1) }
       return place
     }
@@ -258,7 +272,7 @@ extension StageInput {
   }
 
   /// Three fingers tapped: Look Up, at their middle in Touch mode, where the pointer goes first, and at the pointer in
-  /// Trackpad mode.
+  /// Trackpad mode; while the trackpad's lesson is practised, nothing.
   ///
   /// - Parameters:
   ///   - middle: Their middle, in the picture's own points.
@@ -269,6 +283,9 @@ extension StageInput {
       return
     }
     closeTray()
+    guard !practising else {
+      return
+    }
     if case .finger(let middle) = touch.place(middle, in: picture) {
       send(pointer.move(to: middle, in: picture))
     }
@@ -283,11 +300,12 @@ extension StageInput {
     touch.swipe.began(fingers)
   }
 
-  /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once.
+  /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once; while the trackpad's
+  /// lesson is practised it is practice, and none goes.
   ///
   /// - Parameter travel: Their middle's travel since they landed, in the window's points.
   func swipeMoved(by travel: CGPoint) {
-    if let action = touch.swipe.moved(by: travel) {
+    if let action = touch.swipe.moved(by: travel), !practising {
       systemAction(action)
     }
   }
@@ -308,8 +326,15 @@ extension StageInput {
     note(.touch)
     let point = touch.cursor.move(finger, in: picture)
     send(pointer.move(to: point, in: picture))
-    let dragging = pointer.holds
-    practised { $0.moved(by: hypot(finger.travel.x, finger.travel.y), dragging: dragging, at: $1) }
+    let holding: TrackpadLesson.Holding =
+      if !pointer.holds {
+        .nothing
+      } else if pointer.holdsOnly(Click.primary) {
+        .primary
+      } else {
+        .other
+      }
+    practised { $0.moved(by: hypot(finger.travel.x, finger.travel.y), holding: holding, at: $1) }
     return point
   }
 }

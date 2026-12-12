@@ -213,12 +213,12 @@ enum MobileWords {
     comment: "The trackpad's lesson: the button that skips the rest of it"
   )
 
-  /// That the lesson is only practice, so a click doesn't reach the Mac: "Just practice: only the pointer moves on
-  /// Studio."
+  /// That the lesson is only practice, so a click, a scroll, a drag or a swipe doesn't reach the Mac: "Just practice:
+  /// only pointer moves and typing reach Studio."
   static func lessonNote(_ mac: String) -> String {
     String(
-      localized: "Just practice: only the pointer moves on \(mac.inSentence).",
-      comment: "The trackpad's lesson, under each step: clicks, scrolls and drags don't reach the Mac while it runs"
+      localized: "Just practice: only pointer moves and typing reach \(mac.inSentence).",
+      comment: "The trackpad's lesson, under each step: clicks, scrolls, drags and swipes don't reach the Mac"
     )
   }
 

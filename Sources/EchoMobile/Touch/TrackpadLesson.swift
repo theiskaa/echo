@@ -3,9 +3,20 @@ import EchoUI
 
 /// The trackpad's lesson, a step for each of its gestures in their order (``PadGesture``), each passed only by doing
 /// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two, and
-/// a held finger dragging far enough. What is done before a step has stood long enough to be seen doesn't count, so a
-/// gesture already under way as the lesson begins, or as a step comes, never passes a step the person didn't see. Pure.
+/// a held finger dragging far enough with the primary button alone. What is done before a step has stood long enough
+/// to be seen doesn't count, so a gesture already under way as the lesson begins, or as a step comes, never passes a
+/// step the person didn't see. Pure.
 nonisolated struct TrackpadLesson: Equatable {
+  /// What the finger moving the pointer holds down.
+  enum Holding: Equatable {
+    /// No button: it only moves the pointer.
+    case nothing
+    /// The primary button alone, as a held finger drags.
+    case primary
+    /// Another button, as two fingers' hold drags.
+    case other
+  }
+
   /// How long a step stands before what is done on the pad counts: about the time to see its picture and read its line.
   /// Unmeasured.
   static let seen = Duration.milliseconds(800)
@@ -45,18 +56,18 @@ nonisolated struct TrackpadLesson: Equatable {
     travel = .zero
   }
 
-  /// One finger moved the pointer, its button up or held.
+  /// One finger moved the pointer, a button up or held.
   ///
   /// - Parameters:
   ///   - distance: How far it moved, in points on the glass.
-  ///   - dragging: Whether a button is held, as a hold or a tap before it pressed one.
+  ///   - holding: What it holds down.
   ///   - time: When.
   /// - Returns: Whether that passed the step.
-  mutating func moved(by distance: CGFloat, dragging: Bool, at time: Duration) -> Bool {
+  mutating func moved(by distance: CGFloat, holding: Holding, at time: Duration) -> Bool {
     switch step {
-    case .move where !dragging:
+    case .move where holding == .nothing:
       return went(distance, needed: Self.moveTravel, at: time)
-    case .drag where dragging:
+    case .drag where holding == .primary:
       return went(distance, needed: Self.dragTravel, at: time)
     default:
       return false

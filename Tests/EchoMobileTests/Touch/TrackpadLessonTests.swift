@@ -10,7 +10,7 @@ struct TrackpadLessonTests {
 
   // What the person does on the pad.
   private enum Done {
-    case slide(CGFloat, dragging: Bool)
+    case slide(CGFloat, holding: TrackpadLesson.Holding)
     case tap(Int)
     case scroll(CGFloat)
   }
@@ -21,11 +21,14 @@ struct TrackpadLessonTests {
     let move = TrackpadLesson.moveTravel
     let drag = TrackpadLesson.dragTravel
     let tries: [(PadGesture?, [Done], Done)] = [
-      (.move, [.tap(1), .slide(move, dragging: true)], .slide(move, dragging: false)),
+      (
+        .move, [.tap(1), .slide(move, holding: .primary), .slide(move, holding: .other)],
+        .slide(move, holding: .nothing)
+      ),
       (.click, [.scroll(TrackpadLesson.scrollTravel), .tap(2)], .tap(1)),
       (.scroll, [.tap(1), .tap(2)], .scroll(TrackpadLesson.scrollTravel)),
       (.rightClick, [.tap(1)], .tap(2)),
-      (.drag, [.slide(drag, dragging: false)], .slide(drag, dragging: true)),
+      (.drag, [.slide(drag, holding: .nothing), .slide(drag, holding: .other)], .slide(drag, holding: .primary)),
     ]
     var time = Duration.zero
     for (step, wrong, right) in tries {
@@ -45,8 +48,8 @@ struct TrackpadLessonTests {
   func moveTravels() {
     var lesson = TrackpadLesson(at: .zero)
     let half = TrackpadLesson.moveTravel / 2
-    let first = done(&lesson, .slide(half, dragging: false), at: later)
-    let second = done(&lesson, .slide(half, dragging: false), at: later)
+    let first = done(&lesson, .slide(half, holding: .nothing), at: later)
+    let second = done(&lesson, .slide(half, holding: .nothing), at: later)
     #expect(!first)
     #expect(second)
   }
@@ -55,8 +58,8 @@ struct TrackpadLessonTests {
   func unseenDoesntCount() {
     let start = Duration.seconds(10)
     var lesson = TrackpadLesson(at: start)
-    let early = done(&lesson, .slide(TrackpadLesson.moveTravel * 2, dragging: false), at: start)
-    let seen = done(&lesson, .slide(TrackpadLesson.moveTravel, dragging: false), at: start + later)
+    let early = done(&lesson, .slide(TrackpadLesson.moveTravel * 2, holding: .nothing), at: start)
+    let seen = done(&lesson, .slide(TrackpadLesson.moveTravel, holding: .nothing), at: start + later)
     let tapAtOnce = done(&lesson, .tap(1), at: start + later)
     let tapSeen = done(&lesson, .tap(1), at: start + later * 2)
     #expect([early, seen, tapAtOnce, tapSeen] == [false, true, false, true])
@@ -65,8 +68,8 @@ struct TrackpadLessonTests {
   // Does it on the lesson, which says whether that passed a step.
   private func done(_ lesson: inout TrackpadLesson, _ done: Done, at time: Duration) -> Bool {
     switch done {
-    case .slide(let distance, let dragging):
-      lesson.moved(by: distance, dragging: dragging, at: time)
+    case .slide(let distance, let holding):
+      lesson.moved(by: distance, holding: holding, at: time)
     case .tap(let fingers):
       lesson.tapped(fingers: fingers, at: time)
     case .scroll(let distance):

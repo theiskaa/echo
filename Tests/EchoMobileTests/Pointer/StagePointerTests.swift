@@ -20,13 +20,15 @@ struct StagePointerTests {
     #expect(second.last == (try click(down: true, count: 2, half, half)))
   }
 
-  @Test("a press outside the picture sends nothing, and a release always goes")
+  @Test("a press outside the picture sends nothing, nor does its release; a press inside is released even outside it")
   func outsideAndRelease() throws {
     var pointer = StagePointer()
-    let pressed = pointer.press(Click.primary, at: CGPoint(x: -10, y: 10), in: picture, time: .zero)
+    let outside = CGPoint(x: -10, y: 10)
+    let pressed = pointer.press(Click.primary, at: outside, in: picture, time: .zero)
     #expect(pressed.isEmpty)
-    let released = pointer.release(Click.primary, at: CGPoint(x: -10, y: 10), in: picture)
-    #expect(released != nil)
+    #expect(pointer.release(Click.primary, at: outside, in: picture) == nil)
+    _ = pointer.press(Click.primary, at: middle, in: picture, time: .seconds(1))
+    #expect(pointer.release(Click.primary, at: outside, in: picture) != nil)
   }
 
   @Test("a hover outside the picture isn't the Mac's, but a drag that leaves it keeps its button there")

@@ -544,6 +544,7 @@ final class MobileController {
       gesturesOpen = false
       closeSettings()
       preferences.trackpadLessonDone = false
+      stage?.pane.input.lessonAgain()
     case .openSaving:
       savingOpen = visit?.shown?.chrome.saving != nil
     case .closeSaving:

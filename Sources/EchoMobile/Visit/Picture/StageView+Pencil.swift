@@ -38,7 +38,8 @@
       }
       let size = canvas.bounds.size
       let point = input.pointerPoint(in: size)
-      guard input.tap(Click.secondary, at: point, in: size, time: .seconds(CACurrentMediaTime())) != nil else {
+      let time = Duration.seconds(CACurrentMediaTime())
+      guard input.tap(Click.secondary, at: point, in: size, time: time, fingers: false) != nil else {
         return
       }
       showDrawnPointer(at: point, in: size)

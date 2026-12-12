@@ -3,13 +3,19 @@ import EchoWire
 /// What of the stage's input reaches the Mac while the trackpad's lesson is practised: the pointer's moves, keys and
 /// what the keys row sends, but no click, scroll or drag, which the pad answers here as practice, so a first try never
 /// clicks or drags something on the Mac the person didn't mean to. A press or a scroll that began as practice stays
-/// practice to its end, after the lesson too, so the Mac never gets an up whose down it never had, a drag's move with
-/// no press, or a scroll's end or its coast with no start. A let go starts it all over. Pure.
+/// practice to its end, after the lesson too, and one that began for real stays real to its end, its coast too, so the
+/// Mac never gets an up whose down it never had, a drag's move with no press, a scroll's end or its coast with no
+/// start, or a start with no end. A let go starts it all over. Pure.
 nonisolated struct PracticeGate {
   // The buttons pressed as practice, still down here.
   private var pressed: Set<UInt8> = []
-  // Whether a scroll began as practice and hasn't ended.
-  private var scrolling = false
+  // Whether the scroll gesture last begun began as practice: the rest of it and its coast go as it went.
+  private var scrollPractised = false
+
+  /// Whether a button pressed as practice is still down.
+  var holds: Bool {
+    !pressed.isEmpty
+  }
 
   /// Whether a message goes to the Mac.
   ///
@@ -41,21 +47,15 @@ nonisolated struct PracticeGate {
   /// Everything was let go on the Mac: nothing practised is held back any more.
   mutating func letGo() {
     pressed = []
-    scrolling = false
+    scrollPractised = false
   }
 
-  // A scroll goes unless practised: one practised holds back the rest of its gesture and its coast, until a new
-  // gesture begins or a wheel steps, which go once practice is over.
+  // A new scroll gesture or a wheel's step goes unless practised; the rest of a gesture and its coast go as it began.
   private mutating func scrolls(_ scroll: Scroll, practising: Bool) -> Bool {
-    guard !practising else {
-      scrolling = true
-      return false
-    }
     let carriesOn = scroll.momentum != .none || [.changed, .ended, .cancelled].contains(scroll.phase)
-    if scrolling, carriesOn {
-      return false
+    if !carriesOn {
+      scrollPractised = practising
     }
-    scrolling = false
-    return true
+    return !scrollPractised
   }
 }

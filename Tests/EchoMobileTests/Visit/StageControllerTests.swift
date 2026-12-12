@@ -302,6 +302,23 @@ struct StageControllerTests {
     #expect(!stage.pane.lines.gestureTip)
   }
 
+  @Test("the trackpad's lesson begins the first time the room is a trackpad, and once skipped it is kept done")
+  func lessonOnce() async throws {
+    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let input = stage.pane.input
+    _ = controlling(stage)
+    #expect(input.lesson == nil)
+    input.touchMode = .trackpad
+    await eventually { input.lesson != nil }
+    #expect(!preferences.trackpadLessonDone)
+    input.skipLesson()
+    await eventually { preferences.trackpadLessonDone }
+    input.touchMode = .touch
+    input.touchMode = .trackpad
+    await settle(turns: 100)
+    #expect(input.lesson == nil)
+  }
+
   @Test("a scene made again takes the visit it left within two minutes, and forgets it either way")
   func takesLeft() async throws {
     let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }

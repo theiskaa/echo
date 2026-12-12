@@ -6,7 +6,7 @@ public struct TrackpadLessonState: Equatable, Sendable {
   public var gesture: PadGesture
   /// The step's line, "Tap to click".
   public var line: String
-  /// That it is only practice: "Just practice: only the pointer moves on Studio."
+  /// That it is only practice: "Just practice: only pointer moves and typing reach Studio."
   public var note: String
   /// "Skip".
   public var skip: String
