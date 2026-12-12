@@ -43,7 +43,7 @@ struct MacDirectoryTests {
     #expect(directory.toAsk() == ["studio.ts.net", "air.local", "work.ts.net"])
   }
 
-  @Test("a look asks only so many Macs that aren't paired, also over its two rounds, so none holds a paired one back")
+  @Test("a look asks only so many Macs that aren't paired, however many are left, so none holds a paired one back")
   func capped() {
     let numbers = 0..<100
     let many = numbers.map { FoundMac(name: "m\($0)", address: "m\($0).ts.net", online: true) }
@@ -52,7 +52,19 @@ struct MacDirectoryTests {
     #expect(first.first == "air.local")
     #expect(first.count == MacDirectory.othersAsked + 1)
     directory.onNetwork = [FoundMac(name: "mini", address: "mini.local", online: true)]
-    #expect(directory.toAsk(besides: Set(first)).isEmpty)
+    #expect(directory.toAsk(besides: Set(first), othersLeft: 0).isEmpty)
+    #expect(directory.toAsk(besides: Set(first), othersLeft: 2) == ["m24.ts.net", "m25.ts.net"])
+    #expect(directory.asksPaired("air.local"))
+    #expect(!directory.asksPaired("m0.ts.net"))
+  }
+
+  @Test("the tailnet's Macs are left out until the look's own list of them came")
+  func tailnetOnlyOnceHeard() {
+    let listed = [FoundMac(name: "desk", address: "100.64.0.2", online: nil)]
+    var directory = Self.directory(paired: [], tailnet: listed)
+    directory.onNetwork = [FoundMac(name: "mini", address: "mini.local", online: true)]
+    #expect(directory.toAsk(tailnetHeard: false) == ["mini.local"])
+    #expect(directory.toAsk() == ["mini.local", "100.64.0.2"])
   }
 
   @Test("a Mac answering under its tailnet name and its local one is listed once, by the tailnet's")

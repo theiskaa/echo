@@ -91,18 +91,50 @@ public struct MacDirectory: Equatable, Sendable {
     }
   }
 
-  /// The addresses to ask whether they are sharing, each once: the paired Macs first, found, or at the address each
-  /// was opened at and at its route, then the other Macs found and not offline, at most ``othersAsked`` of them, so a
-  /// large tailnet or a busy network never holds a paired Mac back or sends this Mac's certificate to everything on
-  /// it. Of the others, those known to be online come first, the tailnet's then the local network's, and those only
-  /// kept from a list last, so a list gone stale never crowds out a Mac heard now. Every address is asked, also one
-  /// that shares another's name, so two Macs of one name are told apart. The others are chosen before those already
-  /// asked are left out, so a look's second round never asks more of them.
+  /// The addresses to ask whether they are sharing, each once, besides those already asked: the paired Macs first,
+  /// found, or at the address each was opened at and at its route, then the other Macs found and not offline, at most
+  /// `othersLeft` of them, so a large tailnet or a busy network never holds a paired Mac back or sends this Mac's
+  /// certificate to everything on it. Of the others, those known to be online come first, the tailnet's then the
+  /// local network's, and those only kept from a list last, so a list gone stale never crowds out a Mac heard now.
+  /// Every address is asked, also one that shares another's name, so two Macs of one name are told apart.
   ///
-  /// - Parameter asked: Addresses already asked in this look.
-  /// - Returns: Each address once.
-  public func toAsk(besides asked: Set<String> = []) -> [String] {
-    let everyFound = onTailnet + onNetwork
+  /// - Parameters:
+  ///   - asked: Addresses already asked.
+  ///   - othersLeft: How many more Macs that aren't paired may be asked.
+  ///   - tailnetHeard: Whether the tailnet's list may be asked; when not, its Macs are left out as if none were found.
+  /// - Returns: Each address once, in the order to ask them.
+  public func toAsk(
+    besides asked: Set<String> = [],
+    othersLeft: Int = othersAsked,
+    tailnetHeard: Bool = true
+  ) -> [String] {
+    let everyFound = (tailnetHeard ? onTailnet : []) + onNetwork
+    let mine = pairedAsks(in: everyFound)
+    let present = everyFound.filter { $0.online != false && !mine.contains($0.address) }
+    let others = present.filter { $0.online == true } + present.filter { $0.online == nil }
+    var asking = mine
+    for mac in others where !asking.contains(mac.address) {
+      asking.append(mac.address)
+    }
+    let fresh = asking.filter { !asked.contains($0) }
+    let pairedFresh = fresh.filter(mine.contains)
+    let othersFresh = fresh.filter { !mine.contains($0) }
+      .prefix(max(othersLeft, 0))
+    return pairedFresh + othersFresh
+  }
+
+  /// Whether asking `address` asks a paired Mac: one found by its name, where it was opened, or its route. Those
+  /// aren't counted against the Macs that aren't paired.
+  ///
+  /// - Parameter address: An address to ask.
+  /// - Returns: Whether it is a paired Mac's.
+  public func asksPaired(_ address: String) -> Bool {
+    let asks = pairedAsks(in: onTailnet + onNetwork)
+    return asks.contains(address)
+  }
+
+  // The paired Macs' addresses to ask, in order: each found by its name, else where it was opened and its route.
+  private func pairedAsks(in everyFound: [FoundMac]) -> [String] {
     var asking: [String] = []
     func add(_ address: String) {
       guard !address.isEmpty, !asking.contains(address) else {
@@ -111,8 +143,7 @@ public struct MacDirectory: Equatable, Sendable {
       asking.append(address)
     }
     let present = everyFound.filter { $0.online != false }
-    let isPaired = { (mac: FoundMac) in paired.contains { Self.sameByName($0, mac) } }
-    for mac in present where isPaired(mac) {
+    for mac in present where paired.contains(where: { Self.sameByName($0, mac) }) {
       add(mac.address)
     }
     for mac in paired where !everyFound.contains(where: { Self.sameByName(mac, $0) }) {
@@ -123,14 +154,7 @@ public struct MacDirectory: Equatable, Sendable {
         }
       }
     }
-    let others = present.filter { !isPaired($0) }
-    let known = others.filter { $0.online == true }
-    let kept = others.filter { $0.online == nil }
-    let first = known + kept
-    for mac in first.prefix(Self.othersAsked) {
-      add(mac.address)
-    }
-    return asking.filter { !asked.contains($0) }
+    return asking
   }
 
   /// The key to expect at `address`: the paired Mac's whose route it is, so a stranger at a route gone stale is no
