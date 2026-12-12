@@ -5,8 +5,6 @@ import SwiftUI
 enum SheetLayout {
   /// The most the column takes across.
   static let column: CGFloat = 600
-  /// From the top of the page's room to the column.
-  static let columnTop: CGFloat = 40
   /// Between the column's parts.
   static let sectionGap: CGFloat = 28
   /// Around a sheet's bar: nearer the sheet's top and sides than a column is, with more under it than over it.
