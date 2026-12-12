@@ -1,8 +1,9 @@
-import EchoLink
 import EchoTestSupport
+import Synchronization
 import Testing
 
 @testable import EchoHost
+@testable import EchoLink
 
 extension HostServiceTests {
   @Test(
@@ -79,5 +80,56 @@ extension HostServiceTests {
     let request = PairingRequest(name: "Home", code: SampleCode.code)
     #expect(!(await service.ask(request, 1, from: viewerKey)))
     #expect(states.all.allSatisfy { $0.request == nil })
+  }
+
+  @Test(
+    "a Mac allowed as this Mac fills is told no, whatever the person answered",
+    .timeLimit(.minutes(1))
+  )
+  func allowedAsItFills() async throws {
+    let full = Ending()
+    let (service, _, _, states) = try make(full: full)
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    let id = try await waitForRequest(states)
+    full.finish()
+    await service.decide(true, id: id, control: true, remember: false)
+    #expect(await entered == nil)
+    close()
+    await served
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test(
+    "a Mac the person allowed and asked to remember is never saved once this Mac fills as it would be",
+    .timeLimit(.minutes(1))
+  )
+  func rememberedAsItFills() async throws {
+    let full = Ending()
+    let filling = Atomic(false)
+    let kept = ListKeeping.unsaved()
+    // The list is read as the Mac is about to be saved: this Mac fills right then.
+    let keeping = ListKeeping(
+      read: {
+        if filling.load(ordering: .relaxed) {
+          full.finish()
+        }
+        return kept.read()
+      },
+      write: kept.write
+    )
+    let (service, store, _, states) = try make(full: full, keeping: keeping)
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    let id = try await waitForRequest(states)
+    filling.store(true, ordering: .relaxed)
+    await service.decide(true, id: id, control: true, remember: true)
+    #expect(await entered == nil)
+    close()
+    await served
+    filling.store(false, ordering: .relaxed)
+    #expect(await store.confirmed(viewerKey) == nil)
   }
 }

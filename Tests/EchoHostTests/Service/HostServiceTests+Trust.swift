@@ -60,6 +60,25 @@ extension HostServiceTests {
   }
 
   @Test(
+    "a Remember chosen for a Mac forgotten here since it was asked about is never saved, and the Mac isn't let in",
+    .timeLimit(.minutes(1))
+  )
+  func forgottenWhileAsked() async throws {
+    let (service, store, _, states) = try make()
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(host)
+    async let entered = try? Self.enter(viewer, knowsMac: false)
+    let id = try await waitForRequest(states)
+    try await service.stopAllowing(viewerKey)
+    await service.decide(true, id: id, control: true, remember: true)
+    #expect(await entered == nil)
+    close()
+    await served
+    #expect(await store.confirmed(viewerKey) == nil)
+    #expect(states.all.allSatisfy { $0.viewer == nil })
+  }
+
+  @Test(
     "a Mac whose leave to control is taken back before its session starts only watches",
     .timeLimit(.minutes(1))
   )

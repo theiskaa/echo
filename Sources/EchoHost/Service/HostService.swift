@@ -8,6 +8,8 @@ import Foundation
 public actor HostService {
   struct Waiting {
     let number: Int
+    // How many times its leave was taken back as it began to be asked about.
+    let revocations: Int
     let request: PairingRequest
     let answer: CheckedContinuation<Bool, Never>
     let expiry: Task<Void, Never>
@@ -36,6 +38,9 @@ public actor HostService {
   struct Choice {
     let control: Bool
     let remember: Bool
+    // How many times the Mac's leave was taken back as it was asked about, so a Remember chosen then never puts back
+    // what a Forget since took away.
+    let revocations: Int
   }
 
   // Enough for a mistyped name or a second try, too few to keep trying until the code matches another Mac's, or to
@@ -94,8 +99,9 @@ public actor HostService {
   var choices: [Int: Choice] = [:]
   // The links whose Mac the person allowed and asked to remember, saved, until their session is seated.
   var remembered: Set<Int> = []
-  // How many times each key was taken back here, so a Mac being let in as it is is turned away before its session.
-  var revoked: [KeyHash: Int] = [:]
+  // How many times each key was taken back here, so a Mac being let in as it is, or remembered as the person chose
+  // then, is turned away before its session.
+  nonisolated let revocations = Revocations()
   var current: Current?
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
@@ -252,8 +258,11 @@ public actor HostService {
     }
     answer(false)
     endInvites()
-    state.problem = .overfull
-    state.isFull = true
+    // Said at once, so no one hears of the one without the other.
+    var filled = state
+    filled.problem = .overfull
+    filled.isFull = true
+    state = filled
   }
 
   /// This Mac's name changed: the next Mac to connect is welcomed with it. The local network's advert keeps the name it
@@ -336,7 +345,7 @@ public actor HostService {
   /// - Parameter key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved.
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
-    revoked[key, default: 0] += 1
+    revocations.revoke(key)
     try await store.stopAllowing(key)
     await drops.drop(key)
     await fetches.drop(key)

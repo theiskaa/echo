@@ -85,7 +85,7 @@ extension HostService {
   // never queues one that is allowed behind their reads; one it allows is read again whole first, as another copy of
   // Echo may have taken its leave back.
   private func admit(_ link: Link, _ number: Int) async -> Guest? {
-    let revocations = revoked[link.peer] ?? 0
+    let revocations = revocations.count(of: link.peer)
     var known: PairedMac?
     if store.allowedHere.contains(link.peer) {
       known = await store.confirmed(link.peer)
@@ -163,7 +163,8 @@ extension HostService {
     // said hello turns it away, whatever the list says by now.
     let listed = remembered.remove(guest.number) != nil || guest.known != nil
     let still = listed ? await store.confirmed(link.peer) : nil
-    let forgotten = (listed && still?.mayConnectHere != true) || (revoked[link.peer] ?? 0) != guest.revocations
+    let forgotten =
+      (listed && still?.mayConnectHere != true) || !revocations.stands(link.peer, since: guest.revocations)
     let control = chosen && (!listed || still?.mayControl == true)
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
@@ -198,9 +199,12 @@ extension HostService {
       letGo: letGo,
       done: done
     )
-    state.viewer = guest.viewer
-    state.viewerKey = link.peer
-    state.viewerMayControl = control
+    // Said at once, so no one hears of the viewer before what it may do.
+    var seated = state
+    seated.viewer = guest.viewer
+    seated.viewerKey = link.peer
+    seated.viewerMayControl = control
+    state = seated
     return Seat(
       number: guest.number,
       link: link,

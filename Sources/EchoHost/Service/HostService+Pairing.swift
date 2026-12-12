@@ -13,7 +13,13 @@ extension HostService {
     guard let waiting, waiting.request.id == id else {
       return
     }
-    choices[waiting.number] = Choice(control: control, remember: remember)
+    // Once this Mac keeps too much no Mac is let in, whatever the answer.
+    let allowed = allowed && !full.hasEnded
+    choices[waiting.number] = Choice(
+      control: control,
+      remember: remember,
+      revocations: waiting.revocations
+    )
     answer(allowed)
   }
 
@@ -91,21 +97,30 @@ extension HostService {
     }
   }
 
+  // Saves the Mac as the person chose, unless a Forget of it began since they were asked, or one is under way, or this
+  // Mac now keeps too much: asked as it is saved, so neither can come between. Then it isn't let in.
   func remember(_ viewer: String, key: KeyHash, _ number: Int) async throws(LinkError) {
     guard let choice = choices[number], choice.remember else {
       return
     }
+    let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
+    let saved: Bool
     do {
-      let mac = PairedMac(name: viewer, address: nil, key: key, mayConnectHere: true, mayControl: choice.control)
-      try await store.remember(mac)
-      remembered.insert(number)
+      saved = try await store.remember(mac) { [revocations, full] in
+        revocations.stands(key, since: choice.revocations) && !full.hasEnded
+      }
     } catch {
       state.problem = error
       throw error
     }
+    guard saved else {
+      throw full.hasEnded ? .overfull : .declined(viewer)
+    }
+    remembered.insert(number)
   }
 
   func ask(_ request: PairingRequest, _ number: Int, from key: KeyHash) async -> Bool {
+    let revocations = revocations.count(of: key)
     // The list is read whole for the Mac about to be asked about, one at a time, so a Mac another copy of Echo allowed
     // since connects as paired from its next hello; this one is still asked about, its code on both Macs.
     _ = await store.confirmed(key)
@@ -127,7 +142,13 @@ extension HostService {
           }
           self.withdraw(request.id)
         }
-        waiting = Waiting(number: number, request: request, answer: answer, expiry: expiry)
+        waiting = Waiting(
+          number: number,
+          revocations: revocations,
+          request: request,
+          answer: answer,
+          expiry: expiry
+        )
         state.request = request
       }
     } onCancel: {
