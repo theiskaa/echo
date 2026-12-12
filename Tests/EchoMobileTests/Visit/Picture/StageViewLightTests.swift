@@ -1,5 +1,6 @@
 #if os(iOS)
   import CoreGraphics
+  import EchoTestSupport
   import EchoUI
   import Testing
   import UIKit
@@ -36,11 +37,22 @@
       }
     }
 
+    @Test("zoomed so no pad shows, the fingers' places are no longer worked out as they move, and come back at Fit")
+    func zoomedPlacesNothing() throws {
+      try trackpad { stage, fingers in
+        #expect(fingers.placing)
+        stage.stand(at: nil)
+        #expect(!fingers.placing)
+        stage.stand(at: picture)
+        #expect(fingers.placing)
+      }
+    }
+
     // Runs `body` with Studio controlled in Trackpad mode on a stage an upright phone's size, in a window of the
     // test's own, the picture at its top and the pad under it, and the watch of every finger the stage has.
     private func trackpad(_ body: (StageView, FingerWatch) throws -> Void) throws {
       try UIWindow.test { window in
-        let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPhone)
+        let pane = StageSample.pane(pointing: .trackpad, shape: nil, device: .iPhone, clock: ManualClock())
         pane.room(PictureRoom(whole: room))
         let stage = StageView(pane: pane)
         stage.frame = CGRect(origin: .zero, size: room)

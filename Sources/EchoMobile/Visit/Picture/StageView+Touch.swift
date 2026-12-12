@@ -46,13 +46,13 @@
       fingerWatch = watch
     }
 
-    /// The fingers' places are followed only while the room is a trackpad, whose lights show them; off it the lights
-    /// go at once.
-    ///
-    /// - Parameter onTrackpad: Whether the room is a trackpad.
-    func watchFingers(onTrackpad: Bool) {
-      fingerWatch?.placing = onTrackpad
-      if !onTrackpad {
+    /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
+    /// zoomed, held sideways or covered so no pad shows, or off the trackpad, nothing is worked out for them as they
+    /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes.
+    func watchFingers() {
+      let placing = pane?.input.roomIsTrackpad == true && pad != nil
+      fingerWatch?.placing = placing
+      if !placing {
         marks.light([:], dragging: false)
       }
     }
@@ -120,6 +120,8 @@
         }
         fingers.held = button
         fingers.track.began(at: here, time: now)
+        // The hold drags now: its light takes the drag's tint though no finger moved.
+        fingerWatch?.placeAgain()
         if one, pane?.haptics() == true {
           pressFeel.impactOccurred(at: here)
         }

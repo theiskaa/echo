@@ -54,7 +54,7 @@
             pointing: pointing,
             shape: sample.shape,
             device: kind,
-            watching: sample.watch,
+            watching: sample.watch || MobileGallery<EmptyView, EmptyView>.watches(sample.name),
             caret: sample.caret
           )
           pane = made

@@ -21,8 +21,8 @@
       let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
       gestures.pointer(hover, on: self, cutShort: false)
       gestures.primary(press, on: self)
-      gestures.pointer(secondary, on: self, cutShort: false)
-      gestures.pointer(middle, on: self, cutShort: false)
+      gestures.click(secondary, on: self)
+      gestures.click(middle, on: self)
       gestures.pointer(pinch, on: self, cutShort: true)
     }
 
@@ -41,9 +41,11 @@
       let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: uncovered.size) ?? now
       guard next != now else {
         glider.stop()
+        map.pushes(.zero)
         return
       }
       scroll(to: next, by: .hand)
+      map.pushes(Self.way(step))
       guard let pointerAt else {
         return
       }
@@ -150,6 +152,7 @@
         glider.start(in: window?.windowScene)
       } else {
         glider.stop()
+        map.pushes(.zero)
       }
     }
   }

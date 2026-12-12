@@ -53,6 +53,16 @@
       PreviewStates.mobileMains.map(\.name)
     }
 
+    /// Whether the sample by `name` only watches its Mac, so a live stage stood over it watches too and its ring,
+    /// card and bar agree.
+    ///
+    /// - Parameter name: The sample's name.
+    /// - Returns: Whether it watches; false for a sample with no visit, or none by that name.
+    public static func watches(_ name: String) -> Bool {
+      let found = PreviewStates.mobileMains.first { $0.name == name }
+      return found?.state.picture?.chrome.mode == .watching
+    }
+
     /// Creates the gallery.
     ///
     /// - Parameters:

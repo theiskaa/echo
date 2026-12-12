@@ -25,13 +25,15 @@
     ///   - device: The kind of device it runs on.
     ///   - watching: Whether it only watches Studio rather than controls it.
     ///   - caret: Whether focus goes into a stand-in text field whose caret moves as the person types.
+    ///   - clock: What its timing runs on: the real clock on a device, a test's own clock in a test.
     /// - Returns: The pane.
     static func pane(
       pointing: TouchMode,
       shape: CGSize?,
       device: DeviceKind,
       watching: Bool = false,
-      caret: Bool = false
+      caret: Bool = false,
+      clock: any Clock<Duration> = ContinuousClock()
     ) -> StagePane {
       let pixels = shape ?? studio
       let display = DisplayInfo(
@@ -43,7 +45,7 @@
         pointHeight: UInt32(pixels.height / 2)
       )
       let clipboard = MobileClipboard(.empty)
-      let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ContinuousClock())
+      let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
       let stream = SampleStream(pane: pane) { size, part, mark in

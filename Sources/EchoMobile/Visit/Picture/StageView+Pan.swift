@@ -53,12 +53,15 @@
         return false
       }
       let push = PointerPush.push(pointer, in: uncovered)
-      if push != .zero {
-        let now = scroller.contentOffset
-        scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
-        pushed = CGPoint(x: Self.way(push.dx), y: Self.way(push.dy))
-        map.pushes(pushed)
+      guard push != .zero else {
+        // Back from the edge, the map no longer lines it; the way it was last pushed is kept for the lift's ask.
+        map.pushes(.zero)
+        return true
       }
+      let now = scroller.contentOffset
+      scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
+      pushed = Self.way(push)
+      map.pushes(pushed)
       return true
     }
 
@@ -94,8 +97,16 @@
       }
     }
 
-    // Which way a move goes, by sign: none for none.
-    private static func way(_ move: CGFloat) -> CGFloat {
+    /// Which way a move goes, by sign across and down: none for none.
+    ///
+    /// - Parameter move: The move.
+    /// - Returns: Its way.
+    static func way(_ move: CGVector) -> CGPoint {
+      CGPoint(x: sign(move.dx), y: sign(move.dy))
+    }
+
+    // Which way a move goes along one side, by sign: none for none.
+    private static func sign(_ move: CGFloat) -> CGFloat {
       move == .zero ? .zero : move < .zero ? -1 : 1
     }
 

@@ -23,6 +23,16 @@ struct OverlayReachTests {
     #expect(OverlayReach.frame(map) == map)
   }
 
+  @Test("a short map against the stage's top is reached in a whole target moved down inside the stage")
+  func keptInside() {
+    let stage = CGRect(x: 0, y: 0, width: 402, height: 700)
+    let map = CGRect(x: 310, y: 8, width: 84, height: 23.6)
+    let reach = OverlayReach.frame(map, in: stage)
+    #expect(reach.minY == stage.minY)
+    #expect(reach.height == ZoomHintLook.reach)
+    #expect(reach.contains(CGPoint(x: map.midX, y: map.maxY)))
+  }
+
   @Test("the hint's reach and the map's stay above the stats card, so a tap on either never lands on it")
   func clearOfTheStats() {
     let hint = CGRect(x: 100, y: ZoomHintLook.top, width: 60, height: ZoomHintLook.height)

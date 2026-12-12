@@ -216,20 +216,21 @@
       pane?.step(in: true)
     }
 
-    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and 100%, each as a key would.
+    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and Actual size, each as a key would, named as the
+    /// zoom hint names those zooms.
     ///
-    /// - Parameters:
-    ///   - fit: Fit's name.
-    ///   - actual: 100%'s name.
+    /// - Parameter fit: Fit's name.
     /// - Returns: The actions.
-    func zoomActions(fit: String, actual: String) -> [UIAccessibilityCustomAction] {
+    func zoomActions(fit: String) -> [UIAccessibilityCustomAction] {
       [
         UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.pane?.step(in: true) ?? false },
         UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in
           self?.pane?.step(in: false) ?? false
         },
         UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoom(to: .fit) == .zooms },
-        UIAccessibilityCustomAction(name: actual) { [weak self] _ in self?.zoom(to: .zoomed(1)) == .zooms },
+        UIAccessibilityCustomAction(name: MobileWords.actualSize) { [weak self] _ in
+          self?.zoom(to: .zoomed(1)) == .zooms
+        },
       ]
     }
 
@@ -287,16 +288,42 @@
       let now = scroller.contentOffset
       let room = uncovered.size
       let step = CGPoint(x: room.width * way.dx * Self.moveShare, y: room.height * way.dy * Self.moveShare)
-      let offset = layout.offset(CGPoint(x: now.x + step.x, y: now.y + step.y), room: room)
-      guard offset != now else {
+      guard moveByHand(to: layout.offset(CGPoint(x: now.x + step.x, y: now.y + step.y), room: room)) else {
         return false
       }
-      scroll(to: offset, by: .hand)
-      rests(at: offset)
       if let said = accessibilityValue {
         AccessibilityNotification.PageScrolled(said)
           .post()
       }
+      return true
+    }
+
+    /// Moves the zoomed view straight to `middle`, as shares of the display, in the middle of what shows, as a drag in
+    /// the map asks at the zoom that shows.
+    ///
+    /// - Parameter middle: The place.
+    /// - Returns: Whether it could: not at Fit, nor while a zoom moves the view.
+    func jump(to middle: CGPoint) -> Bool {
+      guard zooming.isIdle, let layout, !layout.fits else {
+        return false
+      }
+      let room = uncovered.size
+      moveByHand(to: layout.offset(ShownPart.offset(middle: middle, room: room, picture: layout.size), room: room))
+      return true
+    }
+
+    // The person moved the view to `offset`, by the map or VoiceOver: it is theirs, so the caret isn't followed until
+    // they type, the Mac is asked once for what shows there, and Trackpad mode's pointer comes into sight with it.
+    @discardableResult
+    private func moveByHand(to offset: CGPoint) -> Bool {
+      guard offset != scroller.contentOffset else {
+        return false
+      }
+      stopFollowing()
+      pane?.movedByHand(to: nil)
+      scroll(to: offset, by: .hand)
+      rests(at: offset)
+      keepPointerInSight()
       return true
     }
 
@@ -405,7 +432,7 @@
       pinch.at = trackpadPointer == nil ? point : pinch.at
       zooming = .following(pinch)
       if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)), pane.haptics() {
-        pressFeel.impactOccurred()
+        tapFeel.impactOccurred()
       }
       if shown > fit {
         takeRoom(for: shown)
@@ -526,9 +553,10 @@
       keepPointerInSight()
     }
 
-    // Trackpad mode's pointer, while the person controls a zoomed picture, comes back into what shows once the view
-    // moved without it (``PointerPush/kept(_:in:)``), and the Mac's pointer with it.
-    private func keepPointerInSight() {
+    /// Trackpad mode's pointer, while the person controls a zoomed picture, comes back into what shows once the view
+    /// moved without it, or as control begins on a view moved while watching (``PointerPush/kept(_:in:)``), and the
+    /// Mac's pointer with it.
+    func keepPointerInSight() {
       guard let input = pane?.input, input.controlling, input.touchMode == .trackpad, let layout, !layout.fits else {
         return
       }

@@ -107,12 +107,13 @@
     /// - Returns: Whether it does.
     func reaches(_ point: CGPoint) -> Bool {
       let drawn = layer.presentation() ?? layer
-      let reach = OverlayReach.frame(frame)
+      let reach = OverlayReach.frame(frame, in: superview?.bounds)
       return (shows || drawn.opacity > .zero) && reach.contains(point)
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-      let reach = OverlayReach.frame(bounds)
+      let room = superview.map { convert($0.bounds, from: $0) }
+      let reach = OverlayReach.frame(bounds, in: room)
       return reach.contains(point)
     }
 

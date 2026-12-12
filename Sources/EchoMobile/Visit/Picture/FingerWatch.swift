@@ -86,6 +86,11 @@
       }
     }
 
+    /// Tells where the fingers down are again, though none moved, as when what their lights show changes.
+    func placeAgain() {
+      place()
+    }
+
     // Where the fingers down are now, while anyone asks.
     private func place() {
       guard placing else {

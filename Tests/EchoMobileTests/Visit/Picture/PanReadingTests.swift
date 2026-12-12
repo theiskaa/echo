@@ -17,29 +17,4 @@
       #expect(pan.velocity(in: view) == .zero)
     }
   }
-
-  // A pan as UIKit's behaves: setting its translation sets its velocity to zero.
-  private final class SettlingPan: UIPanGestureRecognizer {
-    private var travel: CGPoint
-    private var speed: CGPoint
-
-    init(travel: CGPoint, velocity: CGPoint) {
-      self.travel = travel
-      speed = velocity
-      super.init(target: nil, action: nil)
-    }
-
-    override func translation(in view: UIView?) -> CGPoint {
-      travel
-    }
-
-    override func velocity(in view: UIView?) -> CGPoint {
-      speed
-    }
-
-    override func setTranslation(_ translation: CGPoint, in view: UIView?) {
-      travel = translation
-      speed = .zero
-    }
-  }
 #endif

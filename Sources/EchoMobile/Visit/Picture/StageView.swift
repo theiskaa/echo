@@ -78,7 +78,8 @@
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
     /// The firm tap one finger's hold gives as its button goes down, made ready as a finger lands.
     private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .rigid, view: self)
-    /// The tap a tap to click gives in Trackpad mode, made ready as a finger lands.
+    /// The light tap a tap to click gives in Trackpad mode, and a pinch as it reaches Fit or the closest zoom, made
+    /// ready as a finger lands.
     private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
@@ -160,6 +161,9 @@
         let point = touch.location(in: self)
         return hint.reaches(point) || map.reaches(point)
       }
+      gestures.landedAside = { [weak self] in
+        self?.pane?.input.controlTouched()
+      }
       hint.tapped = { [weak self] in
         self?.zoom(to: .fit)
       }
@@ -167,7 +171,7 @@
         self?.zoom(to: .fit)
       }
       map.dragged = { [weak self] place in
-        guard let self, let shown = pane?.zoom else {
+        guard let self, let shown = pane?.zoom, !jump(to: place) else {
           return
         }
         zoom(to: shown, middle: place)
@@ -240,11 +244,12 @@
         setNeedsLayout()
       }
       apply(pane.input.touchMode)
+      watchFingers()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
       accessibilityHint = pane.input.roomIsTrackpad ? pane.chrome.map { MobileWords.trackpadHint($0.name) } : nil
       if let chrome = pane.chrome, zoomActions.isEmpty {
-        zoomActions = zoomActions(fit: chrome.fit, actual: chrome.actual)
+        zoomActions = zoomActions(fit: chrome.fit)
       }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
@@ -269,6 +274,7 @@
       pictureFrame = frame
       setNeedsLayout()
       layoutIfNeeded()
+      watchFingers()
     }
 
     /// A touch over the room's foot, where the keys row, the strip of typed text or Echo's keyboard stand, is theirs
@@ -555,7 +561,8 @@
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
       }
-      watchFingers(onTrackpad: mode == .trackpad && controlling)
+      keepPointerInSight()
+      watchFingers()
       scrollsItself()
       backSwipes()
     }

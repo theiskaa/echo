@@ -1,6 +1,8 @@
 #if os(iOS)
   import CoreGraphics
+  import EchoTestSupport
   import EchoUI
+  import EchoWire
   import Testing
   import UIKit
 
@@ -44,6 +46,69 @@
       }
     }
 
+    @Test("a drag in the map at the same zoom moves the view at once: no settle runs, and the Mac is asked once")
+    func mapDragJumps() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        var told: [Viewport] = []
+        pane.events.resized = { told.append($0) }
+        stage.map.dragged(CGPoint(x: 1, y: 1))
+        #expect(stage.zooming.isIdle)
+        #expect(told.count == 1)
+        let region = try #require(told.last?.region)
+        let part = try #require(pane.ask.part)
+        #expect(abs(part.maxX - 1) < 0.01)
+        #expect(region.width > 0)
+      }
+    }
+
+    @Test("taking control in Trackpad mode of a view moved away from the pointer while watching brings it into sight")
+    func takingControlKeepsPointer() throws {
+      try zoomed(pointing: .trackpad, watching: true) { stage, pane in
+        stage.map.dragged(CGPoint(x: 1, y: 1))
+        let layout = try #require(stage.layout)
+        let part = try #require(stage.shownPart(layout))
+        #expect(!part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+        var chrome = try #require(pane.chrome)
+        chrome.mode = .controlling
+        pane.draw(chrome)
+        stage.update()
+        #expect(pane.input.controlling)
+        #expect(part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+      }
+    }
+
+    @Test("a VoiceOver move of the view in Trackpad mode brings the pointer along, and stops following the caret")
+    func voiceOverMoveKeepsPointer() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        let now = stage.scroller.contentOffset
+        stage.following = (FollowSpring(from: now, to: now, response: Motion.follow), nil)
+        #expect(stage.moveView(CGVector(dx: 1, dy: 0)))
+        #expect(stage.following == nil)
+        let layout = try #require(stage.layout)
+        let part = try #require(stage.shownPart(layout))
+        #expect(part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+      }
+    }
+
+    @Test("VoiceOver names the zoom at the display's own size Actual size, as the zoom hint does")
+    func actualSizeName() throws {
+      try zoomed(pointing: .touch) { stage, _ in
+        let names = stage.accessibilityCustomActions?.map(\.name) ?? []
+        #expect(names.contains(MobileWords.actualSize))
+      }
+    }
+
+    @Test("with Reduce Motion, Fit from a zoom comes to rest at once, without a settle")
+    func reduceMotionFit() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        stage.marks.reduceMotion = true
+        #expect(pane.ask(.fit) == .zooms)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoomed == nil)
+        #expect(stage.layout?.fits == true)
+      }
+    }
+
     @Test("VoiceOver can move the view while zoomed, and says where it stands")
     func voiceOverMoves() throws {
       try zoomed(pointing: .touch) { stage, _ in
@@ -58,11 +123,21 @@
       }
     }
 
-    // Runs `body` with Studio controlled on a stage an upright phone's size, in a window of the test's own, at 100%
-    // about the display's middle.
-    private func zoomed(pointing: TouchMode, _ body: (StageView, StagePane) throws -> Void) throws {
+    // Runs `body` with Studio controlled, or watched, on a stage an upright phone's size, in a window of the test's
+    // own, at 100% about the display's middle.
+    private func zoomed(
+      pointing: TouchMode,
+      watching: Bool = false,
+      _ body: (StageView, StagePane) throws -> Void
+    ) throws {
       try UIWindow.test { window in
-        let pane = StageSample.pane(pointing: pointing, shape: nil, device: .iPhone)
+        let pane = StageSample.pane(
+          pointing: pointing,
+          shape: nil,
+          device: .iPhone,
+          watching: watching,
+          clock: ManualClock()
+        )
         pane.room(PictureRoom(whole: room))
         let stage = StageView(pane: pane)
         stage.frame = CGRect(origin: .zero, size: room)
