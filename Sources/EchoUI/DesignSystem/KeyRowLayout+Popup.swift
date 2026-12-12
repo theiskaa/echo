@@ -19,15 +19,16 @@ extension KeyRowLayout {
     return (.bottom, key.midX)
   }
 
-  /// Where the arrows' dial stands while a finger holds their joystick, kept inside the window: over the key at its
-  /// full size where the room above holds it; smaller where the room above holds less, down to ``dialLeastScale`` of
-  /// the key; and where not even that fits, as on a phone in landscape with the keyboard up, beside the key toward the
-  /// row's middle, its foot level with the key's, still clear of the thumb.
+  /// Where the arrows' dial stands while a finger holds their joystick, kept inside the row's room (``room``): over the
+  /// key at its full size where the room above holds it; smaller where the room above holds less, down to
+  /// ``dialLeastScale`` of the key; and where not even that fits, as on a phone in landscape with the keyboard up,
+  /// beside the key toward the row's middle, its foot level with the key's, still clear of the thumb, as large as the
+  /// room beside holds and never smaller than the key.
   ///
   /// - Parameters:
   ///   - key: The joystick's frame in the row.
   ///   - row: The row's width.
-  ///   - above: The room between the key's top and the window's top.
+  ///   - above: The room between the key's top and the top of the row's room.
   /// - Returns: Where the dial stands, and its side.
   static func dialPlace(over key: CGRect, row: CGFloat, above: CGFloat) -> DialPlace {
     let full = key.height * dialScale
@@ -41,7 +42,7 @@ extension KeyRowLayout {
         point: CGPoint(x: stand.x, y: key.minY - dialLift)
       )
     }
-    let side = min(full, max(least, above + key.height - dialMargin))
+    let side = min(full, max(key.height, above + key.height - dialMargin))
     let toLeading = key.midX > row / 2
     return DialPlace(
       side: side,

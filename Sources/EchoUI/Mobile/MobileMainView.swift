@@ -178,6 +178,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .accessibilityHidden(!showsPicture)
       keyRow
     }
+    // The room the keys row's dial stays inside, under the window's bar.
+    .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
       proxy.size
     } action: { size in

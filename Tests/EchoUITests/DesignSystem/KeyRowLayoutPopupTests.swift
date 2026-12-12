@@ -51,5 +51,8 @@ struct KeyRowLayoutPopupTests {
     #expect(beside.point.x < 352)
     #expect(beside.point.y == 40)
     #expect(beside.side - 40 <= 60 - KeyRowLayout.dialMargin)
+    let tight = KeyRowLayout.dialPlace(over: key(at: 352), row: 400, above: 20)
+    #expect(tight.side - 40 <= 20 - KeyRowLayout.dialMargin)
+    #expect(tight.side >= 40)
   }
 }

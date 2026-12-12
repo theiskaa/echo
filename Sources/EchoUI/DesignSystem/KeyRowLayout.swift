@@ -66,8 +66,13 @@ public enum KeyRowLayout {
   /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
   /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
   static let dialLeastScale: CGFloat = 2
-  /// The least room left between the dial and the window's top.
+  /// The least room left between the dial and the top of the row's room.
   static let dialMargin = Spacing.s
+  /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A
+  /// row in no such room keeps to the window.
+  public static var room: NamedCoordinateSpace {
+    .named("KeyRowLayout.room")
+  }
   /// The row's other keys while a finger holds the joystick, of their ink: dim enough that the joystick and its dial
   /// lead, light enough that the row still reads as there.
   static let dimmedWhileHeld = 0.35

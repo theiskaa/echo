@@ -188,7 +188,7 @@ struct KeyRow<Strip: View>: View {
         KeyRowCallout(cap: cap)
       }
     case .dial(let lit):
-      let above = room.frame(in: .global).minY + key.minY
+      let above = room.frame(in: KeyRowLayout.room).minY + key.minY
       let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
       pinned(alignment: place.alignment, at: place.point) {
         ArrowDial(lit: lit, side: place.side)
