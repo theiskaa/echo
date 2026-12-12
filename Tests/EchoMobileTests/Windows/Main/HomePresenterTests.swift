@@ -46,7 +46,8 @@ struct HomePresenterTests {
     lastOpened: [String: Date] = [:],
     hasPaired: Bool = true,
     looking: Bool = false,
-    read: Bool = true
+    read: Bool = true,
+    camera: CameraAccess? = .notAsked
   ) -> HomeState {
     let live = visit?.ended == false ? visit?.row(in: macs) : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
@@ -61,7 +62,8 @@ struct HomePresenterTests {
       looking: looking,
       read: read,
       menu: MacRowMenuState(rename: "Rename…", details: "Details", forget: "Forget", macs: [:]),
-      editor: nil
+      editor: nil,
+      camera: camera
     )
   }
 
@@ -148,19 +150,48 @@ struct HomePresenterTests {
     #expect(shown.empty == nil)
   }
 
-  @Test("with no Macs and the list read, the home says so and offers Add a Mac")
-  func noMacs() {
+  @Test("with no Macs and the list read, the home says what to do on the Mac, then Scan Code with Add a Mac under it")
+  func noMacs() throws {
     let shown = home([], hasPaired: false)
+    let empty = try #require(shown.empty)
+    #expect(empty.title == "Add your first Mac")
+    #expect(empty.detail == "Pair once, then see and use it from this iPhone.")
     #expect(
-      shown.empty
-        == HomeEmptyState(
-          title: "No Macs yet",
-          detail: "Add a Mac, and your other Macs on Tailscale show up here too.",
-          add: "Add a Mac"
-        )
+      empty.steps.map { String($0.characters) } == [
+        "On your Mac, open Echo's menu in the menu bar and turn on Share this Mac.",
+        "Choose Pair iPhone or iPad, then scan the code it shows.",
+      ]
     )
+    #expect(empty.action == HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(empty.other?.title == "Other ways to add a Mac")
+    #expect(empty.other?.event == .main(.select(.add)))
     #expect(shown.looking == nil)
     #expect(shown.hint == nil)
+  }
+
+  @Test("with no Macs on a device that can't scan, the home's one button is Add a Mac, and pairing is done here")
+  func noMacsNoCamera() throws {
+    let empty = try #require(home([], hasPaired: false, camera: nil).empty)
+    #expect(String(empty.steps[1].characters) == "Back here, pair it from the Macs nearby, or type its Tailscale name.")
+    #expect(empty.action == HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add))))
+    #expect(empty.other == nil)
+    #expect(empty.note == nil)
+  }
+
+  @Test("with no Macs once the camera can't scan, the home says why, with Open Settings only where the person said no")
+  func noMacsCameraNote() throws {
+    let cameras: [(CameraAccess, String, String?)] = [
+      (.denied, "Echo can't use the camera. Turn on Camera for Echo in Settings.", "Open Settings"),
+      (.restricted, "The camera is off on this iPhone.", nil),
+      (.unavailable, "The camera can't scan right now.", nil),
+    ]
+    for (camera, note, openSettings) in cameras {
+      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
+      #expect(empty.note == note)
+      #expect(empty.openSettings == openSettings)
+      #expect(empty.action.event == .main(.select(.add)))
+    }
+    #expect(home([], hasPaired: false, camera: .allowed).empty?.note == nil)
   }
 
   @Test("until the paired Macs are read the home shows neither Macs nor that there are none")

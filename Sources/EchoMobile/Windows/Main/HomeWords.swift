@@ -3,8 +3,8 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// The home's words on iOS: its headings, its hint, what it says with no Mac, a row's and the open card's line, and
-/// what VoiceOver says of each. A Mac's state is said as the Mac's window says it (``MacWords``).
+/// The home's words on iOS: its headings, its hint, what it says with no Mac, a row's and the open card's line,
+/// and what VoiceOver says of each. A Mac's state is said as the Mac's window says it (``MacWords``).
 enum HomeWords {
   // The app's name, the same in every language.
   static let title = "Echo"
@@ -15,7 +15,18 @@ enum HomeWords {
     localized: "Hold a Mac to rename it, see its details or forget it.",
     comment: "Home: under the list of Macs, once one is paired"
   )
-  static let noMacs = String(localized: "No Macs yet", comment: "Home: its title while this device knows no Mac")
+  static let firstMac = String(
+    localized: "Add your first Mac",
+    comment: "Home: its title while this device knows no Mac"
+  )
+  static let turnOnSharing = AttributedString(
+    localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**.",
+    comment: "Home, while this device knows no Mac: the first step on the Mac; the words in ** are bold"
+  )
+  static let otherWays = String(
+    localized: "Other ways to add a Mac",
+    comment: "Home, while this device knows no Mac: under Scan Code; opens the page for adding a Mac"
+  )
   static let showsDetails = String(
     localized: "Shows its details.",
     comment: "VoiceOver: what a tap does on the row of a Mac that can't be opened now"
@@ -25,10 +36,39 @@ enum HomeWords {
     comment: "VoiceOver: what a tap does on the row of a Mac being opened, or one whose visit ended"
   )
 
-  static let noMacsDetail = String(
-    localized: "Add a Mac, and your other Macs on Tailscale show up here too.",
-    comment: "Home: under No Macs yet; a Mac paired hands this device the person's other Macs on Tailscale"
-  )
+  static func firstMacDetail(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "Pair once, then see and use it from this iPad.",
+        comment: "iPad: the home, under Add your first Mac"
+      )
+    case .iPhone:
+      String(
+        localized: "Pair once, then see and use it from this iPhone.",
+        comment: "iPhone: the home, under Add your first Mac"
+      )
+    }
+  }
+
+  /// The second step: choosing Pair iPhone or iPad on the Mac and scanning its code, where this device can scan, or
+  /// pairing here with the Mac found nearby or by its Tailscale name, where it can't.
+  ///
+  /// - Parameter scans: Whether this device can scan the Mac's code.
+  /// - Returns: The step, the names of what to choose on the Mac in bold.
+  static func pair(scans: Bool) -> AttributedString {
+    if scans {
+      AttributedString(
+        localized: "Choose **Pair iPhone or iPad**, then scan the code it shows.",
+        comment: "Home, while this device knows no Mac: the second step on the Mac; the words in ** are bold"
+      )
+    } else {
+      AttributedString(
+        localized: "Back here, pair it from the Macs nearby, or type its Tailscale name.",
+        comment: "Home, while this device can't scan and knows no Mac: the second step, done on this device"
+      )
+    }
+  }
 
   /// How a Mac is reached, after its state in a line: "Tailscale" or "this network".
   static func reached(_ route: MacRoute) -> String {

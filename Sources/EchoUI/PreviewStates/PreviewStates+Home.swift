@@ -196,10 +196,31 @@
 
     static var homeEmpty: HomeEmptyState {
       HomeEmptyState(
-        title: "No Macs yet",
-        detail: "Add a Mac, and your other Macs on Tailscale show up here too.",
-        add: "Add a Mac"
+        title: "Add your first Mac",
+        detail: "Pair once, then see and use it from this \(SampleDevice.current.name).",
+        steps: [
+          AttributedString(
+            localized: "On your Mac, open **Echo's menu** in the menu bar and turn on **Share this Mac**."
+          ),
+          AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
+        ],
+        action: HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)),
+        other: HomeEmptyAction(title: "Other ways to add a Mac", symbol: "plus", event: .main(.select(.add)))
       )
+    }
+
+    /// The home with no Mac once the person said no to the camera: Add a Mac alone, and over it why, with Open
+    /// Settings.
+    static var homeEmptyCameraDenied: HomeEmptyState {
+      var empty = homeEmpty
+      empty.steps[1] = AttributedString(
+        localized: "Back here, pair it from the Macs nearby, or type its Tailscale name."
+      )
+      empty.action = HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add)))
+      empty.other = nil
+      empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
+      empty.openSettings = "Open Settings"
+      return empty
     }
 
     /// The home with Studio open and watched, and three Macs under "All".
@@ -226,11 +247,24 @@
       atHome(mobileOpening)
     }
 
-    /// The home with no Mac yet, while a look is under way or once it ended.
+    /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: beside it, the
+    /// page for adding a Mac offers Scan Code.
     static func mobileHomeNone(looking: Bool) -> MobileMainState {
-      var state = atHome(mobileAdd(addMacNone))
+      var page = addMacNone
+      page.scan = addMacScanOffer
+      var state = atHome(mobileAdd(page))
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
+      return state
+    }
+
+    /// The home with no Mac once the person said no to the camera: why, with Open Settings, on the home and on the page
+    /// beside it.
+    static var mobileHomeNoneCameraDenied: MobileMainState {
+      var page = addMacScanDenied
+      page.groups = []
+      var state = atHome(mobileAdd(page))
+      state.home.empty = homeEmptyCameraDenied
       return state
     }
 
@@ -250,6 +284,7 @@
         PreviewSample(name: "home-reading", state: mobileHomeReading),
         PreviewSample(name: "home-looking", state: mobileHomeNone(looking: true)),
         PreviewSample(name: "home-empty", state: mobileHomeNone(looking: false)),
+        PreviewSample(name: "home-empty-camera-denied", state: mobileHomeNoneCameraDenied),
         PreviewSample(name: "home-one", state: atHome(mobileHome, macs: [homeWork])),
         PreviewSample(name: "home-few", state: atHome(mobileHome, macs: withWork(homeNotSharing))),
         PreviewSample(

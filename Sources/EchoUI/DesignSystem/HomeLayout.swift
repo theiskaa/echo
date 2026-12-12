@@ -40,7 +40,9 @@ enum HomeLayout {
   /// The tallest the mark grows to: as tall as the bar's own buttons, which every bar has room for, so it is never cut.
   static let markMost = ViewerLayout.barButton
   /// The app's icon over what the home says while it knows no Mac.
-  static let emptyIcon: CGFloat = 64
+  static let emptyIcon: CGFloat = 72
+  /// Above and below the home's sections.
+  static let listPadding = Spacing.s
 
   /// How far above its place the open card starts as it comes in.
   static let cardEntrance: CGFloat = -8
@@ -62,6 +64,14 @@ enum HomeLayout {
   /// - Returns: The inset; none where the column starts before the place.
   static func markInset(column: CGFloat, place: CGFloat) -> CGFloat {
     max(.zero, column - place)
+  }
+
+  /// How tall the home with no Mac stands, so its button sits at the foot of the list's room, at the thumb.
+  ///
+  /// - Parameter room: The list's height.
+  /// - Returns: The height, inside the list's padding.
+  static func emptyHeight(in room: CGFloat) -> CGFloat {
+    max(.zero, room - listPadding * 2)
   }
 
   /// Where the line between two rows that share a card starts: past the tile, under the words.

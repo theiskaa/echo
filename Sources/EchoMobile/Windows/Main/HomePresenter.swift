@@ -7,7 +7,8 @@ import EchoUI
 /// are listed in, under "All" only then. A Mac being opened stays in the list and says where its visit stands, and one
 /// whose visit ended says how until the ending is closed. A sharing Mac's line says how it is reached, and one that
 /// didn't answer or is offline, drawn faded, when it was last opened here. Until the paired Macs are read the home
-/// says nothing: neither that it is looking nor that there are no Macs.
+/// says nothing: neither that it is looking nor that there are no Macs. With none, it says what to do on the Mac and
+/// offers Scan Code first where the device can scan, or says why the camera can't.
 enum HomePresenter {
   /// The home.
   ///
@@ -21,6 +22,8 @@ enum HomePresenter {
   ///   - read: Whether the Macs this device knows have been read.
   ///   - menu: The menu of each paired Mac's row.
   ///   - editor: The editor of a Mac's name and icon, while one is changed.
+  ///   - camera: Whether Echo may use the camera, as the system last said; nil where the device can't scan. The home
+  ///     with no Mac offers Scan Code first while it can.
   /// - Returns: What the home draws.
   static func state(
     macs: [ListedMac],
@@ -31,7 +34,8 @@ enum HomePresenter {
     looking: Bool,
     read: Bool,
     menu: MacRowMenuState,
-    editor: MacEditorState?
+    editor: MacEditorState?,
+    camera: CameraAccess?
   ) -> HomeState {
     let visited = visit?.row(in: macs)
     let open = visit.flatMap { $0.letIn && !$0.ended ? $0 : nil }
@@ -60,15 +64,28 @@ enum HomePresenter {
       heading: card != nil && !listed.isEmpty ? HomeWords.all : nil,
       macs: listed,
       looking: none && looking ? MacWords.lookingForMacs : nil,
-      empty: none && !looking
-        ? HomeEmptyState(
-          title: HomeWords.noMacs,
-          detail: HomeWords.noMacsDetail,
-          add: MacWords.addMacTitle
-        ) : nil,
+      empty: none && !looking ? empty(here: facts.here, camera: camera) : nil,
       hint: hasPaired ? HomeWords.hint : nil,
       menu: menu,
       editor: editor
+    )
+  }
+
+  // What the home says with no Mac: what to do on the Mac in two steps, then Scan Code with the page for adding a Mac
+  // under it; or, where the device can't scan, that page alone, over it why the camera can't where it has one, with
+  // Open Settings where the person said no and can say yes there.
+  private static func empty(here: Here, camera: CameraAccess?) -> HomeEmptyState {
+    let scans = camera == .notAsked || camera == .allowed
+    let add = HomeEmptyAction(title: MacWords.addMacTitle, symbol: "plus", event: .main(.select(.add)))
+    let scan = HomeEmptyAction(title: MobileWords.scanCode, symbol: "qrcode.viewfinder", event: .scan(.open))
+    return HomeEmptyState(
+      title: HomeWords.firstMac,
+      detail: HomeWords.firstMacDetail(here),
+      steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: scans)],
+      action: scans ? scan : add,
+      other: scans ? HomeEmptyAction(title: HomeWords.otherWays, symbol: "plus", event: add.event) : nil,
+      note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
+      openSettings: camera == .denied ? MobileWords.openSettings : nil
     )
   }
 

@@ -221,7 +221,8 @@ enum MobilePresenter {
           forget: MacWords.forget,
           macs: remembered
         ),
-        editor: editor
+        editor: editor,
+        camera: scan.camera
       ),
       selected: selected,
       stage: stage,
@@ -296,13 +297,7 @@ enum MobilePresenter {
     guard let camera else {
       return nil
     }
-    let note: String? =
-      switch camera {
-      case .notAsked, .allowed: nil
-      case .denied: MobileWords.cameraDenied
-      case .restricted: MobileWords.cameraRestricted(here)
-      case .unavailable: MobileWords.cameraUnavailable
-      }
+    let note = MobileWords.cameraNote(camera, here: here)
     return AddMacScanState(
       line: note == nil ? MobileWords.scanLine : listed ? MobileWords.pairWithoutCamera : MobileWords.typeWithoutCamera,
       scan: MobileWords.scanCode,

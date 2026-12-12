@@ -45,8 +45,8 @@ struct HomeList<Live: View>: View {
             LookingRow(title: looking)
           }
           if let empty = home.empty {
-            HomeEmpty(empty: empty, add: oneColumn ? { send(.main(.select(.add))) } : nil)
-              .frame(maxWidth: .infinity)
+            HomeEmpty(empty: empty, actions: oneColumn, send: send)
+              .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height))
           }
           menuHint
         }
@@ -57,7 +57,7 @@ struct HomeList<Live: View>: View {
           columnLeading = leading
         }
         .padding(.horizontal, HomeLayout.inset)
-        .padding(.vertical, Spacing.s)
+        .padding(.vertical, HomeLayout.listPadding)
         .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))

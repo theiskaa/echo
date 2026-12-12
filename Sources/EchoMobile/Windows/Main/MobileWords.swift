@@ -90,6 +90,21 @@ enum MobileWords {
     }
   }
 
+  /// Why Echo can't use the camera, said in Scan Code's place.
+  ///
+  /// - Parameters:
+  ///   - camera: Whether Echo may use the camera, as the system last said.
+  ///   - here: The device Echo runs on.
+  /// - Returns: The sentence; nil while the camera can scan, or hasn't been asked for.
+  static func cameraNote(_ camera: CameraAccess, here: Here) -> String? {
+    switch camera {
+    case .notAsked, .allowed: nil
+    case .denied: cameraDenied
+    case .restricted: cameraRestricted(here)
+    case .unavailable: cameraUnavailable
+    }
+  }
+
   static let scanTitle = String(localized: "Scan the Code", comment: "The scan sheet's title")
   static let cancel = String(localized: "Cancel", comment: "The scan sheet: puts it away with nothing scanned")
 

@@ -36,16 +36,18 @@ struct HomeWordsTests {
     #expect(HomeWords.shows("Studio") == "Shows Studio.")
   }
 
-  @Test("the empty home mentions Tailscale")
-  func emptyMentionsTailscale() {
-    #expect(HomeWords.noMacsDetail == "Add a Mac, and your other Macs on Tailscale show up here too.")
+  @Test("every home sentence that names this device has an iPhone's and an iPad's")
+  func namesTheDevice() {
+    let iPad = HomeWords.firstMacDetail(.iPad)
+    #expect(HomeWords.firstMacDetail(.iPhone) == iPad.replacing("iPad", with: "iPhone"))
+    #expect(iPad.contains("this iPad"))
   }
 
   @Test("no sentence a phone shows says sidebar")
   func noSidebar() {
     let sentences = [
-      HomeWords.title, HomeWords.openNow, HomeWords.all, HomeWords.details, HomeWords.hint, HomeWords.noMacs,
-      HomeWords.noMacsDetail, HomeWords.showsDetails, HomeWords.showsWhereItStands,
+      HomeWords.title, HomeWords.openNow, HomeWords.all, HomeWords.details, HomeWords.hint, HomeWords.firstMac,
+      HomeWords.firstMacDetail(.iPhone), HomeWords.otherWays, HomeWords.showsDetails, HomeWords.showsWhereItStands,
     ]
     for sentence in sentences {
       #expect(!sentence.localizedCaseInsensitiveContains("sidebar"))

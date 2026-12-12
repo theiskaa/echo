@@ -253,6 +253,17 @@ struct MobilePresenterTests {
     #expect(shown.home.macs.isEmpty)
   }
 
+  @Test("the home with no Mac offers Scan Code while the camera can scan, and Add a Mac once it can't")
+  func emptyHomeScans() {
+    let cameras: [(CameraAccess?, MobileEvent)] = [
+      (.notAsked, .scan(.open)), (.allowed, .scan(.open)), (.denied, .main(.select(.add))),
+      (.restricted, .main(.select(.add))), (.unavailable, .main(.select(.add))), (nil, .main(.select(.add))),
+    ]
+    for (camera, event) in cameras {
+      #expect(state([], scan: ScanFacts(camera: camera)).home.empty?.action.event == event)
+    }
+  }
+
   @Test("the home's title is Echo")
   func homeTitle() {
     #expect(state([studio]).home.title == "Echo")
