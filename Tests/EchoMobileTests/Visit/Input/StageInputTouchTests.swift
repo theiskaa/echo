@@ -100,6 +100,38 @@ struct StageInputTouchTests {
     #expect(!touch.learnedTrackpad)
   }
 
+  @Test("Trackpad picked while watching starts the card's reading as control starts, not before")
+  func readingStartsWithControl() {
+    let clock = ManualClock()
+    let (input, _) = StageInput.kept(clock: clock)
+    input.show(.watching)
+    input.touchMode = .trackpad
+    clock.advance(by: TrackpadLearning.reading)
+    input.show(.controlling)
+    useTrackpad(input)
+    #expect(!input.learnedTrackpad)
+    clock.advance(by: TrackpadLearning.reading)
+    useTrackpad(input)
+    #expect(input.learnedTrackpad)
+  }
+
+  @Test("control lost to a cover and given back starts the card's reading over")
+  func readingStartsOverWithControl() {
+    let clock = ManualClock()
+    let (input, _) = StageInput.kept(clock: clock)
+    input.show(.controlling)
+    input.touchMode = .trackpad
+    clock.advance(by: TrackpadLearning.reading)
+    input.cover(true)
+    #expect(!input.controlling)
+    input.cover(false)
+    useTrackpad(input)
+    #expect(!input.learnedTrackpad)
+    clock.advance(by: TrackpadLearning.reading)
+    useTrackpad(input)
+    #expect(input.learnedTrackpad)
+  }
+
   @Test("the room is a trackpad only while the person controls in Trackpad mode")
   func roomIsTrackpad() {
     let (input, _) = StageInput.controlling()
@@ -359,6 +391,12 @@ struct StageInputTouchTests {
   // A slow finger's step over a display the picture's own size.
   private func finger(_ travel: CGPoint, at time: Duration) -> FingerMove {
     FingerMove(travel: travel, speed: 50, time: time, display: picture)
+  }
+
+  // A finger moves Trackpad mode's pointer, then a tap clicks.
+  private func useTrackpad(_ input: StageInput) {
+    input.pointerMoved(finger(CGPoint(x: 10, y: 0), at: .seconds(1)), in: picture)
+    input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
   }
 
   private func swipe(_ input: StageInput, _ travel: CGPoint) {

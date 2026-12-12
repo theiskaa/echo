@@ -22,7 +22,7 @@ struct TrackpadLearningTests {
     learning.used(moved: true, at: TrackpadLearning.reading)
     learning.room(isTrackpad: false, at: TrackpadLearning.reading)
     learning.room(isTrackpad: true, at: .seconds(20))
-    learning.used(tapped: true, at: .seconds(21))
+    learning.used(moved: true, tapped: true, at: .seconds(21))
     #expect(!learning.learned)
     learning.used(tapped: true, at: .seconds(20) + TrackpadLearning.reading)
     #expect(!learning.learned)

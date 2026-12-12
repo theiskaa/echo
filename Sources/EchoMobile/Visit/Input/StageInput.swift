@@ -23,7 +23,7 @@ final class StageInput {
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
   /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click once the trackpad's
-  /// first-use card had stood long enough to be read, so it has done its work.
+  /// first-use card had stood long enough to be read (``TrackpadLearning/reading``), so it has done its work.
   private(set) var learnedTrackpad = false
   // What of the trackpad the person has used since its card was read.
   @ObservationIgnored private var learning = TrackpadLearning()

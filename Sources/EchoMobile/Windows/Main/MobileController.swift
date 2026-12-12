@@ -1071,7 +1071,8 @@ final class MobileController {
   }
 
   // Whether the trackpad's first-use card shows: while the person controls a Mac in Trackpad mode, until they put it
-  // away or use the trackpad, once ever on this device.
+  // away or use the trackpad after it stood long enough to be read (``TrackpadLearning/reading``), once ever on this
+  // device.
   private var showsTrackpadTip: Bool {
     guard let pane = stage?.pane, !preferences.trackpadTipDone else {
       return false

@@ -189,7 +189,8 @@ final class StageController {
         preferences.gestureTipShown = true
       }
     }
-    // The trackpad's first-use card goes for good once the person moved the pointer and clicked with a finger.
+    // The trackpad's first-use card goes for good once the person moved the pointer and clicked with a finger after it
+    // stood long enough to be read (``TrackpadLearning/reading``).
     follow { [weak pane] in
       pane?.input.learnedTrackpad ?? false
     } apply: { learned in

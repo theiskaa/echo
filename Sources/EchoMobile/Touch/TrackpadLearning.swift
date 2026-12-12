@@ -2,7 +2,7 @@
 /// and a tap clicked while the room was a trackpad and its card had stood there long enough to be read. Moving and
 /// tapping is the first thing anyone does on taking control, so the moves and taps of the card's first seconds don't
 /// count: they put the card away before it could be read. Leaving the trackpad starts it over. Pure.
-nonisolated struct TrackpadLearning: Equatable {
+nonisolated struct TrackpadLearning {
   /// How long the card stands before using the trackpad puts it away: about the time to read its title and its twenty
   /// words, unhurried. Unmeasured.
   static let reading = Duration.seconds(5)
