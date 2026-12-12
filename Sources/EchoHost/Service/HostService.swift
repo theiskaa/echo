@@ -48,10 +48,11 @@ public actor HostService {
   let store: PairedMacsStore
   let advert: Advert?
   let tailnet: Tailnet?
-  // This Mac's routes and its own user's other Macs as Tailscale last gave them, and when.
-  var tailnetHeard: (answer: TailnetAnswer, at: Duration)?
-  // The sessions waiting on Tailscale's answer while it is asked.
-  var askingTailnet: [AsyncStream<TailnetAnswer?>.Continuation]?
+  // This Mac's routes and its own user's other Macs as Tailscale last gave them, when the ask that gave them started,
+  // and when it ended.
+  var tailnetHeard: (answer: TailnetAnswer, asked: Duration, at: Duration)?
+  // The ask of Tailscale under way, when it started, and the sessions waiting on its answer.
+  var askingTailnet: (since: Duration, waiting: [AsyncStream<TailnetAnswer?>.Continuation])?
   let pause: @Sendable (Duration) async throws -> Void
   let elapsed: @Sendable () -> Duration
   // This Mac's screen, input, landing place and lock.

@@ -81,33 +81,42 @@ extension HostServiceTests {
     await served
   }
 
-  @Test("nothing of the tailnet is asked for or sent before a device is let in, as a probe or an unpaired one asking")
+  @Test("nothing of the tailnet is sent before a device is let in, as a probe or an unpaired one asking, cache warm")
   func nothingBeforeLetIn() async throws {
     let answer = try Self.answer()
-    let asked = Mutex(0)
-    let tailnet = Tailnet(
-      macs: { [] },
-      answer: {
-        asked.withLock { $0 += 1 }
-        return answer
-      }
-    )
-    let (service, _, _, _) = try make(tailnet: tailnet)
-    let probe = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (service, store, _, _) = try make(tailnet: Tailnet(macs: { [] }, answer: { answer }))
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    // A paired Mac's session first, so Tailscale's answer is kept and nothing would need asking.
+    let paired = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let pairedServed: Void = service.serve(paired.host)
+    _ = try await Self.enter(paired.viewer)
+    _ = try await Self.heard(on: paired.viewer) { $0 == .routes(Routes(firstOf: answer.routes)) }
+    paired.close()
+    await pairedServed
+    let stranger = KeyHash.sample("stranger")
+    let probe = Link.memoryPair(viewer: stranger, host: hostKey)
     async let probeServed: Void = service.serve(probe.host)
     try await probe.viewer.control.send(.tailnetWanted(TailnetWanted()))
-    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (viewer, host, close) = Link.memoryPair(viewer: stranger, host: hostKey)
     async let served: Void = service.serve(host)
     try await viewer.control.send(.hello(Hello(name: "Stranger")))
     let welcome = try await viewer.control.receive()
     try await viewer.control.send(.tailnetWanted(TailnetWanted()))
-    await eventually { await service.connections == 2 }
+    await settle()
     probe.close()
     close()
     await probeServed
     await served
     #expect(welcome == .welcome(Welcome(name: "work", paired: false)))
-    #expect(asked.withLock { $0 } == 0)
+    // Everything either was sent, read to the end once nothing is left to send it.
+    for link in [probe.viewer, viewer] {
+      var heard: [ControlMessage] = []
+      while let message = try? await link.control.receive() {
+        heard.append(message)
+      }
+      #expect(!heard.contains(where: Self.isTailnetMacs))
+      #expect(!heard.contains(.routes(Routes(firstOf: answer.routes))))
+    }
   }
 
   @Test("one Tailscale ask serves both this Mac's routes and its tailnet's Macs")

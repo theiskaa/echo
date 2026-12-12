@@ -42,9 +42,11 @@ extension HostSession {
     /// The looks at the focus input brings, the newest waiting.
     let looks: AsyncStream<FocusLook>
     let look: AsyncStream<FocusLook>.Continuation
-    /// Each time the viewer asks for the tailnet's Macs, the first waiting.
+    /// Each time the viewer asks for the tailnet's Macs, the first waiting, until the session ends.
     let tailnetWanted: AsyncStream<Void>
     let wantTailnet: AsyncStream<Void>.Continuation
+    // Whether the session is ending, after which the tailnet's Macs are never sent.
+    private let tailnetClosed = Mutex(false)
 
     init(gate: InputGate) {
       self.gate = gate
@@ -72,6 +74,17 @@ extension HostSession {
       if let viewport = shown.withLock({ $0 }) {
         show.yield(viewport)
       }
+    }
+
+    /// Whether the tailnet's Macs may still be sent: not once the session is ending.
+    var tailnetOpen: Bool {
+      !tailnetClosed.withLock { $0 }
+    }
+
+    /// The session is ending: the viewer's asks for the tailnet's Macs go unanswered from now.
+    func closeTailnet() {
+      tailnetClosed.withLock { $0 = true }
+      wantTailnet.finish()
     }
 
     /// The session is over: the streams its own tasks read end.

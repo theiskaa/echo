@@ -27,7 +27,8 @@ extension HostSession {
     dragWait: @escaping @Sendable (Duration) async throws -> Void = { _ in },
     retire: @escaping @Sendable (Capturing) async -> Void = { await $0.finish() },
     after: (@Sendable () async -> Void)? = nil,
-    tailnet: (@Sendable () async -> TailnetAnswer?)? = nil
+    routes: (@Sendable () async -> [TailnetRoute]?)? = nil,
+    tailnetMacs: (@Sendable () async -> [TailnetMac]?)? = nil
   ) async throws(LinkError) {
     let session = HostSession(
       link: link,
@@ -42,7 +43,8 @@ extension HostSession {
         told: told,
         arrived: arrived,
         sent: sent,
-        tailnet: tailnet
+        routes: routes,
+        tailnetMacs: tailnetMacs
       ),
       files: Files(
         landing: landing,

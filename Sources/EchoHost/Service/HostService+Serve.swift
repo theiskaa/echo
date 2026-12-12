@@ -11,6 +11,11 @@ extension HostService {
     let viewer: String
     // Its row among the paired Macs, when it was let in without asking.
     let known: PairedMac?
+    // Whether the person here chose to remember it as it was let in.
+    let remembered: Bool
+
+    // Whether it was let in as a paired Mac, rather than once: Forget then turns it away.
+    var paired: Bool { known != nil || remembered }
   }
 
   // A session registered as the one running, before it starts.
@@ -19,6 +24,9 @@ extension HostService {
     let link: Link
     let control: Bool
     let showingPointer: Bool
+    // Whether the viewer was let in as a paired Mac, and when it was seated.
+    let paired: Bool
+    let since: Duration
     // This Mac's input, which says it has let go of everything as it finishes.
     let posting: Posting
     let ended: AsyncStream<Closing>
@@ -92,7 +100,8 @@ extension HostService {
       return nil
     }
     endExchange(number)
-    return Guest(number: number, link: link, viewer: viewer, known: known)
+    let remembered = choices[number]?.remember ?? false
+    return Guest(number: number, link: link, viewer: viewer, known: known, remembered: remembered)
   }
 
   /// The log's line for a device that wasn't let in: one that left first, as a look's probe does, told apart from one
@@ -127,12 +136,13 @@ extension HostService {
   }
 
   // Registers the Mac's session as the one running, the session before giving way; nil when sharing was turned off,
-  // or the Mac forgotten or stopped, while it was being let in. Nothing waits between those checks and the session
-  // being registered, so Stop, Forget, sharing off or a newer session reach it from then on.
+  // or the Mac forgotten or stopped, while it was being let in, also one paired just now and forgotten before this.
+  // Nothing waits between those checks and the session being registered, so Stop, Forget, sharing off or a newer
+  // session reach it from then on.
   private func seat(_ guest: Guest, control: Bool, posting: Posting) async -> Seat? {
     let link = guest.link
     let still = await store.mac(with: link.peer)
-    let forgotten = guest.known != nil && still?.mayConnectHere != true
+    let forgotten = guest.paired && still?.mayConnectHere != true
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil
@@ -174,6 +184,8 @@ extension HostService {
       link: link,
       control: control,
       showingPointer: showingPointer,
+      paired: guest.paired,
+      since: now,
       posting: posting,
       ended: ended,
       previous: previous,
@@ -216,6 +228,7 @@ extension HostService {
   // What ties the session to this service: its end from here, what it reports, and its picture kept as it ends.
   private func ties(of seat: Seat) -> HostSession.Ties {
     let (number, key, showingPointer) = (seat.number, seat.link.peer, seat.showingPointer)
+    let (paired, since) = (seat.paired, seat.since)
     return HostSession.Ties(
       ended: seat.ended,
       after: seat.previous
@@ -231,7 +244,12 @@ extension HostService {
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
       sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
-      tailnet: tailnet == nil ? nil : { @Sendable [weak self] in await self?.tailnetAnswer() }
+      routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.tailnetAnswer()?.routes },
+      tailnetMacs: tailnet == nil
+        ? nil
+        : { @Sendable [weak self] in
+          await self?.tailnetMacs(for: number, key: key, paired: paired, since: since)
+        }
     )
   }
 }

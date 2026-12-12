@@ -20,6 +20,7 @@ extension HostSession {
       closing = next
       break
     }
+    wires.closeTailnet()
     guard !Task.isCancelled else {
       return
     }
