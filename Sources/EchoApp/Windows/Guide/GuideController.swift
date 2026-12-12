@@ -19,18 +19,21 @@ final class GuideController {
   private let configuration: Configuration
   private let reopen: @MainActor () -> Void
   private let bringBack: @MainActor (GuideMark.Origin) -> Void
-  private let pause: @MainActor (Duration) async throws -> Void
+  private let clock: AppClock
   private let hosting: CardHostingView<GuideView<AppDragIcon>>
   private let window: CardWindow
   private let fade: CardFade
-  private let ghost = DragGhost()
+  private let ghost: DragGhost
   private lazy var dock = GuideDock(
     card: window,
     ghost: ghost,
-    showsGhost: { [weak self] in self?.showsGhost == true },
-    placed: { [weak self] in self?.fade.show() },
-    lost: { [weak self] in self?.close() },
-    looked: { [weak self] in self?.looked() }
+    pause: clock.pause,
+    events: GuideDockEvents(
+      showsGhost: { [weak self] in self?.showsGhost == true },
+      placed: { [weak self] in self?.fade.show() },
+      lost: { [weak self] in self?.close() },
+      looked: { [weak self] in self?.looked() }
+    )
   )
   private var progress: GuideProgress?
   private var origin = GuideMark.Origin.settings
@@ -48,7 +51,7 @@ final class GuideController {
   ///   - configuration: This copy of Echo, and this Mac's macOS.
   ///   - reopen: Reopens Echo, as Settings' Reopen does.
   ///   - bringBack: Brings the window the guide was opened from back in front once everything is on.
-  ///   - pause: Waits; the clock's sleep outside tests.
+  ///   - clock: The time, and waits on it; the real clock outside tests.
   init(
     echo: EchoController,
     permissions: PermissionWatch,
@@ -56,7 +59,7 @@ final class GuideController {
     configuration: Configuration,
     reopen: @escaping @MainActor () -> Void,
     bringBack: @escaping @MainActor (GuideMark.Origin) -> Void,
-    pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    clock: AppClock = .live
   ) {
     self.echo = echo
     self.permissions = permissions
@@ -64,7 +67,9 @@ final class GuideController {
     self.configuration = configuration
     self.reopen = reopen
     self.bringBack = bringBack
-    self.pause = pause
+    self.clock = clock
+    let ghost = DragGhost(now: clock.now)
+    self.ghost = ghost
     // The first drawing's icon does nothing yet: each drawing after hands it the guide's own.
     let icon = AppDragIcon(app: configuration.app, ghost: ghost, dragging: { _ in }, landed: {})
     hosting = CardHostingView(rootView: GuideView(state: Self.idle, icon: icon) { _ in })
@@ -203,7 +208,7 @@ final class GuideController {
     }
     moving?.cancel()
     // Unstructured: the tick's moment, owned by the guide and cancelled as it closes or guides another permission.
-    moving = Task { [weak self, pause] in
+    moving = Task { [weak self, pause = clock.pause] in
       guard (try? await pause(Self.tickShown)) != nil, let self else {
         return
       }
@@ -239,7 +244,7 @@ final class GuideController {
       permission: progress.permission,
       origin: origin,
       dropped: progress.dropped,
-      at: .now
+      at: clock.now()
     )
   }
 

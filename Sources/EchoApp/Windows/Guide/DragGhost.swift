@@ -18,8 +18,13 @@ final class DragGhost {
   // Whether the person points at the icon or drags it.
   private var busy = false
   private var budget = DemonstrationBudget()
+  private let now: () -> Date
 
-  init() {
+  /// Creates the ghost, hidden.
+  ///
+  /// - Parameter now: The time now, which its loops are counted and drawn from.
+  init(now: @escaping () -> Date) {
+    self.now = now
     hosting = NSHostingView(rootView: DragGhostView(path: nil))
     panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     panel.isOpaque = false
@@ -43,7 +48,7 @@ final class DragGhost {
     guard let settings, !busy, let source, card.isVisible, card.alphaValue > 0 else {
       return hide()
     }
-    let now = Date.now
+    let now = now()
     if path == nil {
       guard !budget.isSpent else {
         return
@@ -96,7 +101,7 @@ final class DragGhost {
 
   /// Hides the ghost; nothing draws while it hides.
   func hide() {
-    budget.disappear(at: .now)
+    budget.disappear(at: now())
     if path != nil {
       path = nil
       hosting.rootView = DragGhostView(path: nil)

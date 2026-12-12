@@ -25,10 +25,8 @@ final class GuideDock {
   private let ghost: DragGhost
   private let settingsFrame: @MainActor () -> CGRect?
   private let mouseDown: @MainActor () -> Bool
-  private let showsGhost: @MainActor () -> Bool
-  private let placed: @MainActor () -> Void
-  private let lost: @MainActor () -> Void
-  private let looked: @MainActor () -> Void
+  private let pause: (Duration) async throws -> Void
+  private let events: GuideDockEvents
   private var following: Task<Void, Never>?
   private var isPlaced = false
   private var hadWindow = false
@@ -42,42 +40,36 @@ final class GuideDock {
   ///   - ghost: The ghost.
   ///   - settingsFrame: Where System Settings' window is.
   ///   - mouseDown: Whether a mouse button is down now.
-  ///   - showsGhost: Whether the guide wants the ghost now.
-  ///   - placed: Called once the card has its first place, to show it.
-  ///   - lost: Called once System Settings, which had a window, shows none: closed or quit.
-  ///   - looked: Called at every look.
+  ///   - pause: Waits from one look to the next, or throws once cancelled.
+  ///   - events: What the dock asks and tells the guide.
   init(
     card: CardWindow,
     ghost: DragGhost,
     settingsFrame: @escaping @MainActor () -> CGRect? = SystemSettingsWindow.frame,
     mouseDown: @escaping @MainActor () -> Bool = { NSEvent.pressedMouseButtons != 0 },
-    showsGhost: @escaping @MainActor () -> Bool,
-    placed: @escaping @MainActor () -> Void,
-    lost: @escaping @MainActor () -> Void,
-    looked: @escaping @MainActor () -> Void
+    pause: @escaping (Duration) async throws -> Void,
+    events: GuideDockEvents
   ) {
     self.card = card
     self.ghost = ghost
     self.settingsFrame = settingsFrame
     self.mouseDown = mouseDown
-    self.showsGhost = showsGhost
-    self.placed = placed
-    self.lost = lost
-    self.looked = looked
+    self.pause = pause
+    self.events = events
   }
 
   /// Starts following, from no place.
   func start() {
     stop()
     // Unstructured: the dock's looks, kept and cancelled by `stop()`, which the guide calls as it closes.
-    following = Task { [weak self] in
+    following = Task { [weak self, pause] in
       var looks = 0
       var sinceLook = Duration.zero
       while !Task.isCancelled {
         let close = self?.isPlaced == true && self?.mouseDown() == true
         let step = close ? Self.closeLook : Self.look - sinceLook
         do {
-          try await Task.sleep(for: step)
+          try await pause(step)
         } catch {
           return
         }
@@ -122,7 +114,7 @@ final class GuideDock {
   }
 
   private func lookOnce(waited: Bool) {
-    looked()
+    events.looked()
     let settings = settingsFrame()
     defer {
       demonstrate(settings)
@@ -131,12 +123,12 @@ final class GuideDock {
       if hadWindow {
         missed += 1
         if missed >= Self.patience {
-          lost()
+          events.lost()
         }
       } else if waited, !isPlaced, let screen = NSScreen.main {
         card.setCardOrigin(GuidePlacement.aside(card: card.card.size, visible: screen.visibleFrame))
         isPlaced = true
-        placed()
+        events.placed()
       }
       return
     }
@@ -145,7 +137,7 @@ final class GuideDock {
     guard isPlaced else {
       card.setCardOrigin(origin(beside: settings))
       isPlaced = true
-      placed()
+      events.placed()
       return
     }
     follow(settings)
@@ -171,7 +163,7 @@ final class GuideDock {
   // The ghost shows a moment after the card sits beside System Settings, while the guide wants it and no button is
   // down (the person moving a window, or dragging Echo in).
   private func demonstrate(_ settings: CGRect?) {
-    guard let settings, isPlaced, showsGhost(), !mouseDown() else {
+    guard let settings, isPlaced, events.showsGhost(), !mouseDown() else {
       if settings == nil {
         settled = 0
       }
