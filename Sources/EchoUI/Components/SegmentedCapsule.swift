@@ -8,7 +8,8 @@ import SwiftUI
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
 /// choice changed in its own animation: so it travels however the choice arrives, from a click, a shortcut or the
-/// menu, and whether or not the window around it animates.
+/// menu, and whether or not the window around it animates. Given no glide of its own, it follows the choice itself, in
+/// whatever transaction changes it.
 struct SegmentedCapsule<Value: Hashable>: View {
   struct Item {
     let value: Value
@@ -28,8 +29,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
   var iconsOnly = false
   /// Bumped to make the accent segment's symbol bounce, as when Control is refused.
   var pulse = 0
-  /// How the highlight glides to the chosen segment.
-  var glide = Motion.segmentSlide
+  /// How the highlight glides to the chosen segment; nil to move in the transaction that changes the choice.
+  var glide: Animation? = Motion.segmentSlide
   /// Whether the highlight fades to the chosen segment with Reduce Motion, rather than moving there at once.
   var fades = false
   let choose: (Value) -> Void
@@ -45,7 +46,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
     selected: Value?,
     iconsOnly: Bool = false,
     pulse: Int = 0,
-    glide: Animation = Motion.segmentSlide,
+    glide: Animation? = Motion.segmentSlide,
     fades: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
@@ -77,22 +78,35 @@ struct SegmentedCapsule<Value: Hashable>: View {
     }
     .backgroundPreferenceValue(SegmentBounds<Value>.self) { bounds in
       GeometryReader { proxy in
-        if let shown, let anchor = bounds[shown] {
+        if let current, let anchor = bounds[current] {
           let place = proxy[anchor]
           highlight
             .frame(width: place.width, height: place.height)
             .offset(x: place.minX, y: place.minY)
             // Fading, each choice's highlight is its own, so one fades out as the next fades in.
-            .id(fadesNow ? shown : nil)
+            .id(fadesNow ? current : nil)
             .transition(.opacity)
+            .transaction(value: current) { change in
+              if fadesNow, glide == nil {
+                change.animation = Motion.reduced
+              }
+            }
         }
       }
     }
     .onChange(of: selected) { _, next in
+      guard let glide else {
+        return
+      }
       withAnimation(reduceMotion ? (fades ? Motion.reduced : nil) : glide) {
         shown = next
       }
     }
+  }
+
+  // The choice the highlight stands on: its own copy while it glides on its own, else the selection itself.
+  private var current: Value? {
+    glide == nil ? selected : shown
   }
 
   // Whether the highlight fades to the choice now, rather than gliding.
@@ -101,7 +115,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
   }
 
   private var highlight: some View {
-    let chosen = items.first { $0.value == shown }
+    let chosen = items.first { $0.value == current }
     let accent = chosen?.accent ?? false
     return Capsule()
       .fill(accent ? Color.accentColor : Palette.segment)
@@ -113,7 +127,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
   }
 
   private func segment(_ item: Item) -> some View {
-    let chosen = item.value == shown
+    let chosen = item.value == current
     return Button {
       choose(item.value)
     } label: {

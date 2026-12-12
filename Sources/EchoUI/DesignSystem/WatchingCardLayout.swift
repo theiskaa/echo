@@ -19,6 +19,8 @@ enum WatchingCardLayout {
   static let pillGap = Spacing.m
   /// The least room kept between the pill and the picture's sides.
   static let pillInset = Spacing.m
+  /// How small Take Control's words may shrink in the pill, of their size, where nothing else is left to give way.
+  static let leastScale: CGFloat = 0.5
   /// How strong the control shortcut's ink is beside Take Control's words.
   static let keysInk = 0.75
   /// How small the card's words and button grow from as they come in, and shrink to as they go, of their size.

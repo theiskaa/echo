@@ -61,6 +61,7 @@ struct MobilePresenterTests {
     trackpadTip: Bool = false,
     trackpadRoom: Bool = false,
     trackpadNew: Bool = false,
+    shownHeight: CGFloat? = nil,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -96,6 +97,7 @@ struct MobilePresenterTests {
       trackpadTip: trackpadTip,
       trackpadRoom: trackpadRoom,
       trackpadNew: trackpadNew,
+      shownHeight: shownHeight,
       picks: picks
     )
   }
@@ -723,6 +725,14 @@ struct MobilePresenterTests {
     #expect(actual.picture?.shape == nil)
   }
 
+  @Test("zoomed past Fit the card knows how tall the picture shows, so the watching pill stands at its foot")
+  func zoomedPictureHeight() throws {
+    let zoomed = visit(.connected(watching), scale: .actual)
+    #expect(try #require(state([studio], chosen: chosen, visit: zoomed, shownHeight: 300).picture).shownHeight == 300)
+    let fit = visit(.connected(watching))
+    #expect(try #require(state([studio], chosen: chosen, visit: fit, shownHeight: 300).picture).shownHeight == nil)
+  }
+
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
   func pausedPictureDimmed() throws {
     let paused = state([studio], chosen: chosen, visit: visit(.reconnecting(watching)))
@@ -896,6 +906,16 @@ struct MobilePresenterTests {
     let picture = try #require(shown.picture)
     let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
     #expect(picture.chrome.controlNote == note)
+  }
+
+  @Test("before anything was used, as when Take Control on the card began control, the note speaks to a finger")
+  func firstControlWords() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /", mode: .controlling)
+    let shown = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true))
+    let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
+    #expect(try #require(shown.picture).chrome.controlNote == note)
+    let keyed = state([studio], chosen: chosen, visit: visit, lines: StageLines(noteShown: true), last: .keyOrClick)
+    #expect(try #require(keyed.picture).chrome.controlNote != note)
   }
 
   @Test("the pad says Trackpad until a finger first moves the pointer on it, and not under its first-use card")

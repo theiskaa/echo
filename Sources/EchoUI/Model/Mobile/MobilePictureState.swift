@@ -38,6 +38,9 @@ public struct MobilePictureState: Equatable, Sendable {
   public var padPresses = 0
   /// Counts the person's own switches between watching and controlling: each new one is felt.
   public var switches = 0
+  /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
+  /// keeps a short zoomed picture at the room's top; nil at Fit.
+  public var shownHeight: CGFloat?
 
   /// Creates the state.
   public init(
@@ -54,5 +57,19 @@ public struct MobilePictureState: Equatable, Sendable {
     self.hint = hint
     self.lift = lift
     self.footCover = footCover
+  }
+
+  /// Whether a switch between watching and controlling is felt, as the count of the person's switches goes from `old`
+  /// to `new`: only as it grows, never as a visit opens, nor as another visit takes its place and counts from none.
+  ///
+  /// - Parameters:
+  ///   - old: The count before; nil with no picture.
+  ///   - new: The count now; nil with no picture.
+  /// - Returns: Whether it is felt.
+  public static func switchFelt(from old: Int?, to new: Int?) -> Bool {
+    guard let old, let new else {
+      return false
+    }
+    return new > old
   }
 }

@@ -91,16 +91,11 @@ struct MobileToolbar: ToolbarContent {
   // Disconnect, or Cancel before the Mac let this device in: the system's close symbol in its round button on every
   // width, still named, shown large and told in words.
   private func leaveButton(_ leave: String) -> some View {
-    Button(leave, systemImage: Self.leaveSymbol) { send(.main(.viewer(.leave))) }
+    Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       .labelStyle(.iconOnly)
       .help(leave)
       .accessibilityLabel(leave)
       .accessibilityShowsLargeContentViewer()
-  }
-
-  // Disconnect's symbol.
-  private static var leaveSymbol: String {
-    "xmark"
   }
 
   // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their

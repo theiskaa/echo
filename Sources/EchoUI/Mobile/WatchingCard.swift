@@ -4,8 +4,9 @@ import SwiftUI
 /// room under the picture, on its surface, the eye, "Watching Studio", that touches stay here, and Take Control; where
 /// that room has no space for it, as on a phone held sideways, the title and Take Control in a glass pill over the
 /// picture's foot. Take Control shows the control shortcut beside its words once a hardware keyboard was used. Only
-/// Take Control takes a touch. The pill is as wide as its words and button take, up to the room it is offered, where
-/// the title gives way first, so Take Control is never cut.
+/// Take Control takes a touch. The pill is as wide as its words and button take, up to the room it is offered: where
+/// they don't fit, the shortcut goes first, then the title, and last Take Control's words shrink, so it never leaves
+/// the room, at any text size.
 struct WatchingCard: View {
   /// Where the card stands.
   enum Look: Equatable {
@@ -28,23 +29,38 @@ struct WatchingCard: View {
       }
       .padding(WatchingCardLayout.padding)
     case .pill:
-      HStack(spacing: WatchingCardLayout.pillGap) {
+      ViewThatFits(in: .horizontal) {
+        pill(titled: true, keys: true)
+        pill(titled: true, keys: false)
+        pill(titled: false, keys: false)
+        pill(titled: false, keys: false, shrinks: true)
+      }
+      .padding(.horizontal, WatchingCardLayout.pillInset)
+    }
+  }
+
+  // The pill: the title, when it has one, and Take Control, its shortcut too when asked; whole, or its words shrinking
+  // to fit when `shrinks`.
+  private func pill(titled: Bool, keys: Bool, shrinks: Bool = false) -> some View {
+    HStack(spacing: WatchingCardLayout.pillGap) {
+      if titled {
         Text(card.title)
           .font(Typography.name)
           .lineLimit(1)
+          .fixedSize()
           .allowsHitTesting(false)
-        Button(action: take) {
-          label
-            .lineLimit(1)
-        }
-        .buttonStyle(.capsule(.primary, .small))
-        .fixedSize()
       }
-      .padding(.leading, WatchingCardLayout.pillLead)
-      .padding(WatchingCardLayout.pillPadding)
-      .glassEffect(.regular, in: .capsule)
-      .padding(.horizontal, WatchingCardLayout.pillInset)
+      Button(action: take) {
+        label(keys: keys)
+          .lineLimit(1)
+          .minimumScaleFactor(shrinks ? WatchingCardLayout.leastScale : 1)
+      }
+      .buttonStyle(.capsule(.primary, .small))
+      .fixedSize(horizontal: !shrinks, vertical: false)
     }
+    .padding(.leading, titled ? WatchingCardLayout.pillLead : .zero)
+    .padding(WatchingCardLayout.pillPadding)
+    .glassEffect(.regular, in: .capsule)
   }
 
   // The eye, the title, the line and Take Control, centred.
@@ -67,15 +83,15 @@ struct WatchingCard: View {
 
   private var button: some View {
     Button(action: take) {
-      label
+      label(keys: true)
     }
     .buttonStyle(.capsule(.primary, .page, width: WatchingCardLayout.button))
   }
 
-  private var label: some View {
+  private func label(keys shown: Bool) -> some View {
     HStack(spacing: Spacing.s) {
       Label(card.take, systemImage: Self.takeSymbol)
-      if let keys = card.keys {
+      if shown, let keys = card.keys {
         Text(keys)
           .foregroundStyle(Palette.onAccent.opacity(WatchingCardLayout.keysInk))
       }

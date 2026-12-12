@@ -4,8 +4,9 @@ import Testing
 @testable import EchoUI
 
 struct MobileBarLayoutTests {
-  @Test("Disconnect stands in a glass of its own beside the Mac's controls, on every width")
+  @Test("Disconnect is the close mark in a glass of its own beside the Mac's controls, on every width")
   func leaveApart() {
+    #expect(MobileBarLayout.leaveSymbol == "xmark")
     for width: CGFloat in [375, 402, 678, 1180] {
       for oneColumn in [true, false] {
         #expect(MobileBarLayout(width: width, oneColumn: oneColumn, controls: true).leaveApart)

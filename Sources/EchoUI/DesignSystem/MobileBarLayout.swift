@@ -4,6 +4,9 @@ import SwiftUI
 /// stand, and whether Disconnect, the system's close symbol in its own round button at the bar's trailing end on every
 /// width, stands in a glass of its own, apart from them. Pure.
 struct MobileBarLayout: Equatable {
+  /// Disconnect's symbol, on every width: the system's close mark, never its word.
+  static let leaveSymbol = "xmark"
+
   /// How Watch and Control show.
   let modeSwitch: ModeSwitch
   /// Whether Disconnect stands in a glass of its own: wherever the Mac's controls stand beside it, so a thumb going

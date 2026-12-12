@@ -3,8 +3,9 @@ import SwiftUI
 /// Where the stats card stands on the picture: against its right side, inset from both sides, and as far down as
 /// ``ViewerLayout/statsTop`` wherever it fits whole there with ``ViewerLayout/statsTrailing`` free below it, as on
 /// every picture it ever fitted on. In a shorter picture it rises toward that inset, then its rows close up, each step
-/// continuous, so the card never jumps as a window is resized, and the inset stays free below it. The least room it
-/// asks for is its rows closed up with the inset above and below.
+/// continuous, so the card never jumps as a window is resized, and the inset stays free below it. On iOS, where the
+/// zoom's map stands in the picture's top corner, it never rises above where it stands: its rows close up at once, so
+/// it never covers the map. The least room it asks for is its rows closed up with the inset above and below.
 struct StatsPlacement: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let card = subviews.first else {
@@ -37,10 +38,15 @@ struct StatsPlacement: Layout {
   /// - Parameters:
   ///   - ideal: The card's height with its rows whole.
   ///   - height: The picture's height.
+  ///   - rises: Whether the card rises toward the picture's top in a shorter picture, as on the Mac.
   /// - Returns: Its top, from the picture's, and its height, both in points.
-  static func stand(ideal: CGFloat, in height: CGFloat) -> (top: CGFloat, height: CGFloat) {
+  static func stand(
+    ideal: CGFloat,
+    in height: CGFloat,
+    rises: Bool = ViewerLayout.statsRise
+  ) -> (top: CGFloat, height: CGFloat) {
     let inset = ViewerLayout.statsTrailing
-    let top = min(ViewerLayout.statsTop, max(inset, height - ideal - inset))
+    let top = rises ? min(ViewerLayout.statsTop, max(inset, height - ideal - inset)) : ViewerLayout.statsTop
     return (top, min(ideal, max(.zero, height - top - inset)))
   }
 

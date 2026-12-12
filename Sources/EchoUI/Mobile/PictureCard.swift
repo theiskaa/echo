@@ -34,7 +34,7 @@ struct PictureCard<Picture: View>: View {
     GeometryReader { room in
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
       let deck = DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover)
-      card(in: frame, room: room.size, deck: deck)
+      card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
             TrackpadSurface(presses: state?.padPresses ?? .zero, word: state?.padWord)
@@ -50,7 +50,7 @@ struct PictureCard<Picture: View>: View {
               .offset(x: space.minX, y: space.minY)
               .transition(tipFade)
           } else if let watching = state?.watching {
-            watchingCard(watching, picture: lifted(frame), deck: deck)
+            watchingCard(watching, picture: shown(lifted(frame)), deck: deck)
               .transition(switching)
           }
         }
@@ -61,7 +61,7 @@ struct PictureCard<Picture: View>: View {
     // Felt once for each switch the person makes: from the card, the bar or a key; never as a visit opens, nor as the
     // Mac locks or stops letting this device control it.
     .sensoryFeedback(.impact(weight: .medium), trigger: state?.switches) { old, new in
-      old != nil && new != nil
+      MobilePictureState.switchFelt(from: old, to: new)
     }
   }
 
@@ -85,6 +85,14 @@ struct PictureCard<Picture: View>: View {
     TrackpadTipLayout.place(in: room, picture: lifted(frame), cover: cover)
   }
 
+  // What shows of the picture in its frame: zoomed past Fit, only as tall as the stage shows it, from the frame's top.
+  private func shown(_ frame: CGRect) -> CGRect {
+    guard let height = state?.shownHeight, height < frame.height else {
+      return frame
+    }
+    return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: height)
+  }
+
   // The picture's frame as it stands now, risen clear of a keyboard.
   private func lifted(_ frame: CGRect) -> CGRect {
     frame.offsetBy(dx: .zero, dy: -lift)
@@ -92,7 +100,7 @@ struct PictureCard<Picture: View>: View {
 
   // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
   // told where the picture stands in it, so what fingers do in the room around the picture reaches it.
-  private func card(in frame: CGRect, room: CGSize, deck: CGRect?) -> some View {
+  private func card(in frame: CGRect, room: CGSize) -> some View {
     Color.clear
       .frame(width: frame.width, height: frame.height)
       .overlay(alignment: .topLeading) {

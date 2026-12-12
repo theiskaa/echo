@@ -40,6 +40,12 @@ extension StagePane {
     zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
   }
 
+  /// How tall the picture is on the stage while zoomed past Fit, in points: the display's height at the zoom; nil at
+  /// Fit, or until the display's size is known.
+  var shownHeight: CGFloat? {
+    zoomed.flatMap { zoom in points.map { $0.height * zoom } }
+  }
+
   /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
   ///
   /// - Parameters:

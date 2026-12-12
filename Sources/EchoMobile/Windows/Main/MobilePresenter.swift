@@ -68,6 +68,7 @@ enum MobilePresenter {
   ///   - trackpadNew: Whether no finger ever moved the pointer on the trackpad on this device, so the pad says what it
   ///     is.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
+  ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
   static func state(
@@ -105,6 +106,7 @@ enum MobilePresenter {
     trackpadRoom: Bool = false,
     trackpadNew: Bool = false,
     padPresses: Int = 0,
+    shownHeight: CGFloat? = nil,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -236,7 +238,8 @@ enum MobilePresenter {
           trackpadTip: trackpadTip,
           trackpadRoom: trackpadRoom,
           trackpadNew: trackpadNew,
-          padPresses: padPresses
+          padPresses: padPresses,
+          shownHeight: shown.chrome.scale == .fit ? nil : shownHeight
         )
       },
       isOnStage: isOnStage,
@@ -372,7 +375,9 @@ enum MobilePresenter {
   }
 
   // The visit's picture: the shape it stands in, what the Mac's window draws over its own, the control note while it
-  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of a keyboard.
+  // shows, or the gesture tip in its place, the line at its foot, and how far it rises clear of a keyboard. The note
+  // names keys only once a hardware keyboard or pointer was used: till then, as when Take Control on the card began
+  // control, it speaks to a finger.
   private static func picture(
     _ visit: VisitShown,
     shape: CGSize?,
@@ -383,12 +388,13 @@ enum MobilePresenter {
     trackpadTip: Bool,
     trackpadRoom: Bool,
     trackpadNew: Bool,
-    padPresses: Int
+    padPresses: Int,
+    shownHeight: CGFloat?
   ) -> MobilePictureState {
     var chrome = visit.chrome
     if lines.gestureTip {
       chrome.controlNote = ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil)
-    } else if last == .touch {
+    } else if last != .keyOrClick {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
     let watching = watchingCard(visit, last: last)
@@ -396,13 +402,14 @@ enum MobilePresenter {
       shape: shape,
       chrome: chrome,
       showsControlNote: lines.noteShown || lines.gestureTip,
-      hint: hint(visit, lines: lines, last: last, card: watching != nil),
+      hint: hint(visit, lines: lines, card: watching != nil),
       lift: lift,
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
     picture.padWord = trackpadRoom && trackpadNew && !trackpadTip ? MobileWords.trackpad : nil
     picture.padPresses = padPresses
+    picture.shownHeight = shownHeight
     picture.switches = visit.switches
     picture.watching = watching
     if trackpadTip {
@@ -432,9 +439,9 @@ enum MobilePresenter {
   }
 
   // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
-  // place while that line plays, and otherwise, while watching, the Mac's control hint, to a finger to tap Control.
-  // The watching card takes the hint's place while it shows, and once control began no line says how to take it.
-  private static func hint(_ visit: VisitShown, lines: StageLines, last: LastInput?, card: Bool) -> ControlHintState? {
+  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching card takes the
+  // hint's place while it shows, and once control began no line says how to take it.
+  private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
     guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil
     }
@@ -443,9 +450,6 @@ enum MobilePresenter {
       hint.words = line.words(on: visit.chrome.name)
     } else if card || visit.chrome.chosen != .watching {
       return nil
-    } else if last == .touch {
-      hint.keys = nil
-      hint.words = MobileWords.tapControl(visit.chrome.name)
     }
     return hint
   }

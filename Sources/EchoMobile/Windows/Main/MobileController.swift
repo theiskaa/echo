@@ -311,6 +311,7 @@ final class MobileController {
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
       trackpadNew: !preferences.trackpadUsed,
       padPresses: stage?.pane.padPresses ?? 0,
+      shownHeight: stage?.pane.shownHeight,
       picks: preferences.pointing
     )
   }

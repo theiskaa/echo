@@ -29,4 +29,19 @@ struct StatsPlacementTests {
       last = stand
     }
   }
+
+  @Test("where the card may not rise, it keeps its top in a short picture and closes up its rows, never jumping")
+  func staysUnderTheMap() {
+    let inset = ViewerLayout.statsTrailing
+    let short = StatsPlacement.stand(ideal: 218, in: 260, rises: false)
+    #expect(short.top == ViewerLayout.statsTop)
+    #expect(short.height == 260 - ViewerLayout.statsTop - inset)
+    var last = StatsPlacement.stand(ideal: 218, in: 400, rises: false)
+    for height in stride(from: CGFloat(399.5), through: 100, by: -0.5) {
+      let stand = StatsPlacement.stand(ideal: 218, in: height, rises: false)
+      #expect(stand.top == ViewerLayout.statsTop)
+      #expect(abs(stand.height - last.height) <= 0.5)
+      last = stand
+    }
+  }
 }

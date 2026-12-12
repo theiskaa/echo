@@ -185,12 +185,12 @@ final class StageController {
       system.keepsScreenLit(lit)
       self?.logScreen(lit)
     }
-    // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch; it
-    // counts as shown only once it has shown.
+    // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch, or by
+    // Take Control on the card before anything was used; it counts as shown only once it has shown.
     follow { [weak pane] in
       pane?.input.controlling ?? false
     } apply: { [weak pane] controlling in
-      guard controlling, pane?.input.lastInput == .touch, !preferences.gestureTipShown else {
+      guard controlling, pane?.input.lastInput != .keyOrClick, !preferences.gestureTipShown else {
         return
       }
       pane?.showGestureTip {

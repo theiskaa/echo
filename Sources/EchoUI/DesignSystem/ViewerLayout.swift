@@ -56,6 +56,9 @@ public enum ViewerLayout {
   /// reach (``ZoomHintLook/foot``), so none covers another.
   public static let statsTop: CGFloat = Platform.pick(mac: 36, mobile: ZoomHintLook.foot + Spacing.s)
   static let statsTrailing: CGFloat = 12
+  /// Whether the stats card rises toward the picture's top in a shorter picture: on the Mac; on iOS it stays under the
+  /// zoom's map and closes up its rows instead.
+  static let statsRise = Platform.pick(mac: true, mobile: false)
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64

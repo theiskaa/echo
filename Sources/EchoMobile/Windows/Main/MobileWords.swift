@@ -337,13 +337,6 @@ enum MobileWords {
     )
   }
 
-  static func tapControl(_ name: String) -> String {
-    String(
-      localized: "Tap Take Control to use \(name)",
-      comment: "Picture: the line at its foot after a touch on it while watching, naming the button under it"
-    )
-  }
-
   static func watchingMac(_ name: String) -> String {
     String(
       localized: "Watching \(name)",
