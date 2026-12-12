@@ -5,7 +5,8 @@ import SwiftUI
 /// end what a tap does while the window is one column wide: a grey pill with a word, a chevron, or a spinner. The pill
 /// is a sign, not a second button. With room for the list and the page a tap chooses the row, nothing stands at its
 /// end, and it is drawn chosen while its page shows. Where text is at an accessibility size, what stands at the end
-/// goes under the tile and the words where the two don't fit side by side, and the tile grows with the text.
+/// goes under the tile and the words where the two don't fit side by side, the words stand under the tile, and the
+/// tile grows with the text.
 struct HomeMacRow: View {
   let mac: HomeMacState
   /// What a tap does, shown at the row's end; nil where a tap chooses the row.
@@ -59,9 +60,10 @@ struct HomeMacRow: View {
     .multilineTextAlignment(.leading)
   }
 
-  // The tile and the words beside it.
+  // The tile and the words: side by side, or, where text is at an accessibility size, the words under the tile at the
+  // row's whole width, so no word of them breaks.
   private var lead: some View {
-    HStack(spacing: HomeLayout.gap) {
+    leadLayout {
       Tile(
         symbol: mac.symbol,
         side: HomeLayout.tile * tileScale,
@@ -72,6 +74,12 @@ struct HomeMacRow: View {
       )
       words
     }
+  }
+
+  private var leadLayout: AnyLayout {
+    textSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
+      : AnyLayout(HStackLayout(spacing: HomeLayout.gap))
   }
 
   @ViewBuilder private var end: some View {
