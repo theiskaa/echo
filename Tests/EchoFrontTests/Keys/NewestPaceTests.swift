@@ -8,9 +8,9 @@ struct NewestPaceTests {
   func newestWaits() throws {
     let paces = NewestPace()
     let quick = try #require(KeyRepeatPace(delayMicroseconds: 225_000, intervalMicroseconds: 30_000))
-    let told = [quick, .off, .standard, quick].map { paces.put($0) }
-    #expect(told == [true, false, false, false])
-    #expect(paces.take() == quick)
+    let told = [quick, .off, .standard].map { paces.put($0) }
+    #expect(told == [true, false, false])
+    #expect(paces.take() == .standard)
     #expect(paces.take() == nil)
     #expect(paces.put(.off))
   }

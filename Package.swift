@@ -83,7 +83,7 @@ let package = Package(
     ),
     .testTarget(
       name: "EchoSessionTests",
-      dependencies: ["EchoHost", "EchoViewer", "EchoLink", "EchoTestSupport"],
+      dependencies: ["EchoHost", "EchoViewer", "EchoFront", "EchoLink", "EchoTestSupport"],
       swiftSettings: tests
     ),
   ],

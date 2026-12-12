@@ -55,6 +55,18 @@ struct InputQueueTests {
     #expect(Self.drain(&lifting) == [down, up])
   }
 
+  @Test("a let go drops every repeat still waiting, so none lands after it, and leaves the other keys as they were")
+  func letGoDropsRepeats() throws {
+    var queue = InputQueue<Int>()
+    let down = InputMessage.key(try #require(Key(code: 51, down: true, modifiers: [])))
+    let other = InputMessage.key(try #require(Key(code: 0, down: true, modifiers: [])))
+    #expect(queue.put(down) == nil)
+    #expect(queue.put(down, isRepeat: true) == nil)
+    #expect(queue.put(other) == nil)
+    #expect(queue.put(.letGo(LetGo())) == nil)
+    #expect(Self.drain(&queue) == [down, other, .letGo(LetGo())])
+  }
+
   // Everything waiting, in order.
   private static func drain(_ queue: inout InputQueue<Int>) -> [InputMessage] {
     var read: [InputMessage] = []

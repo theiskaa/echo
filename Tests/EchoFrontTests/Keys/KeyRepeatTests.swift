@@ -91,11 +91,10 @@ struct KeyRepeatTests {
     #expect(next <= later + .milliseconds(30))
   }
 
-  @Test("repeats carry Fn only when their key's own down did, as a press of that key goes")
+  @Test("repeats carry the modifiers of their key's own down, Fn only when it did, as a press of that key goes")
   func functionOnlyFromTheKey() throws {
     var repeating = KeyRepeat()
     repeating.note(try key(a), at: .zero)
-    repeating.note(try key(KeyCode.function, .function), at: .milliseconds(100))
     #expect(repeating.fire(at: .milliseconds(500)) == (try key(a)))
     let arrow: UInt16 = 123
     repeating.note(try key(arrow, .function), at: .seconds(1))
@@ -172,14 +171,26 @@ struct KeyRepeatTests {
     #expect(repeats.fire(at: .seconds(1)) == nil)
   }
 
-  @Test("a modifier pressed while a key repeats doesn't stop it, and the repeats go with it held")
-  func modifierJoins() throws {
+  @Test("a modifier pressed while a key repeats stops it, as the key with it is another chord")
+  func modifierPressStops() throws {
     var repeats = KeyRepeat()
     repeats.note(try key(a), at: .zero)
     repeats.note(try key(KeyCode.leftShift, .shift), at: .milliseconds(200))
-    #expect(repeats.fire(at: .milliseconds(500)) == (try key(a, .shift)))
-    repeats.note(try key(KeyCode.leftShift, down: false), at: .milliseconds(550))
-    #expect(repeats.fire(at: .milliseconds(600)) == (try key(a)))
+    #expect(repeats.next == nil)
+    #expect(repeats.fire(at: .milliseconds(500)) == nil)
+  }
+
+  @Test("a modifier let go while a key repeats stops it, so ⇧⌘V held never turns into repeated ⌘V as ⇧ comes up")
+  func modifierReleaseStops() throws {
+    var repeats = KeyRepeat()
+    let v: UInt16 = 9
+    repeats.note(try key(KeyCode.leftCommand, .command), at: .zero)
+    repeats.note(try key(KeyCode.leftShift, [.command, .shift]), at: .zero)
+    repeats.note(try key(v, [.command, .shift]), at: .zero)
+    #expect(repeats.fire(at: .milliseconds(500)) == (try key(v, [.command, .shift])))
+    repeats.note(try key(KeyCode.leftShift, down: false, .command), at: .milliseconds(550))
+    #expect(repeats.next == nil)
+    #expect(repeats.fire(at: .milliseconds(600)) == nil)
   }
 
   @Test("repeats missed while the device was busy are skipped, not sent all at once")

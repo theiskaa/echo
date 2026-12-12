@@ -2,15 +2,16 @@ import EchoWire
 
 /// A held key repeating, as the shared Mac's own keyboard repeats it. A device's keys give a held key one press and no
 /// repeats it may send, and the shared Mac makes none of its own: it marks as a repeat each down for a key already down
-/// there. So the viewer sends the downs again: the newest key held repeats, with the modifiers held now, at the shared
-/// Mac's pace, until its up, a new key, or a let go. The pace is held within what macOS's own Keyboard settings allow,
-/// so no shared Mac makes a viewer send more. A ⌘ pressed while a key repeats stops it, as that key with ⌘ would be a
-/// shortcut a new press makes: so a ⌘V held, however it began, pastes once, on every viewer. Pure.
+/// there. So the viewer sends the downs again: the newest key held repeats, with the modifiers it went down with, at
+/// the shared Mac's pace, until its up, a new key, or a let go. The pace is held within what macOS's own Keyboard
+/// settings allow, so no shared Mac makes a viewer send more. Any modifier pressed or released while a key repeats
+/// stops it, as the key with other modifiers is another chord, which only a new press makes: so a ⌘V held, however
+/// it began, pastes once, on every viewer, and ⇧⌘V held never turns into repeated ⌘V as ⇧ comes up. Pure.
 package nonisolated struct KeyRepeat: Equatable {
-  // The key held: its code, whether its own down carried Fn, and when it went down.
+  // The key held: its code, the modifiers it went down with, and when.
   private struct Held: Equatable {
     let code: UInt16
-    let function: Bool
+    let modifiers: Modifiers
     let since: Duration
   }
 
@@ -22,8 +23,6 @@ package nonisolated struct KeyRepeat: Equatable {
   package static let shortestInterval = Duration.milliseconds(30)
 
   private var held: Held?
-  // The modifiers held now, but Fn, which only a key whose own down carried it repeats with.
-  private var modifiers: Modifiers = []
   // When the newest repeat was due; nil before the first.
   private var last: Duration?
 
@@ -42,25 +41,20 @@ package nonisolated struct KeyRepeat: Equatable {
   package init() {}
 
   /// A key went to the Mac. A key going down repeats from now, unless it is one that goes once, and no key before it
-  /// repeats any more; its up stops it. A modifier key or Caps Lock never repeats: what repeats goes with the modifiers
-  /// it leaves held, as a Mac's repeats do, but for ⌘ going down, which stops the repeats.
+  /// repeats any more; its up stops it. A modifier key or Caps Lock never repeats, and going down or up it stops the
+  /// key repeating, whose chord it changed.
   ///
   /// - Parameters:
   ///   - key: The key, with the modifiers it went with.
   ///   - now: When it went.
   ///   - repeats: Whether it repeats while held.
   package mutating func note(_ key: Key, at now: Duration, repeats: Bool = true) {
-    let others = key.modifiers.subtracting(.function)
     if KeyCode.isModifier(key.code) {
-      if others.contains(.command), !modifiers.contains(.command) {
-        stop()
-      }
-      modifiers = others
+      stop()
     } else if key.down {
       stop()
-      modifiers = others
       if repeats {
-        held = Held(code: key.code, function: key.modifiers.contains(.function), since: now)
+        held = Held(code: key.code, modifiers: key.modifiers, since: now)
         schedule()
       }
     } else if key.code == held?.code {
@@ -99,7 +93,7 @@ package nonisolated struct KeyRepeat: Equatable {
     let newest = due + interval * missed
     last = newest
     next = newest + interval
-    return Key(code: held.code, down: true, modifiers: held.function ? modifiers.union(.function) : modifiers)
+    return Key(code: held.code, down: true, modifiers: held.modifiers)
   }
 
   // When the key held repeats next at this pace: the delay after its down, then the interval after its last repeat.

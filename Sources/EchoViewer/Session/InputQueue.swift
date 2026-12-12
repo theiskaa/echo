@@ -1,10 +1,10 @@
 import EchoWire
 
 /// What waits to go to the shared Mac, and the reader waiting for it, as one value: ``InputOutbox`` takes its steps
-/// under its lock and wakes the reader each one hands back. A pointer move still waiting is replaced by a newer one,
-/// and so is a held key's repeat: a key's repeat still waiting is dropped as a newer repeat or the key's up is queued,
-/// so a stalled link never replays a burst of them, and the up always goes. Keys, clicks, scrolls and acknowledgements
-/// are never merged or skipped.
+/// under its lock and wakes the reader each one hands back. A pointer move still waiting is replaced by a newer one.
+/// A held key's repeat still waiting is dropped as a newer repeat of its key, the key's up or a let go is queued, so a
+/// stalled link never replays a burst of them and none lands after the let go; the up always goes. Every other key,
+/// and clicks, scrolls and acknowledgements, are never merged or skipped.
 struct InputQueue<Reader> {
   // A message waiting, and whether it is a held key's repeat.
   private struct Waiting {
@@ -39,13 +39,18 @@ struct InputQueue<Reader> {
     if let reader = take() {
       return reader
     }
-    if case .key(let key) = message, isRepeat || !key.down {
+    switch message {
+    case .key(let key) where isRepeat || !key.down:
       waiting.removeAll { waiting in
         guard waiting.isRepeat, case .key(let other) = waiting.message else {
           return false
         }
         return other.code == key.code
       }
+    case .letGo:
+      waiting.removeAll(where: \.isRepeat)
+    default:
+      break
     }
     if case .pointer = message, let last = Self.lastPointer(in: waiting) {
       waiting[last] = Waiting(message: message, isRepeat: false)
