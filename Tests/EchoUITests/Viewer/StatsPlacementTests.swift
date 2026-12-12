@@ -13,8 +13,9 @@ struct StatsPlacementTests {
 
   @Test("in a shorter picture the card rises before its rows close up, its inset always free below it")
   func risesFirst() {
-    #expect(StatsPlacement.stand(ideal: 218, in: 260) == (30, 218))
-    #expect(StatsPlacement.stand(ideal: 218, in: 200) == (ViewerLayout.statsTrailing, 176))
+    let inset = ViewerLayout.statsTrailing
+    #expect(StatsPlacement.stand(ideal: 218, in: 260) == (260 - 218 - inset, 218))
+    #expect(StatsPlacement.stand(ideal: 218, in: 200) == (inset, 200 - inset * 2))
   }
 
   @Test("as a picture gets shorter the card never jumps")

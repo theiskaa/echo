@@ -7,7 +7,7 @@ struct ScanLayoutTests {
   @Test("a part of the scan drawing keeps its place and shape at the width the drawing has")
   func drawn() {
     let half = ScanLayout.drawn(ScanLayout.code, in: ScanLayout.figure.width / 2)
-    #expect(half == CGRect(x: 28, y: 30, width: 30, height: 30))
+    #expect(half == ScanLayout.code.applying(CGAffineTransform(scaleX: 0.5, y: 0.5)))
     #expect(ScanLayout.drawn(ScanLayout.code, in: ScanLayout.figure.width) == ScanLayout.code)
   }
 

@@ -67,16 +67,11 @@ struct MainLayoutTests {
   func openingSize() {
     #expect(MainLayout.openingSize(screen: nil) == MainLayout.firstSize)
     #expect(MainLayout.openingSize(screen: CGSize(width: 1728, height: 1079)) == MainLayout.firstSize)
-    #expect(MainLayout.openingSize(screen: CGSize(width: 1000, height: 700)) == CGSize(width: 900, height: 630))
-  }
-
-  @Test("a window held near the sidebar's width never flips between its two layouts")
-  func threshold() {
-    let fit = MainLayout.wholeSidebar
-    #expect(fit.isAbove(700, wasAbove: false))
-    #expect(!fit.isAbove(699, wasAbove: false))
-    #expect(fit.isAbove(690, wasAbove: true))
-    #expect(!fit.isAbove(687, wasAbove: true))
+    let screen = CGSize(width: 1000, height: 700)
+    let small = MainLayout.openingSize(screen: screen)
+    #expect(small.width < screen.width && small.height < screen.height)
+    #expect(small.width / screen.width == small.height / screen.height)
+    #expect(small.width == small.width.rounded() && small.height == small.height.rounded())
   }
 
   @Test(

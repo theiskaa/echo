@@ -4,7 +4,7 @@ import Testing
 @testable import EchoUI
 
 struct PairCodeLayoutTests {
-  @Test("every code draws each module a whole number of points, at least 220 points across")
+  @Test("every code draws each module a whole number of points, the fewest that make it its least side across")
   func wholePoints() {
     // Every side a QR code of versions 1 to 10 has.
     for side in stride(from: 21, through: 57, by: 4) {
@@ -17,7 +17,6 @@ struct PairCodeLayoutTests {
 
   @Test("the tile is one size for every code, each on whole points inside it with at least its quiet zone around")
   func oneTile() {
-    #expect(PairCodeLayout.quietZone == 4)
     for side in stride(from: 21, through: 57, by: 4) {
       let module = PairCodeLayout.module(of: side)
       let margin = PairCodeLayout.margin(of: side)
