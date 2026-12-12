@@ -1,0 +1,81 @@
+import EchoLink
+import EchoWire
+import Synchronization
+
+extension HostSession {
+  /// What one session's tasks pass each other while it runs. A class, as its mutexes can't be copied, and every task
+  /// of the session shares them.
+  final class Wires: Sendable {
+    /// Whether input is posted now.
+    let gate: InputGate
+    let pacing = SidePacing()
+    /// What the viewer shows, the newest waiting: a resize that comes while the picture is starting replaces any that
+    /// waits.
+    let viewports: AsyncStream<Viewport>
+    private let show: AsyncStream<Viewport>.Continuation
+    // What the viewer last showed, which a picture that stopped itself starts for again once it may.
+    private let shown = Mutex<Viewport?>(nil)
+    /// An element each time the viewer lets go, when what was copied here goes with it.
+    let copies: AsyncStream<Void>
+    let copy: AsyncStream<Void>.Continuation
+    /// What the viewer's primary button did, in order.
+    let presses: AsyncStream<Press>
+    let press: AsyncStream<Press>.Continuation
+    /// The file lane's streams that bring a drop, and those that ask for a fetch.
+    let arriving: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>
+    let arrive: AsyncStream<(SideStream<FileMessage>, Arrivals.Opening)>.Continuation
+    let leaving: AsyncStream<(SideStream<FileMessage>, Offers.Opening)>
+    let leave: AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.Continuation
+    /// The newest beat the viewer said, which this Mac's own probes rest on.
+    let beat = Mutex<Beat?>(nil)
+    /// Whether the end from here stopped the picture or left it to be retired already.
+    let pictureSettled = Mutex(false)
+    /// What QUIC believes of the path is read and logged in a task of its own, so a slow report never holds a probe
+    /// up.
+    let healthAsks: AsyncStream<Void>
+    let askHealth: AsyncStream<Void>.Continuation
+    /// What decides whether the focus there is followed, in order.
+    let follows: AsyncStream<Follow>
+    let follow: AsyncStream<Follow>.Continuation
+    /// Whether the focus is followed now, read for every input posted, which brings a look only then.
+    let following = Mutex(false)
+    /// The looks at the focus input brings, the newest waiting.
+    let looks: AsyncStream<FocusLook>
+    let look: AsyncStream<FocusLook>.Continuation
+
+    init(gate: InputGate) {
+      self.gate = gate
+      (viewports, show) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (copies, copy) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (presses, press) = AsyncStream.makeStream()
+      (arriving, arrive) = AsyncStream.makeStream()
+      (leaving, leave) = AsyncStream.makeStream()
+      (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (follows, follow) = AsyncStream.makeStream()
+      (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    /// The viewer shows this from now.
+    ///
+    /// - Parameter viewport: What it shows.
+    func show(_ viewport: Viewport) {
+      shown.withLock { $0 = viewport }
+      show.yield(viewport)
+    }
+
+    /// The picture, stopped by itself, may run again: it starts for what the viewer last showed.
+    func showAgain() {
+      if let viewport = shown.withLock({ $0 }) {
+        show.yield(viewport)
+      }
+    }
+
+    /// The session is over: the streams its own tasks read end.
+    func finish() {
+      show.finish()
+      copy.finish()
+      follow.finish()
+      look.finish()
+    }
+  }
+}

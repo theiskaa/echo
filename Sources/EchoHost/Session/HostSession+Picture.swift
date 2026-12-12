@@ -1,0 +1,123 @@
+import EchoLink
+import EchoWire
+
+extension HostSession {
+  /// The displays go first, and again whenever they change. A listing with no display, or one that fails for a reason
+  /// other than Screen Recording, which needs Echo reopened, is tried again every ``recheck`` until the viewer has a
+  /// display to show, and the viewer is told again only when what it finds differs. macOS 26.2 lists no display while
+  /// it sleeps, as with the lid closed, and a session begun then saw no change as it woke, so it never got its picture.
+  ///
+  /// - Throws: ``LinkError`` when the link ends.
+  func describe() async throws(LinkError) {
+    var changes = capturing.displayChanges.makeAsyncIterator()
+    repeat {
+      var said: Result<Displays, HostError>?
+      while true {
+        let listing = await Result(catching: capturing.displays)
+        if listing != said {
+          try await tell(listing)
+          said = listing
+        }
+        guard !Self.settles(listing) else {
+          break
+        }
+        guard (try? await waits.pause(Self.recheck)) != nil else {
+          return
+        }
+      }
+    } while await changes.next() != nil
+  }
+
+  // Sends the displays, or the notice of why they couldn't be listed.
+  private func tell(_ listing: Result<Displays, HostError>) async throws(LinkError) {
+    switch listing {
+    case .success(let displays):
+      try await link.control.send(.displays(displays))
+    case .failure(let error):
+      try await say(Self.notice(for: error))
+    }
+  }
+
+  // Whether a listing needs no other: a display to show, or Screen Recording off, which only the person here can
+  // change.
+  private static func settles(_ listing: Result<Displays, HostError>) -> Bool {
+    switch listing {
+    case .success(let displays): !displays.list.isEmpty
+    case .failure(let error): error == .screenRecordingOff
+    }
+  }
+
+  /// The newest viewport wins: a resize that comes while the picture is starting replaces any that waits. Once the
+  /// session is ended from here, none starts the picture again. Each picture started is told before its focus is
+  /// followed, so no focus comes ahead of the picture it belongs to.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func start(_ wires: Wires) async throws(LinkError) {
+    for await viewport in wires.viewports where !wires.gate.isWithdrawn {
+      switch await Result(catching: { () async throws(HostError) in try await capturing.start(viewport) }) {
+      case .success(let started):
+        posting.show(started.display)
+        try await link.control.send(.streamStarted(started))
+        wires.follow.yield(.shown(Followed(display: started.display, everything: started.region != nil)))
+      case .failure(let error):
+        Log.picture.error("The picture didn't start: \(String(describing: error), privacy: .public)")
+        try await say(Self.notice(for: error))
+      }
+    }
+  }
+
+  /// Sends each frame as it is encoded, and tells the picture of one that never left or that the link took only after
+  /// a wait.
+  ///
+  /// - Throws: ``LinkError`` when the link ends.
+  func send() async throws(LinkError) {
+    var departures = DepartureTally()
+    for await encoded in capturing.frames {
+      var flags: FrameFlags = encoded.isKey ? .keyFrame : []
+      if encoded.isSharpening {
+        flags.insert(.sharpening)
+      }
+      guard
+        let frame = Frame(
+          id: encoded.id,
+          generation: encoded.generation,
+          flags: flags,
+          qp: encoded.qp,
+          capturedAt: encoded.capturedAt,
+          encodedAt: encoded.encodedAt,
+          parameterSets: encoded.parameterSets,
+          units: encoded.units
+        )
+      else {
+        Log.picture.error("A frame too large for the wire was dropped")
+        capturing.dropped(encoded.id)
+        continue
+      }
+      let handing = HostTime.now()
+      try await link.video.send(frame)
+      let handed = HostTime.now()
+      if LinkEstimate.isBlocked(waited: handed - handing) {
+        capturing.blocked(handed)
+      }
+      // The second before this frame: after a still spell it may have ended long before this frame began to leave.
+      if let line = departures.line(at: handing) {
+        Log.picture.notice("Left: \(line, privacy: .public)")
+      }
+      departures.left(encodedAt: encoded.encodedAt, handing: handing, handed: handed)
+    }
+  }
+
+  /// Tells the viewer each problem the picture reports.
+  ///
+  /// - Throws: ``LinkError`` when the link ends.
+  func forward() async throws(LinkError) {
+    for await notice in capturing.notices {
+      try await say(notice)
+    }
+  }
+
+  private static func notice(for error: HostError) -> Notice {
+    error == .screenRecordingOff ? .screenRecordingOff : .pictureFailed
+  }
+}

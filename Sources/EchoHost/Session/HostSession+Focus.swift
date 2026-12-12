@@ -1,0 +1,127 @@
+import EchoLink
+import EchoWire
+
+extension HostSession {
+  /// What decides whether the focus there is followed: what the picture now shows, whether the viewer wants focus, or
+  /// the gate opening or shutting.
+  enum Follow {
+    case shown(Followed)
+    case wanted(Bool)
+    case gate
+  }
+
+  /// What is followed: the display, and whether every change there is told, for a picture showing a region of it.
+  struct Followed: Equatable {
+    let display: UInt32
+    let everything: Bool
+  }
+
+  // How often the pointer's shape is read while the viewer controls: a new shape is at most this late. A read costs a
+  // median 0.76 ms (p95 2.6 ms), about 1.5% of one core at this beat, on macOS 26.2.
+  private static let pointerBeat = Duration.milliseconds(50)
+  // The least time between two focuses sent, at most ten a second.
+  private static let focusGap = Duration.milliseconds(100)
+  // How long after the viewer's input the focus is looked at, for the app to have moved it. Not measured: a guess.
+  private static let lookAfter = Duration.milliseconds(100)
+
+  /// While this viewer controls and the screen is unlocked, the pointer's shape is read 20 times a second and told
+  /// when it changed, and once as control starts or comes back; otherwise only whether it came back is looked at, once
+  /// a second, and nothing is read.
+  ///
+  /// - Parameters:
+  ///   - read: Reads the pointer's shape.
+  ///   - wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func pointer(_ read: @Sendable () async -> PointerShape, _ wires: Wires) async throws(LinkError) {
+    let gate = wires.gate
+    var said: PointerShape?
+    var beat = Self.pointerBeat
+    while (try? await waits.pause(beat)) != nil {
+      guard gate.isAllowed, !gate.isLocked else {
+        said = nil
+        beat = Self.recheck
+        continue
+      }
+      beat = Self.pointerBeat
+      let shape = await read()
+      if shape != said {
+        try await link.control.send(.pointerShape(shape))
+        said = shape
+      }
+    }
+  }
+
+  /// The focus there is followed while the picture shows to a viewer that controls, with the screen unlocked, and the
+  /// viewer wants focus or the picture shows a region, and stops being followed the moment any of these ends.
+  /// Following goes to the main actor only when what is followed changes, so a viewer that never wants focus and shows
+  /// a whole display never waits on it.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func followFocus(_ wires: Wires) async {
+    let gate = wires.gate
+    var shown: Followed?
+    var wanted = false
+    var followed: Followed?
+    for await change in wires.follows {
+      switch change {
+      case .shown(let said):
+        shown = said
+      case .wanted(let said):
+        wanted = said
+      case .gate:
+        break
+      }
+      let now = shown.flatMap { shown in
+        gate.isAllowed && !gate.isLocked && (wanted || shown.everything) ? shown : nil
+      }
+      guard now != followed else {
+        continue
+      }
+      if followed == nil {
+        Log.sharing.notice("Following the focus")
+      } else if now == nil {
+        Log.sharing.notice("Stopped following the focus")
+      }
+      followed = now
+      wires.following.withLock { $0 = now != nil }
+      await posting.follow(now?.display, now?.everything ?? false)
+    }
+  }
+
+  /// Each look at the focus waits for the app to have moved it; one that comes once the focus isn't followed finds
+  /// nothing to look at.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func lookAtFocus(_ wires: Wires) async {
+    for await look in wires.looks {
+      guard (try? await waits.pause(Self.lookAfter)) != nil else {
+        return
+      }
+      await posting.look(look)
+    }
+  }
+
+  /// The focus followed goes as it changes, at most ten a second, the newest waiting; none that was waiting as the
+  /// gate shut.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func focus(_ wires: Wires) async throws(LinkError) {
+    for await focus in posting.focuses where wires.gate.isAllowed && !wires.gate.isLocked {
+      try await link.control.send(.focus(focus))
+      guard (try? await waits.pause(Self.focusGap)) != nil else {
+        return
+      }
+    }
+  }
+
+  /// Each system action this Mac couldn't carry out goes back as action off, while the viewer may still control it.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func refusals(_ wires: Wires) async throws(LinkError) {
+    for await action in posting.refusals where wires.gate.isAllowed && !wires.gate.isLocked {
+      try await link.control.send(.actionOff(ActionOff(action)))
+    }
+  }
+}

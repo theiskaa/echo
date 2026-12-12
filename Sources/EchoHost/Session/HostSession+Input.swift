@@ -1,0 +1,184 @@
+import EchoLink
+import EchoWire
+
+extension HostSession {
+  /// What the viewer's primary button did, for the drag a press may begin here: down, up (or everything let go), or
+  /// carried out of the picture.
+  enum Press {
+    case down
+    case up
+    case draggedOut
+  }
+
+  // How many times, and how far apart, a drag the press carried out is looked for: the app there begins its drag a few
+  // points into the moves before the pointer left, which may still be on their way to it. Not measured: a guess that
+  // waits at most 200 ms.
+  private static let dragLooks = 3
+  private static let dragLookAgain = Duration.milliseconds(100)
+
+  /// Acknowledgements are stamped here, as they arrive, and input is handed to the poster without waiting on it, only
+  /// while this viewer may control and Echo may post here, and only when it didn't wait out a stall on the way. When
+  /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
+  /// task so a long copy never holds input back; and what the primary button does goes to the drag it may begin, the
+  /// same way. What is posted goes on to the look at the focus it may bring, while the focus is followed.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func input(_ wires: Wires) async throws(LinkError) {
+    var freshness = InputFreshness()
+    while true {
+      let message = try await link.input.receive()
+      let arrived = HostTime.now()
+      if case .frameAck(let ack) = message {
+        capturing.acknowledged(ack, arrived)
+        freshness.heard(ack, arrived: arrived)
+        continue
+      }
+      // An up goes to the drag a press may begin whether it is posted or not, as a press must never outlive it.
+      switch message {
+      case .letGo:
+        wires.press.yield(.up)
+      case .click(let click) where click.button == Click.primary && !click.down:
+        wires.press.yield(.up)
+      default:
+        break
+      }
+      guard wires.gate.isAllowed, freshness.admits(message, arrived: arrived) else {
+        continue
+      }
+      posting.post(message)
+      if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
+        wires.look.yield(found)
+      }
+      switch message {
+      case .letGo:
+        wires.copy.yield()
+      case .click(let click) where click.button == Click.primary && click.down:
+        wires.press.yield(.down)
+      case .draggedOut:
+        wires.press.yield(.draggedOut)
+      default:
+        break
+      }
+    }
+  }
+
+  /// A drag here is offered as the viewer's pointer leaves the picture, once a press, only when it began under that
+  /// press, as ``DragPress`` and ``DragGate`` say; one not begun yet is looked for again a moment later.
+  ///
+  /// - Parameters:
+  ///   - wires: What the session's tasks share.
+  ///   - offers: The offers standing.
+  /// - Throws: ``LinkError`` when the link ends.
+  func drags(_ wires: Wires, _ offers: Offers) async throws(LinkError) {
+    let gate = wires.gate
+    let looking = posting.drags
+    var press = DragPress()
+    for await moment in wires.presses {
+      switch moment {
+      case .down:
+        press.down(count: await looking.count(), stops: gate.stops)
+      case .up:
+        press.up()
+      case .draggedOut:
+        var named = await looking.named()
+        for _ in 1..<Self.dragLooks where DragGate.mayYetBegin(named, pressed: press.pressed(stops: gate.stops)) {
+          try? await waits.drag(Self.dragLookAgain)
+          named = await looking.named()
+        }
+        let pressed = press.pressed(stops: gate.stops)
+        guard let files = DragGate.offered(named, pressed: pressed, mayControl: gate.isAllowed, locked: gate.isLocked)
+        else {
+          continue
+        }
+        press.offered()
+        if let message = await offers.stand(drag: files) {
+          try await link.control.send(.dragOffered(message))
+        }
+      }
+    }
+  }
+
+  /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
+  /// fetch, only while it may control this Mac and the screen isn't locked; until then such a copy waits on the
+  /// clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
+  /// session.
+  ///
+  /// - Parameters:
+  ///   - wires: What the session's tasks share.
+  ///   - offers: The offers standing.
+  /// - Throws: ``LinkError`` when the link ends.
+  func clipboard(_ wires: Wires, _ offers: Offers) async throws(LinkError) {
+    let gate = wires.gate
+    var saidNotAllowed = false
+    var saidUnreadable = false
+    for await _ in wires.copies {
+      guard let copy = await posting.copied(OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)) else {
+        continue
+      }
+      // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.
+      switch copy {
+      case .text(let text):
+        await offers.withdraw()
+        try await link.control.send(.clipboard(text))
+      case .notAllowed where !saidNotAllowed:
+        saidNotAllowed = true
+        try await say(.clipboardNotAllowed)
+      case .files, .picture:
+        await offers.withdraw()
+        switch Offered.look(at: copy, files: files.source) {
+        case .offered(let offered):
+          if let message = await offers.stand(offered) {
+            try await link.control.send(.filesOffered(message))
+          }
+        case .unreadable where !saidUnreadable:
+          saidUnreadable = true
+          try await say(.filesUnreadable)
+        case .unreadable, .none:
+          break
+        }
+      case .notAllowed:
+        break
+      }
+    }
+  }
+
+  /// The viewer hears at once whether it may control: watch only, or not until Accessibility is on here;
+  /// Accessibility is checked again every second, so control comes back the moment the person turns it on.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func followAccessibility(_ wires: Wires) async throws(LinkError) {
+    guard mayControl else {
+      try await say(.watchOnly)
+      return
+    }
+    var said = true
+    repeat {
+      let now = posting.mayControl()
+      wires.gate.set(now)
+      if now != said {
+        said = now
+        wires.follow.yield(.gate)
+        try await say(now ? .controlBack : .accessibilityOff)
+      }
+    } while (try? await waits.pause(Self.recheck)) != nil && !Task.isCancelled
+  }
+
+  /// The gate follows the lock, and the viewer is told as the screen locks and unlocks.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func locks(_ wires: Wires) async throws(LinkError) {
+    var last: Bool?
+    for await locked in posting.locks where locked != last {
+      wires.gate.lock(locked)
+      wires.follow.yield(.gate)
+      // An unlocked screen at the start is the usual case, and says nothing.
+      if last != nil || locked {
+        try await say(locked ? .locked : .unlocked)
+      }
+      last = locked
+    }
+  }
+}

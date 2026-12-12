@@ -483,21 +483,10 @@ public actor HostService {
     // Stop, Forget, a newer session or sharing turned off ends it from here, through `ended`: the session stops
     // posting and showing at once and tells the viewer, so it ends the visit rather than connecting again.
     do throws(LinkError) {
-      try await HostSession.run(
-        link,
-        capturing: capturing,
-        posting: posting,
-        mayControl: control,
-        pause: pause,
+      let ties = HostSession.Ties(
         ended: ended,
-        told: { [weak self] notice in await self?.noted(notice, number) },
-        landing: landing(),
-        arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
-        sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
-        drops: drops,
-        fetches: fetches,
-        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() },
-        paceWait: pause,
+        after: previous.map(\.letGo)
+          .map { letGo in { @Sendable in for await _ in letGo {} } },
         retire: { [weak self] capturing in
           guard let self else {
             await capturing.finish()
@@ -505,9 +494,21 @@ public actor HostService {
           }
           await self.keep(capturing, for: link.peer, showingPointer: showingPointer)
         },
-        after: previous.map(\.letGo)
-          .map { letGo in { @Sendable in for await _ in letGo {} } }
+        told: { [weak self] notice in await self?.noted(notice, number) },
+        arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
+        sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
+        routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() }
       )
+      let session = HostSession(
+        link: link,
+        capturing: capturing,
+        posting: posting,
+        mayControl: control,
+        waits: HostSession.Waits(pause: pause, pace: pause, drag: pause),
+        ties: ties,
+        files: HostSession.Files(landing: landing(), drops: drops, fetches: fetches, source: .disk)
+      )
+      try await session.run()
     } catch {
       Log.sharing.notice("A session ended: \(String(describing: error), privacy: .public)")
     }
