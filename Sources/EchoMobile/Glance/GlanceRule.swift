@@ -2,15 +2,24 @@ import EchoUI
 import Foundation
 
 /// What an ask from outside the window to show a Mac comes to. It waits for the scene to be active, so the scene's own
-/// step for a visit it paused comes first (``SceneRule``), and for the paired Macs to be read. Then the Mac is opened
+/// step for a visit it paused comes first (``SceneRule``), and for the paired Macs to be read, but no longer than
+/// ``lasting``: an ask older than that is let go, whatever else holds. Then the Mac is opened
 /// whatever the last look said of it, as that look is stale by the time an ask comes and the dial itself says what is
 /// wrong. An ask never ends a visit: the visit under way is shown when it is the Mac asked for or the ask is for the
 /// Mac opened last, and another Mac's page shows in its place otherwise. A Mac that isn't paired opens nothing. Pure.
 nonisolated enum GlanceRule {
+  /// How long an ask is still the person's. One kept longer, as while the scene stayed away, is let go, so a person
+  /// who asked and then went elsewhere isn't taken to a Mac whenever Echo is next in front.
+  // An ask waits only for the scene and the paired Macs. The scene was active 0.30 to 0.42 s after an ask, on two
+  // cold and two warm starts (iPhone 18 Pro simulator, iOS 27.0), and the Macs were read 128 ms into a cold start on
+  // an iPad. Ten seconds is over twenty times the longest of those.
+  static let lasting = Duration.seconds(10)
+
   /// The step for an ask.
   ///
   /// - Parameters:
   ///   - ask: The ask.
+  ///   - age: How long ago it came.
   ///   - sceneActive: Whether the scene is active, its step for a visit it paused taken.
   ///   - paired: The paired Macs' ids, in the order they were paired; nil until they are read.
   ///   - lastOpened: When each Mac was last opened, by its id.
@@ -20,6 +29,7 @@ nonisolated enum GlanceRule {
   /// - Returns: What the window does.
   static func step(
     for ask: GlanceAsk,
+    age: Duration,
     sceneActive: Bool,
     paired: [String]?,
     lastOpened: [String: Date],
@@ -27,6 +37,9 @@ nonisolated enum GlanceRule {
     left: StageLeft?,
     now: Date
   ) -> GlanceStep {
+    guard age <= lasting else {
+      return .drop
+    }
     guard sceneActive, let paired else {
       return .wait
     }

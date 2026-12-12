@@ -354,6 +354,7 @@ final class MobileController {
     glanceKept.map { kept in
       GlanceRule.step(
         for: kept.ask,
+        age: kept.since(),
         sceneActive: isActive,
         paired: pairedRead ? search.directory.paired.map { ListedMac.choiceID(key: $0.key) } : nil,
         lastOpened: preferences.lastOpened,
@@ -373,7 +374,7 @@ final class MobileController {
   ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
   func take(_ step: GlanceStep, counting first: FirstPicture) {
     switch step {
-    case .wait:
+    case .wait, .drop:
       return
     case .show:
       showVisit()

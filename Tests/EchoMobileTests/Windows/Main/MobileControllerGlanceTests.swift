@@ -191,6 +191,17 @@ struct MobileControllerGlanceTests {
     #expect(preferences.left == nil)
   }
 
+  @Test("an ask too old by the time the Macs are read is let go, and a scene made again opens the Mac it left")
+  func oldAskOnLaunch() async throws {
+    let (controller, preferences) = try await made()
+    preferences.left = StageLeft(choiceID: id(studio), scale: .actual, at: .now)
+    controller.glance(.mac(choiceID: id(mini)))
+    clock.advance(by: GlanceRule.lasting + .seconds(1))
+    controller.enter(.active)
+    await eventually { controller.stage?.visit.shown != nil }
+    await dialled(["Studio.local"])
+  }
+
   @Test("with no ask a scene made again opens the Mac it left, as before")
   func leftOpensWithNoAsk() async throws {
     let (controller, preferences) = try await made()
@@ -236,10 +247,37 @@ struct MobileControllerGlanceTests {
     let (controller, _) = try await window()
     controller.enter(.background)
     controller.glance(.mac(choiceID: id(studio)))
+    clock.advance(by: GlanceRule.lasting)
     controller.enter(.inactive)
     await settle()
     #expect(dials.all.isEmpty)
     controller.enter(.active)
+    await dialled(["Studio.local"])
+  }
+
+  @Test("an ask kept while the scene stayed away longer than it lasts is let go: the scene back dials nothing")
+  func letGoWhenOld() async throws {
+    let (controller, _) = try await window()
+    controller.enter(.background)
+    controller.glance(.mac(choiceID: id(studio)))
+    clock.advance(by: GlanceRule.lasting + .seconds(1))
+    controller.enter(.active)
+    await settle()
+    #expect(dials.all.isEmpty)
+    #expect(controller.glanceKept == nil)
+    controller.enter(.inactive)
+    controller.enter(.active)
+    await settle()
+    #expect(dials.all.isEmpty)
+    #expect(controller.stage?.visit.shown == nil)
+  }
+
+  @Test("an ask for a Mac the last look called out of reach still dials it, as that look is stale by then")
+  func dialsWhateverTheLookSaid() async throws {
+    let (controller, _) = try await window()
+    await eventually { controller.state.home.looking == nil && controller.state.home.macs.allSatisfy(\.isDimmed) }
+    #expect(controller.state.home.macs.count == 2)
+    controller.glance(.mac(choiceID: id(studio)))
     await dialled(["Studio.local"])
   }
 

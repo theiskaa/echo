@@ -9,6 +9,7 @@ struct GlanceRuleTests {
 
   private func step(
     _ ask: GlanceAsk,
+    age: Duration = .zero,
     sceneActive: Bool = true,
     paired: [String]? = ["studio", "mini"],
     lastOpened: [String: Date] = [:],
@@ -17,6 +18,7 @@ struct GlanceRuleTests {
   ) -> GlanceStep {
     GlanceRule.step(
       for: ask,
+      age: age,
       sceneActive: sceneActive,
       paired: paired,
       lastOpened: lastOpened,
@@ -30,6 +32,24 @@ struct GlanceRuleTests {
   func waitsForScene() {
     #expect(step(.mac(choiceID: "studio"), sceneActive: false) == .wait)
     #expect(step(.recent, sceneActive: false, visiting: "studio") == .wait)
+  }
+
+  @Test("an ask kept longer than it lasts is let go, so a person who asked and walked away isn't taken to a Mac later")
+  func lasts() {
+    let late = GlanceRule.lasting + .milliseconds(1)
+    #expect(step(.mac(choiceID: "studio"), age: late) == .drop)
+    #expect(step(.recent, age: late, visiting: "studio") == .drop)
+    #expect(step(.mac(choiceID: "studio"), age: late, sceneActive: false) == .drop)
+    #expect(step(.mac(choiceID: "studio"), age: late, paired: nil) == .drop)
+    #expect(step(.mac(choiceID: "studio"), age: GlanceRule.lasting) == .open(choiceID: "studio", scale: nil))
+    #expect(step(.mac(choiceID: "studio"), age: GlanceRule.lasting, sceneActive: false) == .wait)
+  }
+
+  @Test("an ask lasts ten times the longest wait measured on a launch, and never as long as a visit left carries on")
+  func outlastsALaunch() {
+    let longestMeasured = Duration.milliseconds(420)
+    #expect(GlanceRule.lasting >= longestMeasured * 10)
+    #expect(GlanceRule.lasting < SceneRule.lasting)
   }
 
   @Test("an ask waits until the paired list is read")
@@ -67,9 +87,11 @@ struct GlanceRuleTests {
     #expect(step(.mac(choiceID: "studio"), visiting: "studio") == .show)
   }
 
-  @Test("a Mac whose visit ended, or that the last look called offline, is opened again: only a visit under way counts")
-  func opensWhateverWasSaid() {
-    #expect(step(.mac(choiceID: "studio"), visiting: nil) == .open(choiceID: "studio", scale: nil))
+  @Test("a paired Mac with no visit under way is opened, whichever Mac was opened last")
+  func opensTheMacAsked() {
+    let opened = ["mini": now]
+    #expect(step(.mac(choiceID: "studio"), lastOpened: opened) == .open(choiceID: "studio", scale: nil))
+    #expect(step(.mac(choiceID: "mini"), lastOpened: opened) == .open(choiceID: "mini", scale: nil))
   }
 
   @Test("the Mac left a moment ago opens at the scale it was left at, and no other Mac does")

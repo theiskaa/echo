@@ -4,6 +4,8 @@ import EchoUI
 nonisolated enum GlanceStep: Equatable, Sendable {
   /// Nothing yet: the ask is kept, and settled again once the scene is active and the paired Macs are read.
   case wait
+  /// Nothing, ever: the ask waited too long to still be the person's, and is kept no longer.
+  case drop
   /// The visit under way comes in front; nothing is dialed.
   case show
   /// The page for adding a Mac comes in front.
