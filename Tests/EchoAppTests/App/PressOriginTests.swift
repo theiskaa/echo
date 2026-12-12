@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Security
 import Testing
 
 @testable import EchoApp
@@ -47,5 +48,12 @@ struct PressOriginTests {
     #expect(!HumanRelay.posted(by: Int64(ProcessInfo.processInfo.processIdentifier)))
     #expect(!HumanRelay.posted(by: 0))
     #expect(!HumanRelay.posted(by: -1))
+  }
+
+  @Test("what a relay must meet is a requirement macOS can read, so a relay is never turned away unread")
+  func relayRequirement() {
+    var parsed: SecRequirement?
+    #expect(SecRequirementCreateWithString(HumanRelay.requirement as CFString, [], &parsed) == errSecSuccess)
+    #expect(parsed != nil)
   }
 }

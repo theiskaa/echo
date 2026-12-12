@@ -68,31 +68,46 @@ nonisolated struct CodeCheck: Sendable {
     )
   }
 
-  /// Whether `app` is signed by us and is the very code process `pid` runs: one reading of the app,
-  /// checked against the requirement, whose code hash the process must have.
+  /// Whether `app` is signed by us and is the very code this process runs: one reading of the app, checked against the
+  /// requirement, whose code hash this process must have. This process is asked for by itself, never by its ID.
+  ///
+  /// - Parameter app: The installed app.
+  /// - Returns: Whether both hold.
+  @concurrent func runs(_ app: URL) async -> Bool {
+    Self.runs(codeAt: app, meeting: requirement) { RunningCode.own() }
+  }
+
+  /// Whether `app` is signed by us and is the very code process `pid` runs. A copy of Echo that Launch Services
+  /// opened, or that wrote its ID into a handshake, is known by that ID alone (``RunningCode/of(pid:)``); whichever
+  /// process holds it as this is asked must run the code that was read from `app`, hash for hash.
   ///
   /// - Parameters:
   ///   - app: The installed app.
-  ///   - pid: The process, this one unless given.
+  ///   - pid: The process.
   /// - Returns: Whether both hold.
-  @concurrent func runs(_ app: URL, pid: pid_t = ProcessInfo.processInfo.processIdentifier) async -> Bool {
+  @concurrent func runs(_ app: URL, pid: pid_t) async -> Bool {
+    Self.runs(codeAt: app, meeting: requirement) { RunningCode.of(pid: pid) }
+  }
+
+  /// Whether the code at `app` meets `requirement` and is the very code a process runs: the hash of the one reading
+  /// that was checked is the hash the process must have.
+  ///
+  /// - Parameters:
+  ///   - app: The code on disk, an app or a bare executable.
+  ///   - requirement: What the code on disk must meet, in the signing language.
+  ///   - running: Finds the process's code, once the code on disk has passed.
+  /// - Returns: Whether both hold.
+  static func runs(codeAt app: URL, meeting requirement: String, by running: () -> RunningCode?) -> Bool {
     var disk: SecStaticCode?
     var signed: SecRequirement?
-    var current: SecCode?
     // Unsafe: Security writes owned references into the locals, only during each call.
     guard unsafe SecStaticCodeCreateWithPath(app as CFURL, [], &disk) == errSecSuccess, let disk,
       unsafe SecRequirementCreateWithString(requirement as CFString, [], &signed) == errSecSuccess, let signed,
       SecStaticCodeCheckValidity(disk, [], signed) == errSecSuccess,
-      unsafe SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: pid] as CFDictionary, [], &current)
-        == errSecSuccess, let current,
+      let running = running(),
       let hash = Self.hash(of: disk)
     else { return false }
-    var same: SecRequirement?
-    // Unsafe: Security writes the parsed requirement into the local strong reference.
-    guard unsafe SecRequirementCreateWithString("cdhash H\"\(hash)\"" as CFString, [], &same) == errSecSuccess,
-      let same
-    else { return false }
-    return SecCodeCheckValidity(current, [], same) == errSecSuccess
+    return running.meets("cdhash H\"\(hash)\"")
   }
 
   private static func hash(of code: SecStaticCode) -> String? {
