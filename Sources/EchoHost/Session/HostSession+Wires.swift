@@ -42,6 +42,9 @@ extension HostSession {
     /// The looks at the focus input brings, the newest waiting.
     let looks: AsyncStream<FocusLook>
     let look: AsyncStream<FocusLook>.Continuation
+    /// Each time the viewer asks for the tailnet's Macs, the first waiting.
+    let tailnetWanted: AsyncStream<Void>
+    let wantTailnet: AsyncStream<Void>.Continuation
 
     init(gate: InputGate) {
       self.gate = gate
@@ -53,6 +56,7 @@ extension HostSession {
       (healthAsks, askHealth) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (follows, follow) = AsyncStream.makeStream()
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
     }
 
     /// The viewer shows this from now.
@@ -76,6 +80,7 @@ extension HostSession {
       copy.finish()
       follow.finish()
       look.finish()
+      wantTailnet.finish()
     }
   }
 }

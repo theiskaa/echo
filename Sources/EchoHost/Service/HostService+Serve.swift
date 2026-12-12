@@ -231,7 +231,7 @@ extension HostService {
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
       sent: { [weak self] name, count in await self?.transferred(name, count, .sent, number) },
-      routes: tailnet == nil ? nil : { @Sendable [weak self] in await self?.ownRoutes() }
+      tailnet: tailnet == nil ? nil : { @Sendable [weak self] in await self?.tailnetAnswer() }
     )
   }
 }

@@ -2,37 +2,38 @@ import EchoLink
 import EchoWire
 
 extension HostService {
-  // This Mac's routes: asked of Tailscale as a session starts, unless its last answer is recent; nil when Tailscale
-  // gave none. Sessions starting together share one ask, and one that ends stops waiting without ending the ask.
-  func ownRoutes() async -> [TailnetRoute]? {
-    if let routes, elapsed() - routes.at < Self.routesHold {
-      return routes.list
+  // This Mac's routes and its own user's other Macs, from one ask of Tailscale as a session starts, unless its last
+  // answer is recent; nil when Tailscale gave none. Sessions starting together share one ask, and one that ends stops
+  // waiting without ending the ask.
+  func tailnetAnswer() async -> TailnetAnswer? {
+    if let tailnetHeard, elapsed() - tailnetHeard.at < Self.routesHold {
+      return tailnetHeard.answer
     }
-    let (answers, answer) = AsyncStream<[TailnetRoute]?>.makeStream()
-    if askingRoutes == nil {
-      askingRoutes = []
+    let (answers, answer) = AsyncStream<TailnetAnswer?>.makeStream()
+    if askingTailnet == nil {
+      askingTailnet = []
       // Unstructured: the ask is shared by every session waiting on it, so none cancels it; it runs to its end on its
       // own, as Tailscale is given two seconds.
       Task { [tailnet, weak self] in
-        let list = await tailnet?.routes()
-        await self?.routesAsked(list)
+        let heard = await tailnet?.answer()
+        await self?.tailnetAsked(heard)
       }
     }
-    askingRoutes?.append(answer)
-    for await list in answers {
-      return list
+    askingTailnet?.append(answer)
+    for await heard in answers {
+      return heard
     }
     return nil
   }
 
-  func routesAsked(_ list: [TailnetRoute]?) {
-    if let list {
-      routes = (list, elapsed())
+  func tailnetAsked(_ heard: TailnetAnswer?) {
+    if let heard {
+      tailnetHeard = (heard, elapsed())
     }
-    for waiting in askingRoutes ?? [] {
-      waiting.yield(list)
+    for waiting in askingTailnet ?? [] {
+      waiting.yield(heard)
       waiting.finish()
     }
-    askingRoutes = nil
+    askingTailnet = nil
   }
 }

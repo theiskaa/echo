@@ -37,8 +37,8 @@ public actor HostService {
   // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
   // turned away rather than let back in.
   static let stopHolds = Duration.seconds(120)
-  // Routes asked for this recently are used again, so a link that drops and comes back every two seconds doesn't
-  // start Tailscale each time.
+  // Tailscale's answer asked for this recently is used again, so a link that drops and comes back every two seconds
+  // doesn't start Tailscale each time.
   static let routesHold = Duration.seconds(60)
   static let secretBytes = 0..<16
 
@@ -48,10 +48,10 @@ public actor HostService {
   let store: PairedMacsStore
   let advert: Advert?
   let tailnet: Tailnet?
-  // This Mac's routes as Tailscale last gave them, and when.
-  var routes: (list: [TailnetRoute], at: Duration)?
+  // This Mac's routes and its own user's other Macs as Tailscale last gave them, and when.
+  var tailnetHeard: (answer: TailnetAnswer, at: Duration)?
   // The sessions waiting on Tailscale's answer while it is asked.
-  var askingRoutes: [AsyncStream<[TailnetRoute]?>.Continuation]?
+  var askingTailnet: [AsyncStream<TailnetAnswer?>.Continuation]?
   let pause: @Sendable (Duration) async throws -> Void
   let elapsed: @Sendable () -> Duration
   // This Mac's screen, input, landing place and lock.

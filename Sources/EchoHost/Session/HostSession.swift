@@ -111,15 +111,12 @@ struct HostSession: Sendable {
     group.addTask { try await followAccessibility(wires) }
   }
 
-  // What this Mac sends by itself: the frames, its routes once, its clock probes, the picture's notices and the lock.
+  // What this Mac sends by itself: the frames, its routes once, its tailnet's Macs once to a viewer that asks, its
+  // clock probes, the picture's notices and the lock.
   private func addSending(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await send() }
-    if let routes = ties.routes {
-      group.addTask {
-        if let list = await routes() {
-          try await link.control.send(.routes(Routes(firstOf: list)))
-        }
-      }
+    if let tailnet = ties.tailnet {
+      group.addTask { try await handOver(tailnet, wires) }
     }
     group.addTask { try await probe(wires) }
     group.addTask {
@@ -140,6 +137,20 @@ struct HostSession: Sendable {
         wires.gate.open()
         wires.follow.yield(.gate)
       }
+    }
+  }
+
+  // This Mac's routes, once Tailscale answers, then its own user's other Macs once the viewer asks, as only a device
+  // that can't read Tailscale itself does: once each, and nothing when Tailscale gave no answer, so what the viewer
+  // kept stands. The session runs only once the viewer is let in, so nothing goes before.
+  private func handOver(_ tailnet: @Sendable () async -> TailnetAnswer?, _ wires: Wires) async throws(LinkError) {
+    guard let answer = await tailnet() else {
+      return
+    }
+    try await link.control.send(.routes(Routes(firstOf: answer.routes)))
+    for await _ in wires.tailnetWanted {
+      try await link.control.send(.tailnetMacs(TailnetMacs(firstOf: answer.macs)))
+      return
     }
   }
 

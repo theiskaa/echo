@@ -34,7 +34,7 @@ extension HostSession {
       posting: posting,
       mayControl: mayControl,
       waits: Waits(pause: pause, pace: paceWait, drag: dragWait),
-      ties: Ties(ended: ended, after: after, retire: retire, told: told, arrived: arrived, sent: sent, routes: nil),
+      ties: Ties(ended: ended, after: after, retire: retire, told: told, arrived: arrived, sent: sent, tailnet: nil),
       files: Files(
         landing: landing,
         drops: drops ?? HeldTransfers(pause: pause, discard: { $0.discard() }),

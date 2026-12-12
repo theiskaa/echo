@@ -27,9 +27,8 @@ extension HostSession {
         wires.beat.withLock { $0 = said }
       case .focusWanted(let said):
         wires.follow.yield(.wanted(said.wanted))
-      // Not answered yet: this Mac doesn't hand its tailnet's Macs over.
       case .tailnetWanted:
-        break
+        wires.wantTailnet.yield()
       // What only this Mac sends, and pairing, which a viewer may send but only before the session: neither has a
       // place here, which the sender alone can't say.
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,

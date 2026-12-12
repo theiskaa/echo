@@ -72,9 +72,9 @@ extension HostServiceTests {
     let asked = Mutex(0)
     let tailnet = Tailnet(
       macs: { [] },
-      routes: {
+      answer: {
         asked.withLock { $0 += 1 }
-        return [route]
+        return TailnetAnswer(routes: [route])
       }
     )
     let (service, store, clock, _) = try make(tailnet: tailnet)
@@ -104,11 +104,11 @@ extension HostServiceTests {
     let (answering, answer) = AsyncStream<Void>.makeStream()
     let tailnet = Tailnet(
       macs: { [] },
-      routes: {
+      answer: {
         asked.withLock { $0 += 1 }
         for await _ in answering {}
         // As Tailscale's own ask does, one cancelled has nothing to say.
-        return Task.isCancelled ? [] : [route]
+        return TailnetAnswer(routes: Task.isCancelled ? [] : [route])
       }
     )
     let (service, store, _, _) = try make(tailnet: tailnet)

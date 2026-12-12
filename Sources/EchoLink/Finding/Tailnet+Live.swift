@@ -28,16 +28,17 @@
       FileManager.default.isExecutableFile(atPath: tailscale.path(percentEncoded: false))
     }
 
-    /// Asks the Tailscale app once each time: for the Macs when the list is opened, for this Mac's routes as a session
-    /// starts; never polled. No Tailscale, or no answer within two seconds, is no Mac and no routes.
+    /// Asks the Tailscale app once each time: for the Macs when the list is opened, for this Mac's routes and its
+    /// own user's other Macs as a session starts; never polled. No Tailscale, or no answer within two seconds, is no
+    /// Mac and no answer.
     public static let live = Tailnet(
       macs: {
         let answer = await status()
         return answer.map(FoundMac.macs(inTailscaleStatus:)) ?? []
       },
-      routes: {
+      answer: {
         let answer = await status()
-        return answer.flatMap(TailnetRoute.routes(inTailscaleStatus:))
+        return answer.flatMap(TailnetAnswer.init(tailscaleStatus:))
       }
     )
 

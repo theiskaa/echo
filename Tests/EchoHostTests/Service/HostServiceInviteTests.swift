@@ -17,7 +17,7 @@ struct HostServiceInviteTests {
     let address = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
     let made = try make(
       advert: Advert(name: "work", host: "work.local"),
-      tailnet: Tailnet(macs: { [] }, routes: { [name, address] })
+      tailnet: Tailnet(macs: { [] }, answer: { TailnetAnswer(routes: [name, address]) })
     )
     let first = try #require(await made.service.newInvite())
     let second = try #require(await made.service.newInvite())
@@ -33,7 +33,8 @@ struct HostServiceInviteTests {
     let service = try make(advert: nil).service
     #expect(await service.newInvite() == nil)
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 1]))
-    let onTailnet = try make(advert: nil, tailnet: Tailnet(macs: { [] }, routes: { [route] })).service
+    let tailnet = Tailnet(macs: { [] }, answer: { TailnetAnswer(routes: [route]) })
+    let onTailnet = try make(advert: nil, tailnet: tailnet).service
     #expect(await onTailnet.newInvite()?.route == route)
   }
 

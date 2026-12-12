@@ -12,7 +12,7 @@ extension HostService {
   /// - Returns: The invite; or nil when this Mac has neither a local host name nor a route, so a code would say
   ///   nowhere to dial, once sharing is being turned off, or when the task asking was cancelled.
   public func newInvite() async -> Invite? {
-    let routes = await ownRoutes() ?? []
+    let routes = await tailnetAnswer()?.routes ?? []
     // Asked for by a code that stopped showing meanwhile: nothing is held good for it.
     guard !sharingStops, !Task.isCancelled else {
       return nil

@@ -8,12 +8,15 @@ struct TailscaleStatus: Decodable {
       case system = "OS"
       case online = "Online"
       case addresses = "TailscaleIPs"
+      case owner = "UserID"
     }
 
     let dnsName: String?
     let system: String?
     let online: Bool?
     let addresses: [String]?
+    /// The Tailscale user the device is signed in as.
+    let owner: Int64?
   }
 
   enum CodingKeys: String, CodingKey {
