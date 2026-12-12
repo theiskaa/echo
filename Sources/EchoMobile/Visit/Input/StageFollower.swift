@@ -11,6 +11,6 @@ struct StageFollower {
   var letGo: () -> Void = {}
   /// The text the on-screen keyboard reads changed by itself, as the tail was cut or emptied.
   var typedChanged: () -> Void = {}
-  /// A key or text went to the Mac.
+  /// A key other than a modifier went down on the Mac, or text went.
   var typed: () -> Void = {}
 }

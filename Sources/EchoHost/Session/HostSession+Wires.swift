@@ -39,6 +39,8 @@ extension HostSession {
     let follow: AsyncStream<Follow>.Continuation
     /// Whether the focus is followed now, read for every input posted, which brings a look only then.
     let following = Mutex(false)
+    /// The focus last sent; nil since following last started or stopped, so the first focus after always goes.
+    let focusSent = Mutex<Focus?>(nil)
     /// The looks at the focus input brings, the newest waiting.
     let looks: AsyncStream<FocusLook>
     let look: AsyncStream<FocusLook>.Continuation

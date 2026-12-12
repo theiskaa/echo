@@ -85,6 +85,7 @@ extension HostSession {
       }
       followed = now
       wires.following.withLock { $0 = now != nil }
+      wires.focusSent.withLock { $0 = nil }
       await posting.follow(now)
     }
   }
@@ -102,13 +103,21 @@ extension HostSession {
     }
   }
 
-  /// The focus followed goes as it changes, at most ten a second, the newest waiting; none that was waiting as the
-  /// gate shut.
+  /// The focus followed goes as it changes, at most ten a second, the newest waiting, never the same twice in a row
+  /// while followed; none that was waiting as the gate shut or following stopped.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func focus(_ wires: Wires) async throws(LinkError) {
-    for await focus in posting.focuses where wires.gate.isAllowed && !wires.gate.isLocked {
+    for await focus in posting.focuses
+    where wires.gate.isAllowed && !wires.gate.isLocked && wires.following.withLock({ $0 }) {
+      let new = wires.focusSent.withLock { sent in
+        defer { sent = focus }
+        return sent != focus
+      }
+      guard new else {
+        continue
+      }
       try await link.control.send(.focus(focus))
       guard (try? await waits.pause(Self.focusGap)) != nil else {
         return

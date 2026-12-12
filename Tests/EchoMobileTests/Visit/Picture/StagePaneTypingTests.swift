@@ -127,15 +127,18 @@ struct StagePaneTypingTests {
     let (pane, _) = pane()
     let followed = Recorder<CGRect>()
     pane.stage.followCaret = { followed.record($0) }
+    let carets: [UInt16] = [20000, 20100, 20200]
+    let moving = carets.map { x in
+      Focus(window: nil, caret: Region(x: x, y: 30000, width: 60, height: 1300), field: .text)
+    }
     pane.input.typing = true
-    pane.heard(Focus(window: nil, caret: caret, field: .text, turn: 0))
-    #expect(followed.all.count == 1)
+    pane.heard(moving[0])
     pane.movedByHand(to: nil)
-    pane.heard(Focus(window: nil, caret: caret, field: .text, turn: 0))
+    pane.heard(moving[1])
     #expect(followed.all.count == 1)
     pane.input.send(.text(try #require(TypedText("a"))))
-    pane.heard(Focus(window: nil, caret: caret, field: .text, turn: 0))
-    #expect(followed.all.count == 2)
+    pane.heard(moving[2])
+    #expect(followed.all.map(\.minX) == [carets[0], carets[2]].map { CGFloat(Pointer.share($0)) })
   }
 
   @Test("an app that tells no caret is never followed")

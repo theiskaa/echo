@@ -117,6 +117,7 @@
         stage.following = (FollowSpring(from: now, to: now, response: Motion.follow), nil)
         #expect(stage.moveView(CGVector(dx: 1, dy: 0)))
         #expect(stage.following == nil)
+        #expect(pane.caretFollow.paused)
         let layout = try #require(stage.layout)
         let part = try #require(stage.shownPart(layout))
         #expect(part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))

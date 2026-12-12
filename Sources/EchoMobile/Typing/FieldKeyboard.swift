@@ -66,6 +66,15 @@ nonisolated struct FieldKeyboard {
     return waiting.change
   }
 
+  /// A focus came from the Mac while the keyboard follows no field, as with a hardware keyboard attached: it is where
+  /// things stand, so the first change once the keyboard follows fields again is measured from it, and nothing waits.
+  ///
+  /// - Parameter focus: Whether what has focus takes typing, and its turn.
+  mutating func stands(_ focus: Focus) {
+    last = (focus.turn, focus.field)
+    waiting = nil
+  }
+
   /// The person brought the keyboard, or hid it: a keyboard waiting to come doesn't.
   mutating func personChose() {
     if waiting?.change == .show {

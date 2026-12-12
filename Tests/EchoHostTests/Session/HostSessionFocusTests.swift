@@ -101,6 +101,48 @@ struct HostSessionFocusTests {
     _ = await session
   }
 
+  @Test("focus never goes the same twice in a row while followed, and none waiting goes once following stopped")
+  func focusRepeats() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, hands: hands, on: clock)
+    let steps: ClosedRange<UInt16> = 1...3
+    let focuses = steps.map { step in
+      Focus(window: Region(x: 0, y: 0, width: step, height: 1), caret: Region(x: step, y: 0, width: 1, height: 1))
+    }
+    let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
+    let part = Viewport(display: 1, width: 1000, height: 500, region: region)
+    let next = { try await SessionFixture.next(on: viewer) { if case .focus(let focus) = $0 { focus } else { nil } } }
+    try await viewer.control.send(.viewport(part))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    hands.focus(focuses[0])
+    #expect(try await next() == focuses[0])
+    // The probes, the Accessibility check and the gap after a focus wait on the clock.
+    await eventually { clock.sleeping == 3 }
+    hands.focus(focuses[1])
+    hands.focus(focuses[0])
+    clock.advance(by: .milliseconds(100))
+    await settle()
+    hands.focus(focuses[1])
+    #expect(try await next() == focuses[1])
+    await eventually { clock.sleeping == 3 }
+    hands.focus(focuses[2])
+    try await viewer.control.send(.viewport(Viewport(display: 1, width: 1000, height: 500)))
+    await eventually { hands.following.withLock { $0 } == [1, nil] }
+    clock.advance(by: .milliseconds(100))
+    await settle()
+    try await viewer.control.send(.viewport(part))
+    await eventually { hands.following.withLock { $0 } == [1, nil, 1] }
+    hands.focus(focuses[1])
+    await eventually { clock.sleeping == 3 }
+    hands.focus(focuses[2])
+    clock.advance(by: .milliseconds(100))
+    #expect(try await next() == focuses[1])
+    close()
+    _ = await session
+  }
+
   @Test("the focus is followed only while the viewer may control and the screen is unlocked")
   func focusGate() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

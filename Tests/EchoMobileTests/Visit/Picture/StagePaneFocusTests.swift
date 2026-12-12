@@ -21,8 +21,7 @@ struct StagePaneFocusTests {
     return pane
   }
 
-  // A pane whose input controls Studio on `clock` with a hardware keyboard attached, zoomed past Fit, and has heard
-  // where the Mac's focus stands.
+  // A pane whose input controls Studio on `clock` with a hardware keyboard attached, zoomed past Fit.
   private func typingOnHardware(on clock: ManualClock) -> StagePane {
     let pane = StagePane(
       clipboard: MobileClipboard(.empty),
@@ -33,8 +32,24 @@ struct StagePaneFocusTests {
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.input.show(.controlling)
     pane.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
-    pane.heard(focus(.notText, turn: 0))
     return pane
+  }
+
+  // The caret at `x` across the display, as the Mac tells it.
+  private func caret(at x: UInt16) -> Focus {
+    Focus(window: nil, caret: Region(x: x, y: 32768, width: 2, height: 2), field: .text, turn: 0)
+  }
+
+  // Where the view is asked to follow a caret the Mac told, as shares of the display.
+  private static func followed(_ focus: Focus) -> CGRect? {
+    focus.caret.map { caret in
+      CGRect(
+        x: Pointer.share(caret.x),
+        y: Pointer.share(caret.y),
+        width: Pointer.share(caret.width),
+        height: Pointer.share(caret.height)
+      )
+    }
   }
 
   // The focus waited for settles.
@@ -88,26 +103,60 @@ struct StagePaneFocusTests {
     let followed = Recorder<CGRect>()
     pane.stage.followCaret = { followed.record($0) }
     #expect(pane.input.focusWanted)
+    let carets = [caret(at: 0), caret(at: 200)]
     _ = pane.input.began(.test(0x04, 0, "a"))
-    pane.heard(Focus(window: nil, caret: Region(x: 0, y: 32768, width: 2, height: 2), field: .text, turn: 0))
+    pane.heard(carets[0])
     _ = pane.input.began(.test(0x05, 0, "b"))
-    pane.heard(Focus(window: nil, caret: Region(x: 200, y: 32768, width: 2, height: 2), field: .text, turn: 0))
-    #expect(followed.all.count == 2)
+    pane.heard(carets[1])
+    #expect(followed.all == carets.compactMap(Self.followed))
     pane.zoomed(to: .fit, middle: StagePane.centre)
     #expect(!pane.input.focusWanted)
   }
 
-  @Test("focus never brings or changes the on-screen keyboard while a hardware keyboard is attached")
+  @Test("once the person moves the view, only a key typed brings caret following back, never a modifier pressed")
+  func modifierKeepsThePause() {
+    let pane = typingOnHardware(on: ManualClock())
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    _ = pane.input.began(.test(0x04, 0, "a"))
+    _ = pane.input.ended(.test(0x04, 0, "a"))
+    pane.movedByHand(to: nil)
+    _ = pane.input.began(.test(0xE1, 0x2_0000))
+    _ = pane.input.ended(.test(0xE1))
+    pane.heard(caret(at: 100))
+    #expect(followed.all.isEmpty)
+    _ = pane.input.began(.test(0x05, 0, "b"))
+    pane.heard(caret(at: 200))
+    #expect(followed.all == [caret(at: 200)].compactMap(Self.followed))
+  }
+
+  @Test("focus never brings the on-screen keyboard while a hardware keyboard is attached, nor a show it waited for")
   func hardwareKeyboardKeepsTheKeyboard() async {
-    let attached = typingOnHardware(on: ManualClock())
-    attached.heard(focus(.secret, turn: 1))
-    #expect(!attached.input.secret)
     let clock = ManualClock()
+    let attached = typingOnHardware(on: clock)
+    attached.heard(focus(.notText, turn: 0))
+    attached.heard(focus(.text, turn: 1))
+    await EchoTestSupport.settle()
+    #expect(clock.sleeping == 0)
     let attaching = controlling(on: clock)
     attaching.zoomed(to: .zoomed(1.5), middle: StagePane.centre)
     attaching.heard(focus(.text, turn: 1))
     attaching.input.hardwareKeyboard = true
     await settle(clock, after: FieldKeyboard.showAfter)
     #expect(!attaching.input.typing)
+  }
+
+  @Test("a field heard with a hardware keyboard stands once it is detached: a password stays one, the next brings it")
+  func detached() async {
+    let clock = ManualClock()
+    let pane = typingOnHardware(on: clock)
+    pane.heard(focus(.secret, turn: 4))
+    #expect(pane.input.secret)
+    #expect(!pane.input.typing)
+    pane.input.hardwareKeyboard = false
+    #expect(pane.input.secret)
+    pane.heard(focus(.text, turn: 5))
+    await settle(clock, after: FieldKeyboard.showAfter)
+    #expect(pane.input.typing)
   }
 }

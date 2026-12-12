@@ -87,4 +87,15 @@ struct FieldKeyboardTests {
     let wait = rule.heard(focus(.text, turn: 1), at: .zero)
     #expect(wait == nil)
   }
+
+  @Test("a focus that only stands leaves nothing waiting, and the next turn is measured from it")
+  func stands() {
+    var rule = standing(.notText)
+    _ = rule.heard(focus(.text, turn: 1), at: .zero)
+    rule.stands(focus(.notText, turn: 2))
+    let waited = rule.due(at: .seconds(1), up: false, busy: false)
+    let wait = rule.heard(focus(.text, turn: 3), at: .seconds(1))
+    #expect(waited == nil)
+    #expect(wait == FieldKeyboard.showAfter)
+  }
 }

@@ -412,7 +412,9 @@ final class StageInput {
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
-      tellKeyTyped()
+      if key.down, !ModifierKeys.isModifier(key.code) {
+        tellKeyTyped()
+      }
     case .text:
       tellKeyTyped()
     case .letGo:
@@ -422,7 +424,7 @@ final class StageInput {
     }
   }
 
-  // A key or text went to the Mac: whoever follows the input is told.
+  // A key other than a modifier went down on the Mac, or text went: whoever follows the input is told.
   private func tellKeyTyped() {
     for follower in followers.values {
       follower.typed()

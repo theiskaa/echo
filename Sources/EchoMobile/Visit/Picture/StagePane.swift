@@ -295,11 +295,11 @@ final class StagePane {
     input.fieldKeyboard.startOver()
   }
 
-  /// The Mac's focus as it is now, while the stage wants it: a zoomed view follows the caret while the person types.
-  /// While the on-screen keyboard follows the Mac's fields, it comes or goes once the focus settles, as
-  /// ``FieldKeyboard`` says, by changing only the input's typing, and is for a password at once whenever the field the
-  /// app names is one. Coming, it keeps the caret clear, as the place the person works. With a hardware keyboard the
-  /// on-screen keyboard is left as it is.
+  /// The Mac's focus as it is now, while the stage wants it: a zoomed view follows the caret while the person types,
+  /// and the input is for a password at once whenever the field the app names is one, whatever the keyboard. While the
+  /// on-screen keyboard follows the Mac's fields, it comes or goes once the focus settles, as ``FieldKeyboard`` says,
+  /// by changing only the input's typing, and coming, it keeps the caret clear, as the place the person works. With a
+  /// hardware keyboard it neither comes nor goes, and the focus is only where things stand.
   ///
   /// - Parameter focus: The focus.
   func heard(_ focus: Focus) {
@@ -307,11 +307,12 @@ final class StagePane {
       return
     }
     caretHeard(focus.caret)
-    guard input.followsFields else {
-      return
-    }
     if focus.field != .unknown {
       input.secret = focus.field == .secret
+    }
+    guard input.followsFields else {
+      input.fieldKeyboard.stands(focus)
+      return
     }
     guard let wait = input.fieldKeyboard.heard(focus, at: input.elapsed()) else {
       return

@@ -3,7 +3,7 @@ import EchoWire
 
 /// The focus of the app in front while it follows a display, observing only that app, and only while following: told
 /// on each change, the caret moving as the person types among them, so a zoomed view follows the caret and an
-/// on-screen keyboard follows the Mac's text fields, but never the same focus twice in a row. The turn goes up as
+/// on-screen keyboard follows the Mac's text fields. The turn goes up as
 /// focus is newly placed: another element or another app, or a click on the element that has focus, never as following
 /// starts. An app that didn't answer a read in time isn't looked at again until it is heard from or another comes to
 /// the front. An app that refuses observers, as Chromium's do unless their whole accessibility tree is switched on,
@@ -23,8 +23,8 @@ final class FocusWatch {
   private var element: AnyHashable?
   // Whether the app in front didn't answer the last read in time.
   private var timedOut = false
-  // What was last told; nil as following starts, when a read only says where things stand.
-  private var told: Focus?
+  // Whether a focus was told since following started; the first read only says where things stand.
+  private var told = false
 
   /// Creates a watch, not yet following.
   ///
@@ -70,7 +70,7 @@ final class FocusWatch {
     app = nil
     element = nil
     timedOut = false
-    told = nil
+    told = false
   }
 
   private func frontChanged(_ front: pid_t?) {
@@ -94,7 +94,7 @@ final class FocusWatch {
     let read = observed || look != nil ? source.read(app) : nil
     timedOut = read?.timedOut ?? false
     let clickedOn = look?.raises(read?.frame, on: display) ?? false
-    if told != nil, raising || clickedOn || read?.element != element {
+    if told, raising || clickedOn || read?.element != element {
       turn &+= 1
     }
     element = read?.element
@@ -109,10 +109,7 @@ final class FocusWatch {
     } else {
       focus = Focus(window: nil, caret: nil, turn: turn)
     }
-    guard focus != told else {
-      return
-    }
-    told = focus
+    told = true
     report(focus)
   }
 }

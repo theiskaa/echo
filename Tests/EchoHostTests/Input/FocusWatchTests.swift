@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import EchoTestSupport
 import EchoWire
@@ -87,7 +88,7 @@ struct FocusWatchTests {
     #expect(apps.frontChanged == nil)
   }
 
-  @Test("a focus the same as the last isn't told again, and the turn goes up as another element or app has focus")
+  @Test("the turn goes up as another element or app has focus, never as following starts")
   func turns() {
     let apps = Apps()
     let (watch, told) = watch(apps)
@@ -98,8 +99,8 @@ struct FocusWatchTests {
     apps.element = 2
     apps.observed[1]?()
     apps.frontChanged?(2)
-    #expect(told.all.map(\.field) == [.text, .notText, .notText, .notText])
-    #expect(told.all.map(\.turn) == [0, 0, 1, 2])
+    #expect(told.all.map(\.field) == [.text, .text, .notText, .notText, .notText])
+    #expect(told.all.map(\.turn) == [0, 0, 0, 1, 2])
   }
 
   @Test("a click on the element that has focus raises the turn, and a click elsewhere or a key only when it changed")
@@ -112,7 +113,7 @@ struct FocusWatchTests {
     watch.look(.click(x: 0, y: 0))
     apps.element = 2
     watch.look(.click(x: .max, y: .max))
-    #expect(told.all.map(\.turn) == [0, 1, 2])
+    #expect(told.all.map(\.turn) == [0, 0, 0, 1, 2])
   }
 
   @Test("an app that didn't answer in time is looked at again only once it is heard from")
@@ -130,8 +131,9 @@ struct FocusWatchTests {
     #expect(apps.reads == 4)
   }
 
-  @Test("a caret moving inside one field is told each time it moves, with no new turn")
+  @Test("a caret moving inside one field is observed and told each time it moves, with no new turn")
   func caretMoves() {
+    #expect(FocusSource.changes.contains(kAXSelectedTextChangedNotification))
     let apps = Apps()
     let (watch, told) = watch(apps)
     watch.follow(display)

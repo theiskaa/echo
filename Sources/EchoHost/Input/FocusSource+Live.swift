@@ -3,9 +3,9 @@ import ApplicationServices
 import EchoWire
 
 extension FocusSource {
-  // What an app is observed for: focus and its focused window changing, the selection, where the caret is, moving,
-  // which typing does on every key, and the window moving or resizing.
-  private static let changes = [
+  /// What an app is observed for: focus and its focused window changing, the selection, where the caret is, moving,
+  /// which typing does on every key, and the window moving or resizing.
+  static let changes = [
     kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification, kAXSelectedTextChangedNotification,
     kAXWindowMovedNotification, kAXWindowResizedNotification,
   ]
