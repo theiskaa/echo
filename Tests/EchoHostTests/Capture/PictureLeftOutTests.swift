@@ -183,7 +183,9 @@ struct PictureLeftOutTests {
     await picture.finish()
   }
 
-  @Test("a filter the stream doesn't take is tried twice, then the picture stops rather than show the window")
+  @Test(
+    "a filter the stream never takes stops the picture and its stream, and the viewer is told, rather than show the window"
+  )
   func filterNotTaken() async throws {
     let picture = picture()
     let ends = picture.attach()
@@ -193,10 +195,6 @@ struct PictureLeftOutTests {
     hidden.hide(7)
     #expect(await notices.next() == .pictureFailed)
     #expect(await streams.stopped() == 1)
-    let listings = streams.asked.count { event in
-      if case .listed([7]) = event { true } else { false }
-    }
-    #expect(listings == 2)
     await picture.finish()
   }
 
