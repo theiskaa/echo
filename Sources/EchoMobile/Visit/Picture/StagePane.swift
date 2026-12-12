@@ -100,6 +100,8 @@ final class StagePane {
   @ObservationIgnored var haptics: () -> Bool = { true }
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
+  /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
+  @ObservationIgnored let stills = StageStills()
   /// Where the person's keys, clicks and scrolls on the stage go.
   @ObservationIgnored let input: StageInput
   /// What the stage tells whoever runs its visits, set once they attach.

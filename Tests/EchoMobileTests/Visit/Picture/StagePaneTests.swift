@@ -3,6 +3,7 @@ import EchoFront
 import EchoTestSupport
 import EchoUI
 import EchoWire
+import QuartzCore
 import Testing
 
 @testable import EchoMobile
@@ -122,6 +123,59 @@ struct StagePaneTests {
     #expect(pane.metalLayer.isHidden)
     pane.hide(false)
     #expect(!pane.metalLayer.isHidden)
+  }
+
+  @Test("once the scene's hide step has run no layer of the stage shows a picture, at Fit or zoomed, until it is back")
+  func hiddenStageShowsNoPicture() async throws {
+    let (pane, _) = paneTelling()
+    let canvas = CALayer()
+    canvas.addSublayer(pane.metalLayer)
+    pane.stills.lie(in: canvas)
+    let whole = CGRect(x: 0, y: 0, width: 1180, height: 763)
+    // At Fit, a new generation's still stands over the layer until its first picture is drawn.
+    pane.stills.stand(try Self.still(), region: nil, over: pane.metalLayer)
+    pane.stills.place({ _ in whole }, region: nil)
+    #expect(Self.shown(in: canvas).count == 2)
+    pane.hide(true)
+    #expect(Self.shown(in: canvas).isEmpty)
+    pane.hide(false)
+    #expect(Self.shown(in: canvas).count == 2)
+    // Zoomed, the Mac sends a part, and the last picture of the whole display stays under the layer.
+    pane.stills.firstDrawn(in: pane.metalLayer)
+    await eventually { Self.shown(in: canvas).count == 1 }
+    pane.stills.place({ _ in whole }, region: Region(x: 0, y: 0, width: 1728, height: 1117))
+    #expect(Self.shown(in: canvas).count == 2)
+    pane.hide(true)
+    #expect(Self.shown(in: canvas).isEmpty)
+    // Hidden, the stills stay out of sight however the stage is laid out and whatever lands meanwhile.
+    pane.stills.place({ _ in whole }, region: Region(x: 0, y: 0, width: 864, height: 558))
+    pane.stills.stand(try Self.still(), region: nil, over: pane.metalLayer)
+    #expect(Self.shown(in: canvas).isEmpty)
+    pane.hide(false)
+    #expect(Self.shown(in: canvas).count == 3)
+  }
+
+  // The layers of the stage's picture's view in sight that hold a picture: the layer the pictures are drawn in, and
+  // each still with one.
+  private static func shown(in canvas: CALayer) -> [CALayer] {
+    let layers = canvas.sublayers ?? []
+    return layers.filter { !$0.isHidden && ($0 is CAMetalLayer || $0.contents != nil) }
+  }
+
+  // A small picture for a still.
+  private static func still() throws -> CGImage {
+    let context = try #require(
+      CGContext(
+        data: nil,
+        width: 8,
+        height: 8,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+      )
+    )
+    return try #require(context.makeImage())
   }
 
   // A pane whose visit has begun, and what it tells.

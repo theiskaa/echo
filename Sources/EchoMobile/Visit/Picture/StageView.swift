@@ -34,8 +34,6 @@
     let followTicks = StageTicker(rates: StageTicker.top)
     /// The view's move to keep the caret in sight, while one is under way, and the refresh it last stepped on.
     var following: (spring: FollowSpring, last: CFTimeInterval?)?
-    /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
-    private(set) lazy var stills = StageStills(in: canvas.layer)
     /// The refreshes that step a coast after a scroll's lift.
     let coaster = StageTicker()
     /// The refreshes that step a glide.
@@ -109,7 +107,7 @@
       if let picture = pane?.metalLayer {
         canvas.layer.addSublayer(picture)
       }
-      _ = stills
+      pane?.stills.lie(in: canvas.layer)
       scroller.addSubview(canvas)
       addSubview(card.ground)
       addSubview(scroller)
@@ -148,21 +146,21 @@
       pane?.stage = ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
         standStill: { [weak self] image, region in
-          guard let self, let picture = self.pane?.metalLayer else {
+          guard let self, let pane = self.pane else {
             return .zero
           }
-          stills.stand(image, region: region, over: picture)
+          pane.stills.stand(image, region: region, over: pane.metalLayer)
           placeLayer()
           return spans(region)
         },
         firstDrawn: { [weak self] in
-          if let picture = self?.pane?.metalLayer {
-            self?.stills.firstDrawn(in: picture)
+          if let pane = self?.pane {
+            pane.stills.firstDrawn(in: pane.metalLayer)
           }
         },
         stillsGone: { [weak self] in
-          if let picture = self?.pane?.metalLayer {
-            self?.stills.forget(over: picture)
+          if let pane = self?.pane {
+            pane.stills.forget(over: pane.metalLayer)
           }
         },
         zoom: { [weak self] zoom, middle, mover in
@@ -394,7 +392,7 @@
       pane.metalLayer.frame = layer.frame
       pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
       CATransaction.commit()
-      stills.place({ layout.layer(for: $0).frame }, region: pane.region)
+      pane.stills.place({ layout.layer(for: $0).frame }, region: pane.region)
     }
 
     /// How many of the screen's pixels across a part of the display spans at the zoom shown, or the one a zoom under

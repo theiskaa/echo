@@ -4,7 +4,7 @@ import EchoWire
 import QuartzCore
 
 /// The generations of the Mac's picture: where each one's layer stands, the still that stands for the one before
-/// until its pictures take its place, and the picture hidden while the scene is away.
+/// until its pictures take its place, and the picture and its stills hidden while the scene is away.
 extension StagePane {
   /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
   /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
@@ -53,16 +53,18 @@ extension StagePane {
     }
   }
 
-  /// Hides the picture, or shows it again, and the home's still of it with it, whose layer is emptied. Hidden as the
-  /// scene goes to the background, before the handler that said so returns, so the snapshot the system takes and
-  /// keeps of the app never holds the Mac's screen, large or small. While the scene is only inactive, under Control
-  /// Center, a notification or the app switcher, both stay as they were.
+  /// Hides the picture, or shows it again, with the stills that stand for pictures no longer drawn, which a zoomed
+  /// picture has under it, and the home's still of it, whose layer is emptied. Hidden as the scene goes to the
+  /// background, before the handler that said so returns, so the snapshot the system takes and keeps of the app never
+  /// holds the Mac's screen, large or small. While the scene is only inactive, under Control Center, a notification
+  /// or the app switcher, all stay as they were.
   ///
   /// - Parameter hidden: Whether the picture hides.
   func hide(_ hidden: Bool) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     metalLayer.isHidden = hidden
+    stills.hide(hidden)
     still.hide(hidden)
     CATransaction.commit()
     if hidden {
