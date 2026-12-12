@@ -19,7 +19,7 @@ struct UpdateInstall {
   /// Installs, and settles an install whose new copy wouldn't let go.
   let steps: UpdateSteps
   /// The waits sharing asks for.
-  let clock: UpdateClock
+  let clock: AppClock
   /// Whether Echo quits, which ends sharing for good, so nothing is given back.
   let quitting: () -> Bool
   /// Shows where the install stands.

@@ -10,8 +10,14 @@ enum DropReader {
 
   /// What was let go on a dragging pasteboard: its file URLs, or else the files its promises hand over.
   ///
+  /// - Parameters:
+  ///   - pasteboard: The dragging pasteboard.
+  ///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
   /// - Returns: The drop; nil when it holds neither.
-  static func dropped(on pasteboard: NSPasteboard) -> Dropped? {
+  static func dropped(
+    on pasteboard: NSPasteboard,
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) -> Dropped? {
     let files = files(on: pasteboard)
     guard files.isEmpty else {
       return .files(files)
@@ -20,7 +26,9 @@ enum DropReader {
     guard let first = promises.first else {
       return nil
     }
-    return .promised(name: first.fileNames.first ?? "", count: promises.count) { await handOver(promises) }
+    return .promised(name: first.fileNames.first ?? "", count: promises.count) {
+      await handOver(promises, pause: pause)
+    }
   }
 
   private static func files(on pasteboard: NSPasteboard) -> [URL] {
@@ -33,7 +41,10 @@ enum DropReader {
   }
 
   // Waits for the app to hand promised files over into a new folder of Echo's own; nil when none came.
-  private static func handOver(_ promises: [NSFilePromiseReceiver]) async -> HandedOver? {
+  private static func handOver(
+    _ promises: [NSFilePromiseReceiver],
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async -> HandedOver? {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "Echo Promised", directoryHint: .isDirectory)
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -49,7 +60,7 @@ enum DropReader {
     }
     // Unstructured: ends the wait if an app never hands over what it promised; cancelled once everything came.
     let patience = Task {
-      try? await Task.sleep(for: Self.patience)
+      try? await pause(Self.patience)
       result.finish()
     }
     // A promise names its files only once they are asked for, and an older one may name several, so they are counted

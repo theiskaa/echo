@@ -4,10 +4,12 @@
 /// - Parameters:
 ///   - work: What is waited for; it may go on past the limit.
 ///   - limit: The longest wait.
+///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
 ///   - then: What comes after, called once.
 func firstOf(
   _ work: @escaping @MainActor () async -> Void,
   orAfter limit: Duration,
+  pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
   then: @escaping @MainActor () -> Void
 ) {
   // Unstructured: the caller moves on at once; `then` comes with the first of the two, and the work may run on
@@ -19,7 +21,7 @@ func firstOf(
         return true
       }
       group.addTask {
-        try? await Task.sleep(for: limit)
+        try? await pause(limit)
         return false
       }
       let workDone = await group.next() ?? false

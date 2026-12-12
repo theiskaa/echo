@@ -7,7 +7,7 @@ struct UpdateCheck {
   /// Reads the feed.
   let steps: UpdateSteps
   /// The note's moment.
-  let clock: UpdateClock
+  let clock: AppClock
   /// This copy's build, which a release must be newer than.
   let build: Int
   /// The macOS it runs on, which a release must run on.

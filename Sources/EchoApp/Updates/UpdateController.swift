@@ -19,7 +19,7 @@ final class UpdateController {
   private let gate: SessionGate
   private let steps: UpdateSteps
   private let quit: () -> Void
-  private let clock: UpdateClock
+  private let clock: AppClock
   @ObservationIgnored private var work: Task<Void, Never>?
   @ObservationIgnored private var quitting = false
   // A failure no update may start past (``UpdateFailure/blocksUpdates``), which a check shows instead.
@@ -43,7 +43,7 @@ final class UpdateController {
     gate: SessionGate,
     steps: UpdateSteps,
     quit: @escaping () -> Void,
-    clock: UpdateClock = .live
+    clock: AppClock = .live
   ) {
     source = configuration.updateSource
     build = Int(configuration.build)

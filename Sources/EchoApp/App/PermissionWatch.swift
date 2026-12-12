@@ -13,8 +13,20 @@ final class PermissionWatch {
   @ObservationIgnored private var watchers = 0
   @ObservationIgnored private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
   @ObservationIgnored private var settling: Task<Void, Never>?
+  @ObservationIgnored private let read: (Permission) -> Bool
+  @ObservationIgnored private let pause: (Duration) async throws -> Void
 
-  init() {
+  /// Creates the watch, with every permission read once.
+  ///
+  /// - Parameters:
+  ///   - read: Whether a permission is on, as macOS says now.
+  ///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
+  init(
+    read: @escaping (Permission) -> Bool = { $0.isOn },
+    pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) {
+    self.read = read
+    self.pause = pause
     refresh()
   }
 
@@ -37,7 +49,7 @@ final class PermissionWatch {
       (
         distributed,
         distributed.addObserver(forName: .accessibilityChanged, object: nil, queue: .main) {
-          [weak self] _ in MainActor.assumeIsolated { self?.settle() }
+          [weak self] _ in MainActor.assumeIsolated { self?.noticed() }
         }
       ),
     ]
@@ -57,13 +69,14 @@ final class PermissionWatch {
     settling = nil
   }
 
-  // macOS's notice can come a moment before Accessibility reads as changed: read again a few times, until it does.
-  // A notice that changes nothing by the last read is counted as quiet.
-  private func settle() {
+  /// macOS said Accessibility changed. Its notice can come a moment before Accessibility reads as changed: every
+  /// permission is read again a few times, until one does. A notice that changes nothing by the last read is counted
+  /// as quiet.
+  func noticed() {
     settling?.cancel()
     let before = states
     // Unstructured: a few reads a moment apart, cancelled by the next notice or once no window watches.
-    settling = Task { [weak self] in
+    settling = Task { [weak self, pause] in
       for _ in 0..<AccessibilityNotice.tries {
         guard let self, !Task.isCancelled else {
           return
@@ -72,7 +85,7 @@ final class PermissionWatch {
         guard self.states == before else {
           return
         }
-        try? await Task.sleep(for: AccessibilityNotice.every)
+        try? await pause(AccessibilityNotice.every)
       }
       guard let self, !Task.isCancelled else {
         return
@@ -83,7 +96,7 @@ final class PermissionWatch {
 
   /// Reads every permission now.
   func refresh() {
-    let now = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.isOn) })
+    let now = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, read($0)) })
     if now != states {
       states = now
     }
@@ -95,7 +108,7 @@ final class PermissionWatch {
   ///
   /// - Parameter permission: The permission to read.
   func refresh(_ permission: Permission) {
-    let now = permission.isOn
+    let now = read(permission)
     if states[permission] != now {
       states[permission] = now
     }

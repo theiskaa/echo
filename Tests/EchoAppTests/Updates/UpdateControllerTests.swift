@@ -42,7 +42,7 @@ final class UpdateControllerTests {
     othersGone: @escaping () async -> Void = {},
     recover: @escaping () async throws(UpdateFailure) -> Bool = { true },
     quit: @escaping () -> Void = {},
-    clock: UpdateClock? = nil
+    clock: AppClock? = nil
   ) throws -> UpdateController {
     let morning = morning
     let release = release
@@ -58,7 +58,7 @@ final class UpdateControllerTests {
         recover: recover
       ),
       quit: quit,
-      clock: clock ?? UpdateClock(now: { morning }, pause: { _ in })
+      clock: clock ?? AppClock(now: { morning }, pause: { _ in })
     )
   }
 
@@ -255,7 +255,7 @@ final class UpdateControllerTests {
     sessions.answer = .retry(after: .seconds(7))
     let (waits, waited) = AsyncStream<Duration>.makeStream()
     let (steps, step) = AsyncStream<Void>.makeStream()
-    let clock = UpdateClock(
+    let clock = AppClock(
       now: { Date(timeIntervalSinceReferenceDate: 1_000_000) },
       pause: { duration in
         waited.yield(duration)
