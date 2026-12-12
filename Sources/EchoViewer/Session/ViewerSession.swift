@@ -87,6 +87,8 @@ public actor ViewerSession {
   ///   - identity: This Mac's certificate.
   ///   - name: This Mac's name.
   ///   - store: The paired Macs, where the Mac is remembered once in.
+  ///   - clock: What every wait of the session sleeps on, and what its silence is told by; the continuous clock unless
+  ///     said.
   ///   - copied: Called with text copied on the shared Mac, on no particular thread.
   ///   - offered: Called with files or a picture copied on the shared Mac, offered as this Mac let go, and the
   ///     session's turn at fetching, on no particular thread.
@@ -106,6 +108,7 @@ public actor ViewerSession {
     identity: Identity,
     name: String,
     store: PairedMacsStore,
+    clock: any Clock<Duration> = ContinuousClock(),
     copied: @escaping @Sendable (ClipboardText) -> Void,
     offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
     dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
@@ -122,7 +125,7 @@ public actor ViewerSession {
       identity: identity,
       name: name,
       store: store,
-      clock: ContinuousClock(),
+      clock: clock,
       copied: copied,
       offered: offered,
       dragged: dragged,
