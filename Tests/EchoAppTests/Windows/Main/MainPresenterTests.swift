@@ -42,6 +42,7 @@ struct MainPresenterTests {
   private func state(
     macs: [ListedMac] = [],
     unpaired: Set<String> = [],
+    routes: [String: MacRoute] = [:],
     sharing: Bool = true,
     host: HostState = HostState(),
     permissions: [Permission: Bool] = [.screenRecording: true, .accessibility: true],
@@ -69,7 +70,7 @@ struct MainPresenterTests {
     let facts = MainFacts(
       panel: panel,
       macs: macs,
-      pages: PageFacts(here: .mac, unpaired: unpaired),
+      pages: PageFacts(here: .mac, unpaired: unpaired, routes: routes),
       name: looks.thisDevice.shownName(own: "MacBook Pro"),
       icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
@@ -192,6 +193,18 @@ struct MainPresenterTests {
     #expect(page.note == MacWords.asksToAllow("isswork", here: .mac))
     #expect(shown.header.name == "isswork")
     #expect(shown.header.dot == .live)
+  }
+
+  @Test("a Mac not yet paired found on Tailscale says Allow is clicked there, as it may be far from this one")
+  func notPairedOnTailscale() {
+    let shown = state(macs: [listed("isswork")], unpaired: ["isswork"], routes: ["isswork": .tailnet])
+    guard case .mac(let page) = shown.stage else {
+      Issue.record("no Mac's page")
+      return
+    }
+    #expect(page.canOpen)
+    #expect(page.note == MacWords.asksToAllowThere("isswork", here: .mac))
+    #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
   }
 
   @Test("with no Macs the card says what to do on the other Mac, and Look Again waits while a look runs")
