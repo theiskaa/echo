@@ -163,6 +163,52 @@ struct HostSessionRepeatTests {
     _ = await session
   }
 
+  @Test("Caps Lock on is not a key held, so the first press after it still reads the pace", .timeLimit(.minutes(1)))
+  func capsLockNotHeld() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(readsRepeat: true)
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    #expect(try await pace(on: viewer) == .standard)
+    let capsLock = try #require(Key(code: 57, down: true, modifiers: .capsLock))
+    for message in [capsLock, try key(1, down: true), try key(1, down: false)] {
+      try await viewer.input.send(SessionFixture.fresh(message))
+    }
+    await eventually { hands.repeating.withLock { $0.reads } == 2 }
+    hands.repeating.withLock { $0.now = .off }
+    try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
+    #expect(try await pace(on: viewer) == .off)
+    close()
+    _ = await session
+  }
+
+  @Test(
+    "the screen locking lets go of the keys held here, so the first press after it unlocks reads the pace",
+    .timeLimit(.minutes(1))
+  )
+  func lockForgetsHeld() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands(readsRepeat: true)
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    #expect(try await pace(on: viewer) == .standard)
+    try await viewer.input.send(SessionFixture.fresh(try key(1, down: true)))
+    await eventually { hands.repeating.withLock { $0.reads } == 2 }
+    for locked in [true, false] {
+      hands.lock(locked)
+      let notice = try await SessionFixture.next(on: viewer) { message -> Notice? in
+        guard case .notice(let notice) = message else {
+          return nil
+        }
+        return notice
+      }
+      #expect(notice == (locked ? .locked : .unlocked))
+    }
+    hands.repeating.withLock { $0.now = .off }
+    try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
+    #expect(try await pace(on: viewer) == .off)
+    close()
+    _ = await session
+  }
+
   private func key(_ code: UInt16, down: Bool) throws -> Key {
     try #require(Key(code: code, down: down, modifiers: []))
   }

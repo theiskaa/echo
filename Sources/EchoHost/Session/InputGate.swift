@@ -77,6 +77,12 @@ final class InputGate: Sendable {
     }
   }
 
+  /// Whether the gate's lock is held now, as while input is posted or let go of under it: checks that the two never
+  /// overlap read it from inside either.
+  var isBusy: Bool {
+    state.withLockIfAvailable { _ in false } ?? true
+  }
+
   /// Whether the session was ended from this Mac.
   var isWithdrawn: Bool {
     state.withLock { $0.withdrawn }

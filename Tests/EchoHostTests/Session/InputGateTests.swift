@@ -1,4 +1,3 @@
-import Dispatch
 import Synchronization
 import Testing
 
@@ -23,34 +22,21 @@ struct InputGateTests {
     #expect(gate.stops == 3)
   }
 
-  @Test("the let go as input is shut lands after any input already being posted, never before it")
-  func letGoAfterInputUnderWay() {
+  @Test("input is posted, and the let go made as input is shut, under the gate's lock, so the two never overlap")
+  func postAndLetGoUnderTheLock() {
     let gate = InputGate(true)
-    let order = Mutex<[String]>([])
-    let inside = DispatchSemaphore(value: 0)
-    let shut = DispatchSemaphore(value: 0)
-    let done = DispatchSemaphore(value: 0)
-    let queue = DispatchQueue.global()
-    queue.async {
-      _ = gate.admit {
-        inside.signal()
-        // The shut is given its chance to land meanwhile.
-        _ = shut.wait(timeout: .now() + .milliseconds(200))
-        order.withLock { $0.append("down") }
+    let held = Mutex<[Bool]>([])
+    #expect(
+      gate.admit {
+        held.withLock { $0.append(gate.isBusy) }
         return true
       }
-      done.signal()
+    )
+    gate.set(false) {
+      held.withLock { $0.append(gate.isBusy) }
     }
-    inside.wait()
-    queue.async {
-      gate.set(false) {
-        order.withLock { $0.append("let go") }
-      }
-      shut.signal()
-    }
-    done.wait()
-    _ = shut.wait(timeout: .now() + .seconds(5))
-    #expect(order.withLock { $0 } == ["down", "let go"])
+    #expect(held.withLock { $0 } == [true, true])
+    #expect(!gate.isBusy)
     #expect(!gate.admit { true })
   }
 }

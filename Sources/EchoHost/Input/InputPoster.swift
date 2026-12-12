@@ -2,14 +2,17 @@ import AppKit
 import CoreGraphics
 import EchoLink
 import EchoWire
+import Synchronization
 
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
-/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front.
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. A held key's
+/// repeat that waited behind something slow, as a drop, goes only if nothing newer of its key came meanwhile
+/// (``WaitingRepeats``).
 actor InputPoster {
   private enum Order {
-    case post(InputMessage)
+    case post(InputMessage, repeat: Int?)
     case show(UInt32)
     case layout(LayoutTable)
     case lock(Bool)
@@ -25,6 +28,7 @@ actor InputPoster {
   private let refused: @Sendable (SystemAction) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
+  private let waiting = Mutex(WaitingRepeats())
   private var state = InputState()
   private var display: UInt32 = 0
   private var table = LayoutTable()
@@ -74,7 +78,10 @@ actor InputPoster {
 
   /// Posts one message, after those before it.
   nonisolated func post(_ message: InputMessage) {
-    orders.yield(.post(message))
+    // Noted and queued as one, so the numbers follow the queue's order.
+    waiting.withLock { waiting in
+      _ = orders.yield(.post(message, repeat: waiting.queue(message)))
+    }
   }
 
   /// The picture now shows `display`, which positions are fractions of.
@@ -126,8 +133,11 @@ actor InputPoster {
 
   private func run(_ order: Order) async {
     switch order {
-    case .post(let message):
+    case .post(let message, let number):
       guard !locked else {
+        return
+      }
+      if let number, case .key(let key) = message, waiting.withLock({ $0.isStale(number, of: key.code) }) {
         return
       }
       switch message {
