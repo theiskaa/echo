@@ -395,6 +395,7 @@
       mapFollows(scale: 1, offset: scroller.contentOffset)
       placeTyper()
       placePointer()
+      keepPointerInSight()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
     }
 
@@ -557,9 +558,11 @@
       guard gestures.apply(mode, controlling: controlling) else {
         return
       }
-      ring.show(controlling, reduceMotion: marks.reduceMotion)
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
+      } else if let input = pane?.input {
+        // Trackpad mode's pointer shows as control begins, where the first tap will click.
+        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
       }
       keepPointerInSight()
       watchFingers()

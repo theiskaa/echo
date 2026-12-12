@@ -44,8 +44,12 @@ extension StageInput {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
     case .goes:
-      pressed.insert(button)
-      for message in pointer.press(button, at: point, in: picture, time: time, reach: reach) {
+      let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
+      // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
+      if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
+        pressed.insert(button)
+      }
+      for message in messages {
         send(message)
       }
     case .picksApp:
@@ -97,7 +101,17 @@ extension StageInput {
     return .goes
   }
 
-  /// A button came up: it comes up on the Mac only if its press went there.
+  /// The view moved under the pointer by the map or VoiceOver: every button down comes up where the pointer is, so
+  /// bringing the pointer along after it drags nothing on the Mac.
+  ///
+  /// - Parameter picture: The picture's size.
+  func viewMoved(in picture: CGSize) {
+    for button in pressed.sorted() {
+      release(button, at: pointerPoint(in: picture), in: picture)
+    }
+  }
+
+  /// A button came up: it comes up on the Mac only if its press went down there.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.

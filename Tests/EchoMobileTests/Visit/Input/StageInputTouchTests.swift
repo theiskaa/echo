@@ -215,6 +215,29 @@ struct StageInputTouchTests {
     #expect(!moved.contains { if case .click = $0 { true } else { false } })
   }
 
+  @Test("a touch on the zoom's controls between two taps makes the second a single click, not a double click")
+  func controlTouchForgetsTheCount() throws {
+    let (input, sent) = StageInput.controlling()
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.controlTouched()
+    input.tap(Click.primary, at: landed, in: picture, time: .milliseconds(200))
+    let (x, y) = StagePointer.position(landed, in: picture)
+    #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
+  }
+
+  @Test("a touch on the zoom's controls ends a coast, as a finger landing on the picture does")
+  func controlTouchEndsCoast() {
+    let (input, sent) = StageInput.controlling()
+    let display = CGSize(width: 1000, height: 500)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .began)
+    input.touchScroll(.zero, at: landed, picture: picture, display: display, phase: .ended)
+    #expect(input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: display, at: .zero))
+    _ = input.coast(at: .milliseconds(20))
+    input.controlTouched()
+    #expect(sent.all.last == .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended)))
+    #expect(!input.isCoasting)
+  }
+
   @Test("watching and controlling again between a tap and the next finger leaves that finger only moving the pointer")
   func controlCycleForgetsTheTap() {
     let (input, sent) = StageInput.controlling()
@@ -228,6 +251,21 @@ struct StageInputTouchTests {
     #expect(!input.fingerDrags)
     let moved = sent.all.dropFirst(before)
     #expect(!moved.contains { if case .click = $0 { true } else { false } })
+  }
+
+  @Test("a squeeze of the Pencil begun while watching never clicks once control begins, and one begun controlling does")
+  func squeezeSettledAsItBegins() {
+    let (input, _) = StageInput.controlling()
+    input.show(.watching)
+    input.squeezeBegan()
+    input.show(.controlling)
+    #expect(!input.squeezeEnded())
+    input.squeezeBegan()
+    #expect(input.squeezeEnded())
+    input.squeezeBegan()
+    input.show(.watching)
+    input.show(.controlling)
+    #expect(!input.squeezeEnded())
   }
 
   @Test("a drag after a Trackpad mode tap lets its button up at the drawn pointer, though fingers point by touch now")

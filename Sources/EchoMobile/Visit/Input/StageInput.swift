@@ -131,6 +131,8 @@ final class StageInput {
   // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
   // settled as it is pressed, so one pressed while watching never lets a button up there once control begins.
   @ObservationIgnored var pressed: Set<UInt8> = []
+  // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
+  @ObservationIgnored var squeezeGoes: Bool?
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
   /// after the remaps.
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
@@ -273,6 +275,7 @@ final class StageInput {
     pointer.letGo()
     picking = []
     pressed = []
+    squeezeGoes = squeezeGoes.map { _ in false }
     touch.forgetTap()
     for follower in followers.values {
       follower.letGo()

@@ -321,6 +321,7 @@
       }
       stopFollowing()
       pane?.movedByHand(to: nil)
+      pane?.input.viewMoved(in: canvas.bounds.size)
       scroll(to: offset, by: .hand)
       rests(at: offset)
       keepPointerInSight()

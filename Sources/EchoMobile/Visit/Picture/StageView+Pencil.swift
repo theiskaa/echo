@@ -19,7 +19,21 @@
     // Pencil's hover or tip left it. Set to a shortcut or to nothing, the system's own runs alone.
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
       let action = UIPencilInteraction.preferredSqueezeAction
-      guard squeeze.phase == .ended, action != .runSystemShortcut, action != .ignore, let input = pane?.input else {
+      guard action != .runSystemShortcut, action != .ignore, let input = pane?.input else {
+        return
+      }
+      switch squeeze.phase {
+      case .began:
+        input.squeezeBegan()
+        return
+      case .ended:
+        guard input.squeezeEnded() else {
+          return
+        }
+      case .cancelled:
+        _ = input.squeezeEnded()
+        return
+      default:
         return
       }
       let size = canvas.bounds.size

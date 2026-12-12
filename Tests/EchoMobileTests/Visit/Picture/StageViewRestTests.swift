@@ -66,14 +66,47 @@
       try zoomed(pointing: .trackpad, watching: true) { stage, pane in
         stage.map.dragged(CGPoint(x: 1, y: 1))
         let layout = try #require(stage.layout)
-        let part = try #require(stage.shownPart(layout))
-        #expect(!part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+        let watched = try #require(stage.shownPart(layout))
+        #expect(!watched.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
         var chrome = try #require(pane.chrome)
         chrome.mode = .controlling
         pane.draw(chrome)
         stage.update()
+        stage.layoutIfNeeded()
         #expect(pane.input.controlling)
-        #expect(part.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+        let resting = try #require(stage.layout)
+        let shown = try #require(stage.shownPart(resting))
+        #expect(shown.contains(pane.input.pointerPoint(in: CGSize(width: 1, height: 1))))
+      }
+    }
+
+    @Test("as control begins in Trackpad mode the pointer shows at once, where the first tap will click")
+    func takingControlShowsPointer() throws {
+      try zoomed(pointing: .trackpad, watching: true) { stage, pane in
+        #expect(!stage.marks.showsPointer)
+        var chrome = try #require(pane.chrome)
+        chrome.mode = .controlling
+        pane.draw(chrome)
+        stage.update()
+        #expect(stage.marks.showsPointer)
+      }
+    }
+
+    @Test("the keys row coming up after control began over the pointer brings it into what shows above the row")
+    func keysRowKeepsPointer() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        let size = stage.canvas.bounds.size
+        let layout = try #require(stage.layout)
+        let part = try #require(stage.shownPart(layout))
+        let low = CGPoint(x: part.midX * size.width, y: (part.maxY - 0.005) * size.height)
+        pane.input.pointerGlided(to: low, in: size)
+        pane.room(PictureRoom(whole: room, row: 120))
+        stage.update()
+        stage.layoutIfNeeded()
+        let shown = stage.convert(stage.uncovered, to: stage.canvas)
+        let pointer = pane.input.pointerPoint(in: size)
+        let near = shown.insetBy(dx: -0.5, dy: -0.5)
+        #expect(near.contains(pointer))
       }
     }
 

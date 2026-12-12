@@ -152,9 +152,29 @@ extension StageInput {
     }
   }
 
-  /// A touch landed on a control over the picture, the zoom hint or the map: the tap before it arms no drag, so the
-  /// next finger moves the pointer rather than dragging from wherever the control moved the view.
+  /// The Pencil's squeeze began: whether it clicks is settled now, as a click's is as it is pressed, so one begun
+  /// while watching never clicks once control begins.
+  func squeezeBegan() {
+    squeezeGoes = controlling
+  }
+
+  /// The Pencil's squeeze ended: whether it may click, as settled as it began, and no longer once control stopped
+  /// meanwhile; one told only as it ends is settled as a tap is.
+  ///
+  /// - Returns: Whether it may click.
+  func squeezeEnded() -> Bool {
+    defer { squeezeGoes = nil }
+    return squeezeGoes ?? true
+  }
+
+  /// A touch landed on a control over the picture, the zoom hint or the map: a coast under way ends, as a finger
+  /// landing ends one, and the taps and clicks before it count with none after, so the next finger moves the pointer
+  /// rather than dragging, or clicking twice, from wherever the control moved the view.
   func controlTouched() {
+    if pointer.isCoasting {
+      send(pointer.endCoast())
+    }
+    pointer.startOver()
     touch.forgetTap()
   }
 

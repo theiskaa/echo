@@ -53,6 +53,40 @@ struct StageInputTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("a button held as the map or VoiceOver moves the view comes up at once, so bringing the pointer drags nothing")
+  func viewMoveLetsButtonsUp() throws {
+    let (input, sent) = made()
+    input.show(.controlling)
+    input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    input.viewMoved(in: picture)
+    let up = sent.all.last
+    guard case .click(let click) = up else {
+      Issue.record("no button came up")
+      return
+    }
+    #expect(!click.down)
+    let before = sent.all.count
+    input.pointerGlided(to: CGPoint(x: 50, y: 50), in: picture)
+    guard case .pointer(let moved) = sent.all.last else {
+      Issue.record("the pointer didn't move")
+      return
+    }
+    #expect(moved.buttons.isEmpty)
+    input.release(Click.primary, at: inside, in: picture)
+    #expect(sent.all.count == before + 1)
+  }
+
+  @Test("a press outside the picture sends no down, so its release sends no up")
+  func pressOutsideHasNoUp() {
+    let (input, sent) = made()
+    input.show(.controlling)
+    let outside = CGPoint(x: 50, y: 140)
+    input.press(Click.primary, at: outside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    let before = sent.all.count
+    input.release(Click.primary, at: outside, in: picture)
+    #expect(sent.all.count == before)
+  }
+
   @Test("a click pressed while watching and let go once control began sends the Mac nothing, as its press never went")
   func clickAcrossTakeover() {
     let (input, sent) = made()
