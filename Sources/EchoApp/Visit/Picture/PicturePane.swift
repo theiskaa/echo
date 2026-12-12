@@ -28,9 +28,13 @@ final class PicturePane: NSView {
   private var scale = ViewerScale.fit
   // What was drawn last, so an update that changes nothing draws nothing.
   private var drawn: (chrome: ViewerChromeState, note: Bool, corner: CGFloat)?
-  private var noteRule = ControlNoteRule()
-  private var noteShown = false
-  // The time the control note holds before it fades.
+  // The control note, which holds a moment and fades: the pane then draws again without it.
+  private lazy var note = PaneNote(hold: noteHold) { [weak self] in
+    guard let self, let chrome else {
+      return
+    }
+    apply(chrome)
+  }
   private let noteHold: Hold
 
   /// The display shown, once known, until the visit ends.
@@ -120,8 +124,7 @@ final class PicturePane: NSView {
     scale = .fit
     picture.isScrolling = false
     drawn = nil
-    noteRule.newVisit()
-    noteShown = false
+    note.newVisit()
     card.show(nil, primary: {}, cancel: {})
     self.input.begin(input)
     isHidden = false
@@ -135,9 +138,8 @@ final class PicturePane: NSView {
   func end() {
     input.end()
     chrome = nil
-    noteRule.pictureGone()
+    note.pictureGone()
     display = nil
-    noteHold.stop()
     isHidden = true
     CATransaction.flush()
     host.cardMoved()
@@ -235,11 +237,8 @@ final class PicturePane: NSView {
   /// - Parameter chrome: What to draw.
   func apply(_ chrome: ViewerChromeState) {
     self.chrome = chrome
-    if noteRule.drawn(chrome, hasScreen: takesScreen) {
-      showControlNote()
-    }
+    let note = note.shows(over: chrome, hasScreen: takesScreen)
     input.route(chrome, covered: covered)
-    let note = noteShown && ControlNoteRule.shows(chrome)
     if let drawn, drawn.chrome == chrome, drawn.note == note, drawn.corner == corner {
       return
     }
@@ -396,18 +395,6 @@ final class PicturePane: NSView {
     let viewport = Viewport(display: display.id, width: UInt32(pixels.width), height: UInt32(pixels.height))
     if let told = report.next(viewport) {
       events.resized(told)
-    }
-  }
-
-  private func showControlNote() {
-    noteShown = true
-    // The note holds a moment, then fades; a new note or the visit ending takes its hold away.
-    noteHold.start(for: Motion.noteHold) { [weak self] in
-      guard let self, let chrome else {
-        return
-      }
-      noteShown = false
-      apply(chrome)
     }
   }
 }
