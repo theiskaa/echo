@@ -34,46 +34,34 @@ actor Offers {
   private let keeper: HeldTransfers<Offered>
   private let pacing: SidePacing
   private let gate: InputGate
+  // Told the bytes of each message a fetch put on the link, and when, for the picture's link estimate.
   private let sideSent: @Sendable (_ bytes: Int, _ at: UInt64) -> Void
+  // Waits between pieces at the pace, and for the viewer to end its side once a transfer is over.
   private let wait: @Sendable (Duration) async throws -> Void
   private let pause: @Sendable (Duration) async throws -> Void
+  // Hands the copy last offered back to the clipboard, to be offered again at the next look.
   private let again: @Sendable () async -> Void
   private let files: FileSource
   private var count: UInt32 = 0
   private var standing: (id: UInt32, offer: Standing)?
 
-  /// Creates a session's offers, none yet.
+  /// Creates a session's offers, none yet: held by the viewer's key, kept across sessions where fetches cut short
+  /// are, sent at the session's side pace while its gate lets the viewer control this Mac, and counted in the
+  /// picture's link estimate.
   ///
   /// - Parameters:
-  ///   - viewer: The viewer's key, which what is held goes by.
-  ///   - keeper: What this Mac keeps of fetches whose link was cut, across sessions.
-  ///   - pacing: The session's side pace.
-  ///   - gate: Whether the viewer may control this Mac now, and whether it is locked.
-  ///   - sideSent: Told the bytes of each message a fetch put on the link, and when, for the picture's link estimate.
-  ///   - wait: Waits between pieces at the pace; the clock's sleep outside tests.
-  ///   - pause: Waits for the viewer to end its side once a transfer is over; the clock's sleep outside tests.
-  ///   - again: Hands the copy last offered back to the clipboard, to be offered again at the next look.
-  ///   - files: Where dragged files are read; the disk outside tests.
-  init(
-    viewer: KeyHash,
-    keeper: HeldTransfers<Offered>,
-    pacing: SidePacing,
-    gate: InputGate,
-    sideSent: @escaping @Sendable (_ bytes: Int, _ at: UInt64) -> Void,
-    wait: @escaping @Sendable (Duration) async throws -> Void,
-    pause: @escaping @Sendable (Duration) async throws -> Void,
-    again: @escaping @Sendable () async -> Void,
-    files: FileSource
-  ) {
-    self.viewer = viewer
-    self.keeper = keeper
-    self.pacing = pacing
-    self.gate = gate
-    self.sideSent = sideSent
-    self.wait = wait
-    self.pause = pause
-    self.again = again
-    self.files = files
+  ///   - session: The session.
+  ///   - wires: What the session's tasks share.
+  init(for session: HostSession, _ wires: HostSession.Wires) {
+    viewer = session.link.peer
+    keeper = session.files.fetches
+    pacing = wires.pacing
+    gate = wires.gate
+    sideSent = session.capturing.sideSent
+    wait = session.waits.pace
+    pause = session.waits.pause
+    again = session.posting.again
+    files = session.files.source
   }
 
   /// Makes a copy the offer standing, in place of any before it.

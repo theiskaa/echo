@@ -43,17 +43,7 @@ struct HostSession: Sendable {
       gate: wires.gate,
       arrived: ties.arrived
     )
-    let offers = Offers(
-      viewer: link.peer,
-      keeper: files.fetches,
-      pacing: wires.pacing,
-      gate: wires.gate,
-      sideSent: capturing.sideSent,
-      wait: waits.pace,
-      pause: waits.pause,
-      again: posting.again,
-      files: files.source
-    )
+    let offers = Offers(for: self, wires)
     let why: LinkError
     do {
       try await withThrowingTaskGroup(of: Void.self) { group in

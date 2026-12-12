@@ -14,16 +14,7 @@ extension Streaming {
       },
       open: { plan, queue, deliver, stopped in
         guard let display = plan.hiding.screen.displays.first(where: { $0.displayID == plan.display.id }),
-          let stream = ScreenStream(
-            display: display,
-            hiding: plan.hiding.screen.hidden,
-            showingPointer: plan.showingPointer,
-            size: plan.size,
-            region: plan.region,
-            queue: queue,
-            deliver: deliver,
-            stopped: stopped
-          )
+          let stream = ScreenStream(plan, of: display, queue: queue, deliver: deliver, stopped: stopped)
         else {
           return nil
         }

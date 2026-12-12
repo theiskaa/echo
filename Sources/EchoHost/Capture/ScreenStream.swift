@@ -28,26 +28,23 @@ final class ScreenStream: NSObject, SCStreamOutput {
   /// Creates a stream, not yet started.
   ///
   /// - Parameters:
+  ///   - plan: The windows left out of the picture, whether the pointer is drawn in it, its size in pixels, and the
+  ///     part of the display captured.
   ///   - display: The display.
-  ///   - hidden: Windows left out of the picture.
-  ///   - showingPointer: Whether the pointer is drawn in the picture.
-  ///   - size: The picture's size in pixels.
-  ///   - region: The part of the display captured; none is all of it.
   ///   - queue: The capture queue, where pictures arrive.
   ///   - deliver: Receives each new picture.
   ///   - stopped: Called when macOS stops the stream, on no particular thread.
   init?(
-    display: SCDisplay,
-    hiding hidden: [SCWindow],
-    showingPointer: Bool,
-    size: StreamSize,
-    region: Region?,
+    _ plan: Streaming.Plan,
+    of display: SCDisplay,
     queue: DispatchQueue,
     deliver: @escaping (CVPixelBuffer, UInt64, ChangedArea) -> Void,
     stopped: @escaping @Sendable (HostError) -> Void
   ) {
+    let (hidden, showingPointer) = (plan.hiding.screen.hidden, plan.showingPointer)
     let points = CGSize(width: display.width, height: display.height)
-    let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
+    let part = plan.region?.rect(in: points)
+    let configuration = Self.configuration(size: plan.size, part: part, showingPointer: showingPointer)
     let filter = SCContentFilter(display: display, excludingWindows: hidden)
     let stops = StreamStops(stopped)
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
