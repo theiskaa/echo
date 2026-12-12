@@ -91,7 +91,10 @@ final class MobileController {
   // visit's.
   @ObservationIgnored private var visited: String?
   @ObservationIgnored private let camera: ScanCamera
-  @ObservationIgnored private let clock: any Clock<Duration>
+  @ObservationIgnored let clock: any Clock<Duration>
+  // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
+  // time the paired Macs were read, where it came before they were.
+  @ObservationIgnored var glanceKept: (ask: GlanceAsk, since: @Sendable () -> Duration, listRead: Duration?)?
   #if DEBUG
     // How long a read waits before its dial: nothing, unless the build was launched to hold it.
     @ObservationIgnored private let scanHold: Duration
@@ -341,7 +344,69 @@ final class MobileController {
       search.stop()
     }
     if isActive {
+      settleGlance()
       lookForMacs(asked: false)
+    }
+  }
+
+  /// What the ask kept from outside the window comes to now (``GlanceRule``).
+  var glanceStep: GlanceStep? {
+    glanceKept.map { kept in
+      GlanceRule.step(
+        for: kept.ask,
+        sceneActive: isActive,
+        paired: pairedRead ? search.directory.paired.map { ListedMac.choiceID(key: $0.key) } : nil,
+        lastOpened: preferences.lastOpened,
+        visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
+        left: preferences.left,
+        now: .now
+      )
+    }
+  }
+
+  /// Does what an ask from outside the window came to. Whatever stands over the window gives way first, the scan
+  /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer. A Mac is opened as its row's
+  /// Open opens it, whatever the last look said of it, and leaving its visit lands on the home.
+  ///
+  /// - Parameters:
+  ///   - step: What it came to.
+  ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
+  func take(_ step: GlanceStep, counting first: FirstPicture) {
+    guard step != .wait else {
+      return
+    }
+    closeScan()
+    closeSettings()
+    gesturesOpen = false
+    _ = stage?.takeLeft(now: .now)
+    switch step {
+    case .wait:
+      break
+    case .show:
+      showVisit()
+    case .add:
+      chosen = .add
+      front = .page
+      stepAside()
+    case .home:
+      front = .list
+    case .page(let choiceID):
+      select(choiceID: choiceID)
+    case .open(let choiceID, let scale):
+      if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
+        open(mac, from: .home, at: scale, counting: first)
+        return
+      }
+      // A paired Mac whose address another now answers at has no dial: its page says so.
+      select(choiceID: choiceID)
+    }
+    stage?.askSettled()
+  }
+
+  // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.
+  private func select(choiceID: String) {
+    if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }) {
+      select(mac.id)
     }
   }
 
@@ -791,17 +856,29 @@ final class MobileController {
 
   // Opens the Mac of that row, which stays chosen.
   private func open(_ id: String) {
-    let directory = search.directory
-    guard let mac = directory.listed.first(where: { $0.id == id }), let address = mac.address else {
+    guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       return
     }
-    let place = front == .list ? LeaveLanding.home : chosen == .add ? .add : .page
+    open(mac, from: front == .list ? .home : chosen == .add ? .add : .page)
+  }
+
+  // Opens a listed Mac: its row chosen, its page in front, whatever stood aside put away, and its dial begun, at
+  // `scale` once its picture draws where one is given. Leaving the visit lands at `place`.
+  private func open(
+    _ mac: ListedMac,
+    from place: LeaveLanding,
+    at scale: ViewerScale? = nil,
+    counting first: FirstPicture = FirstPicture()
+  ) {
+    guard let address = mac.address else {
+      return
+    }
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     aside = nil
-    let dial = directory.opening(address)
+    let dial = search.directory.opening(address)
     begins(at: place) {
-      visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
+      stage?.open(address, called: dial.name, expecting: dial.expecting, at: scale, counting: first)
     }
   }
 
@@ -909,7 +986,9 @@ final class MobileController {
           chosen = .add
           front = .page
         }
-        openLeft()
+        if !settleGlanceOnList() {
+          openLeft()
+        }
       }
       guard asked || isActive && visit?.shown == nil else {
         return
@@ -932,19 +1011,12 @@ final class MobileController {
   // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
   // scale it left at; later, that Mac's page shows, with Open.
   private func openLeft() {
-    let directory = search.directory
     guard let left = stage?.takeLeft(now: .now),
-      let mac = directory.listed.first(where: { $0.choiceID == left.choiceID }), let address = mac.address
+      let mac = search.directory.listed.first(where: { $0.choiceID == left.choiceID })
     else {
       return
     }
-    chosen = .mac(choiceID: mac.choiceID)
-    front = .page
-    aside = nil
-    let dial = directory.opening(address)
-    begins(at: .home) {
-      stage?.open(address, called: dial.name, expecting: dial.expecting, at: left.scale)
-    }
+    open(mac, from: .home, at: left.scale)
   }
 
   // Whether the list of Macs shows over the picture of a visit that has the window.

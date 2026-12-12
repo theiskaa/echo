@@ -5,6 +5,7 @@ import EchoViewer
 import Foundation
 import Observation
 import SwiftUI
+import os
 
 /// This device's visits: a ``Visit`` on the stage's pane, given this device's key and paired Macs, its kind, and the
 /// person's choices, with this device's clipboard for text; brought files have nowhere to land. The control shortcut
@@ -13,6 +14,9 @@ import SwiftUI
 /// held cools by that time at the next reading (``HeatSteps``).
 @Observable
 final class StageController {
+  // What Instruments calls the interval from an ask for a Mac to its first picture.
+  private static let firstPicture: StaticString = "First picture"
+
   /// Every visit in turn.
   let visit: Visit
   /// Where each visit's picture shows.
@@ -33,6 +37,9 @@ final class StageController {
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
   @ObservationIgnored private var wasUnderWay = false
+  // The interval Instruments shows from an ask for a Mac to its first picture, and whether a visit was opened for
+  // it: over as that visit's picture has the stage, as the visit ends or is left, or as the ask comes to no visit.
+  @ObservationIgnored private var counted: (interval: OSSignpostIntervalState, opened: Bool)?
   // A paused visit's link closing in the background, and the time the system gave for it.
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
   @ObservationIgnored private let kind: DeviceKind
@@ -197,17 +204,50 @@ final class StageController {
     }
   }
 
-  /// Opens the Mac at `address` at `scale` once its picture draws, as a scene made again soon after iOS ended Echo
-  /// opens the Mac it left.
+  /// Opens the Mac at `address`, at `scale` once its picture draws where one is given, as a scene made again soon
+  /// after iOS ended Echo opens the Mac it left.
   ///
   /// - Parameters:
   ///   - address: Its address, as the list of Macs has it.
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
-  ///   - scale: Fit, or 100%.
-  func open(_ address: String, called name: String, expecting key: KeyHash?, at scale: ViewerScale) {
-    visit.connect(to: address, called: name, expecting: key)
-    restoring = visit.shown.map { ($0.serial, scale) }
+  ///   - scale: Fit, or 100%; nil for the scale a visit opens at.
+  ///   - first: What came before the dial on the way to the visit's first picture.
+  func open(
+    _ address: String,
+    called name: String,
+    expecting key: KeyHash?,
+    at scale: ViewerScale?,
+    counting first: FirstPicture = FirstPicture()
+  ) {
+    asked()
+    counted?.opened = true
+    visit.connect(to: address, called: name, expecting: key, counting: first)
+    restoring = scale.flatMap { scale in visit.shown.map { ($0.serial, scale) } }
+    endCountIfOver()
+  }
+
+  /// An ask for a Mac came: Instruments shows an interval from it to the Mac's first picture. An ask already counted
+  /// goes on.
+  func asked() {
+    if counted == nil {
+      counted = (Log.signposter.beginInterval(Self.firstPicture), false)
+    }
+  }
+
+  /// The ask came to no visit of its own, so nothing more is counted for it.
+  func askSettled() {
+    if let counted {
+      Log.signposter.endInterval(Self.firstPicture, counted.interval)
+    }
+    counted = nil
+  }
+
+  // The count is over once the visit opened for it has the stage, ended or was left.
+  private func endCountIfOver() {
+    if counted?.opened == true, visit.shown.map({ $0.onStage || $0.ended }) ?? true {
+      askSettled()
+    }
   }
 
   /// Takes the visit kept as left by a scene before iOS ended Echo, if it is to be opened again now: one left within
@@ -439,6 +479,7 @@ final class StageController {
   // no longer kept as left.
   private func visitMoved() {
     restoreScale()
+    endCountIfOver()
     let underWay = visitUnderWay
     if wasUnderWay, !underWay {
       preferences.left = nil
