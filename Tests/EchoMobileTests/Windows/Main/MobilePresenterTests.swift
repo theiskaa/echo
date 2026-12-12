@@ -517,14 +517,25 @@ struct MobilePresenterTests {
     #expect(restricted.scan?.openSettings == nil)
   }
 
-  @Test("a camera that is allowed and still can't scan says the other ways to add a Mac, with no button")
+  @Test("a camera that is allowed and still can't scan says why, with no button")
   func cameraUnavailable() {
     guard case .add(let page) = state([], scan: ScanFacts(camera: .unavailable)).stage else {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.scan?.note == MobileWords.cameraUnavailable)
+    #expect(page.scan?.note == "The camera can't scan right now.")
     #expect(page.scan?.openSettings == nil)
+  }
+
+  @Test("while the camera can't scan, the line under the title gives the other ways to add a Mac, not scanning")
+  func lineWithoutCamera() {
+    for camera in [CameraAccess.denied, .restricted, .unavailable] {
+      guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
+        Issue.record("the add page didn't show")
+        return
+      }
+      #expect(page.scan?.line == "Pair a Mac found on this network, or type its Tailscale name below.", "\(camera)")
+    }
   }
 
   @Test("where the device can scan, a Mac with no route away ends with scanning its code")

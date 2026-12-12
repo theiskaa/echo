@@ -281,9 +281,9 @@ enum MobilePresenter {
     return ScanSheetState(title: MobileWords.scanTitle, cancel: MobileWords.cancel, under: under, wait: wait)
   }
 
-  // Under the title of the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code, or in
-  // the button's place why Echo can't use the camera, with Open Settings where the person said no and can say yes
-  // there, and the other ways to add a Mac where the camera can't scan though it is allowed.
+  // Under the title of the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code; or,
+  // while the camera can't scan, the other ways to add a Mac, and in the button's place why, with Open Settings where
+  // the person said no and can say yes there.
   private static func scanOffer(_ camera: CameraAccess?, here: Here) -> AddMacScanState? {
     guard let camera else {
       return nil
@@ -296,7 +296,7 @@ enum MobilePresenter {
       case .unavailable: MobileWords.cameraUnavailable
       }
     return AddMacScanState(
-      line: MobileWords.scanLine,
+      line: note == nil ? MobileWords.scanLine : MobileWords.pairWithoutCamera,
       scan: MobileWords.scanCode,
       note: note,
       openSettings: camera == .denied ? MobileWords.openSettings : nil

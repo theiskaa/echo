@@ -91,9 +91,13 @@
       return page
     }
 
+    /// What the page says under its title while the camera can't scan.
+    static let cameraOffLine = "Pair a Mac found on this network, or type its Tailscale name below."
+
     /// The page once the person said no to the camera, which Settings turns on again.
     static var addMacScanDenied: AddMacPageState {
       var page = addMacScan
+      page.scan?.line = cameraOffLine
       page.scan?.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
       page.scan?.openSettings = "Open Settings"
       return page
@@ -102,6 +106,7 @@
     /// The page on a device that doesn't let its camera be used, which the person can't change for Echo.
     static var addMacScanRestricted: AddMacPageState {
       var page = addMacScan
+      page.scan?.line = cameraOffLine
       page.scan?.note = "The camera is off on this \(SampleDevice.current.name)."
       return page
     }
@@ -109,8 +114,8 @@
     /// The page once the camera, though allowed, couldn't scan: the other ways to add a Mac stand below.
     static var addMacScanUnavailable: AddMacPageState {
       var page = addMacScan
-      page.scan?.note =
-        "The camera can't scan right now. Pair your Mac from the list below, or type its Tailscale name."
+      page.scan?.line = cameraOffLine
+      page.scan?.note = "The camera can't scan right now."
       return page
     }
 

@@ -48,6 +48,10 @@ enum MobileWords {
     localized: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
     comment: "Add a Mac: under the title, above Scan Code; says where the Mac shows its code"
   )
+  static let pairWithoutCamera = String(
+    localized: "Pair a Mac found on this network, or type its Tailscale name below.",
+    comment: "Add a Mac: under the title in Scan Code's place, while the camera can't scan; above why it can't"
+  )
   static let scanCode = String(
     localized: "Scan Code",
     comment: "Add a Mac: the button under the title, which opens the camera to scan a Mac's code"
@@ -58,7 +62,7 @@ enum MobileWords {
   )
 
   static let cameraUnavailable = String(
-    localized: "The camera can't scan right now. Pair your Mac from the list below, or type its Tailscale name.",
+    localized: "The camera can't scan right now.",
     comment: "Add a Mac: in Scan's place when the camera is allowed but the scanner couldn't start, or stopped"
   )
 
