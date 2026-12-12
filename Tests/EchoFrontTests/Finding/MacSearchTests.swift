@@ -51,7 +51,7 @@ struct MacSearchTests {
     #expect(search.isLooking)
     letGo.finish()
     await eventually { !search.isLooking }
-    #expect(search.hasLooked)
+    #expect(search.lastLook != nil)
     #expect(asked.all == ["a", "a"])
   }
 

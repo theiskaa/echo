@@ -10,14 +10,19 @@ package final class MacSearch {
   /// it is, else why it gave no answer.
   package typealias Ask = @Sendable (String, Identity, KeyHash?) async -> ProbeAnswer
 
+  // What one look hears, each as it comes: a list, or what an address answered.
+  private enum Heard: Sendable {
+    case tailnet([FoundMac])
+    case network(NearbyLook)
+    case answer(String, ProbeAnswer)
+  }
+
   private static let probesAtOnce = 4
 
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
   package private(set) var directory = MacDirectory()
   /// Whether a look is under way.
   package private(set) var isLooking = false
-  /// Whether a look has ended, so the directory holds what one found.
-  package private(set) var hasLooked = false
   /// What the last look to end heard; nil before one has.
   package private(set) var lastLook: LookReport?
 
@@ -25,6 +30,10 @@ package final class MacSearch {
   @ObservationIgnored private let tailnet: Tailnet
   @ObservationIgnored private let probe: Ask
   @ObservationIgnored private var looking: Task<Void, Never>?
+  // Who asked for another look once the one under way ends, as a list changed while it ran.
+  @ObservationIgnored private var again: Identity?
+  // The only tailnet addresses the look under way keeps from its list, once a list it may have read was let go.
+  @ObservationIgnored private var tailnetKept: Set<String>?
 
   /// Creates a search that hasn't looked yet.
   ///
@@ -47,44 +56,39 @@ package final class MacSearch {
       return
     }
     isLooking = true
-    // Unstructured: one look, which the next call may repeat. The paired Macs are asked at once, where each was
-    // opened, while Tailscale is asked for the tailnet's Macs and the local network is browsed; those are asked as
-    // each list comes.
-    looking = Task {
-      async let networkLook = nearby.look()
-      let paired = directory.paired.compactMap(\.address)
-      async let pairedAsked = ask(paired, as: identity)
-      directory.onTailnet = await tailnet.macs()
-      // The local network's Macs from the last look are asked with the tailnet's, as they are most likely still there.
-      let first = directory.toAsk(besides: Set(paired))
-      let firstAnswers = await ask(first, as: identity)
-      let pairedAnswers = await pairedAsked
-      let heard = await networkLook
-      directory.onNetwork = heard.macs
-      let then = directory.toAsk(besides: Set(paired + first))
-      let thenAnswers = await ask(then, as: identity)
-      // A look stopped keeps what it heard and ends nothing: the look after it may be under way.
-      guard !Task.isCancelled else {
-        return
-      }
-      directory.forgetAnswers(besides: Set(paired + first + then))
-      let answers = pairedAnswers.merging(firstAnswers) { one, _ in one }
-        .merging(thenAnswers) { one, _ in one }
-      let report = LookReport(directory: directory, browse: heard.browse, answers: answers)
-      Log.finding.notice("\(report.line, privacy: .public)")
-      lastLook = report
-      looking = nil
-      isLooking = false
-      hasLooked = true
-    }
+    tailnetKept = nil
+    // Unstructured: one look, which the next call may repeat.
+    looking = Task { await self.lookOnce(as: identity) }
   }
 
   /// Stops the look under way, as this device leaves for the background, so nothing is asked of the network while
-  /// away: what it heard so far stays, and the next look starts afresh.
+  /// away: what it heard so far stays, nothing it hears from now on is kept, and the next look starts afresh.
   package func stop() {
+    again = nil
     looking?.cancel()
     looking = nil
     isLooking = false
+  }
+
+  /// Looks once more: now, or as soon as the look under way ends, as one under way may have read the tailnet's Macs
+  /// before a list of them changed.
+  ///
+  /// - Parameter identity: Who asks.
+  package func lookAgain(as identity: Identity) {
+    guard looking == nil else {
+      again = identity
+      return
+    }
+    look(as: identity)
+  }
+
+  /// Lets go of the tailnet's Macs at any other address, at once and from the look under way, as a list they came on
+  /// was let go: their rows go with them, with no look to wait for.
+  ///
+  /// - Parameter addresses: The tailnet addresses still kept.
+  package func keepOnTailnet(only addresses: Set<String>) {
+    directory.onTailnet = directory.onTailnet.filter { addresses.contains($0.address) }
+    tailnetKept = addresses
   }
 
   /// Keeps the paired Macs as they are now.
@@ -94,30 +98,67 @@ package final class MacSearch {
     directory.paired = macs
   }
 
-  // Asks each Mac whether it is sharing, four at a time, so a large tailnet never opens dozens of handshakes at once;
-  // each answer shows as it comes. A paired Mac's route is asked with its key. Returns what each answered.
-  private func ask(_ macs: [String], as identity: Identity) async -> [String: ProbeAnswer] {
-    var waiting = macs.map { ($0, directory.expecting(at: $0)) }[...]
+  // One look. The paired Macs are asked at once, where each was opened, while Tailscale is asked for the tailnet's
+  // Macs and the local network is browsed; the Macs on each list are asked as it comes, whichever comes first. At
+  // most four are asked at once in all, so a large tailnet never opens dozens of handshakes; each answer shows as it
+  // comes. Once the look is stopped, what it hears is dropped and nothing more is asked, so it never changes what the
+  // look after it found.
+  private func lookOnce(as identity: Identity) async {
+    let nearby = nearby
+    let tailnet = tailnet
     let probe = probe
+    var waiting = directory.paired.compactMap(\.address)
+    var queued = Set(waiting)
     var answers: [String: ProbeAnswer] = [:]
-    await withTaskGroup(of: (String, ProbeAnswer).self) { group in
-      func next() {
-        guard let (asking, expecting) = waiting.popFirst() else {
+    // Always heard before the group ends, as the browse ends with the look.
+    var heardNetwork = NearbyLook(macs: [], browse: .failed("not heard"))
+    var running = 0
+    await withTaskGroup(of: Heard.self) { group in
+      group.addTask { .network(await nearby.look()) }
+      group.addTask { .tailnet(await tailnet.macs()) }
+      while true {
+        while running < Self.probesAtOnce, !waiting.isEmpty {
+          let address = waiting.removeFirst()
+          let expecting = directory.expecting(at: address)
+          running += 1
+          group.addTask { .answer(address, await probe(address, identity, expecting)) }
+        }
+        guard let heard = await group.next() else {
           return
         }
-        group.addTask {
-          (asking, await probe(asking, identity, expecting))
+        guard !Task.isCancelled else {
+          group.cancelAll()
+          return
         }
-      }
-      for _ in 0..<Self.probesAtOnce {
-        next()
-      }
-      for await (address, answered) in group {
-        directory.answered(address, with: answered.key)
-        answers[address] = answered
-        next()
+        switch heard {
+        case .tailnet(let macs):
+          let kept = tailnetKept
+          directory.onTailnet = macs.filter { kept?.contains($0.address) ?? true }
+        case .network(let look):
+          directory.onNetwork = look.macs
+          heardNetwork = look
+        case .answer(let address, let answered):
+          running -= 1
+          directory.answered(address, with: answered.key)
+          answers[address] = answered
+        }
+        let more = directory.toAsk(besides: queued)
+        waiting += more
+        queued.formUnion(more)
       }
     }
-    return answers
+    guard !Task.isCancelled else {
+      return
+    }
+    directory.forgetAnswers(besides: queued)
+    let report = LookReport(directory: directory, browse: heardNetwork.browse, answers: answers)
+    Log.finding.notice("\(report.line, privacy: .public)")
+    lastLook = report
+    looking = nil
+    isLooking = false
+    if let identity = again {
+      again = nil
+      look(as: identity)
+    }
   }
 }
