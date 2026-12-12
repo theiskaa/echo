@@ -2,7 +2,7 @@ import Foundation
 
 /// The device's battery as the system reads it, apart from UIKit, so what it says is tested without a device: whether
 /// the device is on power, and its line in the log.
-nonisolated struct Battery: Equatable {
+nonisolated struct Battery {
   /// What a battery is doing.
   enum State {
     /// On no charger.

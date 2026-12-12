@@ -35,8 +35,7 @@
       defer { device.isBatteryMonitoringEnabled = false }
       // The thermal state is read before its notification is followed, as Foundation asks.
       var readings = SignalReadings()
-      read(device, into: &readings.facts)
-      var battery = Battery(device).line
+      var battery = read(device, into: &readings.facts).line
       Log.saving.notice("Battery: \(battery, privacy: .public)")
       let (changes, changed) = AsyncStream<Change>.makeStream()
       let center = NotificationCenter.default
@@ -57,8 +56,7 @@
       for await change in changes {
         switch change {
         case .device:
-          read(device, into: &readings.facts)
-          let now = Battery(device).line
+          let now = read(device, into: &readings.facts).line
           if now != battery {
             battery = now
             Log.saving.notice("Battery: \(now, privacy: .public)")
@@ -76,13 +74,15 @@
       }
     }
 
-    // The device's heat, Low Power Mode and power as they are now.
+    // The device's heat, Low Power Mode and power as they are now, and the battery its power was read from.
     @MainActor
-    private static func read(_ device: UIDevice, into facts: inout SavingFacts) {
+    private static func read(_ device: UIDevice, into facts: inout SavingFacts) -> Battery {
       let process = ProcessInfo.processInfo
+      let battery = Battery(device)
       facts.heat = Heat(process.thermalState)
       facts.lowPowerMode = process.isLowPowerModeEnabled
-      facts.onPower = Battery(device).onPower
+      facts.onPower = battery.onPower
+      return battery
     }
   }
 #endif
