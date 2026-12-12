@@ -192,6 +192,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
       PageScroll(alignment: .top) {
         AddMacPage(page: page, send: send)
       }
+      // Pulling the page down looks for the Macs again, as on the home.
+      .refreshable { send(.main(.lookAgain)) }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .connecting(let message):
       PageScroll {
