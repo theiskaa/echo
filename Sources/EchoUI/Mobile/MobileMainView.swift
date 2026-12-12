@@ -66,6 +66,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         live: live,
         send: send
       )
+      .navigationSplitViewColumnWidth(HomeLayout.listColumn)
     } detail: {
       page
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The home on iOS, in the split view's list: Echo's mark and name small at the bar's leading side, where the list's
+/// The home on iOS, in the split view's list: Echo's mark beside its name at the bar's leading side, where the list's
 /// column starts, and the plus that adds a Mac and the gear that opens Settings together in one capsule at its trailing
 /// side; the Mac a visit is open to under "Open now"; the other Macs, under "All" only then; and one line that says
 /// what holding a Mac does. One column wide the rows share a card, a tap on a row does what its end shows, and the home
@@ -27,9 +27,9 @@ struct HomeList<Live: View>: View {
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
-  // Where the list's column and the bar's place for the mark start across the window.
+  // Where the list's column and the bar's place for the lockup start across the window.
   @State private var columnLeading: CGFloat = 0
-  @State private var markLeading: CGFloat = 0
+  @State private var lockupLeading: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -79,14 +79,14 @@ struct HomeList<Live: View>: View {
     .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
       send(.cardInSight(cardInSight))
     }
-    // The title stays for VoiceOver and the app switcher; the bar shows the mark in its place.
+    // The title stays for VoiceOver and the app switcher; the bar shows the lockup in its place.
     .navigationTitle(home.title)
     .toolbarTitleDisplayMode(.inline)
     // With the editor's role the system's bar keeps the title's place at its leading side, in any room.
     .toolbarRole(.editor)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        mark
+        lockup
       }
       ToolbarItemGroup(placement: .primaryAction) {
         Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
@@ -113,15 +113,16 @@ struct HomeList<Live: View>: View {
   }
 
   // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
-  private var mark: some View {
-    HomeMark(name: home.title)
-      .padding(.leading, HomeLayout.markInset(column: columnLeading, place: markLeading))
-      // As wide as the bar's free room, so the inset moves the mark and never the place the bar gives it.
+  private var lockup: some View {
+    HomeLockup(name: home.title)
+      .dynamicTypeSize(...HomeLayout.lockupLargest)
+      .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
+      // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.
       .frame(maxWidth: .infinity, alignment: .leading)
       .onGeometryChange(for: CGFloat.self) { proxy in
         proxy.frame(in: .global).minX
       } action: { leading in
-        markLeading = leading
+        lockupLeading = leading
       }
   }
 

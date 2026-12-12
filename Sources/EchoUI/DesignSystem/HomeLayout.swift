@@ -34,11 +34,20 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
-  /// How wide Echo's mark draws alone at the bar's leading side, and the text style it grows with.
-  static let markSize: CGFloat = 40
-  static let markGrowth = Font.TextStyle.title3
-  /// The tallest the mark grows to: as tall as the bar's own buttons, which every bar has room for, so it is never cut.
-  static let markMost = ViewerLayout.barButton
+  /// The text style Echo's name grows with beside its mark at the bar's leading side, and the mark's height there at
+  /// the default text size: the cap height of SF Pro's title 2, 22 pt × 0.705.
+  static let lockupGrowth = Font.TextStyle.title2
+  static let lockupCapHeight: CGFloat = 15.5
+  /// Between the mark and the name.
+  static let lockupGap = Spacing.s
+  /// The largest text size the lockup grows to: title 2 at 30 pt, as tall as the bar's own buttons hold with room to
+  /// spare, so it is never cut.
+  static let lockupLargest = DynamicTypeSize.xxxLarge
+  /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row also
+  /// holds the window's controls, so the lockup, Add and Settings, and the sidebar's button all stay in it. Measured on
+  /// iPadOS 27.2: the controls 72 in from the column's side, the lockup 86, Add and Settings 102, the sidebar's button
+  /// 44, and the bar's gaps and margin, 334 in all; the system's own 320 left Add and Settings in its More menu.
+  static let listColumn: CGFloat = 344
   /// The app's icon over what the home says while it knows no Mac.
   static let emptyIcon: CGFloat = 72
   /// Above and below the home's sections.
@@ -62,14 +71,14 @@ enum HomeLayout {
     card >= wideCard ? picture : pictureNarrow
   }
 
-  /// How far Echo's mark stands in from its place in the bar, so it starts where the list's column does: on a phone
+  /// How far Echo's lockup stands in from its place in the bar, so it starts where the list's column does: on a phone
   /// held sideways and in a wide window the column stands centred, far in from the bar's leading side.
   ///
   /// - Parameters:
   ///   - column: Where the list's column starts across the window.
-  ///   - place: Where the bar's place for the mark starts across the window.
+  ///   - place: Where the bar's place for the lockup starts across the window.
   /// - Returns: The inset; none where the column starts before the place.
-  static func markInset(column: CGFloat, place: CGFloat) -> CGFloat {
+  static func lockupInset(column: CGFloat, place: CGFloat) -> CGFloat {
     max(.zero, column - place)
   }
 
