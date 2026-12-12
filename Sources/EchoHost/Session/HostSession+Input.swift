@@ -21,13 +21,13 @@ extension HostSession {
   /// the viewer lets go, the person is leaving for their own Mac, so what was copied here goes with them, on its own
   /// task so a long copy never holds input back; and what the primary button does goes to the drag it may begin, the
   /// same way. What is posted goes on to the look at the focus it may bring, while the focus is followed, and the first
-  /// key down after every key was up has this Mac's key repeat read again.
+  /// key down after every key was up has this Mac's key repeat read again. Input is posted under the gate's lock
+  /// (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
   func input(_ wires: Wires) async throws(LinkError) {
     var freshness = InputFreshness()
-    var repeatCheck = RepeatCheck()
     while true {
       let message = try await link.input.receive()
       let arrived = HostTime.now()
@@ -45,15 +45,18 @@ extension HostSession {
       default:
         break
       }
-      guard wires.gate.isAllowed, freshness.admits(message, arrived: arrived) else {
+      let posted = wires.gate.admit {
+        guard freshness.admits(message, arrived: arrived) else {
+          return false
+        }
+        post(message, wires)
+        return true
+      }
+      guard posted else {
         continue
       }
-      posting.post(message)
       if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
         wires.look.yield(found)
-      }
-      if repeatCheck.posted(message) {
-        wires.checkRepeat.yield()
       }
       switch message {
       case .letGo:
@@ -161,20 +164,25 @@ extension HostSession {
       return
     }
     var said = true
-    var allowed = false
     repeat {
       let now = posting.mayControl()
-      wires.gate.set(now)
-      if allowed, !now {
-        posting.post(.letGo(LetGo()))
+      wires.gate.set(now) {
+        post(.letGo(LetGo()), wires)
       }
-      allowed = now
       if now != said {
         said = now
         wires.follow.yield(.gate)
         try await say(now ? .controlBack : .accessibilityOff)
       }
     } while (try? await waits.pause(Self.recheck)) != nil && !Task.isCancelled
+  }
+
+  // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again.
+  private func post(_ message: InputMessage, _ wires: Wires) {
+    posting.post(message)
+    if wires.repeatCheck.withLock({ $0.posted(message) }) {
+      wires.checkRepeat.yield()
+    }
   }
 
   /// The gate follows the lock, and the viewer is told as the screen locks and unlocks.

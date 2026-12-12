@@ -12,6 +12,8 @@ final class FakeHands: Sendable {
   let shown = Mutex<[UInt32]>([])
   let finished = Mutex(false)
   let allowed: Mutex<Bool>
+  /// Answers to whether Echo may post here, each used once in turn before `allowed` answers.
+  let answers = Mutex<[Bool]>([])
   /// What each look at the clipboard finds, in turn; nothing once used up. Files or a picture wait for a look that
   /// takes them.
   let copies = Mutex<[ClipboardCopy?]>([])
@@ -80,7 +82,9 @@ final class FakeHands: Sendable {
     Posting(
       post: { message in self.posted.withLock { $0.append(message) } },
       show: { display in self.shown.withLock { $0.append(display) } },
-      mayControl: { self.allowed.withLock { $0 } },
+      mayControl: {
+        self.answers.withLock { $0.isEmpty ? nil : $0.removeFirst() } ?? self.allowed.withLock { $0 }
+      },
       point: { x, y in CGPoint(x: Double(x), y: Double(y)) },
       drop: { files, _ in
         self.drops.withLock { $0.append(files) }

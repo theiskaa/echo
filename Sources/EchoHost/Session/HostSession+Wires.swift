@@ -49,6 +49,8 @@ extension HostSession {
     let wantTailnet: AsyncStream<Void>.Continuation
     // Whether the session is ending, after which the tailnet's Macs are never sent.
     private let tailnetClosed = Mutex(false)
+    /// The keys the viewer holds down here, by what was posted, the let go as Accessibility goes off among it.
+    let repeatCheck = Mutex(RepeatCheck())
     /// An element at each first key down after every key was up, when this Mac's key repeat is read again.
     let repeatChecks: AsyncStream<Void>
     let checkRepeat: AsyncStream<Void>.Continuation
