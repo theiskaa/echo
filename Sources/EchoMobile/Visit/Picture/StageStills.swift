@@ -23,8 +23,6 @@ final class StageStills {
   private var away = false
   // Counts each still stood, so a fade's end that a newer still overtook leaves that one.
   private var stood = 0
-  // The key the layer's fade in is under.
-  private static let fade = "fade"
 
   /// Creates the stills, neither holding a picture.
   init() {
@@ -54,8 +52,8 @@ final class StageStills {
   ///   - picture: The layer the pictures are drawn in.
   func stand(_ image: CGImage?, region: Region?, over picture: CALayer) {
     stood += 1
-    at {
-      picture.removeAnimation(forKey: Self.fade)
+    CALayer.atOnce {
+      picture.endFadeIn()
       picture.opacity = .zero
       before.contents = image
       beforeRegion = region
@@ -69,27 +67,12 @@ final class StageStills {
   /// - Parameter picture: The layer the pictures are drawn in.
   func firstDrawn(in picture: CALayer) {
     let stood = stood
-    let fade = CABasicAnimation(keyPath: #keyPath(CALayer.opacity))
-    fade.fromValue = picture.presentation()?.opacity ?? picture.opacity
-    fade.toValue = Float(1)
-    fade.duration = Motion.crossFade
-    fade.timingFunction = CAMediaTimingFunction(
-      controlPoints: Float(Motion.curve.0),
-      Float(Motion.curve.1),
-      Float(Motion.curve.2),
-      Float(Motion.curve.3)
-    )
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    CATransaction.setCompletionBlock { [weak self] in
+    picture.fadeIn { [weak self] in
       guard let self, self.stood == stood else {
         return
       }
       settle()
     }
-    picture.opacity = 1
-    picture.add(fade, forKey: Self.fade)
-    CATransaction.commit()
   }
 
   /// Stands the stills where they show in the picture's view as laid out now, the last whole picture only while the
@@ -100,7 +83,7 @@ final class StageStills {
   ///   - region: The part the pictures drawn now show; nil for all of it.
   func place(_ frame: (Region?) -> CGRect, region: Region?) {
     self.region = region
-    at {
+    CALayer.atOnce {
       before.frame = frame(beforeRegion)
       whole.frame = frame(nil)
       show()
@@ -113,7 +96,7 @@ final class StageStills {
   /// - Parameter hidden: Whether the scene hides.
   func hide(_ hidden: Bool) {
     away = hidden
-    at {
+    CALayer.atOnce {
       show()
     }
   }
@@ -123,18 +106,18 @@ final class StageStills {
   /// - Parameter picture: The layer the pictures are drawn in.
   func forget(over picture: CALayer) {
     stood += 1
-    at {
+    CALayer.atOnce {
       before.contents = nil
       whole.contents = nil
       show()
-      picture.removeAnimation(forKey: Self.fade)
+      picture.endFadeIn()
       picture.opacity = 1
     }
   }
 
   // The fade ended: a still of the whole display becomes the last whole picture, and the still before goes.
   private func settle() {
-    at {
+    CALayer.atOnce {
       if beforeRegion == nil, let contents = before.contents {
         whole.contents = contents
       }
@@ -148,13 +131,5 @@ final class StageStills {
   private func show() {
     before.isHidden = away || before.contents == nil
     whole.isHidden = away || region == nil || whole.contents == nil
-  }
-
-  // Changes the layers at once, without the implicit animations a layer's changes get.
-  private func at(_ change: () -> Void) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    change()
-    CATransaction.commit()
   }
 }

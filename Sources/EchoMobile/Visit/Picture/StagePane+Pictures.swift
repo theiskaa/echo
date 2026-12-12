@@ -65,12 +65,11 @@ extension StagePane {
   ///
   /// - Parameter hidden: Whether the picture hides.
   func hide(_ hidden: Bool) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    metalLayer.isHidden = hidden
-    stills.hide(hidden)
-    still.hide(hidden)
-    CATransaction.commit()
+    CALayer.atOnce {
+      metalLayer.isHidden = hidden
+      stills.hide(hidden)
+      still.hide(hidden)
+    }
     if hidden {
       CATransaction.flush()
     }

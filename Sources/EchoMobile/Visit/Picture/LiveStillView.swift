@@ -39,10 +39,9 @@
 
       override func layoutSubviews() {
         super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        still.layer.frame = bounds
-        CATransaction.commit()
+        CALayer.atOnce {
+          still.layer.frame = bounds
+        }
         let scale = traitCollection.displayScale
         still.fit(CGSize(width: bounds.width * scale, height: bounds.height * scale))
       }

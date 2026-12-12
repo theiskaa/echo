@@ -32,8 +32,6 @@ final class LiveStill {
   /// What makes a still now and at each beat, while one is wanted.
   private(set) var making: Task<Void, Never>?
 
-  // The key the first still's fade in is under.
-  private static let fade = "fade"
   #if DEBUG
     // How many bits a colour of a sample's still has.
     private nonisolated static let depth = 8
@@ -112,8 +110,8 @@ final class LiveStill {
   // The layer is empty, and a still being made is cancelled, so it never lands.
   private func empty() {
     seen = nil
-    at {
-      layer.removeAnimation(forKey: Self.fade)
+    CALayer.atOnce {
+      layer.endFadeIn()
       layer.contents = nil
     }
     restart()
@@ -163,31 +161,12 @@ final class LiveStill {
   // The still takes the last one's place at once; the first fades in over the Mac's icon.
   private func show(_ image: CGImage?) {
     let first = layer.contents == nil && image != nil
-    at {
+    CALayer.atOnce {
       layer.contents = image
     }
-    guard first else {
-      return
+    if first {
+      layer.fadeIn(from: .zero)
     }
-    let fade = CABasicAnimation(keyPath: #keyPath(CALayer.opacity))
-    fade.fromValue = Float.zero
-    fade.toValue = Float(1)
-    fade.duration = Motion.crossFade
-    fade.timingFunction = CAMediaTimingFunction(
-      controlPoints: Float(Motion.curve.0),
-      Float(Motion.curve.1),
-      Float(Motion.curve.2),
-      Float(Motion.curve.3)
-    )
-    layer.add(fade, forKey: Self.fade)
-  }
-
-  // Changes the layer at once, without the implicit animations a layer's changes get.
-  private func at(_ change: () -> Void) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    change()
-    CATransaction.commit()
   }
 
   /// The picture scaled down to fill a tile, cut at its sides where its shape is another, off the main actor.
