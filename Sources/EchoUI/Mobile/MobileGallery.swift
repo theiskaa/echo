@@ -218,7 +218,7 @@
       case .closeGestures:
         state?.gestures = nil
       case .scan(.open):
-        state?.scan = PreviewStates.scanSheet
+        state?.scan = SampleDevice.$current.withValue(device) { PreviewStates.scanSheet }
       case .scan(.cancel):
         state?.scan = nil
       case .trackpadTipDone:
