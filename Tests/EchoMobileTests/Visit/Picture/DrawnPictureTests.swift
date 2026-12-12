@@ -5,7 +5,7 @@ import Testing
 @testable import EchoMobile
 
 struct DrawnPictureTests {
-  @Test("handing over the picture last drawn converts nothing and counts each picture drawn")
+  @Test("handing over the picture last drawn converts nothing, says its generation and counts each picture drawn")
   func handsOverAsHeld() throws {
     let drawn = DrawnPicture()
     #expect(drawn.last().count == 0)
@@ -20,6 +20,7 @@ struct DrawnPictureTests {
     let last = drawn.last()
     #expect(last.picture === second)
     #expect(last.image == nil)
+    #expect(last.generation == 2)
     #expect(last.count == 3)
   }
 
@@ -30,6 +31,7 @@ struct DrawnPictureTests {
     drawn.drew(try Self.picture(), of: 1)
     drawn.forget()
     #expect(drawn.last().picture == nil)
+    #expect(drawn.last().generation == nil)
     #expect(drawn.last().count == 2)
     drawn.drew(try Self.picture(), of: 2)
     #expect(drawn.last().count == 3)

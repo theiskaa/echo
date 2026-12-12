@@ -149,12 +149,14 @@ nonisolated final class DrawnPicture: Sendable {
     return (made, generation)
   }
 
-  /// The picture last drawn as it is held, and how many were drawn so far. Nothing is converted or copied here, so
-  /// the lock the render queue takes for every picture is held no longer than to read them.
+  /// The picture last drawn as it is held, the generation it is of, and how many were drawn so far. Nothing is
+  /// converted or copied here, so the lock the render queue takes for every picture is held no longer than to read
+  /// them.
   ///
-  /// - Returns: The decoded picture, or a sample's stand-in for one, if either is held, and the count.
-  func last() -> (picture: CVPixelBuffer?, image: CGImage?, count: Int) {
-    kept.withLock { ($0.picture, $0.image, $0.count) }
+  /// - Returns: The decoded picture, or a sample's stand-in for one, if either is held, its generation, and the
+  ///   count.
+  func last() -> (picture: CVPixelBuffer?, image: CGImage?, generation: UInt32?, count: Int) {
+    kept.withLock { ($0.picture, $0.image, $0.generation, $0.count) }
   }
 
   /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows. The count

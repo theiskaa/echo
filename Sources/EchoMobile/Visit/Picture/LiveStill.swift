@@ -11,7 +11,8 @@ import VideoToolbox
 /// none is wanted. It holds only the small one, in its layer alone: nothing of it is ever written to a file, a cache,
 /// the pasteboard or the preferences. As the scene hides, its layer is emptied in the call that hides the stage's,
 /// before the system takes the app's snapshot, and stays empty until the scene is back; one being made meanwhile is
-/// dropped. It goes as the visit ends and as another display shows.
+/// dropped. It goes as the visit ends and as another display shows, and is made only of pictures of the generation
+/// the stage shows, so a picture of the display or the visit before, drawn late, never comes back.
 final class LiveStill {
   /// The layer the still shows in, empty while there is none.
   let layer = CALayer()
@@ -23,6 +24,9 @@ final class LiveStill {
   private var pixels = CGSize.zero
   // Whether the scene is hidden, when the layer stays empty whatever is wanted.
   private var isHidden = false
+  // The generation whose pictures a still is made of; nil from a visit's end or another display until the next
+  // generation the stage shows.
+  private var generation: UInt32?
   // How many pictures were drawn when the still held was made; nil while none is held.
   private var seen: Int?
   /// What makes a still now and at each beat, while one is wanted.
@@ -62,8 +66,15 @@ final class LiveStill {
       pace(nil)
     case .gone:
       pace(nil)
-      forget()
+      empty()
     }
+  }
+
+  /// The stage shows the pictures of `generation` from now on: a still is made of those alone.
+  ///
+  /// - Parameter generation: The generation.
+  func shows(_ generation: UInt32) {
+    self.generation = generation
   }
 
   /// The tile is this many pixels now: a still is made to fill them, and never larger.
@@ -85,15 +96,21 @@ final class LiveStill {
   func hide(_ hidden: Bool) {
     isHidden = hidden
     if hidden {
-      forget()
+      empty()
     } else {
       restart()
     }
   }
 
-  /// Lets go of the still, as the visit ends or another display shows: the layer is empty, and one being made of the
-  /// picture before is cancelled, so it never lands.
+  /// Lets go of the still and of the generation it was of, as the visit ends or another display shows: the layer is
+  /// empty, one being made is cancelled, and none is made until the stage shows the next generation.
   func forget() {
+    generation = nil
+    empty()
+  }
+
+  // The layer is empty, and a still being made is cancelled, so it never lands.
+  private func empty() {
     seen = nil
     at {
       layer.removeAnimation(forKey: Self.fade)
@@ -127,11 +144,12 @@ final class LiveStill {
     }
   }
 
-  // A still of the picture last drawn, unless none was drawn since the one held. Scaled off the main actor; let go
-  // of, hidden or asked for anew meanwhile, its making is cancelled and it is dropped.
+  // A still of the picture last drawn, unless none was drawn since the one held or it is of another generation
+  // than the stage shows. Scaled off the main actor; let go of, hidden or asked for anew meanwhile, its making is
+  // cancelled and it is dropped.
   private func make() async {
     let last = drawn.last()
-    guard last.count != seen else {
+    guard last.count != seen, let generation, last.generation == generation else {
       return
     }
     let image = await Self.scaled(last.picture, sample: last.image, to: pixels)

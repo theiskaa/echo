@@ -11,10 +11,14 @@ extension StagePane {
   /// take its place, a still of the last picture before stands where that showed, and the layer waits behind it, so
   /// it never shows the picture before at the new place: its first picture takes the place of a still magnified past
   /// its pixels, and the pictures that sharpen its key frame that of a sharp one, for at most ``Motion/sharpenWait``
-  /// after the first (``StillSwap``).
+  /// after the first (``StillSwap``). The home's still is made of this generation's pictures from now on, where it
+  /// is of the display shown.
   ///
   /// - Parameter started: The generation.
   func started(_ started: StreamStarted) async {
+    if started.display == display {
+      still.shows(started.generation)
+    }
     let visit = visits
     let fetched = await drawn.still()
     // The visit ended, or another began, while the still was fetched: its generation stands on nothing.

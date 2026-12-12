@@ -151,10 +151,43 @@ struct LiveStillTests {
     #expect(pane.drawn.last().image == nil)
   }
 
+  @Test("a picture of the display before, drawn late, makes no still, and the new display's first one does")
+  func lateFrameOfDisplayBeforeSkipped() async throws {
+    let clock = ManualClock()
+    let pane = try await paneShowing(clock)
+    pane.show(display: Self.display(2))
+    pane.drawn.drew(try Self.sample(), of: 1)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HomeLive.beat)
+    await eventually { clock.sleeping == 1 }
+    #expect(pane.still.layer.contents == nil)
+    await pane.started(StreamStarted(generation: 2, display: 2, width: 2880, height: 1800))
+    clock.advance(by: HomeLive.beat)
+    await eventually { clock.sleeping == 1 }
+    #expect(pane.still.layer.contents == nil)
+    pane.drawn.drew(try Self.sample(), of: 2)
+    clock.advance(by: HomeLive.beat)
+    await eventually { pane.still.layer.contents != nil }
+  }
+
+  @Test("a generation of the display before that starts after another is chosen makes no still")
+  func generationOfDisplayBeforeSkipped() async throws {
+    let clock = ManualClock()
+    let pane = try await paneShowing(clock)
+    pane.show(display: Self.display(2))
+    await pane.started(StreamStarted(generation: 2, display: 1, width: 2880, height: 1800))
+    pane.drawn.drew(try Self.sample(), of: 2)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HomeLive.beat)
+    await eventually { clock.sleeping == 1 }
+    #expect(pane.still.layer.contents == nil)
+  }
+
   // A picture drawn, and a still of it with its tile laid out, which nothing has asked for yet.
   private func showing(_ clock: ManualClock) throws -> (DrawnPicture, LiveStill) {
     let drawn = DrawnPicture()
     let still = LiveStill(of: drawn, clock: clock)
+    still.shows(1)
     drawn.drew(try Self.sample(), of: 1)
     still.fit(tile)
     return (drawn, still)
@@ -165,6 +198,7 @@ struct LiveStillTests {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: clock)
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: Self.display(1))
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 2880, height: 1800))
     pane.drawn.drew(try Self.sample(), of: 1)
     pane.still.fit(tile)
     pane.still.want(.fresh(every: HomeLive.beat))
@@ -178,6 +212,7 @@ struct LiveStillTests {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: Self.display(1))
+    await pane.started(StreamStarted(generation: 1, display: 1, width: 2880, height: 1800))
     pane.drawn.drew(try Self.sample(), of: 1)
     pane.still.fit(tile)
     pane.still.want(.fresh(every: HomeLive.beat))
