@@ -34,10 +34,11 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
-  /// Echo's mark beside its name at the bar's leading side, the gap between them, and the text style both grow with.
-  static let markSize: CGFloat = 22
-  static let markGap = Spacing.s
-  static let nameGrowth = Font.TextStyle.title3
+  /// How wide Echo's mark draws alone at the bar's leading side, and the text style it grows with.
+  static let markSize: CGFloat = 40
+  static let markGrowth = Font.TextStyle.title3
+  /// The tallest the mark grows to: as tall as the bar's own buttons, which every bar has room for, so it is never cut.
+  static let markMost = ViewerLayout.barButton
   /// The app's icon over what the home says while it knows no Mac.
   static let emptyIcon: CGFloat = 64
 
