@@ -8,7 +8,8 @@ import VideoToolbox
 /// layer never shows the picture before at the new generation's place. And the pictures of the generation awaited,
 /// told on the main actor once as many as wanted are drawn. It holds one picture at a time, never writes one anywhere,
 /// and lets it go as the visit ends. A still is made of the picture outside the lock the render queue takes, as a
-/// decoded picture is never written after the decoder hands it over.
+/// decoded picture is never written after the decoder hands it over. It counts the pictures drawn, so whoever makes a
+/// small still of the one held makes none while nothing new was drawn.
 nonisolated final class DrawnPicture: Sendable {
   private nonisolated struct Kept {
     var picture: CVPixelBuffer?
@@ -17,6 +18,7 @@ nonisolated final class DrawnPicture: Sendable {
     var awaited: UInt32?
     var wanted = 1
     var counted = 0
+    var count = 0
     var drawn: (@MainActor @Sendable () -> Void)?
     var first: (@MainActor @Sendable () -> Void)?
   }
@@ -55,6 +57,7 @@ nonisolated final class DrawnPicture: Sendable {
     let first: (@MainActor @Sendable () -> Void)? = kept.withLock { kept in
       change(&kept)
       kept.generation = generation
+      kept.count += 1
       guard kept.awaited == generation else {
         return nil
       }
@@ -146,8 +149,21 @@ nonisolated final class DrawnPicture: Sendable {
     return (made, generation)
   }
 
-  /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows.
+  /// The picture last drawn as it is held, and how many were drawn so far. Nothing is converted or copied here, so
+  /// the lock the render queue takes for every picture is held no longer than to read them.
+  ///
+  /// - Returns: The decoded picture, or a sample's stand-in for one, if either is held, and the count.
+  func last() -> (picture: CVPixelBuffer?, image: CGImage?, count: Int) {
+    kept.withLock { ($0.picture, $0.image, $0.count) }
+  }
+
+  /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows. The count
+  /// of pictures drawn goes on, so a picture drawn after never counts as one already seen.
   func forget() {
-    kept.withLock { $0 = Kept() }
+    kept.withLock { kept in
+      var empty = Kept()
+      empty.count = kept.count
+      kept = empty
+    }
   }
 }
