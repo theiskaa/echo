@@ -51,12 +51,11 @@ extension ArrivalsTests {
     return (walk, offer)
   }
 
-  // Sends the big drop on a new stream, cutting the link once more than a credit window has gone, so the shared Mac
-  // has written some of it.
-  static func cutDrop(_ viewer: Link, _ close: @escaping @Sendable () -> Void) async throws -> FileEnd {
-    let (walk, offer) = try bigDrop()
+  // A pace that waits after every piece and cuts the link at the tenth wait, once more than a credit window has gone
+  // and before the big file has: its clock stands still, so no piece is ever behind and sent without a wait.
+  static func cutting(_ close: @escaping @Sendable () -> Void) -> FileSending.Pace {
     let pieces = Mutex(0)
-    let pace = FileSending.Pace(
+    return FileSending.Pace(
       piece: { FileData.longest },
       sent: { _ in 3_000_000 },
       wait: { _ in
@@ -66,15 +65,21 @@ extension ArrivalsTests {
         }) {
           close()
         }
-      }
+      },
+      now: { .zero }
     )
+  }
+
+  // Sends the big drop on a new stream, cutting the link part way, so the shared Mac has written some of it.
+  static func cutDrop(_ viewer: Link, _ close: @escaping @Sendable () -> Void) async throws -> FileEnd {
+    let (walk, offer) = try bigDrop()
     let stream = try await viewer.openFileStream()
     let end = await FileSending.send(
       walk,
       as: offer,
       on: stream,
       source: bigTree.source,
-      pace: pace,
+      pace: cutting(close),
       cancelling: { _ in },
       lingering: never,
       progress: { _ in }
@@ -178,25 +183,12 @@ extension ArrivalsTests {
     _ = try await session(drops: drops, landing: landing) { viewer, close in
       let walk = FileWalk([URL(filePath: "/d/big")], source: Self.bigTree.source)
       let stream = try await viewer.openFileStream()
-      let pieces = Mutex(0)
-      let pace = FileSending.Pace(
-        piece: { FileData.longest },
-        sent: { _ in 3_000_000 },
-        wait: { _ in
-          if pieces.withLock({ count in
-            count += 1
-            return count == 10
-          }) {
-            close()
-          }
-        }
-      )
       let end = await FileSending.send(
         walk,
         as: paste,
         on: stream,
         source: Self.bigTree.source,
-        pace: pace,
+        pace: Self.cutting(close),
         cancelling: { _ in },
         lingering: Self.never,
         progress: { _ in }
