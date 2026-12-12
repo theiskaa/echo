@@ -23,59 +23,62 @@ extension ViewerSession {
     fetching = fetches?.begin()
     do {
       return try await lanes(link, standby: standby)
-    } catch let error as LinkError {
+    } catch {
       endSilence(.ended)
       Log.viewing.notice("Ended: \(String(describing: error), privacy: .public)")
       throw error
-    } catch {
-      endSilence(.ended)
-      Log.viewing.notice("Ended")
-      throw .closed
     }
   }
 
-  // Every lane of the session, until one ends it or a standby takes over.
-  private func lanes(_ link: Link, standby: Standby?) async throws -> Link? {
+  // Every lane of the session, until one ends it or a standby takes over. Each lane throws only a ``LinkError``; the
+  // task group's own type can't say so.
+  private func lanes(_ link: Link, standby: Standby?) async throws(LinkError) -> Link? {
     let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
     let backlog = FrameBacklog()
-    return try await withThrowingTaskGroup(of: Link?.self) { group in
-      // Every task but the standby's ends the session only by throwing.
-      func add(_ work: @escaping @Sendable () async throws -> Void) {
-        group.addTask {
-          try await work()
-          return nil
+    do {
+      return try await withThrowingTaskGroup(of: Link?.self) { group in
+        // Every task but the standby's ends the session only by throwing.
+        func add(_ work: @escaping @Sendable () async throws -> Void) {
+          group.addTask {
+            try await work()
+            return nil
+          }
         }
-      }
-      add { try await self.control(link) }
-      if let transfers {
-        add { await transfers.serve(link) }
-      }
-      if let fetches, let fetching {
-        add { await fetches.serve(link, as: fetching) }
-      }
-      add { try await Self.probe(link, every: self.clock) }
-      add { await self.keepRoutes(for: link) }
-      add { try await self.receive(link, into: decode, counting: backlog) }
-      add { try await self.sendInput(on: link) }
-      add { try await self.decode(frames, counted: backlog, on: link, shown: show) }
-      add { await self.record(shown) }
-      add { try await self.tellAsks(link) }
-      add { await self.tick() }
-      add { await self.readHealth(of: link) }
-      add { try await self.watchSilence(of: link, wantStandby: standbysWanted) }
-      if let standby {
-        group.addTask { await self.standbys(standby, wanted: standbysWanted.values) }
-      }
-      add { await self.followSights() }
-      defer { group.cancelAll() }
-      for try await next in group {
-        if let next {
-          return next
+        add { try await self.control(link) }
+        if let transfers {
+          add { await transfers.serve(link) }
         }
+        if let fetches, let fetching {
+          add { await fetches.serve(link, as: fetching) }
+        }
+        add { try await Self.probe(link, every: self.clock) }
+        add { await self.keepRoutes(for: link) }
+        add { try await self.receive(link, into: decode, counting: backlog) }
+        add { try await self.sendInput(on: link) }
+        add { try await self.decode(frames, counted: backlog, on: link, shown: show) }
+        add { await self.record(shown) }
+        add { try await self.tellAsks(link) }
+        add { await self.tick() }
+        add { await self.readHealth(of: link) }
+        add { try await self.watchSilence(of: link, wantStandby: standbysWanted) }
+        if let standby {
+          group.addTask { await self.standbys(standby, wanted: standbysWanted.values) }
+        }
+        add { await self.followSights() }
+        defer { group.cancelAll() }
+        for try await next in group {
+          if let next {
+            return next
+          }
+        }
+        return nil
       }
-      return nil
+    } catch let error as LinkError {
+      throw error
+    } catch {
+      throw .closed
     }
   }
 
