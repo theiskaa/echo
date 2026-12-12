@@ -7,6 +7,11 @@ public struct SealCounter: Sendable {
   let read: @Sendable () -> UInt64?
   let write: @Sendable (UInt64) -> Void
 
+  /// The same counter for a reader that must change nothing: it reads the newest serial and keeps none.
+  var readOnly: SealCounter {
+    SealCounter(read: read, write: { _ in })
+  }
+
   /// A counter that lives only in memory, for tests and previews; it starts at zero.
   ///
   /// - Returns: The counter.

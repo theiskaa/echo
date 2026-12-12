@@ -48,6 +48,22 @@ extension Identity {
     #endif
   }
 
+  /// The seal over this device's key as kept now, for reading what the key signed and nothing else: no key is made
+  /// when none is kept, nothing is signed, and the seal it gives can't raise the list's serial.
+  ///
+  /// - Returns: The seal; nil when no key is kept, or the Keychain can't say now, as before the first unlock.
+  public static func keptSeal() -> Seal? {
+    keptSeal(in: .available)
+  }
+
+  // The same, in a keychain chosen by the caller.
+  static func keptSeal(in place: KeychainPlace) -> Seal? {
+    guard let key = try? storedKey(in: place) else {
+      return nil
+    }
+    return Seal(privateKey: key, counter: SealCounter.keychain(in: place).readOnly)
+  }
+
   private static func storedKey(in place: KeychainPlace) throws(LinkError) -> SecKey? {
     var query: [CFString: Any] = [
       kSecClass: kSecClassKey,

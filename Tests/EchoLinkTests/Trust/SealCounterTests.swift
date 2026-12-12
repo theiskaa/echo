@@ -11,4 +11,12 @@ struct SealCounterTests {
     #expect(SealCounter.serial(.found(Data([1, 2]))) == nil)
     #expect(SealCounter.serial(.unreadable) == nil)
   }
+
+  @Test("a counter made for reading keeps no serial, so a seal over it can't raise the newest")
+  func readOnly() {
+    let counter = SealCounter.unsaved()
+    counter.readOnly.write(7)
+    #expect(counter.read() == 0)
+    #expect(counter.readOnly.read() == 0)
+  }
 }
