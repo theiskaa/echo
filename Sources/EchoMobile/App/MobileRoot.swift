@@ -167,7 +167,7 @@ struct MobileRoot: View {
       return MobileController(
         device: Result { () throws(LinkError) in try ThisDevice.keychain(name: preferences.shownName) },
         kind: kind,
-        search: MacSearch(nearby: .live(skipping: nil), tailnet: .kept(in: preferences, tunnel: seams.tunnel)),
+        search: MacSearch(nearby: .live(skipping: nil), tailnet: .kept(in: preferences), tunnel: seams.tunnel),
         preferences: preferences,
         seams: seams
       )

@@ -42,6 +42,38 @@ struct KeptTailnetsTests {
     #expect(kept.line(at: came.addingTimeInterval(14 * day)) == "none")
   }
 
+  @Test("a list two weeks old is let go of as the lists are kept, not only left unasked")
+  func expiredDeleted() throws {
+    var kept = KeptTailnets()
+    let day: TimeInterval = 24 * 60 * 60
+    let came = Date(timeIntervalSinceReferenceDate: 0)
+    let work = KeyHash.sample("Work")
+    kept.heard([try mac("isswork", 2)], from: work, at: came)
+    kept.heard([try mac("desk", 3)], from: KeyHash.sample("Studio"), at: came.addingTimeInterval(13 * day))
+    kept.keep(only: [work, KeyHash.sample("Studio")], at: came.addingTimeInterval(14 * day))
+    let encoder = JSONEncoder()
+    let stored = try encoder.encode(kept)
+    let text = String(decoding: stored, as: UTF8.self)
+    #expect(!text.contains("100.64.0.2"))
+    #expect(text.contains("100.64.0.3"))
+  }
+
+  @Test("a list said to come later than now, as from a clock set back, is taken as come now, and still ends")
+  func futureIsNow() throws {
+    let stored = """
+      {"lists":{"a2V5":{"heard":1e300,"macs":[{"name":"isswork","address":"100.64.0.2"}]}}}
+      """
+    let decoder = JSONDecoder()
+    var kept = try decoder.decode(KeptTailnets.self, from: Data(stored.utf8))
+    let now = Date(timeIntervalSinceReferenceDate: 0)
+    let day: TimeInterval = 24 * 60 * 60
+    #expect(kept.line(at: now) == "1 from 1 Mac, the newest 0 min ago")
+    kept.keep(only: [KeyHash(bytes: Data("key".utf8))], at: now)
+    let later = kept.macs(at: now.addingTimeInterval(13 * day))
+    #expect(later.map(\.name) == ["isswork"])
+    #expect(kept.macs(at: now.addingTimeInterval(14 * day)).isEmpty)
+  }
+
   @Test("a kept Mac never says it is online, as its list may be days old")
   func neverOnline() throws {
     var kept = KeptTailnets()

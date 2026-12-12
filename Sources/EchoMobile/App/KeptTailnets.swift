@@ -40,12 +40,18 @@ nonisolated struct KeptTailnets: Codable, Equatable, Sendable {
     lists[Self.id(key)] = Kept(macs: kept, heard: now)
   }
 
-  /// Lets go of the lists of Macs no longer paired: a Mac forgotten takes its list with it.
+  /// Lets go of the lists of Macs no longer paired, as a Mac forgotten takes its list with it, and of those two weeks
+  /// old, so nothing is kept that is no longer asked; a list said to come later than now, as after the clock was set
+  /// back, is taken as come now.
   ///
-  /// - Parameter keys: The keys of the Macs paired now.
-  mutating func keep(only keys: [KeyHash]) {
+  /// - Parameters:
+  ///   - keys: The keys of the Macs paired now.
+  ///   - now: The time now.
+  mutating func keep(only keys: [KeyHash], at now: Date) {
     let paired = Set(keys.map(Self.id))
     lists = lists.filter { paired.contains($0.key) }
+      .mapValues { Kept(macs: $0.macs, heard: min($0.heard, now)) }
+      .filter { now.timeIntervalSince($0.value.heard) < Self.kept }
   }
 
   /// The tailnet's Macs: every list's that came within two weeks, the newest list first, each address once, at most
@@ -55,7 +61,7 @@ nonisolated struct KeptTailnets: Codable, Equatable, Sendable {
   /// - Returns: The Macs.
   func macs(at now: Date) -> [FoundMac] {
     let newest = fresh(at: now)
-      .sorted { $0.heard > $1.heard }
+      .sorted { min($0.heard, now) > min($1.heard, now) }
     var seen: Set<String> = []
     let all = newest.flatMap(\.macs)
       .filter { mac in
@@ -74,7 +80,7 @@ nonisolated struct KeptTailnets: Codable, Equatable, Sendable {
   /// - Returns: "5 from 1 Mac, the newest 12 min ago", or "none".
   func line(at now: Date) -> String {
     let fresh = fresh(at: now)
-    let times = fresh.map(\.heard)
+    let times = fresh.map { min($0.heard, now) }
     guard let newest = times.max() else {
       return "none"
     }
@@ -83,9 +89,9 @@ nonisolated struct KeptTailnets: Codable, Equatable, Sendable {
     return "\(count) from \(fresh.count) Mac\(fresh.count == 1 ? "" : "s"), the newest \(minutes) min ago"
   }
 
-  // The lists that came within two weeks of `now`.
+  // The lists that came within two weeks of `now`, one said to come later taken as come now.
   private func fresh(at now: Date) -> [Kept] {
-    lists.values.filter { now.timeIntervalSince($0.heard) < Self.kept }
+    lists.values.filter { now.timeIntervalSince(min($0.heard, now)) < Self.kept }
   }
 
   private static func id(_ key: KeyHash) -> String {

@@ -1,4 +1,5 @@
 import EchoLink
+import EchoWire
 import Observation
 
 /// The look for the other Macs, and the directory it fills: the paired Macs, the tailnet's list and this network's,
@@ -10,11 +11,12 @@ package final class MacSearch {
   /// it is, else why it gave no answer.
   package typealias Ask = @Sendable (String, Identity, KeyHash?) async -> ProbeAnswer
 
-  // What one look hears, each as it comes: a list, or what an address answered.
+  // What one look hears, each as it comes: a list, what an address answered, or that a probe of any look ended.
   private enum Heard: Sendable {
     case tailnet([FoundMac])
     case network(NearbyLook)
     case answer(String, ProbeAnswer)
+    case slotFree
   }
 
   private static let probesAtOnce = 4
@@ -29,21 +31,36 @@ package final class MacSearch {
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
   @ObservationIgnored private let probe: Ask
+  @ObservationIgnored private let tunnel: (@Sendable () async -> Bool)?
   @ObservationIgnored private var looking: Task<Void, Never>?
   // Who asked for another look once the one under way ends, as a list changed while it ran.
   @ObservationIgnored private var again: Identity?
-  // The only tailnet addresses the look under way keeps from its list, once a list it may have read was let go.
-  @ObservationIgnored private var tailnetKept: Set<String>?
+  // The only tailnet Macs the look under way keeps from its list, by address, once a list it may have read was let
+  // go.
+  @ObservationIgnored private var tailnetKept: [String: FoundMac]?
+  // The probes running now, of every look, a stopped one's too until each ends: never more than four in all.
+  @ObservationIgnored private var probing = 0
+  // Looks waiting for a probe to end, so they may start another.
+  @ObservationIgnored private var slotWaiters: [CheckedContinuation<Void, Never>] = []
 
   /// Creates a search that hasn't looked yet.
   ///
   /// - Parameters:
   ///   - nearby: The Macs on this network.
   ///   - tailnet: The person's tailnet.
+  ///   - tunnel: Whether this device's path goes through a tunnel now, as Tailscale's does, asked first in each look:
+  ///     without one, no address in Tailscale's ranges is asked in that look, whatever the directory remembers; nil
+  ///     where the tailnet's own list says what is there, as on a Mac.
   ///   - ask: Asks a Mac whether it is sharing.
-  package init(nearby: Nearby, tailnet: Tailnet, ask: @escaping Ask = LinkDialer.ask) {
+  package init(
+    nearby: Nearby,
+    tailnet: Tailnet,
+    tunnel: (@Sendable () async -> Bool)? = nil,
+    ask: @escaping Ask = LinkDialer.ask
+  ) {
     self.nearby = nearby
     self.tailnet = tailnet
+    self.tunnel = tunnel
     probe = ask
   }
 
@@ -82,13 +99,15 @@ package final class MacSearch {
     look(as: identity)
   }
 
-  /// Lets go of the tailnet's Macs at any other address, at once and from the look under way, as a list they came on
-  /// was let go: their rows go with them, with no look to wait for.
+  /// Keeps only these of the tailnet's Macs, under the names given, at once and in the look under way, as a list they
+  /// came on was let go: the rows only it had go with it, and a row it named takes the name a list still kept gives,
+  /// with no look to wait for. What the look under way hasn't asked yet of the rest isn't asked.
   ///
-  /// - Parameter addresses: The tailnet addresses still kept.
-  package func keepOnTailnet(only addresses: Set<String>) {
-    directory.onTailnet = directory.onTailnet.filter { addresses.contains($0.address) }
-    tailnetKept = addresses
+  /// - Parameter macs: The tailnet's Macs still kept.
+  package func keepOnTailnet(_ macs: [FoundMac]) {
+    let kept = Dictionary(macs.map { ($0.address, $0) }) { first, _ in first }
+    directory.onTailnet = directory.onTailnet.compactMap { kept[$0.address] }
+    tailnetKept = kept
   }
 
   /// Keeps the paired Macs as they are now.
@@ -98,59 +117,93 @@ package final class MacSearch {
     directory.paired = macs
   }
 
-  // One look. The paired Macs are asked at once, where each was opened, while Tailscale is asked for the tailnet's
-  // Macs and the local network is browsed; the Macs on each list are asked as it comes, whichever comes first. At
-  // most four are asked at once in all, so a large tailnet never opens dozens of handshakes; each answer shows as it
-  // comes. Once the look is stopped, what it hears is dropped and nothing more is asked, so it never changes what the
-  // look after it found.
+  // One look. Whether a tunnel is up is asked first, and nothing else starts before it answers; without one, no
+  // address in Tailscale's ranges is asked. The paired Macs are asked at once, where each was opened, while Tailscale
+  // is asked for the tailnet's Macs and the local network is browsed; the Macs on each list are asked as it comes,
+  // whichever comes first, the tailnet's only once this look's list came. What to ask next is chosen as each probe
+  // starts, from the directory as it is then, so a Mac heard now goes before a kept one already waiting, and one let
+  // go meanwhile isn't asked. At most four are asked at once of every look together, and at most 24 that aren't paired
+  // in one look, so a large tailnet never opens dozens of handshakes; each answer shows as it comes. Once the look is
+  // stopped, nothing more starts and what it hears is dropped, so it never changes what the look after it found.
   private func lookOnce(as identity: Identity) async {
+    guard !Task.isCancelled else {
+      return
+    }
+    let up = await tunnel?() ?? true
+    guard !Task.isCancelled else {
+      return
+    }
+    if !up {
+      Log.finding.notice("Tailnet: skipped, no tunnel")
+      directory.onTailnet = []
+    }
     let nearby = nearby
     let tailnet = tailnet
-    let probe = probe
-    var waiting = directory.paired.compactMap(\.address)
-    var queued = Set(waiting)
+    var tailnetHeard = false
+    var asked: Set<String> = []
+    var othersAsked = 0
     var answers: [String: ProbeAnswer] = [:]
     // Always heard before the group ends, as the browse ends with the look.
     var heardNetwork = NearbyLook(macs: [], browse: .failed("not heard"))
-    var running = 0
     await withTaskGroup(of: Heard.self) { group in
       group.addTask { .network(await nearby.look()) }
-      group.addTask { .tailnet(await tailnet.macs()) }
+      if up {
+        group.addTask { .tailnet(await tailnet.macs()) }
+      }
+      var waitingForSlot = false
       while true {
-        while running < Self.probesAtOnce, !waiting.isEmpty {
-          let address = waiting.removeFirst()
-          let expecting = directory.expecting(at: address)
-          running += 1
-          group.addTask { .answer(address, await probe(address, identity, expecting)) }
+        while let address = nextAsk(besides: asked, othersLeft: MacDirectory.othersAsked - othersAsked, tailnetHeard) {
+          // Reached only through Tailscale's tunnel, which is down: not asked, and said so.
+          let unreachable = !up && TailnetRoute.address(address) != nil
+          if !unreachable, probing >= Self.probesAtOnce {
+            if !waitingForSlot {
+              waitingForSlot = true
+              group.addTask { [weak self] in
+                await self?.slotFreed()
+                return .slotFree
+              }
+            }
+            break
+          }
+          asked.insert(address)
+          if !directory.asksPaired(address) {
+            othersAsked += 1
+          }
+          if unreachable {
+            directory.answered(address, with: nil)
+            answers[address] = .tailscaleOff
+          } else {
+            start(address, as: identity, in: &group)
+          }
         }
         guard let heard = await group.next() else {
           return
         }
         guard !Task.isCancelled else {
-          group.cancelAll()
+          await stopped(heard, group: &group)
           return
         }
         switch heard {
         case .tailnet(let macs):
           let kept = tailnetKept
-          directory.onTailnet = macs.filter { kept?.contains($0.address) ?? true }
+          directory.onTailnet = macs.compactMap { kept == nil ? $0 : kept?[$0.address] }
+          tailnetHeard = true
         case .network(let look):
           directory.onNetwork = look.macs
           heardNetwork = look
         case .answer(let address, let answered):
-          running -= 1
+          freeSlot()
           directory.answered(address, with: answered.key)
           answers[address] = answered
+        case .slotFree:
+          waitingForSlot = false
         }
-        let more = directory.toAsk(besides: queued)
-        waiting += more
-        queued.formUnion(more)
       }
     }
     guard !Task.isCancelled else {
       return
     }
-    directory.forgetAnswers(besides: queued)
+    directory.forgetAnswers(besides: asked)
     let report = LookReport(directory: directory, network: heardNetwork, answers: answers)
     Log.finding.notice("\(report.line, privacy: .public)")
     lastLook = report
@@ -160,5 +213,49 @@ package final class MacSearch {
       again = nil
       look(as: identity)
     }
+  }
+
+  // The next address to ask, if any.
+  private func nextAsk(besides asked: Set<String>, othersLeft: Int, _ tailnetHeard: Bool) -> String? {
+    directory.toAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard)
+      .first
+  }
+
+  // Starts a probe of `address`, with the key it is to answer with read now, as it is chosen.
+  private func start(_ address: String, as identity: Identity, in group: inout TaskGroup<Heard>) {
+    let expecting = directory.expecting(at: address)
+    let probe = probe
+    probing += 1
+    group.addTask { .answer(address, await probe(address, identity, expecting)) }
+  }
+
+  // A stopped look: nothing more starts, what is running is told to stop, and each probe still counts until it ends.
+  private func stopped(_ heard: Heard, group: inout TaskGroup<Heard>) async {
+    group.cancelAll()
+    var heard: Heard? = heard
+    while let one = heard {
+      if case .answer = one {
+        freeSlot()
+      }
+      heard = await group.next()
+    }
+  }
+
+  // A probe ended: any look waiting may start another.
+  private func freeSlot() {
+    probing -= 1
+    let waiters = slotWaiters
+    slotWaiters = []
+    for waiter in waiters {
+      waiter.resume()
+    }
+  }
+
+  // Waits until a probe ends, unless one may start now.
+  private func slotFreed() async {
+    guard probing >= Self.probesAtOnce else {
+      return
+    }
+    await withCheckedContinuation { slotWaiters.append($0) }
   }
 }

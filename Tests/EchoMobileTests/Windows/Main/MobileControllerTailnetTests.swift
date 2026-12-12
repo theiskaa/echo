@@ -48,11 +48,12 @@ struct MobileControllerTailnetTests {
       kind: .iPhone,
       search: MacSearch(
         nearby: Nearby(macs: nearby),
-        tailnet: .kept(in: preferences, tunnel: { tunnel }),
+        tailnet: .kept(in: preferences),
+        tunnel: { tunnel },
         ask: ask
       ),
       preferences: preferences,
-      seams: .test(clock: ContinuousClock(), dial: dial)
+      seams: .test(clock: ManualClock(), dial: dial)
     )
   }
 
@@ -73,14 +74,25 @@ struct MobileControllerTailnetTests {
     }
   }
 
-  @Test("the kept list is asked only while a tunnel is up, so with Tailscale off a look waits on none of it")
+  @Test("with no tunnel up, no tailnet address is dialed, kept or a paired Mac's, while this network's Macs still are")
   func onlyWithTunnel() async throws {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
     preferences.tailnets.heard([try mac("isswork", 2)], from: work.key, at: .now)
-    let off = Tailnet.kept(in: preferences, tunnel: { false })
-    let on = Tailnet.kept(in: preferences, tunnel: { true })
-    #expect(await off.macs() == [])
-    #expect(await on.macs() == [FoundMac(name: "isswork", address: "100.64.0.2", online: nil)])
+    let atRoute = PairedMac(name: "Studio", address: "100.64.0.3", key: studio.key, mayConnectHere: false)
+    let asked = Recorder<String>()
+    let controller = try await controller(
+      paired: [work, atRoute],
+      tunnel: false,
+      ask: { address, _, _ in
+        asked.record(address)
+        return .noAnswer
+      }
+    )
+    controller.enter(.active)
+    await eventually { asked.all.contains("Work.local") }
+    await settle()
+    #expect(asked.all == ["Work.local"])
+    #expect(!controller.state.home.macs.contains { $0.name == "isswork" })
   }
 
   @Test("a kept tailnet Mac that answers is listed as sharing over Tailscale, with Pair")

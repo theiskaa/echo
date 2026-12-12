@@ -439,7 +439,8 @@ final class MobileController {
         columns.visitStartsAgain()
         aside = nil
       }
-      // No look starts by itself during a visit, so the Macs still read as they did before it.
+      // No look starts by itself as the visit is changed, so the Macs still read as they did before it; only a list of
+      // a tailnet's Macs heard during it starts one.
       let wasShown = visit?.shown != nil
       visit?.send(event)
       if wasShown, visit?.shown == nil {
@@ -1008,11 +1009,12 @@ final class MobileController {
     search.lookAgain(as: device.identity)
   }
 
-  // Only the lists of Macs still paired are kept, and the Macs only those lists had go from the list at once.
+  // Only the lists of Macs still paired and under two weeks old are kept, and the Macs only other lists had go from
+  // the list at once, each still listed under the name a kept list gives it.
   private func keepTailnets(of paired: [PairedMac]) {
-    preferences.tailnets.keep(only: paired.map(\.key))
-    let kept = preferences.tailnets.macs(at: .now)
-    search.keepOnTailnet(only: Set(kept.map(\.address)))
+    let now = Date.now
+    preferences.tailnets.keep(only: paired.map(\.key), at: now)
+    search.keepOnTailnet(preferences.tailnets.macs(at: now))
   }
 
   // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it

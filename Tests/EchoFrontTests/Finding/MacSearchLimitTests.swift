@@ -32,13 +32,17 @@ struct MacSearchLimitTests {
     let gates = Dictionary(uniqueKeysWithValues: addresses.map { ($0, AsyncStream<Void>.makeStream()) })
     let asked = Recorder<String>()
     let listed = found(["d", "e", "f"])
-    let search = MacSearch(nearby: Nearby { [] }, tailnet: Tailnet { listed }) { address, _, _ in
-      asked.record(address)
-      if let gate = gates[address] {
-        for await _ in gate.stream {}
+    let search = MacSearch(
+      nearby: Nearby { [] },
+      tailnet: Tailnet { listed },
+      ask: { address, _, _ in
+        asked.record(address)
+        if let gate = gates[address] {
+          for await _ in gate.stream {}
+        }
+        return .noAnswer
       }
-      return .noAnswer
-    }
+    )
     search.paired(paired(["a", "b", "c"]))
     search.look(as: Identity.sample("home"))
     await eventually { asked.all.count == 4 }
@@ -65,11 +69,12 @@ struct MacSearchLimitTests {
       tailnet: Tailnet {
         for await _ in held {}
         return []
+      },
+      ask: { address, _, _ in
+        asked.record(address)
+        return .noAnswer
       }
-    ) { address, _, _ in
-      asked.record(address)
-      return .noAnswer
-    }
+    )
     search.look(as: Identity.sample("home"))
     await eventually { asked.all == ["desk.local"] }
     letGo.finish()
@@ -81,20 +86,24 @@ struct MacSearchLimitTests {
     let (held, letGo) = AsyncStream<Void>.makeStream()
     let asks = Recorder<String>()
     let key = key
-    let search = MacSearch(nearby: Nearby { [] }, tailnet: Tailnet { [] }) { address, _, _ in
-      asks.record(address)
-      // The first look's ask answers late, as sharing, even once its look is stopped, as a handshake under way may;
-      // the next look's at once, as nothing there.
-      guard asks.all.count == 1 else {
-        return .noAnswer
+    let search = MacSearch(
+      nearby: Nearby { [] },
+      tailnet: Tailnet { [] },
+      ask: { address, _, _ in
+        asks.record(address)
+        // The first look's ask answers late, as sharing, even once its look is stopped, as a handshake under way may;
+        // the next look's at once, as nothing there.
+        guard asks.all.count == 1 else {
+          return .noAnswer
+        }
+        // Unstructured: stopping the look doesn't end the wait.
+        await Task {
+          for await _ in held {}
+        }
+        .value
+        return .sharing(key)
       }
-      // Unstructured, so stopping the look doesn't end the wait.
-      await Task {
-        for await _ in held {}
-      }
-      .value
-      return .sharing(key)
-    }
+    )
     search.paired(paired(["a"]))
     search.look(as: Identity.sample("home"))
     await eventually { asks.all.count == 1 }
@@ -120,8 +129,9 @@ struct MacSearchLimitTests {
           for await _ in held {}
         }
         return []
-      }
-    ) { _, _, _ in .noAnswer }
+      },
+      ask: { _, _, _ in .noAnswer }
+    )
     search.look(as: Identity.sample("home"))
     await eventually { reads.all.count == 1 }
     search.lookAgain(as: Identity.sample("home"))
@@ -139,10 +149,11 @@ struct MacSearchLimitTests {
       tailnet: Tailnet {
         for await _ in held {}
         return listed
-      }
-    ) { _, _, _ in .noAnswer }
+      },
+      ask: { _, _, _ in .noAnswer }
+    )
     search.look(as: Identity.sample("home"))
-    search.keepOnTailnet(only: ["100.64.0.3"])
+    search.keepOnTailnet([listed[1]])
     letGo.finish()
     await eventually { !search.isLooking }
     #expect(search.directory.onTailnet.map(\.address) == ["100.64.0.3"])
