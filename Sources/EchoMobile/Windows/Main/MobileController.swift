@@ -155,10 +155,11 @@ final class MobileController {
         Task {
           let paired = await store.macs
           search.paired(paired)
-          owner?.preferences.tailnets.keep(only: paired.map(\.key))
+          owner?.keepTailnets(of: paired)
           owner?.chooseVisited()
         }
-      }
+      },
+      heardTailnet: { owner?.lookAgain() }
     )
     owner = self
     follow { [weak self] in
@@ -939,7 +940,7 @@ final class MobileController {
       }
       let paired = await device.store.macs
       search.paired(paired)
-      preferences.tailnets.keep(only: paired.map(\.key))
+      keepTailnets(of: paired)
     }
   }
 
@@ -979,7 +980,7 @@ final class MobileController {
     Task {
       let paired = await device.store.macs
       search.paired(paired)
-      preferences.tailnets.keep(only: paired.map(\.key))
+      keepTailnets(of: paired)
       if !pairedRead {
         letGoUnpaired(paired)
         pairedRead = true
@@ -997,6 +998,21 @@ final class MobileController {
       }
       search.look(as: device.identity)
     }
+  }
+
+  // A list of a paired Mac's tailnet's Macs came during a visit: looked for at once, so they show while it goes on.
+  private func lookAgain() {
+    guard case .success(let device) = device else {
+      return
+    }
+    search.lookAgain(as: device.identity)
+  }
+
+  // Only the lists of Macs still paired are kept, and the Macs only those lists had go from the list at once.
+  private func keepTailnets(of paired: [PairedMac]) {
+    preferences.tailnets.keep(only: paired.map(\.key))
+    let kept = preferences.tailnets.macs(at: .now)
+    search.keepOnTailnet(only: Set(kept.map(\.address)))
   }
 
   // A kept choice of a Mac that isn't paired is let go for the first Mac as the paired list is first read: kept, it

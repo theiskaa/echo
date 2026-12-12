@@ -18,7 +18,7 @@ extension Tailnet {
       }
       let kept = preferences.tailnets
       Log.finding.notice("Tailnet: \(kept.line(at: .now), privacy: .public)")
-      return kept.macs
+      return kept.macs(at: .now)
     }
   }
 }

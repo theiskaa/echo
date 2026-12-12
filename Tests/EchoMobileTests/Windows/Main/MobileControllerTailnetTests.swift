@@ -33,7 +33,9 @@ struct MobileControllerTailnetTests {
   private func controller(
     paired: [PairedMac],
     tunnel: Bool = true,
-    ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer }
+    nearby: @escaping @Sendable () async -> [FoundMac] = { [] },
+    ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
+    dial: @escaping ViewerSession.Dial = { _, _, _, _, _ async throws(LinkError) in throw .closed }
   ) async throws -> MobileController {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
@@ -45,12 +47,12 @@ struct MobileControllerTailnetTests {
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPhone,
       search: MacSearch(
-        nearby: Nearby { [] },
+        nearby: Nearby(macs: nearby),
         tailnet: .kept(in: preferences, tunnel: { tunnel }),
         ask: ask
       ),
       preferences: preferences,
-      seams: .test(clock: ContinuousClock(), dial: { _, _, _, _, _ async throws(LinkError) in throw .closed })
+      seams: .test(clock: ContinuousClock(), dial: dial)
     )
   }
 
@@ -66,7 +68,8 @@ struct MobileControllerTailnetTests {
     await eventually { controller.state.home.macs.count == 1 }
     await eventually {
       let kept = MobilePreferences(suite.defaults, kind: .iPhone)
-      return kept.tailnets.macs.map(\.name) == ["desk"]
+      let macs = kept.tailnets.macs(at: .now)
+      return macs.map(\.name) == ["desk"]
     }
   }
 
@@ -77,7 +80,7 @@ struct MobileControllerTailnetTests {
     let off = Tailnet.kept(in: preferences, tunnel: { false })
     let on = Tailnet.kept(in: preferences, tunnel: { true })
     #expect(await off.macs() == [])
-    #expect(await on.macs() == [FoundMac(name: "isswork", address: "100.64.0.2", online: true)])
+    #expect(await on.macs() == [FoundMac(name: "isswork", address: "100.64.0.2", online: nil)])
   }
 
   @Test("a kept tailnet Mac that answers is listed as sharing over Tailscale, with Pair")
@@ -85,12 +88,87 @@ struct MobileControllerTailnetTests {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
     preferences.tailnets.heard([try mac("isswork", 2)], from: work.key, at: .now)
     let isswork = KeyHash.sample("isswork")
-    let controller = try await controller(paired: [work]) { address, _, _ in
-      address == "100.64.0.2" ? .sharing(isswork) : .noAnswer
-    }
+    let controller = try await controller(
+      paired: [work],
+      ask: { address, _, _ in address == "100.64.0.2" ? .sharing(isswork) : .noAnswer }
+    )
     controller.enter(.active)
     await eventually { controller.state.home.macs.count == 2 }
     let row = try #require(controller.state.home.macs.first { $0.name == "isswork" })
     #expect(row.line == "Sharing · Tailscale")
+  }
+
+  @Test("a paired Mac at an address only kept on a list that doesn't answer reads Can't reach, never Not sharing")
+  func keptNeverClaimsOnline() async throws {
+    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    preferences.tailnets.heard([try mac("studio", 2)], from: work.key, at: .now)
+    let atRoute = PairedMac(name: "Studio", address: "100.64.0.2", key: studio.key, mayConnectHere: false)
+    let controller = try await controller(paired: [work, atRoute])
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.last?.status == MacWords.cantReach }
+    #expect(controller.state.home.macs.map(\.status) == [MacWords.cantReach, MacWords.cantReach])
+  }
+
+  @Test("a Mac paired just now hands over its tailnet's Macs, kept and listed with Pair while the visit goes on")
+  func listedDuringVisit() async throws {
+    let isswork = KeyHash.sample("isswork")
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await controller(
+      paired: [work],
+      nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
+      ask: { [studio] address, _, _ in
+        switch address {
+        case "Studio.local": .sharing(studio.key)
+        case "100.64.0.2": .sharing(isswork)
+        default: .noAnswer
+        }
+      },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 2 }
+    controller.send(.main(.open(id: "Studio.local")))
+    try await host.pairByHand()
+    await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
+    controller.send(.main(.viewer(.codesMatch)))
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    while true {
+      if case .tailnetWanted = try await host.control.receive() {
+        break
+      }
+    }
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("isswork", 2)])))
+    await eventually { controller.state.home.macs.contains { $0.name == "isswork" } }
+    let row = try #require(controller.state.home.macs.first { $0.name == "isswork" })
+    #expect(row.line == "Sharing · Tailscale")
+    #expect(row.action == .open(MobileWords.pair))
+    #expect(controller.stage?.visit.shown?.ended == false)
+    let stored = MobilePreferences(suite.defaults, kind: .iPhone)
+    let kept = stored.tailnets.macs(at: .now)
+    #expect(kept.map(\.name) == ["isswork"])
+  }
+
+  @Test("forgetting a Mac takes the Macs only its list had off the list at once, with no look to wait for")
+  func forgottenRowsGo() async throws {
+    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    preferences.tailnets.heard([try mac("isswork", 2)], from: studio.key, at: .now)
+    let isswork = KeyHash.sample("isswork")
+    let asks = Recorder<String>()
+    let controller = try await controller(
+      paired: [work, studio],
+      ask: { address, _, _ in
+        asks.record(address)
+        return address == "100.64.0.2" ? .sharing(isswork) : .noAnswer
+      }
+    )
+    controller.enter(.active)
+    await eventually { controller.state.home.macs.count == 3 }
+    await eventually { asks.all.count == 3 }
+    await settle()
+    let asked = asks.all.count
+    controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: studio.key))))
+    await eventually { controller.state.home.macs.map(\.name) == ["Work"] }
+    #expect(asks.all.count == asked)
   }
 }

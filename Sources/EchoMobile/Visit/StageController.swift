@@ -69,13 +69,16 @@ final class StageController {
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
+  ///   - heardTailnet: Called once a paired Mac's tailnet's Macs are kept, so a look can ask them while the visit goes
+  ///     on.
   init(
     device: ThisDevice,
     kind: DeviceKind,
     preferences: MobilePreferences,
     seams: MobileSeams,
     uncover: @escaping () -> Void,
-    onChange: @escaping () -> Void
+    onChange: @escaping () -> Void,
+    heardTailnet: @escaping () -> Void = {}
   ) {
     let clock = seams.clock
     let clipboard = MobileClipboard(seams.pasteboard)
@@ -130,7 +133,10 @@ final class StageController {
             Log.stage.notice("\(line, privacy: .public)")
           }
         },
-        tailnetMacs: { [preferences] key, macs in preferences.tailnets.heard(macs, from: key, at: .now) }
+        tailnetMacs: { [preferences] key, macs in
+          preferences.tailnets.heard(macs, from: key, at: .now)
+          heardTailnet()
+        }
       ),
       clock: clock
     )
