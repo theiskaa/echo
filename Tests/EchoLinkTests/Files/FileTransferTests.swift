@@ -84,6 +84,28 @@ struct FileTransferTests {
     #expect(events.suffix(2) == ["settle /in/proj/lib", "settle /in/proj"])
   }
 
+  @Test("each piece waits the pace's gap counted on the clock the pace is given, whatever time the sending took")
+  func pacedOnItsClock() async throws {
+    let source = FileTree(["/d": .folder, "/d/a": .file(Data(repeating: 1, count: 40), runs: false)])
+    // A clock that moves only as the sender waits.
+    let clock = Mutex(Duration.zero)
+    let waits = Recorder<Duration>()
+    let pace = FileSending.Pace(
+      piece: { 4 },
+      sent: { _ in 20_000_000 },
+      wait: { nanoseconds in
+        let wait = Duration.nanoseconds(Int64(nanoseconds))
+        waits.record(wait)
+        clock.withLock { $0 += wait }
+      },
+      now: { clock.withLock { $0 } }
+    )
+    let (sent, _) = try await Self.transfer(["/d/a"], from: source, into: FileTree(), pace: pace)
+    #expect(sent == .landed(FileLanding(outcome: .saved, name: "a")))
+    #expect(!waits.all.isEmpty)
+    #expect(waits.all.allSatisfy { $0 == .milliseconds(20) })
+  }
+
   @Test("a file that may be run arrives able to run, and one that may not, not")
   func runs() async throws {
     let source = FileTree(["/d": .folder, "/d/tool": .file(Data("x".utf8), runs: true)])

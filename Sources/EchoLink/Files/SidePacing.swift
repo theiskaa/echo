@@ -23,7 +23,7 @@ public final class SidePacing: Sendable {
   /// A pace at its first rate, nothing sent yet.
   public init() {}
 
-  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:)`` until
+  /// Whether a transfer is being sent at the pace now: from ``begin(pause:cancelled:now:)`` until
   /// ``ended(_:handed:of:over:)``.
   public var isSending: Bool {
     state.withLock { $0.run != nil }
@@ -49,10 +49,12 @@ public final class SidePacing: Sendable {
   /// - Parameters:
   ///   - pause: Waits between pieces; the clock's sleep outside tests.
   ///   - cancelled: Whether the person cancelled the transfer, which ends a wait.
+  ///   - now: The time since the transfer began, on the clock `pause` sleeps on; the system's unless said.
   /// - Returns: The pace the transfer is sent at.
   public func begin(
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    cancelled: @escaping @Sendable () -> Bool
+    cancelled: @escaping @Sendable () -> Bool,
+    now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
   ) -> FileSending.Pace {
     state.withLock { state in
       state.run = Run(began: .now, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
@@ -77,7 +79,8 @@ public final class SidePacing: Sendable {
       },
       unread: { self.state.withLock { $0.pace.unread } },
       cancelled: cancelled,
-      rate: { self.state.withLock { $0.pace.bytesPerSecond } }
+      rate: { self.state.withLock { $0.pace.bytesPerSecond } },
+      now: now
     )
   }
 

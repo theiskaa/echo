@@ -10,7 +10,7 @@ extension FileSending {
     let progress: @Sendable (UInt64) -> Void
     let unreadable: @Sendable (String) -> Void
     var credit = SideCredit()
-    var schedule = PaceSchedule<ContinuousClock.Instant>()
+    var schedule = PaceSchedule()
     var handed: UInt64 = 0
     var times = FileTimes()
 
@@ -31,11 +31,11 @@ extension FileSending {
     mutating func send(_ taker: FileAhead.Taker) async -> FileEnd {
       var steps = taker
       while true {
-        let waited = ContinuousClock.now
+        let waited = pace.now()
         guard let step = await steps.next() else {
           break
         }
-        times.making += .now - waited
+        times.making += pace.now() - waited
         // A cancel while the sender waited for the step acts as it comes.
         if pace.cancelled() {
           return await fail(.cancelled, on: stream)
@@ -115,7 +115,7 @@ extension FileSending {
     // spent, and keeps the pace; an end when the transfer ended instead. A piece says the files' bytes handed so far.
     private mutating func put(_ message: FileMessage, handing total: UInt64? = nil) async -> FileEnd? {
       let cost = SideCredit.cost(of: message)
-      let waited = ContinuousClock.now
+      let waited = pace.now()
       while !credit.allows(cost, within: pace.unread()) {
         switch await heard.next(isolation: #isolation) {
         case .message(.credit(let more)) where credit.given(more):
@@ -131,20 +131,20 @@ extension FileSending {
           return await fail(.badEntry, on: stream)
         }
       }
-      times.waiting += .now - waited
-      let handing = ContinuousClock.now
+      times.waiting += pace.now() - waited
+      let handing = pace.now()
       do {
         try await stream.send(message)
       } catch {
         return .cut
       }
-      times.handing += .now - handing
+      times.handing += pace.now() - handing
       times.left(cost)
       // Counted as it leaves, so a piece the person cancels in the wait after it still counts.
       handed = total ?? handed
       progress(handed)
       _ = credit.add(cost)
-      let now = ContinuousClock.now
+      let now = pace.now()
       guard let wait = schedule.sent(at: now, gap: .nanoseconds(Int64(clamping: pace.sent(cost)))) else {
         // Behind schedule nothing waits, so a cancel is asked for here.
         return pace.cancelled() ? await fail(.cancelled, on: stream) : nil
@@ -155,7 +155,7 @@ extension FileSending {
         // The wait throws for the person's cancel, or as the session ending cancels this task, which cuts the transfer.
         return pace.cancelled() ? await fail(.cancelled, on: stream) : .cut
       }
-      times.pacing += .now - now
+      times.pacing += pace.now() - now
       return nil
     }
 

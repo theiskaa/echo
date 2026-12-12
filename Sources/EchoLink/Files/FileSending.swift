@@ -20,6 +20,8 @@ public enum FileSending {
     public var cancelled: @Sendable () -> Bool
     /// The pace's rate now, in bytes a second, which packing is judged against.
     public var rate: @Sendable () -> Int
+    /// The time since the pace began, on the clock `wait` sleeps on: when each piece is due is counted on it.
+    public var now: @Sendable () -> Duration
 
     /// Creates a pace from its parts.
     ///
@@ -30,13 +32,15 @@ public enum FileSending {
     ///   - unread: The most that may sit unread now; the whole window unless said.
     ///   - cancelled: Whether the person cancelled; never unless said.
     ///   - rate: The pace's rate; the side pace's first unless said.
+    ///   - now: The time since the pace began; on the system's clock unless said.
     public init(
       piece: @escaping @Sendable () -> Int,
       sent: @escaping @Sendable (Int) -> UInt64,
       wait: @escaping @Sendable (UInt64) async throws -> Void,
       unread: @escaping @Sendable () -> Int = { FileCredit.window },
       cancelled: @escaping @Sendable () -> Bool = { false },
-      rate: @escaping @Sendable () -> Int = { SidePace().bytesPerSecond }
+      rate: @escaping @Sendable () -> Int = { SidePace().bytesPerSecond },
+      now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
     ) {
       self.piece = piece
       self.sent = sent
@@ -44,6 +48,7 @@ public enum FileSending {
       self.unread = unread
       self.cancelled = cancelled
       self.rate = rate
+      self.now = now
     }
   }
 
