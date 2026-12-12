@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The page for adding a Mac on iOS, and what shows while none is known: one column down the ground of a page of
-/// lists, from its top. Under its title stands the card that scans the code a Mac shows, where the device can scan;
-/// then, until this device first pairs, one quiet line that says what the Mac will see it as, with Change; the Macs
-/// found on this network, each with Pair, a section that shows only while it has something to say; the field for a
-/// Mac's Tailscale name, with Pair at its end once what is typed is a name or an address; and at the foot where to
-/// get Echo for the Mac, with Share. The page is iOS's own because pairing starts on it: the Mac's empty page only
-/// leads to Setup, and the Macs it finds are rows of its sidebar.
+/// lists, from its top. It opens centred with Echo's icon and its title, and, where the device can scan, what to do on
+/// the Mac and Scan Code, blue and as wide as the column, or in the button's place why Echo can't use the camera, with
+/// Open Settings where the person can change that. Then, until this device first pairs, one quiet line that says what
+/// the Mac will see it as, with Change; the Macs found on this network, each with Pair, a section that shows only
+/// while it has something to say; the field for a Mac's Tailscale name, with Pair at its end once what is typed is a
+/// name or an address; and at the foot where to get Echo for the Mac, with Share. The page is iOS's own because
+/// pairing starts on it: the Mac's empty page only leads to Setup, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
   let send: (MobileEvent) -> Void
@@ -14,13 +15,7 @@ struct AddMacPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
-      Text(page.title)
-        .font(Typography.introTitle)
-        .accessibilityAddTraits(.isHeader)
-        .padding(.horizontal, Spacing.xs)
-      if let scan = page.scan {
-        ScanHero(hero: scan, send: send)
-      }
+      intro
       seenAsLine
       nearby
       byName
@@ -30,6 +25,45 @@ struct AddMacPage: View {
     .padding(.top, Spacing.s)
     .padding(.bottom, Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
+  }
+
+  // Echo's icon and the title, centred, then what to do on the Mac and Scan Code, or why the camera can't scan.
+  private var intro: some View {
+    VStack(spacing: Spacing.m) {
+      AppIconArt(side: ScanLayout.icon)
+        .accessibilityHidden(true)
+      Text(page.title)
+        .font(Typography.introTitle)
+        .accessibilityAddTraits(.isHeader)
+      if let scan = page.scan {
+        Text(scan.line)
+          .font(Typography.body)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        scanCode(scan)
+          .padding(.top, Spacing.s)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .frame(maxWidth: .infinity)
+  }
+
+  // Scan Code, as wide as the column; or in its place why Echo can't use the camera, with Open Settings where the
+  // person can turn it on.
+  @ViewBuilder private func scanCode(_ scan: AddMacScanState) -> some View {
+    if let note = scan.note {
+      FormGroup(look: look) {
+        NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
+      }
+      .multilineTextAlignment(.leading)
+    } else {
+      Button {
+        send(.scan(.open))
+      } label: {
+        Label(scan.scan, systemImage: "qrcode.viewfinder")
+      }
+      .buttonStyle(.capsule(.primary, .page, fills: true))
+    }
   }
 
   // The name Macs see this device as, with the button that changes it.
@@ -126,7 +160,7 @@ struct AddMacPage: View {
     .frame(height: PreviewStates.iPadSize.height)
   }
 
-  #Preview("With the scan card, and with the camera off, in a narrow room") {
+  #Preview("With Scan Code, and with the camera off, in a narrow room") {
     HStack(spacing: 0) {
       ForEach(PreviewStates.addMacScans, id: \.name) { sample in
         PageScroll(alignment: .top) {

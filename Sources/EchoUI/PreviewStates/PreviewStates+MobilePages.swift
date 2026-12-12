@@ -71,11 +71,15 @@
       return state
     }
 
+    /// Echo's first launch on a device that can scan: the page for adding a Mac, with Scan Code, while the first look
+    /// is under way.
     static var mobileFirstLaunch: MobileMainState {
       var state = mobileOpening
+      var page = addMacLooking
+      page.scan = addMacScanOffer
       state.selected = .add
       state.home.looking = "Looking for your Macs…"
-      state.stage = .add(addMacLooking)
+      state.stage = .add(page)
       return state
     }
 

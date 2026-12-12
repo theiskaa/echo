@@ -14,7 +14,7 @@
       return field
     }
 
-    /// What the Mac will see this device as, under the scan card, until it first pairs.
+    /// What the Mac will see this device as, under Scan Code, until it first pairs.
     static var seenAs: SeenAsState {
       let device = SampleDevice.current.name
       return SeenAsState(sentence: "Your Mac will see this \(device) as \(device).", name: device, change: "Change")
@@ -74,21 +74,20 @@
       return page
     }
 
-    /// The scan card, as a device that can scan shows it first on the page.
-    static var scanHero: ScanHeroState {
-      ScanHeroState(
-        lead: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
-        detail: "Scan the code it shows, then click Allow on the Mac.",
+    /// What to do on the Mac and Scan Code, as a device that can scan shows them under the title.
+    static var addMacScanOffer: AddMacScanState {
+      AddMacScanState(
+        line: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
         scan: "Scan Code",
         note: nil,
         openSettings: nil
       )
     }
 
-    /// The page with the scan card first.
+    /// The page with Scan Code under the title.
     static var addMacScan: AddMacPageState {
       var page = addMacFound
-      page.scan = scanHero
+      page.scan = addMacScanOffer
       return page
     }
 

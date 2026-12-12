@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// The page for adding a Mac on iOS, down one column: the card that scans the code a Mac shows, where the device can
-/// scan; until this device first pairs, what the Mac will see it as; the Macs found on this network, each with Pair,
-/// or that a look is under way, or where to turn Local Network on when a look found none, a section that shows only
-/// with one of those; the field for a Mac's Tailscale name; and at the foot where to get Echo for the Mac, with Share.
+/// The page for adding a Mac on iOS, down one column: Echo's icon and the title, then, where the device can scan, what
+/// to do on the Mac and Scan Code; until this device first pairs, what the Mac will see it as; the Macs found on this
+/// network, each with Pair, or that a look is under way, or where to turn Local Network on when a look found none, a
+/// section that shows only with one of those; the field for a Mac's Tailscale name; and at the foot where to get Echo
+/// for the Mac, with Share.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
-  /// The card that scans a Mac's code, first on the page; nil where the device can't scan.
-  public var scan: ScanHeroState?
+  /// What to do on the Mac and Scan Code, under the title; nil where the device can't scan.
+  public var scan: AddMacScanState?
   /// What the Mac will see this device as, with Change, until it first pairs; nil once it has.
   public var seenAs: SeenAsState?
   /// "Nearby on this network", the title over the Macs found; nil while the section has nothing to show.
@@ -41,7 +42,7 @@ public struct AddMacPageState: Equatable, Sendable {
   /// Creates the page.
   public init(
     title: String,
-    scan: ScanHeroState?,
+    scan: AddMacScanState?,
     seenAs: SeenAsState?,
     network: String?,
     macs: [PanelMac],

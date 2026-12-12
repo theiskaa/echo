@@ -44,17 +44,13 @@ enum MobileWords {
     localized: "Change",
     comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"
   )
-  static let scanLead = String(
-    localized: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
-    comment: "Add a Mac: the scan card's first sentence, where the Mac shows its code"
-  )
-  static let scanDetail = String(
-    localized: "Scan the code it shows, then click Allow on the Mac.",
-    comment: "Add a Mac: the scan card's second sentence"
+  static let scanLine = String(
+    localized: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
+    comment: "Add a Mac: under the title, above Scan Code; says where the Mac shows its code"
   )
   static let scanCode = String(
     localized: "Scan Code",
-    comment: "Add a Mac: the scan card's button, which opens the camera to scan a Mac's code"
+    comment: "Add a Mac: the button under the title, which opens the camera to scan a Mac's code"
   )
   static let cameraDenied = String(
     localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
@@ -204,12 +200,12 @@ enum MobileWords {
     case .mac, .iPad:
       String(
         localized: "Your Mac will see this iPad as \(name).",
-        comment: "iPad: under the scan card on the page for adding a Mac, until it first pairs; the name is the iPad's"
+        comment: "iPad: under Scan Code on the page for adding a Mac, until it first pairs; the name is the iPad's"
       )
     case .iPhone:
       String(
         localized: "Your Mac will see this iPhone as \(name).",
-        comment: "iPhone: under the scan card on Add a Mac, until it first pairs; the name is the iPhone's"
+        comment: "iPhone: under Scan Code on Add a Mac, until it first pairs; the name is the iPhone's"
       )
     }
   }

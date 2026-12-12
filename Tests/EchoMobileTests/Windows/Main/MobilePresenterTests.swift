@@ -473,16 +473,15 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
-  @Test("the scan card says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
+  @Test("the page says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
   func scanFirst() {
     for camera in [CameraAccess.notAsked, .allowed] {
       guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
         Issue.record("the add page didn't show")
         return
       }
-      let scan = ScanHeroState(
-        lead: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
-        detail: "Scan the code it shows, then click Allow on the Mac.",
+      let scan = AddMacScanState(
+        line: "On your Mac, open Echo's menu, choose Pair iPhone or iPad, and scan the code it shows.",
         scan: "Scan Code",
         note: nil,
         openSettings: nil
@@ -504,7 +503,7 @@ struct MobilePresenterTests {
     #expect(page.getEcho == "No Echo on your Mac yet? Get it at echotail.net.")
   }
 
-  @Test("with the camera refused the card says so in place of the button, with Open Settings only where it helps")
+  @Test("with the camera refused the page says so in place of the button, with Open Settings only where it helps")
   func cameraOff() {
     guard case .add(let denied) = state([], scan: ScanFacts(camera: .denied)).stage,
       case .add(let restricted) = state([], scan: ScanFacts(camera: .restricted), here: .iPhone).stage

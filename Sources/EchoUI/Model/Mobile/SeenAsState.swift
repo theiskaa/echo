@@ -1,4 +1,4 @@
-/// The line under the scan card on the page for adding a Mac, until this device first pairs: what the Mac will see it
+/// The line under Scan Code on the page for adding a Mac, until this device first pairs: what the Mac will see it
 /// as, and Change, which opens Settings where its name is typed.
 public struct SeenAsState: Equatable, Sendable {
   /// "Your Mac will see this iPhone as Maya's iPhone.", the whole sentence.

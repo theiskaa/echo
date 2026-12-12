@@ -11,8 +11,8 @@ import Foundation
 /// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
 /// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one
 /// that found only Macs already paired lists none. A visit to a Mac no look lists, or one opened by the name typed or
-/// begun by a scan, shows on the page for adding a Mac. That page opens with the scan card where the device can scan,
-/// which says in its button's place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says,
+/// begun by a scan, shows on the page for adding a Mac. That page opens with Scan Code where the device can scan,
+/// and says in the button's place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says,
 /// and says under its camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
 /// visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the whole
 /// window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the list
@@ -281,10 +281,10 @@ enum MobilePresenter {
     return ScanSheetState(title: MobileWords.scanTitle, cancel: MobileWords.cancel, under: under, wait: wait)
   }
 
-  // The scan card, first on the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code,
-  // or in the button's place why Echo can't use the camera, with Open Settings where the person said no and can say
-  // yes there, and the other ways to add a Mac where the camera can't scan though it is allowed.
-  private static func scanHero(_ camera: CameraAccess?, here: Here) -> ScanHeroState? {
+  // Under the title of the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code, or in
+  // the button's place why Echo can't use the camera, with Open Settings where the person said no and can say yes
+  // there, and the other ways to add a Mac where the camera can't scan though it is allowed.
+  private static func scanOffer(_ camera: CameraAccess?, here: Here) -> AddMacScanState? {
     guard let camera else {
       return nil
     }
@@ -295,9 +295,8 @@ enum MobilePresenter {
       case .restricted: MobileWords.cameraRestricted(here)
       case .unavailable: MobileWords.cameraUnavailable
       }
-    return ScanHeroState(
-      lead: MobileWords.scanLead,
-      detail: MobileWords.scanDetail,
+    return AddMacScanState(
+      line: MobileWords.scanLine,
       scan: MobileWords.scanCode,
       note: note,
       openSettings: camera == .denied ? MobileWords.openSettings : nil
@@ -434,10 +433,11 @@ enum MobilePresenter {
     }
   }
 
-  // The page for adding a Mac: the scan card where the device can scan; what the Mac will see this device as, until
-  // it first pairs; the Macs found on this network that this device isn't paired with, under a title only while a Mac
-  // is found, a look is under way, or a look that found none says where to turn Local Network on; the field for a
-  // Mac's Tailscale name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
+  // The page for adding a Mac: what to do on the Mac and Scan Code where the device can scan; what the Mac will see
+  // this device as, until it first pairs; the Macs found on this network that this device isn't paired with, under a
+  // title only while a Mac is found, a look is under way, or a look that found none says where to turn Local Network
+  // on; the field for a Mac's Tailscale name, with Pair once what is typed is a name or an address; and where to get
+  // Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
     seenAs: SeenAsState?,
@@ -450,7 +450,7 @@ enum MobilePresenter {
     let isLooking = looking && found.isEmpty
     return AddMacPageState(
       title: MacWords.addMacTitle,
-      scan: scanHero(camera, here: here),
+      scan: scanOffer(camera, here: here),
       seenAs: seenAs,
       network: found.isEmpty && !isLooking && localNetwork == nil ? nil : MobileWords.nearby,
       macs: found,
