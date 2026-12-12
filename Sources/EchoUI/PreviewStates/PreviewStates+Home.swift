@@ -117,8 +117,9 @@
       )
     }
 
-    /// The card of Studio open here, saying where its visit stands.
-    static func openNow(_ line: String, isDimmed: Bool = false) -> OpenNowState {
+    /// The card of Studio open here, saying where its visit stands, with a still of its picture unless a message
+    /// stands in the picture's place.
+    static func openNow(_ line: String, showsPicture: Bool = true, isDimmed: Bool = false) -> OpenNowState {
       OpenNowState(
         heading: "Open now",
         id: "studio",
@@ -127,6 +128,7 @@
         status: line.components(separatedBy: " · ")[0],
         line: line,
         show: "Show",
+        showsPicture: showsPicture,
         isDimmed: isDimmed,
         spoken: "Studio. \(spoken(line)).",
         hint: "Shows Studio."

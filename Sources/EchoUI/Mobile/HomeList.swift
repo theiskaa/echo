@@ -7,18 +7,25 @@ import SwiftUI
 /// page each row stands alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's
 /// row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details
 /// shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the
-/// list down looks for the Macs again.
-struct HomeList: View {
+/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as
+/// it goes: while the list is, and the card is scrolled into it.
+struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
   let chosen: SidebarItem?
   /// Whether the window is one column wide, the list alone in front of the pages.
   let oneColumn: Bool
+  /// Whether the list is in sight.
+  let inSight: Bool
+  /// The still of the open visit's picture, for its card.
+  let live: Live
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
   // The Mac whose Forget was tapped in its menu, while its question is up.
   @State private var forgetting: RememberedMac?
+  // Whether the open Mac's card is scrolled into the list's sight.
+  @State private var cardScrolledIn = false
 
   var body: some View {
     GeometryReader { room in
@@ -26,7 +33,8 @@ struct HomeList: View {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
           if let open = home.openNow {
             section(open.heading) {
-              OpenNowCard(card: open) { send(.showVisit) }
+              OpenNowCard(card: open, live: live) { send(.showVisit) }
+                .onScrollVisibilityChange { cardScrolledIn = $0 }
                 .contextMenu { menu(for: open.id, details: false) }
                 .accessibilityActions { menu(for: open.id, details: false) }
                 .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
@@ -71,6 +79,9 @@ struct HomeList: View {
       }
     }
     .forgetQuestion($forgetting, forget: home.menu.forget) { send(.settings($0)) }
+    .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
+      send(.cardInSight(cardInSight))
+    }
     .navigationTitle(home.title)
     .toolbarTitleDisplayMode(.inlineLarge)
     // With the editor's role the system's bar keeps the title at the leading side where it has no room to be large,
@@ -154,7 +165,13 @@ struct HomeList: View {
   #Preview("A Mac open, one column wide, light and dark") {
     LightAndDark {
       NavigationStack {
-        HomeList(home: PreviewStates.homeOpen, chosen: nil, oneColumn: true) { _ in }
+        HomeList(
+          home: PreviewStates.homeOpen,
+          chosen: nil,
+          oneColumn: true,
+          inSight: true,
+          live: PreviewStates.wallpaper
+        ) { _ in }
       }
       .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
     }
@@ -162,7 +179,13 @@ struct HomeList: View {
 
   #Preview("A few Macs beside their page") {
     NavigationStack {
-      HomeList(home: PreviewStates.home(PreviewStates.homeMacs), chosen: .mac("isswork"), oneColumn: false) { _ in }
+      HomeList(
+        home: PreviewStates.home(PreviewStates.homeMacs),
+        chosen: .mac("isswork"),
+        oneColumn: false,
+        inSight: true,
+        live: EmptyView()
+      ) { _ in }
     }
     .frame(width: MainLayout.sidebarWidth, height: PreviewStates.iPadSize.height)
   }

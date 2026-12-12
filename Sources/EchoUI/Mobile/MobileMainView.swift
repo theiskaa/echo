@@ -5,13 +5,15 @@ import SwiftUI
 /// picture comes and doesn't change as the bar shows. In a window that fills its screen a visit has the screen; in a
 /// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
 /// takes none of the picture's room: the card rises at Fit as the state says. The sheet that scans a Mac's code is up
-/// while the state has one, with the front end's camera in it, and a code read and taken is felt once.
-public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View {
+/// while the state has one, with the front end's camera in it, and a code read and taken is felt once. The home's card
+/// of the Mac open here holds the front end's still of the visit's picture.
+public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
   let picture: Picture
   let recorder: Recorder
   let camera: Camera
+  let live: Live
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
@@ -37,18 +39,21 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
   ///   - picture: The Mac's picture, shown while the stage has it.
   ///   - recorder: The view that takes the next key typed while Settings waits for a new control shortcut.
   ///   - camera: The camera that reads a Mac's code, shown while the scan sheet is up.
+  ///   - live: The small still of the open visit's picture, shown on the home's card of its Mac.
   public init(
     state: MobileMainState,
     send: @escaping (MobileEvent) -> Void,
     @ViewBuilder picture: () -> Picture,
     @ViewBuilder recorder: () -> Recorder,
-    @ViewBuilder camera: () -> Camera
+    @ViewBuilder camera: () -> Camera,
+    @ViewBuilder live: () -> Live
   ) {
     self.state = state
     self.send = send
     self.picture = picture()
     self.recorder = recorder()
     self.camera = camera()
+    self.live = live()
   }
 
   /// The view's content.
@@ -64,7 +69,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
       ),
       preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
     ) {
-      HomeList(home: state.home, chosen: state.chosenRow(oneColumn: oneColumn), oneColumn: oneColumn, send: send)
+      HomeList(
+        home: state.home,
+        chosen: state.chosenRow(oneColumn: oneColumn),
+        oneColumn: oneColumn,
+        inSight: state.listInSight(oneColumn: oneColumn),
+        live: live,
+        send: send
+      )
     } detail: {
       ZStack {
         // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar
@@ -353,6 +365,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
             EmptyView()
           } camera: {
             ScanStandIn()
+          } live: {
+            PreviewStates.wallpaper
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
@@ -372,6 +386,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
             EmptyView()
           } camera: {
             ScanStandIn()
+          } live: {
+            PreviewStates.wallpaper
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }

@@ -4,14 +4,15 @@ import EchoUI
 import SwiftUI
 
 /// The window's root: it makes the controller once, hands it the scene's phases, and draws what it says, with the
-/// visit's stage as its picture. Through the scene's bridge it tells the window's content whether the window fills
-/// its screen, which hides the status bar while a picture shows in a window that does, and how far up its foot Echo's
-/// own keyboard reaches, which the keys row stands on, moving as the keyboard does; and it gives the scene its title;
-/// it gives the menu bar its items, and Settings the view that takes a new control shortcut's keys. While the person
-/// resizes the window by hand, the stage tells the Mac nothing. Its bar stays across its top (``BarOnTop``). The scan
-/// sheet holds the device's camera, which runs as the controller says and hands it each code read. A debug build
-/// launched as a sample draws it instead (``SampleRoot``), and one launched to scan with no camera stands a stand-in
-/// where the camera is, which reads the launch's text (``ScanPin``).
+/// visit's stage as its picture and the stage's small still of it for the home's card. Through the scene's bridge it
+/// tells the window's content whether the window fills its screen, which hides the status bar while a picture shows
+/// in a window that does, and how far up its foot Echo's own keyboard reaches, which the keys row stands on, moving
+/// as the keyboard does; and it gives the scene its title; it gives the menu bar its items, and Settings the view
+/// that takes a new control shortcut's keys. While the person resizes the window by hand, the stage tells the Mac
+/// nothing. Its bar stays across its top (``BarOnTop``). The scan sheet holds the device's camera, which runs as the
+/// controller says and hands it each code read. A debug build launched as a sample draws it instead
+/// (``SampleRoot``), and one launched to scan with no camera stands a stand-in where the camera is, which reads the
+/// launch's text (``ScanPin``).
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
@@ -78,6 +79,12 @@ struct MobileRoot: View {
         } camera: {
           #if os(iOS)
             camera(of: controller)
+          #endif
+        } live: {
+          #if os(iOS)
+            if let pane = controller.stage?.pane {
+              LiveStillView(still: pane.still)
+            }
           #endif
         }
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))

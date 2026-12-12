@@ -10,6 +10,15 @@ extension MobileMainState {
     isOnStage && (!oneColumn || front == .page)
   }
 
+  /// Whether the home's list is in sight: the one in front in a window one column wide, and shown beside the page, or
+  /// over a visit's picture, with room for both.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: Whether the list is in sight.
+  func listInSight(oneColumn: Bool) -> Bool {
+    oneColumn ? front == .list : columns == .both
+  }
+
   /// The row the list draws as chosen: the one whose page shows beside it while the window has room for both. One
   /// column wide, choosing a row pushes its page over the list, so, as in iOS's own lists, none is kept chosen: a row
   /// shows only that it is pressed while it is.

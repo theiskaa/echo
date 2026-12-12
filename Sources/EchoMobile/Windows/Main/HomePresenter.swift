@@ -72,7 +72,8 @@ enum HomePresenter {
     )
   }
 
-  // The card of the Mac open here: where the visit stands, then how the Mac is reached while its picture is live.
+  // The card of the Mac open here: where the visit stands, then how the Mac is reached while its picture is live,
+  // and a still of the picture while the visit has one in its place.
   private static func openNow(_ visit: VisitShown, id: String, route: MacRoute?) -> OpenNowState {
     let chrome = visit.chrome
     let route = chrome.message == nil && !chrome.dimmed ? route : nil
@@ -84,6 +85,7 @@ enum HomePresenter {
       status: chrome.status,
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       show: MacWords.show,
+      showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,
       spoken: HomeWords.spoken(chrome.name, chrome.status, then: route.map(HomeWords.reachedInWords)),
       hint: HomeWords.shows(chrome.name.inSentence)

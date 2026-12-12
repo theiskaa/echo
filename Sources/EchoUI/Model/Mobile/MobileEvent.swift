@@ -7,6 +7,8 @@ public enum MobileEvent: Equatable, Sendable {
   case main(MainEvent)
   /// Shows the visit under way again where it was left, from the home's card of the Mac open here.
   case showVisit
+  /// Whether the home's card of the Mac open here is in sight, told as it comes on screen and as it goes.
+  case cardInSight(Bool)
   /// Goes back from the page to the list of Macs, while the window is one column wide.
   case goBack
   /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list

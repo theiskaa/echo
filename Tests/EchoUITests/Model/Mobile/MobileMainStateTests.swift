@@ -17,6 +17,31 @@ struct MobileMainStateTests {
     #expect(!page.visitInSight(oneColumn: false))
   }
 
+  @Test("the list is in sight in front one column wide, and beside the page or over a picture with room for both")
+  func listInSight() throws {
+    var home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
+    #expect(home.listInSight(oneColumn: true))
+    #expect(home.listInSight(oneColumn: false))
+    home.front = .page
+    #expect(!home.listInSight(oneColumn: true))
+    #expect(home.listInSight(oneColumn: false))
+    home.front = .list
+    home.columns = .page
+    #expect(home.listInSight(oneColumn: true))
+    #expect(!home.listInSight(oneColumn: false))
+  }
+
+  @Test("a sample's card holds a still while its visit shows a picture, and the icon alone under a message")
+  func sampleCardPicture() throws {
+    let open = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
+    #expect(open.home.openNow?.showsPicture == true)
+    let reconnecting = try #require(PreviewStates.mobileMains.first { $0.name == "home-open-reconnecting" }?.state)
+    #expect(reconnecting.home.openNow?.showsPicture == true)
+    #expect(reconnecting.home.openNow?.isDimmed == true)
+    let locked = try #require(PreviewStates.mobileMains.first { $0.name == "home-open-locked" }?.state)
+    #expect(locked.home.openNow?.showsPicture == false)
+  }
+
   @Test("a message in the picture's place mid-visit keeps the visit in sight")
   func messageMidVisitInSight() throws {
     let locked = try #require(PreviewStates.mobileMains.first { $0.name == "locked" }?.state)

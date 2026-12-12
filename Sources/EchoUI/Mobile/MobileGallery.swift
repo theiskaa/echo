@@ -19,10 +19,16 @@
   /// do on the picture can be looked at too, tells it the picture's room as the window does, and takes its scale, the
   /// picture having the whole room at 100% as the window gives it. Its samples are drawn for the device given, as the
   /// window there draws them: its sentences name it, and its bar's View menu holds what that device's menu bar would.
-  public struct MobileGallery<Stage: View>: View {
+  /// The card of the Mac open on a sample's home holds the stand-in small, or the live stage's own still of its
+  /// picture where a front end gives one, which is told as the card comes in sight and goes.
+  public struct MobileGallery<Stage: View, Live: View>: View {
     let name: String
     // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
     private let stage: Stage?
+    // The live stage's still of its picture, for the home's card; nil for the stand-in.
+    private let live: Live?
+    // Receives whether the home's card of the open Mac is in sight, for a live stage's still.
+    private let sight: (Bool) -> Void
     // Receives the picture's room as the window measures it, for a live stage.
     private let room: (PictureRoom) -> Void
     // Asks the live stage for Fit or 100%, as the bar's menu does.
@@ -67,6 +73,8 @@
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
     ///   - stage: A live stage to stand over the stand-in; nil for none.
+    ///   - live: The live stage's still of its picture, for the home's card; nil for the stand-in.
+    ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
     ///   - scale: The live stage's scale.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
@@ -79,6 +87,8 @@
       shape: CGSize? = nil,
       typing: Bool = false,
       stage: Stage?,
+      live: Live?,
+      sight: @escaping (Bool) -> Void = { _ in },
       scale: ViewerScale = .fit,
       ask: @escaping (ViewerScale) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
@@ -86,6 +96,8 @@
       self.name = name
       self.device = device
       self.stage = stage
+      self.live = live
+      self.sight = sight
       self.scale = scale
       self.ask = ask
       self.room = room
@@ -139,26 +151,35 @@
       if let state {
         MobileMainView(state: scaled(state), send: answer) {
           ZStack {
-            Group {
-              if let screen {
-                screen
-              } else {
-                PreviewStates.wallpaper
-              }
-            }
-            .modifier(SampleStandIn(onStage: stage != nil, controlling: state.picture?.chrome.mode == .controlling))
+            standIn
+              .modifier(SampleStandIn(onStage: stage != nil, controlling: state.picture?.chrome.mode == .controlling))
             stage
           }
         } recorder: {
           EmptyView()
         } camera: {
           ScanStandIn()
+        } live: {
+          if let live {
+            live
+          } else {
+            standIn
+          }
         }
       } else {
         Text(verbatim: "No sample is named \(name). The samples: \(Self.names.joined(separator: ", ")).")
           .font(Typography.body)
           .foregroundStyle(.secondary)
           .padding(Spacing.xl)
+      }
+    }
+
+    // The Mac's screen as the sample has it: one colour where the launch asks, else the samples' own picture.
+    @ViewBuilder private var standIn: some View {
+      if let screen {
+        screen
+      } else {
+        PreviewStates.wallpaper
       }
     }
 
@@ -213,6 +234,8 @@
         switchMode { PreviewStates.mobileWatching }
       case .pictureRoom(let measured):
         room(measured)
+      case .cardInSight(let inSight):
+        sight(inSight)
       case .main(.viewer(.scale(let scale))):
         ask(scale)
       case .closeGestures:
@@ -279,12 +302,12 @@
   }
 
   #Preview("Watching") {
-    MobileGallery<EmptyView>(name: "watching", stage: nil)
+    MobileGallery<EmptyView, EmptyView>(name: "watching", stage: nil, live: nil)
       .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
   }
 
   #Preview("A name no sample has, dark") {
-    MobileGallery<EmptyView>(name: "nothing", stage: nil)
+    MobileGallery<EmptyView, EmptyView>(name: "nothing", stage: nil, live: nil)
       .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
       .preferredColorScheme(.dark)
   }

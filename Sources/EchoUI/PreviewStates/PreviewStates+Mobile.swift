@@ -449,11 +449,12 @@
       return state
     }
 
-    /// `state` with Studio open here and chosen: its card first on the home, saying where the visit stands.
+    /// `state` with Studio open here and chosen: its card first on the home, saying where the visit stands, with a
+    /// still of its picture while the visit shows one.
     static func visiting(_ line: String, isDimmed: Bool = false, in state: MobileMainState) -> MobileMainState {
       var state = state
       state.selected = .mac("studio")
-      state.home = home(state.home, open: openNow(line, isDimmed: isDimmed))
+      state.home = home(state.home, open: openNow(line, showsPicture: state.picture != nil, isDimmed: isDimmed))
       return state
     }
 

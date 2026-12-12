@@ -5,7 +5,8 @@
 
   /// The window's root in a debug build launched as a sample (``SampleLaunch``): the sample drawn with no controller,
   /// so it reads no key and dials nothing, for the kind of device it runs on, with the keyboard the launch asks for
-  /// and, where it asks for one, a live stage over the sample's picture.
+  /// and, where it asks for one, a live stage over the sample's picture, whose own still stands on the home's card
+  /// while the card is in sight.
   struct SampleRoot: View {
     /// The launch.
     let sample: SampleLaunch
@@ -15,6 +16,8 @@
     @State private var pane: StagePane?
     // What draws pictures on the live stage, while the launch asks for them.
     @State private var feed: SampleFeed?
+    // Whether the home's card of the open Mac is in sight, as the sample last said.
+    @State private var cardInSight = false
 
     var body: some View {
       MobileGallery(
@@ -26,6 +29,11 @@
         shape: sample.shape,
         typing: sample.keyboard == "YES",
         stage: pane.map { StagePicture(pane: $0) },
+        live: pane.map { LiveStillView(still: $0.still) },
+        sight: { inSight in
+          cardInSight = inSight
+          wantStill(of: pane, inSight: inSight)
+        },
         scale: pane?.scale ?? .fit,
         ask: { pane?.ask($0) }
       ) { room in
@@ -49,12 +57,19 @@
             caret: sample.caret
           )
           pane = made
+          wantStill(of: made, inSight: cardInSight)
           if sample.frames {
             feed = SampleFeed(layer: made.metalLayer)
             feed?.start()
           }
         }
       }
+    }
+
+    // The live stage's still is made while the sample's card is in sight, as a visit's is.
+    private func wantStill(of pane: StagePane?, inSight: Bool) {
+      let live = HomeLive(cardInSight: inSight, sceneActive: true, covered: false, picture: .live, saving: false)
+      pane?.still.want(live.still)
     }
 
     // The device the samples are drawn for: the one it runs on.

@@ -1,11 +1,14 @@
 import SwiftUI
 
 /// The Mac a visit is open to, first on the home on iOS, one button that shows the visit again: the picture's place,
-/// which holds the Mac's icon, its name, where the visit stands, and Show as a blue sign. In a narrow card the visit's
-/// line keeps to its first half (``HomeLine``). Where text is at an accessibility size the three stand one under
-/// another.
-struct OpenNowCard: View {
+/// its name, where the visit stands, and Show as a blue sign. The picture's place holds a small still of the visit's
+/// picture, which the front end gives, over the Mac's icon, which shows until there is a still and while the card
+/// says none shows; its size comes from the card's width alone. In a narrow card the visit's line keeps to its first
+/// half (``HomeLine``). Where text is at an accessibility size the three stand one under another.
+struct OpenNowCard<Live: View>: View {
   let card: OpenNowState
+  /// The still of the visit's picture, which draws nothing while there is none.
+  let live: Live
   let show: () -> Void
   @Environment(\.dynamicTypeSize) private var textSize
   // The card's width, which says how large the picture's place is.
@@ -46,15 +49,26 @@ struct OpenNowCard: View {
     .accessibilityHint(card.hint)
   }
 
-  // The Mac's icon on a tile's grey, at the size of the picture of its screen.
+  // The Mac's icon on a tile's grey, at the size of the picture of its screen, under the still of that picture.
   private var picture: some View {
     Image(systemName: card.symbol)
       .font(.system(size: HomeLayout.pictureIcon))
       .foregroundStyle(.secondary)
       .frame(width: size.width, height: size.height)
-      .background(Palette.fill, in: RoundedRectangle(cornerRadius: MainLayout.screenRadius))
+      .background(Palette.fill, in: screen)
+      .overlay {
+        live
+          .clipShape(screen)
+          .opacity(card.showsPicture ? 1 : 0)
+      }
+      // Faded as one, so the icon never shows through a dimmed still.
+      .compositingGroup()
       .opacity(card.isDimmed ? HomeLayout.dimmed : 1)
       .accessibilityHidden(true)
+  }
+
+  private var screen: RoundedRectangle {
+    RoundedRectangle(cornerRadius: MainLayout.screenRadius)
   }
 
   private var size: CGSize {
@@ -73,11 +87,12 @@ struct OpenNowCard: View {
 }
 
 #if DEBUG
-  #Preview("Watching and reconnecting, light and dark") {
+  #Preview("Watching, reconnecting and locked, light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.m) {
-        OpenNowCard(card: PreviewStates.openNow("Watching · this network")) {}
-        OpenNowCard(card: PreviewStates.openNow("Reconnecting", isDimmed: true)) {}
+        OpenNowCard(card: PreviewStates.openNow("Watching · this network"), live: PreviewStates.wallpaper) {}
+        OpenNowCard(card: PreviewStates.openNow("Reconnecting", isDimmed: true), live: PreviewStates.wallpaper) {}
+        OpenNowCard(card: PreviewStates.openNow("Locked", showsPicture: false), live: PreviewStates.wallpaper) {}
       }
       .padding()
       .frame(width: PreviewStates.phoneWidth)

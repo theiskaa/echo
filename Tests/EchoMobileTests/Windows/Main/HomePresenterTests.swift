@@ -269,11 +269,26 @@ struct HomePresenterTests {
     #expect(!card.isDimmed)
   }
 
-  @Test("a visit that reconnects says only that, and its card is dimmed")
+  @Test("a visit that reconnects says only that, and its card is dimmed, its last picture still in its place")
   func cardReconnecting() throws {
     let shown = home([studio], visit: visit(.reconnecting(.studio)), routes: [studio.id: .network])
     let card = try #require(shown.openNow)
     #expect(card.line == "Reconnecting")
     #expect(card.isDimmed)
+    #expect(card.showsPicture)
+  }
+
+  @Test("the card shows the visit's picture while it has one, and the Mac's icon alone under a message")
+  func cardPicture() throws {
+    let watching = home([studio], visit: visit(.connected(.studio)))
+    #expect(try #require(watching.openNow).showsPicture)
+    var locked = Watching.studio
+    locked.locked = true
+    let underMessage = home([studio], visit: visit(.connected(locked)))
+    #expect(try #require(underMessage.openNow).showsPicture == false)
+    var first = Watching.studio
+    first.pictureShown = false
+    let beforeFirst = home([studio], visit: visit(.connected(first)))
+    #expect(try #require(beforeFirst.openNow).showsPicture == false)
   }
 }
