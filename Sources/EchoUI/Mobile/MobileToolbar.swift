@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The bar over a visit on iOS: the Mac's name and where it stands in the title's place, the Mac's controls as the
-/// bar's width arranges them (``MobileBarLayout``) and Disconnect, or Cancel before the Mac let this device in.
+/// bar's width arranges them (``MobileBarLayout``), and apart from them at the trailing end, in its own glass,
+/// Disconnect, or Cancel before the Mac let this device in.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -29,17 +30,14 @@ struct MobileToolbar: ToolbarContent {
     }
     // The Mac's own controls, on their own faces: the system's glass behind them would be a second capsule. A window
     // one column wide has no room for them beside the Mac's name, so they fold into one menu there, which the window's
-    // own items close. Where the bar has room, Watch and Control stand before it as one button, and the two and
-    // Disconnect are one group of even buttons in one glass capsule, as the system groups its own.
+    // own items close. Where the bar has room, Watch and Control stand before it as one button, the two one group of
+    // even buttons in one glass capsule, as the system groups its own.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
         ToolbarItem(placement: .primaryAction) {
           HStack(spacing: ViewerLayout.barButtonGap) {
             headerControls(controls)
-            if let leave = bar.leave, layout.leave == .grouped {
-              groupedLeave(leave)
-            }
           }
         }
       case .menu:
@@ -63,7 +61,11 @@ struct MobileToolbar: ToolbarContent {
         }
       }
     }
-    if let leave = bar.leave, layout.leave != .grouped {
+    // Disconnect in a glass of its own, so a thumb going for the controls never lands on it.
+    if let leave = bar.leave {
+      if bar.controls != nil {
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+      }
       ToolbarItem(placement: .primaryAction) {
         leaveButton(leave)
       }
@@ -71,7 +73,7 @@ struct MobileToolbar: ToolbarContent {
   }
 
   private var layout: MobileBarLayout {
-    MobileBarLayout(width: width, oneColumn: oneColumn, hasControls: bar.controls != nil)
+    MobileBarLayout(width: width, oneColumn: oneColumn)
   }
 
   // The Mac's controls as the bar's width shows Watch and Control, the window's items after them in the menu they
@@ -98,21 +100,6 @@ struct MobileToolbar: ToolbarContent {
         .accessibilityLabel(leave)
         .accessibilityShowsLargeContentViewer()
     }
-  }
-
-  // Disconnect, or Cancel, as the last of the group a narrow bar ends with: the close symbol, drawn as the group's
-  // other buttons are, still named, shown large and told in words.
-  private func groupedLeave(_ leave: String) -> some View {
-    Button {
-      send(.main(.viewer(.leave)))
-    } label: {
-      Image(systemName: Self.leaveSymbol)
-        .barGlyph()
-    }
-    .buttonStyle(.plain)
-    .help(leave)
-    .accessibilityLabel(leave)
-    .accessibilityShowsLargeContentViewer()
   }
 
   // Disconnect's symbol where the bar has no room for its words.

@@ -49,8 +49,8 @@ public enum ViewerLayout {
 
   /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
   static let leastModesBar: CGFloat = 375
-  /// A button in the group a narrow bar ends with, Watch or Control, the View menu and Disconnect: a finger's 44 each,
-  /// side by side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
+  /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44 each, side by
+  /// side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
   static let barButton: CGFloat = 44
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
