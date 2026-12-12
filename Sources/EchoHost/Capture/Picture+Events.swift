@@ -22,30 +22,10 @@ extension Picture {
     case cap(FrameCap)
   }
 
-  /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
-  /// on the capture queue. Events are dealt with in the order they were handed over.
+  /// Deals with something the session heard, in the order it was heard.
   ///
   /// - Parameter event: What was heard.
-  nonisolated func hear(_ event: Event) {
-    send.yield(event)
-  }
-
-  /// Starts dealing with what the session hears, once.
-  func listen() {
-    guard listening == nil else {
-      return
-    }
-    let events = events
-    // Unstructured: acknowledgements arrive on the input lane's reader, which never waits on the capture queue; this
-    // task hands them over in order, until `finish()` ends the stream.
-    listening = Task { [weak self] in
-      for await event in events {
-        await self?.handle(event)
-      }
-    }
-  }
-
-  private func handle(_ event: Event) {
+  func handle(_ event: Event) {
     switch event {
     case .acknowledged(let ack, let at):
       // Each stall is logged as it ends, with how long the viewer acknowledged nothing: read beside the viewer's log of

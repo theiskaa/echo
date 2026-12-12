@@ -59,7 +59,7 @@ public actor HostService {
   // Transfers whose link was cut, held for the same Mac to take up in its next session.
   let drops: HeldTransfers<HeldDrop>
   let fetches: HeldTransfers<Offered>
-  let report: @Sendable (HostState) -> Void
+  private let report: @Sendable (HostState) -> Void
   var state = HostState() {
     didSet {
       if state != oldValue {
@@ -95,7 +95,7 @@ public actor HostService {
   // after it was replaced runs two pictures at once.
   var ending: [Int: Duration] = [:]
   // When the last session ended, as its viewer may still be trying to come back (``IdleRule``).
-  var lastEnded: Duration?
+  private var lastEnded: Duration?
 
   /// Creates the service, not yet listening.
   ///

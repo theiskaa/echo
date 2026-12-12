@@ -21,9 +21,9 @@ actor Picture {
     )?
   >(nil)
   // What the session tells of the link and the viewer, handed over in order by the task that listens.
-  let events: AsyncStream<Event>
-  let send: AsyncStream<Event>.Continuation
-  var listening: Task<Void, Never>?
+  private let events: AsyncStream<Event>
+  private let send: AsyncStream<Event>.Continuation
+  private var listening: Task<Void, Never>?
   private let showingPointer: Bool
   // The viewport the stream was last made for: the same one again is the viewer asking for the picture again.
   private var shown: Viewport?
@@ -66,6 +66,29 @@ actor Picture {
     last?.notices.finish()
     last?.restarts.finish()
     return (frames, notices, restarts)
+  }
+
+  /// Hands the picture something the session heard, without waiting, so the lane's reader that heard it never waits
+  /// on the capture queue. Events are dealt with in the order they were handed over.
+  ///
+  /// - Parameter event: What was heard.
+  nonisolated func hear(_ event: Event) {
+    send.yield(event)
+  }
+
+  /// Starts dealing with what the session hears, once.
+  func listen() {
+    guard listening == nil else {
+      return
+    }
+    let events = events
+    // Unstructured: acknowledgements arrive on the input lane's reader, which never waits on the capture queue; this
+    // task hands them over in order, until `finish()` ends the stream.
+    listening = Task { [weak self] in
+      for await event in events {
+        await self?.handle(event)
+      }
+    }
   }
 
   /// Keeps the running picture for the same viewer's next session: the last session's ends finish and nothing more is
