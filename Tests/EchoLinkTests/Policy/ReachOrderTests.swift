@@ -18,6 +18,14 @@ struct ReachOrderTests {
     #expect(ReachOrder.addresses(asked: "work.local", routes: []) == ["work.local"])
   }
 
+  @Test("where the Mac is kept is tried after the address asked and before its route, each address once")
+  func keptBetween() throws {
+    let routes = [try #require(ipv4)]
+    let tried = ReachOrder.addresses(asked: "100.64.0.2", kept: "work.local", routes: routes)
+    #expect(tried == ["100.64.0.2", "work.local", "100.101.102.103"])
+    #expect(ReachOrder.addresses(asked: "work.local", kept: "work.local", routes: []) == ["work.local"])
+  }
+
   @Test("one route is tried, its address before its name")
   func oneRoute() throws {
     let routes = [try #require(name), try #require(ipv6), try #require(ipv4)]

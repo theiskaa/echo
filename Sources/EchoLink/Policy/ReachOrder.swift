@@ -1,21 +1,23 @@
 import EchoWire
 
-/// Where a paired Mac is dialled: where it was asked, then at its one route into the tailnet. Every route reaches the
-/// same Mac through the same tunnel, so a second would finish no sooner.
+/// Where a paired Mac is dialled: where it was asked, then where it is kept, then at its one route into the tailnet.
+/// Every route reaches the same Mac through the same tunnel, so a second would finish no sooner.
 public enum ReachOrder {
   private static let preferred: [TailnetRoute.Kind] = [.ipv4, .ipv6, .name]
 
-  /// The addresses a dial tries, in order: the one asked, then the Mac's route unless it is the same.
+  /// The addresses a dial tries, in order, each once: the one asked, then where the Mac is kept, then its route.
   ///
   /// - Parameters:
   ///   - asked: The address the Mac was opened at.
+  ///   - kept: Where the paired Mac is kept, if anywhere.
   ///   - routes: The Mac's routes.
-  /// - Returns: One or two addresses.
-  public static func addresses(asked: String, routes: [TailnetRoute]) -> [String] {
-    guard let route = route(routes), route != asked else {
-      return [asked]
+  /// - Returns: One to three addresses.
+  public static func addresses(asked: String, kept: String? = nil, routes: [TailnetRoute]) -> [String] {
+    var addresses = [asked]
+    for address in [kept, route(routes)].compactMap(\.self) where !addresses.contains(address) {
+      addresses.append(address)
     }
-    return [asked, route]
+    return addresses
   }
 
   /// The one route Echo uses for a Mac, as text: its IPv4 address, else its IPv6 one, else its MagicDNS name. An

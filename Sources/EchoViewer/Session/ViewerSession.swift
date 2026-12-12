@@ -226,8 +226,17 @@ public actor ViewerSession {
       let pinned = paired ?? invite?.keyHash
       // The code is the newest word on where the Mac is, so its route comes before any kept.
       let routes = (invite?.route.map { [$0] } ?? []) + (await store.routes(at: address, key: pinned))
+      // Where the paired Mac was last opened, as the address asked may be one only a list gone stale gave.
+      let kept = if let pinned { await store.mac(with: pinned)?.address } else { String?.none }
       do throws(LinkError) {
-        link = try await reach(address, called: macName, expecting: pinned, routes: routes, within: LinkDialer.limit)
+        link = try await reach(
+          address,
+          called: macName,
+          expecting: pinned,
+          kept: kept,
+          routes: routes,
+          within: LinkDialer.limit
+        )
       } catch {
         return .ended(error, inFor: nil)
       }

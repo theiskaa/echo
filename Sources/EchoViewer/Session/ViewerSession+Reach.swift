@@ -47,17 +47,19 @@ extension ViewerSession {
     }
   }
 
-  // Dials the Mac at `address`, and at its route a head start later, so one that left this network is still reached. A
-  // dial with no key is given no routes and never raced, as the first to answer would be the one paired; a scanned
-  // Mac's dial has the code's key, so it is raced before it is paired.
+  // Dials the Mac at `address`, then where it is kept and at its route, each a head start after the one before, so one
+  // listed at an address gone stale, or that left this network, is still reached. A dial with no key is given no
+  // other address and never raced, as the first to answer would be the one paired; a scanned Mac's dial has the code's
+  // key, so it is raced before it is paired.
   func reach(
     _ address: String,
     called macName: String,
     expecting key: KeyHash?,
+    kept: String? = nil,
     routes: [TailnetRoute],
     within limit: Duration
   ) async throws(LinkError) -> Link {
-    let addresses = ReachOrder.addresses(asked: address, routes: routes)
+    let addresses = ReachOrder.addresses(asked: address, kept: kept, routes: routes)
     let dial = dial
     let identity = identity
     guard addresses.count > 1 else {

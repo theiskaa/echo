@@ -49,6 +49,28 @@ extension ViewerSessionTests {
     #expect(connected)
   }
 
+  @Test("a paired Mac opened at an address gone dead is also dialled where it is kept, after a head start")
+  func keptAddressDialled() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let clock = WatchedClock()
+    let dialled = Recorder<String>()
+    let session = try makeSession(
+      clock: clock,
+      store: store,
+      dial: { address, _, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(address)
+      },
+      report: { _ in }
+    )
+    async let connect = session.connect(to: "100.64.0.2", called: "work", expecting: hostKey) { _ in true }
+    await clock.until(asleep: LinkDialer.headStart)
+    clock.advance(by: LinkDialer.headStart)
+    _ = await connect
+    #expect(dialled.all == ["100.64.0.2", "work.local"])
+  }
+
   @Test("a Mac opened at its route stays remembered at the address it was paired at")
   func rememberedWhereItWas() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

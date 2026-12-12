@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 import Testing
 
@@ -47,6 +48,24 @@ struct MacDirectoryKeptTests {
     #expect(row?.online == nil)
     #expect(row?.sharing == false)
     #expect(row?.address == "studio.local")
+  }
+
+  @Test("a paired Mac at a kept tailnet address gone dead is listed where it answered with its key, and opened there")
+  func verifiedWins() throws {
+    let paired = PairedMac(name: "Studio", address: "100.64.0.2", key: Self.key, mayConnectHere: false)
+    var directory = MacDirectory(
+      paired: [paired],
+      onTailnet: [Self.kept("studio", at: "100.64.0.2")],
+      onNetwork: [FoundMac(name: "desk", address: "desk.local", online: true)]
+    )
+    directory.answered("100.64.0.2", with: nil)
+    directory.answered("desk.local", with: Self.key)
+    #expect(directory.listed.map(\.address) == ["desk.local"])
+    #expect(directory.listed.first?.sharing == true)
+    #expect(directory.opening("desk.local").expecting == Self.key)
+    let route = try #require(TailnetRoute.address("100.64.0.2"))
+    let tried = ReachOrder.addresses(asked: "desk.local", kept: paired.address, routes: [route])
+    #expect(tried == ["desk.local", "100.64.0.2"])
   }
 
   @Test("a kept address that answers with the paired Mac's key is where the paired Mac is")
