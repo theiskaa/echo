@@ -37,8 +37,8 @@ extension StageInput {
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
   /// whose tap of one finger arms a drag for a finger landing soon after. While watching or covered, nothing clicks.
-  /// While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no click and arms no
-  /// drag, and fingers' tap may pass its step.
+  /// While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no click, arms no
+  /// drag and leaves the keys row as it is, and fingers' tap may pass its step.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -65,7 +65,6 @@ extension StageInput {
       if fingers {
         practised { $0.tapped(fingers: button == Click.primary ? 1 : 2, at: $1) }
       }
-      keys.row { $0.use(held: $1) }
       return place
     case .goes:
       for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {

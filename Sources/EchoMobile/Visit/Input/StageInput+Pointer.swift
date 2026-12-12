@@ -71,9 +71,10 @@ extension StageInput {
   }
 
   /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click
-  /// only asks for it to go, as a click beside a sidebar over a page does. While watching, Control bounces. While
-  /// Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes there and ⌘ comes
-  /// up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
+  /// only asks for it to go, as a click beside a sidebar over a page does. While watching, Control bounces. While the
+  /// trackpad's lesson is practised it is practice: the keys row is left as it is, Switch Apps open and a latched key
+  /// unused. While Switch Apps from the keys row holds ⌘, a click picks the app under the pointer: the pointer goes
+  /// there and ⌘ comes up, and no click goes, which would land as a ⌘-click on whatever is under the switcher.
   ///
   /// - Parameters:
   ///   - point: Where it clicks, in the picture's own points.
@@ -89,6 +90,10 @@ extension StageInput {
     guard controlling else {
       events.watchingInput()
       return .watching
+    }
+    guard !practising else {
+      closeTray()
+      return .goes
     }
     forgetTail()
     closeTray()
@@ -112,8 +117,8 @@ extension StageInput {
   }
 
   /// A button came up: it comes up on the Mac only if its press went down there. One pressed as practice for the
-  /// trackpad's lesson, which held the pointer's moves back while it was down, sends the pointer to where it is drawn
-  /// as it comes up, with no button, so the Mac's is there too.
+  /// trackpad's lesson, which held the pointer's moves back while it was down, sends the pointer to where Trackpad
+  /// mode draws it as it comes up, with no button, so the Mac's is there too; it uses no latched key of the row.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -125,8 +130,11 @@ extension StageInput {
     }
     let practised = practice.holds
     send(pointer.release(button, at: point, in: picture))
-    if practised, !practice.holds {
-      send(pointer.move(to: point, in: picture))
+    guard !practised else {
+      if !practice.holds {
+        send(pointer.move(to: touch.cursor.point(in: picture), in: picture))
+      }
+      return
     }
     keys.row { $0.use(held: $1) }
   }

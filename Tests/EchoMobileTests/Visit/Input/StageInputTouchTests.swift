@@ -129,6 +129,48 @@ struct StageInputTouchTests {
     #expect(clicks.map(\.count) == [1, 1])
   }
 
+  @Test("a tap or a hold practised leaves the keys row as it is: Switch Apps stays open and a latched ⇧ unused")
+  func practiceLeavesTheRow() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.startLesson()
+    let isKey: (InputMessage) -> Bool = { if case .key = $0 { true } else { false } }
+    input.tapRow(.shift)
+    var before = sent.all.count
+    practise(input)
+    #expect(input.row.latches[.shift] == .once)
+    #expect(!sent.all[before...].contains(where: isKey))
+    input.tapRow(.switchApps)
+    before = sent.all.count
+    practise(input)
+    #expect(input.keys.isSwitching)
+    #expect(!sent.all[before...].contains(where: isKey))
+  }
+
+  @Test("Skip before any move sends the Mac's pointer nowhere")
+  func skipMovesNothing() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.startLesson()
+    input.skipLesson()
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("a practised press that comes up away from the drawn pointer sends the Mac's pointer to the drawn one")
+  func practisedUpGoesToTheDrawnPointer() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.startLesson()
+    input.press(Click.primary, at: landed, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
+    let tip = CGPoint(x: 800, y: 400)
+    input.move(to: tip, in: picture)
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
+    input.release(Click.primary, at: tip, in: picture)
+    #expect(sent.all.last == (try? move(x, y)))
+    let atTip = StagePointer.position(tip, in: picture)
+    #expect(sent.all.last != (try? move(atTip.x, atTip.y)))
+  }
+
   @Test("while the lesson is practised a system swipe and a three-finger tap send the Mac nothing")
   func practiceSwipesStayHere() {
     let (input, sent) = StageInput.controlling()
@@ -644,6 +686,13 @@ struct StageInputTouchTests {
   private func useTrackpad(_ input: StageInput, travel: CGFloat) {
     input.pointerMoved(finger(CGPoint(x: travel, y: 0), at: .seconds(1)), in: picture)
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
+  }
+
+  // A tap, then a hold that lets go, on the trackpad.
+  private func practise(_ input: StageInput) {
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.holdPressed(Click.primary, at: landed, in: picture, time: .seconds(1))
+    input.holdLifted(Click.primary, in: picture)
   }
 
   // The lesson's step under way is passed as the person would pass it, short of the drag.

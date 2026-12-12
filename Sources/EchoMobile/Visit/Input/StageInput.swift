@@ -10,8 +10,6 @@ import Observation
 /// modifier held once is used up by a click's up or a scroll's end, never by a system action.
 @Observable
 final class StageInput {
-  // The picture as shares of itself, where the drawn pointer's place is a point.
-  private static let whole = CGSize(width: 1, height: 1)
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
@@ -422,16 +420,12 @@ final class StageInput {
     }
   }
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms a drag, and
-  // with no button held the Mac's pointer goes where the pointer is drawn, with none; a practised press still held
-  // sends it there as it comes up.
+  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms a drag. A
+  // practised press still held sends the Mac's pointer where the pointer is drawn as it comes up.
   private func lessonOver() {
     lessonEnded = true
     pointer.startOver()
     touch.forgetTap()
-    if touch.mode == .trackpad, !pointer.holds {
-      send(pointer.move(to: touch.cursor.place, in: Self.whole))
-    }
   }
 
   // The room became a trackpad, or stopped being one, as control or the way to point changed: a lesson coming back
