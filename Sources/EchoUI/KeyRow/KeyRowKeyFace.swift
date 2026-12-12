@@ -26,6 +26,7 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
   @ScaledMetric(relativeTo: Typography.rowKeyWordStyle) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
+  @Environment(\.clock) private var clock
 
   var body: some View {
     pressable
@@ -77,7 +78,7 @@ struct KeyRowKeyFace: View {
         }
       }
       .task(id: waitPressed) {
-        guard waitPressed, (try? await Task.sleep(for: KeyRowLayout.hold)) != nil else {
+        guard waitPressed, (try? await clock.sleep(for: KeyRowLayout.hold)) != nil else {
           return
         }
         waiting.stay(cap.key)

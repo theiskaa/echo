@@ -7,6 +7,7 @@
   struct MainMotionSample: View {
     @State private var state = PreviewStates.mainHome
     @State private var visit = 0
+    @Environment(\.clock) private var clock
 
     var body: some View {
       MainView(state: state, send: apply) {
@@ -15,7 +16,7 @@
       .frame(width: PreviewStates.mainSize.width, height: PreviewStates.mainSize.height)
       .task(id: visit) {
         guard visit > 0 else { return }
-        guard (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }
+        guard (try? await clock.sleep(for: .seconds(1.2))) != nil else { return }
         arrive()
       }
     }
