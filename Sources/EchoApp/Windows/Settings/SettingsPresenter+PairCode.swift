@@ -67,7 +67,12 @@ extension SettingsPresenter {
       state.line = PairCodeWords.sharingOff
       state.action = RowAction(title: PairCodeWords.turnOn, event: .share(true))
     } else if let trouble = session.trouble {
-      state.line = trouble == .inPicture ? PairCodeWords.inPicture : PairCodeWords.nowhere
+      state.line =
+        switch trouble {
+        case .inPicture: PairCodeWords.inPicture
+        case .nowhere: PairCodeWords.nowhere
+        case .full: LinkError.overfull.description
+        }
       state.action = again
     } else if session.stopped {
       state.line = PairCodeWords.stopped

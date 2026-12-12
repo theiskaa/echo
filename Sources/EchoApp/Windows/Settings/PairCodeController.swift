@@ -157,9 +157,9 @@ final class PairCodeController {
     session = PairCodeSession()
     changed()
     following = follow { [sharing] in
-      (sharing.isOn(), sharing.asking(), sharing.isAway())
-    } apply: { [weak self] _, request, away in
-      self?.factsChanged(asking: request, away: away)
+      (sharing.isOn(), sharing.asking(), sharing.isAway(), sharing.isFull())
+    } apply: { [weak self] _, request, away, full in
+      self?.factsChanged(asking: request, away: away, full: full)
     }
     // Closed as it began to follow, as with the person away: that following is stopped here, where it is first held.
     guard session?.isShown == true else {
@@ -279,13 +279,19 @@ final class PairCodeController {
     }
   }
 
-  private func factsChanged(asking request: PairingRequest?, away: Bool) {
+  private func factsChanged(asking request: PairingRequest?, away: Bool, full: Bool) {
     guard session?.isShown == true else {
       return
     }
     // The person left this Mac, as when its screen locks: nobody is there to scan or to allow.
     guard !away else {
       close()
+      return
+    }
+    // No device is let in any more: the code showing goes, and the sheet says why.
+    guard !full else {
+      showing?.cancel()
+      fail(.full)
       return
     }
     let was = session?.asking

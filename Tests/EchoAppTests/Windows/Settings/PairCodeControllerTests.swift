@@ -103,6 +103,27 @@ struct PairCodeControllerTests {
     #expect(failed?.trouble == .nowhere)
   }
 
+  @Test("a sheet opened once this Mac keeps too much shows no code and says why, not that the Mac can't be found")
+  func fullNoCode() async throws {
+    let bench = try PairCodeBench()
+    bench.hasInvite = false
+    bench.sharing.isFull = true
+    await bench.show()
+    let failed = await bench.drawn { $0?.trouble != nil }
+    #expect(failed?.trouble == .full)
+  }
+
+  @Test("a code showing as this Mac fills goes at once, and the sheet says why")
+  func fullTakesCodeDown() async throws {
+    let bench = try PairCodeBench()
+    await bench.show()
+    await bench.code()
+    bench.sharing.isFull = true
+    let failed = await bench.drawn { $0?.trouble != nil }
+    #expect(failed?.trouble == .full)
+    #expect(failed?.code == nil)
+  }
+
   @Test("closing ends every invite and the code at once, and the window is back in the picture once the sheet ended")
   func close() async throws {
     let bench = try PairCodeBench()

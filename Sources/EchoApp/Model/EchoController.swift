@@ -31,10 +31,13 @@ final class EchoController {
   }
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
-  /// What went wrong, else that this Mac keeps too much to let a Mac in, for as long as it does, else that the Macs
-  /// paired before must pair again.
+  /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until
+  /// Echo quits, as what it keeps is never let go, so this stays once sharing has stopped for it.
+  private(set) var isFull = false
+  /// What went wrong, else that this Mac keeps too much to let a Mac in, else that the Macs paired before must pair
+  /// again.
   var problem: Problem? {
-    failure ?? (host.isFull ? .link(.overfull) : nil) ?? (preferences.pairAgain ? .pairAgain : nil)
+    failure ?? (isFull ? .link(.overfull) : nil) ?? (preferences.pairAgain ? .pairAgain : nil)
       ?? (preferences.listLost ? .listLost : nil)
   }
   /// The choices the prompt for the Mac asking now shows.
@@ -237,7 +240,10 @@ final class EchoController {
             report.yield(HostState())
             report.finish()
             if error != .closed {
-              await MainActor.run { self.failure = .link(error) }
+              await MainActor.run {
+                self.failure = .link(error)
+                self.isFull = self.isFull || error == .overfull
+              }
             }
           }
         }
@@ -258,8 +264,9 @@ final class EchoController {
   }
 
   // What the service says now: a Mac that begins to ask starts the prompt's choices afresh, and its moment; a Mac
-  // that begins to use this one starts its own; and the paired Macs are read again.
-  private func heard(_ state: HostState) async {
+  // that begins to use this one starts its own; this Mac filling stays said; and the paired Macs are read again.
+  // Internal, so tests can say it.
+  func heard(_ state: HostState) async {
     if state.request != host.request {
       prompt = PromptChoice(control: preferences.newMacsControl)
       requestSince = state.request == nil ? nil : now()
@@ -268,6 +275,7 @@ final class EchoController {
       personSince = state.viewer == nil ? nil : now()
     }
     host = state
+    isFull = isFull || state.isFull
     if let problem = state.problem {
       failure = .link(problem)
     }

@@ -14,6 +14,8 @@ struct PairCodeSharing {
   var newInvite: () async -> Invite?
   /// Ends every invite: no code is good from now.
   var endInvites: () -> Void
+  /// Whether this Mac keeps too much to let a device in, so no code is made.
+  var isFull: () -> Bool = { false }
 
   /// The app's own sharing.
   ///
@@ -27,7 +29,8 @@ struct PairCodeSharing {
       asking: { SettingsPresenter.scan(echo.host.request) },
       isAway: { presence.isAway },
       newInvite: { await echo.newInvite() },
-      endInvites: { echo.endInvites() }
+      endInvites: { echo.endInvites() },
+      isFull: { echo.isFull }
     )
   }
 }

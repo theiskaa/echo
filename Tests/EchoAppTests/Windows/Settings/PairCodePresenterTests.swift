@@ -87,7 +87,9 @@ struct PairCodePresenterTests {
     #expect(off?.action == RowAction(title: PairCodeWords.turnOn, event: .share(true)))
   }
 
-  @Test("a sheet that couldn't be left out of the picture, or a Mac with nowhere to be dialled, shows no code and why")
+  @Test(
+    "a sheet that couldn't be left out of the picture, or a Mac with nowhere to be dialled or full, shows no code and why"
+  )
   func trouble() {
     var session = showing()
     session.trouble = .inPicture
@@ -96,6 +98,9 @@ struct PairCodePresenterTests {
     session.trouble = .nowhere
     #expect(state(session)?.tile == .empty)
     #expect(state(session)?.line == PairCodeWords.nowhere)
+    session.trouble = .full
+    #expect(state(session)?.tile == .empty)
+    #expect(state(session)?.line == LinkError.overfull.description)
     #expect(state(session)?.action == RowAction(title: PairCodeWords.showAgain, event: .showPairCode))
   }
 

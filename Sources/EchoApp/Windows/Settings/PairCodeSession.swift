@@ -9,6 +9,8 @@ struct PairCodeSession: Equatable {
     case inPicture
     /// This Mac has neither a local host name nor a route into the tailnet, so a code would say nowhere to dial.
     case nowhere
+    /// This Mac keeps too much of what connections left to let a device in until Echo opens again.
+    case full
   }
 
   /// Whether the sheet is up; false as it goes away, still drawn.

@@ -74,6 +74,18 @@ struct EchoControllerTests {
     return seal
   }
 
+  @Test("once this Mac keeps too much it says so until Echo quits, after sharing stopped and whatever the person does")
+  func fullStays() async throws {
+    let echo = try keyless()
+    var filled = HostState()
+    filled.problem = .overfull
+    filled.isFull = true
+    await echo.heard(filled)
+    await echo.heard(HostState())
+    echo.send(.forget(id: "work"))
+    #expect(echo.problem == .link(.overfull))
+  }
+
   @Test("a paired list lost before launch is said as Echo opens")
   func listLost() async throws {
     let echo = try keyed(.unsaved(), seal: try await sealAfterSave())
