@@ -4,8 +4,9 @@ import EchoLink
 /// it takes the running stream rather than starting a capture and an encoder of its own. One at a time; anything kept
 /// that doesn't fit a session starting, or that its time runs out on, stops.
 struct WarmCapture {
-  // Not measured: long enough for a viewer whose link dropped to come back on its first try, at once or two seconds
-  // on, and for a standby that took over to get in; short enough that a viewer gone away isn't captured for long.
+  // Long enough for a viewer whose link dropped to come back on its first try, at once or, the time between its
+  // tries on, its second, and for a standby that took over to get in; short enough that a viewer gone away isn't
+  // captured for long. Not measured: how long the dial of that second try takes, which the second past it is for.
   static let keptFor = Duration.seconds(3)
 
   private var left: (key: KeyHash, showingPointer: Bool, picture: Kept, timer: Task<Void, Never>)?
