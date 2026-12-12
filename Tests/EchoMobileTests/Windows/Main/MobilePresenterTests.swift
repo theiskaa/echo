@@ -56,12 +56,14 @@ struct MobilePresenterTests {
     last: LastInput? = nil,
     savingOpen: Bool = false,
     scan: ScanFacts = ScanFacts(),
-    here: Here = .iPad
+    here: Here = .iPad,
+    facts: PageFacts? = nil,
+    picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
       macs: macs,
       paired: paired,
-      facts: PageFacts(here: here),
+      facts: facts ?? PageFacts(here: here),
       looks: looks,
       editing: editing,
       chosen: chosen,
@@ -87,8 +89,24 @@ struct MobilePresenterTests {
       footCover: 0,
       last: last,
       gestures: nil,
-      savingOpen: savingOpen
+      savingOpen: savingOpen,
+      picks: picks
     )
+  }
+
+  // The Mac's page `state` shows, if it shows one.
+  private func page(_ state: MobileMainState) -> MobileMacPageState? {
+    guard case .mac(let shown) = state.stage else {
+      return nil
+    }
+    return shown
+  }
+
+  // Studio, paired.
+  private var pairedStudio: (mac: ListedMac, known: PairedMac) {
+    var mac = studio
+    mac.pairedKey = studioKey
+    return (mac, PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false))
   }
 
   // A visit to Studio in `phase`, as the window shows it once connecting has shown. Its picture has the stage once it
@@ -188,24 +206,79 @@ struct MobilePresenterTests {
     #expect(state([paired]).home.editor == nil)
   }
 
-  @Test("a paired Mac's page has the pencil, and the editor once it is changed there; a found Mac's has no pencil")
-  func pageEditor() {
-    var paired = studio
-    paired.pairedKey = studioKey
+  @Test("the home's title is Echo")
+  func homeTitle() {
+    #expect(state([studio]).home.title == "Echo")
+  }
+
+  @Test("a Mac's page on iOS has no pencil, and Rename at its foot, which opens the editor on the page")
+  func pageEditor() throws {
+    let (paired, known) = pairedStudio
     var edit = MacEdit(.other(id: paired.choiceID), place: .onPage, own: "Studio", look: MacLook())
     edit.change(.name("Garage"))
     let chosen = Chosen.mac(choiceID: paired.choiceID)
-    let editing = state([paired], chosen: chosen, looks: edit.shown(over: MacLooks()), editing: edit)
-    guard case .mac(let page, _, _) = editing.stage,
-      case .mac(let found, _, _) = state([studio], chosen: self.chosen).stage
-    else {
-      Issue.record("the Mac's page didn't show")
-      return
-    }
-    #expect(page.edit == "Edit Name and Icon…")
-    #expect(page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
-    #expect(page.name == "Garage")
-    #expect(found.edit == nil)
+    let looks = edit.shown(over: MacLooks())
+    let shown = try #require(page(state([paired], paired: [known], chosen: chosen, looks: looks, editing: edit)))
+    #expect(shown.page.edit == nil)
+    #expect(shown.links?.rename == "Rename…")
+    #expect(shown.links?.forget == "Forget")
+    #expect(shown.links?.mac.forgetEvent == .forgetOpened(paired.choiceID))
+    #expect(shown.page.editor?.shows(.mac("Studio.local"), at: .onPage) == true)
+    #expect(shown.page.name == "Garage")
+  }
+
+  @Test("the page says its state with the row's dot, and has no badge")
+  func pageLine() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let reached = PageFacts(here: .iPad, routes: [paired.id: .tailnet])
+    let sharing = try #require(page(state([paired], paired: [known], chosen: chosen, facts: reached)))
+    #expect(sharing.page.line == "Sharing · over Tailscale")
+    #expect(sharing.page.dot == .live)
+    #expect(sharing.page.badge == nil)
+    var other = paired
+    other.otherKey = true
+    let caution = try #require(page(state([other], paired: [known], chosen: chosen)))
+    #expect(caution.page.line == "Not the Mac you paired")
+    #expect(caution.page.dot == .caution)
+    #expect(caution.page.badge == nil)
+  }
+
+  @Test("the page's facts say when it was last opened, its address and how fingers point")
+  func pageFacts() throws {
+    let (paired, known) = pairedStudio
+    let chosen = Chosen.mac(choiceID: paired.choiceID)
+    let picks = [paired.choiceID: TouchMode.trackpad]
+    let shown = try #require(page(state([paired], paired: [known], chosen: chosen, picks: picks)))
+    let facts = try #require(shown.facts)
+    #expect(facts.id == paired.choiceID)
+    #expect(facts.lastOpened == "Last opened")
+    #expect(facts.opened == "Not yet")
+    #expect(facts.address == "Address")
+    #expect(facts.reachedAt == "Studio.local")
+    #expect(facts.pointing == MobileSettingsPresenter.pointingMenu(picked: .trackpad))
+    #expect(shown.page.note == nil)
+  }
+
+  @Test("a Mac not paired has no facts, and its note says what Open asks")
+  func unpairedPage() throws {
+    let found = PageFacts(here: .iPad, unpaired: [studio.id])
+    let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
+    #expect(shown.facts == nil)
+    #expect(shown.links == nil)
+    #expect(shown.page.note == MacWords.asksToAllow("Studio", here: .iPad))
+  }
+
+  @Test("the page of a Mac that can't be reached keeps Open")
+  func cantReachKeepsOpen() throws {
+    var (away, known) = pairedStudio
+    (away.online, away.sharing) = (nil, false)
+    known.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let shown = try #require(page(state([away], paired: [known], chosen: .mac(choiceID: away.choiceID))))
+    #expect(shown.page.line == "Can't reach")
+    #expect(shown.page.dot == nil)
+    #expect(shown.page.canOpen)
+    #expect(shown.page.open == "Open Studio")
   }
 
   @Test("the saving mark stands in the bar while the iPad saves, and its card shows only once the person opened it")
@@ -342,9 +415,9 @@ struct MobilePresenterTests {
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: "Studio.local")
     guard case .add(let add) = state([studio], chosen: .add).stage,
-      case .mac(_, let naming, _) = state([studio], chosen: chosen, name: "Maya's iPad").stage,
+      let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
       case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage,
-      case .mac(_, let namingPaired, _) = state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad").stage
+      let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad"))
     else {
       Issue.record("the pages didn't show")
       return
@@ -357,22 +430,23 @@ struct MobilePresenterTests {
         == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya's iPad", placeholder: "iPad")
     )
     #expect(addPaired.naming == nil)
-    #expect(namingPaired == nil)
+    #expect(withPaired.naming == nil)
   }
 
   @Test("on an iPhone, the name field, the tailnet's line and a Mac's page name this iPhone and iOS")
   func iPhoneNamesItself() {
     let chosen = Chosen.mac(choiceID: "Studio.local")
+    let found = PageFacts(here: .iPhone, unpaired: [studio.id])
     guard case .add(let add) = state([studio], chosen: .add, here: .iPhone).stage,
-      case .mac(let page, let naming, _) = state([studio], chosen: chosen, name: "", here: .iPhone).stage
+      let shown = page(state([studio], chosen: chosen, name: "", here: .iPhone, facts: found))
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(add.naming?.label == "Your Mac will see this iPhone as")
     #expect(add.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
-    #expect(naming?.label == "Studio will see this iPhone as")
-    #expect(page.note == "Not opened from this iPhone yet")
+    #expect(shown.naming?.label == "Studio will see this iPhone as")
+    #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
   }
 
   @Test("a visit to a name typed shows on the page for adding a Mac, also once a look lists its Mac")
@@ -451,15 +525,14 @@ struct MobilePresenterTests {
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let scans = ScanFacts(camera: .allowed)
     guard case .add(let page) = state([], scan: scans, here: .iPhone).stage,
-      case .mac(_, _, let note) = state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans)
-        .stage
+      let note = self.page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))?.away
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(page.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
     #expect(page.typedHint.hasSuffix("or its address, or scan the code Echo shows on it."))
-    #expect(note?.text.hasSuffix("or add it by its Tailscale name or by scanning its code.") == true)
+    #expect(note.text.hasSuffix("or add it by its Tailscale name or by scanning its code."))
   }
 
   @Test("the scan sheet is up only while the rule says so, and says how to scan or what was wrong with the last read")
@@ -480,34 +553,23 @@ struct MobilePresenterTests {
     (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
     var paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: away.choiceID)
-    guard case .mac(let page, _, let note) = state([away], paired: [paired], chosen: chosen).stage else {
-      Issue.record("the Mac's page didn't show")
-      return
-    }
+    let shown = try #require(page(state([away], paired: [paired], chosen: chosen)))
     let words = MobileWords.noRouteAway("Studio", scans: false)
-    #expect(note == AwayNoteState(text: words, addByName: MobileWords.addByName))
-    #expect(page.note == nil)
+    #expect(shown.away == AwayNoteState(text: words, addByName: MobileWords.addByName))
+    #expect(shown.page.note == nil)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
-    guard case .mac(let routed, _, let routedNote) = state([away], paired: [paired], chosen: chosen).stage else {
-      Issue.record("the Mac's page didn't show")
-      return
-    }
-    #expect(routedNote == nil)
-    #expect(routed.note == MacWords.notOpened(.iPad))
+    let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))
+    #expect(routed.away == nil)
   }
 
   @Test("a Mac that can be reached has no away note")
-  func reachedMacHasNoAwayNote() {
+  func reachedMacHasNoAwayNote() throws {
     var known = studio
     known.pairedKey = studioKey
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: known.choiceID)
-    guard case .mac(let page, _, let note) = state([known], paired: [paired], chosen: chosen).stage else {
-      Issue.record("the Mac's page didn't show")
-      return
-    }
-    #expect(note == nil)
-    #expect(page.note == MacWords.notOpened(.iPad))
+    let shown = try #require(page(state([known], paired: [paired], chosen: chosen)))
+    #expect(shown.away == nil)
   }
 
   @Test("while connecting, Cancel is in the bar and not on the page")
@@ -662,11 +724,7 @@ struct MobilePresenterTests {
     )
     let picture = visit(.connected(watching))
     let shown = state([studio, work], chosen: .mac(choiceID: work.choiceID), visit: picture, aside: picture.serial)
-    guard case .mac(let page, _, _) = shown.stage else {
-      Issue.record("Work's page didn't show")
-      return
-    }
-    #expect(page.name == "Work")
+    #expect(page(shown)?.page.name == "Work")
     #expect(shown.selected == .mac(work.id))
     #expect(!shown.isOnStage)
     #expect(shown.picture != nil)

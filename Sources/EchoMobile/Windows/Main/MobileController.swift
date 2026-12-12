@@ -274,7 +274,8 @@ final class MobileController {
       savingOpen: savingOpen,
       between: stage?.pane.between ?? false,
       trackpadTip: showsTrackpadTip,
-      trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false
+      trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
+      picks: preferences.pointing
     )
   }
 
@@ -818,6 +819,10 @@ final class MobileController {
     }
     if visit?.shown?.choiceID == id {
       send(.main(.viewer(.leave)))
+    }
+    // Forgotten from its own page, the page gives way to the home, where the Mac no longer is.
+    if chosen == .mac(choiceID: id) {
+      front = .list
     }
   }
 

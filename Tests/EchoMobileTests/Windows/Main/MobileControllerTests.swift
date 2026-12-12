@@ -955,6 +955,39 @@ struct MobileControllerTests {
     #expect(controller.state.settings?.macs.list.macs.map(\.name) == ["Work", "Studio"])
   }
 
+  @Test("Pointing chosen on a Mac's page shows on its page in Settings too, as the two are one choice")
+  func pagePointingIsSettings() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    guard case .mac(let before) = controller.state.stage, let facts = before.facts else {
+      Issue.record("Studio's facts didn't show")
+      return
+    }
+    controller.send(.macPointing(facts.id, 1))
+    guard case .mac(let after) = controller.state.stage else {
+      Issue.record("Studio's page didn't show")
+      return
+    }
+    #expect(after.facts?.pointing.chosen == 1)
+    controller.send(.openSettings)
+    #expect(controller.state.settings?.macs.pointing[facts.id]?.chosen == 1)
+  }
+
+  @Test("Forget on a Mac's page asks as its row does, and gives the window back to the home")
+  func forgetFromPage() async throws {
+    let controller = try await twoPaired()
+    controller.send(.main(.select(.mac("Studio.local"))))
+    guard case .mac(let shown) = controller.state.stage, let links = shown.links else {
+      Issue.record("Studio's links didn't show")
+      return
+    }
+    #expect(links.mac == controller.state.home.menu.macs["Studio.local"])
+    #expect(controller.state.front == .page)
+    controller.send(.settings(try #require(links.mac.forgetEvent)))
+    await eventually { controller.state.home.macs.map(\.name) == ["Work"] }
+    #expect(controller.state.front == .list)
+  }
+
   @Test("forgetting a Mac forgets the name chosen for it")
   func forgetForgetsLook() async throws {
     let defaults = suite.defaults
@@ -1072,11 +1105,11 @@ struct MobileControllerTests {
     try await host.showPicture()
     await eventually { controller.state.isOnStage }
     controller.send(.main(.select(.mac("Work.local"))))
-    guard case .mac(let page, _, _) = controller.state.stage else {
+    guard case .mac(let shown) = controller.state.stage else {
       Issue.record("Work's page didn't show")
       return
     }
-    #expect(page.name == "Work")
+    #expect(shown.page.name == "Work")
     #expect(!controller.state.isOnStage)
     #expect(controller.stage?.visit.shown?.address == "Studio.local")
     #expect(controller.stage?.visit.shown?.ended == false)
@@ -1110,10 +1143,10 @@ struct MobileControllerTests {
 
   // The editor on the page shown beside the Macs, if any.
   private func pageEditor(_ controller: MobileController) -> MacEditorState? {
-    guard case .mac(let page, _, _) = controller.state.stage else {
+    guard case .mac(let shown) = controller.state.stage else {
       return nil
     }
-    return page.editor
+    return shown.page.editor
   }
 
   // Work and Studio are paired and listed, in that order, with neither chosen yet unless a kept choice says one is.

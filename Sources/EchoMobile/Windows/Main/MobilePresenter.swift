@@ -63,6 +63,7 @@ enum MobilePresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   ///   - trackpadTip: Whether the trackpad's first-use card shows.
   ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
+  ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
   static func state(
     macs: [ListedMac],
@@ -96,7 +97,8 @@ enum MobilePresenter {
     savingOpen: Bool,
     between: Bool = false,
     trackpadTip: Bool = false,
-    trackpadRoom: Bool = false
+    trackpadRoom: Bool = false,
+    picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
     let editor = editing.flatMap { MacEditorPresenter.state($0, in: macs, here: facts.here) }
@@ -104,6 +106,7 @@ enum MobilePresenter {
     let live = visit?.ended == false ? visitRow : nil
     let (opening, visiting) = visit?.letIn == true ? (nil, live) : (live, nil)
     let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
+    let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac to choose, the page for adding one shows, chosen in the sidebar. It is chosen too
     // while the choice is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by:
@@ -139,25 +142,40 @@ enum MobilePresenter {
       let field = naming.map {
         nameField(MobileWords.seesAs(row.name, here: facts.here), text: $0, placeholder: ownName)
       }
-      // Settings over the page shows its own editor on the Mac's page there.
-      var shown = MacPagePresenter.page(
-        mac,
-        row: row,
-        facts: facts,
-        opening: opening,
-        visiting: visiting,
-        edit: mac.pairedKey == nil ? nil : MacEditorWords.editLook,
-        editor: settings == nil ? editor : nil
+      var shown = MobileMacPageState(
+        page: page(
+          mac,
+          row: row,
+          facts: facts,
+          opening: opening,
+          visiting: visiting,
+          editor: settings == nil ? editor : nil
+        ),
+        naming: field
       )
-      var away: AwayNoteState?
       if mac.isOutOfReach, !paired.contains(where: { $0.key == mac.pairedKey && !$0.routes.isEmpty }) {
-        shown.note = nil
-        away = AwayNoteState(
+        shown.page.note = nil
+        shown.away = AwayNoteState(
           text: MobileWords.noRouteAway(row.name, scans: scan.camera != nil),
           addByName: MobileWords.addByName
         )
       }
-      stage = .mac(shown, naming: field, away: away)
+      if let known = remembered[mac.id] {
+        shown.facts = MacFactsState(
+          id: known.id,
+          lastOpened: MobileWords.lastOpened,
+          opened: LastOpenedWords.value(
+            facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id],
+            now: facts.now,
+            calendar: facts.calendar
+          ),
+          address: MobileSettingsWords.address,
+          reachedAt: known.detail,
+          pointing: MobileSettingsPresenter.pointingMenu(picked: picks[known.id])
+        )
+        shown.links = MacLinksState(rename: MobileWords.rename, forget: MacWords.forget, mac: known)
+      }
+      stage = .mac(shown)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
       let field = naming.map { nameField(MobileWords.yourMacSees(facts.here), text: $0, placeholder: ownName) }
@@ -189,7 +207,7 @@ enum MobilePresenter {
           rename: MobileWords.rename,
           details: HomeWords.details,
           forget: MacWords.forget,
-          macs: remembered(macs, paired: paired, looks: looks, here: facts.here)
+          macs: remembered
         ),
         editor: editor
       ),
@@ -278,6 +296,35 @@ enum MobilePresenter {
       }
     }
     return rows
+  }
+
+  // A Mac's page as iOS draws it: no badge on its corner and no pencil by its name, as the line under the name says
+  // its state with its row's dot, and how a sharing Mac is reached; the editor of its name and icon opens from the
+  // foot of the page, and Settings over the page shows its own. When it was last opened is among its facts, not a
+  // note under Open.
+  private static func page(
+    _ mac: ListedMac,
+    row: PanelMac,
+    facts: PageFacts,
+    opening: String?,
+    visiting: String?,
+    editor: MacEditorState?
+  ) -> MacPageState {
+    var page = MacPagePresenter.page(
+      mac,
+      row: row,
+      facts: facts,
+      opening: opening,
+      visiting: visiting,
+      edit: nil,
+      editor: editor,
+      saysOpened: false
+    )
+    let route = row.dot == .live ? facts.routes[mac.id] : nil
+    page.badge = nil
+    page.dot = row.dot
+    page.line = HomeWords.line(row.detail, then: route.map(HomeWords.reachedInWords))
+    return page
   }
 
   // The field for this device's name, under what it is for.

@@ -5,7 +5,7 @@ import Testing
 struct MobileStageStateTests {
   @Test("a Mac's page and Add a Mac are pages of lists, and a visit is not")
   func listPages() {
-    #expect(MobileStageState.mac(PreviewStates.sharingPage, naming: nil, away: nil).isListPage)
+    #expect(MobileStageState.mac(PreviewStates.mobilePage).isListPage)
     #expect(MobileStageState.add(PreviewStates.addMacFound).isListPage)
     #expect(MobileStageState.ground.isListPage)
     #expect(!MobileStageState.picture.isListPage)

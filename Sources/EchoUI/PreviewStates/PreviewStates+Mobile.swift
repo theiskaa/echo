@@ -297,7 +297,7 @@
       MobileMainState(
         home: home(homeMacs),
         selected: .mac("isswork"),
-        stage: .mac(mobilePage, naming: nil, away: nil),
+        stage: .mac(mobilePage),
         bar: nil,
         picture: nil,
         isOnStage: false,
@@ -307,10 +307,50 @@
       )
     }
 
-    static var mobilePage: MacPageState {
-      var page = sharingPage
-      page.note = "Not opened from this \(SampleDevice.current.name) yet"
-      return page
+    /// A Mac's page as iOS draws it, from the page the Mac's window draws: no badge on its corner and no pencil, its
+    /// line saying its state after its row's dot, a note only where there is something to do, and, for a paired Mac,
+    /// its facts and the links that rename and forget it.
+    static func mobileMacPage(
+      _ page: MacPageState,
+      line: String,
+      dot: PanelMac.Dot? = nil,
+      note: String? = nil,
+      paired: Bool = true
+    ) -> MobileMacPageState {
+      var page = page
+      (page.badge, page.edit, page.line, page.dot, page.note) = (nil, nil, line, dot, note)
+      let known = pairedMac(page.name, "\(page.id).example.ts.net", page.symbol)
+      return MobileMacPageState(
+        page: page,
+        facts: paired ? macFacts(known) : nil,
+        links: paired ? MacLinksState(rename: "Rename…", forget: "Forget", mac: known) : nil
+      )
+    }
+
+    /// A paired Mac's facts: opened today, its Tailscale name, and fingers pointing as Settings says.
+    static func macFacts(_ mac: RememberedMac) -> MacFactsState {
+      MacFactsState(
+        id: mac.id,
+        lastOpened: "Last opened",
+        opened: "Today at 15:39",
+        address: "Address",
+        reachedAt: mac.detail,
+        pointing: MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0)
+      )
+    }
+
+    /// Rename… and Forget for isswork.
+    static var macLinks: MacLinksState {
+      MacLinksState(
+        rename: "Rename…",
+        forget: "Forget",
+        mac: pairedMac("isswork", "isswork.example.ts.net", "laptopcomputer")
+      )
+    }
+
+    /// isswork's page: sharing, reached over Tailscale.
+    static var mobilePage: MobileMacPageState {
+      mobileMacPage(sharingPage, line: "Sharing · over Tailscale", dot: .live)
     }
 
     /// The window as it opens, before the Macs this device knows are read: nothing in the list, nothing chosen, and
@@ -334,10 +374,15 @@
 
     static var mobileUnpaired: MobileMainState {
       var state = mobileHome
-      var page = mobilePage
-      page.edit = nil
-      page.note = "Opening it asks isswork to allow this \(SampleDevice.current.name)."
-      state.stage = .mac(page, naming: nameFieldTyped, away: nil)
+      var page = mobileMacPage(
+        sharingPage,
+        line: "Sharing · on this network",
+        dot: .live,
+        note: "Opening it asks isswork to allow this \(SampleDevice.current.name).",
+        paired: false
+      )
+      page.naming = nameFieldTyped
+      state.stage = .mac(page)
       return state
     }
 
@@ -351,9 +396,9 @@
 
     static var mobileNoRouteAway: MobileMainState {
       var state = mobileHome
-      var page = cantReachPage
-      page.note = nil
-      state.stage = .mac(page, naming: nil, away: awayNote)
+      var page = mobileMacPage(cantReachPage, line: "Can't reach")
+      page.away = awayNote
+      state.stage = .mac(page)
       return choosing("isswork", saying: "Can't reach", in: state)
     }
 
@@ -383,24 +428,42 @@
     }
 
     /// A Mac's page as iOS shows it, its row chosen.
-    static func mobileMac(_ page: MacPageState, in macs: [HomeMacState] = homeMacs) -> MobileMainState {
+    static func mobileMac(_ page: MobileMacPageState, in macs: [HomeMacState] = homeMacs) -> MobileMainState {
       var state = mobileHome
       state.home.macs = macs
-      state.selected = .mac(page.id)
-      state.stage = .mac(page, naming: nil, away: nil)
+      state.selected = .mac(page.page.id)
+      state.stage = .mac(page)
       return state
+    }
+
+    static var mobileNotSharingPage: MobileMacPageState {
+      mobileMacPage(notSharingPage, line: "Not sharing", note: notSharingPage.note)
+    }
+
+    static var mobileOtherKeyPage: MobileMacPageState {
+      mobileMacPage(notPairedPage, line: "Not the Mac you paired", dot: .caution)
+    }
+
+    static var mobileOfflinePage: MobileMacPageState {
+      mobileMacPage(offlinePage, line: "Offline", note: offlinePage.note)
+    }
+
+    /// The page of the Mac open here, as it stands for the visit's first moments: its button shows the visit.
+    static var mobileOpenHerePage: MobileMacPageState {
+      var shown = mobileMacPage(sharingPage, line: "Open here", dot: .open)
+      shown.page.open = "Show isswork"
+      return shown
     }
 
     /// isswork's page before a look says how it is reached.
     static var mobileLooking: MobileMainState {
-      var page = notAskedPage
-      page.note = mobilePage.note
+      let page = mobileMacPage(notAskedPage, line: "Looking…")
       return choosing("isswork", saying: "Looking…", action: .open("Open"), in: mobileMac(page))
     }
 
     /// isswork's page while it is out of reach, with a route kept to it.
     static var mobileCantReach: MobileMainState {
-      choosing("isswork", saying: "Can't reach", in: mobileMac(cantReachPage))
+      choosing("isswork", saying: "Can't reach", in: mobileMac(mobileMacPage(cantReachPage, line: "Can't reach")))
     }
 
     /// The page for adding a Mac, chosen, beside the Macs a look found.
@@ -792,10 +855,10 @@
       var state = mobileHome
       state.home.macs[0].name = "Desk"
       state.home.macs[0].symbol = MacIcon.macMini.symbol
-      if case .mac(var page, let naming, let away) = state.stage {
-        page.name = "Desk"
-        page.symbol = MacIcon.macMini.symbol
-        state.stage = .mac(page, naming: naming, away: away)
+      if case .mac(var shown) = state.stage {
+        shown.page.name = "Desk"
+        shown.page.symbol = MacIcon.macMini.symbol
+        state.stage = .mac(shown)
       }
       return state
     }
@@ -814,11 +877,11 @@
       return state
     }
 
-    /// isswork's page with the editor of its name and icon open, from the pencil beside its name.
+    /// isswork's page with the editor of its name and icon open, from Rename… at its foot.
     static var mobilePageEditing: MobileMainState {
       var state = mobileRenaming
-      if case .mac(var page, let naming, let away) = state.stage {
-        page.editor = editor(
+      if case .mac(var shown) = state.stage {
+        shown.page.editor = editor(
           .mac("isswork"),
           place: .onPage,
           name: "Desk",
@@ -826,7 +889,7 @@
           icon: .macMini,
           note: "Only this \(SampleDevice.current.name) uses this name."
         )
-        state.stage = .mac(page, naming: naming, away: away)
+        state.stage = .mac(shown)
       }
       return state
     }
@@ -856,9 +919,13 @@
         PreviewSample(name: "mac-looking", state: mobileLooking),
         PreviewSample(name: "mac-cant-reach", state: mobileCantReach),
         PreviewSample(name: "mac-away", state: mobileNoRouteAway),
-        PreviewSample(name: "mac-not-sharing", state: mobileMac(notSharingPage, in: withWork(homeNotSharing))),
-        PreviewSample(name: "mac-other-key", state: mobileMac(notPairedPage, in: withWork(homeOtherKey))),
-        PreviewSample(name: "mac-offline", state: mobileMac(offlinePage)),
+        PreviewSample(name: "mac-not-sharing", state: mobileMac(mobileNotSharingPage, in: withWork(homeNotSharing))),
+        PreviewSample(name: "mac-other-key", state: mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey))),
+        PreviewSample(
+          name: "mac-offline",
+          state: mobileMac(mobileOfflinePage, in: [homeWork, homeStudio, homeOffline])
+        ),
+        PreviewSample(name: "mac-open-here", state: mobileMac(mobileOpenHerePage)),
         PreviewSample(name: "opening", state: mobileOpening),
         PreviewSample(name: "first-launch", state: mobileFirstLaunch),
         PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),

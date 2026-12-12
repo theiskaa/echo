@@ -183,9 +183,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
 
   @ViewBuilder private var stage: some View {
     switch state.stage {
-    case .mac(let page, let naming, let away):
+    case .mac(let page):
       PageScroll {
-        macPage(page, naming: naming, away: away)
+        macPage(page)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
@@ -247,24 +247,32 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View 
     state.strip == nil ? .zero : stripHeight + KeyRowLayout.lift
   }
 
-  // A Mac's page with what iOS adds in its two slots. The name's field is as wide as the page once text is at an
-  // accessibility size, where a name is cut in less.
-  private func macPage(_ page: MacPageState, naming: NameFieldState?, away: AwayNoteState?) -> some View {
+  // A Mac's page with what iOS adds in its two slots: above Open the name's field, as wide as the page once text is at
+  // an accessibility size, where a name is cut in less; below it the away note, a paired Mac's facts, and the links
+  // that rename and forget it.
+  private func macPage(_ shown: MobileMacPageState) -> some View {
     MacPage(
-      page: page,
+      page: shown.page,
       send: { send(.main($0)) },
       above: {
-        if let naming {
+        if let naming = shown.naming {
           NameField(field: naming, send: send)
             .frame(maxWidth: textSize.isAccessibilitySize ? nil : MainLayout.nameField)
         }
       },
       below: {
-        if let away {
+        if let away = shown.away {
           FormGroup(look: .page) {
             NoteRow(text: away.text, action: FormAction(title: away.addByName) { send(.main(.select(.add))) })
           }
           .padding(.top, Spacing.s)
+        }
+        if let facts = shown.facts {
+          MacFacts(facts: facts, send: send)
+            .padding(.top, Spacing.m)
+        }
+        if let links = shown.links {
+          MacPageLinks(links: links, id: shown.page.id, editor: shown.page.editor, send: send)
         }
       }
     )

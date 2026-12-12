@@ -264,9 +264,9 @@
         ),
         PreviewSample(
           name: "home-offline",
-          state: atHome(mobileMac(offlinePage, in: [homeWork, homeStudio, homeOffline]))
+          state: atHome(mobileMac(mobileOfflinePage, in: [homeWork, homeStudio, homeOffline]))
         ),
-        PreviewSample(name: "home-other-key", state: atHome(mobileMac(notPairedPage, in: withWork(homeOtherKey)))),
+        PreviewSample(name: "home-other-key", state: atHome(mobileMac(mobileOtherKeyPage, in: withWork(homeOtherKey)))),
         PreviewSample(name: "home-found-first", state: mobileHomeFound(paired: false)),
         PreviewSample(name: "home-found", state: mobileHomeFound(paired: true)),
         PreviewSample(name: "home-long", state: atHome(mobileWatching, macs: [homeStudio] + homeLong)),

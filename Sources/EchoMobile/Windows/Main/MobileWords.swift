@@ -10,6 +10,10 @@ enum MobileWords {
     localized: "Rename…",
     comment: "iPad: in the menu of a paired Mac's row in the sidebar; opens the editor of its name and icon"
   )
+  static let lastOpened = String(
+    localized: "Last opened",
+    comment: "A paired Mac's page on iOS: before when it was last opened from this device"
+  )
   static let getEcho = String(
     localized: "Echo needs to be open on your Mac too. Get it at echotail.net.",
     comment: "iPad: on the page for adding a Mac, above Share"
