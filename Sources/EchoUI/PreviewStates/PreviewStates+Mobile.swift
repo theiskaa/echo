@@ -17,40 +17,38 @@
       return field
     }
 
+    /// What the Mac will see this device as, under the scan card, until it first pairs.
+    static var seenAs: SeenAsState {
+      let device = SampleDevice.current.name
+      return SeenAsState(lead: "Your Mac will see this \(device) as", name: device, change: "Change")
+    }
+
+    /// The page with a Mac found on this network, on a device that can't scan.
     static var addMacFound: AddMacPageState {
       AddMacPageState(
         title: "Add a Mac",
-        getEcho: "Echo needs to be open on your Mac too. Get it at echotail.net.",
-        share: "Share",
-        link: URL(string: "https://echotail.net"),
-        nearby: "Pair while you're near your Mac: someone at it needs to click Allow.",
-        naming: nameField,
         scan: nil,
-        network: "On this network",
-        macs: [sidebarMacs[0]],
+        seenAs: seenAs,
+        network: "Nearby on this network",
+        macs: [sidebarMacs[1]],
         pair: "Pair",
-        isLooking: false,
-        lookingTitle: "Looking for your Macs…",
+        looking: nil,
         localNetwork: nil,
         openSettings: "Open Settings",
-        noNew: nil,
-        tailscale: "Over Tailscale",
-        typedHint: """
-          \(SampleDevice.current.system) doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, \
-          such as studio.example.ts.net, or its address.
-          """,
-        typedPlaceholder: "Name or address",
+        tailscale: "Or type its Tailscale name",
+        typedPlaceholder: "studio.example.ts.net",
         typed: "",
         canPairTyped: false,
-        lookAgain: "Look Again"
+        getEcho: "No Echo on your Mac yet? Get it at echotail.net.",
+        share: "Share",
+        link: URL(string: "https://echotail.net")
       )
     }
 
     static var addMacLooking: AddMacPageState {
       var page = addMacFound
       page.macs = []
-      page.isLooking = true
-      page.lookAgain = nil
+      page.looking = "Looking for your Macs…"
       return page
     }
 
@@ -69,34 +67,31 @@
       return page
     }
 
-    /// A look that found only Macs already paired, once this device has its name.
+    /// A look that found only Macs already paired, once this device has paired: no line about its name, and no Macs
+    /// nearby to say.
     static var addMacOnlyPaired: AddMacPageState {
       var page = addMacFound
-      page.naming = nil
+      page.seenAs = nil
       page.macs = []
-      page.noNew = "No new Macs on this network. Your Macs are in the sidebar."
+      page.network = nil
       return page
     }
 
-    /// Scan, as a device that can scan shows it first on the page.
-    static var scanSection: ScanSectionState {
-      ScanSectionState(
-        title: "Scan",
-        code: "The code Echo shows on your Mac",
+    /// The scan card, as a device that can scan shows it first on the page.
+    static var scanHero: ScanHeroState {
+      ScanHeroState(
+        lead: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
+        detail: "Scan the code it shows, then click Allow on the Mac.",
+        scan: "Scan Code",
         note: nil,
-        openSettings: nil,
-        footnote: "On your Mac, choose Pair iPhone or iPad in Echo's menu. Only a Mac you are at can be scanned."
+        openSettings: nil
       )
     }
 
-    /// The page with Scan first, and the hint under the Tailscale field ending with it.
+    /// The page with the scan card first.
     static var addMacScan: AddMacPageState {
       var page = addMacFound
-      page.scan = scanSection
-      page.typedHint = """
-        \(SampleDevice.current.system) doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, \
-        such as studio.example.ts.net, or its address, or scan the code Echo shows on it.
-        """
+      page.scan = scanHero
       return page
     }
 
@@ -128,6 +123,41 @@
         PreviewSample(name: "Scan", state: addMacScan),
         PreviewSample(name: "The camera denied", state: addMacScanDenied),
         PreviewSample(name: "The camera restricted", state: addMacScanRestricted),
+      ]
+    }
+
+    /// The scan sheet's wait on Studio while it connects, before Studio has the code's proof.
+    static var scanConnecting: ScanWaitState {
+      ScanWaitState(
+        scanned: "Scanned Studio",
+        mac: "macstudio",
+        device: SampleDevice.current.symbol,
+        title: "Connecting to Studio…",
+        detail: nil,
+        waiting: "Waiting for Studio",
+        cancel: "Cancel"
+      )
+    }
+
+    /// The scan sheet's wait once Studio asks to allow this device.
+    static var scanAllow: ScanWaitState {
+      var wait = scanConnecting
+      wait.title = "Click Allow on Studio"
+      wait.detail = """
+        The sheet that showed the code now asks to allow this \(SampleDevice.current.name). No numbers to compare.
+        """
+      return wait
+    }
+
+    /// The scan sheet after a read: connecting, then waiting for Allow.
+    static var scanWaits: [PreviewSample<ScanSheetState>] {
+      var connecting = scanSheet
+      connecting.wait = scanConnecting
+      var allow = scanSheet
+      allow.wait = scanAllow
+      return [
+        PreviewSample(name: "Connecting", state: connecting),
+        PreviewSample(name: "Waiting for Allow", state: allow),
       ]
     }
 
@@ -939,6 +969,8 @@
         PreviewSample(name: "scan", state: mobileScanning(scanSheets[0].state)),
         PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
         PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),
+        PreviewSample(name: "scanned-connecting", state: mobileScanning(scanWaits[0].state)),
+        PreviewSample(name: "scanned-allow", state: mobileScanning(scanWaits[1].state)),
         PreviewSample(name: "scan-connecting", state: mobileScannedConnecting),
         PreviewSample(name: "scan-waiting", state: mobileScannedWaiting),
         PreviewSample(name: "connecting", state: mobileConnecting(connecting)),

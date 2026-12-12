@@ -60,6 +60,8 @@ final class MobileController {
   private var cameraAccess: CameraAccess?
   // The last read that wasn't a code to act on, while the scan sheet says so.
   private var refused: ScanRead?
+  // What the Mac just scanned is called, which the scan sheet says while it waits on it.
+  private var scanned: String?
   // How many codes were read and taken.
   private var reads = 0
 
@@ -195,6 +197,13 @@ final class MobileController {
         self?.letIn = true
       }
     }
+    // The scan sheet, while it waits on the Mac just scanned, follows that Mac's visit, and comes down as the visit
+    // is let in, ends or goes.
+    follow { [weak self] in
+      self?.visit?.shown.map { ScanSheetRule.Visit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
+    } apply: { [weak self] visit in
+      self?.scanSheet.visit(visit)
+    }
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
     keyboards = Task { [weak self] in
@@ -244,7 +253,13 @@ final class MobileController {
       name: preferences.name,
       ownName: kind.defaultName,
       typed: typed,
-      scan: ScanFacts(camera: cameraAccess, isUp: scanSheet.isUp, refused: refused, reads: reads),
+      scan: ScanFacts(
+        camera: cameraAccess,
+        isUp: scanSheet.isUp,
+        refused: refused,
+        reads: reads,
+        waitsFor: scanSheet.waits ? scanned : nil
+      ),
       front: front,
       columns: columns,
       settings: settings.isOpen
@@ -379,6 +394,9 @@ final class MobileController {
       chosen = .add
       front = .page
       stepAside()
+    case .deviceName:
+      keepLook(settings.open())
+      openPages([.section(.general)])
     case .name(let text):
       preferences.name = MacName.typed(text)
     case .editMac(let id):
@@ -472,6 +490,10 @@ final class MobileController {
     case .scan(.read(let code)):
       read(code.text)
     case .scan(.cancel):
+      // Cancel while the sheet waits on the Mac just scanned withdraws the request, as the visit's own Cancel does.
+      if scanSheet.waits {
+        send(.main(.viewer(.leave)))
+      }
       closeScan()
     case .scan(.failed):
       closeScan()
@@ -483,6 +505,7 @@ final class MobileController {
   private func closeScan() {
     noting?.cancel()
     refused = nil
+    scanned = nil
     scanSheet.close()
   }
 
@@ -545,7 +568,9 @@ final class MobileController {
   // A code was read and taken: it is felt and said, and its Mac opens.
   private func take(_ invite: Invite, of mac: PairedMac?) {
     reads += 1
-    AccessibilityNotification.Announcement(MobileWords.scanned(name(invite, of: mac)))
+    let name = name(invite, of: mac)
+    scanned = name
+    AccessibilityNotification.Announcement(MobileWords.scanned(name))
       .post()
     #if DEBUG
       if scanHold > .zero {
@@ -553,7 +578,9 @@ final class MobileController {
         // camera.
         Task { [clock, scanHold] in
           try? await clock.sleep(for: scanHold)
-          open(invite, of: mac)
+          if scanSheet.waits {
+            open(invite, of: mac)
+          }
         }
         return
       }

@@ -16,16 +16,12 @@ enum MobileWords {
     comment: "A paired Mac's page on iOS: before when it was last opened from this device"
   )
   static let getEcho = String(
-    localized: "Echo needs to be open on your Mac too. Get it at echotail.net.",
-    comment: "iPad: on the page for adding a Mac, above Share"
+    localized: "No Echo on your Mac yet? Get it at echotail.net.",
+    comment: "Add a Mac: at the page's foot, beside Share"
   )
   static let share = String(
     localized: "Share",
     comment: "iPad: shares where Echo for the Mac is downloaded, to send it to the Mac"
-  )
-  static let pairNearby = String(
-    localized: "Pair while you're near your Mac: someone at it needs to click Allow.",
-    comment: "Add a Mac: under the Macs found on this network"
   )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
   static let noneNearby = String(
@@ -36,65 +32,29 @@ enum MobileWords {
     localized: "Open Settings",
     comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
   )
-  static let noNewMacs = String(
-    localized: "No new Macs on this network. Your Macs are in the sidebar.",
-    comment: "Add a Mac: a look ended and found only Macs that are already paired"
+  static let nearby = String(
+    localized: "Nearby on this network",
+    comment: "Add a Mac: the heading over the Macs found on the local network"
   )
-  static let overTailscale = String(
-    localized: "Over Tailscale",
+  static let typeTailscaleName = String(
+    localized: "Or type its Tailscale name",
     comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
   )
-
-  /// Under the field for a Mac's Tailscale name or address: the system doesn't let Echo list the tailnet's Macs, as the
-  /// Mac's own window does, so the person types one, or, where the device can scan, scans the code the Mac shows.
-  static func typedHint(_ here: Here, scans: Bool) -> String {
-    switch (here, scans) {
-    case (.mac, false), (.iPad, false):
-      String(
-        localized: """
-          iPadOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
-          studio.example.ts.net, or its address.
-          """,
-        comment: "Add a Mac on iPad: under the field for a Mac's Tailscale name or address and its Pair"
-      )
-    case (.iPhone, false):
-      String(
-        localized: """
-          iOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
-          studio.example.ts.net, or its address.
-          """,
-        comment: "Add a Mac on iPhone: under the field for a Mac's Tailscale name or address and its Pair"
-      )
-    case (.mac, true), (.iPad, true):
-      String(
-        localized: """
-          iPadOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
-          studio.example.ts.net, or its address, or scan the code Echo shows on it.
-          """,
-        comment: "Add a Mac on an iPad that can scan: under the field for a Mac's Tailscale name or address"
-      )
-    case (.iPhone, true):
-      String(
-        localized: """
-          iOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
-          studio.example.ts.net, or its address, or scan the code Echo shows on it.
-          """,
-        comment: "Add a Mac on an iPhone that can scan: under the field for a Mac's Tailscale name or address"
-      )
-    }
-  }
-
-  static let scan = String(
-    localized: "Scan",
-    comment: "Add a Mac: the first section's title and its button, which opens the camera to scan a Mac's code"
+  static let change = String(
+    localized: "Change",
+    comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"
+  )
+  static let scanLead = String(
+    localized: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
+    comment: "Add a Mac: the scan card's first sentence, where the Mac shows its code"
+  )
+  static let scanDetail = String(
+    localized: "Scan the code it shows, then click Allow on the Mac.",
+    comment: "Add a Mac: the scan card's second sentence"
   )
   static let scanCode = String(
-    localized: "The code Echo shows on your Mac",
-    comment: "Add a Mac: the row beside Scan, what the camera is pointed at"
-  )
-  static let scanFootnote = String(
-    localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu. Only a Mac you are at can be scanned.",
-    comment: "Add a Mac: under Scan, where the Mac shows its code, and that a Mac somewhere else can't be scanned"
+    localized: "Scan Code",
+    comment: "Add a Mac: the scan card's button, which opens the camera to scan a Mac's code"
   )
   static let cameraDenied = String(
     localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
@@ -155,9 +115,47 @@ enum MobileWords {
   static func scanned(_ name: String) -> String {
     String(localized: "Scanned \(name).", comment: "VoiceOver: a Mac's code was read; the name is the Mac's")
   }
+
+  static func scannedMac(_ name: String) -> String {
+    String(localized: "Scanned \(name)", comment: "The scan sheet after a read: the chip where the code was")
+  }
+
+  static func connectingTo(_ name: String) -> String {
+    String(
+      localized: "Connecting to \(name)…",
+      comment: "The scan sheet after a read: the card's title until the Mac has the code's proof"
+    )
+  }
+
+  static func clickAllow(_ name: String) -> String {
+    String(
+      localized: "Click Allow on \(name)",
+      comment: "The scan sheet after a read: the card's title once the Mac asks to allow this device"
+    )
+  }
+
+  static func waitingFor(_ name: String) -> String {
+    String(localized: "Waiting for \(name)", comment: "The scan sheet after a read: beside the card's spinner")
+  }
+
+  static func sheetAsks(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "The sheet that showed the code now asks to allow this iPad. No numbers to compare.",
+        comment: "The scan sheet on iPad after a read: under Click Allow"
+      )
+    case .iPhone:
+      String(
+        localized: "The sheet that showed the code now asks to allow this iPhone. No numbers to compare.",
+        comment: "The scan sheet on iPhone after a read: under Click Allow"
+      )
+    }
+  }
+
   static let typedPlaceholder = String(
-    localized: "Name or address",
-    comment: "iPad: in the field for a Mac's Tailscale name or address while nothing is typed"
+    localized: "studio.example.ts.net",
+    comment: "Add a Mac: in the field for a Mac's Tailscale name while nothing is typed, an example of one"
   )
   static let addByName = String(
     localized: "Add by Name",
@@ -205,12 +203,12 @@ enum MobileWords {
     case .mac, .iPad:
       String(
         localized: "Your Mac will see this iPad as",
-        comment: "iPad: over the field for this iPad's name on the page for adding a Mac, until it first pairs"
+        comment: "iPad: before this iPad's name, under the scan card on the page for adding a Mac, until it first pairs"
       )
     case .iPhone:
       String(
         localized: "Your Mac will see this iPhone as",
-        comment: "iPhone: over the field for this iPhone's name on the page for adding a Mac, until it first pairs"
+        comment: "iPhone: before this iPhone's name, under the scan card on Add a Mac, until it first pairs"
       )
     }
   }

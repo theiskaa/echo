@@ -178,7 +178,9 @@ struct MobileControllerScanTests {
     #expect(await store.macs == [studio])
   }
 
-  @Test("the camera stops the moment a read is taken, as the sheet is put away, and as the scene leaves the front")
+  @Test(
+    "the camera stops the moment a read is taken, the sheet staying to wait on its Mac, as the sheet is put away, and as the scene leaves the front"
+  )
   func cameraStops() async throws {
     let (controller, _) = try await scanning()
     for phase in [ScenePhase.inactive, .background] {
@@ -194,7 +196,7 @@ struct MobileControllerScanTests {
     await eventually { controller.cameraRuns }
     controller.send(read(Invite.sample(for: studioKey).text))
     #expect(!controller.cameraRuns)
-    #expect(controller.state.scan == nil)
+    #expect(controller.state.scan?.wait != nil)
   }
 
   @Test("a code read once the sheet is down opens nothing")
@@ -265,6 +267,54 @@ struct MobileControllerScanTests {
     #expect(controller.state.selected == .add)
   }
 
+  @Test(
+    "after a read the sheet waits where the person scanned, says to click Allow once the Mac asks, and gives way as the Mac lets this device in"
+  )
+  func waitsOnTheSheet() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let (controller, _) = try await scanning(link: viewer)
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.state.scan?.wait?.scanned == "Scanned Studio")
+    #expect(controller.state.scan?.wait?.title == "Connecting to Studio…")
+    try #require(await host.saysHello())
+    try await host.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairInvite = try await host.control.receive() else {
+      Issue.record("no proof of the code came")
+      return
+    }
+    await eventually { controller.state.scan?.wait?.title == "Click Allow on Studio" }
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually { controller.stage?.visit.shown?.letIn == true }
+    await eventually { controller.state.scan == nil }
+  }
+
+  @Test("Cancel on the waiting sheet withdraws the request and comes back to the page for adding a Mac")
+  func cancelWithdraws() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let work = PairedMac(name: "Work", address: "work.local", key: .sample("Work"), mayConnectHere: false)
+    let (controller, _) = try await scanning(paired: [work], link: viewer)
+    controller.send(read(Invite.sample(for: studioKey).text))
+    try #require(await host.saysHello())
+    controller.send(.scan(.cancel))
+    #expect(controller.state.scan == nil)
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+  }
+
+  @Test("an ending closes the waiting sheet and shows on the page")
+  func endingClosesSheet() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.state.scan?.wait != nil)
+    await eventually { controller.stage?.visit.shown?.ended == true }
+    await eventually { controller.state.scan == nil }
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
+    #expect(controller.state.stage == .message(message))
+  }
+
   @Test("a paired Mac's code opens that Mac, its row chosen, expecting the key it was paired with")
   func opensPaired() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -282,17 +332,17 @@ struct MobileControllerScanTests {
     let (controller, _) = try await scanning()
     controller.send(read(Invite.sample(for: studioKey).text))
     await eventually { controller.stage?.visit.shown?.ended == true }
-    #expect(controller.state.scan == nil)
+    await eventually { controller.state.scan == nil }
     controller.send(.main(.viewer(.scanAgain)))
     #expect(controller.stage?.visit.shown == nil)
     await eventually { controller.state.scan != nil }
   }
 
-  @Test("a read held by a debug launch closes the sheet at once and dials only once its hold is over")
+  @Test("a read held by a debug launch keeps the sheet waiting and dials only once its hold is over")
   func held() async throws {
     let (controller, _) = try await scanning(hold: .seconds(70))
     controller.send(read(Invite.sample(for: studioKey).text))
-    #expect(controller.state.scan == nil)
+    #expect(controller.state.scan?.wait?.detail == nil)
     await eventually { clock.sleeping == 1 }
     #expect(dials.all.isEmpty)
     clock.advance(by: .seconds(70))

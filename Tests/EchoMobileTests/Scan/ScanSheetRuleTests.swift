@@ -33,12 +33,65 @@ struct ScanSheetRuleTests {
     #expect(rule.cameraRuns)
   }
 
-  @Test("a read that opens a visit brings the sheet down and stops the camera at once")
-  func comesDown() {
+  // The sheet after a read that opens a visit.
+  private var waiting: ScanSheetRule {
     var rule = scanning
     rule.read(pair)
-    #expect(!rule.isUp)
+    return rule
+  }
+
+  @Test("a read that opens a visit stops the camera at once and keeps the sheet up, waiting")
+  func waitsAfterRead() {
+    let rule = waiting
+    #expect(rule.isUp)
+    #expect(rule.waits)
     #expect(!rule.cameraRuns)
+    #expect(!scanning.waits)
+  }
+
+  @Test("the scan sheet stays up while a visit begun by its scan connects or waits for Allow, also before its dial")
+  func staysWhileVisitWaits() {
+    var rule = waiting
+    rule.visit(nil)
+    #expect(rule.waits)
+    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: false))
+    #expect(rule.waits)
+    #expect(!rule.cameraRuns)
+  }
+
+  @Test("it closes as the Mac lets this device in")
+  func closesWhenLetIn() {
+    var rule = waiting
+    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: true, ended: false))
+    #expect(!rule.isUp)
+  }
+
+  @Test("it closes at any ending, which shows on the page")
+  func closesAtEnding() {
+    var rule = waiting
+    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: true))
+    #expect(!rule.isUp)
+  }
+
+  @Test("Cancel closes it, and so does its visit going once it has shown")
+  func closesWhenWithdrawn() {
+    var cancelled = waiting
+    cancelled.close()
+    #expect(!cancelled.isUp)
+    var left = waiting
+    left.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: false))
+    left.visit(nil)
+    #expect(!left.isUp)
+  }
+
+  @Test("a visit not begun by a scan never holds it up, and never brings it down while the person scans")
+  func otherVisits() {
+    var rule = waiting
+    rule.visit(ScanSheetRule.Visit(scanned: false, letIn: false, ended: false))
+    #expect(!rule.isUp)
+    var aiming = scanning
+    aiming.visit(ScanSheetRule.Visit(scanned: false, letIn: true, ended: false))
+    #expect(aiming.cameraRuns)
   }
 
   @Test("a read while the sheet is down never brings it up")

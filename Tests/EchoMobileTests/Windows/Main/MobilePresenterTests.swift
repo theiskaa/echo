@@ -344,8 +344,7 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.isLooking)
-    #expect(page.lookAgain == nil)
+    #expect(page.looking == MacWords.lookingForMacs)
   }
 
   @Test("until the paired Macs are read, nothing is chosen and the page is bare")
@@ -383,95 +382,64 @@ struct MobilePresenterTests {
     #expect([found, looking, unlooked].allSatisfy { $0.localNetwork == nil })
   }
 
-  @Test("the add page names its two sections")
-  func addPageNamesSections() {
-    guard case .add(let page) = state([]).stage else {
-      Issue.record("the add page didn't show")
-      return
-    }
-    #expect(page.network == MacWords.onThisNetwork)
-    #expect(page.tailscale == MobileWords.overTailscale)
-  }
-
-  @Test("Look Again is offered only once a look has ended")
-  func lookAgainOnceLookEnded() {
-    guard case .add(let first) = state([], looking: true).stage,
-      case .add(let again) = state([studio], chosen: .add, looking: true, foundNearby: true).stage,
-      case .add(let none) = state([], foundNearby: false).stage,
-      case .add(let found) = state([studio], chosen: .add, foundNearby: true).stage
-    else {
-      Issue.record("the add page didn't show")
-      return
-    }
-    #expect([first, again].allSatisfy { $0.lookAgain == nil })
-    #expect([none, found].allSatisfy { $0.lookAgain == MacWords.lookAgain })
-  }
-
-  @Test("a look that found only Macs already paired says they are in the sidebar")
-  func onlyPairedSaysSidebar() {
+  @Test("Nearby shows only with a Mac found, a look under way, or the Local Network note")
+  func nearbyOnlyWithSomething() {
     var known = studio
     known.pairedKey = studioKey
     let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
-    guard case .add(let ended) = state([known], paired: paired, chosen: .add, foundNearby: true).stage,
-      case .add(let looking) = state([known], paired: paired, chosen: .add, looking: true, foundNearby: true).stage,
+    guard case .add(let found) = state([studio], chosen: .add, foundNearby: true).stage,
+      case .add(let looking) = state([], looking: true).stage,
+      case .add(let none) = state([], foundNearby: false).stage,
+      case .add(let onlyPaired) = state([known], paired: paired, chosen: .add, foundNearby: true).stage,
       case .add(let unlooked) = state([known], paired: paired, chosen: .add).stage
     else {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(ended.macs.isEmpty)
-    #expect(ended.noNew == MobileWords.noNewMacs)
-    #expect(ended.localNetwork == nil)
-    #expect([looking, unlooked].allSatisfy { $0.noNew == nil })
+    #expect(found.network == "Nearby on this network")
+    #expect(found.macs.map(\.id) == ["Studio.local"])
+    #expect(looking.network == "Nearby on this network")
+    #expect(none.network == "Nearby on this network")
+    #expect(none.localNetwork == MobileWords.noneNearby)
+    #expect(onlyPaired.network == nil)
+    #expect(onlyPaired.macs.isEmpty)
+    #expect(onlyPaired.localNetwork == nil)
+    #expect(unlooked.network == nil)
   }
 
-  @Test("a look that found a Mac to pair doesn't say there are none")
-  func macToPairSaysNothing() {
-    var known = studio
-    known.pairedKey = studioKey
-    let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
-    let mini = ListedMac(
-      id: "Mini.local",
-      name: "Mini",
-      address: "Mini.local",
-      online: true,
-      sharing: true,
-      otherKey: false
-    )
-    guard case .add(let found) = state([known, mini], paired: paired, chosen: .add, foundNearby: true).stage,
-      case .add(let none) = state([], foundNearby: false).stage
+  @Test("until the first pairing one line says how this device shows on the Mac, with Change")
+  func seenAsUntilPaired() {
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    guard case .add(let add) = state([studio], chosen: .add).stage,
+      case .add(let named) = state([studio], chosen: .add, name: "Maya's iPad").stage,
+      case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage
     else {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(found.macs.map(\.id) == ["Mini.local"])
-    #expect([found, none].allSatisfy { $0.noNew == nil })
+    #expect(add.seenAs == SeenAsState(lead: "Your Mac will see this iPad as", name: "iPad", change: "Change"))
+    #expect(named.seenAs?.name == "Maya's iPad")
+    #expect(addPaired.seenAs == nil)
   }
 
-  @Test("the name field shows until the first pairing")
+  @Test("the name field shows on a Mac's page until the first pairing")
   func nameFieldUntilPaired() {
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let chosen = Chosen.mac(choiceID: "Studio.local")
-    guard case .add(let add) = state([studio], chosen: .add).stage,
-      let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
-      case .add(let addPaired) = state([studio], paired: [paired], chosen: .add).stage,
+    guard let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
       let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad"))
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(
-      add.naming == NameFieldState(label: MobileWords.yourMacSees(.iPad), text: "", placeholder: MobileWords.iPad)
-    )
-    #expect(
       naming
         == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya's iPad", placeholder: "iPad")
     )
-    #expect(addPaired.naming == nil)
     #expect(withPaired.naming == nil)
   }
 
-  @Test("on an iPhone, the name field, the tailnet's line and a Mac's page name this iPhone and iOS")
+  @Test("on an iPhone, the line about its name and a Mac's page name this iPhone")
   func iPhoneNamesItself() {
     let chosen = Chosen.mac(choiceID: "Studio.local")
     let found = PageFacts(here: .iPhone, unpaired: [studio.id])
@@ -481,8 +449,7 @@ struct MobilePresenterTests {
       Issue.record("the pages didn't show")
       return
     }
-    #expect(add.naming?.label == "Your Mac will see this iPhone as")
-    #expect(add.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
+    #expect(add.seenAs?.lead == "Your Mac will see this iPhone as")
     #expect(shown.naming?.label == "Studio will see this iPhone as")
     #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
   }
@@ -504,35 +471,38 @@ struct MobilePresenterTests {
     #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
   }
 
-  @Test("the add page shows Scan first where the device can scan, before the camera was asked for and once allowed")
+  @Test("the scan card says what to do on the Mac, then Scan Code, before the camera was asked for and once allowed")
   func scanFirst() {
     for camera in [CameraAccess.notAsked, .allowed] {
       guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
         Issue.record("the add page didn't show")
         return
       }
-      let scan = ScanSectionState(
-        title: MobileWords.scan,
-        code: MobileWords.scanCode,
+      let scan = ScanHeroState(
+        lead: "On your Mac, open Echo's menu and choose Pair iPhone or iPad.",
+        detail: "Scan the code it shows, then click Allow on the Mac.",
+        scan: "Scan Code",
         note: nil,
-        openSettings: nil,
-        footnote: MobileWords.scanFootnote
+        openSettings: nil
       )
       #expect(page.scan == scan)
     }
   }
 
-  @Test("there is no Scan where the device can't scan, and no line says to scan")
+  @Test("with no scanner the page opens with the Macs nearby, and the field's example is a Tailscale name")
   func noScan() {
-    guard case .add(let page) = state([]).stage else {
+    guard case .add(let page) = state([studio], chosen: .add, foundNearby: true).stage else {
       Issue.record("the add page didn't show")
       return
     }
     #expect(page.scan == nil)
-    #expect(page.typedHint == MobileWords.typedHint(.iPad, scans: false))
+    #expect(page.network != nil)
+    #expect(page.tailscale == "Or type its Tailscale name")
+    #expect(page.typedPlaceholder == "studio.example.ts.net")
+    #expect(page.getEcho == "No Echo on your Mac yet? Get it at echotail.net.")
   }
 
-  @Test("a camera the person said no to says where to turn it on, and one the device keeps off has no button")
+  @Test("with the camera refused the card says so in place of the button, with Open Settings only where it helps")
   func cameraOff() {
     guard case .add(let denied) = state([], scan: ScanFacts(camera: .denied)).stage,
       case .add(let restricted) = state([], scan: ScanFacts(camera: .restricted), here: .iPhone).stage
@@ -556,21 +526,34 @@ struct MobilePresenterTests {
     #expect(page.scan?.openSettings == nil)
   }
 
-  @Test("where the device can scan, the Tailscale hint and a Mac with no route away end with scanning its code")
-  func hintsEndWithScanning() {
+  @Test("where the device can scan, a Mac with no route away ends with scanning its code")
+  func awayEndsWithScanning() throws {
     var away = studio
     (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
     let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
     let scans = ScanFacts(camera: .allowed)
-    guard case .add(let page) = state([], scan: scans, here: .iPhone).stage,
-      let note = self.page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))?.away
-    else {
-      Issue.record("the pages didn't show")
-      return
-    }
-    #expect(page.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
-    #expect(page.typedHint.hasSuffix("or its address, or scan the code Echo shows on it."))
+    let shown = page(state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans))
+    let note = try #require(shown?.away)
     #expect(note.text.hasSuffix("or add it by its Tailscale name or by scanning its code."))
+  }
+
+  @Test("after a read the sheet says the Mac was scanned and that it connects, then to click Allow there")
+  func scanWait() throws {
+    let waits = ScanFacts(camera: .allowed, isUp: true, reads: 1, waitsFor: "Studio")
+    let held = try #require(state([], scan: waits, here: .iPhone).scan?.wait)
+    #expect(held.scanned == "Scanned Studio")
+    #expect(held.title == "Connecting to Studio…")
+    #expect(held.detail == nil)
+    #expect(held.waiting == "Waiting for Studio")
+    #expect(held.cancel == "Cancel")
+    #expect(held.device == "iphone")
+    let connecting = visit(.connecting, scanned: true)
+    #expect(state([], visit: connecting, scan: waits, here: .iPhone).scan?.wait == held)
+    let asked = visit(.waiting(nil, matched: true), scanned: true)
+    let asks = try #require(state([], visit: asked, scan: waits, here: .iPhone).scan?.wait)
+    #expect(asks.title == "Click Allow on Studio")
+    #expect(asks.detail == "The sheet that showed the code now asks to allow this iPhone. No numbers to compare.")
+    #expect(state([], scan: ScanFacts(camera: .allowed, isUp: true)).scan?.wait == nil)
   }
 
   @Test("the scan sheet is up only while the rule says so, and says how to scan or what was wrong with the last read")

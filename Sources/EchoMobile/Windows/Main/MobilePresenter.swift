@@ -179,17 +179,21 @@ enum MobilePresenter {
       stage = .mac(shown)
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
-      let field = naming.map { nameField(MobileWords.yourMacSees(facts.here), text: $0, placeholder: ownName) }
+      let seenAs = naming.map { typed in
+        SeenAsState(
+          lead: MobileWords.yourMacSees(facts.here),
+          name: MacName.chosen(typed, own: ownName) ?? ownName,
+          change: MobileWords.change
+        )
+      }
       let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
-      let noNew = !looking && foundNearby == true && unpaired.isEmpty ? MobileWords.noNewMacs : nil
       stage = .add(
         addPage(
           unpaired,
-          naming: field,
+          seenAs: seenAs,
           camera: scan.camera,
           looking: looking,
           localNetwork: localNetwork,
-          noNew: noNew,
           typed: typed,
           here: facts.here
         )
@@ -237,7 +241,7 @@ enum MobilePresenter {
       windowItems: visit == nil ? nil : windowItems,
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
-      scan: scan.isUp ? scanSheet(refused: scan.refused, here: facts.here) : nil,
+      scan: scan.isUp ? scanSheet(scan, visit: visit, here: facts.here) : nil,
       scanReads: scan.reads
     )
   }
@@ -254,17 +258,31 @@ enum MobilePresenter {
     }
   }
 
-  // The scan sheet: under its camera how to scan, or what was wrong with the last read.
-  private static func scanSheet(refused: ScanRead?, here: Here) -> ScanSheetState {
-    let note = scanNote(refused)
+  // The scan sheet: under its camera how to scan, or what was wrong with the last read; and, while it waits on the Mac
+  // just scanned, what was scanned and where that Mac's visit stands: connecting until the Mac has the code's proof,
+  // then waiting for Allow there.
+  private static func scanSheet(_ scan: ScanFacts, visit: VisitShown?, here: Here) -> ScanSheetState {
+    let note = scanNote(scan.refused)
     let under = note.map(ScanUnder.note) ?? .aim(MobileWords.scanAim(here))
-    return ScanSheetState(title: MobileWords.scanTitle, cancel: MobileWords.cancel, under: under)
+    let wait = scan.waitsFor.map { name in
+      let asks = visit?.scanned == true && visit?.chrome.message?.isBusy == false
+      return ScanWaitState(
+        scanned: MobileWords.scannedMac(name),
+        mac: (visit?.icon ?? .laptop).symbol,
+        device: (here == .iPhone ? MacIcon.iPhone : .iPad).symbol,
+        title: asks ? MobileWords.clickAllow(name) : MobileWords.connectingTo(name),
+        detail: asks ? MobileWords.sheetAsks(here) : nil,
+        waiting: MobileWords.waitingFor(name),
+        cancel: MobileWords.cancel
+      )
+    }
+    return ScanSheetState(title: MobileWords.scanTitle, cancel: MobileWords.cancel, under: under, wait: wait)
   }
 
-  // Scan, first on the page for adding a Mac where the device can scan: its row and button, or in the row's place why
-  // Echo can't use the camera, with Open Settings where the person said no and can say yes there, and the other ways
-  // to add a Mac where the camera can't scan though it is allowed.
-  private static func scanSection(_ camera: CameraAccess?, here: Here) -> ScanSectionState? {
+  // The scan card, first on the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code,
+  // or in the button's place why Echo can't use the camera, with Open Settings where the person said no and can say
+  // yes there, and the other ways to add a Mac where the camera can't scan though it is allowed.
+  private static func scanHero(_ camera: CameraAccess?, here: Here) -> ScanHeroState? {
     guard let camera else {
       return nil
     }
@@ -275,12 +293,12 @@ enum MobilePresenter {
       case .restricted: MobileWords.cameraRestricted(here)
       case .unavailable: MobileWords.cameraUnavailable
       }
-    return ScanSectionState(
-      title: MobileWords.scan,
-      code: MobileWords.scanCode,
+    return ScanHeroState(
+      lead: MobileWords.scanLead,
+      detail: MobileWords.scanDetail,
+      scan: MobileWords.scanCode,
       note: note,
-      openSettings: camera == .denied ? MobileWords.openSettings : nil,
-      footnote: MobileWords.scanFootnote
+      openSettings: camera == .denied ? MobileWords.openSettings : nil
     )
   }
 
@@ -414,44 +432,37 @@ enum MobilePresenter {
     }
   }
 
-  // Where to get Echo for the Mac, the field for this device's name, Scan, and the page's two other sections. On this
-  // network:
-  // the Macs found that this device isn't paired with, or in their place where to turn Local Network on when a look
-  // found none, or that the ones it found are already paired, with Look Again unless a look is under way. Over
-  // Tailscale: the field for a Mac's Tailscale name or address with its Pair, under the line that says the system
-  // doesn't let Echo see the tailnet's Macs.
+  // The page for adding a Mac: the scan card where the device can scan; what the Mac will see this device as, until
+  // it first pairs; the Macs found on this network that this device isn't paired with, under a title only while a Mac
+  // is found, a look is under way, or a look that found none says where to turn Local Network on; the field for a
+  // Mac's Tailscale name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
-    naming: NameFieldState?,
+    seenAs: SeenAsState?,
     camera: CameraAccess?,
     looking: Bool,
     localNetwork: String?,
-    noNew: String?,
     typed: String,
     here: Here
   ) -> AddMacPageState {
-    AddMacPageState(
+    let isLooking = looking && found.isEmpty
+    return AddMacPageState(
       title: MacWords.addMacTitle,
-      getEcho: MobileWords.getEcho,
-      share: MobileWords.share,
-      link: download,
-      nearby: MobileWords.pairNearby,
-      naming: naming,
-      scan: scanSection(camera, here: here),
-      network: MacWords.onThisNetwork,
+      scan: scanHero(camera, here: here),
+      seenAs: seenAs,
+      network: found.isEmpty && !isLooking && localNetwork == nil ? nil : MobileWords.nearby,
       macs: found,
       pair: MobileWords.pair,
-      isLooking: looking && found.isEmpty,
-      lookingTitle: MacWords.lookingForMacs,
+      looking: isLooking ? MacWords.lookingForMacs : nil,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
-      noNew: noNew,
-      tailscale: MobileWords.overTailscale,
-      typedHint: MobileWords.typedHint(here, scans: camera != nil),
+      tailscale: MobileWords.typeTailscaleName,
       typedPlaceholder: MobileWords.typedPlaceholder,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
-      lookAgain: looking ? nil : MacWords.lookAgain
+      getEcho: MobileWords.getEcho,
+      share: MobileWords.share,
+      link: download
     )
   }
 }

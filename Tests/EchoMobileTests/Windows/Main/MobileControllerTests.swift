@@ -608,6 +608,13 @@ struct MobileControllerTests {
     #expect(controller.state.front == .list)
   }
 
+  @Test("Change opens Settings on General")
+  func changeOpensGeneral() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.send(.deviceName)
+    #expect(controller.state.settings?.path == [.section(.general)])
+  }
+
   @Test("Settings keeps the pages the person opens, and opens on its first page again once closed")
   func settingsPages() async throws {
     let controller = try await controller(nearby: { [] })

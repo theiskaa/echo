@@ -22,6 +22,8 @@ public enum MobileEvent: Equatable, Sendable {
   case addMac
   /// Opens the editor of a paired Mac's name and icon, from its page in Settings, by its row's id.
   case editMac(String)
+  /// Opens Settings on General, where this device's name is typed, from Change on the page for adding a Mac.
+  case deviceName
   /// Types this device's name, as the Macs will see it.
   case name(String)
   /// What the views it shares with the Mac's Settings send: Forget on a Mac it opens, once the person said so twice,

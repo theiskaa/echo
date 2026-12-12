@@ -1,5 +1,6 @@
 /// What the window shows of scanning a Mac's code: whether Echo may use the camera, whether the scan sheet is up, what
-/// was wrong with the last read while the sheet says so, and how many codes were read and taken.
+/// was wrong with the last read while the sheet says so, how many codes were read and taken, and the Mac just scanned
+/// while the sheet waits on it.
 nonisolated struct ScanFacts: Equatable {
   /// Whether Echo may use the camera; nil where the device can't scan, which shows no Scan.
   var camera: CameraAccess?
@@ -9,4 +10,6 @@ nonisolated struct ScanFacts: Equatable {
   var refused: ScanRead?
   /// How many codes were read and taken.
   var reads = 0
+  /// What the Mac just scanned is called, while the sheet waits on it, as ``ScanSheetRule`` says.
+  var waitsFor: String?
 }

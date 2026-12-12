@@ -153,9 +153,9 @@ struct FormGroup<Content: View>: View {
     LightAndDark(alignment: .top) {
       FormGroup(
         title: macs.list.title,
-        footnote: add.nearby,
+        footnote: macs.pointingFootnote,
         look: look,
-        action: add.lookAgain.map { FormAction(title: $0) {} }
+        action: FormAction(title: macs.edit) {}
       ) {
         ForEach(macs.list.macs) { mac in
           FormRow(symbol: mac.symbol, title: mac.name, detail: mac.detail) {
@@ -170,7 +170,7 @@ struct FormGroup<Content: View>: View {
           }
         }
         FormRow(symbol: "globe") {
-          TextField(add.typedHint, text: $typed, prompt: Text(add.typedPlaceholder))
+          TextField(add.tailscale, text: $typed, prompt: Text(add.typedPlaceholder))
             .rowField()
         } trailing: {
           Button(add.pair) {}
@@ -180,7 +180,7 @@ struct FormGroup<Content: View>: View {
         if let sentence = add.localNetwork {
           NoteRow(text: sentence, action: FormAction(title: add.openSettings) {})
         }
-        LookingRow(title: add.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
+        LookingRow(title: PreviewStates.panelLooking.lookingTitle, inset: look.rowInset.leading, height: look.rowHeight)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(Spacing.xl)
