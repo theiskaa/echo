@@ -65,7 +65,7 @@ extension ViewerSession {
     // Pairing ends before the session starts, a probe was answered by the reader, and what only a viewer sends was
     // refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
-      .keyFrameRequest, .frameCap, .beat, .focusWanted, .clockProbe:
+      .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .clockProbe:
       break
     }
     return true

@@ -38,6 +38,8 @@ extension ControlMessage: LaneMessage {
     case FocusWanted.kind: .focusWanted(try Framing.decode(FocusWanted.self, from: body))
     case PairInvite.kind: .pairInvite(try Framing.decode(PairInvite.self, from: body))
     case InviteSpent.kind: .inviteSpent(try Framing.decode(InviteSpent.self, from: body))
+    case TailnetWanted.kind: .tailnetWanted(try Framing.decode(TailnetWanted.self, from: body))
+    case TailnetMacs.kind: .tailnetMacs(try Framing.decode(TailnetMacs.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -70,16 +72,19 @@ extension ControlMessage: LaneMessage {
     case .focusWanted(let message): Framing.encode(message)
     case .pairInvite(let message): Framing.encode(message)
     case .inviteSpent(let message): Framing.encode(message)
+    case .tailnetWanted(let message): Framing.encode(message)
+    case .tailnetMacs(let message): Framing.encode(message)
     }
   }
 
   /// Which Mac may send it.
   public var sender: Sender {
     switch self {
-    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat, .focusWanted, .pairInvite:
+    case .hello, .pairCommit, .pairReveal, .viewport, .keyFrameRequest, .frameCap, .beat, .focusWanted, .pairInvite,
+      .tailnetWanted:
       .viewer
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
-      .routes, .pointerShape, .focus, .actionOff, .inviteSpent:
+      .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

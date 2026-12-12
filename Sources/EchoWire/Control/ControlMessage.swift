@@ -50,4 +50,8 @@ public enum ControlMessage: Sendable, Equatable {
   case pairInvite(PairInvite)
   /// The shared Mac's answer to a proof that matches no invite it holds good.
   case inviteSpent(InviteSpent)
+  /// The viewer asks for the shared Mac's tailnet's Macs.
+  case tailnetWanted(TailnetWanted)
+  /// The shared Mac's tailnet's Macs, for a viewer that asked.
+  case tailnetMacs(TailnetMacs)
 }

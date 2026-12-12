@@ -75,6 +75,16 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-action-off") { ControlMessage.actionOff(ActionOff(.notificationCenter)) },
     Sample("control-pair-invite") { ControlMessage.pairInvite(PairInvite(proof: bytes(96))) },
     Sample("control-invite-spent") { ControlMessage.inviteSpent(.used) },
+    Sample("control-tailnet-wanted") { ControlMessage.tailnetWanted(TailnetWanted()) },
+    Sample("control-tailnet-macs") {
+      let ipv4 = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 104]))
+      let ipv6 = try #require(
+        TailnetRoute(.ipv6, bytes: [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0x56, 0x78])
+      )
+      let isswork = try #require(TailnetMac(name: "isswork", route: ipv4))
+      let studio = try #require(TailnetMac(name: "studio-2", route: ipv6))
+      return ControlMessage.tailnetMacs(TailnetMacs(firstOf: [isswork, studio]))
+    },
     Sample("control-clock-probe") { ControlMessage.clockProbe(ClockProbe(id: 9, sent: 1_000_000_123)) },
     Sample("control-clock-reply") {
       ControlMessage.clockReply(ClockReply(id: 9, sent: 1_000_000_123, received: 2_000_000_456, replied: 2_000_000_789))
