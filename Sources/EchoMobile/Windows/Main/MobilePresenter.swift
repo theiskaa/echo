@@ -3,20 +3,21 @@ import EchoLink
 import EchoUI
 import Foundation
 
-/// The window on iOS, from the look, the visit and the person's choice. A Mac's row and page are drawn as on the Mac
-/// (``MacRowPresenter``, ``MacPagePresenter``), in the name and icon chosen for it. This device names a paired Mac from
-/// the pencil on its page, from its row's menu, with Forget, or from its page in Settings; a Mac not paired has neither
-/// the pencil nor the menu. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
+/// The window on iOS, from the look, the visit and the person's choice. The home lists the Macs (``HomePresenter``),
+/// and a Mac's page starts from the one every front end draws (``MacPagePresenter``), in the name and icon chosen for
+/// it. This device renames and forgets a paired Mac from the foot of its page, from its row's menu, or from its page in
+/// Settings, and its page says when it was last opened, its address and how fingers point on it; a Mac not paired has
+/// none of these. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
 /// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
-/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one that
-/// found only Macs already paired says they are in the sidebar. A visit to a Mac no look lists, or one opened by the
-/// name typed or begun by a scan, shows on the page for adding a Mac. That page opens with Scan where the device can
-/// scan, or in its place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says, and says under
-/// its camera how to scan, or what was wrong with the last read. A visit's picture takes the shown display's shape,
-/// under what the Mac's window draws over its own, and has the whole window from its first picture until the visit
-/// ends, also while a lock or a reconnect stands in its place: the list of Macs is away until the person brings it
-/// back. Add a Mac or another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes
-/// on behind, its picture kept and its row still saying it is open, until the person chooses that row again. Over the
+/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one
+/// that found only Macs already paired says so. A visit to a Mac no look lists, or one opened by the name typed or
+/// begun by a scan, shows on the page for adding a Mac. That page opens with Scan where the device can scan, or in its
+/// place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says, and says under its camera how
+/// to scan, or what was wrong with the last read. A visit's picture takes the shown display's shape, under what the
+/// Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also while
+/// a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a Mac or
+/// another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on behind, its
+/// picture kept and its card still first on the home, until the person shows it again. Over the
 /// picture, as on a Mac, the control note shows as control first begins, and a line at its foot says the control
 /// shortcut as the picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the
 /// Mac. Both talk as the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever,

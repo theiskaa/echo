@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A paired Mac's facts under Open on its page on iOS, one group of rows: when it was last opened, its address, on one
-/// line and shortened in its middle where it is long, and Pointing's menu, in the look of a list's rows. Where text is
-/// at an accessibility size a value goes under its label where the two don't fit on a line.
+/// A paired Mac's facts under Open on its page on iOS, one group of rows in the look of a list's: when it was last
+/// opened and its address, each on one line, smaller where it doesn't fit and the address then shortened in its
+/// middle, and Pointing's menu. Where text is at an accessibility size a value goes under its label where the two
+/// don't fit on a line.
 struct MacFacts: View {
   let facts: MacFactsState
   let send: (MobileEvent) -> Void
@@ -27,6 +28,7 @@ struct MacFacts: View {
       .font(Typography.rowValue)
       .foregroundStyle(.secondary)
       .lineLimit(1)
+      .minimumScaleFactor(Typography.oneLineLeastScale)
   }
 }
 

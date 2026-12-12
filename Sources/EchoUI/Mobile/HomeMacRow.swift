@@ -4,7 +4,7 @@ import SwiftUI
 /// end what a tap does while the window is one column wide: a grey pill with a word, a chevron, or a spinner. The pill
 /// is a sign, not a second button. With room for the list and the page a tap chooses the row, nothing stands at its
 /// end, and it is drawn chosen while its page shows. Where text is at an accessibility size, what stands at the end
-/// goes under the words where the two don't fit side by side, and the tile grows with the text.
+/// goes under the tile and the words where the two don't fit side by side, and the tile grows with the text.
 struct HomeMacRow: View {
   let mac: HomeMacState
   /// What a tap does, shown at the row's end; nil where a tap chooses the row.
@@ -21,21 +21,13 @@ struct HomeMacRow: View {
   var body: some View {
     Button(action: tap) {
       HStack(spacing: HomeLayout.gap) {
-        Tile(
-          symbol: mac.symbol,
-          side: HomeLayout.tile * tileScale,
-          iconSize: HomeLayout.tileIcon * tileScale,
-          shape: .square,
-          corner: HomeLayout.tileCorner,
-          foreground: mac.isDimmed ? Palette.resting : .primary
-        )
         if ControlLayout.controlMayGoUnder(at: textSize) {
           BesideOrUnderLayout(gap: HomeLayout.gap, spacing: Spacing.s) {
-            words
+            lead
             end
           }
         } else {
-          words
+          lead
           Spacer(minLength: 0)
           end
         }
@@ -47,10 +39,9 @@ struct HomeMacRow: View {
     .buttonStyle(PillRowStyle(isSelected: isChosen, outline: RoundedRectangle(cornerRadius: corner)))
     .animation(reduceMotion ? Motion.reduced : Motion.strong(Motion.crossFade), value: mac)
     .animation(reduceMotion ? Motion.reduced : Motion.strong(Motion.crossFade), value: action)
-    .accessibilityElement(children: .ignore)
     .accessibilityLabel(mac.spoken)
     .accessibilityHint(action == nil ? "" : mac.hint)
-    .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   private var words: some View {
@@ -58,13 +49,29 @@ struct HomeMacRow: View {
       Text(mac.name)
         .font(isChosen ? Typography.headline : Typography.name)
         .foregroundStyle(mac.isDimmed ? .secondary : .primary)
+        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
       StateLine(detail: mac.line, dot: mac.dot?.color, dotTransition: AnyTransition(.scale.combined(with: .opacity)))
         .font(Typography.caption)
         .foregroundStyle(mac.isDimmed ? .tertiary : .secondary)
         .contentTransition(.opacity)
+        .lineLimit(textSize.isAccessibilitySize ? nil : 1)
     }
-    .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
     .multilineTextAlignment(.leading)
+  }
+
+  // The tile and the words beside it.
+  private var lead: some View {
+    HStack(spacing: HomeLayout.gap) {
+      Tile(
+        symbol: mac.symbol,
+        side: HomeLayout.tile * tileScale,
+        iconSize: HomeLayout.tileIcon * tileScale,
+        shape: .square,
+        corner: HomeLayout.tileCorner,
+        foreground: mac.isDimmed ? Palette.resting : .primary
+      )
+      words
+    }
   }
 
   @ViewBuilder private var end: some View {
@@ -73,6 +80,7 @@ struct HomeMacRow: View {
       Button(word) {}
         .buttonStyle(.capsule(.quiet, .small))
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
         .transition(.opacity)
     case .page:
       Image(systemName: "chevron.right")

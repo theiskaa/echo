@@ -13,15 +13,17 @@ import SwiftUI
 /// a Forget that fails from there opens Settings on Macs, which says why. The choice is kept in the preferences, so it
 /// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
 /// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Mac or another Mac's page chosen while
-/// a visit is under way shows in its place, and the visit goes on behind it until the person chooses its row again;
-/// only another Mac's Open lets it go, disconnecting it as that Mac opens. The list of Macs, a page chosen over a
-/// visit's picture, or Settings over it covers it, so nothing goes to the Mac meanwhile, and the keys row hides
-/// (``KeyRowShown``); so does Help › Gestures. A tap on the picture under the list puts the list away. The card of the
-/// bar's saving mark opens over the picture, which goes on showing under it, and closes by itself once the device saves
-/// nothing; while it is open nothing goes to the Mac either, no key among it, and the keys row stays in its place,
-/// dimmed. Scan, on the page for adding a Mac, asks for the camera the first time and opens the scan sheet, which is
-/// up, its camera running, only as ``ScanSheetRule`` says; what the camera reads means what ``ScanRule`` says, and a
-/// code that is taken opens its Mac carrying the code, where the person scanned. Nothing of a code is logged.
+/// a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from the
+/// home's card; only another Mac's Open lets it go, disconnecting it as that Mac opens. One column wide, leaving a
+/// visit lands where ``LeaveLanding`` says, and with no Mac paired the page for adding one is in front once the paired
+/// list is read. The list of Macs, a page chosen over a visit's picture, or Settings over it covers it, so nothing
+/// goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does Help › Gestures. A tap on the picture
+/// under the list puts the list away. The card of the bar's saving mark opens over the picture, which goes on showing
+/// under it, and closes by itself once the device saves nothing; while it is open nothing goes to the Mac either, no
+/// key among it, and the keys row stays in its place, dimmed. Scan, on the page for adding a Mac, asks for the camera
+/// the first time and opens the scan sheet, which is up, its camera running, only as ``ScanSheetRule`` says; what the
+/// camera reads means what ``ScanRule`` says, and a code that is taken opens its Mac carrying the code, where the
+/// person scanned. Nothing of a code is logged.
 @Observable
 final class MobileController {
   // Kept by what stays the same wherever a look finds the Mac, in the preferences.

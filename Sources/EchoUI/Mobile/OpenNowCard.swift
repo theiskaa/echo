@@ -28,6 +28,7 @@ struct OpenNowCard: View {
         Button(card.show) {}
           .buttonStyle(.capsule(.primary, .small))
           .allowsHitTesting(false)
+          .accessibilityHidden(true)
       }
       .padding(.horizontal, HomeLayout.cardInset)
       .padding(.vertical, HomeLayout.cardRise)
@@ -40,10 +41,8 @@ struct OpenNowCard: View {
     } action: { made in
       width = made
     }
-    .accessibilityElement(children: .ignore)
     .accessibilityLabel(card.spoken)
     .accessibilityHint(card.hint)
-    .accessibilityAddTraits(.isButton)
   }
 
   // The Mac's icon on a tile's grey, at the size of the picture of its screen.
