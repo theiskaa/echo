@@ -61,7 +61,27 @@ struct KeyCaptureTests {
     event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
     #expect(decide(.keyDown, event, everything: true) == .pass)
     event.type = .keyUp
-    #expect(decide(.keyUp, event, everything: true) == .passLift(51))
+    let up = try #require(Key(code: 51, down: false, modifiers: []))
+    #expect(decide(.keyUp, event, everything: true) == .passSend(up))
+  }
+
+  @Test("a key caught going down whose up goes to another app's panel still comes up on the shared Mac")
+  func caughtDownForeignUp() throws {
+    let event = try key(51, flags: [])
+    let down = try #require(Key(code: 51, down: true, modifiers: []))
+    #expect(decide(.keyDown, event, everything: true) == .send(down, isPaste: false))
+    event.type = .keyUp
+    event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    let up = try #require(Key(code: 51, down: false, modifiers: []))
+    #expect(decide(.keyUp, event, everything: true) == .passSend(up))
+  }
+
+  @Test("a modifier let go in another app's panel comes up on the shared Mac, which stops a key repeating with it")
+  func foreignModifierUp() throws {
+    let event = try key(58, flags: [])
+    event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    let up = try #require(Key(code: 58, down: false, modifiers: []))
+    #expect(decide(.flagsChanged, event, everything: true) == .passSend(up))
   }
 
   @Test("the shortcut's key coming up in another app's panel is no longer held, so its next press is its own")
