@@ -17,27 +17,27 @@
     private let phases = Recorder<ScenePhase>()
     private let rooms = Recorder<Room>()
     private let keyboards = Recorder<Bool>()
-    private let view: SceneBridgeView
     // How tall a letters keyboard is here, and how long it takes to come up or go.
     private let letters: CGFloat = 300
     private let seconds = 0.25
 
-    init() {
-      view = SceneBridgeView(
-        title: "Studio",
-        fills: fills.record,
-        phase: phases.record,
-        keyboard: { [rooms] in rooms.record(Room(height: $0, seconds: $1)) },
-        hardwareKeyboard: keyboards.record
-      )
-    }
-
-    // The view joins the tests' window, which is as large as its screen. Within a test, not before: every such view
-    // in the window hears the keyboard any test says is changing.
-    private func joined() throws -> (window: UIWindow, scene: UIWindowScene) {
-      let window = try UIWindow.test()
-      window.addSubview(view)
-      return (window, try #require(window.windowScene))
+    // The view, titled `title`, joins a window of the test's own, as large as its screen, for `body`; all are let go
+    // as it returns.
+    private func joined(
+      title: String = "Studio",
+      _ body: (SceneBridgeView, UIWindow, UIWindowScene) throws -> Void
+    ) throws {
+      try UIWindow.test { window in
+        let view = SceneBridgeView(
+          title: title,
+          fills: fills.record,
+          phase: phases.record,
+          keyboard: { [rooms] in rooms.record(Room(height: $0, seconds: $1)) },
+          hardwareKeyboard: keyboards.record
+        )
+        window.addSubview(view)
+        try body(view, window, try #require(window.windowScene))
+      }
     }
 
     // The system says a keyboard that tall is changing across the foot of the screen, as it tells every app in sight
@@ -60,86 +60,94 @@
 
     @Test("joining a window it gives the scene its title and says the scene's phase, once however often it joins")
     func joins() throws {
-      let (window, scene) = try joined()
-      try #require(scene.activationState == .foregroundActive)
-      #expect(scene.title == "Studio")
-      #expect(phases.all == [.active])
-      view.removeFromSuperview()
-      window.addSubview(view)
-      #expect(phases.all == [.active])
-      view.title = nil
-      #expect(scene.title == "")
+      try joined(title: "Kitchen") { view, window, scene in
+        try #require(scene.activationState == .foregroundActive)
+        #expect(scene.title == "Kitchen")
+        #expect(phases.all == [.active])
+        view.removeFromSuperview()
+        window.addSubview(view)
+        #expect(phases.all == [.active])
+        view.title = nil
+        #expect(scene.title == "")
+      }
     }
 
     @Test("leaving the foreground and on the way back the scene is inactive, in the background between")
     func phasesFollow() throws {
-      let scene = try joined().scene
-      try #require(scene.activationState == .foregroundActive)
-      let names = [
-        UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification,
-        UIScene.willEnterForegroundNotification, UIScene.didActivateNotification,
-      ]
-      for name in names {
-        NotificationCenter.default.post(name: name, object: scene)
+      try joined { _, _, scene in
+        try #require(scene.activationState == .foregroundActive)
+        let names = [
+          UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification,
+          UIScene.willEnterForegroundNotification, UIScene.didActivateNotification,
+        ]
+        for name in names {
+          NotificationCenter.default.post(name: name, object: scene)
+        }
+        #expect(phases.all == [.active, .inactive, .background, .inactive, .active])
       }
-      #expect(phases.all == [.active, .inactive, .background, .inactive, .active])
     }
 
     @Test("what another scene does is not this window's phase")
     func otherScene() throws {
-      _ = try joined()
-      let before = phases.all
-      NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: NSObject())
-      #expect(phases.all == before)
+      try joined { _, _, _ in
+        let before = phases.all
+        NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: NSObject())
+        #expect(phases.all == before)
+      }
     }
 
     @Test("a window as large as its screen fills it and a smaller one doesn't, each said once")
     func fillsScreen() throws {
-      let window = try joined().window
-      view.layoutIfNeeded()
-      view.setNeedsLayout()
-      view.layoutIfNeeded()
-      #expect(fills.all == [true])
-      window.frame.size.width /= 2
-      view.setNeedsLayout()
-      view.layoutIfNeeded()
-      #expect(fills.all == [true, false])
+      try joined { view, window, _ in
+        view.layoutIfNeeded()
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        #expect(fills.all == [true])
+        window.frame.size.width /= 2
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        #expect(fills.all == [true, false])
+      }
     }
 
     @Test("Echo's keyboard across the screen's foot takes its height of the window, and gives it back as it goes")
     func keyboardRoom() throws {
-      let screen = try joined().scene.screen
-      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: screen)
-      #expect(rooms.all == [Room(height: letters, seconds: seconds)])
-      keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: screen)
-      #expect(rooms.all.last == Room(height: .zero, seconds: seconds))
+      try joined { _, _, scene in
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
+        #expect(rooms.all == [Room(height: letters, seconds: seconds)])
+        keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
+        #expect(rooms.all.last == Room(height: .zero, seconds: seconds))
+      }
     }
 
     @Test("another app's keyboard takes no room and says nothing of a hardware keyboard")
     func otherAppsKeyboard() throws {
-      let screen = try joined().scene.screen
-      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, isLocal: false, on: screen)
-      #expect(rooms.all.isEmpty)
-      #expect(keyboards.all.isEmpty)
+      try joined { _, _, scene in
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, isLocal: false, on: scene.screen)
+        #expect(rooms.all.isEmpty)
+        #expect(keyboards.all.isEmpty)
+      }
     }
 
     @Test("as the window's room changes the keyboard's room is worked out again, at once")
     func roomFollowsWindow() throws {
-      let (window, scene) = try joined()
-      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
-      window.frame.size.height -= letters
-      view.setNeedsLayout()
-      view.layoutIfNeeded()
-      #expect(rooms.all.last == Room(height: .zero, seconds: .zero))
+      try joined { view, window, scene in
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
+        window.frame.size.height -= letters
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        #expect(rooms.all.last == Room(height: .zero, seconds: .zero))
+      }
     }
 
     @Test("the bar a hardware keyboard leaves says one is attached, and a letters keyboard that none is")
     func hardwareKeyboard() throws {
-      let screen = try joined().scene.screen
-      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: KeyboardShown.barMost, on: screen)
-      keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: screen)
-      keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: screen)
-      #expect(keyboards.all == [true, false])
+      try joined { _, _, scene in
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: KeyboardShown.barMost, on: scene.screen)
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
+        keyboard(UIResponder.keyboardWillHideNotification, tall: letters, on: scene.screen)
+        #expect(keyboards.all == [true, false])
+      }
     }
   }
 #endif
