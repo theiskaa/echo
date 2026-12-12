@@ -204,7 +204,6 @@ struct MainPresenterTests {
     }
     #expect(page.canOpen)
     #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
-    #expect(page.note == "Opening it asks isswork to allow this Mac. Click Allow on isswork when you're there.")
   }
 
   @Test("with no Macs the card says what to do on the other Mac, and Look Again waits while a look runs")

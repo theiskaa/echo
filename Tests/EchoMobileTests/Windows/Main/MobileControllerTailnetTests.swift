@@ -171,6 +171,8 @@ struct MobileControllerTailnetTests {
     defer { close() }
     let asked = Recorder<String>()
     let released = Recorder<Bool>()
+    // The held probes end however the test does, also if a step before their release throws.
+    defer { released.record(true) }
     let controller = try await controller(
       paired: [work],
       ask: { [work] address, _, _ in

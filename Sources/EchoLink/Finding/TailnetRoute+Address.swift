@@ -39,7 +39,7 @@ extension TailnetRoute {
   ///   - one: A host name or address.
   ///   - other: Another.
   /// - Returns: Whether they are one.
-  public static func isSame(_ one: String, _ other: String) -> Bool {
+  static func isSame(_ one: String, _ other: String) -> Bool {
     guard let oneBytes = bytes(of: one), let otherBytes = bytes(of: other) else {
       return one.lowercased() == other.lowercased()
     }
