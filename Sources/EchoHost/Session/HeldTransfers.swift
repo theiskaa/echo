@@ -55,7 +55,7 @@ actor HeldTransfers<Held: Sendable> {
   ///   - discard: Throws a kept transfer away.
   init(
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    discard: @escaping @Sendable (Held) -> Void = { _ in }
+    discard: @escaping @Sendable (Held) -> Void
   ) {
     self.pause = pause
     self.discard = discard

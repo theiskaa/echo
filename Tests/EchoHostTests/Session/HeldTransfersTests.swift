@@ -36,7 +36,7 @@ struct HeldTransfersTests {
 
   @Test("a keeper is empty only while nothing is under way or held")
   func empty() async throws {
-    let keeper = HeldTransfers<String>(pause: ManualClock.never)
+    let keeper = HeldTransfers<String>(pause: ManualClock.never, discard: { _ in })
     #expect(await keeper.isEmpty)
     let ticket = await keeper.begin(Self.viewer)
     #expect(await !keeper.isEmpty)
@@ -82,12 +82,15 @@ struct HeldTransfersTests {
   @Test("a resume waits for the transfer still under way to be handed over")
   func waitsForHandOver() async throws {
     let (waits, wait) = AsyncStream<Void>.makeStream()
-    let keeper = HeldTransfers<String>(pause: { duration in
-      if duration == HeldTransfers<String>.settling {
-        wait.yield()
-      }
-      try await ManualClock.never(duration)
-    })
+    let keeper = HeldTransfers<String>(
+      pause: { duration in
+        if duration == HeldTransfers<String>.settling {
+          wait.yield()
+        }
+        try await ManualClock.never(duration)
+      },
+      discard: { _ in }
+    )
     let ticket = await keeper.begin(Self.viewer)
     let offer = try Self.offer()
     async let taken = keeper.take(Self.viewer, offer: offer)
@@ -101,7 +104,7 @@ struct HeldTransfersTests {
   @Test("a resume waits for the hand-over no longer than it is given, then finds nothing")
   func waitsNoLonger() async throws {
     let clock = ManualClock()
-    let keeper = HeldTransfers<String>(pause: { try await clock.sleep(for: $0) })
+    let keeper = HeldTransfers<String>(pause: { try await clock.sleep(for: $0) }, discard: { _ in })
     _ = await keeper.begin(Self.viewer)
     let offer = try Self.offer()
     async let taken = keeper.take(Self.viewer, offer: offer)
