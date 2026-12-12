@@ -134,15 +134,17 @@ struct MobileControllerScanTests {
     #expect(await store.macs.isEmpty)
   }
 
-  @Test("a code for another key than the Mac paired at its host ends as another key, nothing dialled or remembered")
+  @Test("a code for another key than the Mac paired at its host offers Close alone, nothing dialled or remembered")
   func otherKey() async throws {
     let (controller, store) = try await scanning(paired: [studio])
     controller.send(read(Invite.sample(for: .sample("someone else"), host: "Studio.local").text))
     await eventually { controller.stage?.visit.shown?.ended == true }
-    // Only the person's Pair Again goes on from here.
+    // Nothing goes on from here: the paired Mac is the person's to forget first.
     let message = controller.stage?.visit.shown?.chrome.message
-    #expect(message?.secondary?.event == .pairAgain)
     #expect(message?.action?.event == .close)
+    #expect(message?.secondary == nil)
+    controller.send(.main(.viewer(.pairAgain)))
+    await settle()
     #expect(controller.state.selected == .mac("studio.local"))
     #expect(dials.all.isEmpty)
     #expect(await store.macs == [studio])

@@ -384,13 +384,40 @@ struct ViewerSessionTests {
       report: { _ in }
     )
     let end = await session.connect(to: "studio.local", called: "Studio", expecting: nil, invite: forged) { _ in true }
-    guard case .ended(.otherKey("Studio"), inFor: nil) = end else {
-      Issue.record("not ended as another key: \(end)")
+    guard case .ended(.otherMacPaired("Studio"), inFor: nil) = end else {
+      Issue.record("not ended as a code for another Mac: \(end)")
       return
     }
     #expect(dialled.all.isEmpty)
     #expect(await store.mac(with: hostKey)?.address == pairedAt)
     #expect(await store.macs.count == 1)
+  }
+
+  @Test("a paired Mac's own code opens it, though another paired Mac is stored where the code says its Mac is")
+  func ownCodeBesideAnother() async throws {
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    let other = PairedMac(name: "Desk", address: "studio.local", key: .sample("Desk"), mayConnectHere: false)
+    try await store.remember(PairedMac(name: "Studio", address: "office.local", key: hostKey, mayConnectHere: false))
+    try await store.remember(other)
+    let dialled = Recorder<String>()
+    let session = try makeSession(
+      store: store,
+      dial: { address, name, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(name)
+      },
+      report: { _ in }
+    )
+    let invite = Invite.sample(for: hostKey, host: "studio.local")
+    let end = await session.connect(to: "office.local", called: "Studio", expecting: hostKey, invite: invite) { _ in
+      true
+    }
+    guard case .ended(.unreachable, inFor: nil) = end else {
+      Issue.record("not dialled: \(end)")
+      return
+    }
+    #expect(dialled.all == ["office.local"])
+    #expect(await store.mac(with: other.key) == other)
   }
 
   @Test("an invite for another key than the one the visit expects is refused, never dialled and never paired by code")
@@ -407,8 +434,8 @@ struct ViewerSessionTests {
     let end = await session.connect(to: "studio.local", called: "Studio", expecting: hostKey, invite: invite) { _ in
       true
     }
-    guard case .ended(.otherKey("Studio"), inFor: nil) = end else {
-      Issue.record("not ended as another key: \(end)")
+    guard case .ended(.otherMacPaired("Studio"), inFor: nil) = end else {
+      Issue.record("not ended as a code for another Mac: \(end)")
       return
     }
     #expect(dialled.all.isEmpty)

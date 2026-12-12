@@ -5,8 +5,8 @@ import EchoWire
 /// Echo code's line is not Echo's, and so is a code that names a host other than one label and `.local`, a route
 /// outside the tailnet's ranges, or nowhere at all: none of them is ever dialled or opened. A code for a paired Mac
 /// opens that Mac. So does a code for another key than the Mac paired at its host or its route: the visit expects the
-/// paired key, so it ends as another key does and remembers nothing, as a code alone never takes a paired Mac's
-/// place. Any other code pairs.
+/// paired key, so it ends saying the code is for a different Mac, with nothing dialled or remembered, as a code never
+/// takes a paired Mac's place. Any other code pairs.
 nonisolated enum ScanRule {
   /// What a read means.
   ///

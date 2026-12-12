@@ -66,6 +66,7 @@ struct ReconnectRuleTests {
   func inviteSpent() {
     #expect(next(after: .inviteSpent("a", used: true)) == .end(.inviteSpent(used: true)))
     #expect(next(after: .inviteSpent("a", used: false), wasIn: false) == .end(.inviteSpent(used: false)))
+    #expect(next(after: .otherMacPaired("a"), wasIn: false) == .end(.otherMacPaired))
   }
 
   @Test("an end while Echo reopens there is tried again every two seconds, never at once, for two minutes")

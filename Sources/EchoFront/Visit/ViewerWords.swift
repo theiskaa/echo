@@ -257,6 +257,28 @@ package enum ViewerWords {
     )
   }
 
+  static func scannedNotAllowedBody(_ name: String) -> String {
+    String(
+      localized: "Nobody allowed it there in time. Show a new code on \(name), then scan again.",
+      comment: "Viewer: under the other Mac didn't allow this device, when it was asked with a scanned code"
+    )
+  }
+
+  static let codeForAnotherMac = String(
+    localized: "This code is for a different Mac",
+    comment: "Viewer: the code scanned has another key than the Mac paired where the code says its Mac is"
+  )
+
+  static func codeForAnotherMacBody(_ name: String) -> String {
+    String(
+      localized: """
+        It isn't the \(name) paired at that address, so nothing was opened. If \(name) was replaced or Echo was \
+        installed on it again, forget it in Settings › Macs first, then scan again.
+        """,
+      comment: "Viewer: under This code is for a different Mac; the name is the paired Mac's"
+    )
+  }
+
   static func lostPairing(_ name: String) -> String {
     String(localized: "\(name) needs to pair again", comment: "Viewer: this Mac lost its pairing")
   }

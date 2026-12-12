@@ -27,8 +27,6 @@ struct VisitState {
   /// Whether the other Mac had a route into the tailnet stored as the visit ended, so a dial that found nobody was also
   /// tried there.
   var routed = false
-  /// Whether the code the visit began with could still be tried as the visit ended: its minute wasn't over.
-  var codeGood = false
   /// While a reconnect is under way, the picture it paused and whether the person was controlling: the paused picture
   /// stays until the new session draws a frame, and control comes back with it.
   var paused: (picture: Watching, mode: ViewerMode)?

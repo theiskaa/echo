@@ -35,7 +35,7 @@ struct ViewerPresenterTests {
   private let endings: [ViewerEnding] = [
     .cantReach(afterDrop: false), .cantReach(afterDrop: true), .tailscaleOff, .notApproved, .lostPairing, .stopped,
     .otherKey, .otherVersion(newer: true), .otherVersion(newer: false), .cantDraw, .codesDiffer,
-    .inviteSpent(used: true), .inviteSpent(used: false),
+    .inviteSpent(used: true), .inviteSpent(used: false), .otherMacPaired,
   ]
 
   private func chrome(
@@ -187,8 +187,36 @@ struct ViewerPresenterTests {
   @Test("a Mac asked with a code that didn't allow is scanned again, as asking again would bring a used code")
   func scannedNotAllowed() {
     let code = ScannedCode(isNew: true, isGood: true)
-    #expect(chrome(.ended(.notApproved), code: code).message?.action?.event == .scanAgain)
-    #expect(chrome(.ended(.notApproved)).message?.action?.event == .again)
+    let scanned = chrome(.ended(.notApproved), code: code, named: "Desk").message
+    #expect(scanned?.action?.event == .scanAgain)
+    #expect(scanned?.body == ViewerWords.scannedNotAllowedBody("Desk"))
+    let asked = chrome(.ended(.notApproved), named: "Desk").message
+    #expect(asked?.action?.event == .again)
+    #expect(asked?.body == ViewerWords.notAllowedBody("Desk"))
+  }
+
+  @Test("a code for a different Mac than the one paired there says to forget that Mac first, and offers Close alone")
+  func otherMacPaired() {
+    let message = chrome(.ended(.otherMacPaired), code: ScannedCode(isNew: false, isGood: false), named: "Desk").message
+    #expect(message?.title == ViewerWords.codeForAnotherMac)
+    #expect(message?.body == ViewerWords.codeForAnotherMacBody("Desk"))
+    #expect(message?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
+    #expect(message?.secondary == nil)
+  }
+
+  @Test("a code is kept after a visit ended only when nobody answered, within its minute from the read")
+  func codeKept() {
+    for ending in [ViewerEnding.cantReach(afterDrop: false), .tailscaleOff] {
+      #expect(ScannedCode.isKept(after: ending, age: .seconds(59)))
+      #expect(!ScannedCode.isKept(after: ending, age: Invites.lasting))
+    }
+    let over: [ViewerEnding] = [
+      .notApproved, .otherKey, .otherMacPaired, .inviteSpent(used: true), .inviteSpent(used: false),
+      .cantReach(afterDrop: true), .stopped, .lostPairing, .codesDiffer, .cantDraw, .otherVersion(newer: true),
+    ]
+    for ending in over {
+      #expect(!ScannedCode.isKept(after: ending, age: .zero))
+    }
   }
 
   @Test("another Mac answering where a new Mac's code said is scanned again, and only a paired Mac is paired again")

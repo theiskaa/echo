@@ -41,9 +41,11 @@ package final class Visit {
     var key: KeyHash?
     // Whether the person typed the name or address it was opened by.
     let typed: Bool
-    // The code scanned off the Mac's screen that the visit began with, if it did, which every dial of the visit
-    // carries, and how long ago it was read.
-    let invite: Invite?
+    // Whether the visit began with a scan of the code on the Mac's screen.
+    let scanned: Bool
+    // The code scanned, which each dial carries until the Mac lets this device in or the pairing ends: kept past an
+    // ending only for a Mac nobody answered for, while the code can still be tried. And how long ago it was read.
+    var invite: Invite?
     let codeAge: @Sendable () -> Duration
 
     // The Mac, by what stays the same wherever a look finds it.
@@ -182,6 +184,7 @@ package final class Visit {
       name: name,
       key: key,
       typed: typed,
+      scanned: invite != nil,
       invite: invite,
       codeAge: clock.elapsed()
     )
@@ -592,8 +595,9 @@ package final class Visit {
   }
 
   // Forgets the key this device pins at that address, and only that one, then opens it with no key to expect, so it
-  // asks and both people compare a code: the code is the guard against a Mac that isn't the one paired. The key the
-  // visit expected may be a paired Mac's at another address, found here by its name, and that pairing stays.
+  // asks and both people compare a code: the code is the guard against a Mac that isn't the one paired. A code
+  // scanned for the visit is gone by then, as the visit ended, so it never pairs in the comparison's place. The key
+  // the visit expected may be a paired Mac's at another address, found here by its name, and that pairing stays.
   private func pairAgain() {
     guard case .ended(.otherKey) = state.phase, let visit else {
       return
@@ -833,6 +837,8 @@ package final class Visit {
     case .asking:
       state.phase = .waiting(nil, matched: true)
     case .connected(let watching):
+      // The Mac is paired from here on, and a reconnect goes by its key.
+      visit?.invite = nil
       learned = learn(watching)
       let wasOnStage = state.onStage
       let (ask, notes) = state.connected(watching)
@@ -882,7 +888,9 @@ package final class Visit {
   private func end(_ ending: ViewerEnding) {
     files?.close()
     endPicture()
-    state.codeGood = visit.map { $0.invite != nil && $0.codeAge() < Invites.lasting } ?? false
+    if let visit, !ScannedCode.isKept(after: ending, age: visit.codeAge()) {
+      self.visit?.invite = nil
+    }
     state.end(ending)
     visiting = nil
     redraw()
@@ -944,7 +952,7 @@ package final class Visit {
       onStage: state.onStage,
       pulse: pulse,
       typed: visit.typed,
-      scanned: visit.invite != nil,
+      scanned: visit.scanned,
       icon: macs(front.facts()).icon
     )
     if next != shown {
@@ -1022,7 +1030,7 @@ package final class Visit {
       pairAgainFailed: state.pairAgainFailed,
       routed: state.routed,
       typed: visit?.typed == true && visit?.key == nil,
-      code: visit?.invite.map { _ in ScannedCode(isNew: visit?.key == nil, isGood: state.codeGood) },
+      code: visit?.scanned == true ? ScannedCode(isNew: visit?.key == nil, isGood: visit?.invite != nil) : nil,
       keys: facts.shortcut.shown,
       keysCapped: facts.shortcut.capped,
       canDownload: front.download != nil,

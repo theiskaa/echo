@@ -322,9 +322,9 @@ package enum ViewerPresenter {
         device: macs.other,
         badge: grey(ViewerFigure.notAllowed),
         title: ViewerWords.notAllowed(name, here: here),
-        body: ViewerWords.notAllowedBody(name),
-        secondary: close,
         // The Mac was asked with the code, which is used by now: asking again takes a new one.
+        body: code == nil ? ViewerWords.notAllowedBody(name) : ViewerWords.scannedNotAllowedBody(name),
+        secondary: close,
         action: code == nil ? next(ViewerWords.askAgain, .again) : scanAgain
       )
     case .lostPairing:
@@ -392,6 +392,17 @@ package enum ViewerPresenter {
         badge: grey(ViewerFigure.failed),
         title: ViewerWords.cantDrawTitle(here),
         body: ViewerWords.cantDraw(name),
+        action: next(ViewerWords.close, .close)
+      )
+    case .otherMacPaired:
+      // Close alone: a paired Mac's place is freed by the person forgetting it, never by a code or a button here.
+      state.status = ViewerWords.otherKeyState
+      state.dot = .waiting
+      return ViewerMessage(
+        device: macs.other,
+        badge: orange(ViewerFigure.caution),
+        title: ViewerWords.codeForAnotherMac,
+        body: ViewerWords.codeForAnotherMacBody(name),
         action: next(ViewerWords.close, .close)
       )
     case .inviteSpent(let used):

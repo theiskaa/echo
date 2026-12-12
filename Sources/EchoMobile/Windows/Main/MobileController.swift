@@ -531,9 +531,9 @@ final class MobileController {
   }
 
   // Opens the Mac a code is for, carrying the code. A paired Mac opens as Open opens it, its row chosen, expecting the
-  // key it was paired with, so a code for another key ends as another key does. Any other pairs by the code where
-  // the person scanned, as a name typed does: its row is chosen if a look lists it; until one does, or the Mac lets
-  // this device in and so says which it is, the visit shows on the page for adding a Mac.
+  // key it was paired with, so a code for another key ends saying so, with nothing dialled. Any other pairs by the
+  // code where the person scanned, as a name typed does: its row is chosen if a look lists it; until one does, or the
+  // Mac lets this device in and so says which it is, the visit shows on the page for adding a Mac.
   private func open(_ invite: Invite, of mac: PairedMac?) {
     guard let address = mac?.address ?? invite.address else {
       return

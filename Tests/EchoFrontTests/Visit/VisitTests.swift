@@ -292,20 +292,70 @@ struct VisitTests {
     await eventually { visit.shown?.chrome.message?.action?.event == .scanAgain }
   }
 
-  @Test("Pair Again after a scan keeps the code, so the Mac the person chose pairs by it")
-  func pairAgainKeepsCode() async throws {
-    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: KeyHash.sample("new Studio"))
-    defer { close() }
-    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+  @Test("a code for another Mac than the one paired there ends with Close alone, and nothing from it dials or forgets")
+  func codeForAnotherMac() async throws {
+    let dialled = Recorder<String>()
+    let (identity, store) = try await home(paired: [studio])
+    let front = RecordedFront(identity: identity, store: store) { address, name, _, _, _ throws(LinkError) in
+      dialled.record(address)
+      throw .unreachable(name)
+    }
     let visit = Visit(front: front.front, clock: clock)
-    let invite = Invite.sample(for: KeyHash.sample("new Studio"), host: "Studio.local")
+    let invite = Invite.sample(for: KeyHash.sample("someone else"), host: "Studio.local")
     visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, invite: invite)
+    await eventually { visit.shown?.ended == true }
+    let message = try #require(visit.shown?.chrome.message)
+    #expect(message.title == ViewerWords.codeForAnotherMac)
+    #expect(message.action?.event == .close)
+    #expect(message.secondary == nil)
+    visit.send(.pairAgain)
+    visit.send(.scanAgain)
+    await settle()
+    #expect(dialled.all.isEmpty)
+    #expect(await store.macs == [studio])
+  }
+
+  @Test("Pair Again after another Mac answered a scan compares a code, as the scanned one is gone with the ending")
+  func pairAgainComparesCode() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: KeyHash.sample("another Mac"))
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.failure(.otherKey("Studio")), .success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey, invite: .sample(for: studioKey))
     await eventually { visit.shown?.chrome.message?.secondary?.event == .pairAgain }
     visit.send(.pairAgain)
     try #require(await mac.saysHello())
     try await mac.control.send(.welcome(Welcome(name: "Studio", paired: false)))
-    guard case .pairInvite = try await mac.control.receive() else {
+    guard case .pairCommit = try await mac.control.receive() else {
+      Issue.record("the scanned code was still carried")
+      return
+    }
+  }
+
+  @Test("once the Mac lets this device in the code is let go, so a reconnect carries none")
+  func reconnectCarriesNoCode() async throws {
+    let (first, firstMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, secondMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let front = try await recordedFront(dials: [.success(first), .success(second)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "studio.local", called: "Studio", expecting: nil, invite: .sample(for: studioKey))
+    try #require(await firstMac.saysHello())
+    try await firstMac.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairInvite = try await firstMac.control.receive() else {
       Issue.record("no proof of the code came")
+      return
+    }
+    try await firstMac.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually { visit.shown?.letIn == true }
+    closeFirst()
+    try #require(await secondMac.saysHello())
+    try await secondMac.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairCommit = try await secondMac.control.receive() else {
+      Issue.record("the scanned code was still carried")
       return
     }
   }

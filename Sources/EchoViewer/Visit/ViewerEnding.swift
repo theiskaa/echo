@@ -24,6 +24,9 @@ public enum ViewerEnding: Equatable, Sendable {
   /// The code scanned off the Mac is good no more: another device used it first, or it ran out. Asking again with it
   /// can't help; a new code can.
   case inviteSpent(used: Bool)
+  /// The code scanned is for another Mac than the one paired where it says its Mac is, so nothing was dialled. Only
+  /// forgetting the paired Mac, which is the person's to do, lets a code pair there.
+  case otherMacPaired
 
   /// The ending for an error.
   ///
@@ -38,6 +41,8 @@ public enum ViewerEnding: Equatable, Sendable {
       self = .lostPairing
     case .inviteSpent(_, let used):
       self = .inviteSpent(used: used)
+    case .otherMacPaired:
+      self = .otherMacPaired
     case .otherKey:
       self = .otherKey
     case .otherVersion(let newer):

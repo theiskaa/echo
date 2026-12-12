@@ -211,8 +211,9 @@ public actor ViewerSession {
   ///     on a reconnect in the visit that paired.
   ///   - invite: The invite scanned off the Mac's screen, if any: the dial pins its key, its route is dialled beside
   ///     the address, and its proof pairs in place of a code. One for another key than the visit expects, or than a
-  ///     Mac already opened at the address, its host or its route, ends the session as another key does, with
-  ///     nothing dialled or remembered: a code alone never takes a paired Mac's place.
+  ///     Mac already opened at the address, its host or its route, ends the session as
+  ///     ``LinkError/otherMacPaired(_:)``, with nothing dialled or remembered: a code never takes a paired Mac's
+  ///     place. A paired Mac's own code opens it wherever the code says it is.
   ///   - standby: A standby link the session before handed over, which this one gets in on rather than dialling; once
   ///     in, its first input lets go of everything, so nothing held across the handover stays down there, and nothing
   ///     queued before it was in goes.
@@ -233,10 +234,9 @@ public actor ViewerSession {
       link = standby
     } else {
       let paired = if let key { key } else { await store.key(at: address) }
-      if let invite {
-        let taken = await store.other(at: invite)
-        guard paired ?? invite.keyHash == invite.keyHash, taken == nil else {
-          return .ended(.otherKey(macName), inFor: nil)
+      if let invite, paired != invite.keyHash {
+        guard paired == nil, await store.other(at: invite) == nil else {
+          return .ended(.otherMacPaired(macName), inFor: nil)
         }
       }
       let pinned = paired ?? invite?.keyHash

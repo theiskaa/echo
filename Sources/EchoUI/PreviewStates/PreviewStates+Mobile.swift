@@ -199,6 +199,22 @@
       return mobileScanned(message, bar: bar)
     }
 
+    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with Close alone.
+    static var mobileScanOtherMac: MobileMainState {
+      let message = ViewerMessage(
+        device: "macstudio",
+        badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
+        title: "This code is for a different Mac",
+        body: """
+          It isn't the Studio paired at that address, so nothing was opened. If Studio was replaced or Echo was \
+          installed on it again, forget it in Settings › Macs first, then scan again.
+          """,
+        action: ViewerAction(title: "Close", event: .close, isDefault: true),
+        escape: .close
+      )
+      return mobileEnded(message, "Not the paired Mac", dot: .waiting)
+    }
+
     static var mobileScanEndings: [PreviewSample<MobileMainState>] {
       let device = SampleDevice.current.name
       return [
@@ -251,7 +267,7 @@
           name: "scan-not-allowed",
           state: mobileScanEnded(
             title: "Studio didn't allow this \(device)",
-            body: "Nobody allowed it there in time. Ask again when someone is at Studio.",
+            body: "Nobody allowed it there in time. Show a new code on Studio, then scan again.",
             status: "Not allowed",
             symbol: "hand.raised.fill"
           )
@@ -956,7 +972,7 @@
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
         PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
-      ] + mobileScanEndings
+      ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)]
     }
 
     static var mobileSettings: MobileSettingsState {
