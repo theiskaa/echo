@@ -202,7 +202,10 @@ extension Visit {
         refused(action)
       }
     case .tailnetMacs(let key, let macs):
-      front.tailnetMacs?(key, macs)
+      // Only the visit on screen keeps a list: a session left to finish its clipboard can't bring back one dropped.
+      if isCurrent {
+        front.tailnetMacs?(key, macs)
+      }
     }
   }
 

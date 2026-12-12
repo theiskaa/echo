@@ -55,10 +55,6 @@ extension ViewerSession {
         }
         add { try await Self.probe(link, every: self.clock) }
         add { await self.keepRoutes(for: link) }
-        if calls.tailnetMacs != nil {
-          // Asked once, now it is let in: only a viewer that can't read Tailscale itself asks.
-          add { try await link.control.send(.tailnetWanted(TailnetWanted())) }
-        }
         add { try await self.receive(link, into: decode, counting: backlog) }
         add { try await self.sendInput(on: link) }
         add { try await self.decode(frames, counted: backlog, on: link, shown: show) }

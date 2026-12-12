@@ -104,6 +104,36 @@ struct VisitLeftBehindTests {
     #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
   }
 
+  @Test("the tailnet's Macs a Mac switched from tells late are never kept, and those of the Mac switched to are")
+  func switchedFromTailnet() async throws {
+    let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    let (second, workMac, closeSecond) = Link.memoryPair(viewer: homeKey, host: workKey)
+    defer {
+      closeFirst()
+      closeSecond()
+    }
+    let front = try await RecordedFront.home(paired: [studio, work], dials: [.success(first), .success(second)])
+    front.asksTailnet = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await studioMac.welcome()
+    await eventually { visit.shown?.letIn == true }
+    visit.connect(to: "Work.local", called: "Work", expecting: workKey)
+    try await workMac.welcome()
+    await eventually { visit.shown?.letIn == true && visit.shown?.address == "Work.local" }
+    let lateRoute = try #require(TailnetRoute.address("100.64.0.7"))
+    let toldRoute = try #require(TailnetRoute.address("100.64.0.8"))
+    let late = [try #require(TailnetMac(name: "late", route: lateRoute))]
+    let told = [try #require(TailnetMac(name: "desk", route: toldRoute))]
+    try await studioMac.control.send(.tailnetMacs(TailnetMacs(firstOf: late)))
+    try await studioMac.untilHeard()
+    try await workMac.control.send(.tailnetMacs(TailnetMacs(firstOf: told)))
+    try await workMac.untilHeard()
+    await eventually { !front.tailnets.isEmpty }
+    await settle()
+    #expect(front.tailnets == [TailnetHeard(key: workKey, macs: told)])
+  }
+
   @Test("Pair Again that forgets the Mac only after its visit was closed reads the paired Macs again and opens nothing")
   func pairAgainTooLate() async throws {
     let front = try await RecordedFront.home(paired: [studio], dials: [.failure(.otherKey("Studio"))])

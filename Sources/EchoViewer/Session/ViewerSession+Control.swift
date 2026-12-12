@@ -4,6 +4,13 @@ import EchoWire
 // What the shared Mac says on the control lane.
 extension ViewerSession {
   func control(_ link: Link) async throws(LinkError) {
+    var tailnet = TailnetAsk()
+    if calls.tailnetMacs != nil {
+      // Asked once, now it is let in, and from this reader, so only an answer read after the ask is taken: only a
+      // viewer that can't read Tailscale itself asks.
+      try await link.control.send(.tailnetWanted(TailnetWanted()))
+      tailnet.sent()
+    }
     while true {
       let message = try await link.control.receive()
       guard message.sender != .viewer else {
@@ -17,8 +24,14 @@ extension ViewerSession {
         continue
       }
       if case .tailnetMacs(let macs) = message {
-        calls.tailnetMacs?(link.peer, macs.list)
+        let kept = await store.mac(with: link.peer)?.routes ?? []
+        if let list = tailnet.answer(macs, kept: kept) {
+          calls.tailnetMacs?(link.peer, list)
+        }
         continue
+      }
+      if case .routes(let routes) = message {
+        tailnet.heard(routes)
       }
       if try heard(message) {
         publish()

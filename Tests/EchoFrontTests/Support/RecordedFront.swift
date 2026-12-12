@@ -58,6 +58,11 @@ final class RecordedFront {
   @ObservationIgnored private(set) var placed: [UInt32] = []
   /// Each visit's count to its first picture, as it drew.
   @ObservationIgnored private(set) var firstPictures: [FirstPicture] = []
+  /// Whether the device asks the Macs for their tailnets' Macs, as one that can't read Tailscale itself does, set
+  /// before the front is given.
+  @ObservationIgnored var asksTailnet = false
+  /// The tailnets' Macs kept so far, each list with the key of the Mac that told it, while the device asks.
+  @ObservationIgnored private(set) var tailnets: [TailnetHeard] = []
   /// This device's clipboard, which every input of every visit reads and writes.
   @ObservationIgnored let clipboard = FakeClipboard()
   /// This device's name and the person's choices, as the visit reads them now.
@@ -110,6 +115,10 @@ final class RecordedFront {
     if drawsPointer {
       drawing = { [self] in shapes.append($0) }
     }
+    var keeping: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)?
+    if asksTailnet {
+      keeping = { [self] in tailnets.append(TailnetHeard(key: $0, macs: $1)) }
+    }
     var placing: (@MainActor @Sendable (StreamStarted) -> Void)?
     if placesGenerations {
       placing = { [self] in placed.append($0.generation) }
@@ -146,7 +155,8 @@ final class RecordedFront {
       present: { [self] in record(.present) },
       download: { [self] in record(.download) },
       changed: { [self] in record(.changed) },
-      firstPicture: { [self] in firstPictures.append($0) }
+      firstPicture: { [self] in firstPictures.append($0) },
+      tailnetMacs: keeping
     )
   }
 

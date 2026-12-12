@@ -5,9 +5,10 @@ import Foundation
 import Synchronization
 import Testing
 
+@testable import EchoHost
 @testable import EchoViewer
 
-/// A viewer once let in, against the shared Mac's side of the link read by hand.
+/// A viewer once let in, against the shared Mac's own session or its side of the link read by hand.
 struct TailnetHandoverTests {
   private let seal = TestSeal.make()
   private let hostKey = KeyHash.sample("work")
@@ -26,24 +27,26 @@ struct TailnetHandoverTests {
     )
   }
 
-  // What the viewer sends on the control lane until it has answered two clock probes of the shared Mac's, one after
-  // the other: by then whatever it sends by itself as it is let in has gone.
-  private func heard(on host: Link) async throws -> [ControlMessage] {
-    var heard: [ControlMessage] = []
-    for id: UInt32 in [9, 10] {
-      try await host.control.send(.clockProbe(ClockProbe(id: id, sent: 1)))
-      while true {
-        let message = try await host.control.receive()
-        if case .clockReply(let reply) = message, reply.id == id {
-          break
-        }
-        heard.append(message)
-      }
-    }
-    return heard
+  private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
+    return try #require(TailnetMac(name: name, route: route))
   }
 
-  @Test("an iPhone viewer asks once let in, hears the tailnet's Macs and keeps them under the shared Mac's key")
+  // What the viewer sends on the control lane until it answers a clock probe: its reader asks for the tailnet's Macs
+  // before it reads anything, and takes what comes in order, so by its reply everything before was read.
+  private func heard(on host: Link) async throws -> [ControlMessage] {
+    try await host.control.send(.clockProbe(ClockProbe(id: 9, sent: 1)))
+    var heard: [ControlMessage] = []
+    while true {
+      let message = try await host.control.receive()
+      if case .clockReply(let reply) = message, reply.id == 9 {
+        return heard
+      }
+      heard.append(message)
+    }
+  }
+
+  @Test("an iPhone viewer hears the shared Mac's tailnet's Macs from its session and keeps them under its key")
   func iPhoneHearsAndKeeps() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
@@ -52,16 +55,28 @@ struct TailnetHandoverTests {
       keys.record(key)
       kept.record(macs)
     }
+    let own = try mac("work", 1)
+    let studio = try mac("studio", 2)
+    let (ended, end) = AsyncStream<Closing>.makeStream()
     async let watching: Link?? = try? session.run(viewer, name: "work")
-    let heard = try await heard(on: host)
-    #expect(heard.filter { $0 == .tailnetWanted(TailnetWanted()) }.count == 1)
-    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 2]))
-    let macs = [try #require(TailnetMac(name: "isswork", route: route))]
-    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: macs)))
-    await eventually { kept.last == macs }
+    async let shared: Void? = try? HostSession.run(
+      host,
+      capturing: .still,
+      posting: .still,
+      mayControl: false,
+      pause: ManualClock.never,
+      ended: ended,
+      told: { _ in },
+      routes: { [own.route] },
+      tailnetMacs: { [own, studio] }
+    )
+    await eventually { kept.last != nil }
+    #expect(kept.all == [[studio]])
     #expect(keys.all == [hostKey])
+    end.finish()
     close()
     _ = await watching
+    _ = await shared
   }
 
   @Test("a Mac viewer never asks for the tailnet's Macs, so Mac to Mac nothing new goes")
@@ -71,6 +86,24 @@ struct TailnetHandoverTests {
     async let watching: Link?? = try? session.run(viewer, name: "work")
     let heard = try await heard(on: host)
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
+    close()
+    _ = await watching
+  }
+
+  @Test("an iPhone viewer asks once, and takes only the first answer however many the shared Mac sends")
+  func onlyFirstAnswer() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
+    let kept = Recorder<[TailnetMac]>()
+    let session = session { _, macs in kept.record(macs) }
+    async let watching: Link?? = try? session.run(viewer, name: "work")
+    let first = [try mac("studio", 2)]
+    let later = [try mac("other", 3)]
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
+    let heard = try await heard(on: host)
+    #expect(heard.filter { $0 == .tailnetWanted(TailnetWanted()) }.count == 1)
+    #expect(kept.all == [first])
     close()
     _ = await watching
   }
