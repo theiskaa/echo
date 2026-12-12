@@ -80,6 +80,27 @@ struct AdmissionTests {
     #expect(saved.withLock { $0 } == "Home")
   }
 
+  @Test(
+    "a viewer let in, paired before or just now, is welcomed again, paired, as the first message after its handshake",
+    .timeLimit(.minutes(1)),
+    arguments: [true, false]
+  )
+  func welcomedAgain(paired: Bool) async throws {
+    let (viewer, host, _) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let viewerName = Admission.admit(
+      host,
+      as: "work",
+      paired: paired,
+      approval: .allowing,
+      pause: ManualClock.never
+    )
+    _ = try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: paired, pause: ManualClock.never) {
+      _ in true
+    }
+    #expect(try await viewerName == "Home")
+    #expect(try await viewer.control.receive() == .welcome(Welcome(name: "work", paired: true)))
+  }
+
   @Test("until two Macs are paired, neither reads a control message longer than 512 bytes")
   func unpairedReadsAreShort() async throws {
     let reads = Recorder<Int>()

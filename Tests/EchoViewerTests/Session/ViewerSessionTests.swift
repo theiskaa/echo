@@ -62,6 +62,17 @@ struct ViewerSessionTests {
     close()
   }
 
+  @Test("a message only a viewer sends, from the shared Mac, ends the session")
+  func wrongSender() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let session = try makeSession { _ in }
+    async let run = Result { () async throws(LinkError) in try await session.run(viewer, name: "work") }
+    try await host.control.send(.tailnetWanted(TailnetWanted()))
+    let ended = await run
+    #expect(throws: LinkError.garbled) { try ended.get() }
+    close()
+  }
+
   @Test("a control message of a kind a later shared Mac added is dropped, and the session reads on")
   func laterKindDropped() async throws {
     let (viewer, host, close, toViewer, _) = Link.rawPair(viewer: viewerKey, host: hostKey)

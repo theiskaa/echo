@@ -57,6 +57,15 @@ struct TailnetHandoverTests {
     )
   }
 
+  private static let display = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 64,
+    pixelHeight: 64,
+    pointWidth: 32,
+    pointHeight: 32
+  )
+
   private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
     return try #require(TailnetMac(name: name, route: route))
@@ -111,8 +120,38 @@ struct TailnetHandoverTests {
     let session = session { _, _ in }
     async let watching: Link?? = try? Self.visit(viewer, with: session)
     try await host.welcome(as: "work")
+    try await host.control.send(.displays(Displays(firstOf: [Self.display])))
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     // Read as that build reads: an ask would be refused here, and the test would end on it.
+    _ = try await heard(on: host)
+    close()
+    _ = await watching
+  }
+
+  @Test("an iPhone viewer sends the oldest Mac it must work with nothing it refuses, focus wanted and an action too")
+  func oldestMacReadsAll() async throws {
+    let (viewer, host, close, _, _) = Link.rawPair(
+      viewer: KeyHash.sample("iPhone"),
+      host: hostKey,
+      hostReads: OlderBuild.controlKinds,
+      hostInputReads: OlderBuild.inputKinds
+    )
+    let session = session { _, _ in }
+    async let watching: Link?? = try? Self.visit(viewer, with: session)
+    try await host.welcome(as: "work")
+    try await host.control.send(.displays(Displays(firstOf: [Self.display])))
+    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    session.cap(.thirty)
+    session.wantFocus(true)
+    session.resize(Viewport(display: 1, width: 64, height: 64))
+    session.send(.systemAction(SystemActionRequest(.missionControl)))
+    // Read as that build reads: anything else would be refused here, and the test would end on it.
+    while try await host.control.receive() != .focusWanted(FocusWanted(true)) {}
+    while true {
+      if case .systemAction = try await host.input.receive() {
+        break
+      }
+    }
     _ = try await heard(on: host)
     close()
     _ = await watching
@@ -182,6 +221,7 @@ struct TailnetHandoverTests {
     try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
+    try await host.welcomeAgain(as: "work")
     let heard = try await heard(on: host)
     #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
     #expect(kept.all == [first])

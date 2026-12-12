@@ -21,6 +21,16 @@ struct TailnetAskTests {
     ask.heard(Routes(firstOf: [try mac("work", 1).route]))
     #expect(ask.answer(macs) == macs.list)
     #expect(ask.answer(macs) == nil)
+    let afterAnswer = ask.ask()
+    #expect(!afterAnswer)
+  }
+
+  @Test("an answer after the shared Mac's routes but before the ask is not taken")
+  func notBeforeAsk() throws {
+    var ask = TailnetAsk()
+    let macs = TailnetMacs(firstOf: [try mac("studio", 2)])
+    ask.heard(Routes(firstOf: [try mac("work", 1).route]))
+    #expect(ask.answer(macs) == nil)
   }
 
   @Test("a Mac at one of the shared Mac's own addresses, as it last said them, is left out")

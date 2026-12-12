@@ -1,7 +1,11 @@
-/// A build of this wire's version from before the ask for a shared Mac's tailnet's Macs, as a test plays it.
+/// The oldest build a viewer of this one must still work with, as a test plays it: one from before pairing by a
+/// scanned code. It ended a session on any kind it didn't read.
 public enum OlderBuild {
-  /// The control kinds such a build reads: every one but the ask and its answer. It ended a session on any other.
+  /// The control kinds it reads: all but pair invite, invite spent, tailnet wanted and tailnet Macs.
   public static let controlKinds = Set<UInt8>(1...15)
-    .union(18...26)
+    .union(18...24)
+    .union([32])
+  /// The input kinds it reads: all this build sends.
+  public static let inputKinds = Set<UInt8>(1...9)
     .union([32])
 }
