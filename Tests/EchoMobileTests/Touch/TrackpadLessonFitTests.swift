@@ -29,19 +29,40 @@
       Room(size: CGSize(width: 804, height: 420), onPad: true, text: .large),
     ]
 
-    @Test("each step of the lesson fits the room it stands in at every text size, Skip with it", arguments: rooms)
+    @Test(
+      "each step of the lesson stands some way whose every word, whole and unshrunk, and Skip on one line fit its room",
+      arguments: rooms
+    )
     @MainActor
     func fits(_ room: Room) {
       // The card stands clear of the picture's foot.
-      let offered = room.onPad ? room.size.height : room.size.height - MainLayout.hintBottom
+      let offered = CGSize(
+        width: room.size.width,
+        height: room.onPad ? room.size.height : room.size.height - MainLayout.hintBottom
+      )
+      let look: TrackpadLessonView.Look = room.onPad ? .pad : .card
       for lesson in PreviewStates.trackpadLessons {
-        let view = TrackpadLessonView(lesson: lesson, look: room.onPad ? .pad : .card) {}
-          .environment(\.dynamicTypeSize, room.text)
-        let size = UIHostingController(rootView: view)
-          .sizeThatFits(in: CGSize(width: room.size.width, height: offered))
-        #expect(size.width <= room.size.width + Self.slack, "\(lesson.gesture) is \(size.width) wide")
-        #expect(size.height <= offered + Self.slack, "\(lesson.gesture) is \(size.height) tall")
+        let view = TrackpadLessonView(lesson: lesson, look: look) {}
+        // Each way at its words' full height, as the lesson weighs it: one that fits is drawn with no word cut.
+        let whole = TrackpadLessonLayout.fits(look)
+          .first { fit in
+            let face = view.face(fit)
+              .fixedSize(horizontal: false, vertical: true)
+            let size = measure(face, room.text, in: offered)
+            return size.width <= offered.width + Self.slack && size.height <= offered.height + Self.slack
+          }
+        #expect(whole != nil, "no way fits \(lesson.gesture) whole")
+        let drawn = measure(view, room.text, in: offered)
+        #expect(drawn.width <= offered.width + Self.slack, "\(lesson.gesture) is \(drawn.width) wide")
+        #expect(drawn.height <= offered.height + Self.slack, "\(lesson.gesture) is \(drawn.height) tall")
       }
+    }
+
+    // The size a view asks for at a text size, offered the room.
+    @MainActor
+    private func measure(_ view: some View, _ text: DynamicTypeSize, in room: CGSize) -> CGSize {
+      UIHostingController(rootView: view.environment(\.dynamicTypeSize, text))
+        .sizeThatFits(in: room)
     }
 
     // Half a point, for rounding.

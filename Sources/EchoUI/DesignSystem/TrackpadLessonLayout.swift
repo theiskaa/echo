@@ -38,6 +38,35 @@ public enum TrackpadLessonLayout {
   /// How faint a step still to come is.
   static let dotAhead = 0.3
 
+  /// The largest text the card is drawn at: past it, the shortest of its words and Skip no longer fit a phone's
+  /// picture held sideways.
+  static let cardText = DynamicTypeSize.accessibility1
+
+  /// The ways the lesson may stand in a look, the roomiest first: the gesture at its size, then smaller, then none,
+  /// then the words shorter.
+  ///
+  /// - Parameter look: Where it stands.
+  /// - Returns: The ways, in order.
+  static func fits(_ look: TrackpadLessonView.Look) -> [LessonFit] {
+    switch look {
+    case .pad:
+      [
+        LessonFit(figure: .full, words: .whole),
+        LessonFit(figure: .small, words: .whole),
+        LessonFit(figure: .none, words: .whole),
+        LessonFit(figure: .none, words: .short),
+        LessonFit(figure: .none, words: .least),
+      ]
+    case .card:
+      [
+        LessonFit(figure: .full, words: .whole),
+        LessonFit(figure: .none, words: .whole),
+        LessonFit(figure: .none, words: .short),
+        LessonFit(figure: .none, words: .least),
+      ]
+    }
+  }
+
   /// Where the lesson stands.
   ///
   /// - Parameter pad: The pad's frame in the picture's room (``DeckRule``); nil where none shows.

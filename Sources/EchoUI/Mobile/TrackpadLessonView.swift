@@ -14,49 +14,52 @@ struct TrackpadLessonView: View {
     case card
   }
 
-  // How much of its words a room has space for: the step's line and the note, the line's short form and the note, or
-  // the short form alone.
-  private enum Words {
-    case whole
-    case short
-    case least
-  }
-
   let lesson: TrackpadLessonState
   let look: Look
   let skip: () -> Void
 
   var body: some View {
-    // The first that fits the room it has: the gesture at its full size, then smaller, then none, then the words
-    // shorter. No word is ever cut or shrunk, and Skip stands first in each, on one line, inside the room.
+    // The first way that fits the room it has. No word is ever cut or shrunk, and Skip stands first in each, on one
+    // line, inside the room.
     ViewThatFits(in: .vertical) {
-      switch look {
-      case .pad:
-        onPad(figure: TrackpadLessonLayout.figure, words: .whole)
-        onPad(figure: TrackpadLessonLayout.smallFigure, words: .whole)
-        onPad(figure: nil, words: .whole)
-        onPad(figure: nil, words: .short)
-        onPad(figure: nil, words: .least)
-      case .card:
-        inCard(words: nil)
-        inCard(words: .whole)
-        inCard(words: .short)
-        inCard(words: .least)
+      ForEach(TrackpadLessonLayout.fits(look), id: \.self) { fit in
+        face(fit)
       }
     }
     .animation(Motion.strong(Motion.crossFade), value: lesson.gesture)
   }
 
+  /// The lesson stood one way. The card's text goes no larger than it has room for.
+  ///
+  /// - Parameter fit: The way.
+  /// - Returns: The lesson that way.
+  @ViewBuilder
+  func face(_ fit: LessonFit) -> some View {
+    switch look {
+    case .pad:
+      onPad(fit)
+    case .card:
+      inCard(fit)
+        .dynamicTypeSize(...TrackpadLessonLayout.cardText)
+    }
+  }
+
   // On the pad: the dots and Skip at its top, the gesture and the words in the middle of the rest.
-  private func onPad(figure: CGSize?, words: Words) -> some View {
+  private func onPad(_ fit: LessonFit) -> some View {
     VStack(spacing: TrackpadLessonLayout.gap) {
       top
       VStack(spacing: TrackpadLessonLayout.gap) {
-        if let figure {
+        switch fit.figure {
+        case .full:
           playing(framed: false)
-            .frame(width: figure.width, height: figure.height)
+            .frame(width: TrackpadLessonLayout.figure.width, height: TrackpadLessonLayout.figure.height)
+        case .small:
+          playing(framed: false)
+            .frame(width: TrackpadLessonLayout.smallFigure.width, height: TrackpadLessonLayout.smallFigure.height)
+        case .none:
+          EmptyView()
         }
-        self.words(words, alignment: .center)
+        words(fit.words, alignment: .center)
           .multilineTextAlignment(.center)
       }
       .frame(maxHeight: .infinity)
@@ -66,12 +69,12 @@ struct TrackpadLessonView: View {
 
   // In the card: with room, the gesture on its small pad beside the dots over the whole words, Skip at the top's end;
   // else the dots and Skip over the words, as wide as the card.
-  private func inCard(words: Words?) -> some View {
+  private func inCard(_ fit: LessonFit) -> some View {
     Group {
-      if let words {
+      if fit.figure == .none {
         VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
           top
-          self.words(words, alignment: .leading)
+          words(fit.words, alignment: .leading)
         }
       } else {
         HStack(alignment: .top, spacing: TrackpadLessonLayout.gap) {
@@ -79,7 +82,7 @@ struct TrackpadLessonView: View {
             .frame(width: TrackpadLessonLayout.cardFigure.width, height: TrackpadLessonLayout.cardFigure.height)
           VStack(alignment: .leading, spacing: TrackpadLessonLayout.lineGap) {
             dots
-            self.words(.whole, alignment: .leading)
+            words(fit.words, alignment: .leading)
           }
           Spacer(minLength: .zero)
           skipButton
@@ -124,7 +127,7 @@ struct TrackpadLessonView: View {
   // The step's line, whole or short, and the note that it is only practice where it has room, in the pad's own ink,
   // each at its full size and height, never cut. To VoiceOver they are one, the whole line and the note, and they take
   // no touch.
-  private func words(_ words: Words, alignment: HorizontalAlignment) -> some View {
+  private func words(_ words: LessonFit.Words, alignment: HorizontalAlignment) -> some View {
     VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
       Text(words == .whole ? lesson.line : lesson.short)
         .font(Typography.headline)
