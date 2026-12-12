@@ -1,21 +1,10 @@
 import EchoWire
-import Foundation
 import Network
 
 extension TailnetRoute {
-  /// This Mac's own routes in `tailscale status --json`: its MagicDNS name without the trailing dot, then its tailnet
-  /// addresses; never another device's. One that isn't a route Echo sends, such as an address outside Tailscale's own
-  /// ranges, is left out.
-  ///
-  /// - Parameter status: The command's output.
-  /// - Returns: The routes, none when the status names no route, or nil when the output isn't a status.
-  static func routes(inTailscaleStatus status: Data) -> [TailnetRoute]? {
-    let decoder = JSONDecoder()
-    let decoded = try? decoder.decode(TailscaleStatus.self, from: status)
-    return decoded.map(routes(in:))
-  }
-
-  /// This Mac's own routes in a status, as ``routes(inTailscaleStatus:)`` says.
+  /// This Mac's own routes in a status: its MagicDNS name without the trailing dot, then its tailnet addresses; never
+  /// another device's. One that isn't a route Echo sends, such as an address outside Tailscale's own ranges, is left
+  /// out.
   ///
   /// - Parameter status: The status read.
   /// - Returns: The routes, none when the status names no route.

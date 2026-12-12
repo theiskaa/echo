@@ -5,9 +5,9 @@ import Testing
 @testable import EchoLink
 
 struct TailnetMacTests {
-  private func status(_ peers: [String]) -> TailscaleStatus? {
+  private func status(_ peers: [String], user: Int = 7, tags: String = "[]") -> TailscaleStatus? {
     let json = """
-      {"Self": {"DNSName": "home.example.ts.net.", "OS": "macOS", "UserID": 7, "Online": true,
+      {"Self": {"DNSName": "home.example.ts.net.", "OS": "macOS", "UserID": \(user), "Online": true, "Tags": \(tags),
                 "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"]},
        "Peer": {\(keyed(peers))}}
       """
@@ -22,10 +22,17 @@ struct TailnetMacTests {
     return entries.joined(separator: ",")
   }
 
-  private func peer(_ name: String, os: String = "macOS", user: Int = 7, online: Bool = true, ip: String) -> String {
+  private func peer(
+    _ name: String,
+    os: String = "macOS",
+    user: Int = 7,
+    online: Bool = true,
+    tags: String = "[]",
+    ip: String
+  ) -> String {
     """
     {"DNSName": "\(name).example.ts.net.", "OS": "\(os)", "UserID": \(user), "Online": \(online),
-     "TailscaleIPs": ["\(ip)"]}
+     "Tags": \(tags), "TailscaleIPs": ["\(ip)"]}
     """
   }
 
@@ -57,6 +64,26 @@ struct TailnetMacTests {
       """,
     ]
     #expect(TailnetMac.macs(in: try #require(status(peers))).isEmpty)
+  }
+
+  @Test("a tagged Mac belongs to the tailnet, not its maker, so it is never listed; a tagged or user 0 Mac lists none")
+  func taggedLeftOut() throws {
+    let peers = [
+      peer("server", tags: #"["tag:server"]"#, ip: "100.64.0.2"),
+      peer("work", ip: "100.64.0.3"),
+      peer("nobody", user: 0, ip: "100.64.0.4"),
+    ]
+    let listed = TailnetMac.macs(in: try #require(status(peers)))
+    #expect(listed.map(\.name) == ["work"])
+    #expect(TailnetMac.macs(in: try #require(status(peers, tags: #"["tag:ci"]"#))).isEmpty)
+    #expect(TailnetMac.macs(in: try #require(status([peer("work", user: 0, ip: "100.64.0.3")], user: 0))).isEmpty)
+  }
+
+  @Test("a Mac whose only address is in the 4via6 range is left out, as that range reaches devices off the tailnet")
+  func via6LeftOut() throws {
+    let peers = [peer("behind", ip: "fd7a:115c:a1e0:b1a:0:1:c0a8:105"), peer("work", ip: "fd7a:115c:a1e0::3")]
+    let listed = TailnetMac.macs(in: try #require(status(peers)))
+    #expect(listed.map(\.name) == ["work"])
   }
 
   @Test("a status that doesn't say who this Mac is signed in as names no Mac")

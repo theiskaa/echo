@@ -24,8 +24,8 @@ struct TailnetRouteTests {
         )
       ),
     ]
-    #expect(TailnetRoute.routes(inTailscaleStatus: status) == expected)
-    #expect(TailnetRoute.routes(inTailscaleStatus: Data("{}".utf8)) == [])
-    #expect(TailnetRoute.routes(inTailscaleStatus: Data()) == nil)
+    #expect(TailnetAnswer(tailscaleStatus: status)?.routes == expected)
+    #expect(TailnetAnswer(tailscaleStatus: Data("{}".utf8)) == TailnetAnswer(routes: []))
+    #expect(TailnetAnswer(tailscaleStatus: Data()) == nil)
   }
 }
