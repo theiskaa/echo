@@ -117,13 +117,13 @@ public struct MacDirectory: Equatable, Sendable {
     let network = networkHeard ? onNetwork : []
     let everyFound = (tailnetHeard ? onTailnet : []) + network
     let mine = pairedAsks(in: everyFound, network: network)
-    let present = everyFound.filter { $0.online != false && !mine.contains($0.address) }
+    let present = everyFound.filter { $0.online != false && !Self.has(mine, $0.address) }
     let others = present.filter { $0.online == true } + present.filter { $0.online == nil }
     var asking = mine
-    for mac in others where !asking.contains(mac.address) {
+    for mac in others where !Self.has(asking, mac.address) {
       asking.append(mac.address)
     }
-    let fresh = asking.filter { !asked.contains($0) }
+    let fresh = asking.filter { address in !asked.contains { TailnetRoute.isSame($0, address) } }
     let pairedFresh = fresh.filter(mine.contains)
     let othersFresh = fresh.filter { !mine.contains($0) }
       .prefix(max(othersLeft, 0))
@@ -145,7 +145,7 @@ public struct MacDirectory: Equatable, Sendable {
   private func pairedAsks(in everyFound: [FoundMac], network: [FoundMac]) -> [String] {
     var asking: [String] = []
     func add(_ address: String) {
-      guard !address.isEmpty, !asking.contains(address) else {
+      guard !address.isEmpty, !Self.has(asking, address) else {
         return
       }
       asking.append(address)
@@ -173,19 +173,19 @@ public struct MacDirectory: Equatable, Sendable {
     return asking
   }
 
-  /// The key to expect at `address`: the paired Mac's whose route it is, so a stranger at a route gone stale is no
-  /// answer and never sees this Mac's certificate; nil for any other address.
+  // Whether `addresses` has `address`, however either is written.
+  private static func has(_ addresses: [String], _ address: String) -> Bool {
+    addresses.contains { TailnetRoute.isSame($0, address) }
+  }
+
+  /// The key to expect at `address`: the paired Mac's whose route it is, any of its routes however written, so a
+  /// stranger at a route gone stale is no answer and never sees this Mac's certificate; nil for any other address.
   ///
   /// - Parameter address: The address asked.
   /// - Returns: The paired Mac's key, or nil.
   public func expecting(at address: String) -> KeyHash? {
-    paired.first { mac in
-      guard let route = ReachOrder.route(mac.routes) else {
-        return false
-      }
-      return TailnetRoute.isSame(route, address)
-    }?
-    .key
+    paired.first { mac in mac.routes.contains { $0.matches(address) } }?
+      .key
   }
 
   /// What opening `address` dials: the paired Mac's name and key when it is one, so the dial refuses any other key;

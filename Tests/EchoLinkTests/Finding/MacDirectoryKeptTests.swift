@@ -83,6 +83,40 @@ struct MacDirectoryKeptTests {
     #expect(asking.contains("desk.tail.ts.net"))
   }
 
+  @Test("a paired Mac that answered where it was opened is online and opens, whatever a list's Mac of its name says")
+  func verifiedOnline() {
+    let paired = PairedMac(name: "desk", address: "desk.local", key: Self.key, mayConnectHere: false)
+    var directory = MacDirectory(
+      paired: [paired],
+      onTailnet: [FoundMac(name: "desk", address: "100.64.0.9", online: false)]
+    )
+    directory.answered("desk.local", with: Self.key)
+    #expect(directory.listed.map(\.address) == ["desk.local"])
+    #expect(directory.listed.first?.online == true)
+    #expect(directory.listed.first?.sharing == true)
+  }
+
+  @Test("every route of a paired Mac expects its key, however written, and one address written two ways is asked once")
+  func everyRoutePinned() throws {
+    var paired = PairedMac(name: "Studio", address: "studio.local", key: Self.key, mayConnectHere: false)
+    paired.routes = [
+      try #require(TailnetRoute(.name, bytes: Array("studio.example.ts.net".utf8))),
+      try #require(TailnetRoute.address("100.64.0.4")),
+      try #require(TailnetRoute.address("fd7a:115c:a1e0::4")),
+    ]
+    let directory = MacDirectory(
+      paired: [paired],
+      onTailnet: [
+        FoundMac(name: "far", address: "fd7a:115c:a1e0::5", online: true),
+        FoundMac(name: "far", address: "fd7a:115c:a1e0:0:0:0:0:5", online: true),
+      ]
+    )
+    #expect(directory.expecting(at: "studio.example.ts.net") == Self.key)
+    #expect(directory.expecting(at: "fd7a:115c:a1e0:0:0:0:0:4") == Self.key)
+    #expect(directory.expecting(at: "::ffff:100.64.0.4") == Self.key)
+    #expect(directory.toAsk() == ["studio.local", "100.64.0.4", "fd7a:115c:a1e0::5"])
+  }
+
   @Test("a kept address that answers with the paired Mac's key is where the paired Mac is")
   func keptAnswering() {
     let paired = PairedMac(name: "Studio", address: "studio.local", key: Self.key, mayConnectHere: false)
