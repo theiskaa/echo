@@ -26,6 +26,25 @@ struct ReachOrderTests {
     #expect(ReachOrder.addresses(asked: "work.local", kept: "work.local", routes: []) == ["work.local"])
   }
 
+  @Test("a route that isn't a tailnet device's own is never tried: an address written as a name, or one in 4via6")
+  func onlyTailnetRoutes() throws {
+    let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))
+    let via6Bytes: [UInt8] = [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0, 0x0B, 0x1A] + Array(repeating: 0, count: 7) + [5]
+    let via6 = try #require(TailnetRoute(.ipv6, bytes: via6Bytes))
+    #expect(ReachOrder.route([outside, via6]) == nil)
+    #expect(ReachOrder.addresses(asked: "work.local", routes: [outside, via6]) == ["work.local"])
+    #expect(try #require(name).isTailnetDestination)
+  }
+
+  @Test("one address however it is written is tried once")
+  func sameAddressOnce() throws {
+    let routes = [try #require(ipv6)]
+    let tried = ReachOrder.addresses(asked: "fd7a:115c:a1e0::1234", routes: routes)
+    #expect(tried == ["fd7a:115c:a1e0::1234"])
+    #expect(TailnetRoute.isSame("::ffff:100.64.0.2", "100.64.0.2"))
+    #expect(!TailnetRoute.isSame("100.64.0.2", "100.64.0.3"))
+  }
+
   @Test("one route is tried, its address before its name")
   func oneRoute() throws {
     let routes = [try #require(name), try #require(ipv6), try #require(ipv4)]

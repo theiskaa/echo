@@ -223,6 +223,22 @@ struct ViewerSessionTests {
     _ = await run
   }
 
+  @Test("of the routes the shared Mac tells, only a tailnet device's own are kept: no address written as a name")
+  func keepsOnlyTailnetRoutes() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let session = try makeSession(store: store) { _ in }
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))
+    let route = try #require(TailnetRoute(.name, bytes: Array("work.example.ts.net".utf8)))
+    try await host.control.send(.routes(Routes(firstOf: [outside, route])))
+    await eventually { await store.mac(with: hostKey)?.routes.isEmpty == false }
+    #expect(await store.mac(with: hostKey)?.routes == [route])
+    close()
+    _ = await run
+  }
+
   @Test("the Mac's pointer shape and an action refused there are told on their own, never reporting the session")
   func toldApart() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

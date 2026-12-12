@@ -14,19 +14,22 @@ public enum ReachOrder {
   /// - Returns: One to three addresses.
   public static func addresses(asked: String, kept: String? = nil, routes: [TailnetRoute]) -> [String] {
     var addresses = [asked]
-    for address in [kept, route(routes)].compactMap(\.self) where !addresses.contains(address) {
-      addresses.append(address)
+    for address in [kept, route(routes)].compactMap(\.self) {
+      if !addresses.contains(where: { TailnetRoute.isSame($0, address) }) {
+        addresses.append(address)
+      }
     }
     return addresses
   }
 
-  /// The one route Echo uses for a Mac, as text: its IPv4 address, else its IPv6 one, else its MagicDNS name. An
-  /// address comes first, as it needs no lookup and reaches the Mac with MagicDNS off.
+  /// The one route Echo uses for a Mac, as text: its IPv4 address, else its IPv6 one, else its MagicDNS name, of those
+  /// that are a tailnet device's own (``TailnetRoute/isTailnetDestination``). An address comes first, as it needs no
+  /// lookup and reaches the Mac with MagicDNS off.
   ///
   /// - Parameter routes: The Mac's routes.
   /// - Returns: The route, or nil when it has none.
   public static func route(_ routes: [TailnetRoute]) -> String? {
-    first(preferred, in: routes)?.address
+    first(preferred, in: routes.filter(\.isTailnetDestination))?.address
   }
 
   /// The one route a code carries for a Mac: its IPv4 address, else its IPv6 one, and never its name, which every

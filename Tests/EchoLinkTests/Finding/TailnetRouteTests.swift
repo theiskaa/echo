@@ -29,6 +29,14 @@ struct TailnetRouteTests {
     #expect(TailnetAnswer(tailscaleStatus: Data()) == nil)
   }
 
+  @Test("an IPv4 address written as IPv6 is taken as the IPv4 one, in Tailscale's ranges or out of them")
+  func mappedIsIPv4() throws {
+    let route = try #require(TailnetRoute.address("::ffff:100.64.0.2"))
+    #expect(route.kind == .ipv4)
+    #expect(route.matches("::ffff:100.64.0.2"))
+    #expect(TailnetRoute.address("::ffff:8.8.8.8") == nil)
+  }
+
   @Test("one status gives both this Mac's routes and its own user's other Macs, and no one else's")
   func bothFromOne() throws {
     let status = Data(

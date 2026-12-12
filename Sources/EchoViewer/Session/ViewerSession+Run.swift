@@ -85,7 +85,8 @@ extension ViewerSession {
   private nonisolated func keepRoutes(for link: Link) async {
     for await routes in routeLists.values {
       do throws(LinkError) {
-        try await store.keepRoutes(routes.list, for: link.peer)
+        // Only routes that are a tailnet device's own are kept, so none steers this one outside the tailnet.
+        try await store.keepRoutes(routes.list.filter(\.isTailnetDestination), for: link.peer)
       } catch {
         let reason = String(describing: error)
         Log.viewing.error("The shared Mac's routes couldn't be kept: \(reason, privacy: .public)")
