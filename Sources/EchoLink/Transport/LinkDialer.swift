@@ -59,21 +59,30 @@ public enum LinkDialer {
     }
   #endif
 
+  // `heard` is told why each try that made no link has no answer, for a look's report.
   private static func dial(
     _ endpoint: NWEndpoint,
     name: String,
     identity: Identity,
     expecting: KeyHash?,
-    within limit: Duration
+    within limit: Duration,
+    heard: @escaping @Sendable (ProbeAnswer) -> Void = { _ in }
   ) async throws(LinkError) -> Link {
     guard limit >= retriedFrom else {
-      return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit)
+      return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit, heard)
     }
     let first = limit / 2
     do {
-      return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: first)
+      return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: first, heard)
     } catch .unreachable, .tailscaleOff {
-      return try await attempt(endpoint, name: name, identity: identity, expecting: expecting, within: limit - first)
+      return try await attempt(
+        endpoint,
+        name: name,
+        identity: identity,
+        expecting: expecting,
+        within: limit - first,
+        heard
+      )
     }
   }
 
@@ -94,13 +103,16 @@ public enum LinkDialer {
     name: String,
     identity: Identity,
     expecting: KeyHash?,
-    within limit: Duration
+    within limit: Duration,
+    _ heard: @escaping @Sendable (ProbeAnswer) -> Void
   ) async throws(LinkError) -> Link {
     let ending = Ending()
     let tally = LinkTally()
     // Told when the Mac presents a key other than the pinned one, so the dial ends at once and the person is told
     // that, not that it is away.
     let (refusals, refuse) = AsyncStream<LinkError>.makeStream()
+    // What the connection last waited or failed on: what tells a probe's missing answer apart.
+    let trouble = Mutex<NWError?>(nil)
     let connection = NetworkConnection<QUIC>(
       to: endpoint,
       using: LinkParameters.parameters(identity) { key in
@@ -113,6 +125,12 @@ public enum LinkDialer {
     )
     .onStateUpdate { _, state in
       LinkParameters.report(state, to: ending)
+      switch state {
+      case .waiting(let error), .failed(let error):
+        trouble.withLock { $0 = error }
+      default:
+        break
+      }
     }
     // A real dial waits on the real clock: it is reached over the network, never in a unit test.
     let pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -164,11 +182,22 @@ public enum LinkDialer {
           interface: path?.availableInterfaces.first.map { LinkInterface($0.type) }
         )
       }
-    } catch .unreachable {
-      guard case .hostPort(let host, _) = endpoint, let path = late.withLock({ $0 }),
+    } catch {
+      let path = late.withLock { $0 }
+      if case .hostPort(let host, _) = endpoint {
+        let answer = ProbeAnswer.unanswered(
+          by: error,
+          at: host,
+          waitingOn: trouble.withLock { $0 },
+          reason: path?.unsatisfiedReason,
+          over: path?.availableInterfaces.map(\.type)
+        )
+        heard(answer)
+      }
+      guard case .unreachable = error, case .hostPort(let host, _) = endpoint, let path,
         findsTailscaleOff(at: host, over: path.availableInterfaces.map(\.type))
       else {
-        throw .unreachable(name)
+        throw error
       }
       throw .tailscaleOff(name)
     }
@@ -201,9 +230,23 @@ public enum LinkDialer {
   ///   - address: A host name or address.
   ///   - identity: This Mac's certificate.
   ///   - expecting: The only key taken, as at a paired Mac's route; any when nil.
-  /// - Returns: Its key's hash when it answered within two seconds, or nil.
-  public static func sharingKey(_ address: String, identity: Identity, expecting: KeyHash?) async -> KeyHash? {
-    (try? await dial(address, name: address, identity: identity, expecting: expecting, within: .seconds(2)))?.peer
+  /// - Returns: Its key's hash when it answered within two seconds, or why it didn't.
+  public static func ask(_ address: String, identity: Identity, expecting: KeyHash?) async -> ProbeAnswer {
+    let unanswered = Mutex(ProbeAnswer.noAnswer)
+    do {
+      let link = try await dial(
+        .hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(integerLiteral: LinkParameters.port)),
+        name: address,
+        identity: identity,
+        expecting: expecting,
+        within: .seconds(2)
+      ) { answer in
+        unanswered.withLock { $0 = answer }
+      }
+      return .sharing(link.peer)
+    } catch {
+      return unanswered.withLock { $0 }
+    }
   }
 
   /// Whether a dial takes the key the Mac presented: only the one it was paired with, or any while pairing or probing.

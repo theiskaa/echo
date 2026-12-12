@@ -7,7 +7,8 @@ extension Nearby {
 
   /// Browses for Echo's service when the list is opened, for as long as ``NearbyListening`` says: a moment, or on the
   /// first look since launch, while the browse waits on Local Network's alert, until a moment after the person answers
-  /// it; never left running. Each Mac found is listed by its name, to be dialled at the host name its advert gives.
+  /// it; never left running. Each Mac found is listed by its name, to be dialled at the host name its advert gives,
+  /// and the look says how its browse went: under way, held by Local Network, or failed.
   ///
   /// - Parameter own: This Mac's own host name, left out.
   /// - Returns: The neighbourhood.
@@ -16,13 +17,17 @@ extension Nearby {
     let looked = Atomic(false)
     return Nearby {
       let start = ContinuousClock.now
-      let listening = Mutex(NearbyListening(isFirst: !looked.load(ordering: .relaxed)))
+      let isFirst = !looked.load(ordering: .relaxed)
+      let listening = Mutex(NearbyListening(isFirst: isFirst))
+      let browse = Mutex(NearbyLook.Browse.starting)
       // Each state is logged: how a browse that Local Network access refused shows, as no call says so.
       let browser = NetworkBrowser(for: .bonjour(Advert.type, includeTxtRecord: true))
         .onStateUpdate { _, state in
           Log.link.info("The local network's browse is \(String(describing: state), privacy: .public)")
           let waits = NearbyListening.waits(in: state)
-          listening.withLock { $0.browse(waits: waits, at: start.duration(to: .now)) }
+          let now = start.duration(to: .now)
+          listening.withLock { $0.browse(waits: waits, at: now) }
+          browse.withLock { $0 = $0.after(state, at: now, isFirst: isFirst) }
         }
       let latest = Mutex<[FoundMac]>([])
       // Unstructured: the browse is stopped once the look ends and not waited for, as a browse that hasn't started,
@@ -50,7 +55,7 @@ extension Nearby {
       )
       looked.store(true, ordering: .relaxed)
       browsing.cancel()
-      return others(latest.withLock { $0 }, skipping: own)
+      return NearbyLook(macs: others(latest.withLock { $0 }, skipping: own), browse: browse.withLock { $0 })
     }
   }
 

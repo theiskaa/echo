@@ -6,9 +6,9 @@ import Observation
 @MainActor
 @Observable
 package final class MacSearch {
-  /// Asks the Mac at an address, as an identity, whether it is sharing, taking only the key given if any; its key when
-  /// it is.
-  package typealias Ask = @Sendable (String, Identity, KeyHash?) async -> KeyHash?
+  /// Asks the Mac at an address, as an identity, whether it is sharing, taking only the key given if any: its key when
+  /// it is, else why it gave no answer.
+  package typealias Ask = @Sendable (String, Identity, KeyHash?) async -> ProbeAnswer
 
   private static let probesAtOnce = 4
 
@@ -18,6 +18,8 @@ package final class MacSearch {
   package private(set) var isLooking = false
   /// Whether a look has ended, so the directory holds what one found.
   package private(set) var hasLooked = false
+  /// What the last look to end heard; nil before one has.
+  package private(set) var lastLook: LookReport?
 
   @ObservationIgnored private let nearby: Nearby
   @ObservationIgnored private let tailnet: Tailnet
@@ -30,7 +32,7 @@ package final class MacSearch {
   ///   - nearby: The Macs on this network.
   ///   - tailnet: The person's tailnet.
   ///   - ask: Asks a Mac whether it is sharing.
-  package init(nearby: Nearby, tailnet: Tailnet, ask: @escaping Ask = LinkDialer.sharingKey) {
+  package init(nearby: Nearby, tailnet: Tailnet, ask: @escaping Ask = LinkDialer.ask) {
     self.nearby = nearby
     self.tailnet = tailnet
     probe = ask
@@ -49,26 +51,28 @@ package final class MacSearch {
     // opened, while Tailscale is asked for the tailnet's Macs and the local network is browsed; those are asked as
     // each list comes.
     looking = Task {
-      async let networkMacs = nearby.macs()
+      async let networkLook = nearby.look()
       let paired = directory.paired.compactMap(\.address)
-      async let pairedAsked: Void = ask(paired, as: identity)
+      async let pairedAsked = ask(paired, as: identity)
       directory.onTailnet = await tailnet.macs()
       // The local network's Macs from the last look are asked with the tailnet's, as they are most likely still there.
       let first = directory.toAsk(besides: Set(paired))
-      await ask(first, as: identity)
-      await pairedAsked
-      directory.onNetwork = await networkMacs
+      let firstAnswers = await ask(first, as: identity)
+      let pairedAnswers = await pairedAsked
+      let heard = await networkLook
+      directory.onNetwork = heard.macs
       let then = directory.toAsk(besides: Set(paired + first))
-      await ask(then, as: identity)
+      let thenAnswers = await ask(then, as: identity)
       // A look stopped keeps what it heard and ends nothing: the look after it may be under way.
       guard !Task.isCancelled else {
         return
       }
       directory.forgetAnswers(besides: Set(paired + first + then))
-      let asked = paired.count + first.count + then.count
-      let onTailnet = directory.onTailnet.count
-      let nearby = directory.onNetwork.count
-      Log.finding.info("Found \(onTailnet) on the tailnet, \(nearby) nearby; asked \(asked)")
+      let answers = pairedAnswers.merging(firstAnswers) { one, _ in one }
+        .merging(thenAnswers) { one, _ in one }
+      let report = LookReport(directory: directory, browse: heard.browse, answers: answers)
+      Log.finding.notice("\(report.line, privacy: .public)")
+      lastLook = report
       looking = nil
       isLooking = false
       hasLooked = true
@@ -91,11 +95,12 @@ package final class MacSearch {
   }
 
   // Asks each Mac whether it is sharing, four at a time, so a large tailnet never opens dozens of handshakes at once;
-  // each answer shows as it comes. A paired Mac's route is asked with its key.
-  private func ask(_ macs: [String], as identity: Identity) async {
+  // each answer shows as it comes. A paired Mac's route is asked with its key. Returns what each answered.
+  private func ask(_ macs: [String], as identity: Identity) async -> [String: ProbeAnswer] {
     var waiting = macs.map { ($0, directory.expecting(at: $0)) }[...]
     let probe = probe
-    await withTaskGroup(of: (String, KeyHash?).self) { group in
+    var answers: [String: ProbeAnswer] = [:]
+    await withTaskGroup(of: (String, ProbeAnswer).self) { group in
       func next() {
         guard let (asking, expecting) = waiting.popFirst() else {
           return
@@ -108,9 +113,11 @@ package final class MacSearch {
         next()
       }
       for await (address, answered) in group {
-        directory.answered(address, with: answered)
+        directory.answered(address, with: answered.key)
+        answers[address] = answered
         next()
       }
     }
+    return answers
   }
 }

@@ -26,7 +26,7 @@ struct MobileControllerTests {
     defaults: UserDefaults? = nil,
     keeping: ListKeeping = .unsaved(),
     nearby: @escaping @Sendable () async -> [FoundMac],
-    ask: @escaping MacSearch.Ask = { _, _, _ in nil },
+    ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
@@ -386,7 +386,7 @@ struct MobileControllerTests {
       paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
       choice: MobileChoice(chosen: .mac(choiceID: "Den.local"), front: .page),
       nearby: { [FoundMac(name: "den", address: "Den.local", online: true)] },
-      ask: { [denKey = KeyHash.sample("Den")] address, _, _ in address == "Den.local" ? denKey : nil }
+      ask: { [denKey = KeyHash.sample("Den")] address, _, _ in address == "Den.local" ? .sharing(denKey) : .noAnswer }
     )
     controller.enter(.active)
     await eventually { controller.state.home.macs.count == 2 && controller.state.home.looking == nil }
@@ -610,7 +610,7 @@ struct MobileControllerTests {
     defer { close() }
     let controller = try await controller(
       nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
-      ask: { _, _, _ in KeyHash.sample("Studio") },
+      ask: { _, _, _ in .sharing(KeyHash.sample("Studio")) },
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
@@ -1323,7 +1323,7 @@ struct MobileControllerTests {
     let controller = try await controller(
       paired: [PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)],
       nearby: { [FoundMac(name: "studio", address: "Studio.local", online: true)] },
-      ask: { address, _, _ in address == "Studio.local" ? studioKey : nil },
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(studioKey) : .noAnswer },
       dial: { _, _, _, _, _ in viewer }
     )
     controller.enter(.active)
@@ -1351,7 +1351,7 @@ struct MobileControllerTests {
         PairedMac(name: "Studio", address: "Studio.local", key: KeyHash.sample("Studio"), mayConnectHere: false),
       ],
       nearby: { found },
-      ask: { address, _, _ in address == "Studio.local" ? newKey : nil },
+      ask: { address, _, _ in address == "Studio.local" ? .sharing(newKey) : .noAnswer },
       dial: { _, _, _, expecting, _ throws(LinkError) in
         guard expecting == nil else {
           throw .otherKey("Studio")

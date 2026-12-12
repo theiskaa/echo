@@ -55,7 +55,7 @@ struct MobileControllerGlanceTests {
           return []
         }),
         tailnet: Tailnet(macs: { [] }),
-        ask: { _, _, _ in nil }
+        ask: { _, _, _ in .noAnswer }
       ),
       preferences: preferences,
       seams: .test(

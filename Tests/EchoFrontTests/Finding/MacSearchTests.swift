@@ -40,7 +40,7 @@ struct MacSearchTests {
       if address == "a" {
         for await _ in held {}
       }
-      return key
+      return .sharing(key)
     }
     search.paired(paired(["a"]))
     search.look(as: Identity.sample("home"))
@@ -63,7 +63,7 @@ struct MacSearchTests {
       if address == "b" {
         for await _ in slow {}
       }
-      return key
+      return .sharing(key)
     }
     search.paired(paired(["a", "b"]))
     search.look(as: Identity.sample("home"))
@@ -86,7 +86,7 @@ struct MacSearchTests {
       },
       ask: { address, _, _ in
         asked.record(address)
-        return nil
+        return .noAnswer
       }
     )
     search.paired(paired(["a", "b"]))
@@ -106,7 +106,7 @@ struct MacSearchTests {
         for await _ in lists {}
         return []
       },
-      ask: { _, _, _ in nil }
+      ask: { _, _, _ in .noAnswer }
     )
     let identity = Identity.sample("home")
     search.look(as: identity)
@@ -129,7 +129,7 @@ struct MacSearchTests {
       if let gate = gates[address] {
         for await _ in gate.stream {}
       }
-      return nil
+      return .noAnswer
     }
     search.paired(paired(addresses))
     search.look(as: Identity.sample("home"))
@@ -148,7 +148,7 @@ struct MacSearchTests {
   @Test("answers from addresses no longer asked are forgotten")
   func forgetsAnswers() async throws {
     let key = key
-    let search = search { _, _, _ in key }
+    let search = search { _, _, _ in .sharing(key) }
     let identity = Identity.sample("home")
     search.paired(paired(["old"]))
     search.look(as: identity)
@@ -165,7 +165,7 @@ struct MacSearchTests {
     let asked = Recorder<(address: String, expecting: KeyHash?)>()
     let search = search { address, _, expecting in
       asked.record((address, expecting))
-      return nil
+      return .noAnswer
     }
     var macs = paired(["air.local"])
     macs[0].routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]

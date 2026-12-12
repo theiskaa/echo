@@ -86,13 +86,28 @@ extension HostService {
     } catch {
       endExchange(number)
       choices[number] = nil
-      Log.sharing.notice("A Mac wasn't let in: \(String(describing: error), privacy: .public)")
+      Log.sharing.notice("\(Self.notLetIn(error, overTailnet: link.tally.isOverTailnet), privacy: .public)")
       // The refusal was the last thing sent: the viewer is given a moment to read it before the link goes.
       await HostSession.awaitClose(of: link, within: HostSession.goodbye, pause: pause)
       return nil
     }
     endExchange(number)
     return Guest(number: number, link: link, viewer: viewer, known: known)
+  }
+
+  /// The log's line for a device that wasn't let in: one that left first, as a look's probe does, told apart from one
+  /// turned away, and either by the way it came, judged from its address's range, never the address.
+  ///
+  /// - Parameters:
+  ///   - error: Why it wasn't let in.
+  ///   - overTailnet: Whether it came over Tailscale.
+  /// - Returns: The line.
+  static func notLetIn(_ error: LinkError, overTailnet: Bool) -> String {
+    let way = overTailnet ? "over Tailscale" : "on this network"
+    guard error != .closed else {
+      return "A device left before it was let in, \(way)"
+    }
+    return "A device wasn't let in, \(way): \(error)"
   }
 
   // What the Mac let in may do, and this Mac's input for its session, made before the session is registered so

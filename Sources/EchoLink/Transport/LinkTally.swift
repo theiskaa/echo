@@ -23,6 +23,11 @@ public final class LinkTally: Sendable {
     return "\(DataCount(count).logLine) over \(count.route.logLine)"
   }
 
+  /// Whether the other end's address is in Tailscale's ranges, as its connection's path said; never the address.
+  public var isOverTailnet: Bool {
+    count.withLock { $0.route.tailnet }
+  }
+
   /// The link's packets go by `route` from now on, as its connection's path says.
   func takes(_ route: DataCount.Route) {
     count.withLock { $0.route = route }
