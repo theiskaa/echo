@@ -60,11 +60,11 @@ struct VisitStateHeardTests {
     var state = VisitState.open(to: .sample(key: nil, invite: .sample(for: key)))
     let comparing = state.heard(.comparing(SampleCode.code))
     #expect(state.opened?.invite != nil)
-    let letIn = state.heard(.connected(.sample(key: key)))
+    let letIn = state.heard(.connected(.sample(named: "Studio", key: key)))
     #expect(state.opened?.key == key)
     #expect(state.opened?.name == "Studio")
     #expect(state.opened?.invite == nil)
-    let another = state.heard(.connected(.sample(key: .sample("other"))))
+    let another = state.heard(.connected(.sample(named: "Other", key: .sample("other"))))
     #expect(state.opened?.key == key)
     #expect([comparing, letIn, another].map { $0?.learned } == [false, true, false])
   }
