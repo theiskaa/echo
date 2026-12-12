@@ -48,9 +48,4 @@ package enum EndedConnections {
 
   /// What this Mac keeps, under its rule.
   package static let kept = KeptParts(most: most, forGood: forGood)
-
-  /// How many are kept.
-  package static var count: Int {
-    kept.count
-  }
 }

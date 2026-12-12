@@ -101,10 +101,11 @@ extension LinkListener {
         await side(stream, since: arrived)
         return
       }
-      // Every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side Network cancels the
-      // handlers itself when the viewer goes, so nothing here can tell who ended a connection, and a probe from a
-      // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
-      // a connection the viewer left times out by itself.
+      // Below macOS 27 every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side
+      // Network cancels the handlers itself when the viewer goes, so nothing here can tell who ended a connection, and
+      // a probe from a viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings
+      // from this end, a connection the viewer left times out by itself. A lane that comes twice is read and kept as
+      // any stream no session reads is.
       let streams: (control: QUIC.Stream<QUICStream>, input: QUIC.Stream<QUICStream>, video: QUIC.Stream<QUICStream>)
       switch await arrivals.add(stream, as: lane) {
       case .refused:
@@ -163,11 +164,11 @@ extension LinkListener {
       }
     }
 
-    // A side stream goes to the session behind a hold that keeps it for good from the moment it arrives, as the lanes
-    // are kept: on macOS 26.2 a stream let go once it is no longer connected traps, and the viewer may reset one at
-    // any moment. The session ends it once its transfer is over, or, read to its end first, it is ended at once when
-    // no session takes it; then `sides` says whether the viewer is granted one stream more. The handler waits until
-    // then, so the stream lives no shorter than it does.
+    // A side stream goes to the session behind a hold that, below macOS 27, keeps it for good from the moment it
+    // arrives, as the lanes are kept: on macOS 26.2 a stream let go once it is no longer connected traps, and the
+    // viewer may reset one at any moment. The session ends it once its transfer is over, or, read to its end first,
+    // it is ended at once when no session takes it; then `sides` says whether the viewer is granted one stream more.
+    // The handler waits until then, so the stream lives no shorter than it does.
     private func side(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
       let unread: (QUIC.Stream<QUICStream>) async -> Void = { await readToEnd($0, since: arrived) }
       await sides.arrived(stream, unread: unread) { hold in
@@ -176,8 +177,8 @@ extension LinkListener {
     }
 
     // Lets the viewer open `more` streams. Network grants a new one only as an earlier one is let go, which this side
-    // never does where it keeps them, so it raises the limit itself, in turn with every other grant on the connection
-    // (`SideArrivals`); with the connection ended there is nothing to grant.
+    // never does where it keeps them, so there it raises the limit itself, in turn with every other grant on the
+    // connection (`SideArrivals`); with the connection ended there is nothing to grant.
     private static func grantStreams(_ more: Int, on connection: NetworkConnection<QUIC>, unless ending: Ending) {
       guard !ending.hasEnded,
         let quic = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata

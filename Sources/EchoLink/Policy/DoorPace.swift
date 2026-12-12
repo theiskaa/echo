@@ -1,8 +1,9 @@
 /// How fast the shared Mac's door takes, from each address, connections that show no paired key and are never let in.
 ///
-/// What such a connection leaves is kept for as long as Echo runs, as `EndedConnections` says: the connection, 5 to
-/// 10 KB, and the streams it opened, at most `LinkParameters.streams` of about 15 KB each (loopback, macOS 27). So
-/// each address has places for them: one whose handshake proved it came from there and that leaves without being let
+/// Below macOS 27 what such a connection leaves is kept for as long as Echo runs, as `EndedConnections` says and
+/// weighs: the connection, and the streams it opened, at most `LinkParameters.streams`, each read to its end first.
+/// Where nothing is kept, it may still open no more than those before it is let in (`DoorVisit`). So each address has
+/// places for them: one whose handshake proved it came from there and that leaves without being let
 /// in, or is turned away, takes one, and they come back one each ``every``. With none free, the address's next
 /// connection that shows no paired key is turned away as its first stream comes, and owes nothing more. A paired key
 /// never takes a place and is never turned away, and a connection whose handshake never finished proved no address,

@@ -25,12 +25,12 @@ package final class KeptParts: Sendable {
     self.forGood = forGood
   }
 
-  /// How many are kept.
+  /// How many are kept, as tests count them.
   var count: Int {
     kept.withLock { $0.parts.count }
   }
 
-  /// What is kept, weighed.
+  /// What is kept, weighed, as tests read it.
   var bytes: Int {
     kept.withLock { $0.bytes }
   }
@@ -62,6 +62,10 @@ package final class KeptParts: Sendable {
       return was <= most && kept.bytes > most
     }
     if crossed {
+      let (count, weight) = kept.withLock { ($0.parts.count, $0.bytes) }
+      Log.link.error(
+        "Kept too much to take new connections: \(count, privacy: .public) parts, \(weight, privacy: .public) bytes"
+      )
       filled.finish()
     }
     return true
