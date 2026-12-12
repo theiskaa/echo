@@ -81,12 +81,67 @@ struct PairedMacsConfirmedTests {
     try await store.remember(work)
     spoilt.store(true, ordering: .relaxed)
     #expect(await store.confirmed(work.key) == nil)
+    #expect(await store.mac(with: work.key) == nil)
     await #expect(throws: LinkError.pairedMacsUnsaved) {
       try await store.remember(home)
     }
     spoilt.store(false, ordering: .relaxed)
     let relaunched = PairedMacsStore(keeping: keeping, seal: seal)
     #expect(await relaunched.confirmed(work.key) == work)
+  }
+
+  @Test("letting a lost list go never wipes a list another copy saved since whose serial couldn't be recorded")
+  func acceptLossAfterUnrecorded() async throws {
+    let recording = Atomic(true)
+    let seal = try Self.seal(recording: { recording.load(ordering: .relaxed) }, reading: { $0 })
+    try PairedMacs([work])
+      .save(to: .unsaved(), seal: seal, after: seal.latest ?? 0)
+    let keeping = ListKeeping.unsaved()
+    let store = PairedMacsStore(keeping: keeping, seal: seal)
+    #expect(store.loss != nil)
+    recording.store(false, ordering: .relaxed)
+    try PairedMacs([home])
+      .save(to: keeping, seal: seal, after: seal.latest ?? 0)
+    recording.store(true, ordering: .relaxed)
+    await store.acceptLoss()
+    let relaunched = PairedMacsStore(keeping: keeping, seal: seal)
+    #expect(await relaunched.confirmed(home.key) == home)
+  }
+
+  @Test("a list saved under a serial that couldn't be recorded is never gone by while the serial can't be read")
+  func unconfirmedThenUnreadable() async throws {
+    let recording = Atomic(true)
+    let readable = Atomic(true)
+    let seal = try Self.seal(
+      recording: { recording.load(ordering: .relaxed) },
+      reading: { readable.load(ordering: .relaxed) ? $0 : nil }
+    )
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    recording.store(false, ordering: .relaxed)
+    try await store.remember(work)
+    readable.store(false, ordering: .relaxed)
+    #expect(await store.mac(with: work.key) == nil)
+  }
+
+  @Test("a change is refused when the list's lock file can't be opened, rather than saved without the lock")
+  func lockUnopened() async throws {
+    let seal = try Self.seal(recording: { true }, reading: { $0 })
+    let nowhere = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+      .appending(path: "lock")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal, lock: ListLock(nowhere))
+    await #expect(throws: LinkError.pairedMacsUnsaved) {
+      try await store.remember(work)
+    }
+  }
+
+  @Test("a Mac is remembered only while what it waits on still says so as it is saved")
+  func rememberWhileStands() async throws {
+    let seal = try Self.seal(recording: { true }, reading: { $0 })
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    #expect(try await !store.remember(work) { false })
+    #expect(await store.confirmed(work.key) == nil)
+    #expect(try await store.remember(work) { true })
+    #expect(await store.confirmed(work.key) == work)
   }
 
   private static func seal(

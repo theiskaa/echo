@@ -67,10 +67,11 @@ public actor PairedMacsStore {
   }
 
   /// Saves an empty list in place of a lost one once the person has heard, so later launches stop saying it. Does
-  /// nothing once a list was saved since, by this copy of Echo or another.
+  /// nothing once a list was saved since, by this copy of Echo or another: the list is read whole first, as one saved
+  /// by a copy whose serial couldn't be recorded, or the lost one put back, would be found only so.
   public func acceptLoss() async {
     await lock.holding { held in
-      guard held, lossStands, reread(saving: true), lossStands, let serial else {
+      guard held, lossStands, reread(saving: true, whole: true), lossStands, let serial else {
         return
       }
       do throws(LinkError) {
@@ -152,6 +153,19 @@ public actor PairedMacsStore {
     try await change { $0.remember(mac) }
   }
 
+  /// Adds or updates a Mac and saves the list, only if `stands` still says yes as it is saved: asked holding the lock,
+  /// with no wait between it and the save, so whatever it answers to, such as a Forget here that began since, is
+  /// either seen or comes after the save.
+  ///
+  /// - Parameters:
+  ///   - mac: The Mac.
+  ///   - stands: Whether it may still be saved.
+  /// - Returns: Whether it was, or was already listed so; false when `stands` said no, and nothing changed.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func remember(_ mac: PairedMac, while stands: @Sendable () -> Bool) async throws(LinkError) -> Bool {
+    try await change(while: stands) { $0.remember(mac) }
+  }
+
   /// The Mac with this key may no longer open this one without asking; saves the list.
   ///
   /// - Parameter key: Its key's hash.
@@ -194,27 +208,36 @@ public actor PairedMacsStore {
   // the serial as it was: a change made on the list from before would put back what that save took away. A save whose
   // own serial couldn't be recorded is the list here, with its serial unconfirmed until the next read, as for a list
   // the Keychain couldn't confirm.
-  private func change(_ apply: (inout PairedMacs) -> Void) async throws(LinkError) {
+  @discardableResult
+  private func change(
+    while stands: () -> Bool = { true },
+    _ apply: (inout PairedMacs) -> Void
+  ) async throws(LinkError) -> Bool {
     try await lock.holding { held throws(LinkError) in
       guard held, reread(saving: true, whole: true), let serial else {
         throw .pairedMacsUnsaved
       }
+      guard stands() else {
+        return false
+      }
       var next = list
       apply(&next)
       guard next != list else {
-        return
+        return true
       }
       let saved = try copies.save(next, after: serial)
       self.serial = copies.seal.latest == saved ? saved : nil
       list = next
       lossStands = false
+      return true
     }
   }
 
   // Reads the list again when another copy of Echo saved it since this one last read or saved, holding the lock only
-  // then.
+  // then. With no serial confirmed it is always read again, so a list kept from before an unconfirmed save never
+  // outlives a counter that can't be read: nil is never the same serial as nil.
   private func refresh() async {
-    guard copies.seal.latest != serial else {
+    if let serial, copies.seal.latest == serial {
       return
     }
     await lock.holding { held in _ = reread(saving: held) }

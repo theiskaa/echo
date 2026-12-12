@@ -40,14 +40,18 @@ public struct ListLock: Sendable {
 
   /// Runs `body` holding the lock, waiting while another copy holds it, for `patience` at most.
   ///
-  /// - Parameter body: The read and save, told whether it may save: false once the wait ran out, so it only reads.
-  ///   Without a lock file that can be opened it may: the list is still read before every change, as with an older
-  ///   build that takes no lock.
+  /// - Parameter body: The read and save, told whether it may save: false once the wait ran out, or when the lock file
+  ///   can't be opened or taken for any reason but another copy holding it, so it only reads: two copies saving
+  ///   unlocked could each pass the serial's check and write over the other's change, a Forget among them. Without a
+  ///   lock file at all, as for a list only a test reads, it may.
   /// - Returns: What `body` returns.
   /// - Throws: What `body` throws.
   func holding<Value, Failure: Error>(_ body: (_ held: Bool) throws(Failure) -> Value) async throws(Failure) -> Value {
-    guard let descriptor = open() else {
+    guard url != nil else {
       return try body(true)
+    }
+    guard let descriptor = open() else {
+      return try body(false)
     }
     defer { close(descriptor) }
     let deadline = elapsed() + patience
@@ -68,8 +72,11 @@ public struct ListLock: Sendable {
   /// - Parameter body: The read, told whether it may save.
   /// - Returns: What `body` returns.
   func holdingIfFree<Value>(_ body: (_ held: Bool) -> Value) -> Value {
-    guard let descriptor = open() else {
+    guard url != nil else {
       return body(true)
+    }
+    guard let descriptor = open() else {
+      return body(false)
     }
     defer { close(descriptor) }
     return body(take(descriptor) ?? false)
@@ -89,8 +96,8 @@ public struct ListLock: Sendable {
     return descriptor
   }
 
-  // Takes the lock if it is free: true once taken, nil while another copy holds it. Any other failure lets the body
-  // save, as a lock file that can't be opened does. The system lets it go as the descriptor closes.
+  // Takes the lock if it is free: true once taken, nil while another copy holds it, false on any other failure, which
+  // only reads, as a lock file that can't be opened does. The system lets it go as the descriptor closes.
   private func take(_ descriptor: Int32) -> Bool? {
     guard flock(descriptor, LOCK_EX | LOCK_NB) != 0 else {
       return true
@@ -100,6 +107,6 @@ public struct ListLock: Sendable {
       return nil
     }
     Log.trust.error("The paired list's lock couldn't be taken: \(failure, privacy: .public)")
-    return true
+    return false
   }
 }
