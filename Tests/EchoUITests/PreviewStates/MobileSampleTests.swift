@@ -188,6 +188,16 @@ struct MobileSampleTests {
     #expect(after.page.editor == nil)
   }
 
+  @Test("what a sample does not answer leaves it as it stood")
+  func unanswered() throws {
+    var keys = try sample("keys")
+    let before = keys.state
+    for event in [MobileEvent.addMac, .toggleControl, .main(.toggleSidebar), .keys(.press(.escape))] {
+      keys.answer(event)
+    }
+    #expect(keys.state == before)
+  }
+
   @Test("a name no sample has is no sample")
   func unknownName() {
     #expect(MobileSample(name: "nothing", device: .iPad, shape: nil, typing: false) == nil)
