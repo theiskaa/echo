@@ -16,6 +16,8 @@ public struct Link: Sendable {
   public let video: LaneStream<Frame>
   /// What the link carries, counted as it goes.
   public let tally: LinkTally
+  /// The kind of the first interface of its path as it connected; nil where the path showed none, or there is no path.
+  public let interface: LinkInterface?
   let ending: Ending
   private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals
@@ -41,6 +43,7 @@ public struct Link: Sendable {
   ///   - quiet: Stops the connection's keep-alive pings. Nothing where there are none.
   ///   - health: Reads what QUIC believes of the path. Nil where there is no QUIC.
   ///   - tally: Counts what the link carries. Nothing is counted where there is no QUIC.
+  ///   - interface: The kind of the first interface of its path as it connected. None where there is no QUIC.
   package init(
     local: KeyHash,
     peer: KeyHash,
@@ -53,7 +56,8 @@ public struct Link: Sendable {
     cleared: @escaping @Sendable () -> Void = {},
     quiet: @escaping @Sendable () -> Void = {},
     health: @escaping @Sendable () async -> LinkHealth? = { nil },
-    tally: LinkTally = LinkTally()
+    tally: LinkTally = LinkTally(),
+    interface: LinkInterface? = nil
   ) {
     self.local = local
     self.peer = peer
@@ -67,6 +71,7 @@ public struct Link: Sendable {
     self.quiet = quiet
     readHealth = health
     self.tally = tally
+    self.interface = interface
   }
 
   /// What QUIC believes of the path now, for the log: nil where Network has nothing to report, or once the connection
@@ -180,7 +185,8 @@ public struct Link: Sendable {
         cleared: cleared,
         quiet: quiet,
         health: readHealth,
-        tally: tally
+        tally: tally,
+        interface: interface
       )
     }
   }

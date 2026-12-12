@@ -138,7 +138,8 @@ public enum LinkDialer {
         guard let peer = LinkParameters.peer(of: connection) else {
           throw .unreachable(name)
         }
-        tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
+        let path = connection.currentPath
+        tally.takes(DataCount.Route(path?.remoteEndpoint))
         // QUIC drops a connection after 30 s without packets, as it is while the person decides about pairing or the
         // screen is still. Pings keep it; a Mac that is really gone still ends it after 30 s.
         connection.keepalive = .on
@@ -159,7 +160,8 @@ public enum LinkDialer {
           },
           quiet: { connection.keepalive = .off },
           health: { await LinkHealth.read(connection) },
-          tally: tally
+          tally: tally,
+          interface: path?.availableInterfaces.first.map { LinkInterface($0.type) }
         )
       }
     } catch .unreachable {
