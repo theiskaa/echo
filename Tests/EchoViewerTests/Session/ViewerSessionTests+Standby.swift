@@ -128,4 +128,61 @@ extension ViewerSessionTests {
     close()
     closeStandby()
   }
+
+  @Test("a standby that took over leaves the Mac remembered where the standby was reached, never at the address asked")
+  func standbyRemembered() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let session = try makeSession(store: store) { _ in }
+    var standby = viewer
+    standby.dialledAt = "work.local"
+    async let connect = session.connect(to: "100.64.0.2", called: "work", expecting: hostKey, over: standby) { _ in
+      true
+    }
+    try await host.welcome(as: "work")
+    _ = try await host.control.receive()
+    close()
+    _ = await connect
+    #expect(await store.mac(with: hostKey)?.address == "work.local")
+  }
+
+  @Test("a Mac reached at its route is dialled there first for its standby, then where it is kept")
+  func standbyRouteFirst() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
+    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, 5]))
+    try await store.keepRoutes([route], for: hostKey)
+    let dialled = Recorder<String>()
+    let clock = WatchedClock()
+    let session = try makeSession(
+      clock: clock,
+      store: store,
+      dial: { address, _, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        guard address == "100.64.0.5" else {
+          throw .unreachable(address)
+        }
+        return dialled.all.count <= 2 ? viewer : standby
+      },
+      report: { _ in }
+    )
+    async let connect = session.connect(to: "work.local", called: "work", expecting: hostKey) { _ in true }
+    // The route is dialled a head start after the address asked.
+    await clock.until(asleep: .milliseconds(250))
+    clock.advance(by: .milliseconds(250))
+    try await host.welcome(as: "work")
+    for _ in 0..<3 {
+      await loopsAsleep(on: clock)
+      clock.advance(by: .milliseconds(250))
+    }
+    await eventually { dialled.all.count > 2 }
+    #expect(dialled.all[2] == "100.64.0.5")
+    close()
+    closeStandby()
+    _ = await connect
+    #expect(await store.mac(with: hostKey)?.address == "work.local")
+  }
 }

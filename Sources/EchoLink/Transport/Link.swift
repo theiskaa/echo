@@ -18,6 +18,8 @@ public struct Link: Sendable {
   public let tally: LinkTally
   /// The kind of the first interface of its path as it connected; nil where the path showed none, or there is no path.
   public let interface: LinkInterface?
+  /// The address this side dialled that connected, as a viewer that raced several notes it; nil where it didn't say.
+  public var dialledAt: String?
   let ending: Ending
   private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals

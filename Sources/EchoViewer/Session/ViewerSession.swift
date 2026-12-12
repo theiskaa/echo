@@ -214,8 +214,6 @@ public actor ViewerSession {
   ) async -> SessionEnd {
     calls.report(.connecting)
     let link: Link
-    // Where the Mac is remembered: where the link was reached, never an address asked that didn't answer.
-    var reachedAt = address
     if let standby {
       link = standby
     } else {
@@ -231,7 +229,7 @@ public actor ViewerSession {
       // Where the paired Mac was last opened, as the address asked may be one only a list gone stale gave.
       let kept = if let pinned { await store.mac(with: pinned)?.address } else { String?.none }
       do throws(LinkError) {
-        let reached = try await reach(
+        link = try await reach(
           address,
           called: macName,
           expecting: pinned,
@@ -239,10 +237,6 @@ public actor ViewerSession {
           routes: routes,
           within: LinkDialer.limit
         )
-        link = reached.link
-        // One reached at a route is remembered where it is kept, else where it was asked, as a route never names it.
-        let atRoute = routes.contains { $0.matches(reached.at) }
-        reachedAt = atRoute ? kept ?? address : reached.at
       } catch {
         return .ended(error, inFor: nil)
       }
@@ -250,7 +244,7 @@ public actor ViewerSession {
     let visited = await Result { () async throws(LinkError) in
       try await visit(
         link,
-        at: reachedAt,
+        at: address,
         called: macName,
         invite: invite,
         afterHandover: standby != nil,

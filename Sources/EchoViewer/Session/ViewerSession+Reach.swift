@@ -4,7 +4,7 @@ import EchoWire
 // Reaching the Mac and getting in.
 extension ViewerSession {
   // Gets in on the link, pairing the first time, and shows the Mac until the link ends; returns the standby it handed
-  // over to, if it did.
+  // over to, if it did. `address` is where the visit asked to open the Mac; the link says where it was reached.
   func visit(
     _ link: Link,
     at address: String,
@@ -32,34 +32,37 @@ extension ViewerSession {
         return await confirm(code)
       }
     )
-    // A Mac opened at one of its routes, as away from its network, is still remembered where it was, so its own
-    // network's name isn't lost.
-    let kept = stored.flatMap { mac in mac.routes.contains { $0.matches(address) } ? mac.address : nil } ?? address
-    try await store.remember(PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false))
     routes = stored?.routes ?? invite?.route.map { [$0] } ?? []
+    // The Mac is remembered where its link was reached, a standby's too, never an address asked that didn't answer;
+    // one reached at a route, as away from its network, where it is kept, else where it was asked, so its own
+    // network's name isn't lost.
+    let reachedAt = link.dialledAt ?? address
+    let atRoute = routes.contains { $0.matches(reachedAt) }
+    let kept = atRoute ? stored?.address ?? address : reachedAt
+    try await store.remember(PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false))
     Log.viewing.notice("Connected")
     if afterHandover {
       // Anything queued before was meant for the silent link or typed over the paused picture, and goes nowhere.
       outbox.replaceWaiting(with: .letGo(LetGo()))
     }
     return try await run(link, name: hostName) { limit async throws(LinkError) in
-      // A standby is dialled where this link was reached, then where the Mac is kept, then at its route.
-      let reached = try await self.reach(
-        address,
+      // A standby is dialled where this link was reached, a route that won too, then where the Mac is kept, then at
+      // its route.
+      try await self.reach(
+        reachedAt,
         called: macName,
         expecting: link.peer,
         kept: kept,
         routes: self.routes,
         within: limit
       )
-      return reached.link
     }
   }
 
   // Dials the Mac at `address`, then where it is kept and at its route, each a head start after the one before, so one
-  // listed at an address gone stale, or that left this network, is still reached; returns the link with the address
-  // that reached it. A dial with no key is given no other address and never raced, as the first to answer would be the
-  // one paired; a scanned Mac's dial has the code's key, so it is raced before it is paired.
+  // listed at an address gone stale, or that left this network, is still reached; the link notes the address that
+  // reached it. A dial with no key is given no other address and never raced, as the first to answer would be the one
+  // paired; a scanned Mac's dial has the code's key, so it is raced before it is paired.
   func reach(
     _ address: String,
     called macName: String,
@@ -67,22 +70,25 @@ extension ViewerSession {
     kept: String? = nil,
     routes: [TailnetRoute],
     within limit: Duration
-  ) async throws(LinkError) -> (link: Link, at: String) {
+  ) async throws(LinkError) -> Link {
     let addresses = ReachOrder.addresses(asked: address, kept: kept, routes: routes)
     let dial = dial
     let identity = identity
+    let dialAt = { @Sendable (address: String, left: Duration) async throws(LinkError) -> Link in
+      var link = try await dial(address, macName, identity, key, left)
+      link.dialledAt = address
+      return link
+    }
     guard addresses.count > 1 else {
-      return (try await dial(address, macName, identity, key, limit), address)
+      return try await dialAt(address, limit)
     }
     let clock = clock
     return try await LinkDialer.race(
       addresses,
       within: limit,
       pause: { try await clock.sleep(for: $0) },
-      dial: { address, left async throws(LinkError) in
-        (try await dial(address, macName, identity, key, left), address)
-      },
-      lost: { $0.link.discard() }
+      dial: dialAt,
+      lost: { $0.discard() }
     )
   }
 }
