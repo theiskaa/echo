@@ -1,0 +1,106 @@
+import CoreGraphics
+import EchoUI
+
+/// The trackpad's lesson, a step for each of its gestures in their order (``PadGesture``), each passed only by doing
+/// it on the pad: a finger sliding far enough, a tap of one finger, two fingers scrolling far enough, a tap of two, and
+/// a held finger dragging far enough. What is done before a step has stood long enough to be seen doesn't count, so a
+/// gesture already under way as the lesson begins, or as a step comes, never passes a step the person didn't see. Pure.
+nonisolated struct TrackpadLesson: Equatable {
+  /// How long a step stands before what is done on the pad counts: about the time to see its picture and read its line.
+  /// Unmeasured.
+  static let seen = Duration.milliseconds(800)
+  /// How far one finger slides before the first step passes, in points on the glass: about a third of an upright
+  /// phone's pad, so a finger only landing never passes it. Unmeasured.
+  static let moveTravel: CGFloat = 120
+  /// How far two fingers scroll before the scrolling step passes, in points on the glass. Unmeasured.
+  static let scrollTravel: CGFloat = 60
+  /// How far a held finger drags before the last step passes, in points on the glass. Unmeasured.
+  static let dragTravel: CGFloat = 60
+
+  /// The step under way; nil once the last is passed.
+  private(set) var step: PadGesture?
+  // When the step under way came, and how far its gesture has gone since it could be seen.
+  private var since: Duration
+  private var travel: CGFloat = 0
+
+  /// Starts the lesson at its first step.
+  ///
+  /// - Parameter time: When it starts.
+  init(at time: Duration) {
+    step = PadGesture.allCases.first
+    since = time
+  }
+
+  /// Whether every step is passed.
+  var isDone: Bool {
+    step == nil
+  }
+
+  /// One finger moved the pointer, its button up or held.
+  ///
+  /// - Parameters:
+  ///   - distance: How far it moved, in points on the glass.
+  ///   - dragging: Whether a button is held, as a hold or a tap before it pressed one.
+  ///   - time: When.
+  /// - Returns: Whether that passed the step.
+  mutating func moved(by distance: CGFloat, dragging: Bool, at time: Duration) -> Bool {
+    switch step {
+    case .move where !dragging:
+      return went(distance, needed: Self.moveTravel, at: time)
+    case .drag where dragging:
+      return went(distance, needed: Self.dragTravel, at: time)
+    default:
+      return false
+    }
+  }
+
+  /// Fingers tapped.
+  ///
+  /// - Parameters:
+  ///   - fingers: How many.
+  ///   - time: When.
+  /// - Returns: Whether that passed the step.
+  mutating func tapped(fingers: Int, at time: Duration) -> Bool {
+    let wanted: PadGesture = fingers == 1 ? .click : .rightClick
+    guard step == wanted, seen(at: time) else {
+      return false
+    }
+    pass(at: time)
+    return true
+  }
+
+  /// Two fingers scrolled.
+  ///
+  /// - Parameters:
+  ///   - distance: How far, in points on the glass.
+  ///   - time: When.
+  /// - Returns: Whether that passed the step.
+  mutating func scrolled(by distance: CGFloat, at time: Duration) -> Bool {
+    step == .scroll && went(distance, needed: Self.scrollTravel, at: time)
+  }
+
+  // The step's gesture went `distance` farther: it passes once it has gone as far as needed since it could be seen.
+  private mutating func went(_ distance: CGFloat, needed: CGFloat, at time: Duration) -> Bool {
+    guard seen(at: time) else {
+      return false
+    }
+    travel += distance
+    guard travel >= needed else {
+      return false
+    }
+    pass(at: time)
+    return true
+  }
+
+  // Whether the step under way has stood long enough to be seen.
+  private func seen(at time: Duration) -> Bool {
+    time - since >= Self.seen
+  }
+
+  // The next step comes, or the lesson is done.
+  private mutating func pass(at time: Duration) {
+    step = step.flatMap { PadGesture(rawValue: $0.rawValue + 1) }
+    since = time
+    travel = .zero
+  }
+}

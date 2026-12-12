@@ -1,0 +1,56 @@
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+struct PracticeGateTests {
+  @Test("while practising, the pointer's moves and a let go go, and no click, drag or scroll does")
+  func onlyMovesGo() throws {
+    var gate = PracticeGate()
+    let sent = [try move(), try click(down: true), try move(held: .left), try click(down: false), scroll(.began)]
+    let all = sent + [.letGo(LetGo())]
+    let gone = all.map { gate.passes($0, practising: true) }
+    #expect(gone == [true, false, false, false, false, true])
+  }
+
+  @Test("a press practised stays held back to its up after the lesson ends, and the next press goes")
+  func pressOutlivesTheLesson() throws {
+    var gate = PracticeGate()
+    let practised = gate.passes(try click(down: true), practising: true)
+    let press = [try move(held: .left), try click(down: false), try click(down: true), try move(held: .left)]
+    let all = press + [try click(down: false)]
+    let after = all.map { gate.passes($0, practising: false) }
+    #expect(!practised)
+    #expect(after == [false, false, true, true, true])
+  }
+
+  @Test("a scroll practised holds back its end and its coast after the lesson, and a new one goes")
+  func scrollOutlivesTheLesson() {
+    var gate = PracticeGate()
+    let practised = gate.passes(scroll(.began), practising: true)
+    let after = [scroll(.ended), scroll(.none, momentum: .changed), scroll(.began), scroll(.changed)]
+      .map { gate.passes($0, practising: false) }
+    #expect(!practised)
+    #expect(after == [false, false, true, true])
+  }
+
+  @Test("with no lesson everything goes")
+  func noLesson() throws {
+    var gate = PracticeGate()
+    let gone = [try click(down: true), try move(held: .left), try click(down: false), scroll(.began)]
+      .map { gate.passes($0, practising: false) }
+    #expect(!gone.contains(false))
+  }
+
+  private func click(down: Bool) throws -> InputMessage {
+    .click(try #require(Click(button: Click.primary, down: down, count: 1, x: 1, y: 1)))
+  }
+
+  private func move(held: PointerButtons = []) throws -> InputMessage {
+    .pointer(try #require(Pointer(x: 1, y: 1, buttons: held)))
+  }
+
+  private func scroll(_ phase: ScrollPhase, momentum: ScrollMomentum = .none) -> InputMessage {
+    .scroll(Scroll(dx: 0, dy: 1, lines: false, phase: phase, momentum: momentum))
+  }
+}
