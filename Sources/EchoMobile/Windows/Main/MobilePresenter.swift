@@ -9,8 +9,8 @@ import Foundation
 /// Settings, and its page says when it was last opened, its address and how fingers point on it; a Mac not paired has
 /// none of these. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
 /// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
-/// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one
-/// that found only Macs already paired lists none. A visit to a Mac no look lists, or one opened by the name typed or
+/// found Local Network off for Echo says so, with Open Settings; one that found no Mac on this network, or only Macs
+/// already paired, shows no section for them. A visit to a Mac no look lists, or one opened by the name typed or
 /// begun by a scan, shows on the page for adding a Mac. That page opens with Scan Code where the device can scan,
 /// and says in the button's place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says,
 /// and says under its camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
@@ -37,7 +37,7 @@ enum MobilePresenter {
   ///   - editing: A Mac's name and icon while they are changed, from its row, its page or in Settings, if they are.
   ///   - chosen: The row the person chose, if any.
   ///   - looking: Whether a look is under way.
-  ///   - foundNearby: Whether the last look found a Mac on this network; nil until a look has ended.
+  ///   - localNetworkOff: Whether the last look found Local Network off for Echo.
   ///   - hasKey: Whether this device's key was read; without it nothing can be found or opened.
   ///   - pairedRead: Whether the paired Macs have been read since the window opened; until they have, nothing is
   ///     chosen and nothing stands on the page.
@@ -75,7 +75,7 @@ enum MobilePresenter {
     editing: MacEdit?,
     chosen: Chosen?,
     looking: Bool,
-    foundNearby: Bool?,
+    localNetworkOff: Bool,
     hasKey: Bool,
     pairedRead: Bool,
     visit: VisitShown?,
@@ -188,14 +188,12 @@ enum MobilePresenter {
           change: MobileWords.change
         )
       }
-      let localNetwork = !looking && foundNearby == false ? MobileWords.noneNearby : nil
       stage = .add(
         addPage(
           unpaired,
           seenAs: seenAs,
           camera: scan.camera,
-          looking: looking,
-          localNetwork: localNetwork,
+          localNetwork: localNetworkOff ? MobileWords.localNetworkOff : nil,
           typed: typed,
           here: facts.here
         )
@@ -433,29 +431,25 @@ enum MobilePresenter {
     }
   }
 
-  // The page for adding a Mac: what to do on the Mac and Scan Code where the device can scan; what the Mac will see
-  // this device as, until it first pairs; the Macs found on this network that this device isn't paired with, under a
-  // title only while a Mac is found, a look is under way, or a look that found none says where to turn Local Network
-  // on; the field for a Mac's Tailscale name, with Pair once what is typed is a name or an address; and where to get
-  // Echo for the Mac.
+  // The page for adding a Mac: what to do on the Mac and Scan Code where the device can scan; that Local Network is off
+  // for Echo, when a look found it so; what the Mac will see this device as, until it first pairs; the Macs found on
+  // this network that this device isn't paired with, under a title only while one is; the field for a Mac's Tailscale
+  // name, with Pair once what is typed is a name or an address; and where to get Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
     seenAs: SeenAsState?,
     camera: CameraAccess?,
-    looking: Bool,
     localNetwork: String?,
     typed: String,
     here: Here
   ) -> AddMacPageState {
-    let isLooking = looking && found.isEmpty
-    return AddMacPageState(
+    AddMacPageState(
       title: MacWords.addMacTitle,
       scan: scanOffer(camera, here: here),
       seenAs: seenAs,
-      network: found.isEmpty && !isLooking && localNetwork == nil ? nil : MobileWords.nearby,
+      network: found.isEmpty ? nil : MobileWords.nearby,
       macs: found,
       pair: MobileWords.pair,
-      looking: isLooking ? MacWords.lookingForMacs : nil,
       localNetwork: localNetwork,
       openSettings: MobileWords.openSettings,
       tailscale: MobileWords.typeTailscaleName,

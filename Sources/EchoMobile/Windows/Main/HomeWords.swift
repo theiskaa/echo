@@ -25,20 +25,10 @@ enum HomeWords {
     comment: "VoiceOver: what a tap does on the row of a Mac being opened, or one whose visit ended"
   )
 
-  static func noMacsDetail(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
-      String(
-        localized: "Add a Mac to see and use it from this iPad.",
-        comment: "iPad: the home, under No Macs yet"
-      )
-    case .iPhone:
-      String(
-        localized: "Add a Mac to see and use it from this iPhone.",
-        comment: "iPhone: the home, under No Macs yet"
-      )
-    }
-  }
+  static let noMacsDetail = String(
+    localized: "Add a Mac, and your other Macs on Tailscale show up here too.",
+    comment: "Home: under No Macs yet; a Mac paired hands this device the person's other Macs on Tailscale"
+  )
 
   /// How a Mac is reached, after its state in a line: "Tailscale" or "this network".
   static func reached(_ route: MacRoute) -> String {

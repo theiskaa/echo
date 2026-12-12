@@ -27,7 +27,7 @@ struct NoteRow: View {
 
 #if DEBUG
   #Preview("Alone on the card, and over a button on a page, light and dark") {
-    let add = PreviewStates.addMacNoneNearby
+    let add = PreviewStates.addMacLocalNetworkOff
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {
         FormGroup(look: .card) {

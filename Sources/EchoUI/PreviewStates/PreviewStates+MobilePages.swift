@@ -75,7 +75,7 @@
     /// is under way.
     static var mobileFirstLaunch: MobileMainState {
       var state = mobileOpening
-      var page = addMacLooking
+      var page = addMacNone
       page.scan = addMacScanOffer
       state.selected = .add
       state.home.looking = "Looking for your Macs…"

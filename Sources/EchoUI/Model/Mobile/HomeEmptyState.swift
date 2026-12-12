@@ -2,7 +2,7 @@
 public struct HomeEmptyState: Equatable, Sendable {
   /// "No Macs yet".
   public var title: String
-  /// "Add a Mac to see and use it from this iPhone."
+  /// "Add a Mac, and your other Macs on Tailscale show up here too."
   public var detail: String
   /// "Add a Mac", the button under them while the window is one column wide.
   public var add: String

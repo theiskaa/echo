@@ -155,7 +155,7 @@ struct HomePresenterTests {
       shown.empty
         == HomeEmptyState(
           title: "No Macs yet",
-          detail: "Add a Mac to see and use it from this iPhone.",
+          detail: "Add a Mac, and your other Macs on Tailscale show up here too.",
           add: "Add a Mac"
         )
     )

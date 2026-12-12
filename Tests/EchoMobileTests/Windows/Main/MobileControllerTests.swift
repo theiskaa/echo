@@ -26,6 +26,7 @@ struct MobileControllerTests {
     defaults: UserDefaults? = nil,
     keeping: ListKeeping = .unsaved(),
     nearby: @escaping @Sendable () async -> [FoundMac],
+    browse: NearbyLook.Browse = .underWay(after: .zero),
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
@@ -43,10 +44,41 @@ struct MobileControllerTests {
     return MobileController(
       device: .success(ThisDevice(identity: identity, store: store)),
       kind: .iPad,
-      search: MacSearch(nearby: Nearby(macs: nearby), tailnet: Tailnet(macs: { [] }), ask: ask),
+      search: MacSearch(
+        nearby: Nearby { NearbyLook(macs: await nearby(), browse: browse) },
+        tailnet: Tailnet(macs: { [] }),
+        ask: ask
+      ),
       preferences: preferences,
       seams: .test(clock: ContinuousClock(), dial: dial, signals: signals, openSettings: openSettings)
     )
+  }
+
+  @Test("an empty look on a network with no Mac sends nobody to Settings; one Local Network refused does")
+  func localNetworkOnlyWhenRefused() async throws {
+    let looks = Recorder<Int>()
+    let other = try TestDefaults()
+    let empty = try await controller {
+      looks.record(1)
+      return []
+    }
+    let refused = try await controller(defaults: other.defaults, nearby: { [] }, browse: .refused)
+    empty.enter(.active)
+    refused.enter(.active)
+    await eventually { looks.all.count == 1 && empty.state.home.looking == nil }
+    await eventually {
+      guard case .add(let page) = refused.state.stage else {
+        return false
+      }
+      return page.localNetwork != nil
+    }
+    guard case .add(let emptyPage) = empty.state.stage, case .add(let refusedPage) = refused.state.stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(emptyPage.localNetwork == nil)
+    #expect(emptyPage.network == nil)
+    #expect(refusedPage.localNetwork == MobileWords.localNetworkOff)
   }
 
   @Test("the paste tip's button opens Echo's page in the system's Settings")

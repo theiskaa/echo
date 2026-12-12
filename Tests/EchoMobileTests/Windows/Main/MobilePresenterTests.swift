@@ -40,7 +40,7 @@ struct MobilePresenterTests {
     paired: [PairedMac] = [],
     chosen: Chosen? = nil,
     looking: Bool = false,
-    foundNearby: Bool? = nil,
+    localNetworkOff: Bool = false,
     name: String? = nil,
     pairedRead: Bool = true,
     visit: VisitShown? = nil,
@@ -68,7 +68,7 @@ struct MobilePresenterTests {
       editing: editing,
       chosen: chosen,
       looking: looking,
-      foundNearby: foundNearby,
+      localNetworkOff: localNetworkOff,
       hasKey: true,
       pairedRead: pairedRead,
       visit: visit,
@@ -216,7 +216,7 @@ struct MobilePresenterTests {
       editing: nil,
       chosen: nil,
       looking: false,
-      foundNearby: nil,
+      localNetworkOff: false,
       hasKey: false,
       pairedRead: false,
       visit: nil,
@@ -344,7 +344,7 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(page.looking == MacWords.lookingForMacs)
+    #expect(page.network == nil)
   }
 
   @Test("until the paired Macs are read, nothing is chosen and the page is bare")
@@ -368,43 +368,39 @@ struct MobilePresenterTests {
     #expect(page.pair == MobileWords.pair)
   }
 
-  @Test("a look that found no Mac on this network says where to turn Local Network on")
-  func noneNearbySaysLocalNetwork() {
-    guard case .add(let none) = state([], foundNearby: false).stage,
-      case .add(let found) = state([], foundNearby: true).stage,
-      case .add(let looking) = state([], looking: true, foundNearby: false).stage,
-      case .add(let unlooked) = state([]).stage
+  @Test("a refused Local Network says so with Open Settings")
+  func localNetworkRefused() {
+    guard case .add(let refused) = state([], localNetworkOff: true).stage,
+      case .add(let open) = state([]).stage
     else {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(none.localNetwork == MobileWords.noneNearby)
-    #expect([found, looking, unlooked].allSatisfy { $0.localNetwork == nil })
+    #expect(refused.localNetwork == MobileWords.localNetworkOff)
+    #expect(refused.openSettings == MobileWords.openSettings)
+    #expect(open.localNetwork == nil)
   }
 
-  @Test("Nearby shows only with a Mac found, a look under way, or the Local Network note")
-  func nearbyOnlyWithSomething() {
+  @Test("nothing found on this network shows no section: no heading, no looking, no note")
+  func noSectionWhenNothingFound() {
     var known = studio
     known.pairedKey = studioKey
     let paired = [PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)]
-    guard case .add(let found) = state([studio], chosen: .add, foundNearby: true).stage,
+    guard case .add(let found) = state([studio], chosen: .add).stage,
       case .add(let looking) = state([], looking: true).stage,
-      case .add(let none) = state([], foundNearby: false).stage,
-      case .add(let onlyPaired) = state([known], paired: paired, chosen: .add, foundNearby: true).stage,
-      case .add(let unlooked) = state([known], paired: paired, chosen: .add).stage
+      case .add(let none) = state([]).stage,
+      case .add(let refused) = state([], localNetworkOff: true).stage,
+      case .add(let onlyPaired) = state([known], paired: paired, chosen: .add).stage
     else {
       Issue.record("the add page didn't show")
       return
     }
     #expect(found.network == "Nearby on this network")
     #expect(found.macs.map(\.id) == ["Studio.local"])
-    #expect(looking.network == "Nearby on this network")
-    #expect(none.network == "Nearby on this network")
-    #expect(none.localNetwork == MobileWords.noneNearby)
-    #expect(onlyPaired.network == nil)
-    #expect(onlyPaired.macs.isEmpty)
-    #expect(onlyPaired.localNetwork == nil)
-    #expect(unlooked.network == nil)
+    for page in [looking, none, refused, onlyPaired] {
+      #expect(page.network == nil)
+      #expect(page.macs.isEmpty)
+    }
   }
 
   @Test("until the first pairing one line says how this device shows on the Mac, with Change")
@@ -492,7 +488,7 @@ struct MobilePresenterTests {
 
   @Test("with no scanner the page opens with the Macs nearby, and the field's example is a Tailscale name")
   func noScan() {
-    guard case .add(let page) = state([studio], chosen: .add, foundNearby: true).stage else {
+    guard case .add(let page) = state([studio], chosen: .add).stage else {
       Issue.record("the add page didn't show")
       return
     }

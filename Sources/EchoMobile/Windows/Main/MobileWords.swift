@@ -24,9 +24,9 @@ enum MobileWords {
     comment: "iPad: shares where Echo for the Mac is downloaded, to send it to the Mac"
   )
   static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
-  static let noneNearby = String(
-    localized: "Echo found no Macs on this network. If Local Network is off for Echo, turn it on in Settings.",
-    comment: "iPad: on the page for adding a Mac, above Open Settings, once a look found no Mac on this network"
+  static let localNetworkOff = String(
+    localized: "Local Network is off for Echo, so it can't find Macs on this network.",
+    comment: "Add a Mac: under Scan Code, above Open Settings, once a look found Local Network off for Echo"
   )
   static let openSettings = String(
     localized: "Open Settings",

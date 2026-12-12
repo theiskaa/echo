@@ -257,7 +257,7 @@ final class MobileController {
       editing: settings.editing,
       chosen: chosen,
       looking: search.isLooking,
-      foundNearby: search.hasLooked ? !search.directory.onNetwork.isEmpty : nil,
+      localNetworkOff: search.lastLook?.browse == .refused,
       hasKey: stage != nil,
       pairedRead: pairedRead,
       visit: visit?.shown,

@@ -147,7 +147,7 @@ struct FormGroup<Content: View>: View {
 
   #Preview("On a page's ground, holding each kind of row, light and dark") {
     @Previewable @State var typed = ""
-    let add = PreviewStates.addMacNoneNearby
+    let add = PreviewStates.addMacLocalNetworkOff
     let macs = PreviewStates.mobileSettings.macs
     let look = FormLook.page
     LightAndDark(alignment: .top) {

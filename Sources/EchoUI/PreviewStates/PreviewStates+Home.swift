@@ -197,7 +197,7 @@
     static var homeEmpty: HomeEmptyState {
       HomeEmptyState(
         title: "No Macs yet",
-        detail: "Add a Mac to see and use it from this \(SampleDevice.current.name).",
+        detail: "Add a Mac, and your other Macs on Tailscale show up here too.",
         add: "Add a Mac"
       )
     }
@@ -228,7 +228,7 @@
 
     /// The home with no Mac yet, while a look is under way or once it ended.
     static func mobileHomeNone(looking: Bool) -> MobileMainState {
-      var state = atHome(mobileAdd(looking ? addMacLooking : addMacNoneNearby))
+      var state = atHome(mobileAdd(addMacNone))
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
       return state

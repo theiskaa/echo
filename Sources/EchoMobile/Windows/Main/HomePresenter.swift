@@ -63,7 +63,7 @@ enum HomePresenter {
       empty: none && !looking
         ? HomeEmptyState(
           title: HomeWords.noMacs,
-          detail: HomeWords.noMacsDetail(facts.here),
+          detail: HomeWords.noMacsDetail,
           add: MacWords.addMacTitle
         ) : nil,
       hint: hasPaired ? HomeWords.hint : nil,

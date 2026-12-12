@@ -29,7 +29,6 @@
         network: "Nearby on this network",
         macs: [sidebarMacs[1]],
         pair: "Pair",
-        looking: nil,
         localNetwork: nil,
         openSettings: "Open Settings",
         tailscale: "Or type its Tailscale name",
@@ -42,23 +41,23 @@
       )
     }
 
-    static var addMacLooking: AddMacPageState {
+    /// The page while no Mac is found on this network, as a look is under way or once it found none: no section.
+    static var addMacNone: AddMacPageState {
       var page = addMacFound
       page.macs = []
-      page.looking = "Looking for your Macs…"
+      page.network = nil
       return page
     }
 
-    static var addMacNoneNearby: AddMacPageState {
-      var page = addMacFound
-      page.macs = []
-      page.localNetwork =
-        "Echo found no Macs on this network. If Local Network is off for Echo, turn it on in Settings."
+    /// The page once a look found Local Network off for Echo.
+    static var addMacLocalNetworkOff: AddMacPageState {
+      var page = addMacNone
+      page.localNetwork = "Local Network is off for Echo, so it can't find Macs on this network."
       return page
     }
 
     static var addMacTyped: AddMacPageState {
-      var page = addMacNoneNearby
+      var page = addMacNone
       page.typed = "isswork.example.ts.net"
       page.canPairTyped = true
       return page
@@ -67,10 +66,8 @@
     /// A look that found only Macs already paired, once this device has paired: no line about its name, and no Macs
     /// nearby to say.
     static var addMacOnlyPaired: AddMacPageState {
-      var page = addMacFound
+      var page = addMacNone
       page.seenAs = nil
-      page.macs = []
-      page.network = nil
       return page
     }
 
@@ -130,8 +127,8 @@
     static var addMacPages: [PreviewSample<AddMacPageState>] {
       [
         PreviewSample(name: "Found", state: addMacFound),
-        PreviewSample(name: "Looking", state: addMacLooking),
-        PreviewSample(name: "None on this network", state: addMacNoneNearby),
+        PreviewSample(name: "None on this network", state: addMacNone),
+        PreviewSample(name: "Local Network off", state: addMacLocalNetworkOff),
         PreviewSample(name: "A name typed", state: addMacTyped),
         PreviewSample(name: "Only paired Macs found", state: addMacOnlyPaired),
       ]
