@@ -1,4 +1,5 @@
 import EchoTestSupport
+import Network
 import Testing
 
 @testable import EchoLink
@@ -6,70 +7,60 @@ import Testing
 struct DoorwayTests {
   @Test("past its room, the connection that has waited longest is turned away, never one already let in")
   func oldestTurnedAway() {
-    let doorway = Doorway(room: 2, now: { .zero }, admit: { _ in })
+    let doorway = Doorway(room: 2, now: { .zero })
     let turned = Recorder<Int>()
-    let first = doorway.enter { turned.record(1) }
-    _ = doorway.enter { turned.record(2) }
+    let first = doorway.enter(from: "10.0.0.1") { turned.record(1) }
+    _ = doorway.enter(from: "10.0.0.2") { turned.record(2) }
     doorway.letIn(first)
-    _ = doorway.enter { turned.record(3) }
+    _ = doorway.enter(from: "10.0.0.3") { turned.record(3) }
     #expect(turned.all.isEmpty)
-    _ = doorway.enter { turned.record(4) }
+    _ = doorway.enter(from: "10.0.0.4") { turned.record(4) }
     #expect(turned.all == [2])
-    _ = doorway.enter { turned.record(5) }
+    _ = doorway.enter(from: "10.0.0.5") { turned.record(5) }
     #expect(turned.all == [2, 3])
   }
 
-  @Test("the listener is told the places left as connections that were never let in leave or are turned away")
-  func counted() {
-    let told = Recorder<Int>()
-    let pace = DoorPace(room: 4, every: .seconds(1))
-    let doorway = Doorway(room: 2, pace: pace, now: { .zero }, admit: told.record)
-    let first = doorway.enter {}
-    let second = doorway.enter {}
-    doorway.letIn(first)
-    // Let in: its leaving costs nothing.
-    doorway.leave(first)
-    // Never let in: it takes a place.
-    doorway.leave(second)
-    let third = doorway.enter {}
-    _ = doorway.enter {}
-    // The third is turned away for this one, and takes a place too; its leaving after that changes nothing.
-    _ = doorway.enter {}
-    doorway.leave(third)
-    #expect(told.all == [4, 4, 3, 3, 3, 2])
+  @Test("a connection let in costs its address nothing as it leaves; one that leaves or is turned away waiting does")
+  func charged() {
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    let turned = Recorder<String>()
+    let letIn = doorway.enter(from: "10.0.0.1") {}
+    doorway.letIn(letIn)
+    doorway.leave(letIn)
+    let left = doorway.enter(from: "10.0.0.2") {}
+    doorway.leave(left)
+    // Waiting, turned away for the next, which then leaves after it was let in.
+    _ = doorway.enter(from: "10.0.0.3") {}
+    let after = doorway.enter(from: "10.0.0.4") {}
+    doorway.letIn(after)
+    // Each let in as it comes, so none turns another away.
+    for address: NWEndpoint.Host in ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4"] {
+      doorway.letIn(doorway.enter(from: address) { turned.record("\(address)") })
+    }
+    #expect(turned.all == ["10.0.0.2", "10.0.0.3"])
   }
 
-  @Test("a door with no place left opens again as each comes back, and then waits for nothing more")
-  func reopens() async {
-    let clock = ManualClock()
-    let (told, tell) = AsyncStream<Int>.makeStream()
-    let (waits, wait) = AsyncStream<Duration>.makeStream()
-    let pace = DoorPace(room: 2, every: .seconds(1))
-    let doorway = Doorway(pace: pace, now: clock.elapsed()) { tell.yield($0) }
-    // The time asked for is up when the test says so, after it moved the clock.
-    let up = Ending()
-    let reopening = Task {
-      await doorway.reopening { duration in
-        wait.yield(duration)
-        await up.wait()
-        try Task.checkCancellation()
-      }
+  @Test("a connection from an address with no place left is turned away at once and never waits, nor counts")
+  func noPlace() {
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    let turned = Recorder<Int>()
+    doorway.leave(doorway.enter(from: "10.0.0.1") {})
+    let waiting = doorway.enter(from: "10.0.0.2") { turned.record(2) }
+    let refused = doorway.enter(from: "10.0.0.1") { turned.record(1) }
+    #expect(turned.all == [1])
+    // Leaving after it was turned away takes no second place, and the one waiting is still in.
+    doorway.leave(refused)
+    doorway.letIn(waiting)
+    #expect(turned.all == [1])
+  }
+
+  @Test("a connection whose address can't be read is never paced")
+  func unknown() {
+    let doorway = Doorway(room: 1, pace: DoorPace(room: 1, every: .seconds(1)), now: { .zero })
+    let turned = Recorder<Int>()
+    for _ in 0..<3 {
+      doorway.leave(doorway.enter(from: nil) { turned.record(1) })
     }
-    var counts = told.makeAsyncIterator()
-    var asked = waits.makeAsyncIterator()
-    let first = doorway.enter {}
-    doorway.leave(first)
-    let second = doorway.enter {}
-    doorway.leave(second)
-    #expect(await counts.next() == 2)
-    #expect(await counts.next() == 1)
-    #expect(await counts.next() == 1)
-    #expect(await counts.next() == 0)
-    #expect(await asked.next() == .seconds(1))
-    clock.advance(by: .seconds(1))
-    up.finish()
-    #expect(await counts.next() == 1)
-    reopening.cancel()
-    await reopening.value
+    #expect(turned.all.isEmpty)
   }
 }

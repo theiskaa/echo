@@ -6,7 +6,7 @@ public struct LinkListener: Sendable {
   private let identity: Identity
   private let advert: Advert?
   private let port: UInt16
-  private let pace: DoorPace
+  private let pace: DoorPace<NWEndpoint.Host>
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
 
@@ -30,7 +30,13 @@ public struct LinkListener: Sendable {
   }
 
   // The same, on another port, as a test listens beside a running Echo, with the door's pace it asks for.
-  init(identity: Identity, advert: Advert?, port: UInt16, pace: DoorPace, clock: some Clock<Duration>) {
+  init(
+    identity: Identity,
+    advert: Advert?,
+    port: UInt16,
+    pace: DoorPace<NWEndpoint.Host>,
+    clock: some Clock<Duration>
+  ) {
     self.identity = identity
     self.advert = advert
     self.port = port
@@ -44,7 +50,7 @@ public struct LinkListener: Sendable {
   /// - Parameter session: The work for one connected Mac.
   /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/closed`` once cancelled.
   public func run(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
-    do {
+    try await Self.listening { [identity, advert, port, pace, pause, elapsed] in
       let bonjour = advert.map { advert in
         BonjourListenerProvider(
           name: advert.name,
@@ -57,22 +63,21 @@ public struct LinkListener: Sendable {
         using: LinkParameters.parameters(identity) { _ in true }
           .localPort(NWEndpoint.Port(integerLiteral: port))
       )
-      // Network counts the limit down itself as it takes each connection and takes none at zero, holding those that
-      // arrive (macOS 27, loopback); the door sets it again as places are taken and come back.
-      listener.newConnectionLimit = pace.free(at: elapsed())
-      let doorway = Doorway(pace: pace, now: elapsed) { listener.newConnectionLimit = $0 }
-      try await withThrowingTaskGroup(of: Void.self) { group in
-        group.addTask { [pause] in
-          try await listener.run { connection in
-            await Self.serve(connection, local: identity.keyHash, doorway: doorway, pause: pause, session)
-          }
-        }
-        group.addTask { [pause] in
-          await doorway.reopening(pause: pause)
-        }
-        defer { group.cancelAll() }
-        try await group.next()
+      let doorway = Doorway(pace: pace, now: elapsed)
+      try await listener.run { connection in
+        await Self.serve(connection, local: identity.keyHash, doorway: doorway, pause: pause, session)
       }
+    }
+  }
+
+  /// Runs `listen` until it ends, which only its failing or the caller being cancelled ends, and says how it ended.
+  ///
+  /// - Parameter listen: Listens.
+  /// - Throws: ``LinkError/closed`` once cancelled, whether `listen` then returns or throws; ``LinkError/cantListen``
+  ///   otherwise.
+  static func listening(_ listen: () async throws -> Void) async throws(LinkError) {
+    do {
+      try await listen()
     } catch {
       guard !Task.isCancelled else {
         throw .closed
@@ -80,14 +85,19 @@ public struct LinkListener: Sendable {
       Log.link.error("Can't listen: \(String(describing: error), privacy: .public)")
       throw .cantListen
     }
+    guard Task.isCancelled else {
+      Log.link.error("Stopped listening by itself")
+      throw .cantListen
+    }
+    throw .closed
   }
 
-  // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing; one whose
-  // session ended is let go as soon as Network is done with it, not when the time is up, and one turned away at the
-  // door at once, for a crowd behind it. Every way out ends in an error that only means the connection is over, which
-  // is the normal end of a session. Network isn't done with one whose session ended until the listener stops: its
-  // `inboundStreams` went on after a handler threw and after the viewer hung up (macOS 27, loopback), so such a
-  // connection waits here, at the door too when it was never let in, until it is turned away.
+  // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
+  // turned away at the door is dropped at once, for a crowd behind it. Every way out ends in an error that only means
+  // the connection is over, which is the normal end of a session. Network isn't done with one whose session ended
+  // until the listener stops: its `inboundStreams` went on after a handler threw and after the viewer hung up (macOS
+  // 27, loopback), so such a connection waits here, at the door too when it was never let in, until it is turned away
+  // or the listener stops.
   private static func serve(
     _ connection: NetworkConnection<QUIC>,
     local: KeyHash,
@@ -100,42 +110,51 @@ public struct LinkListener: Sendable {
     // that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's probe that hung
     // up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
     EndedConnections.keep(connection)
-    let turnedAway = Ending()
-    let ticket = doorway.enter { turnedAway.finish() }
-    defer { doorway.leave(ticket) }
+    // Read while the connection is still being set up: its handshake begins only as its streams are asked for, and
+    // Network names the other end only in its path by then (macOS 27, loopback).
+    let address: NWEndpoint.Host? =
+      switch connection.currentPath?.remoteEndpoint {
+      case .hostPort(let host, _): host
+      default: nil
+      }
     let ending = Ending()
     _ = connection.onStateUpdate { _, state in
       LinkParameters.report(state, to: ending)
     }
-    let taken = Taken(
-      connection,
-      local: local,
-      ending: ending,
-      cleared: { doorway.letIn(ticket) },
-      health: { await LinkHealth.read(connection, pause: pause) }
-    )
-    await attend(taken.arrivals, turnedAway: turnedAway, pause: pause) {
-      try await taken.lanes(session)
+    let taken = Taken(connection, local: local, ending: ending) {
+      await LinkHealth.read(connection, pause: pause)
+    }
+    await attend(taken.arrivals, at: doorway, from: address, pause: pause) { cleared in
+      try await taken.lanes(cleared: cleared, session)
     }
   }
 
-  /// Waits on one connection until it is over: its lanes ended, its time to open them ran out, or it was turned away
-  /// at the door. Generic over the stream, so the rules are tested without a connection.
+  /// Waits on one connection until it is over: its time to open its lanes ran out, it was turned away at the door, at
+  /// once when its address has no place left, or the listener stopped. Its lanes are asked for even then, as that is
+  /// what ends a connection: one turned away and never asked kept four times the memory, and was handed over again as
+  /// the other Mac sent its handshake again (macOS 27, loopback). Generic over the stream, so the rules are tested
+  /// without a connection.
   ///
   /// - Parameters:
   ///   - arrivals: The connection's lanes as they come.
-  ///   - turnedAway: Fires when the door turns the connection away.
+  ///   - doorway: The door it waits at until it is let in.
+  ///   - address: Where it came from, if Network said.
   ///   - pause: The clock's sleep.
-  ///   - lanes: Takes the connection's streams and runs its session; it ends, throwing, as the connection does.
+  ///   - lanes: Takes the connection's streams and runs its session, which calls `cleared` once it is let in; it ends,
+  ///     throwing, as the connection does.
   static func attend<Stream: Sendable>(
     _ arrivals: LaneArrivals<Stream>,
-    turnedAway: Ending,
+    at doorway: Doorway,
+    from address: NWEndpoint.Host?,
     pause: @escaping @Sendable (Duration) async throws -> Void,
-    lanes: @escaping @Sendable () async throws -> Void
+    lanes: @escaping @Sendable (_ cleared: @escaping @Sendable () -> Void) async throws -> Void
   ) async {
+    let turnedAway = Ending()
+    let ticket = doorway.enter(from: address) { turnedAway.finish() }
+    defer { doorway.leave(ticket) }
     try? await withThrowingTaskGroup(of: Void.self) { group in
       group.addTask {
-        try await lanes()
+        try await lanes { doorway.letIn(ticket) }
       }
       group.addTask {
         try await pause(LinkParameters.laneLimit)

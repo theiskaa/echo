@@ -10,7 +10,6 @@ extension LinkListener {
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
     private let ending: Ending
-    private let cleared: @Sendable () -> Void
     private let health: @Sendable () async -> LinkHealth?
     private let sides: SideArrivals
     private let tally = LinkTally()
@@ -21,19 +20,16 @@ extension LinkListener {
     ///   - connection: The connection.
     ///   - local: This Mac's key.
     ///   - ending: Fires when the connection ends.
-    ///   - cleared: Says its link no longer waits at the door.
     ///   - health: Reads what QUIC believes of its path.
     init(
       _ connection: NetworkConnection<QUIC>,
       local: KeyHash,
       ending: Ending,
-      cleared: @escaping @Sendable () -> Void,
       health: @escaping @Sendable () async -> LinkHealth?
     ) {
       self.connection = connection
       self.local = local
       self.ending = ending
-      self.cleared = cleared
       self.health = health
       sides = SideArrivals { Self.grantStream(on: connection, unless: ending) }
     }
@@ -41,12 +37,17 @@ extension LinkListener {
     /// Takes the connection's streams for as long as Network hands them over, running `session` once its three lanes
     /// are open.
     ///
-    /// - Parameter session: The work for the connected Mac.
+    /// - Parameters:
+    ///   - cleared: Says its link no longer waits at the door.
+    ///   - session: The work for the connected Mac.
     /// - Throws: ``LinkError/closed``, however it ends.
-    func lanes(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
+    func lanes(
+      cleared: @escaping @Sendable () -> Void,
+      _ session: @escaping @Sendable (Link) async -> Void
+    ) async throws(LinkError) {
       do {
         try await connection.inboundStreams { stream in
-          try await take(stream, session)
+          try await take(stream, cleared: cleared, session)
         }
       } catch {
         throw .closed
@@ -55,6 +56,7 @@ extension LinkListener {
 
     private func take(
       _ stream: QUIC.Stream<QUICStream>,
+      cleared: @escaping @Sendable () -> Void,
       _ session: @escaping @Sendable (Link) async -> Void
     ) async throws(LinkError) {
       // A stream whose lane byte never came, as a probe that hangs up at once leaves, is kept, as are those of a lane
