@@ -35,28 +35,33 @@ public actor Fetches {
   ///
   /// - Parameters:
   ///   - bringing: Where fetched files arrive and go.
-  ///   - pause: Waits for the other Mac's answer and for it to end its side after a cancel; the clock's sleep outside
-  ///     tests.
-  ///   - elapsed: Time on a clock that only goes forward, which tells how long ago this Mac let go.
+  ///   - clock: What the waits for the other Mac's answer sleep on, and what tells how long ago this Mac let go.
   ///   - report: Told every change of the offer or fetch shown, nil once there is none, on no particular thread.
   public init(
     bringing: Bringing,
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-    elapsed: @escaping @Sendable () -> Duration = Fetches.sinceStart(),
+    clock: any Clock<Duration> = ContinuousClock(),
+    report: @escaping @Sendable (FetchReport?) -> Void
+  ) {
+    self.init(bringing: bringing, pause: { try await clock.sleep(for: $0) }, elapsed: clock.elapsed(), report: report)
+  }
+
+  /// Creates the visit's fetches, none yet, with each use of the clock given on its own.
+  ///
+  /// - Parameters:
+  ///   - bringing: Where fetched files arrive and go.
+  ///   - pause: Waits for the other Mac's answer and for it to end its side after a cancel.
+  ///   - elapsed: Time on a clock that only goes forward, which tells how long ago this Mac let go.
+  ///   - report: Told every change of the offer or fetch shown, nil once there is none, on no particular thread.
+  init(
+    bringing: Bringing,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
+    elapsed: @escaping @Sendable () -> Duration,
     report: @escaping @Sendable (FetchReport?) -> Void
   ) {
     self.bringing = bringing
     self.pause = pause
     self.elapsed = elapsed
     self.report = report
-  }
-
-  /// Time since now, on the continuous clock.
-  ///
-  /// - Returns: A function that reads it.
-  public static func sinceStart() -> @Sendable () -> Duration {
-    let start = ContinuousClock.now
-    return { start.duration(to: .now) }
   }
 
   /// A session starts: from now only what it offers may be fetched, and nothing of the session before stands.

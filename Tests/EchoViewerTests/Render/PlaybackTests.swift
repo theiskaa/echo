@@ -1,0 +1,55 @@
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoViewer
+
+struct PlaybackTests {
+  private static let start: UInt64 = 1_000_000_000
+
+  // A playback at a host time the test moves, drawing into a sink that says each draw and never lands one.
+  private static func playback(
+    on clock: ManualClock,
+    at host: Recorder<UInt64>
+  ) async -> (Playback, AsyncStream<Void>.Iterator) {
+    let (draws, drew) = AsyncStream<Void>.makeStream()
+    let playback = Playback(clock: clock, now: { host.last ?? start })
+    let sink = PictureSink { _, _, _ in
+      drew.yield()
+      return true
+    }
+    await playback.use(sink)
+    return (playback, draws.makeAsyncIterator())
+  }
+
+  @Test(
+    "a picture that comes within a refresh of the last waits, and is drawn when its time comes on the clock",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func waitsForItsTime() async {
+    let clock = ManualClock()
+    let host = Recorder<UInt64>()
+    var (playback, draws) = await Self.playback(on: clock, at: host)
+    #expect(await playback.present(.picture(id: 1), draws: true) { _, _ in })
+    await draws.next()
+    #expect(clock.sleeping == 0)
+    #expect(await playback.present(.picture(id: 2), draws: true) { _, _ in })
+    await eventually { clock.sleeping == 1 }
+    host.record(Self.start + PresentPacing<Int>.fastest)
+    clock.advance(by: .nanoseconds(Int64(PresentPacing<Int>.fastest)))
+    await draws.next()
+    #expect(clock.sleeping == 0)
+  }
+
+  @Test("a picture that isn't drawn is kept, and drawn again when asked", .enabled(if: Frame.pictureDecodes))
+  func keptForRedraw() async {
+    let clock = ManualClock()
+    let host = Recorder<UInt64>()
+    var (playback, draws) = await Self.playback(on: clock, at: host)
+    #expect(await !playback.redraw())
+    #expect(await playback.present(.picture(id: 1), draws: false) { _, _ in })
+    #expect(clock.sleeping == 0)
+    #expect(await playback.redraw())
+    await draws.next()
+  }
+}

@@ -41,7 +41,7 @@ public actor ViewerSession {
   let clock: any Clock<Duration>
   // Time since the session was made, on its clock: when the last clock reply came, and so silence, are told by it.
   let elapsed: @Sendable () -> Duration
-  let playback = Playback()
+  let playback: Playback
   let arrivals = ArrivalTally()
   let outbox = InputOutbox()
   // What the app asked, set from it without waiting. One task tells the shared Mac what it is to be told, woken by
@@ -159,6 +159,7 @@ public actor ViewerSession {
     self.store = store
     self.clock = clock
     elapsed = clock.elapsed()
+    playback = Playback(clock: clock, now: HostTime.now)
     calls = SessionCalls(
       report: report,
       copied: copied,

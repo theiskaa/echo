@@ -24,6 +24,18 @@ actor Playback {
   private var renderer: PictureSink?
   private var last: Decoded?
   private var pacing = PresentPacing<Drawing>()
+  private let clock: any Clock<Duration>
+  private let now: @Sendable () -> UInt64
+
+  /// A picture not yet drawn anywhere.
+  ///
+  /// - Parameters:
+  ///   - clock: What a picture that waits for its time sleeps on.
+  ///   - now: Host time, which pictures are paced and stamped by.
+  init(clock: any Clock<Duration>, now: @escaping @Sendable () -> UInt64) {
+    self.clock = clock
+    self.now = now
+  }
 
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -69,7 +81,7 @@ actor Playback {
     guard let picture else {
       return false
     }
-    let decoded = HostTime.now()
+    let decoded = now()
     last = Decoded(picture: picture, generation: frame.generation)
     if draws {
       show(Drawing(picture: picture, generation: frame.generation) { presented in shown(decoded, presented) })
@@ -79,7 +91,7 @@ actor Playback {
 
   // Draws now, or once the picture on its way has reached the screen or a refresh has passed, whichever `pacing` says.
   private func show(_ drawing: Drawing) {
-    if let now = pacing.ready(drawing, at: HostTime.now()) {
+    if let now = pacing.ready(drawing, at: now()) {
       draw(now)
     }
     setWake()
@@ -88,7 +100,7 @@ actor Playback {
   // A wake-up that comes before the waiting picture's time, as when a landing drew the one it was set for and a newer
   // one waits, is set again for it.
   private func wake() {
-    if let next = pacing.due(at: HostTime.now()) {
+    if let next = pacing.due(at: now()) {
       draw(next)
     }
     setWake()
@@ -98,11 +110,11 @@ actor Playback {
     guard let at = pacing.wakeToSet() else {
       return
     }
-    let now = HostTime.now()
-    let wait = at > now ? at - now : 0
+    let from = now()
+    let wait = at > from ? at - from : 0
     // Unstructured: a picture that waits is drawn at its time even if no present lands and no newer frame comes.
-    Task { [weak self] in
-      try? await Task.sleep(for: .nanoseconds(Int64(wait)))
+    Task { [weak self, clock] in
+      try? await clock.sleep(for: .nanoseconds(Int64(wait)))
       await self?.wake()
     }
   }
@@ -125,7 +137,7 @@ actor Playback {
   }
 
   private func reachedScreen(_ landed: UInt64) {
-    if let next = pacing.presented(at: HostTime.now(), landed: landed) {
+    if let next = pacing.presented(at: now(), landed: landed) {
       draw(next)
     }
   }

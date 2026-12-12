@@ -25,11 +25,25 @@ public actor Transfers {
   ///
   /// - Parameters:
   ///   - source: Where dropped files are read.
-  ///   - pause: Waits between pieces at the pace; the clock's sleep outside tests.
+  ///   - clock: What the waits between pieces, at the pace, sleep on.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   public init(
     source: FileSource = .disk,
-    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    clock: any Clock<Duration> = ContinuousClock(),
+    report: @escaping @Sendable (TransferReport) -> Void
+  ) {
+    self.init(source: source, pause: { try await clock.sleep(for: $0) }, report: report)
+  }
+
+  /// Creates the visit's transfers, none yet, with the wait given on its own.
+  ///
+  /// - Parameters:
+  ///   - source: Where dropped files are read.
+  ///   - pause: Waits between pieces at the pace.
+  ///   - report: Told every change of the transfer under way, on no particular thread.
+  init(
+    source: FileSource,
+    pause: @escaping @Sendable (Duration) async throws -> Void,
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
     self.source = source
