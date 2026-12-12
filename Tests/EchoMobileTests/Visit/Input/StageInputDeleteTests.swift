@@ -168,10 +168,14 @@ struct StageInputDeleteTests {
     input.row(.press(.delete), at: .zero)
     await eventually { clock.sleeping == 1 }
     input.typeDelete()
+    // The row's repeat and the call's run wait on the clock.
+    await eventually { clock.sleeping == 2 }
     clock.advance(by: KeyRepeatPace.standard.delay)
     await eventually { sent.all.count == 3 }
-    #expect(try sent.all == [down, down, down])
-    await eventually { clock.sleeping == 1 }
+    await eventually { clock.sleeping == 2 }
+    clock.advance(by: KeyRepeatPace.standard.interval)
+    await eventually { sent.all.count == 4 }
+    #expect(try sent.all == [down, down, down, down])
   }
 
   @Test("a modifier held once goes with one Delete while the row's Delete is held, and the calls after it go plain")

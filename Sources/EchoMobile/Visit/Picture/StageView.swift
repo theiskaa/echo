@@ -634,12 +634,15 @@
       pane?.input.windowResignedKey()
     }
 
-    // A keyboard is going: this app's own, not another app's beside it.
+    // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,
+    // whose text input it belongs to.
     @objc private func keyboardWillHide(_ notification: Notification) {
-      guard notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true else {
+      guard notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true,
+        window?.isKeyWindow == true
+      else {
         return
       }
-      pane?.input.keyboardWent()
+      pane?.input.keyboardWillHide()
     }
 
     // The stage's scene disconnected.

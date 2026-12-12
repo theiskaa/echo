@@ -71,6 +71,16 @@ package nonisolated struct KeyRepeat: Equatable {
     }
   }
 
+  /// A key was pressed again from other keys while down already, which sends no new down: the key held goes on
+  /// repeating if it is that one, and any other stops, as the newest key pressed is this one.
+  ///
+  /// - Parameter code: The key.
+  package mutating func pressedAgain(_ code: UInt16) {
+    if code != held?.code {
+      stop()
+    }
+  }
+
   /// Nothing repeats any more: everything was let go, as when the picture stopped taking the keys.
   package mutating func stop() {
     held = nil

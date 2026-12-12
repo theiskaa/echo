@@ -12,7 +12,7 @@ struct StageInputReleaseTests {
   /// What stops the stage following the keys.
   enum Loss: CaseIterable {
     case windowResignedKey
-    case keyboardWent
+    case keyboardWillHide
     case keyboardPutAway
     case sceneDisconnected
   }
@@ -46,10 +46,21 @@ struct StageInputReleaseTests {
     #expect(sent.all.count == 4)
   }
 
+  @Test("a keyboard hiding once typing stopped, as a hardware key hid it, lets go of nothing pressed since")
+  func hideAfterTypingStopped() throws {
+    let (input, sent) = StageInput.controlling()
+    input.typing = true
+    _ = input.began(.test(0x2A))
+    input.keyboardWillHide()
+    #expect(try sent.all == [.key(KeyCode.delete, true)])
+  }
+
   private func lose(_ input: StageInput, _ loss: Loss) {
     switch loss {
     case .windowResignedKey: input.windowResignedKey()
-    case .keyboardWent: input.keyboardWent()
+    case .keyboardWillHide:
+      input.typing = true
+      input.keyboardWillHide()
     case .keyboardPutAway:
       input.typing = true
       input.typing = false

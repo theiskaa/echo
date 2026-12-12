@@ -272,7 +272,6 @@ struct StageKeysTests {
     modifiers: [.control, .command]
   )
 
-  // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.
   @Test("a ⌘V that pasted comes up with everything held as the keys stop being followed, and its own up adds nothing")
   func forgetHeldLetsPastedVUp() throws {
     let (keys, sent) = stage()
@@ -313,6 +312,7 @@ struct StageKeysTests {
     #expect(clock.sleeping == 0)
   }
 
+  // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.
   private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<InputMessage>) {
     (StageKeys(choice: { KeyboardChoice(shortcut: Self.graveChord) }, clock: clock), Recorder<InputMessage>())
   }

@@ -282,14 +282,24 @@ final class StageInput {
     releaseHeld("Stage window resigned key while taking keys: held keys come up")
   }
 
-  /// The on-screen keyboard is going, whether or not its text input let go of the keys first: while controlling,
-  /// everything held comes up on the Mac, a held Delete first. Control stopping has let it all go already, and the
-  /// modifier keys a hardware keyboard holds are still followed for when control starts again.
+  /// The on-screen keyboard went, as typing stopped: while controlling, everything held comes up on the Mac, a held
+  /// Delete first. Control stopping has let it all go already, and the modifier keys a hardware keyboard holds are
+  /// still followed for when control starts again.
   func keyboardWent() {
     guard controlling else {
       return
     }
     releaseHeld("Keyboard went while controlling: held keys come up")
+  }
+
+  /// A keyboard of this app is going. Only while this stage types with its own on-screen keyboard, still up as far as
+  /// the stage knows, does everything held come up, as ``keyboardWent()``; once typing stopped, its going let go
+  /// already, and a press since, as the hardware key that hid it, is the person's own.
+  func keyboardWillHide() {
+    guard typing else {
+      return
+    }
+    keyboardWent()
   }
 
   /// The stage's scene disconnected: everything held comes up on the Mac, as nothing here follows it any more.

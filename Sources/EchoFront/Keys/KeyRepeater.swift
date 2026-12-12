@@ -52,6 +52,14 @@ package final class KeyRepeater {
     wait()
   }
 
+  /// A key was pressed again from other keys while down already: any other key stops repeating.
+  ///
+  /// - Parameter code: The key.
+  package func pressedAgain(_ code: UInt16) {
+    repeating.pressedAgain(code)
+    wait()
+  }
+
   /// Nothing repeats any more.
   package func stop() {
     repeating.stop()
