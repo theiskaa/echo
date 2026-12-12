@@ -1,0 +1,38 @@
+import EchoLink
+import EchoWire
+
+/// One drop or paste to send, and where it stands: from the start, or taken up after the link cut it.
+struct TransferJob {
+  /// A transfer the other Mac took and the link cut: what a later stream takes it up with.
+  struct Cut {
+    /// What was walked to send it.
+    let walk: FileWalk
+    /// The offer it went as.
+    let offer: FileOffer
+    /// Where its files are read.
+    let source: FileSource
+  }
+
+  /// What was dropped or pasted.
+  let drop: FileDrop
+  /// What it is taken up with, once the other Mac took it and the link cut it.
+  var cut: Cut?
+  /// Where it had got to on the card, carried across sessions.
+  var shown: TransferReport?
+
+  /// A job not yet begun.
+  ///
+  /// - Parameter drop: What was dropped or pasted.
+  init(drop: FileDrop) {
+    self.drop = drop
+  }
+
+  /// Its card: where it had got to, or just read, under the name of the first thing dropped.
+  var report: TransferReport {
+    var report =
+      shown
+      ?? TransferReport(name: drop.files.first?.lastPathComponent ?? "", count: drop.files.count, stage: .reading)
+    report.purpose = drop.purpose
+    return report
+  }
+}
