@@ -1,5 +1,5 @@
 extension StatsState {
-  /// The lines in a run for each column, in their order, each as long as the next or one longer.
+  /// The lines in a run for each column, in their order, each as long as any other or one longer, the longer first.
   ///
   /// - Parameter count: How many columns; fewer than one is one.
   /// - Returns: The runs; fewer than `count` where there are fewer lines than columns, and none for no lines.

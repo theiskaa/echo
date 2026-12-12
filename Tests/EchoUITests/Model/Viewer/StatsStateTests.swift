@@ -8,27 +8,20 @@ struct StatsStateTests {
     return StatsState(lines: numbers.map { StatsLine(label: "label \($0)", value: "\($0)") })
   }
 
-  @Test("the lines fill the columns in their order, each column as long as the next or one longer, none empty")
+  @Test("the lines fill the columns in their order, each as long as any other or one longer, the longer first")
   func columns() {
     for count in 0...13 {
       for columns in 1...4 {
         let state = stats(count)
         let runs = state.columns(columns)
         let lengths = runs.map(\.count)
-        let steps = zip(lengths, lengths.dropFirst())
+        let spread = (lengths.max() ?? 0) - (lengths.min() ?? 0)
         #expect(Array(runs.joined()) == state.lines)
         #expect(runs.count == min(columns, count))
-        #expect(steps.allSatisfy { $0 - $1 == 0 || $0 - $1 == 1 }, "\(count) lines in \(columns): \(lengths)")
+        #expect(lengths.allSatisfy { $0 > 0 })
+        #expect(lengths == lengths.sorted(by: >) && spread <= 1, "\(count) lines in \(columns): \(lengths)")
       }
     }
-  }
-
-  @Test("seven lines in three columns go three, two and two, not three, three and one")
-  func sevenInThree() {
-    let lengths = stats(7)
-      .columns(3)
-      .map(\.count)
-    #expect(lengths == [3, 2, 2])
   }
 
   @Test("two columns hold the first half, the longer where the lines are odd, then the rest; one holds them all")
