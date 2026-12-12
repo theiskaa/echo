@@ -84,6 +84,11 @@ final class InputOutbox: Sendable {
     }
   }
 
+  /// Whether a reader waits in ``next()`` for the next message.
+  var readerWaits: Bool {
+    state.withLock { $0.reader != nil }
+  }
+
   /// Ends the outbox; a waiting ``next()`` returns nil.
   func close() {
     let reader = state.withLock { state in

@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoWire
 import Testing
 
@@ -63,7 +64,7 @@ struct InputOutboxTests {
     }
     #expect(key.code == 2)
     async let waiting = outbox.next()
-    await Task.yield()
+    await eventually { outbox.readerWaits }
     outbox.replaceWaiting(with: .letGo(LetGo()))
     guard case .letGo = await waiting else {
       Issue.record("a waiting reader didn't get the replacement")
