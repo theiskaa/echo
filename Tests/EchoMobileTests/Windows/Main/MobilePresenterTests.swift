@@ -206,6 +206,44 @@ struct MobilePresenterTests {
     #expect(state([paired]).home.editor == nil)
   }
 
+  @Test("with no key, the page that says Echo can't start is in front, as the home has nothing to list")
+  func noKeyShowsWhy() {
+    let shown = MobilePresenter.state(
+      macs: [],
+      paired: [],
+      facts: PageFacts(here: .iPhone),
+      looks: MacLooks(),
+      editing: nil,
+      chosen: nil,
+      looking: false,
+      foundNearby: nil,
+      hasKey: false,
+      pairedRead: false,
+      visit: nil,
+      aside: nil,
+      shape: nil,
+      name: nil,
+      ownName: DeviceKind.iPhone.defaultName,
+      typed: "",
+      front: .list,
+      columns: MobileColumnsChoice(),
+      settings: nil,
+      lines: StageLines(),
+      keys: nil,
+      strip: nil,
+      windowItems: WindowItemsState(keys: "Show Keys", customize: "Customize Keys…"),
+      lift: 0,
+      footCover: 0,
+      last: nil,
+      gestures: nil,
+      savingOpen: false
+    )
+    #expect(shown.front == .page)
+    #expect(shown.stage == .message(ViewerMessage(title: "Echo can't start", body: MobileWords.keyUnreadable(.iPhone))))
+    #expect(shown.home.empty == nil)
+    #expect(shown.home.macs.isEmpty)
+  }
+
   @Test("the home's title is Echo")
   func homeTitle() {
     #expect(state([studio]).home.title == "Echo")

@@ -12,7 +12,7 @@ public enum MobileEvent: Equatable, Sendable {
   /// Shows the list of Macs or puts it away with the system's sidebar button, while the window has room for the list
   /// and the page. The system sends it too, as it lays the two out by itself.
   case columns(MobileColumns)
-  /// Opens Settings, from the sidebar's gear.
+  /// Opens Settings, from the home's gear.
   case openSettings
   /// Closes Settings.
   case closeSettings

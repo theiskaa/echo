@@ -228,7 +228,8 @@ enum MobilePresenter {
         )
       },
       isOnStage: isOnStage,
-      front: front,
+      // With no key the home has nothing to list, so the page that says why is the one in front.
+      front: hasKey ? front : .page,
       columns: columns.columns(onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside)),
       settings: settings,
       keys: stage == .picture ? keys : nil,

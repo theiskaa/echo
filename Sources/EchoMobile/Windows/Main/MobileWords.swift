@@ -8,7 +8,8 @@ enum MobileWords {
   static let iPhone = String(localized: "iPhone", comment: "iPhone: what the Macs call this iPhone until it is named")
   static let rename = String(
     localized: "Rename…",
-    comment: "iPad: in the menu of a paired Mac's row in the sidebar; opens the editor of its name and icon"
+    comment:
+      "iPad: in a paired Mac's menu on the home and at the foot of its page; opens the editor of its name and icon"
   )
   static let lastOpened = String(
     localized: "Last opened",
@@ -179,7 +180,7 @@ enum MobileWords {
     }
   }
 
-  static let settings = String(localized: "Settings", comment: "iPad: the sidebar's gear, which opens Settings")
+  static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
   static let trackpadTipTitle = String(
     localized: "This is your trackpad",
     comment: "The card under the Mac's picture the first time the person controls it in Trackpad mode: its title"
