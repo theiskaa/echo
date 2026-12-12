@@ -7,7 +7,8 @@ import EchoLink
 ///
 /// Measured on macOS 27 (`files-drop-spike.md`): a drag started this way from a non-activating panel is carried by
 /// posted events, and its end tells a drop taken (copy) from one refused (none), 20 times of 20. Nothing here waits
-/// longer than the guard's opening: no drag begun, or no end, in time is a drop not taken.
+/// longer than the guard's opening: no drag begun, or no end, in time is a drop not taken. A class, as AppKit's drag
+/// tells it the drag began and ended through its view's callbacks.
 @MainActor
 final class PostedDrop {
   // The panel's side, in points: under the point and nothing more.

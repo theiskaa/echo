@@ -7,7 +7,8 @@ import EchoWire
 /// Mac's text fields. The turn goes up as focus is newly placed: another element or another app, or a click on the
 /// element that has focus, never as following starts. An app that didn't answer a read in time isn't looked at again
 /// until it is heard from or another comes to the front. An app that refuses observers, as Chromium's do unless their
-/// whole accessibility tree is switched on, which Echo never does, is told as nothing known.
+/// whole accessibility tree is switched on, which Echo never does, is told as nothing known. A class, as the
+/// workspace's and Accessibility's callbacks reach it from the observers they hold.
 @MainActor
 final class FocusWatch {
   private let source: FocusSource
