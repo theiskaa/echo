@@ -19,6 +19,16 @@ nonisolated struct ShortcutPress: Equatable, Sendable {
     return true
   }
 
+  /// A key went down afresh as itself, as the ⌘V that pastes does: a shortcut's key whose up was missed is that key's
+  /// own from now, so its up goes.
+  ///
+  /// - Parameter keyCode: The key.
+  mutating func fresh(_ keyCode: UInt16) {
+    if keyCode == held {
+      held = nil
+    }
+  }
+
   /// Whether a key event goes to the other Mac. The shortcut's key, once pressed, doesn't until it has come up; a
   /// fresh press of that key is its own, and goes.
   ///

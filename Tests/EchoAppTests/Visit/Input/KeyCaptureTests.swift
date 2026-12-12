@@ -55,11 +55,24 @@ struct KeyCaptureTests {
     #expect(decide(.keyDown, event, everything: true) == .pass)
   }
 
-  @Test("a key meant for another app's panel goes to it")
+  @Test("a key meant for another app's panel goes to it, and its up still stops the key repeating here")
   func otherApp() throws {
-    let event = try key(0, flags: [])
+    let event = try key(51, flags: [])
     event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
     #expect(decide(.keyDown, event, everything: true) == .pass)
+    event.type = .keyUp
+    #expect(decide(.keyUp, event, everything: true) == .passLift(51))
+  }
+
+  @Test("the shortcut's key coming up in another app's panel is no longer held, so its next press is its own")
+  func shortcutUpElsewhere() throws {
+    var held: UInt16?
+    let event = try key(53, flags: .maskCommand)
+    #expect(KeyCapture.decide(.keyDown, event, everything: true, shortcut: .standard, held: &held) == .toggle)
+    event.type = .keyUp
+    event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+    #expect(KeyCapture.decide(.keyUp, event, everything: true, shortcut: .standard, held: &held) == .passLift(53))
+    #expect(held == nil)
   }
 
   @Test("a modifier key going down is sent as itself, and a tap macOS turned off is turned back on")

@@ -135,6 +135,34 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("a ⌃⌘V control shortcut whose up was missed never swallows the up of an ordinary ⌘V pressed after it")
+  func pasteAfterMissedShortcutUp() async throws {
+    let suite = try TestDefaults()
+    let preferences = Preferences(suite.defaults)
+    preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.v, character: "v", modifiers: [.control, .command])
+    let window = KeyWindow()
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: ManualClock(),
+      catchesKeys: { false }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.v, "v", [.control, .command], isARepeat: false)))
+    #expect(picture.performKeyEquivalent(with: try event(KeyCode.v, "v", .command, isARepeat: false)))
+    picture.keyUpWithCommand(try event(KeyCode.v, "v", .command, isARepeat: false, type: .keyUp))
+    let up = try #require(Key(code: KeyCode.v, down: false, modifiers: .command))
+    await eventually { recorder.all.contains(.key(up)) }
+    routing.end()
+  }
+
   private func event(
     _ code: UInt16,
     _ characters: String,

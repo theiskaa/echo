@@ -29,6 +29,8 @@ final class KeyCapture {
     case swallow
     /// Drop a key's up whose down never went, as the control shortcut's.
     case lift(UInt16)
+    /// Leave a key's up to this Mac, as it is meant for another app's panel, and stop the key repeating here.
+    case passLift(UInt16)
   }
 
   private let isAllowed: () -> Bool
@@ -154,6 +156,9 @@ final class KeyCapture {
           case .lift(let code):
             MainActor.assumeIsolated { capture.onLift(code) }
             return nil
+          case .passLift(let code):
+            MainActor.assumeIsolated { capture.onLift(code) }
+            return unsafe Unmanaged.passUnretained(event)
           }
         },
         userInfo: me
@@ -222,12 +227,20 @@ final class KeyCapture {
     guard event.getIntegerValueField(.eventSourceUserData) != InputTag.value else {
       return .pass
     }
-    // Keys meant for another app's panel, such as Spotlight opened from its menu bar icon, go to it.
+    let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+    // Keys meant for another app's panel, such as Spotlight opened from its menu bar icon, go to it. A key's up still
+    // stops it repeating here, as its down may have gone to the shared Mac before the panel took the keys; the
+    // shortcut's key coming up there is no longer held here.
     let target = event.getIntegerValueField(.eventTargetUnixProcessID)
     guard target == 0 || target == Int64(getpid()) else {
-      return .pass
+      guard type == .keyUp else {
+        return .pass
+      }
+      if held == code {
+        held = nil
+      }
+      return .passLift(code)
     }
-    let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
     let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
     // The shortcut is told by its key's first down alone: it switches once, and its repeats and its key up are
     // swallowed, so nothing else sees half of it, even once its modifiers are let go first. A key whose down went as

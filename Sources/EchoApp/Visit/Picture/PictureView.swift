@@ -293,6 +293,7 @@ final class PictureView: NSView {
     if InputMapping.isPaste(event.characters(byApplyingModifiers: .command), event.modifierFlags),
       let key = InputMapping.key(code: event.keyCode, down: true, flags: event.modifierFlags)
     {
+      shortcutPress.fresh(event.keyCode)
       onKey(key, true)
     } else {
       key(event, down: true)
