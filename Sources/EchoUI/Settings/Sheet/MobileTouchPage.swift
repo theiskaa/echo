@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, Automatically, Touch or Trackpad,
-/// as tiles, with what Automatically does under them; and the row that opens the gestures on the Mac's picture.
+/// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, Trackpad, Touch or Automatically,
+/// as tiles, with what each does under them; and the row that opens the gestures on the Mac's picture.
 struct MobileTouchPage: View {
   let state: MobileTouchSettingsState
   let title: String

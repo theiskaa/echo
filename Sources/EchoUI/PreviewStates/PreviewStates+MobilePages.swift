@@ -42,7 +42,7 @@
         opened: "Today at 15:39",
         address: "Address",
         reachedAt: mac.detail,
-        pointing: MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0)
+        pointing: MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 0)
       )
     }
 

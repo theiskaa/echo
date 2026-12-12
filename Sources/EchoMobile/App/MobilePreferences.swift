@@ -123,10 +123,10 @@ final class MobilePreferences {
     didSet { defaults.set(pointing.mapValues(\.rawValue), forKey: Key.pointing) }
   }
 
-  /// How fingers point on a Mac the person picked no way for, as they chose in Settings: Touch or Trackpad, or nil,
-  /// Automatically, for the way its picture's room says.
+  /// How fingers point on a Mac the person picked no way for, as they chose in Settings: Trackpad until they choose,
+  /// Touch, or nil, Automatically, for the way its picture's room says.
   var pointingDefault: TouchMode? {
-    didSet { defaults.set(pointingDefault?.rawValue, forKey: Key.pointingDefault) }
+    didSet { defaults.set(TouchMode.kept(pointingDefault), forKey: Key.pointingDefault) }
   }
 
   /// Whether the tip about the Mac trackpad's gestures has shown, as it shows once ever.
@@ -235,8 +235,7 @@ final class MobilePreferences {
     pasteTips = defaults.integer(forKey: Key.pasteTips)
     let picked = defaults.dictionary(forKey: Key.pointing) as? [String: String] ?? [:]
     pointing = picked.compactMapValues(TouchMode.init(rawValue:))
-    pointingDefault = defaults.string(forKey: Key.pointingDefault)
-      .flatMap(TouchMode.init(rawValue:))
+    pointingDefault = TouchMode.preferred(kept: defaults.string(forKey: Key.pointingDefault))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     trackpadTipDone = defaults.bool(forKey: Key.trackpadTip)
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)

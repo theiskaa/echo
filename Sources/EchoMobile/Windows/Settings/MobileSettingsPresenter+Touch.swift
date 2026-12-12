@@ -1,14 +1,17 @@
 import EchoFront
 import EchoUI
 
-/// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Automatically
-/// first, then Touch and Trackpad, each with its way to point drawn on it, Automatically with both; and the row that
-/// opens the gestures. A paired Mac's page has the same choice for that Mac alone, as a menu, its first choice Default,
-/// which follows this one.
+/// Touch in Settings on iOS: Pointing, how fingers point on a Mac the person picked no way for, as tiles, Trackpad
+/// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both; and the row
+/// that opens the gestures. A paired Mac's page has the same choice for that Mac alone, as a menu, its first choice
+/// Default, which follows this one, then Trackpad and Touch.
 extension MobileSettingsPresenter {
-  /// Pointing's choices, in their order: Automatically, which leaves it to the window, or on a Mac's page Default,
-  /// which leaves it to Settings › Touch, then Touch and Trackpad.
-  private static let pointings: [TouchMode?] = [nil, .touch, .trackpad]
+  /// Pointing's choices in Settings › Touch, in their order: Trackpad, Touch, and Automatically, which leaves it to
+  /// the window.
+  private static let pointings: [TouchMode?] = [.trackpad, .touch, nil]
+  /// Pointing's choices on a Mac's page, in their order: Default, which leaves it to Settings › Touch, then Trackpad
+  /// and Touch.
+  private static let macPointings: [TouchMode?] = [nil, .trackpad, .touch]
 
   /// Settings' Touch, with a line under the choices for each: what Automatically picks on this device, what Touch and
   /// Trackpad do, and where one Mac's way is set.
@@ -26,9 +29,9 @@ extension MobileSettingsPresenter {
         chosen: pointings.firstIndex(of: pointing) ?? .zero
       ),
       pointingFootnote: [
-        MobileSettingsWords.pointingAutomaticallyLine(here),
-        MobileSettingsWords.pointingTouchLine,
         MobileSettingsWords.pointingTrackpadLine,
+        MobileSettingsWords.pointingTouchLine,
+        MobileSettingsWords.pointingAutomaticallyLine(here),
         MobileSettingsWords.pointingForOneMac,
       ]
       .joined(separator: "\n"),
@@ -43,27 +46,35 @@ extension MobileSettingsPresenter {
   static func pointingMenu(picked: TouchMode?) -> MenuRowState {
     MenuRowState(
       title: MobileSettingsWords.pointing,
-      choices: pointings.map { $0.map(pointingWord) ?? MobileSettingsWords.pointingDefault },
-      chosen: pointings.firstIndex(of: picked) ?? .zero
+      choices: macPointings.map { $0.map(pointingWord) ?? MobileSettingsWords.pointingDefault },
+      chosen: macPointings.firstIndex(of: picked) ?? .zero
     )
   }
 
-  /// How fingers point, as Pointing's choice at `place` says, in Settings › Touch or on a Mac's page.
+  /// How fingers point, as Pointing's choice at `place` in Settings › Touch says.
   ///
   /// - Parameter place: The choice's place.
-  /// - Returns: Touch or Trackpad; nil for Automatically or Default, as for a place it doesn't have.
+  /// - Returns: Trackpad or Touch; nil for Automatically, as for a place it doesn't have.
   static func pointing(_ place: Int) -> TouchMode? {
     pointings.indices.contains(place) ? pointings[place] : nil
   }
 
-  /// The name of a way to point: Automatically, Touch or Trackpad.
+  /// How fingers point on one Mac, as Pointing's choice at `place` on its page says.
+  ///
+  /// - Parameter place: The choice's place.
+  /// - Returns: Trackpad or Touch; nil for Default, as for a place it doesn't have.
+  static func macPointing(_ place: Int) -> TouchMode? {
+    macPointings.indices.contains(place) ? macPointings[place] : nil
+  }
+
+  /// The name of a way to point: Trackpad, Touch or Automatically.
   ///
   /// - Parameter pointing: The way; nil for Automatically.
   /// - Returns: Its name.
   static func pointingWord(_ pointing: TouchMode?) -> String {
     switch pointing {
-    case .touch: MobileSettingsWords.pointingTouch
     case .trackpad: MobileSettingsWords.pointingTrackpad
+    case .touch: MobileSettingsWords.pointingTouch
     case nil: MobileSettingsWords.pointingAutomatically
     }
   }
@@ -71,9 +82,9 @@ extension MobileSettingsPresenter {
   // What a choice's tile draws: its way to point, both of them for Automatically.
   private static func ways(_ pointing: TouchMode?) -> [PointingTilesState.Way] {
     switch pointing {
-    case .touch: [.touch]
     case .trackpad: [.trackpad]
-    case nil: [.touch, .trackpad]
+    case .touch: [.touch]
+    case nil: [.trackpad, .touch]
     }
   }
 }

@@ -12,7 +12,7 @@ public struct MobileMacsSettingsState: Equatable, Sendable {
   public var editor: MacEditorState?
   /// "Address", on a Mac's page, before where it is reached.
   public var address: String
-  /// Pointing's menu on each Mac's page, by the Mac's id: Default, which follows Settings › Touch, Touch or Trackpad.
+  /// Pointing's menu on each Mac's page, by the Mac's id: Default, which follows Settings › Touch, Trackpad or Touch.
   public var pointing: [String: MenuRowState]
   /// Under a Mac's Pointing: what Default follows.
   public var pointingFootnote: String

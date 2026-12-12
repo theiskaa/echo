@@ -501,7 +501,7 @@ final class MobileController {
     case .pointing(let place):
       preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
     case .macPointing(let id, let place):
-      preferences.pointing[id] = MobileSettingsPresenter.pointing(place)
+      preferences.pointing[id] = MobileSettingsPresenter.macPointing(place)
     case .toggleControl:
       stage?.pane.input.toggleFromMenu()
     case .switchApps:

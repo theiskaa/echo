@@ -54,50 +54,54 @@ struct MobileSettingsPresenterTests {
     #expect(row(.keyboard, in: own)?.value == "⌃⌥ C")
   }
 
-  @Test("Touch's row shows how fingers point on a Mac with no pick, Automatically until the person chooses")
+  @Test("Touch's row shows how fingers point on a Mac with no pick")
   func touchRow() {
-    #expect(row(.touch, in: settings())?.value == "Automatically")
-    #expect(row(.touch, in: settings(pointing: .trackpad))?.value == "Trackpad")
+    #expect(row(.touch, in: settings())?.value == "Trackpad")
+    #expect(row(.touch, in: settings(pointing: nil))?.value == "Automatically")
   }
 
-  @Test("Pointing offers Automatically, Touch and Trackpad, each drawing its way to point, the person's choice chosen")
+  @Test("Pointing offers Trackpad, Touch and Automatically, each drawing its way to point, the person's choice chosen")
   func pointingTiles() {
     let pointing = settings(pointing: .touch).touch.pointing
-    #expect(pointing.choices.map(\.title) == ["Automatically", "Touch", "Trackpad"])
-    #expect(pointing.choices.map(\.ways) == [[.touch, .trackpad], [.touch], [.trackpad]])
+    #expect(pointing.choices.map(\.title) == ["Trackpad", "Touch", "Automatically"])
+    #expect(pointing.choices.map(\.ways) == [[.trackpad], [.touch], [.trackpad, .touch]])
     #expect(pointing.chosen == 1)
     #expect(settings().touch.pointing.chosen == 0)
+    #expect(settings(pointing: nil).touch.pointing.chosen == 2)
   }
 
-  @Test("under Pointing a line each says what Automatically picks here, what Touch and Trackpad do, and the View menu")
+  @Test("under Pointing a line each says what Trackpad and Touch do, what Automatically picks here, and the View menu")
   func pointingLines() {
     let footnote = settings(here: .iPhone).touch.pointingFootnote
     let lines = footnote.split(separator: "\n")
       .map(String.init)
     #expect(
       lines == [
-        "Automatically: Trackpad on this iPhone.",
-        "Touch: tap what you want to click.",
         "Trackpad: slide to move a pointer, tap to click.",
-        "Use Touch or Use Trackpad in the View menu sets it for one Mac.",
+        "Touch: tap what you want to click.",
+        "Automatically: Trackpad on this iPhone.",
+        "Use Trackpad or Use Touch in the View menu sets it for one Mac.",
       ]
     )
     let iPad = settings(here: .iPad).touch.pointingFootnote
-    #expect(iPad.hasPrefix("Automatically: Touch on this iPad."))
+    #expect(iPad.contains("\nAutomatically: Touch on this iPad.\n"))
   }
 
-  @Test("Pointing's choices set Automatically, Touch and Trackpad, by their places")
+  @Test("Pointing's choices set Trackpad, Touch and Automatically, by their places")
   func pointingPlaces() {
-    #expect(MobileSettingsPresenter.pointing(0) == nil)
+    #expect(MobileSettingsPresenter.pointing(0) == .trackpad)
     #expect(MobileSettingsPresenter.pointing(1) == .touch)
-    #expect(MobileSettingsPresenter.pointing(2) == .trackpad)
+    #expect(MobileSettingsPresenter.pointing(2) == nil)
   }
 
-  @Test("a Mac's page offers Default, Touch and Trackpad for that Mac alone, Default until the person picks a way")
+  @Test("a Mac's page offers Default, Trackpad and Touch for that Mac alone, by their places, Default until a pick")
   func macPointing() {
+    #expect(MobileSettingsPresenter.macPointing(0) == nil)
+    #expect(MobileSettingsPresenter.macPointing(1) == .trackpad)
+    #expect(MobileSettingsPresenter.macPointing(2) == .touch)
     let id = ListedMac.choiceID(key: studio.key)
-    let macs = settings(paired: [studio, desk], picks: [id: .trackpad]).macs
-    #expect(macs.pointing[id] == MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2))
+    let macs = settings(paired: [studio, desk], picks: [id: .touch]).macs
+    #expect(macs.pointing[id] == MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 2))
     #expect(macs.pointing[ListedMac.choiceID(key: desk.key)]?.chosen == 0)
     #expect(macs.pointingFootnote == "Default follows Settings › Touch.")
   }
@@ -352,7 +356,7 @@ struct MobileSettingsPresenterTests {
     paired: [PairedMac] = [],
     looks: MacLooks = MacLooks(),
     editing: MacEdit? = nil,
-    pointing: TouchMode? = nil,
+    pointing: TouchMode? = .trackpad,
     picks: [String: TouchMode] = [:],
     path: [MobileSettingsPage] = [],
     here: Here = .iPad,

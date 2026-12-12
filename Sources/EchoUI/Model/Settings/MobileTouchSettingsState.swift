@@ -3,9 +3,9 @@
 public struct MobileTouchSettingsState: Equatable, Sendable {
   /// "Pointing", over the choice.
   public var pointingTitle: String
-  /// Automatically, Touch or Trackpad.
+  /// Trackpad, Touch or Automatically.
   public var pointing: PointingTilesState
-  /// Under it: what Automatically does, and that a Mac's own pick wins.
+  /// Under it: what each choice does, and that a Mac's own pick wins.
   public var pointingFootnote: String
   /// "Gestures", the row that opens the list of gestures.
   public var gestures: String

@@ -831,11 +831,11 @@ struct MobileControllerTests {
     let controller = try await controller(defaults: defaults, nearby: { [] })
     controller.send(.openSettings)
     controller.send(.pointing(2))
-    #expect(MobilePreferences(defaults, kind: .iPad).pointingDefault == .trackpad)
+    #expect(MobilePreferences(defaults, kind: .iPad).pointingDefault == nil)
     let touch = controller.state.settings?.sections
       .joined()
       .first { $0.section == .touch }
-    #expect(touch?.value == "Trackpad")
+    #expect(touch?.value == "Automatically")
   }
 
   @Test("Pointing on a Mac's page sets the way for that Mac alone, and Default gives it back to Settings › Touch")
@@ -847,8 +847,8 @@ struct MobileControllerTests {
     controller.send(.macPointing(studio.id, 2))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 2)
     let picked = MobilePreferences(defaults, kind: .iPad)
-    #expect(picked.pointing == [studio.id: .trackpad])
-    #expect(picked.pointingDefault == nil)
+    #expect(picked.pointing == [studio.id: .touch])
+    #expect(picked.pointingDefault == .trackpad)
     controller.send(.macPointing(studio.id, 0))
     #expect(controller.state.settings?.macs.pointing[studio.id]?.chosen == 0)
     let kept = MobilePreferences(defaults, kind: .iPad)

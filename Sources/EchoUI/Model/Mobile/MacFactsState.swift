@@ -11,7 +11,7 @@ public struct MacFactsState: Equatable, Sendable {
   public var address: String
   /// Where the Mac is reached, such as "studio.example.ts.net".
   public var reachedAt: String
-  /// Pointing's menu: Default, Touch or Trackpad.
+  /// Pointing's menu: Default, Trackpad or Touch.
   public var pointing: MenuRowState
 
   /// Creates the facts.

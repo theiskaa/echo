@@ -112,7 +112,7 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: under Pointing's choices, what Trackpad does"
   )
   static let pointingForOneMac = String(
-    localized: "Use Touch or Use Trackpad in the View menu sets it for one Mac.",
+    localized: "Use Trackpad or Use Touch in the View menu sets it for one Mac.",
     comment: "Settings › Touch: under Pointing's choices, where the way to point is set for the Mac being controlled"
   )
 

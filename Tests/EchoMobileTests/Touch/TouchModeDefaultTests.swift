@@ -33,6 +33,14 @@ struct TouchModeDefaultTests {
     #expect(touch.mode(room: CGSize(width: 402, height: 874), picked: nil, preferred: .touch) == .touch)
   }
 
+  @Test("with nothing chosen in Settings a Mac with no pick opens in Trackpad on an iPad, a phone and a folded Duo")
+  func trackpadUnchosen() {
+    for room in [CGSize(width: 1373, height: 954), CGSize(width: 402, height: 874), CGSize(width: 390, height: 844)] {
+      var rule = TouchModeDefault()
+      #expect(rule.mode(room: room, picked: nil, preferred: TouchMode.preferred(kept: nil)) == .trackpad)
+    }
+  }
+
   @Test("the person's pick for a Mac wins over the way Settings says for every Mac")
   func pickWins() {
     var rule = TouchModeDefault()

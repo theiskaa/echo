@@ -76,7 +76,7 @@ public enum MobileEvent: Equatable, Sendable {
   case zoom(in: Bool)
   /// Brings Echo's keyboard up or puts it away, as the keys row's Keyboard key does, from a menu.
   case toggleKeyboard
-  /// Switches how fingers point on the visit's Mac, Touch or Trackpad, kept for that Mac, from a menu.
+  /// Switches how fingers point on the visit's Mac, Trackpad or Touch, kept for that Mac, from a menu.
   case switchPointing
   /// Puts the trackpad's first-use card away for good.
   case trackpadTipDone

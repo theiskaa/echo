@@ -28,7 +28,7 @@
           [
             SettingsSectionRow(section: .picture, title: "Picture", value: "Automatically"),
             SettingsSectionRow(section: .keyboard, title: "Keyboard", value: "⌘ /"),
-            SettingsSectionRow(section: .touch, title: "Touch", value: "Automatically"),
+            SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
           ],
           [SettingsSectionRow(section: .about, title: "About", value: "0.1.0")],
         ],
@@ -52,8 +52,8 @@
           editor: nil,
           address: "Address",
           pointing: [
-            "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 0),
-            "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Touch", "Trackpad"], chosen: 2),
+            "isswork": MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 0),
+            "Studio": MenuRowState(title: "Pointing", choices: ["Default", "Trackpad", "Touch"], chosen: 1),
           ],
           pointingFootnote: "Default follows Settings › Touch.",
           forgetMac: "Forget This Mac",
@@ -125,17 +125,17 @@
           pointing: PointingTilesState(
             title: "Pointing",
             choices: [
-              .init(ways: [.touch, .trackpad], title: "Automatically"),
-              .init(ways: [.touch], title: "Touch"),
               .init(ways: [.trackpad], title: "Trackpad"),
+              .init(ways: [.touch], title: "Touch"),
+              .init(ways: [.trackpad, .touch], title: "Automatically"),
             ],
             chosen: 0
           ),
           pointingFootnote: """
-            Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
-            Touch: tap what you want to click.
             Trackpad: slide to move a pointer, tap to click.
-            Use Touch or Use Trackpad in the View menu sets it for one Mac.
+            Touch: tap what you want to click.
+            Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
+            Use Trackpad or Use Touch in the View menu sets it for one Mac.
             """,
           gestures: "Gestures"
         ),
