@@ -147,8 +147,12 @@
       gestures.beside = { [weak self] in
         self?.onPicture($0) == false
       }
-      gestures.aside = { [weak self] view in
-        view != nil && (view === self?.hint || view === self?.map)
+      gestures.aside = { [weak self] touch in
+        guard let self else {
+          return false
+        }
+        let point = touch.location(in: self)
+        return hint.reaches(point) || map.reaches(point)
       }
       hint.tapped = { [weak self] in
         self?.zoom(to: .fit)

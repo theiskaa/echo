@@ -37,6 +37,7 @@
       watch.lifted = { [weak self, weak watch] time in
         self?.fingers.gestures.lifted(at: time)
         if watch?.isEmpty == true {
+          self?.gestures.fingersLifted()
           self?.allLifted()
         }
       }

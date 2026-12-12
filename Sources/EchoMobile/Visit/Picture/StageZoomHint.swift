@@ -70,21 +70,45 @@
       }
       shows = true
       isUserInteractionEnabled = true
-      UIView.animate(withDuration: reduceMotion ? Motion.reducedDuration : Motion.cardIn) {
+      UIView.animate(
+        withDuration: reduceMotion ? Motion.reducedDuration : Motion.cardIn,
+        delay: .zero,
+        options: [.allowUserInteraction, .beginFromCurrentState]
+      ) {
         self.alpha = 1
       }
     }
 
-    /// Goes, on a fade.
+    /// Goes, on a fade, through which a tap on it still lands on it.
     func hide() {
       guard shows else {
         return
       }
       shows = false
-      isUserInteractionEnabled = false
-      UIView.animate(withDuration: Motion.zoomHintOut, delay: .zero, options: .curveEaseOut) {
+      UIView.animate(
+        withDuration: Motion.zoomHintOut,
+        delay: .zero,
+        options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
+      ) {
         self.alpha = .zero
+      } completion: { _ in
+        self.isUserInteractionEnabled = self.shows
       }
+    }
+
+    /// Whether a finger at `point` of the stage lands on it: in its reach (``OverlayReach``) while it shows or fades.
+    ///
+    /// - Parameter point: The point, on the stage.
+    /// - Returns: Whether it does.
+    func reaches(_ point: CGPoint) -> Bool {
+      let drawn = layer.presentation() ?? layer
+      let reach = OverlayReach.frame(frame)
+      return (shows || drawn.opacity > .zero) && reach.contains(point)
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+      let reach = OverlayReach.frame(bounds)
+      return reach.contains(point)
     }
 
     @objc private func tap() {

@@ -34,6 +34,9 @@ public enum ZoomHintLook {
   public static let gap = Spacing.s
   /// How far under the top of what shows the capsule stands.
   public static let top = Spacing.s
+  /// The least a finger's target of the hint or the map spans each way, however small either draws: the least target
+  /// Apple's guidelines give a touch.
+  public static let reach: CGFloat = 44
   /// The figure's size at the default text size, as the footnote style's.
   public static let figureSize: CGFloat = 13
 }

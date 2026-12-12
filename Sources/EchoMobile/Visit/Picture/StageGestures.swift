@@ -10,7 +10,10 @@
   /// as two fingers and the edge swipe only from its band. A finger's landing is told once for each touch, and a let go
   /// cuts every one short. What lands in the room around the picture reaches none of them, but a finger's as
   /// ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of them takes. The
-  /// watch of every finger runs beside them all, as the system's do.
+  /// watch of every finger runs beside them all, as the system's do. A finger on a control over the picture, and
+  /// control starting or stopping with fingers down, hold every finger's gesture off until all lift (``FingerHold``),
+  /// and control starting or stopping cuts short what the fingers had under way, a tap waiting on a double tap
+  /// included.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.
@@ -18,8 +21,9 @@
 
     /// Whether a point of the stage is in the room around the picture rather than on it.
     var beside: (CGPoint) -> Bool = { _ in false }
-    /// Whether a touch on a view over the stage is that view's alone, as the zoom hint's and the map's are.
-    var aside: (UIView?) -> Bool = { _ in false }
+    /// Whether a finger's touch landed on a control over the picture, the zoom hint or the map, while it shows or
+    /// fades, which none of the fingers' gestures takes.
+    var aside: (UITouch) -> Bool = { _ in false }
     /// Where the Mac's pointer goes for a swipe in from an edge, as its pan would begin; nil outside the bands.
     var edge: (UIPanGestureRecognizer) -> CGPoint? = { _ in nil }
     /// A finger landed: told once for each touch.
@@ -37,6 +41,10 @@
     private var scrolls: Set<ObjectIdentifier> = []
     // The primary button's press, held from down to up, which takes no other button's.
     private weak var primaryPress: UIGestureRecognizer?
+    // The watch of every finger, which counts them while the fingers' gestures hold off.
+    private weak var watcher: FingerWatch?
+    // Whether the fingers' gestures hold off until every finger lifts.
+    private var hold = FingerHold()
     // When the last finger landed, on the touches' clock.
     private var landing: Duration?
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them; nil until
@@ -122,6 +130,12 @@
       watch.cancelsTouchesInView = false
       watch.delegate = self
       view.addGestureRecognizer(watch)
+      watcher = watch
+    }
+
+    /// Every finger lifted from the stage: the fingers' gestures take touches again.
+    func fingersLifted() {
+      hold.lifted()
     }
 
     /// The primary button's press on `view`, held from down to up, which takes the primary button's alone.
@@ -155,7 +169,12 @@
       guard applied?.mode != mode || applied?.controlling != controlling else {
         return false
       }
+      let controlChanged = applied.map { $0.controlling != controlling } ?? false
       applied = (mode, controlling)
+      if controlChanged {
+        hold.controlChanged(fingersDown: watcher?.isEmpty == false)
+        cutFingers()
+      }
       for gesture in fingers {
         let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
         if gesture.isEnabled != on {
@@ -196,8 +215,12 @@
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-      guard !aside(touch.view) else {
-        return false
+      let watches = gestureRecognizer === watcher
+      if touch.type == .direct, aside(touch) {
+        if hold.landedAside() {
+          cutFingers()
+        }
+        return watches
       }
       let reaches = GestureOrder.reachesBeside(
         kind(of: gestureRecognizer),
@@ -212,6 +235,9 @@
       }
       guard !pencilDown else {
         return false
+      }
+      guard !hold.holds else {
+        return hold.takes(watches: watches)
       }
       let at = Duration.seconds(touch.timestamp)
       if landing != at {
@@ -245,6 +271,14 @@
         return edge(pan) != nil
       default:
         return true
+      }
+    }
+
+    // Every finger's gesture under way is cut short; each that was on stays on.
+    private func cutFingers() {
+      for gesture in fingers where gesture.isEnabled {
+        gesture.isEnabled = false
+        gesture.isEnabled = true
       }
     }
 
