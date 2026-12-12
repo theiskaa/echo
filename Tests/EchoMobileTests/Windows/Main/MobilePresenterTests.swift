@@ -58,6 +58,9 @@ struct MobilePresenterTests {
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
     facts: PageFacts? = nil,
+    trackpadTip: Bool = false,
+    trackpadRoom: Bool = false,
+    trackpadNew: Bool = false,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -90,6 +93,9 @@ struct MobilePresenterTests {
       last: last,
       gestures: nil,
       savingOpen: savingOpen,
+      trackpadTip: trackpadTip,
+      trackpadRoom: trackpadRoom,
+      trackpadNew: trackpadNew,
       picks: picks
     )
   }
@@ -890,6 +896,19 @@ struct MobilePresenterTests {
     let picture = try #require(shown.picture)
     let note = ControlNote(lead: MobileWords.tapsGo("Studio"), keys: nil, tail: nil)
     #expect(picture.chrome.controlNote == note)
+  }
+
+  @Test("the pad says Trackpad until a finger first moves the pointer on it, and not under its first-use card")
+  func padWord() throws {
+    let visit = visit(.connected(watching), mode: .controlling)
+    let new = state([studio], chosen: chosen, visit: visit, trackpadRoom: true, trackpadNew: true)
+    #expect(try #require(new.picture).padWord == MobileWords.trackpad)
+    let used = state([studio], chosen: chosen, visit: visit, trackpadRoom: true)
+    #expect(try #require(used.picture).padWord == nil)
+    let tip = state([studio], chosen: chosen, visit: visit, trackpadTip: true, trackpadRoom: true, trackpadNew: true)
+    #expect(try #require(tip.picture).padWord == nil)
+    let touch = state([studio], chosen: chosen, visit: visit, trackpadNew: true)
+    #expect(try #require(touch.picture).padWord == nil)
   }
 
   @Test("the picture counts the person's own switches, which are what is felt")

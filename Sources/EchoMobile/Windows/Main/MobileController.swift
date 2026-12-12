@@ -309,6 +309,7 @@ final class MobileController {
       between: stage?.pane.between ?? false,
       trackpadTip: showsTrackpadTip,
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
+      trackpadNew: !preferences.trackpadUsed,
       padPresses: stage?.pane.padPresses ?? 0,
       picks: preferences.pointing
     )

@@ -37,7 +37,7 @@ struct PictureCard<Picture: View>: View {
       card(in: frame, room: room.size, deck: deck)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
-            TrackpadSurface(presses: state?.padPresses ?? .zero)
+            TrackpadSurface(presses: state?.padPresses ?? .zero, word: state?.padWord)
               .frame(width: deck.width, height: deck.height)
               .offset(x: deck.minX, y: deck.minY)
               .transition(.opacity)

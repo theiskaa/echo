@@ -65,6 +65,8 @@ enum MobilePresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   ///   - trackpadTip: Whether the trackpad's first-use card shows.
   ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
+  ///   - trackpadNew: Whether no finger ever moved the pointer on the trackpad on this device, so the pad says what it
+  ///     is.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
@@ -101,6 +103,7 @@ enum MobilePresenter {
     between: Bool = false,
     trackpadTip: Bool = false,
     trackpadRoom: Bool = false,
+    trackpadNew: Bool = false,
     padPresses: Int = 0,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
@@ -232,6 +235,7 @@ enum MobilePresenter {
           last: last,
           trackpadTip: trackpadTip,
           trackpadRoom: trackpadRoom,
+          trackpadNew: trackpadNew,
           padPresses: padPresses
         )
       },
@@ -378,6 +382,7 @@ enum MobilePresenter {
     last: LastInput?,
     trackpadTip: Bool,
     trackpadRoom: Bool,
+    trackpadNew: Bool,
     padPresses: Int
   ) -> MobilePictureState {
     var chrome = visit.chrome
@@ -396,6 +401,7 @@ enum MobilePresenter {
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
+    picture.padWord = trackpadRoom && trackpadNew && !trackpadTip ? MobileWords.trackpad : nil
     picture.padPresses = padPresses
     picture.switches = visit.switches
     picture.watching = watching

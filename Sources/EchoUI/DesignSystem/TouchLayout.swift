@@ -19,6 +19,8 @@ public enum TouchLayout {
   /// The trackpad under the picture: its corner, and how far it stands in from the room's sides.
   static let padCorner: CGFloat = 24
   static let padInset = Spacing.m
+  /// How far above the pad's foot its word stands.
+  static let padWordBottom = Spacing.m
   /// How thick the pad's lit top edge is.
   static let padHighlight: CGFloat = 1
   /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take.

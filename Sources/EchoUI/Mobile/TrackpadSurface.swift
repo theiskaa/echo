@@ -3,10 +3,12 @@ import SwiftUI
 /// The surface under the picture, set into the room a step darker than the page, with its top edge lit and a hairline
 /// round it: the trackpad while the person controls in Trackpad mode, and what the watching card stands on before. A
 /// tap to click dips it for a moment, as a trackpad gives under a press; with Reduce Motion it only dims for that
-/// moment.
+/// moment. Until a finger first moves the pointer on it, it says what it is at its foot.
 struct TrackpadSurface: View {
   /// Counts the taps that clicked on it: each new one dips it.
   let presses: Int
+  /// The word at its foot; nil for none.
+  var word: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -21,6 +23,15 @@ struct TrackpadSurface: View {
         Palette.padHighlight
           .frame(height: TouchLayout.padHighlight)
           .padding(.horizontal, TouchLayout.padCorner)
+      }
+      .overlay(alignment: .bottom) {
+        if let word {
+          Text(word)
+            .font(Typography.caption)
+            .foregroundStyle(.tertiary)
+            .padding(.bottom, TouchLayout.padWordBottom)
+            .transition(.opacity)
+        }
       }
       .padding(.horizontal, TouchLayout.padInset)
       .keyframeAnimator(initialValue: CGFloat(1), trigger: presses) { [fades = reduceMotion] surface, depth in
@@ -42,7 +53,7 @@ struct TrackpadSurface: View {
 #if DEBUG
   #Preview("Light and dark") {
     LightAndDark {
-      TrackpadSurface(presses: 0)
+      TrackpadSurface(presses: 0, word: "Trackpad")
         .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
         .padding(.vertical)
         .background(Palette.page)

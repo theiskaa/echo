@@ -188,6 +188,10 @@ enum MobileWords {
   }
 
   static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
+  static let trackpad = String(
+    localized: "Trackpad",
+    comment: "The word at the trackpad's foot under the Mac's picture, until a finger first moves the pointer on it"
+  )
   static let trackpadTipTitle = String(
     localized: "This is your trackpad",
     comment: "The card under the Mac's picture the first time the person controls it in Trackpad mode: its title"

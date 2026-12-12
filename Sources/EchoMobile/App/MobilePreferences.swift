@@ -43,6 +43,7 @@ final class MobilePreferences {
     static let trackingSpeed = "trackingSpeed"
     // Not "trackpadTip", which the first touches set before the card could be read: every device shows it once more.
     static let trackpadTip = "trackpadTipRead"
+    static let trackpadUsed = "trackpadUsed"
   }
 
   // The zoom to type at first: 100%.
@@ -138,6 +139,11 @@ final class MobilePreferences {
   /// could be read, so it never shows again.
   var trackpadTipDone: Bool {
     didSet { defaults.set(trackpadTipDone, forKey: Key.trackpadTip) }
+  }
+
+  /// Whether a finger ever moved the pointer on the trackpad on this device, after which the pad's word goes for good.
+  var trackpadUsed: Bool {
+    didSet { defaults.set(trackpadUsed, forKey: Key.trackpadUsed) }
   }
 
   /// Whether Echo saves energy while Low Power Mode or Low Data Mode is on, as Settings' Save Energy says: on unless
@@ -237,6 +243,7 @@ final class MobilePreferences {
     pointingDefault = TouchMode.preferred(kept: defaults.string(forKey: Key.pointingDefault))
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     trackpadTipDone = defaults.bool(forKey: Key.trackpadTip)
+    trackpadUsed = defaults.bool(forKey: Key.trackpadUsed)
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)

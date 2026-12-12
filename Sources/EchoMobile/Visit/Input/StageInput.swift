@@ -25,6 +25,8 @@ final class StageInput {
   /// Whether the person has moved Trackpad mode's pointer with a finger and tapped to click once the trackpad's
   /// first-use card had stood long enough to be read (``TrackpadLearning/reading``), so it has done its work.
   private(set) var learnedTrackpad = false
+  /// Whether a finger moved the pointer on the trackpad during this visit.
+  private(set) var movedTrackpad = false
   // What of the trackpad the person has used since its card was read.
   @ObservationIgnored private var learning = TrackpadLearning()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
@@ -350,6 +352,9 @@ final class StageInput {
   // The person used the trackpad: once a finger has moved the pointer and a tap clicked in Trackpad mode, after its
   // card could be read, they know it.
   func usedTrackpad(moved: Bool = false, tapped: Bool = false) {
+    if moved, roomIsTrackpad, !movedTrackpad {
+      movedTrackpad = true
+    }
     guard roomIsTrackpad, !learnedTrackpad else {
       return
     }

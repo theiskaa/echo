@@ -206,6 +206,14 @@ final class StageController {
         preferences.trackpadTipDone = true
       }
     }
+    // The pad's word goes for good once a finger moved the pointer on it.
+    follow { [weak pane] in
+      pane?.input.movedTrackpad ?? false
+    } apply: { moved in
+      if moved {
+        preferences.trackpadUsed = true
+      }
+    }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     follow { [preferences] in
       preferences.saveEnergy
