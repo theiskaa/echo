@@ -236,6 +236,14 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.trayCell(width: 1, key: key, lines: lines) == key)
   }
 
+  @Test("a glass holds as many whole cells as fit inside its padding, and one at least")
+  func slots() {
+    let inside = key * 6
+    #expect(KeyRowFit.slots(width: inside + KeyRowLayout.padding * 2, key: key) == 6)
+    #expect(KeyRowFit.slots(width: inside + KeyRowLayout.padding * 2 - 1, key: key) == 5)
+    #expect(KeyRowFit.slots(width: 1, key: key) == 1)
+  }
+
   @Test("a tray of one key is one line")
   func oneKeyTray() {
     #expect(KeyRowFit.tray([.customize], cells: 8) == [[.customize]])
