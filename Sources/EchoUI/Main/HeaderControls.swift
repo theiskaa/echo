@@ -21,7 +21,7 @@ struct HeaderControls<More: View>: View {
   var body: some View {
     if modeSwitch != .segments {
       if modeSwitch == .button {
-        ModeButton(state: state, modes: modes, pulse: pulse, send: send)
+        ModeButton(state: state, pulse: pulse, send: send)
       }
       menu
     } else {
@@ -31,14 +31,6 @@ struct HeaderControls<More: View>: View {
         controls(iconsOnly: true, full: false)
       }
     }
-  }
-
-  // Watch and Control, as the capsule and the folded menu show them.
-  private var modes: [SegmentedCapsule<ViewerMode>.Item] {
-    [
-      .init(value: .watching, title: state.watch, symbol: "eye", help: state.watchHelp),
-      .init(value: .controlling, title: state.control, symbol: "cursorarrow", accent: true, help: state.controlHelp),
-    ]
   }
 
   // Fit and 100%, as the capsule and the folded menu show them.
@@ -84,12 +76,12 @@ struct HeaderControls<More: View>: View {
   private func modeSegments(iconsOnly: Bool) -> some View {
     SegmentedCapsule(
       label: state.modeLabel,
-      items: modes,
+      items: state.modes,
       selected: state.chosen,
       iconsOnly: iconsOnly,
       pulse: pulse
     ) { mode in
-      send(.viewer(mode == .watching ? .watch : .control))
+      send(.viewer(mode.event))
     }
     .disabled(!state.canControl)
   }
@@ -100,8 +92,8 @@ struct HeaderControls<More: View>: View {
         displays(shown)
       }
       if modeSwitch == .menu {
-        Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0 == .watching ? .watch : .control)) })) {
-          ForEach(modes, id: \.value) { item in
+        Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0.event)) })) {
+          ForEach(state.modes, id: \.value) { item in
             Label(item.title, systemImage: item.symbol ?? "")
               .tag(item.value)
           }
