@@ -29,3 +29,19 @@ struct ViewMenuItems: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("In a View menu, as an iPad's window has them and an iPhone's") {
+    HStack(spacing: Spacing.l) {
+      ForEach([SampleDevice.iPad, .iPhone], id: \.name) { device in
+        let items = device.samples { PreviewStates.mobileViewMenu.windowItems }
+        if let items {
+          Menu(device.name) {
+            ViewMenuItems(state: items) { _ in }
+          }
+        }
+      }
+    }
+    .padding()
+  }
+#endif

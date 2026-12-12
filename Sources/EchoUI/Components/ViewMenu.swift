@@ -29,3 +29,17 @@ struct ViewMenu<Content: View>: View {
     "ellipsis"
   }
 }
+
+#if DEBUG
+  #Preview("By its title, and in a narrow bar's group") {
+    HStack(spacing: Spacing.l) {
+      ForEach([false, true], id: \.self) { grouped in
+        ViewMenu(title: PreviewStates.controlling.controlsMenu, grouped: grouped) {
+          Button(PreviewStates.showKeys) {}
+          Button(PreviewStates.customizeKeys) {}
+        }
+      }
+    }
+    .padding()
+  }
+#endif

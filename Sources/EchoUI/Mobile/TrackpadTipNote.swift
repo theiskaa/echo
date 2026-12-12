@@ -25,3 +25,11 @@ struct TrackpadTipNote: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 }
+
+#if DEBUG
+  #Preview("Over the picture's foot") {
+    TrackpadTipNote(tip: PreviewStates.trackpadTip) {}
+      .padding(Spacing.l)
+      .background(PreviewStates.wallpaper)
+  }
+#endif

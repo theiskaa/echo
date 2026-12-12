@@ -16,3 +16,13 @@ struct EscapeKey: View {
       .accessibilityHidden(true)
   }
 }
+
+#if DEBUG
+  #Preview("Behind a sheet's title, where it draws nothing") {
+    Text(PreviewStates.gestures.title)
+      .padding()
+      .background {
+        EscapeKey(title: PreviewStates.gestures.done) {}
+      }
+  }
+#endif

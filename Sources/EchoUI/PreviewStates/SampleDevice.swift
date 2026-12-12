@@ -34,5 +34,13 @@
 
     /// The device the samples being made are for.
     @TaskLocal static var current = SampleDevice.iPad
+
+    /// Makes samples for this device.
+    ///
+    /// - Parameter make: Makes them, reading ``current``.
+    /// - Returns: What it made.
+    func samples<Made>(_ make: () -> Made) -> Made {
+      Self.$current.withValue(self, operation: make)
+    }
   }
 #endif

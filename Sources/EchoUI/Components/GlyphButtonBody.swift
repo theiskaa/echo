@@ -44,3 +44,18 @@ struct GlyphButtonBody: View {
     isHovered && !hoverPaused
   }
 }
+
+#if DEBUG
+  #Preview("Through its style, ringed, light and dark") {
+    LightAndDark {
+      Button {
+      } label: {
+        Image(systemName: "sidebar.left")
+      }
+      .buttonStyle(GlyphButtonStyle(ringed: true))
+      .help(PreviewStates.sidebarHome.toggle.help(shown: true))
+      .padding(Spacing.l)
+      .background(Palette.groundRecessed)
+    }
+  }
+#endif

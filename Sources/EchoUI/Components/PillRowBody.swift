@@ -43,3 +43,20 @@ struct PillRowBody<Outline: InsettableShape>: View {
     isHovered && !hoverPaused
   }
 }
+
+#if DEBUG
+  #Preview("Through its style, on an icon's tile, chosen and not") {
+    HStack(spacing: Spacing.s) {
+      ForEach([true, false], id: \.self) { selected in
+        Button {
+        } label: {
+          Image(systemName: PreviewStates.sidebarHome.thisMac.symbol)
+            .frame(width: ControlLayout.tile, height: ControlLayout.tile)
+        }
+        .buttonStyle(PillRowStyle(isSelected: selected, outline: RoundedRectangle(cornerRadius: Radius.tile)))
+      }
+    }
+    .padding(Spacing.l)
+    .background(Palette.groundRecessed)
+  }
+#endif
