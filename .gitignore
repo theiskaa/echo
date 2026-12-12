@@ -3,6 +3,10 @@
 !.swiftpm/xcode/
 .swiftpm/xcode/*
 !.swiftpm/xcode/xcshareddata/
+.swiftpm/xcode/xcshareddata/*
+!.swiftpm/xcode/xcshareddata/xcschemes/
+.swiftpm/xcode/xcshareddata/xcschemes/*
+!.swiftpm/xcode/xcshareddata/xcschemes/EchoMobileTests.xcscheme
 /dist
 .DS_Store
 /internal
