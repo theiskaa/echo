@@ -10,7 +10,8 @@ extension FileRead {
     return FileRead(read: { cursor.next($0, of: bytes) }, close: {})
   }
 
-  // How far a read of bytes in memory has got. A class, as its `Mutex` can't be copied.
+  // How far a read of bytes in memory has got. A class, as its `Mutex` can't be copied, and not an actor, as a
+  // `FileRead` reads without a wait.
   private final class Cursor: Sendable {
     private let offset = Mutex(0)
 

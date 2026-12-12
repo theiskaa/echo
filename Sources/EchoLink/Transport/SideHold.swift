@@ -10,8 +10,9 @@ import Synchronization
 /// moment it arrives (``accepted(_:grant:)``); Network grants the viewer a new stream only as an earlier one is let
 /// go, so the shared Mac grants the next itself as each transfer ends. The viewer, whose own streams have never
 /// trapped, lets one go only while the stream and its connection are both still up, and keeps it for good otherwise
-/// (``opened(_:alive:)``). A class, as its `Mutex` can't be copied and its going settles too. Generic over the stream
-/// so the rules are tested without a connection.
+/// (``opened(_:alive:)``). A class, as its `Mutex` can't be copied and its going settles too, and not an actor, as its
+/// going can't wait and a stream given back must be settled before anything else runs. Generic over the stream so the
+/// rules are tested without a connection.
 final class SideHold<Stream: Sendable>: Sendable {
   private struct State {
     var stream: Stream?

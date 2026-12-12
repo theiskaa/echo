@@ -2,7 +2,8 @@ import Foundation
 import Synchronization
 
 /// The side pace one Mac keeps between its transfers, set by its own clock probes, and the log lines of each transfer
-/// sent at it: how fast it went, and the pace a second at a time. A class, as its `Mutex` can't be copied.
+/// sent at it: how fast it went, and the pace a second at a time. A class, as its `Mutex` can't be copied, and not an
+/// actor, as a clock reply sets the pace and each piece of a transfer asks it without a wait.
 public final class SidePacing: Sendable {
   private struct State {
     var pace = SidePace()

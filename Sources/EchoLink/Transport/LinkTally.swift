@@ -2,7 +2,7 @@ import Synchronization
 
 /// What a link carries, counted where Echo hands bytes to QUIC and takes them from it, on every lane and side stream.
 /// It holds nothing of the connection, so a session keeps it after its link goes. A class, as its `Mutex` can't be
-/// copied and every stream of the connection shares it.
+/// copied and every stream of the connection shares it, and not an actor, as a frame is counted without a wait.
 ///
 /// A count costs about 5 ns (measured on an M-series Mac, release build), against at most a few hundred messages a
 /// second.

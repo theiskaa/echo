@@ -6,7 +6,8 @@
   /// This Mac's clipboard as Echo shares it: text, and on a paste files and pictures too; never a copy marked concealed
   /// (such as a password), transient or made by an app on its own, never the same copy twice or what Echo wrote itself,
   /// and read where macOS would ask the person first, or from another device, only when the person is pasting. Each
-  /// look is a hand-off: what it returns is sent.
+  /// look is a hand-off: what it returns is sent. A class on the main actor, as AppKit's pasteboard is read there and
+  /// what was last seen on it is kept between looks.
   @MainActor
   public final class Clipboard {
     // nspasteboard.org's markers for copies that shouldn't leave the Mac: concealed, such as a password; transient; and

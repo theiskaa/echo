@@ -1,7 +1,8 @@
 import Synchronization
 
 /// The first of several outcomes, handed to one waiter: whichever comes first wins, the rest are ignored, and the
-/// waiter never waits for the losers to stop. Settling before the waiter arrives is kept for it.
+/// waiter never waits for the losers to stop. Settling before the waiter arrives is kept for it. A class, as its
+/// `Mutex` can't be copied, and not an actor, as a cancellation handler settles it and can't wait to.
 final class Race<Value: Sendable>: Sendable {
   private struct State {
     var waiting: CheckedContinuation<Value, Never>?
