@@ -10,13 +10,13 @@ struct HereTests {
     let iPad: String
     let iPhone: String
 
-    // A sentence that names the device: the same but for the device's name, a Mac's own unless only a device in the
-    // hand says it, when a Mac is given the iPad's.
-    init(_ sentence: @escaping (Here) -> String, _ iPad: String, onMac mac: String? = nil) {
+    // A sentence as the iPad and the iPhone say it, and as a Mac does: its own, or the iPad's where only a device in
+    // the hand says it.
+    init(_ sentence: @escaping (Here) -> String, _ iPad: String, iPhone: String, onMac mac: String? = nil) {
       self.sentence = sentence
       self.mac = mac ?? iPad
       self.iPad = iPad
-      self.iPhone = iPad.replacing("iPad", with: "iPhone")
+      self.iPhone = iPhone
     }
   }
 
@@ -25,76 +25,91 @@ struct HereTests {
     Said(
       { ViewerWords.notAllowed("Studio", here: $0) },
       "Studio didn't allow this iPad",
+      iPhone: "Studio didn't allow this iPhone",
       onMac: "Studio didn't allow this Mac"
     ),
     Said(
       { ViewerWords.scannedCantReach("Studio", here: $0) },
-      "Make sure this iPad is on Studio's network, or that Tailscale is on here and on Studio."
+      "Make sure this iPad is on Studio's network, or that Tailscale is on here and on Studio.",
+      iPhone: "Make sure this iPhone is on Studio's network, or that Tailscale is on here and on Studio."
     ),
     Said(
       { ViewerWords.lostPairingBody("Studio", "Desk", here: $0) },
       "This iPad lost its pairing. On Studio, forget Desk, then try again.",
+      iPhone: "This iPhone lost its pairing. On Studio, forget Desk, then try again.",
       onMac: "This Mac lost its pairing. On Studio, forget Desk, then try again."
     ),
     Said(
       { ViewerWords.newerThereBody("Studio", here: $0) },
       "Studio has a newer Echo than this iPad. Update Echo, then try again.",
+      iPhone: "Studio has a newer Echo than this iPhone. Update Echo, then try again.",
       onMac: "Studio has a newer Echo than this Mac. Download the update, then try again."
     ),
     Said(
       { ViewerWords.olderThereBody("Studio", here: $0) },
       "Studio has an older Echo than this iPad. Update it there, then try again.",
+      iPhone: "Studio has an older Echo than this iPhone. Update it there, then try again.",
       onMac: "Studio has an older Echo than this Mac. Update it there, then try again."
     ),
     Said(
       { ViewerWords.cantDecode("Studio", here: $0) },
       "This iPad can't show Studio's picture",
+      iPhone: "This iPhone can't show Studio's picture",
       onMac: "This Mac can't show Studio's picture"
     ),
     Said(
       { ViewerWords.cantDecodeHelp($0) },
       "If it keeps failing, restart this iPad.",
+      iPhone: "If it keeps failing, restart this iPhone.",
       onMac: "If it keeps failing, restart this Mac."
     ),
     Said(
       { ViewerWords.cantDrawTitle($0) },
       "This iPad can't draw other screens",
+      iPhone: "This iPhone can't draw other screens",
       onMac: "This Mac can't draw other screens"
     ),
     Said(
       { ViewerWords.checkCodeBody("Studio", here: $0) },
       "If Studio shows the same code, tap They Match, then click Allow on Studio.",
+      iPhone: "If Studio shows the same code, tap They Match, then click Allow on Studio.",
       onMac: "If Studio shows the same code, click They Match, then Allow on Studio."
     ),
-    Said({ ViewerWords.thisDeviceShows($0) }, "This iPad shows", onMac: "This Mac shows"),
+    Said({ ViewerWords.thisDeviceShows($0) }, "This iPad shows", iPhone: "This iPhone shows", onMac: "This Mac shows"),
     Said(
       { ViewerWords.codesDifferBody("Studio", here: $0) },
       "The codes didn't match, so this iPad didn't connect. If they differ again, the Mac at that address may not be Studio.",
+      iPhone:
+        "The codes didn't match, so this iPhone didn't connect. If they differ again, the Mac at that address may not be Studio.",
       onMac:
         "The codes didn't match, so this Mac didn't connect. If they differ again, the Mac at that address may not be Studio."
     ),
   ]
 
   private let saving: [Said] = [
-    Said({ ViewerWords.savingReason(.lowPowerMode, here: $0) }, "Low Power Mode is on"),
-    Said({ ViewerWords.savingReason(.lowDataMode, here: $0) }, "Low Data Mode is on"),
-    Said({ ViewerWords.savingReason(.warm, here: $0) }, "This iPad is warm"),
-    Said({ ViewerWords.savingReason(.hot, here: $0) }, "This iPad is hot"),
+    Said({ ViewerWords.savingReason(.lowPowerMode, here: $0) }, "Low Power Mode is on", iPhone: "Low Power Mode is on"),
+    Said({ ViewerWords.savingReason(.lowDataMode, here: $0) }, "Low Data Mode is on", iPhone: "Low Data Mode is on"),
+    Said({ ViewerWords.savingReason(.warm, here: $0) }, "This iPad is warm", iPhone: "This iPhone is warm"),
+    Said({ ViewerWords.savingReason(.hot, here: $0) }, "This iPad is hot", iPhone: "This iPhone is hot"),
     Said(
       { ViewerWords.savingScreen("Studio", here: $0) },
-      "This iPad's screen may sleep sooner while Studio's screen is still."
+      "This iPad's screen may sleep sooner while Studio's screen is still.",
+      iPhone: "This iPhone's screen may sleep sooner while Studio's screen is still."
     ),
     Said(
       { ViewerWords.savingHeatFootnote($0) },
-      "A warm iPad slows the picture even with Save Energy off, to protect it."
+      "A warm iPad slows the picture even with Save Energy off, to protect it.",
+      iPhone: "A warm iPhone slows the picture even with Save Energy off, to protect it."
     ),
     Said(
       { ViewerWords.savingNote(.warm, name: "Studio", here: $0) },
-      "This iPad is warm. Studio's picture is slower until it cools."
+      "This iPad is warm. Studio's picture is slower until it cools.",
+      iPhone: "This iPhone is warm. Studio's picture is slower until it cools."
     ),
     Said(
       { ViewerWords.savingNote(.hot, name: "Studio", here: $0) },
-      "This iPad is hot. Studio's picture is slower until it cools."
+      "This iPad is hot. Studio's picture is slower until it cools.",
+      iPhone: "This iPhone is hot. Studio's picture is slower until it cools."
     ),
   ]
 
@@ -102,15 +117,31 @@ struct HereTests {
     Said(
       { MacWords.asksToAllow("Studio", here: $0) },
       "Opening it asks Studio to allow this iPad.",
+      iPhone: "Opening it asks Studio to allow this iPhone.",
       onMac: "Opening it asks Studio to allow this Mac."
     ),
-    Said({ MacWords.notOpened($0) }, "Not opened from this iPad yet", onMac: "Not opened from this Mac yet"),
-    Said({ MacEditorWords.onlyHere($0) }, "Only this iPad uses this name.", onMac: "Only this Mac uses this name."),
+    Said(
+      { MacWords.notOpened($0) },
+      "Not opened from this iPad yet",
+      iPhone: "Not opened from this iPhone yet",
+      onMac: "Not opened from this Mac yet"
+    ),
+    Said(
+      { MacEditorWords.onlyHere($0) },
+      "Only this iPad uses this name.",
+      iPhone: "Only this iPhone uses this name.",
+      onMac: "Only this Mac uses this name."
+    ),
     Said(
       { ShortcutWords.refused(.needsModifier, keys: "A", here: $0) },
-      "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac."
+      "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac.",
+      iPhone: "A needs ⌘, ⌃ or ⌥, so every other key still goes to the other Mac."
     ),
-    Said({ ShortcutWords.refused(.echoUses, keys: "⌘,", here: $0) }, "Echo's menus use ⌘,."),
+    Said(
+      { ShortcutWords.refused(.echoUses, keys: "⌘,", here: $0) },
+      "Echo's menus use ⌘,.",
+      iPhone: "Echo's menus use ⌘,."
+    ),
   ]
 
   @Test("every sentence that names the device says each device's own, letter for letter")
