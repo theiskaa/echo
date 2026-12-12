@@ -84,8 +84,10 @@ final class MobileController {
   @ObservationIgnored private var visited: String?
   @ObservationIgnored private let camera: ScanCamera
   @ObservationIgnored private let clock: any Clock<Duration>
-  // How long a read waits before its dial: nothing, but in a debug build launched to hold it.
-  @ObservationIgnored private let scanHold: Duration
+  #if DEBUG
+    // How long a read waits before its dial: nothing, unless the build was launched to hold it.
+    @ObservationIgnored private let scanHold: Duration
+  #endif
   // Takes away what the scan sheet says of a read after its moment; cancelled as another read comes or the sheet goes.
   @ObservationIgnored private var noting: Task<Void, Never>?
 
@@ -115,7 +117,9 @@ final class MobileController {
     version = seams.version
     camera = seams.camera
     clock = seams.clock
-    scanHold = seams.scanHold
+    #if DEBUG
+      scanHold = seams.scanHold
+    #endif
     cameraAccess = seams.camera.isSupported() ? seams.camera.access() : nil
     recorder = MobileShortcutRecorder(preferences: preferences)
     guard case .success(let thisDevice) = device else {
@@ -527,15 +531,18 @@ final class MobileController {
     reads += 1
     AccessibilityNotification.Announcement(MobileWords.scanned(name(invite, of: mac)))
       .post()
-    guard scanHold > .zero else {
-      open(invite, of: mac)
-      return
-    }
-    // Unstructured: a debug launch holds the dial this long after the read, so a code can run out with one camera.
-    Task { [clock, scanHold] in
-      try? await clock.sleep(for: scanHold)
-      open(invite, of: mac)
-    }
+    #if DEBUG
+      if scanHold > .zero {
+        // Unstructured: a debug launch holds the dial this long after the read, so a code can run out with one
+        // camera.
+        Task { [clock, scanHold] in
+          try? await clock.sleep(for: scanHold)
+          open(invite, of: mac)
+        }
+        return
+      }
+    #endif
+    open(invite, of: mac)
   }
 
   // What a Mac just scanned is called: as the person knows a paired Mac, else as its code names it.

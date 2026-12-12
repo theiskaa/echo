@@ -30,6 +30,8 @@ struct MobileSeams {
   var camera: ScanCamera
   /// The app's version and build, as Settings › About shows them.
   var version: (number: String, build: String)
-  /// How long a read waits before its dial: nothing, but in a debug build launched to hold it (``ScanPin``).
-  var scanHold = Duration.zero
+  #if DEBUG
+    /// How long a read waits before its dial: nothing, unless the build was launched to hold it (``ScanPin``).
+    var scanHold = Duration.zero
+  #endif
 }
