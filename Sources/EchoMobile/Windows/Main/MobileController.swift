@@ -200,7 +200,7 @@ final class MobileController {
     // The scan sheet, while it waits on the Mac just scanned, follows that Mac's visit, and comes down as the visit
     // is let in, ends or goes.
     follow { [weak self] in
-      self?.visit?.shown.map { ScanSheetRule.Visit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
+      self?.visit?.shown.map { ScanVisit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
     } apply: { [weak self] visit in
       self?.scanSheet.visit(visit)
     }
@@ -490,8 +490,9 @@ final class MobileController {
     case .scan(.read(let code)):
       read(code.text)
     case .scan(.cancel):
-      // Cancel while the sheet waits on the Mac just scanned withdraws the request, as the visit's own Cancel does.
-      if scanSheet.waits {
+      // Cancel while the sheet waits on the Mac just scanned withdraws the request, as the visit's own Cancel does:
+      // only of a visit a scan began that its Mac hasn't let in.
+      if scanSheet.waits, let shown = visit?.shown, shown.scanned, !shown.letIn {
         send(.main(.viewer(.leave)))
       }
       closeScan()
@@ -603,12 +604,19 @@ final class MobileController {
     }
     let choiceID = ListedMac.choiceID(key: mac?.key, address: address)
     let listed = search.directory.listed.first { $0.choiceID == choiceID || $0.id == address }
-    begins(at: .add)
     chosen = listed.map { .mac(choiceID: $0.choiceID) } ?? .add
     front = .page
     aside = nil
-    visit?.connect(to: address, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
-    visited = visit?.shown?.choiceID
+    let began = begins(at: .add) {
+      visit?.connect(to: address, called: name(invite, of: mac), expecting: mac?.key, invite: invite)
+    }
+    // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
+    // visited shows that visit, and the sheet comes down.
+    if began, let shown = visit?.shown, shown.scanned {
+      scanSheet.visit(ScanVisit(scanned: true, letIn: shown.letIn, ended: shown.ended))
+    } else {
+      closeScan()
+    }
   }
 
   // Settings closes, ending what was under way in it, a name being changed kept as it shows.
@@ -743,10 +751,19 @@ final class MobileController {
     }
   }
 
-  // A visit begins: where it was opened is kept for when it is left.
-  private func begins(at place: LeaveLanding) {
+  // A visit is asked for from `place`. Where it was opened is kept for when it is left, its Mac not yet having let
+  // this device in, only if a new visit began: asked for the Mac already visited, that visit shows and keeps both.
+  @discardableResult
+  private func begins(at place: LeaveLanding, _ connect: () -> Void) -> Bool {
+    let serial = visit?.shown?.serial
+    connect()
+    visited = visit?.shown?.choiceID
+    guard visit?.shown?.serial != serial else {
+      return false
+    }
     began = place
     letIn = false
+    return true
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac
@@ -765,13 +782,14 @@ final class MobileController {
     guard let mac = directory.listed.first(where: { $0.id == id }), let address = mac.address else {
       return
     }
-    begins(at: front == .list ? .home : chosen == .add ? .add : .page)
+    let place = front == .list ? LeaveLanding.home : chosen == .add ? .add : .page
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     aside = nil
     let dial = directory.opening(address)
-    visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
-    visited = visit?.shown?.choiceID
+    begins(at: place) {
+      visit?.connect(to: address, called: dial.name, expecting: dial.expecting)
+    }
   }
 
   // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
@@ -787,11 +805,11 @@ final class MobileController {
     if let mac = directory.listed.first(where: { $0.choiceID == choiceID || $0.id == address }) {
       chosen = .mac(choiceID: mac.choiceID)
     }
-    begins(at: .add)
     front = .page
     aside = nil
-    visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
-    visited = visit?.shown?.choiceID
+    begins(at: .add) {
+      visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
+    }
   }
 
   // The choice, while it is still the visit's, goes on with the visit. While it is the Mac as the visit last knew it,
@@ -902,13 +920,13 @@ final class MobileController {
     else {
       return
     }
-    begins(at: .home)
     chosen = .mac(choiceID: mac.choiceID)
     front = .page
     aside = nil
     let dial = directory.opening(address)
-    stage?.open(address, called: dial.name, expecting: dial.expecting, at: left.scale)
-    visited = visit?.shown?.choiceID
+    begins(at: .home) {
+      stage?.open(address, called: dial.name, expecting: dial.expecting, at: left.scale)
+    }
   }
 
   // Whether the list of Macs shows over the picture of a visit that has the window.

@@ -10,16 +10,6 @@ import EchoUI
 /// active, so it stops the moment a read is accepted, as the sheet closes, and as the scene deactivates or goes to the
 /// background; a read counts only while the camera runs. Pure.
 nonisolated struct ScanSheetRule: Equatable {
-  /// A visit as the sheet follows it.
-  struct Visit: Equatable {
-    /// Whether it began with a scan.
-    var scanned: Bool
-    /// Whether its Mac let this device in.
-    var letIn: Bool
-    /// Whether it ended.
-    var ended: Bool
-  }
-
   // Where the sheet stands.
   private enum Standing: Equatable {
     case down
@@ -81,7 +71,7 @@ nonisolated struct ScanSheetRule: Equatable {
   /// own has shown, brings it down.
   ///
   /// - Parameter visit: The visit shown; nil with none.
-  mutating func visit(_ visit: Visit?) {
+  mutating func visit(_ visit: ScanVisit?) {
     guard case .waiting(let dialled) = standing else {
       return
     }

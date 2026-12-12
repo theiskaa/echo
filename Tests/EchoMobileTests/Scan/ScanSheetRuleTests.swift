@@ -54,7 +54,7 @@ struct ScanSheetRuleTests {
     var rule = waiting
     rule.visit(nil)
     #expect(rule.waits)
-    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: false))
+    rule.visit(ScanVisit(scanned: true, letIn: false, ended: false))
     #expect(rule.waits)
     #expect(!rule.cameraRuns)
   }
@@ -62,14 +62,14 @@ struct ScanSheetRuleTests {
   @Test("it closes as the Mac lets this device in")
   func closesWhenLetIn() {
     var rule = waiting
-    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: true, ended: false))
+    rule.visit(ScanVisit(scanned: true, letIn: true, ended: false))
     #expect(!rule.isUp)
   }
 
   @Test("it closes at any ending, which shows on the page")
   func closesAtEnding() {
     var rule = waiting
-    rule.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: true))
+    rule.visit(ScanVisit(scanned: true, letIn: false, ended: true))
     #expect(!rule.isUp)
   }
 
@@ -79,7 +79,7 @@ struct ScanSheetRuleTests {
     cancelled.close()
     #expect(!cancelled.isUp)
     var left = waiting
-    left.visit(ScanSheetRule.Visit(scanned: true, letIn: false, ended: false))
+    left.visit(ScanVisit(scanned: true, letIn: false, ended: false))
     left.visit(nil)
     #expect(!left.isUp)
   }
@@ -87,10 +87,10 @@ struct ScanSheetRuleTests {
   @Test("a visit not begun by a scan never holds it up, and never brings it down while the person scans")
   func otherVisits() {
     var rule = waiting
-    rule.visit(ScanSheetRule.Visit(scanned: false, letIn: false, ended: false))
+    rule.visit(ScanVisit(scanned: false, letIn: false, ended: false))
     #expect(!rule.isUp)
     var aiming = scanning
-    aiming.visit(ScanSheetRule.Visit(scanned: false, letIn: true, ended: false))
+    aiming.visit(ScanVisit(scanned: false, letIn: true, ended: false))
     #expect(aiming.cameraRuns)
   }
 
