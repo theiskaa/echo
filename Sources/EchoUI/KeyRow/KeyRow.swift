@@ -6,8 +6,9 @@ import SwiftUI
 /// where they don't, the keys pack closer in three cards a gap apart, or two, with the picture between them, and the
 /// middle scrolls where its keys still don't all show (``KeyRowMiddle``). More's tray opens above the row, and `strip`,
 /// while there is one, right over it, under the tray and the tip. Its keys are pressed as real keys
-/// (``KeyRowKeyFace``). While input doesn't go to the Mac its keys, tray and tip are dimmed and take no touch; the
-/// strip stays as it is. A phone's or a folded Duo's row is this one at their width.
+/// (``KeyRowKeyFace``). While a finger holds the arrows' joystick its other keys dim. While input doesn't go to the Mac
+/// its keys, tray and tip are dimmed and take no touch; the strip stays as it is. A phone's or a folded Duo's row is
+/// this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -15,12 +16,16 @@ struct KeyRow<Strip: View>: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(KeyRowBeat.self) private var beat: KeyRowBeat?
+  // Whether a finger holds the arrows' joystick, as it says.
+  @State private var arrowsHeld = false
 
   var body: some View {
     GeometryReader { room in
       row(layout(room.size.width), width: room.size.width)
     }
     .frame(height: KeyRowFit.height(key: scaled))
+    .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
+    .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .overlayPreferenceValue(KeyRowPopups.self) { popups in
       GeometryReader { room in
         ForEach(popups.indices, id: \.self) { index in
@@ -116,6 +121,7 @@ struct KeyRow<Strip: View>: View {
         if layout.scrolls {
           KeyRowMiddle(layout: layout, state: state, corner: corner, send: send)
             .id(layout.middle)
+            .opacity(arrowsHeld ? KeyRowLayout.dimmedWhileHeld : 1)
         } else if !layout.middle.isEmpty {
           card([layout.middle], layout: layout, marked: marked)
         }
@@ -143,6 +149,7 @@ struct KeyRow<Strip: View>: View {
       .first
     {
       face(cap, width: width)
+        .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .overlay(alignment: .topTrailing) {
           if key == .more, marked {
             Circle()
@@ -185,7 +192,7 @@ struct KeyRow<Strip: View>: View {
           ArrowDial(lit: lit, side: side * KeyRowLayout.dialScale)
         }
       }
-      .position(x: stand.x, y: key.minY - KeyRowLayout.lift)
+      .position(x: stand.x, y: key.minY - popup.kind.lift)
   }
 
   private var trayMotion: AnyTransition {

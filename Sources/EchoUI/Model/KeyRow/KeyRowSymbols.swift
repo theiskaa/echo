@@ -28,7 +28,8 @@ public enum KeyRowSymbols {
   static let solid = "square.fill"
   /// More, which opens More's tray.
   static let more = "ellipsis"
-  /// The arrows' joystick: a ring, a dot at its middle and an arrowhead toward each edge.
+  /// The arrows' joystick in the Large Content Viewer, which shows a symbol: a ring, a dot at its middle and an
+  /// arrowhead toward each edge. The key itself is drawn (``ArrowJoystick``).
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
   /// Paste.
   public static let paste = "doc.on.clipboard"

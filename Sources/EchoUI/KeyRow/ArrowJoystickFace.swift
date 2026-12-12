@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The four arrows as one key of the keys row, a joystick (``ArrowJoystick``). Its quarters would be under the touch
 /// minimum, so it isn't tapped but slid on: it tells where the finger is from where it landed, and the stage presses
-/// the arrow the slide points at. While a finger is on it a dial above it shows the joystick larger, as the finger
-/// hides the key. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
+/// the arrow the slide points at. While a finger is on it the key takes the accent's tint, the row dims its other keys,
+/// and a dial above the thumb shows the joystick larger, as the finger hides the key. Its touch is a gesture state, as
+/// a key's is (``KeyRowKeyFace``).
 struct ArrowJoystickFace: View {
   /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
@@ -16,11 +17,14 @@ struct ArrowJoystickFace: View {
   let send: (KeyRowEvent) -> Void
   // Where the finger is from where it landed, while one is on the key.
   @GestureState private var slide: CGSize?
+  @Environment(\.arrowsHeld) private var shownHeld
 
   var body: some View {
-    ArrowJoystick(lit: lit)
+    ArrowJoystick(lit: lit, held: held)
+      .padding(KeyRowLayout.fillInset)
       .frame(width: side, height: side)
-      .keyRowFill(latch: nil, pressed: slide != nil)
+      // The whole cell takes the finger, its corners too; the well alone is round.
+      .contentShape(Rectangle())
       .gesture(sliding)
       .onChange(of: slide == nil) { _, lifted in
         if lifted {
@@ -28,8 +32,9 @@ struct ArrowJoystickFace: View {
         }
       }
       .onDisappear { send(.cancel(cap.key)) }
+      .preference(key: ArrowsHeld.self, value: held)
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
-        slide == nil ? [] : [KeyRowPopup(kind: .dial(lit: lit), anchor: anchor)]
+        held ? [KeyRowPopup(kind: .dial(lit: lit), anchor: anchor)] : []
       }
       .sensoryFeedback(.impact(weight: .light), trigger: slide == nil) { _, lifted in
         haptics && !lifted
@@ -47,6 +52,11 @@ struct ArrowJoystickFace: View {
       }
   }
 
+  // Whether a finger is on it, or a sample shows it so.
+  private var held: Bool {
+    slide != nil || shownHeld
+  }
+
   // The touch lands, then each move says how far it is from where it landed.
   private var sliding: some Gesture {
     DragGesture(minimumDistance: .zero)
@@ -62,7 +72,7 @@ struct ArrowJoystickFace: View {
 }
 
 #if DEBUG
-  #Preview("At rest, and with the up arrow going") {
+  #Preview("At rest, and held with the up arrow going") {
     HStack(spacing: .zero) {
       ForEach([nil, PreviewStates.keyRowLitBeat.lit], id: \.self) { lit in
         ArrowJoystickFace(
@@ -71,6 +81,7 @@ struct ArrowJoystickFace: View {
           lit: lit,
           haptics: false
         ) { _ in }
+        .environment(\.arrowsHeld, lit != nil)
       }
     }
     .padding(Spacing.l)

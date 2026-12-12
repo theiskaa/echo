@@ -8,8 +8,8 @@ public enum KeyRowFace: Equatable, Sendable {
   case symbol(String)
   /// Page Up's ⇞ or Page Down's ⇟, as a Mac prints them, which the row draws, as the system's font has neither.
   case pageArrow(up: Bool)
-  /// The arrows' joystick: one key with a ring, a dot and four arrowheads, pressed by sliding.
+  /// The arrows' joystick: one key with a round well, a dot and four arrowheads, pressed by sliding.
   case arrows
-  /// More's ellipsis, light, as the joystick beside it is.
+  /// More's ellipsis, light.
   case more
 }

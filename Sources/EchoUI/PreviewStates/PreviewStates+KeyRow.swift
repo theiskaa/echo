@@ -68,6 +68,20 @@
       KeyRowBeat(lit: .up, count: 1)
     }
 
+    /// The right arrow going from the joystick a finger holds, for the row's state ``keyRow``.
+    @MainActor static var keyRowHeldBeat: KeyRowBeat {
+      KeyRowBeat(lit: .right, count: 1)
+    }
+
+    /// The beat a sample's keys row draws by its name: the lit sample's, the held sample's, or none.
+    @MainActor static func keyRowBeat(for sample: String) -> KeyRowBeat? {
+      switch sample {
+      case litKeys: keyRowLitBeat
+      case heldKeys: keyRowHeldBeat
+      default: nil
+      }
+    }
+
     /// While input doesn't go to the Mac: dimmed, its keys taking no touch.
     static var keyRowPaused: KeyRowState {
       var row = keyRow

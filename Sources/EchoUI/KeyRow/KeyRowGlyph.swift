@@ -24,6 +24,7 @@ struct KeyRowGlyph: View {
       KeyRowPageArrow(up: up)
     case .arrows:
       ArrowJoystick(lit: nil)
+        .frame(width: KeyRowLayout.mark, height: KeyRowLayout.mark)
     case .more:
       Image(systemName: KeyRowSymbols.more)
         .font(Typography.rowKeyLight)

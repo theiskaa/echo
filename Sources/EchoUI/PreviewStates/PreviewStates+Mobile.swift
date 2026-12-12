@@ -8,6 +8,9 @@
     /// The sample whose keys row has its arrow going (``keyRowLitBeat``).
     static let litKeys = "keys-lit"
 
+    /// The sample whose keys row has its joystick held, its dial up and its right arrow going (``keyRowHeldBeat``).
+    static let heldKeys = "keys-held"
+
     /// Every state of the window on iOS, each under the short name a debug build shows it by.
     static var mobileMains: [PreviewSample<MobileMainState>] {
       mobileHomes + [
@@ -57,6 +60,7 @@
         PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
         PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
+        PreviewSample(name: heldKeys, state: mobileKeys(keyRow)),
         PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),

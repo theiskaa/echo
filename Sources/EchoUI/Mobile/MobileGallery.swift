@@ -98,8 +98,9 @@
     /// The view's content.
     public var body: some View {
       window
-        // The arrow going, which only the lit sample has.
-        .environment(name == PreviewStates.litKeys ? PreviewStates.keyRowLitBeat : nil)
+        // The arrow going, which only the lit and held samples have, and the joystick held, which only the held has.
+        .environment(PreviewStates.keyRowBeat(for: name))
+        .environment(\.arrowsHeld, name == PreviewStates.heldKeys)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
     }

@@ -31,4 +31,10 @@ struct KeyRowLayoutPopupTests {
     let stand = KeyRowLayout.popupStand(over: .zero, row: .zero)
     #expect(stand.alignment == .bottomLeading)
   }
+
+  @Test("the arrows' dial stands further above its key than a callout, clear of the thumb's tip")
+  func dialLift() {
+    let callout = KeyRowPopup.Kind.callout(PreviewStates.keyRowCap(.option))
+    #expect(KeyRowPopup.Kind.dial(lit: nil).lift > callout.lift)
+  }
 }

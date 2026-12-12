@@ -56,21 +56,16 @@ public enum KeyRowLayout {
   static let trayCorner = calloutCorner + padding
   /// How big More's tray is as it starts to open, and as it has closed, of its size.
   static let trayScale: CGFloat = 0.92
-  /// The arrows' dial over their joystick while a finger is on it, and the joystick on it, of the key's size.
-  static let dialScale: CGFloat = 2
-  /// The part of the joystick that holds its dot, across, of its symbol's frame: the dot is 0.32 across and the
-  /// arrowheads' inner ends 0.41 apart, so it holds the dot and none of them. Measured on the symbol at 20 pt, light,
-  /// in a frame 23.1 pt across.
-  static let joystickDot: CGFloat = 0.36
-  /// Where the joystick's arrowheads stand from its middle, of its symbol's frame: the dot ends at 0.162, the
-  /// arrowheads stand from 0.206 to 0.323, and the ring starts at 0.370. Measured as ``joystickDot`` is.
-  static let joystickHeads: ClosedRange<CGFloat> = 0.18...0.345
-  /// How far round from its arrow's way an arrowhead's part of the joystick reaches either side: an eighth of a turn,
-  /// so the four parts meet at the diagonals.
-  static let joystickHeadSpread = Angle.degrees(45)
-  /// How far the joystick's dot leans toward the arrow going, at the default text size: half the 1 pt between the dot
-  /// and an arrowhead, so the two never touch.
-  static let joystickLean: CGFloat = 0.5
+  /// The arrows' dial over their joystick while a finger holds it, of the key's size: 132 pt at the default text size,
+  /// wider than a thumb's tip, so its arrowheads are as large as a glyph on the row and the dot's lean shows past the
+  /// thumb's edge.
+  static let dialScale: CGFloat = 3
+  /// Between the joystick's key and the dial over it: a thumb's tip reaches about 12 pt above where it touches, half a
+  /// key past the key's top, so the dial stands clear of it, where a callout over a key tapped needs only ``lift``.
+  static let dialLift: CGFloat = 16
+  /// The row's other keys while a finger holds the joystick, of their ink: dim enough that the joystick and its dial
+  /// lead, light enough that the row still reads as there.
+  static let dimmedWhileHeld = 0.35
   /// Each bar across the arrow that makes ⇞ and ⇟, of the up arrow symbol's frame: as wide as half its head, and as
   /// thick as its shaft, 1.7 pt in a frame 22 pt tall at 20 pt.
   static let pageBar = CGSize(width: 0.42, height: 0.077)
