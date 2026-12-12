@@ -60,10 +60,15 @@ jobs:
             -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
       - name: simulator tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        # Mobile's tests again, where what is fenced for iOS runs: in a simulator of the step's own, deleted after.
-        # One at a time: side by side on a simulator still starting, some outlast a session's limits on the real clock.
+        # Mobile's tests again, where what is fenced for iOS runs: in a simulator of the step's own, deleted after, and
+        # any a job stopped at its time limit left on a kept runner deleted first. One at a time: side by side on a
+        # simulator still starting, some outlast a session's limits on the real clock.
+        timeout-minutes: 10
         run: |
+          xcrun simctl list devices | perl -ne 'print "$1\n" if /^\s+Echo check \(([0-9A-F-]{36})\)/' |
+            while read -r stale; do xcrun simctl delete "$stale"; done
           sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
-          trap 'xcrun simctl delete "$sim"' EXIT
+          trap 'xcrun simctl delete "$sim" || echo "::warning::The simulator $sim was not deleted."' EXIT
+          xcrun simctl bootstatus "$sim" -b
           xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
             -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
