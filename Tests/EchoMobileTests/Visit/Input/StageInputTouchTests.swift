@@ -157,6 +157,34 @@ struct StageInputTouchTests {
     #expect(clicks.isEmpty)
   }
 
+  @Test("a finger joining a drag after a tap, told as it lands before the drag ends, still lets the button up")
+  func joiningFingerKeepsTheDrag() throws {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.fingerLanded(at: .milliseconds(200))
+    input.pointerPanBegan(finger(CGPoint(x: 10, y: 0), at: .milliseconds(250)), in: picture)
+    input.fingerLanded(at: .milliseconds(300))
+    input.pointerPanEnded(in: picture)
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
+    #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
+  }
+
+  @Test("as every finger lifts, a drag still under way lets its button up, once")
+  func liftingEveryFingerEndsTheDrag() throws {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.fingerLanded(at: .milliseconds(200))
+    input.pointerPanBegan(finger(CGPoint(x: 10, y: 0), at: .milliseconds(250)), in: picture)
+    input.fingersLifted(in: picture)
+    let (x, y) = StagePointer.position(input.pointerPoint(in: picture), in: picture)
+    #expect(sent.all.last == .click(try #require(Click(button: Click.primary, down: false, count: 1, x: x, y: y))))
+    let lifted = sent.all.count
+    input.pointerPanEnded(in: picture)
+    #expect(sent.all.count == lifted)
+  }
+
   @Test("a drag after a Trackpad mode tap lets its button up at the drawn pointer, though fingers point by touch now")
   func dragEndsAtThePointer() throws {
     let (input, sent) = StageInput.controlling()

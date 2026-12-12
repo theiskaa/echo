@@ -87,11 +87,15 @@ nonisolated struct TouchInput {
     drag == .dragging
   }
 
-  /// A finger landed: in Trackpad mode it drags if it lands soon after a tap.
+  /// A finger landed: in Trackpad mode it drags if it lands soon after a tap. One that joins a drag under way leaves
+  /// it dragging, so the drag's button still comes up as the drag ends.
   ///
   /// - Parameter time: When.
   mutating func landed(at time: Duration) {
     let soon = cursor.lands(at: time)
+    guard drag != .dragging else {
+      return
+    }
     drag = mode == .trackpad && soon ? .armed : .none
   }
 

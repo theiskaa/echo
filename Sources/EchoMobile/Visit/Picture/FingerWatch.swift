@@ -20,6 +20,11 @@
     // The fingers down.
     private var fingers: Set<UITouch> = []
 
+    /// Whether no finger is down.
+    var isEmpty: Bool {
+      fingers.isEmpty
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
       for touch in touches {
         guard fingers.insert(touch).inserted else {
@@ -58,10 +63,11 @@
     override func reset() {
       super.reset()
       let now = ProcessInfo.processInfo.systemUptime
-      for _ in fingers {
+      let down = fingers.count
+      fingers.removeAll()
+      for _ in 0..<down {
         lifted(.seconds(now))
       }
-      fingers.removeAll()
       place()
     }
 

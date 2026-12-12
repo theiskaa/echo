@@ -141,6 +141,14 @@ extension StageInput {
     }
   }
 
+  /// Every finger lifted from the stage: a drag still under way lets its button up where the pointer is, so no button
+  /// stays down on the Mac whatever order the fingers' gestures ended in.
+  ///
+  /// - Parameter picture: The picture's size.
+  func fingersLifted(in picture: CGSize) {
+    pointerPanEnded(in: picture)
+  }
+
   /// The picture glided under Trackpad mode's pointer, which stays where it is on the glass: it is over another point
   /// of the picture now, where the Mac's pointer goes.
   ///

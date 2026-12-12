@@ -34,7 +34,12 @@
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
-      watch.lifted = { [weak self] in self?.fingers.gestures.lifted(at: $0) }
+      watch.lifted = { [weak self, weak watch] time in
+        self?.fingers.gestures.lifted(at: time)
+        if watch?.isEmpty == true {
+          self?.allLifted()
+        }
+      }
       watch.placed = { [weak self] in self?.light($0) }
       gestures.watch(watch, on: self)
     }
@@ -328,6 +333,11 @@
         return
       }
       marks.light(fingers, dragging: input.fingerDrags)
+    }
+
+    // Every finger lifted: no button the fingers pressed stays down on the Mac.
+    private func allLifted() {
+      pane?.input.fingersLifted(in: canvas.bounds.size)
     }
 
     private func fingerLanded(_ touch: UITouch) {
