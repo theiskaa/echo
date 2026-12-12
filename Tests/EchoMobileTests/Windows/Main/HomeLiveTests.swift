@@ -62,13 +62,21 @@ struct HomeLiveTests {
 
   @Test("stills come three times slower while the device saves")
   func slowerWhileSaving() {
-    var live = wanted
-    live.saving = true
-    #expect(live.still == .fresh(every: HomeLive.beat * 3))
+    var saving = wanted
+    saving.saving = true
+    guard case .fresh(let usual) = wanted.still, case .fresh(let slower) = saving.still else {
+      Issue.record("a still is wanted both ways")
+      return
+    }
+    #expect(slower == usual * 3)
   }
 
-  @Test("a still comes about once a second")
+  @Test("a still comes no more than once a second, so a visit's pictures are not slowed for the card")
   func beat() {
-    #expect(HomeLive.beat == .seconds(1))
+    guard case .fresh(let every) = wanted.still else {
+      Issue.record("a still is wanted")
+      return
+    }
+    #expect(every >= .seconds(1))
   }
 }
