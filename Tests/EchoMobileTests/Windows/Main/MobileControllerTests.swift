@@ -484,7 +484,10 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
-  @Test("one column wide, nothing goes to the Mac while the home is in front of its visit, and Show gives it back")
+  @Test(
+    "one column wide, nothing goes to the Mac while the home is in front of its visit, and Show gives it back",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func homeInFrontCoversPicture() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -497,7 +500,10 @@ struct MobileControllerTests {
     await eventually { !input.covered }
   }
 
-  @Test("forgetting another Mac from its page during a visit gives the window back to the visit")
+  @Test(
+    "forgetting another Mac from its page during a visit gives the window back to the visit",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func forgetAnotherDuringVisit() async throws {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
@@ -523,7 +529,10 @@ struct MobileControllerTests {
     #expect(controller.state.stage == .picture)
   }
 
-  @Test("Show brings the visit back in front and puts the list away")
+  @Test(
+    "Show brings the visit back in front and puts the list away",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func showBringsVisitBack() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1089,7 +1098,10 @@ struct MobileControllerTests {
     #expect(controller.state.bar == nil)
   }
 
-  @Test("Add a Mac chosen from the list during a visit shows its page, and the Mac's row brings the visit back")
+  @Test(
+    "Add a Mac chosen from the list during a visit shows its page, and the Mac's row brings the visit back",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func addDuringVisit() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1113,7 +1125,10 @@ struct MobileControllerTests {
     #expect(controller.state.keys != nil)
   }
 
-  @Test("Add a Mac in Settings during a visit closes Settings on the page for adding a Mac, the visit going on")
+  @Test(
+    "Add a Mac in Settings during a visit closes Settings on the page for adding a Mac, the visit going on",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func addFromSettingsDuringVisit() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1127,7 +1142,10 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.ended == false)
   }
 
-  @Test("another Mac chosen during a visit shows its page, the visit going on, and only its Open lets the visit go")
+  @Test(
+    "another Mac chosen during a visit shows its page, the visit going on, and only its Open lets the visit go",
+    .enabled(if: Frame.pictureDecodes)
+  )
   func anotherMacDuringVisit() async throws {
     let studioKey = KeyHash.sample("Studio")
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)

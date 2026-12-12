@@ -321,7 +321,7 @@ struct MobileControllerScanTests {
     let (controller, _) = try await window(paired: [studio], link: viewer)
     controller.send(.main(.select(.mac("studio.local"))))
     controller.send(.main(.open(id: "studio.local")))
-    try await host.welcome()
+    try await host.letIn()
     await eventually { controller.stage?.visit.shown?.letIn == true }
     await settle()
     controller.send(.goBack)
