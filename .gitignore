@@ -1,5 +1,8 @@
 .build/
-.swiftpm/
+.swiftpm/*
+!.swiftpm/xcode/
+.swiftpm/xcode/*
+!.swiftpm/xcode/xcshareddata/
 /dist
 .DS_Store
 /internal
