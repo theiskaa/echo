@@ -9,9 +9,10 @@ final class AppDragSource: NSView, NSDraggingSource {
   private let app: URL
   private let image: NSImage
   /// Told whether the person points at the icon, and whether they drag it, so the ghost steps aside and the card dims.
-  var busy: @MainActor (_ pointing: Bool, _ dragging: Bool) -> Void = { _, _ in }
+  /// The guide hands in its latest at each drawing.
+  var busy: @MainActor (_ pointing: Bool, _ dragging: Bool) -> Void
   /// Told when a drag ended on something that took it.
-  var landed: @MainActor () -> Void = {}
+  var landed: @MainActor () -> Void
   private var pressedAt: NSPoint?
   private var pointing = false
   private var dragging = false
@@ -22,8 +23,18 @@ final class AppDragSource: NSView, NSDraggingSource {
   ///   - app: The app dragged: this copy of Echo.
   ///   - label: What VoiceOver calls it.
   ///   - help: The tooltip, which VoiceOver reads too.
-  init(app: URL, label: String, help: String) {
+  ///   - busy: Told whether the person points at the icon, and whether they drag it.
+  ///   - landed: Told when a drag ended on something that took it.
+  init(
+    app: URL,
+    label: String,
+    help: String,
+    busy: @escaping @MainActor (_ pointing: Bool, _ dragging: Bool) -> Void,
+    landed: @escaping @MainActor () -> Void
+  ) {
     self.app = app
+    self.busy = busy
+    self.landed = landed
     image = NSWorkspace.shared.icon(forFile: app.path(percentEncoded: false))
     super.init(frame: .zero)
     toolTip = help

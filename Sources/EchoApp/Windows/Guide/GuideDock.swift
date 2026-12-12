@@ -28,10 +28,7 @@ final class GuideDock {
   private let pause: (Duration) async throws -> Void
   private let events: GuideDockEvents
   private var following: Task<Void, Never>?
-  private var isPlaced = false
-  private var hadWindow = false
-  private var missed = 0
-  private var settled = 0
+  private var looks = DockLooks()
 
   /// Creates the dock, idle until ``start()``.
   ///
@@ -63,11 +60,10 @@ final class GuideDock {
     stop()
     // Unstructured: the dock's looks, kept and cancelled by `stop()`, which the guide calls as it closes.
     following = Task { [weak self, pause] in
-      var looks = 0
-      var sinceLook = Duration.zero
       while !Task.isCancelled {
-        let close = self?.isPlaced == true && self?.mouseDown() == true
-        let step = close ? Self.closeLook : Self.look - sinceLook
+        guard let step = self?.nextWait() else {
+          return
+        }
         do {
           try await pause(step)
         } catch {
@@ -76,16 +72,17 @@ final class GuideDock {
         guard let self else {
           return
         }
-        sinceLook += step
-        guard sinceLook >= Self.look else {
+        if looks.passed(step) {
+          lookOnce()
+        } else {
           keepUp()
-          continue
         }
-        sinceLook = .zero
-        looks += 1
-        lookOnce(waited: looks >= Self.openPatience)
       }
     }
+  }
+
+  private func nextWait() -> Duration {
+    looks.wait(mouseDown: looks.isPlaced && mouseDown())
   }
 
   /// Stops following and hides the ghost.
@@ -93,54 +90,42 @@ final class GuideDock {
     following?.cancel()
     following = nil
     ghost.hide()
-    isPlaced = false
-    hadWindow = false
-    missed = 0
-    settled = 0
+    looks = DockLooks()
   }
 
   /// A new shape of the guide: the ghost waits its moment again and its loops start over.
   func restartGhost() {
-    settled = 0
+    looks.restartGhost()
     ghost.restart()
   }
 
   // Between looks, with a mouse button down: the card keeps to System Settings' window, nothing else.
   private func keepUp() {
-    guard isPlaced, let settings = settingsFrame() else {
+    guard looks.isPlaced, let settings = settingsFrame() else {
       return
     }
     follow(settings)
   }
 
-  private func lookOnce(waited: Bool) {
+  private func lookOnce() {
     events.looked()
     let settings = settingsFrame()
-    defer {
-      demonstrate(settings)
-    }
-    guard let settings else {
-      if hadWindow {
-        missed += 1
-        if missed >= Self.patience {
-          events.lost()
-        }
-      } else if waited, !isPlaced, let screen = NSScreen.main {
-        card.setCardOrigin(GuidePlacement.aside(card: card.card.size, visible: screen.visibleFrame))
-        isPlaced = true
-        events.placed()
-      }
-      return
-    }
-    missed = 0
-    hadWindow = true
-    guard isPlaced else {
-      card.setCardOrigin(origin(beside: settings))
-      isPlaced = true
+    let screen = NSScreen.main
+    switch (looks.look(hasWindow: settings != nil, hasScreen: screen != nil), settings, screen) {
+    case (.lost, _, _):
+      events.lost()
+    case (.aside, _, let screen?):
+      card.setCardOrigin(GuidePlacement.aside(card: card.card.size, visible: screen.visibleFrame))
       events.placed()
-      return
+    case (.beside, let settings?, _):
+      card.setCardOrigin(origin(beside: settings))
+      events.placed()
+    case (.follow, let settings?, _):
+      follow(settings)
+    default:
+      break
     }
-    follow(settings)
+    demonstrate(settings)
   }
 
   private func follow(_ settings: CGRect) {
@@ -163,14 +148,11 @@ final class GuideDock {
   // The ghost shows a moment after the card sits beside System Settings, while the guide wants it and no button is
   // down (the person moving a window, or dragging Echo in).
   private func demonstrate(_ settings: CGRect?) {
-    guard let settings, isPlaced, events.showsGhost(), !mouseDown() else {
-      if settings == nil {
-        settled = 0
-      }
+    let wanted = settings != nil && looks.isPlaced && events.showsGhost() && !mouseDown()
+    guard let shows = looks.ghost(hasWindow: settings != nil, wanted: wanted) else {
       return ghost.hide()
     }
-    settled += 1
-    ghost.show(into: settled > Self.ghostPatience ? settings : nil, from: card)
+    ghost.show(into: shows ? settings : nil, from: card)
   }
 
   // Where the card sits beside `settings`, on the screen holding most of it.

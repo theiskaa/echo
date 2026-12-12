@@ -13,18 +13,28 @@ struct AppDragIcon: NSViewRepresentable {
   let landed: @MainActor () -> Void
 
   func makeNSView(context: Context) -> AppDragSource {
-    let view = AppDragSource(app: app, label: GuideWords.iconName, help: GuideWords.dragHelp)
+    let view = AppDragSource(
+      app: app,
+      label: GuideWords.iconName,
+      help: GuideWords.dragHelp,
+      busy: busy,
+      landed: landed
+    )
     ghost.source = view
-    updateNSView(view, context: context)
     return view
   }
 
   // The guide redraws with its latest closures; the icon itself never changes.
   func updateNSView(_ view: AppDragSource, context: Context) {
-    view.busy = { [weak ghost, dragging] pointing, isDragging in
+    view.busy = busy
+    view.landed = landed
+  }
+
+  // The ghost steps aside while the person points at the icon or drags it, and the guide hears of a drag.
+  private var busy: @MainActor (_ pointing: Bool, _ dragging: Bool) -> Void {
+    { [weak ghost, dragging] pointing, isDragging in
       ghost?.pause(pointing || isDragging)
       dragging(isDragging)
     }
-    view.landed = landed
   }
 }
