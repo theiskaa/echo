@@ -15,8 +15,8 @@ struct ViewerSessionTests {
   @Test("a connected viewer reports the display it is told about, notices, and the round trip while stats show")
   func connected() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Mutex<[ViewerState]>([])
-    let session = try makeSession { state in reports.withLock { $0.append(state) } }
+    let reports = Told<ViewerState>()
+    let session = try makeSession { reports.record($0) }
     session.showStats(true)
     async let run: Link?? = try? session.run(viewer, name: "work")
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
@@ -27,15 +27,15 @@ struct ViewerSessionTests {
     }
     try await host.control.send(.clockReply(ClockReply(id: probe.id, sent: probe.sent, received: 5, replied: 5)))
     try await host.control.send(.notice(.locked))
-    await eventually {
-      guard case .connected(let watching) = reports.withLock({ $0.last }) else {
+    await reports.until {
+      guard case .connected(let watching) = reports.last else {
         return false
       }
       return watching.locked
     }
     close()
     _ = await run
-    guard case .connected(let watching) = reports.withLock({ $0.last }) else {
+    guard case .connected(let watching) = reports.last else {
       Issue.record("not connected")
       return
     }
@@ -99,25 +99,25 @@ struct ViewerSessionTests {
   @Test("a second without a clock reply pauses the picture as silent, and the next reply brings it back")
   func silence() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Mutex<[ViewerState]>([])
+    let reports = Told<ViewerState>()
     let clock = ManualClock()
-    let session = try makeSession(clock: clock) { state in reports.withLock { $0.append(state) } }
+    let session = try makeSession(clock: clock) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
-    let silent = { () -> Bool? in
-      guard case .connected(let watching) = reports.withLock({ $0.last }) else {
+    let silent = { @Sendable () -> Bool? in
+      guard case .connected(let watching) = reports.last else {
         return nil
       }
       return watching.silent
     }
-    await eventually { silent() == false }
+    await reports.until { silent() == false }
     // All three of the session's loops asleep before each step (probes, stats, silence), so none misses one.
     for _ in 0..<6 {
       await eventually { clock.sleeping == 3 }
       clock.advance(by: .milliseconds(250))
     }
-    await eventually { silent() == true }
+    await reports.until { silent() == true }
     try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
-    await eventually { silent() == false }
+    await reports.until { silent() == false }
     #expect(silent() == false)
     close()
     _ = await run
@@ -497,11 +497,11 @@ struct ViewerSessionTests {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let clock = ManualClock()
-    let dialled = Mutex<CheckedContinuation<Void, Never>?>(nil)
+    let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in
       try await session.run(viewer, name: "work") { _ async throws(LinkError) in
-        await withCheckedContinuation { continuation in dialled.withLock { $0 = continuation } }
+        await withCheckedContinuation { dial.yield($0) }
         return standby
       }
     }
@@ -509,12 +509,13 @@ struct ViewerSessionTests {
       await eventually { clock.sleeping == 3 }
       clock.advance(by: .milliseconds(250))
     }
-    await eventually { dialled.withLock { $0 != nil } }
+    var dialling = dials.makeAsyncIterator()
+    let dialled = await dialling.next()
     try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
     await eventually { clock.sleeping == 3 }
     clock.advance(by: .milliseconds(250))
     await eventually { clock.sleeping == 3 }
-    dialled.withLock { $0?.resume() }
+    dialled?.resume()
     await eventually { clock.sleeping == 3 }
     close()
     let ended = await run
@@ -603,19 +604,19 @@ struct ViewerSessionTests {
     )
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
-    let isIn = Mutex(false)
+    let isIn = Told<Bool>()
     let session = try makeSession(
       store: store,
       dial: { _, _, _, _, _ in viewer },
       report: { state in
         if case .connected = state {
-          isIn.withLock { $0 = true }
+          isIn.record(true)
         }
       }
     )
     let visit = Task { await session.connect(to: "work", called: "work", expecting: hostKey) { _ in true } }
     try await host.welcome(as: "work")
-    await eventually { isIn.withLock { $0 } }
+    await isIn.until { isIn.last == true }
     visit.cancel()
     guard case .ended(.closed, inFor: .some) = await visit.value else {
       Issue.record("not ended as closed")
@@ -628,10 +629,12 @@ struct ViewerSessionTests {
   @Test("a session keeps what counts its link's data, from the Mac letting it in to after the link has gone")
   func tally() async throws {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let session = try makeSession { _ in }
+    let reports = Told<ViewerState>()
+    let session = try makeSession { reports.record($0) }
     #expect(session.tally == nil)
     async let run: Link?? = try? session.run(viewer, name: "work")
-    await eventually { session.tally === viewer.tally }
+    await reports.until { reports.last != nil }
+    #expect(session.tally === viewer.tally)
     close()
     _ = await run
     #expect(session.tally === viewer.tally)
@@ -657,8 +660,8 @@ struct ViewerSessionTests {
   @Test("the Mac's pointer shape and an action refused there are told on their own, never reporting the session")
   func toldApart() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Recorder<ViewerState>()
-    let shapes = Recorder<PointerShape>()
+    let reports = Told<ViewerState>()
+    let shapes = Told<PointerShape>()
     let refusals = Recorder<SystemAction>()
     let session = try makeSession(
       pointerShape: { shapes.record($0) },
@@ -668,7 +671,7 @@ struct ViewerSessionTests {
     async let run: Link?? = try? session.run(viewer, name: "work")
     let display = DisplayInfo(id: 1, name: "", pixelWidth: 3456, pixelHeight: 2234, pointWidth: 1728, pointHeight: 1117)
     try await host.control.send(.displays(Displays(firstOf: [display])))
-    await eventually {
+    await reports.until {
       guard case .connected(let watching) = reports.last else {
         return false
       }
@@ -678,7 +681,7 @@ struct ViewerSessionTests {
     try await host.control.send(.pointerShape(.iBeam))
     try await host.control.send(.actionOff(ActionOff(.notificationCenter)))
     try await host.control.send(.pointerShape(.arrow))
-    await eventually { shapes.all.count == 2 }
+    await shapes.until { shapes.all.count == 2 }
     #expect(shapes.all == [.iBeam, .arrow])
     #expect(refusals.all == [.notificationCenter])
     #expect(reports.all.count == before)
@@ -715,7 +718,7 @@ struct ViewerSessionTests {
   @Test("focus wanted is told before the first viewport, and the Mac's focus reaches the slot as it comes")
   func focusWanted() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let focuses = Recorder<Focus>()
+    let focuses = Told<Focus>()
     let session = try makeSession(focus: { focuses.record($0) }, report: { _ in })
     let viewport = Viewport(display: 1, width: 1180, height: 820)
     session.resize(viewport)
@@ -725,7 +728,7 @@ struct ViewerSessionTests {
     #expect(try await told(on: host) == .viewport(viewport))
     let focus = Focus(window: nil, caret: nil, field: .text, turn: 1)
     try await host.control.send(.focus(focus))
-    await eventually { focuses.all == [focus] }
+    await focuses.until { focuses.all == [focus] }
     close()
     _ = await run
   }
@@ -750,19 +753,19 @@ struct ViewerSessionTests {
   @Test("a shorter quiet time given during a session lets the screen sleep sooner")
   func quietTime() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Recorder<ViewerState>()
+    let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 2_000, key: true))
     try await keyFrameAsked(on: host)
     await second(on: clock)
-    await eventually { Self.screenAwake(reports) == true }
+    await reports.until { Self.screenAwake(reports) == true }
     session.sleepScreen(after: .seconds(2))
     await second(on: clock)
     #expect(Self.screenAwake(reports) == true)
     await second(on: clock)
-    await eventually { Self.screenAwake(reports) == false }
+    await reports.until { Self.screenAwake(reports) == false }
     close()
     _ = await run
   }
@@ -770,7 +773,7 @@ struct ViewerSessionTests {
   @Test("a frame as small as a caret's blink doesn't keep the screen lit, and the frame of a typed letter does")
   func smallChange() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let reports = Recorder<ViewerState>()
+    let reports = Told<ViewerState>()
     let clock = ManualClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
@@ -781,32 +784,20 @@ struct ViewerSessionTests {
     try await host.video.send(try frame(2, bytes: 2_500, key: true))
     try await keyFrameAsked(on: host)
     await second(on: clock)
-    await eventually { Self.screenAwake(reports) == true }
+    await reports.until { Self.screenAwake(reports) == true }
     close()
     _ = await run
   }
 
-  // The next thing the session tells the Mac on the control lane that isn't a clock probe, within a hundred thousand
-  // turns of other tasks: one that never comes fails the test then rather than holding it.
+  // The next thing the session tells the Mac on the control lane that isn't a clock probe.
   private func told(on host: Link) async throws -> ControlMessage {
-    let message = try await withThrowingTaskGroup(of: ControlMessage?.self) { group in
-      group.addTask {
-        while true {
-          let message = try await host.control.receive()
-          if case .clockProbe = message {
-            continue
-          }
-          return message
-        }
+    while true {
+      let message = try await host.control.receive()
+      if case .clockProbe = message {
+        continue
       }
-      group.addTask {
-        await settle(turns: 100_000)
-        return nil
-      }
-      defer { group.cancelAll() }
-      return try await group.next() ?? nil
+      return message
     }
-    return try #require(message, "the session told the Mac nothing more")
   }
 
   // A frame of `bytes` that doesn't decode, so the session asks for a key frame once it has taken it in.
@@ -844,7 +835,7 @@ struct ViewerSessionTests {
   }
 
   // Whether the session last said the screen should stay lit; nil before it is connected.
-  private static func screenAwake(_ reports: Recorder<ViewerState>) -> Bool? {
+  private static func screenAwake(_ reports: Told<ViewerState>) -> Bool? {
     guard case .connected(let watching) = reports.last else {
       return nil
     }

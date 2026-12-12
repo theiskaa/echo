@@ -68,7 +68,7 @@ struct FetchesTests {
     return end
   }
 
-  private static func ended(_ reports: Recorder<FetchReport?>) -> FileEnd? {
+  private static func ended(_ reports: Told<FetchReport?>) -> FileEnd? {
     guard case .ended(let end) = reports.last??.stage else {
       return nil
     }
@@ -79,7 +79,7 @@ struct FetchesTests {
   func landed() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -94,7 +94,7 @@ struct FetchesTests {
     #expect(fake.copied.last?.files == .files([URL(filePath: "/kept/report.pdf")]))
     #expect(fake.copied.last?.since == 7)
     #expect(fake.tree.node("/in/report.pdf") == .file(Data("%PDF".utf8), runs: false))
-    await eventually { Self.ended(reports) != nil }
+    await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == end)
     close()
     serving.cancel()
@@ -130,7 +130,7 @@ struct FetchesTests {
   func dragPlaced() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -153,7 +153,7 @@ struct FetchesTests {
     #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
     #expect(delivered.all == [[URL(filePath: "/in/report.pdf")]])
     #expect(fake.events.all.isEmpty)
-    await eventually { reports.last??.stage == .placed(placement) }
+    await reports.until { reports.last??.stage == .placed(placement) }
     close()
     serving.cancel()
     await serving.value
@@ -163,7 +163,7 @@ struct FetchesTests {
   func dragPlacedInPart() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -177,7 +177,7 @@ struct FetchesTests {
     let urls = [URL(filePath: "/d/report.pdf"), URL(filePath: "/d/movie.mov")]
     let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
     #expect(end == .failed(.couldntWrite))
-    await eventually { reports.last??.stage == .placed(placement) }
+    await reports.until { reports.last??.stage == .placed(placement) }
     close()
     serving.cancel()
     await serving.value
@@ -195,7 +195,7 @@ struct FetchesTests {
     let first = try #require(DragItem(.file, named: "report.pdf"))
     let second = try #require(DragItem(.file, named: "notes"))
     let drag = try #require(DragOffered(id: 2, items: [first, second]))
-    let failed = Recorder<Bool>()
+    let failed = Told<Bool>()
     let delivery = DragDelivery(
       deliver: { _ in
         Issue.record("a drag not as offered was placed")
@@ -207,7 +207,7 @@ struct FetchesTests {
     let urls = [URL(filePath: "/d/report.pdf"), URL(filePath: "/d/movie.mov")]
     let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
     #expect(end == .failed(.badEntry))
-    await eventually { failed.all == [true] }
+    await failed.until { failed.all == [true] }
     close()
     serving.cancel()
     await serving.value
@@ -291,7 +291,7 @@ struct FetchesTests {
   func refused() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -302,7 +302,7 @@ struct FetchesTests {
     let stream = try #require(await streams.next())
     _ = try await stream.next()
     try await stream.send(.refuse(.locked))
-    await eventually { Self.ended(reports) != nil }
+    await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == .refused(.locked))
     #expect(fake.events.all.isEmpty)
     await stream.end()
@@ -317,7 +317,7 @@ struct FetchesTests {
   func bringAndCancel() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -343,7 +343,7 @@ struct FetchesTests {
     #expect(told == .failed(.cancelled))
     // Told, the sender ends its side, which lets the cancel finish.
     await stream.end()
-    await eventually { Self.ended(reports) != nil }
+    await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == .failed(.cancelled))
     #expect(fake.tree.events.last == "discard /in")
     // The fetch after it goes.
@@ -361,7 +361,7 @@ struct FetchesTests {
   func linkDrops() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -372,7 +372,7 @@ struct FetchesTests {
     let stream = try #require(await streams.next())
     _ = try await stream.next()
     close()
-    await eventually { Self.ended(reports) != nil }
+    await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == .dropped)
     let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
     fetches.letGo(since: 0)
@@ -387,7 +387,7 @@ struct FetchesTests {
   func leaving() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -454,7 +454,7 @@ struct FetchesTests {
   func noAnswer() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let clock = ManualClock()
     let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
     let fetches = Fetches(bringing: fake.bringing, pause: pause, elapsed: { .zero }, report: reports.record)
@@ -471,7 +471,7 @@ struct FetchesTests {
     #expect(try await cancelled.next() == .failed(.cancelled))
     // Told, the other Mac ends its side, which lets the cancel finish.
     await cancelled.end()
-    await eventually { Self.ended(reports) != nil }
+    await reports.until { Self.ended(reports) != nil }
     #expect(Self.ended(reports) == .failed(.cancelled))
     fetches.letGo(since: 0)
     fetches.offer(offered, from: session, writes: true)
@@ -479,7 +479,7 @@ struct FetchesTests {
     _ = try await silent.next()
     await eventually { clock.sleeping == 1 }
     clock.advance(by: .seconds(5))
-    await eventually { reports.all.count == 4 }
+    await reports.until { reports.all.count == 4 }
     #expect(Self.ended(reports) == .notOpened)
     await silent.end()
     close()
@@ -491,7 +491,7 @@ struct FetchesTests {
   func askDuringFetch() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     var streams = host.fileStreams()
       .makeAsyncIterator()
@@ -514,7 +514,7 @@ struct FetchesTests {
 
   // A fetch of movie.mov that came by itself, cut by the link once 100,000 bytes of it came: it waits for the
   // connection, with no session serving. The walk and the offer it came as.
-  private func cut(_ fetches: Fetches, _ reports: Recorder<FetchReport?>) async throws -> (FileWalk, FileOffer) {
+  private func cut(_ fetches: Fetches, _ reports: Told<FetchReport?>) async throws -> (FileWalk, FileOffer) {
     let offered = try Self.offered(["/d/movie.mov"])
     let walk = FileWalk([URL(filePath: "/d/movie.mov")], source: Self.tree.source)
     let offer = try #require(
@@ -538,7 +538,7 @@ struct FetchesTests {
     try await stream.send(.entry(entry))
     try await stream.send(.data(try #require(FileData(bytes.prefix(FileData.longest)))))
     try await stream.send(.data(try #require(FileData(bytes.dropFirst(FileData.longest)))))
-    await eventually {
+    await reports.until {
       if case .getting(let taken, _) = reports.last??.stage { taken == 100_000 } else { false }
     }
     close()
@@ -550,7 +550,7 @@ struct FetchesTests {
   @Test("a fetch the link cut waits for the connection, and goes on from where it stopped on the next session")
   func resumedNext() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     // The first session: the shared Mac sends part of the file, then the link drops.
     let (walk, offer) = try await cut(fetches, reports)
@@ -589,7 +589,7 @@ struct FetchesTests {
   @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")
   func cancelledWaiting() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     _ = try await cut(fetches, reports)
     fetches.cancel()
@@ -605,7 +605,7 @@ struct FetchesTests {
   @Test("a fetch waiting for the connection as the visit ends is dropped, and what came of it is thrown away")
   func closedWaiting() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     _ = try await cut(fetches, reports)
     fetches.close()
@@ -616,7 +616,7 @@ struct FetchesTests {
   @Test("nothing is waited for with no fetch under way, nor for one kept while no session serves")
   func settledAtOnce() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     await fetches.settled()
     _ = try await cut(fetches, reports)
@@ -627,7 +627,7 @@ struct FetchesTests {
   @Test("an offer waiting for Bring that the person puts away leaves no card, and Bring then fetches nothing")
   func putAway() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     let session = fetches.begin()
     let big = try #require(FilesOffered(id: 2, purpose: .pastedFiles, items: 1, bytes: BringRule.most + 1, name: "a"))
@@ -644,7 +644,7 @@ struct FetchesTests {
   @Test("a picture larger than one is held is said to be too big, and a second offer after one let go is left")
   func tooBig() async throws {
     let fake = FakeBringing()
-    let reports = Recorder<FetchReport?>()
+    let reports = Told<FetchReport?>()
     let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
     let session = fetches.begin()
     let huge = try #require(
