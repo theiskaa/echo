@@ -129,7 +129,8 @@ final class StageController {
           if let line = picture.line {
             Log.stage.notice("\(line, privacy: .public)")
           }
-        }
+        },
+        tailnetMacs: { [preferences] key, macs in preferences.tailnets.heard(macs, from: key, at: .now) }
       ),
       clock: clock
     )

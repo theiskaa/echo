@@ -16,6 +16,10 @@ extension ViewerSession {
         try await link.control.send(.clockReply(reply))
         continue
       }
+      if case .tailnetMacs(let macs) = message {
+        calls.tailnetMacs?(link.peer, macs.list)
+        continue
+      }
       if try heard(message) {
         publish()
       }
@@ -62,8 +66,8 @@ extension ViewerSession {
     case .focus(let focus):
       calls.focus?(focus)
       return false
-    // Pairing ends before the session starts, a probe was answered by the reader, and what only a viewer sends was
-    // refused there.
+    // Pairing ends before the session starts, a probe and the tailnet's Macs were taken by the reader, and what only a
+    // viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .clockProbe:
       break

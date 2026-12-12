@@ -99,6 +99,9 @@ public actor ViewerSession {
   ///   - focus: Called with where the shared Mac's focus is, on no particular thread, for a viewer that asks for it
   ///     with ``wantFocus(_:)``; none is told unless given.
   ///   - refused: Called with each system action the shared Mac couldn't carry out, on no particular thread.
+  ///   - tailnetMacs: Called with the Macs on the shared Mac's tailnet and its key, on no particular thread, for a
+  ///     viewer that can't read Tailscale itself, which asks for them once let in; none is asked for unless given, as a
+  ///     Mac reads its own Tailscale.
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
   ///   - dial: How the Mac is reached; directly unless said.
@@ -115,6 +118,7 @@ public actor ViewerSession {
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
     focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
+    tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     dial: @escaping Dial = dialDirectly,
@@ -132,6 +136,7 @@ public actor ViewerSession {
       pointerShape: pointerShape,
       focus: focus,
       refused: refused,
+      tailnetMacs: tailnetMacs,
       transfers: transfers,
       fetches: fetches,
       awake: awake,
@@ -151,6 +156,7 @@ public actor ViewerSession {
     pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
     focus: (@Sendable (Focus) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
+    tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
     awake: AwakeRule,
@@ -170,7 +176,8 @@ public actor ViewerSession {
       dragged: dragged,
       pointerShape: pointerShape,
       focus: focus,
-      refused: refused
+      refused: refused,
+      tailnetMacs: tailnetMacs
     )
     self.transfers = transfers
     self.fetches = fetches

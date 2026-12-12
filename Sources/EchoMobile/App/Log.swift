@@ -5,5 +5,6 @@ nonisolated enum Log {
   static let saving = Logger(subsystem: "dev.theiskaa.echo", category: "saving")
   static let zoom = Logger(subsystem: "dev.theiskaa.echo", category: "zoom")
   static let scan = Logger(subsystem: "dev.theiskaa.echo", category: "scan")
+  static let finding = Logger(subsystem: "dev.theiskaa.echo", category: "finding")
   static let signposter = OSSignposter(subsystem: "dev.theiskaa.echo", category: .pointsOfInterest)
 }

@@ -153,7 +153,9 @@ final class MobileController {
         // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
         // choice follows the visit to its Mac's row.
         Task {
-          search.paired(await store.macs)
+          let paired = await store.macs
+          search.paired(paired)
+          owner?.preferences.tailnets.keep(only: paired.map(\.key))
           owner?.chooseVisited()
         }
       }
@@ -935,7 +937,9 @@ final class MobileController {
       } catch {
         settings.couldNotForget(error.description)
       }
-      search.paired(await device.store.macs)
+      let paired = await device.store.macs
+      search.paired(paired)
+      preferences.tailnets.keep(only: paired.map(\.key))
     }
   }
 
@@ -975,6 +979,7 @@ final class MobileController {
     Task {
       let paired = await device.store.macs
       search.paired(paired)
+      preferences.tailnets.keep(only: paired.map(\.key))
       if !pairedRead {
         letGoUnpaired(paired)
         pairedRead = true

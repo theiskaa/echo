@@ -12,7 +12,8 @@ import Observation
 /// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
 /// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
 /// shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, and the
-/// zoom the picture zooms to as the keyboard comes over text too small to type into.
+/// zoom the picture zooms to as the keyboard comes over text too small to type into, and the Macs each paired Mac said
+/// its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -38,6 +39,7 @@ final class MobilePreferences {
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
+    static let tailnets = "tailnets"
     // Not "trackpadTip", which the first touches set before the card could be read: every device shows it once more.
     static let trackpadTip = "trackpadTipRead"
   }
@@ -174,6 +176,12 @@ final class MobilePreferences {
     didSet { defaults.set(typingZoom, forKey: Key.typingZoom) }
   }
 
+  /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
+  var tailnets: KeptTailnets {
+    // Lists that can't be written leave the ones last kept for the next launch.
+    didSet { defaults.keep(tailnets, forKey: Key.tailnets) }
+  }
+
   /// Reads the choices.
   ///
   /// - Parameters:
@@ -230,6 +238,8 @@ final class MobilePreferences {
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = defaults.kept(forKey: Key.zooms) ?? [:]
     macLooks = macs.looks
+    // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
+    tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
   }
 
   /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:

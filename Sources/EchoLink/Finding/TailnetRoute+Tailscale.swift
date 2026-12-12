@@ -33,7 +33,7 @@ extension TailnetRoute {
   ///
   /// - Parameter address: An IPv4 or IPv6 address, written as usual.
   /// - Returns: The route, or nil.
-  static func address(_ address: String) -> TailnetRoute? {
+  package static func address(_ address: String) -> TailnetRoute? {
     if let ipv4 = IPv4Address(address) {
       return TailnetRoute(.ipv4, bytes: Array(ipv4.rawValue))
     }

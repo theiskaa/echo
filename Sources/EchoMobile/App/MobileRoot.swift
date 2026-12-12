@@ -145,8 +145,8 @@ struct MobileRoot: View {
   #endif
 
   // This device's key and paired Macs, the look for Macs on this network, and the person's choices, over the app's
-  // own seams. iOS can't list Tailscale's devices, so the tailnet lists none. Off iOS, where only tests build this,
-  // there is none.
+  // own seams. iOS can't list Tailscale's devices, so the tailnet is the Macs the paired Macs handed over, asked while
+  // a tunnel is up. Off iOS, where only tests build this, there is none.
   private static func controller(kind: DeviceKind) -> MobileController? {
     #if os(iOS)
       let preferences = MobilePreferences(.standard, kind: kind)
@@ -167,7 +167,7 @@ struct MobileRoot: View {
       return MobileController(
         device: Result { () throws(LinkError) in try ThisDevice.keychain(name: preferences.shownName) },
         kind: kind,
-        search: MacSearch(nearby: .live(skipping: nil), tailnet: Tailnet(macs: { [] })),
+        search: MacSearch(nearby: .live(skipping: nil), tailnet: .kept(in: preferences, tunnel: seams.tunnel)),
         preferences: preferences,
         seams: seams
       )

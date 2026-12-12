@@ -17,4 +17,6 @@ struct SessionCalls: Sendable {
   let focus: (@Sendable (Focus) -> Void)?
   /// The shared Mac couldn't carry out a system action.
   let refused: @Sendable (SystemAction) -> Void
+  /// The Macs on the shared Mac's tailnet, with its key; nil for a viewer that reads Tailscale itself and never asks.
+  let tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)?
 }

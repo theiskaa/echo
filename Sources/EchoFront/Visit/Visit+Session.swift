@@ -13,6 +13,7 @@ extension Visit {
     case pointerShape(PointerShape)
     case focus(Focus)
     case refused(SystemAction)
+    case tailnetMacs(KeyHash, [TailnetMac])
   }
 
   // One session while the visit hears it: whose it is, its own way to the picture, and where its picture was placed.
@@ -108,6 +109,8 @@ extension Visit {
     // Only a front end that draws the other Mac's pointer itself hears its shape.
     let shapes: @Sendable (PointerShape) -> Void = { report.yield(.pointerShape($0)) }
     let focuses: @Sendable (Focus) -> Void = { report.yield(.focus($0)) }
+    // Only a front end that can't read Tailscale itself asks for the tailnet's Macs.
+    let tailnets: @Sendable (KeyHash, [TailnetMac]) -> Void = { report.yield(.tailnetMacs($0, $1)) }
     return ViewerSession(
       identity: front.identity,
       name: state.macs(front.facts()).thisDevice,
@@ -119,6 +122,7 @@ extension Visit {
       pointerShape: front.surface.pointerShape.map { _ in shapes },
       focus: front.surface.focus.map { _ in focuses },
       refused: { report.yield(.refused($0)) },
+      tailnetMacs: front.tailnetMacs.map { _ in tailnets },
       transfers: files?.transfers,
       fetches: files?.fetches,
       dial: front.dial,
@@ -197,6 +201,8 @@ extension Visit {
       if isCurrent {
         refused(action)
       }
+    case .tailnetMacs(let key, let macs):
+      front.tailnetMacs?(key, macs)
     }
   }
 
