@@ -2,7 +2,8 @@ import CoreMedia
 import EchoLink
 import VideoToolbox
 
-/// The hardware HEVC encoder in low-latency mode, 4:4:4, no reordering, at a QP chosen per frame.
+/// The hardware HEVC encoder in low-latency mode, 4:4:4, no reordering, at a QP chosen per frame. A class, as its
+/// session is VideoToolbox's and ends with it.
 final class FrameEncoder {
   private let session: VTCompressionSession
   private var count: Int64 = 0
