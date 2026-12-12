@@ -135,6 +135,8 @@ Run `internal/scripts/check.sh` before calling anything done. Every step runs ev
   in a view;
 - `swift test` and a release build, warnings as errors;
 - the iOS build of `EchoMobile` and every level under it, warnings as errors, and the shell's `xcodebuild`;
+- `EchoMobile`'s tests again in an iOS simulator the step makes and deletes, where what is fenced for iOS is run and
+  not only built, warnings as errors;
 - the icon tool's build;
 - `swift format lint --strict` over the sources, tests and manifests.
 
@@ -150,6 +152,10 @@ swift build --scratch-path .build/ios --target EchoMobile --triple arm64-apple-i
   -Xswiftc -warnings-as-errors
 xcodebuild build -project Mobile/Echo.xcodeproj -scheme Mobile -destination 'generic/platform=iOS' \
   -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO -quiet
+sim=$(xcrun simctl create "Echo check" com.apple.CoreSimulator.SimDeviceType.iPad-A16)
+xcodebuild test -scheme EchoMobileTests -destination "platform=iOS Simulator,id=$sim" \
+  -derivedDataPath .build/xcode-tests -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+xcrun simctl delete "$sim"
 swift format lint --strict -rs Sources Tests Package.swift Mobile
 ```
 
