@@ -20,7 +20,7 @@ actor Playback {
   }
 
   private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.render", qos: .userInteractive)
-  private let decoder = FrameDecoder()
+  private var decoder = FrameDecoder()
   private var renderer: PictureSink?
   private var last: Decoded?
   private var pacing = PresentPacing<Drawing>()

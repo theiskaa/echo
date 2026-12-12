@@ -3,15 +3,16 @@ import EchoWire
 import VideoToolbox
 
 /// The hardware HEVC decoder, giving 4:4:4 pictures Metal can read. It starts at a key frame and starts again when the
-/// parameter sets change, as they do when the stream's size does.
-final class FrameDecoder {
+/// parameter sets change, as they do when the stream's size does. It owns its session, which ends with it, so it is
+/// never copied.
+struct FrameDecoder: ~Copyable {
   private var format: CMFormatDescription?
   private var session: VTDecompressionSession?
 
   /// Decodes one frame, at once.
   ///
   /// - Returns: The picture, or nil when it can't be decoded, such as before the first key frame.
-  func decode(_ frame: Frame) -> CVPixelBuffer? {
+  mutating func decode(_ frame: Frame) -> CVPixelBuffer? {
     if !frame.parameterSets.isEmpty {
       prepare(frame.parameterSets)
     }
@@ -59,7 +60,7 @@ final class FrameDecoder {
     return status == noErr ? unsafe picture : nil
   }
 
-  private func prepare(_ parameterSets: [Data]) {
+  private mutating func prepare(_ parameterSets: [Data]) {
     guard let next = try? CMFormatDescription(hevcParameterSets: parameterSets) else {
       return
     }
@@ -91,7 +92,7 @@ final class FrameDecoder {
     VTSessionSetProperty(made, key: kVTDecompressionPropertyKey_RealTime, value: kCFBooleanTrue)
   }
 
-  private func reset() {
+  private mutating func reset() {
     if let session {
       VTDecompressionSessionInvalidate(session)
     }
