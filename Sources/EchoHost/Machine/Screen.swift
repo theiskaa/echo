@@ -50,14 +50,6 @@ struct Screen {
     Displays(firstOf: displays.map { describe($0) })
   }
 
-  /// The display with this ID, or the main one.
-  ///
-  /// - Parameter id: A display's ID from the viewer.
-  /// - Returns: The display.
-  func display(_ id: UInt32) -> SCDisplay? {
-    Self.pick(id, from: displays) { $0.displayID }
-  }
-
   /// The display with this ID, or the main one, listed first, where none has it, as one unplugged since the viewer
   /// heard of it: the picture goes on, of the main display, and never stops for a display that has gone.
   ///
