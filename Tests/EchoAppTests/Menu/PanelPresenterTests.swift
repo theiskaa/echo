@@ -20,15 +20,17 @@ struct PanelPresenterTests {
     visiting: String? = nil
   ) -> PanelState {
     PanelPresenter.state(
-      sharing: true,
-      host: host,
-      since: nil,
-      macs: macs,
-      connection: connection,
-      problem: problem,
-      looking: looking,
-      visiting: visiting,
-      now: .now
+      PanelFacts(
+        sharing: true,
+        host: host,
+        since: nil,
+        macs: macs,
+        connection: connection,
+        problem: problem,
+        looking: looking,
+        visiting: visiting,
+        now: .now
+      )
     )
   }
 
@@ -36,13 +38,15 @@ struct PanelPresenterTests {
   func pairsWhileShared() {
     #expect(panel().pairCode == PairCodeWords.menu)
     let notShared = PanelPresenter.state(
-      sharing: false,
-      host: HostState(),
-      since: nil,
-      macs: [],
-      connection: .idle,
-      problem: nil,
-      now: .now
+      PanelFacts(
+        sharing: false,
+        host: HostState(),
+        since: nil,
+        macs: [],
+        connection: .idle,
+        problem: nil,
+        now: .now
+      )
     )
     #expect(notShared.pairCode == nil)
   }
@@ -80,26 +84,30 @@ struct PanelPresenterTests {
     host.viewer = "work"
     host.viewerMayControl = false
     let watching = PanelPresenter.state(
-      sharing: true,
-      host: host,
-      since: since,
-      macs: [],
-      connection: .idle,
-      problem: nil,
-      now: .now
+      PanelFacts(
+        sharing: true,
+        host: host,
+        since: since,
+        macs: [],
+        connection: .idle,
+        problem: nil,
+        now: .now
+      )
     )
     #expect(watching.person?.name == "work")
     #expect(watching.person?.stop == MenuWords.stop)
     #expect(watching.person?.detail == MenuWords.watching(since: time))
     host.viewerMayControl = true
     let controlling = PanelPresenter.state(
-      sharing: true,
-      host: host,
-      since: since,
-      macs: [],
-      connection: .idle,
-      problem: nil,
-      now: .now
+      PanelFacts(
+        sharing: true,
+        host: host,
+        since: since,
+        macs: [],
+        connection: .idle,
+        problem: nil,
+        now: .now
+      )
     )
     #expect(controlling.person?.detail == MenuWords.controlling(since: time))
   }
@@ -113,14 +121,16 @@ struct PanelPresenterTests {
     host.viewer = "work"
     host.viewerKey = key
     let person = PanelPresenter.state(
-      sharing: true,
-      host: host,
-      since: nil,
-      macs: [],
-      connection: .idle,
-      problem: nil,
-      looks: looks,
-      now: .now
+      PanelFacts(
+        sharing: true,
+        host: host,
+        since: nil,
+        macs: [],
+        connection: .idle,
+        problem: nil,
+        looks: looks,
+        now: .now
+      )
     )
     .person
     #expect(person?.name == "Desk")
@@ -136,13 +146,15 @@ struct PanelPresenterTests {
     host.viewerMayControl = true
     func person() -> PanelPerson? {
       let panel = PanelPresenter.state(
-        sharing: true,
-        host: host,
-        since: since,
-        macs: [],
-        connection: .idle,
-        problem: nil,
-        now: .now
+        PanelFacts(
+          sharing: true,
+          host: host,
+          since: since,
+          macs: [],
+          connection: .idle,
+          problem: nil,
+          now: .now
+        )
       )
       return panel.person
     }

@@ -104,24 +104,25 @@ struct PairCodePresenterTests {
     func settings(_ session: PairCodeSession?) -> SettingsState {
       SettingsPresenter.state(
         session: SettingsSession(),
-        sharing: true,
-        name: "Home",
-        macs: [],
-        preferences: PreferenceValues(
-          newMacsControl: true,
-          showStats: false,
-          systemShortcuts: true,
-          checksForUpdates: true,
-          controlShortcut: .standard,
-          asked: []
-        ),
-        permissions: [:],
-        openAtLogin: false,
-        problem: nil,
-        version: ("1.0", "1"),
-        updates: false,
-        macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
-        pairCode: session
+        facts: SettingsFacts(
+          sharing: true,
+          name: "Home",
+          macs: [],
+          preferences: PreferenceValues(
+            newMacsControl: true,
+            showStats: false,
+            systemShortcuts: true,
+            checksForUpdates: true,
+            controlShortcut: .standard,
+            asked: []
+          ),
+          permissions: [:],
+          openAtLogin: false,
+          version: ("1.0", "1"),
+          updates: false,
+          macOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
+          pairCode: session
+        )
       )
     }
     #expect(SettingsPresenter.pairCodeRow.show == PairCodeWords.showCode)

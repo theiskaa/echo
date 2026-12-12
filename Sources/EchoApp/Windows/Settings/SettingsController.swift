@@ -236,8 +236,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     left: Duration
   ) -> SettingsState {
     let echo = handler.echo
-    return SettingsPresenter.state(
-      session: session,
+    let facts = SettingsFacts(
       sharing: echo.sharing,
       name: echo.ownName,
       macs: echo.macs,
@@ -259,5 +258,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
       request: echo.host.request,
       left: left
     )
+    return SettingsPresenter.state(session: session, facts: facts)
   }
 }

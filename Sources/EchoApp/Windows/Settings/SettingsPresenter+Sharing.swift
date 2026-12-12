@@ -5,23 +5,16 @@ import Foundation
 /// Sharing's page, and the permission rows and the share problem Setup and the banner share.
 extension SettingsPresenter {
   /// Sharing: This Mac's name and icon with Edit…, the switches with any problem under its own, and the permissions.
-  static func sharingPage(
-    sharing: Bool,
-    name: String,
-    looks: MacLooks,
-    editing: MacEdit?,
-    preferences: PreferenceValues,
-    permissions: [Permission: Bool],
-    openAtLogin: Bool,
-    openAtLoginFailed: Bool,
-    openAtLoginWaits: Bool,
-    problem: Problem?,
-    reopening: Bool,
-    macOS: OperatingSystemVersion
-  ) -> SharingPageState {
-    SharingPageState(
-      name: looks.thisDevice.shownName(own: name),
-      symbol: looks.thisDevice.shownIcon(own: name)
+  ///
+  /// - Parameters:
+  ///   - facts: What Settings draws from.
+  ///   - editing: This Mac's name and icon while they are changed here.
+  /// - Returns: The page.
+  static func sharingPage(_ facts: SettingsFacts, editing: MacEdit?) -> SharingPageState {
+    let thisMac = facts.looks.thisDevice
+    return SharingPageState(
+      name: thisMac.shownName(own: facts.name),
+      symbol: thisMac.shownIcon(own: facts.name)
         .symbol,
       nameDetail: SettingsWords.nameDetail,
       edit: MacEditorWords.edit,
@@ -30,33 +23,33 @@ extension SettingsPresenter {
       share: SwitchRowState(
         title: SettingsWords.share,
         detail: SettingsWords.shareDetail,
-        isOn: sharing,
+        isOn: facts.sharing,
         symbol: "rectangle.on.rectangle"
       ),
-      shareProblem: shareProblem(problem),
+      shareProblem: shareProblem(facts.problem),
       newMacs: NewMacsRowState(
         title: SettingsWords.newMacs,
         detail: SettingsWords.newMacsDetail,
         symbol: "checkmark.shield",
         watchAndControl: SettingsWords.watchAndControl,
         onlyWatch: SettingsWords.onlyWatch,
-        control: preferences.newMacsControl
+        control: facts.preferences.newMacsControl
       ),
       openAtLogin: SwitchRowState(
         title: SettingsWords.openAtLogin,
         detail: SettingsWords.openAtLoginDetail,
-        isOn: openAtLogin,
+        isOn: facts.openAtLogin,
         symbol: "power"
       ),
-      openAtLoginProblem: loginProblem(failed: openAtLoginFailed, waits: openAtLoginWaits),
+      openAtLoginProblem: loginProblem(failed: facts.openAtLoginFailed, waits: facts.openAtLoginWaits),
       permissionsTitle: SettingsWords.permissions,
       permissions: Permission.allCases.map {
         row(
           $0,
-          on: permissions[$0] ?? false,
-          asked: preferences.asked.contains($0),
-          reopening: reopening,
-          macOS: macOS
+          on: facts.permissions[$0] ?? false,
+          asked: facts.preferences.asked.contains($0),
+          reopening: facts.reopening,
+          macOS: facts.macOS
         )
       },
       pairCode: pairCodeRow

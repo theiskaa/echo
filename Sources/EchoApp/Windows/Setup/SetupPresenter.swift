@@ -5,42 +5,37 @@ import Foundation
 /// Setup's state. Screen Recording shows only while this Mac is shared: a Mac used only to look from needs
 /// Accessibility alone.
 enum SetupPresenter {
-  static func state(
-    sharing: Bool,
-    onTailnet: [FoundMac],
-    onNetwork: [FoundMac],
-    tailscaleInstalled: Bool,
-    preferences: PreferenceValues,
-    permissions: [Permission: Bool],
-    problem: Problem? = nil,
-    reopening: Bool = false,
-    macOS: OperatingSystemVersion
-  ) -> SetupState {
+  /// Setup.
+  ///
+  /// - Parameter facts: What it draws from.
+  /// - Returns: What Setup draws.
+  static func state(_ facts: SetupFacts) -> SetupState {
+    let sharing = facts.sharing
     let rows = Permission.needed(sharing: sharing)
       .map {
         SettingsPresenter.row(
           $0,
-          on: permissions[$0] ?? false,
-          asked: preferences.asked.contains($0),
-          reopening: reopening,
-          macOS: macOS
+          on: facts.permissions[$0] ?? false,
+          asked: facts.preferences.asked.contains($0),
+          reopening: facts.reopening,
+          macOS: facts.macOS
         )
       }
     let left = rows.filter { !$0.isOn }
       .map(\.title)
-    let online = onTailnet.filter(\.online)
+    let online = facts.onTailnet.filter(\.online)
       .map(\.name)
-    let nearby = onNetwork.map(\.name)
+    let nearby = facts.onNetwork.map(\.name)
     return SetupState(
       title: SetupWords.title,
       subtitle: SetupWords.subtitle,
       thisMacTitle: SetupWords.thisMac,
       share: SwitchRowState(title: SettingsWords.share, detail: SetupWords.shareDetail, isOn: sharing),
-      shareProblem: SettingsPresenter.shareProblem(problem),
+      shareProblem: SettingsPresenter.shareProblem(facts.problem),
       shareSymbol: "rectangle.on.rectangle",
       permissions: rows,
       findingTitle: SetupWords.finding,
-      tailscale: tailscale(installed: tailscaleInstalled, online: online),
+      tailscale: tailscale(installed: facts.tailscaleInstalled, online: online),
       network: FinderRowState(
         symbol: "wifi",
         title: SetupWords.network,

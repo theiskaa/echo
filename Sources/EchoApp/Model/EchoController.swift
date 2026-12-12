@@ -109,16 +109,18 @@ final class EchoController {
   /// - Returns: The panel.
   func panel(looks: MacLooks) -> PanelState {
     PanelPresenter.state(
-      sharing: sharing,
-      host: host,
-      since: personSince,
-      macs: directory.listed,
-      connection: viewer?.visit.connection ?? .idle,
-      problem: problem,
-      looking: isLooking,
-      visiting: viewer?.visit.visiting,
-      looks: looks,
-      now: now()
+      PanelFacts(
+        sharing: sharing,
+        host: host,
+        since: personSince,
+        macs: directory.listed,
+        connection: viewer?.visit.connection ?? .idle,
+        problem: problem,
+        looking: isLooking,
+        visiting: viewer?.visit.visiting,
+        looks: looks,
+        now: now()
+      )
     )
   }
 

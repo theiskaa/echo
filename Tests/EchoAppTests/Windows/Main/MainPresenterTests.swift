@@ -53,21 +53,23 @@ struct MainPresenterTests {
     session: MainSession = MainSession(sidebar: SidebarFit(hidden: false))
   ) -> MainState {
     let panel = PanelPresenter.state(
-      sharing: sharing,
-      host: host,
-      since: nil,
-      macs: macs,
-      connection: opening.map(Connection.opening) ?? .idle,
-      problem: nil,
-      looking: looking,
-      visiting: visiting,
-      looks: looks,
-      now: .now
+      PanelFacts(
+        sharing: sharing,
+        host: host,
+        since: nil,
+        macs: macs,
+        connection: opening.map(Connection.opening) ?? .idle,
+        problem: nil,
+        looking: looking,
+        visiting: visiting,
+        looks: looks,
+        now: .now
+      )
     )
-    return MainPresenter.state(
+    let facts = MainFacts(
       panel: panel,
       macs: macs,
-      facts: PageFacts(here: .mac, unpaired: unpaired),
+      pages: PageFacts(here: .mac, unpaired: unpaired),
       name: looks.thisDevice.shownName(own: "MacBook Pro"),
       icon: looks.thisDevice.shownIcon(own: "MacBook Pro"),
       looks: looks,
@@ -76,9 +78,9 @@ struct MainPresenterTests {
       permissions: permissions,
       opening: opening,
       visiting: visiting,
-      visit: visit,
-      session: session
+      visit: visit
     )
+    return MainPresenter.state(facts, session: session)
   }
 
   private func chrome(_ phase: VisitPhase, mode: ViewerMode = .watching) -> ViewerChromeState {

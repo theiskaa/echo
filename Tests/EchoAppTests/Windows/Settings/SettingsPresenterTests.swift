@@ -28,17 +28,18 @@ struct SettingsPresenterTests {
   ) -> SettingsState {
     SettingsPresenter.state(
       session: SettingsSession(section: section),
-      sharing: sharing,
-      name: "Home",
-      macs: macs,
-      looks: looks,
-      preferences: preferences,
-      permissions: [:],
-      openAtLogin: false,
-      problem: nil,
-      version: ("1.0", "1"),
-      updates: updates,
-      macOS: macOS
+      facts: SettingsFacts(
+        sharing: sharing,
+        name: "Home",
+        macs: macs,
+        looks: looks,
+        preferences: preferences,
+        permissions: [:],
+        openAtLogin: false,
+        version: ("1.0", "1"),
+        updates: updates,
+        macOS: macOS
+      )
     )
   }
 
@@ -48,18 +49,21 @@ struct SettingsPresenterTests {
     openAtLoginWaits: Bool = false
   ) -> SharingPageState {
     SettingsPresenter.sharingPage(
-      sharing: true,
-      name: "Home",
-      looks: MacLooks(),
-      editing: nil,
-      preferences: preferences,
-      permissions: [:],
-      openAtLogin: false,
-      openAtLoginFailed: openAtLoginFailed,
-      openAtLoginWaits: openAtLoginWaits,
-      problem: problem,
-      reopening: false,
-      macOS: macOS
+      SettingsFacts(
+        sharing: true,
+        name: "Home",
+        macs: [],
+        preferences: preferences,
+        permissions: [:],
+        openAtLogin: false,
+        openAtLoginFailed: openAtLoginFailed,
+        openAtLoginWaits: openAtLoginWaits,
+        problem: problem,
+        version: ("1.0", "1"),
+        updates: false,
+        macOS: macOS
+      ),
+      editing: nil
     )
   }
 

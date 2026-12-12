@@ -122,15 +122,17 @@ final class SetupController: NSObject, NSWindowDelegate {
 
   private static func state(_ handler: SettingsHandler) -> SetupState {
     SetupPresenter.state(
-      sharing: handler.echo.sharing,
-      onTailnet: handler.echo.directory.onTailnet,
-      onNetwork: handler.echo.directory.onNetwork,
-      tailscaleInstalled: handler.configuration.hasTailscale,
-      preferences: handler.preferences.values,
-      permissions: handler.permissions.states,
-      problem: handler.echo.problem,
-      reopening: handler.echo.reopening,
-      macOS: handler.configuration.macOS
+      SetupFacts(
+        sharing: handler.echo.sharing,
+        onTailnet: handler.echo.directory.onTailnet,
+        onNetwork: handler.echo.directory.onNetwork,
+        tailscaleInstalled: handler.configuration.hasTailscale,
+        preferences: handler.preferences.values,
+        permissions: handler.permissions.states,
+        problem: handler.echo.problem,
+        reopening: handler.echo.reopening,
+        macOS: handler.configuration.macOS
+      )
     )
   }
 }

@@ -9,64 +9,16 @@ enum MainPresenter {
   /// The window.
   ///
   /// - Parameters:
-  ///   - panel: What the menu bar panel draws, whose rows the sidebar lists.
-  ///   - macs: The Macs the panel lists, as found, in the same order.
-  ///   - facts: What the Macs' pages say beyond their rows.
-  ///   - name: This Mac's name, as other Macs see it.
-  ///   - icon: This Mac's icon.
-  ///   - looks: The names and icons shown for the other Macs, which the switch prompt names them by.
-  ///   - canLook: Whether a look for the other Macs can help: not without this Mac's key.
-  ///   - looking: Whether a look is under way.
-  ///   - permissions: Whether each permission is on.
-  ///   - opening: The address of the Mac being opened, if any.
-  ///   - visiting: The address of the Mac open here, until its visit ends.
-  ///   - visit: The visit as it shows, until it is closed or left.
+  ///   - facts: What it draws from, beside its own state.
   ///   - session: The window's own state.
   /// - Returns: What the window draws.
-  static func state(
-    panel: PanelState,
-    macs: [ListedMac],
-    facts: PageFacts,
-    name: String,
-    icon: MacIcon,
-    looks: MacLooks,
-    canLook: Bool,
-    looking: Bool,
-    permissions: [Permission: Bool],
-    opening: String?,
-    visiting: String?,
-    visit: VisitShown?,
-    session: MainSession
-  ) -> MainState {
-    let onStage = visit?.onStage == true
-    let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: macs, here: .mac) }
-    let visitRow = visit?.row(in: macs)
-    // A visit whose picture has the card keeps its Mac chosen until it is left.
-    let selected = onStage ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: macs)
-    let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
-    let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
-    // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
-    let row = { (address: String?) in address.map { $0 == visit?.address ? visitRow ?? $0 : $0 } }
-    let visiting = row(visiting)
-    var listed = panel
-    listed.macs = rows(panel.macs, visiting: visiting, visit: visit)
-    // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
-    let opening = row(opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
-    let (pageHeader, stage) =
-      shown
-      ?? page(
-        selected,
-        panel: listed,
-        macs: macs,
-        facts: facts,
-        canLook: canLook && !looking,
-        opening: opening,
-        visiting: visiting,
-        editor: editor
-      )
-    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: stage)
+  static func state(_ facts: MainFacts, session: MainSession) -> MainState {
+    let onStage = facts.visit?.onStage == true
+    let editor = session.editing.flatMap { MacEditorPresenter.state($0, in: facts.macs, here: .mac) }
+    let card = card(facts, session: session, editor: editor)
+    let layout = WindowLayout(isFullScreen: session.fullScreen.isFullScreen, isOnStage: onStage, stage: card.stage)
     let chromeShare = session.fullScreen.chromeShare(window: session.size)
-    var header = pageHeader
+    var header = card.header
     if layout.headerRidesInBar {
       // Control bounces for nobody in the bar that is away; the control hint plays instead.
       header.pulse = 0
@@ -76,12 +28,12 @@ enum MainPresenter {
         mode: session.sidebar.mode(onStage: onStage),
         overlay: session.sidebar.overlayShown(onStage: onStage),
         topBand: layout.headerRidesInBar ? session.fullScreen.barHeight : WindowChrome.titleBand,
-        thisMac: thisMac(panel, name: name, icon: icon, permissions: permissions),
-        macsHeading: panel.section,
-        macs: listed.macs,
-        selected: selected,
-        isLooking: panel.isLooking,
-        lookingTitle: panel.lookingTitle,
+        thisMac: thisMac(facts.panel, name: facts.name, icon: facts.icon, permissions: facts.permissions),
+        macsHeading: facts.panel.section,
+        macs: card.rows,
+        selected: card.selected,
+        isLooking: facts.panel.isLooking,
+        lookingTitle: facts.panel.lookingTitle,
         add: MacWords.addMac,
         settings: MainWords.settings,
         editor: editor,
@@ -94,7 +46,7 @@ enum MainPresenter {
         )
       ),
       header: header,
-      stage: stage,
+      stage: card.stage,
       isOnStage: onStage,
       layout: layout,
       isResizing: session.isResizing,
@@ -107,9 +59,34 @@ enum MainPresenter {
         band: session.fullScreen.band,
         chromeShare: chromeShare
       ),
-      prompt: prompt(session.switching, visit: visit, macs: macs, looks: looks),
-      hint: onStage ? visit?.controlHint(plays: session.hintPlays) : nil
+      prompt: prompt(session.switching, visit: facts.visit, macs: facts.macs, looks: facts.looks),
+      hint: onStage ? facts.visit?.controlHint(plays: session.hintPlays) : nil
     )
+  }
+
+  // The row chosen, the Macs' rows as the visit marks its own, and the card's header and stage: the visit's while
+  // its Mac is chosen and it shows, else the page of the row chosen.
+  private static func card(
+    _ facts: MainFacts,
+    session: MainSession,
+    editor: MacEditorState?
+  ) -> (selected: SidebarItem?, rows: [PanelMac], header: HeaderState, stage: StageState) {
+    let visit = facts.visit
+    let visitRow = visit?.row(in: facts.macs)
+    // A visit whose picture has the card keeps its Mac chosen until it is left.
+    let selected =
+      visit?.onStage == true ? visitRow.map(SidebarItem.mac) : Chosen.row(session.chosen, in: facts.macs)
+    let chosenVisit = selected != nil && selected == visitRow.map(SidebarItem.mac) ? visit : nil
+    let shown = chosenVisit.flatMap { visitPage($0, isFullScreen: session.fullScreen.isFullScreen) }
+    // The Macs being opened and open here, by their rows: the visit's own row while it is to that address.
+    let row = { (address: String?) in address.map { $0 == visit?.address ? visitRow ?? $0 : $0 } }
+    var listed = facts
+    listed.visiting = row(facts.visiting)
+    listed.panel.macs = rows(facts.panel.macs, visiting: listed.visiting, visit: visit)
+    // Before connecting shows, a visit keeps its Mac's page, being opened, whatever the link has got to.
+    listed.opening = row(facts.opening) ?? (shown == nil && chosenVisit != nil ? visitRow : nil)
+    let (header, stage) = shown ?? page(selected, listed, editor: editor)
+    return (selected, listed.panel.macs, header, stage)
   }
 
   /// The question before leaving the Mac open for the one picked, while it stands: over the visit it was picked during,

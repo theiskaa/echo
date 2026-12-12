@@ -64,10 +64,10 @@ final class MainController {
   var state: MainState {
     // While a name or icon is being changed, everything here shows the draft.
     let looks = session.editing?.shown(over: echo.looks) ?? echo.looks
-    return MainPresenter.state(
+    let facts = MainFacts(
       panel: echo.panel(looks: looks),
       macs: echo.directory.listed,
-      facts: facts,
+      pages: PageFacts(here: .mac, directory: echo.directory, lastOpened: preferences.lastOpened),
       name: looks.thisDevice.shownName(own: echo.ownName),
       icon: looks.thisDevice.shownIcon(own: echo.ownName),
       looks: looks,
@@ -76,14 +76,9 @@ final class MainController {
       permissions: permissions.states,
       opening: echo.viewer?.visit.connection.opening,
       visiting: echo.viewer?.visit.visiting,
-      visit: visit,
-      session: session
+      visit: visit
     )
-  }
-
-  // What the Macs' pages say beyond their rows.
-  private var facts: PageFacts {
-    PageFacts(here: .mac, directory: echo.directory, lastOpened: preferences.lastOpened)
+    return MainPresenter.state(facts, session: session)
   }
 
   /// Whether the window asks before leaving the Mac open for another.

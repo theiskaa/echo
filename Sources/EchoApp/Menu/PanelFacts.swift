@@ -1,0 +1,28 @@
+import EchoFront
+import EchoHost
+import EchoLink
+import Foundation
+
+/// What the menu bar panel draws from, read as it draws.
+struct PanelFacts {
+  /// Whether this Mac is shared.
+  var sharing: Bool
+  /// The shared Mac's state.
+  var host: HostState
+  /// When the Mac using this one came in.
+  var since: Date?
+  /// The Macs to list, from ``MacDirectory/listed``.
+  var macs: [ListedMac]
+  /// Where opening a Mac has got to.
+  var connection: Connection
+  /// What went wrong, if anything.
+  var problem: Problem?
+  /// Whether a look is under way, so an empty list says so rather than that nothing was found.
+  var looking = false
+  /// The address of the Mac open here, until its visit ends.
+  var visiting: String?
+  /// The names and icons the person chose, which the rows show over the Macs' own.
+  var looks = MacLooks()
+  /// The time now, for when the Mac using this one came in if not known.
+  var now: Date
+}

@@ -14,131 +14,87 @@ enum SettingsPresenter {
   /// - Parameters:
   ///   - session: The window's own state: the section, the sidebar, the window buttons and this Mac's name and icon
   ///     while they are changed here.
-  ///   - sharing: Whether this Mac is shared.
-  ///   - name: This Mac's own name.
-  ///   - macs: The paired Macs.
-  ///   - others: The Macs found that are neither paired nor allowed here.
-  ///   - looks: The names and icons shown, with this Mac's as the editor shows them while it is open.
-  ///   - preferences: The person's choices.
-  ///   - recording: Whether the control shortcut is being recorded.
-  ///   - typed: What the last key typed while recording did.
-  ///   - permissions: Whether each permission is on.
-  ///   - openAtLogin: Whether Echo opens at login.
-  ///   - openAtLoginFailed: Whether the last change to it didn't take.
-  ///   - openAtLoginWaits: Whether it is on but waits for approval in System Settings.
-  ///   - problem: What went wrong, if anything.
-  ///   - reopening: Whether Echo is reopening.
-  ///   - version: The app's version and build.
-  ///   - updates: Whether this build can update itself.
-  ///   - macOS: The version of macOS, which names the permissions.
-  ///   - pairCode: What the sheet that pairs an iPhone or iPad keeps while it is up; nil when it isn't.
-  ///   - request: The Mac asking to use this one now, if any, which that sheet asks about once it scanned the code.
-  ///   - left: The time left to answer that request.
+  ///   - facts: Everything else it draws from.
   /// - Returns: What Settings draws.
-  static func state(
-    session: SettingsSession,
-    sharing: Bool,
-    name: String,
-    macs: [PairedMac],
-    others: [ListedMac] = [],
-    looks: MacLooks = MacLooks(),
-    preferences: PreferenceValues,
-    recording: Bool = false,
-    typed: ShortcutTyped? = nil,
-    permissions: [Permission: Bool],
-    openAtLogin: Bool,
-    openAtLoginFailed: Bool = false,
-    openAtLoginWaits: Bool = false,
-    problem: Problem?,
-    reopening: Bool = false,
-    version: (number: String, build: String),
-    updates: Bool,
-    macOS: OperatingSystemVersion,
-    pairCode: PairCodeSession? = nil,
-    request: PairingRequest? = nil,
-    left: Duration = .zero
-  ) -> SettingsState {
-    let pages = sections.compactMap { section -> SettingsPage? in
-      let content: SettingsContent? =
-        switch section {
-        case .sharing:
-          .sharing(
-            sharingPage(
-              sharing: sharing,
-              name: name,
-              looks: looks,
-              editing: session.editing,
-              preferences: preferences,
-              permissions: permissions,
-              openAtLogin: openAtLogin,
-              openAtLoginFailed: openAtLoginFailed,
-              openAtLoginWaits: openAtLoginWaits,
-              problem: problem,
-              reopening: reopening,
-              macOS: macOS
-            )
-          )
-        case .macs:
-          .macs(macsPage(macs: macs, others: others, looks: looks))
-        case .picture:
-          .picture(picturePage(preferences))
-        case .keyboard:
-          .keyboard(
-            keyboardPage(
-              preferences,
-              recording: recording,
-              typed: typed,
-              accessibility: permissions[.accessibility] == true,
-              macOS: macOS
-            )
-          )
-        case .about:
-          .about(
-            AboutPageState(
-              name: MenuWords.title,
-              version: AboutWords.version(version.number, version.build),
-              note: SettingsWords.aboutNote,
-              checksForUpdates: updates
-                ? SwitchRowState(
-                  title: SettingsWords.checksForUpdates,
-                  detail: SettingsWords.checksForUpdatesDetail,
-                  isOn: preferences.checksForUpdates,
-                  symbol: "arrow.triangle.2.circlepath"
-                ) : nil
-            )
-          )
-        // iOS's own, which the Mac's Settings doesn't list.
-        case .general, .touch:
-          nil
-        }
-      return content.map { SettingsPage(section: section, title: section.title, lead: lead(section), content: $0) }
+  static func state(session: SettingsSession, facts: SettingsFacts) -> SettingsState {
+    let pages = sections.compactMap { section in
+      content(of: section, editing: session.editing, facts)
+        .map { SettingsPage(section: section, title: section.title, lead: lead(section), content: $0) }
     }
     return SettingsState(
-      sidebar: SettingsSidebarState(
-        mode: session.sidebar,
-        toggle: SidebarToggleState(
-          show: MainWords.showSidebar,
-          hide: MainWords.hideSidebar,
-          keys: MenuKeys.sidebar.shown
-        ),
-        thisMac: ThisMacSummary(
-          name: looks.thisDevice.shownName(own: name),
-          symbol: looks.thisDevice.shownIcon(own: name)
-            .symbol,
-          status: sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
-          isSharing: sharing
-        ),
-        sections: sections.map { SettingsSectionRow(section: $0, title: $0.title) },
-        selected: session.section,
-        label: SettingsWords.sections,
-        version: SettingsWords.appVersion(version.number)
-      ),
+      sidebar: sidebar(session, facts),
       title: SettingsWords.title,
       sectionTitle: session.section.title,
       pages: pages,
       windowButtons: session.windowButtons,
-      pairCode: Self.pairCode(pairCode, sharing: sharing, request: request, left: left),
-      showsPairCode: pairCode?.isShown == true
+      pairCode: Self.pairCode(facts.pairCode, sharing: facts.sharing, request: facts.request, left: facts.left),
+      showsPairCode: facts.pairCode?.isShown == true
+    )
+  }
+
+  // A section's page; nil for iOS's own sections, which the Mac's Settings doesn't list.
+  private static func content(of section: SettingsSection, editing: MacEdit?, _ facts: SettingsFacts)
+    -> SettingsContent?
+  {
+    switch section {
+    case .sharing:
+      .sharing(sharingPage(facts, editing: editing))
+    case .macs:
+      .macs(macsPage(macs: facts.macs, others: facts.others, looks: facts.looks))
+    case .picture:
+      .picture(picturePage(facts.preferences))
+    case .keyboard:
+      .keyboard(
+        keyboardPage(
+          facts.preferences,
+          recording: facts.recording,
+          typed: facts.typed,
+          accessibility: facts.permissions[.accessibility] == true,
+          macOS: facts.macOS
+        )
+      )
+    case .about:
+      .about(aboutPage(facts))
+    case .general, .touch:
+      nil
+    }
+  }
+
+  private static func aboutPage(_ facts: SettingsFacts) -> AboutPageState {
+    AboutPageState(
+      name: MenuWords.title,
+      version: AboutWords.version(facts.version.number, facts.version.build),
+      note: SettingsWords.aboutNote,
+      checksForUpdates: facts.updates
+        ? SwitchRowState(
+          title: SettingsWords.checksForUpdates,
+          detail: SettingsWords.checksForUpdatesDetail,
+          isOn: facts.preferences.checksForUpdates,
+          symbol: "arrow.triangle.2.circlepath"
+        ) : nil
+    )
+  }
+
+  private static func sidebar(_ session: SettingsSession, _ facts: SettingsFacts) -> SettingsSidebarState {
+    let thisMac = facts.looks.thisDevice
+    return SettingsSidebarState(
+      mode: session.sidebar,
+      toggle: SidebarToggleState(
+        show: MainWords.showSidebar,
+        hide: MainWords.hideSidebar,
+        keys: MenuKeys.sidebar.shown
+      ),
+      thisMac: ThisMacSummary(
+        name: thisMac.shownName(own: facts.name),
+        symbol: thisMac.shownIcon(own: facts.name)
+          .symbol,
+        status: facts.sharing ? SettingsWords.thisMacSharing : SettingsWords.thisMacNotShared,
+        isSharing: facts.sharing
+      ),
+      sections: sections.map { SettingsSectionRow(section: $0, title: $0.title) },
+      selected: session.section,
+      label: SettingsWords.sections,
+      version: SettingsWords.appVersion(facts.version.number)
     )
   }
 

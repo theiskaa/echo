@@ -24,39 +24,45 @@ struct SetupPresenterTests {
     problem: Problem? = nil
   ) -> SetupState {
     SetupPresenter.state(
-      sharing: true,
-      onTailnet: tailnet,
-      onNetwork: [],
-      tailscaleInstalled: tailscaleInstalled,
-      preferences: preferences,
-      permissions: [:],
-      problem: problem,
-      reopening: false,
-      macOS: macOS
+      SetupFacts(
+        sharing: true,
+        onTailnet: tailnet,
+        onNetwork: [],
+        tailscaleInstalled: tailscaleInstalled,
+        preferences: preferences,
+        permissions: [:],
+        problem: problem,
+        reopening: false,
+        macOS: macOS
+      )
     )
   }
 
   @Test("Setup asks for Screen Recording only while sharing, and is ready once every permission it shows is on")
   func setup() {
     let viewing = SetupPresenter.state(
-      sharing: false,
-      onTailnet: [],
-      onNetwork: [],
-      tailscaleInstalled: true,
-      preferences: preferences,
-      permissions: [.accessibility: true],
-      macOS: macOS
+      SetupFacts(
+        sharing: false,
+        onTailnet: [],
+        onNetwork: [],
+        tailscaleInstalled: true,
+        preferences: preferences,
+        permissions: [.accessibility: true],
+        macOS: macOS
+      )
     )
     #expect(viewing.permissions.map(\.id) == [Permission.accessibility.rawValue])
     #expect(viewing.isReady)
     let sharing = SetupPresenter.state(
-      sharing: true,
-      onTailnet: [FoundMac(name: "work", address: "work", online: true)],
-      onNetwork: [FoundMac(name: "Studio", address: "studio.local", online: true)],
-      tailscaleInstalled: true,
-      preferences: preferences,
-      permissions: [.accessibility: true],
-      macOS: macOS
+      SetupFacts(
+        sharing: true,
+        onTailnet: [FoundMac(name: "work", address: "work", online: true)],
+        onNetwork: [FoundMac(name: "Studio", address: "studio.local", online: true)],
+        tailscaleInstalled: true,
+        preferences: preferences,
+        permissions: [.accessibility: true],
+        macOS: macOS
+      )
     )
     #expect(!sharing.isReady)
     #expect(sharing.status == SetupWords.left([SettingsWords.screenRecording]))

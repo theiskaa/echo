@@ -9,42 +9,27 @@ import SwiftUI
 enum PanelPresenter {
   /// The panel.
   ///
-  /// - Parameters:
-  ///   - sharing: Whether this Mac is shared.
-  ///   - host: The shared Mac's state.
-  ///   - since: When the Mac using this one came in.
-  ///   - macs: The Macs to list, from ``MacDirectory/listed``.
-  ///   - connection: Where opening a Mac has got to.
-  ///   - problem: What went wrong, if anything.
-  ///   - looking: Whether a look is under way, so an empty list says so rather than that nothing was found.
-  ///   - visiting: The address of the Mac open here, until its visit ends.
-  ///   - looks: The names and icons the person chose, which the rows show over the Macs' own.
-  ///   - now: The time now, for when the Mac using this one came in if not known.
+  /// - Parameter facts: What it draws from.
   /// - Returns: What the panel draws.
-  static func state(
-    sharing: Bool,
-    host: HostState,
-    since: Date?,
-    macs: [ListedMac],
-    connection: Connection,
-    problem: Problem?,
-    looking: Bool = false,
-    visiting: String? = nil,
-    looks: MacLooks = MacLooks(),
-    now: Date
-  ) -> PanelState {
-    PanelState(
+  static func state(_ facts: PanelFacts) -> PanelState {
+    let (sharing, macs, looks, problem) = (facts.sharing, facts.macs, facts.looks, facts.problem)
+    return PanelState(
       shareTitle: MenuWords.share,
       shareDetail: sharing ? MenuWords.sharingOn : MenuWords.sharingOff,
       isSharing: sharing,
       callout: problem.flatMap(callout),
       problemLine: problem.flatMap(line),
-      person: person(host, since: since ?? now, looks: looks),
+      person: person(facts.host, since: facts.since ?? facts.now, looks: looks),
       section: MacWords.yourMacs,
       macs: macs.map {
-        MacRowPresenter.row($0, look: looks.look(of: $0), opening: connection.opening, visiting: visiting)
+        MacRowPresenter.row(
+          $0,
+          look: looks.look(of: $0),
+          opening: facts.connection.opening,
+          visiting: facts.visiting
+        )
       },
-      isLooking: looking && macs.isEmpty,
+      isLooking: facts.looking && macs.isEmpty,
       lookingTitle: MacWords.lookingForMacs,
       emptyTitle: MenuWords.noMacsTitle,
       emptyDetail: MenuWords.noMacsDetail,
