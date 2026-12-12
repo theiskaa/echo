@@ -9,8 +9,9 @@ import Security
 public struct Seal: @unchecked Sendable {
   private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
 
-  // Unchecked: SecKey is an immutable Core Foundation object, safe to share between threads.
-  private let privateKey: SecKey
+  // Unchecked: SecKey is an immutable Core Foundation object, safe to share between threads. A seal made for reading
+  // holds no private key.
+  private let privateKey: SecKey?
   private let publicKey: SecKey
   private let counter: SealCounter
 
@@ -28,6 +29,18 @@ public struct Seal: @unchecked Sendable {
     self.counter = counter
   }
 
+  private init(checking publicKey: SecKey, counter: SealCounter) {
+    privateKey = nil
+    self.publicKey = publicKey
+    self.counter = counter
+  }
+
+  /// The same seal for a reader that must change nothing: it checks what this Mac signed and reads the newest serial,
+  /// and can neither sign nor record one, so no list can be saved under it.
+  var readOnly: Seal {
+    Seal(checking: publicKey, counter: counter.readOnly)
+  }
+
   /// The newest serial a list was saved under, or nil when it can't be read now.
   var latest: UInt64? {
     counter.read()
@@ -42,12 +55,12 @@ public struct Seal: @unchecked Sendable {
     counter.write(serial)
   }
 
-  /// The signature of `data`, or nil when the key can't sign.
+  /// The signature of `data`, or nil when the key can't sign, as a seal made for reading never can.
   ///
   /// - Parameter data: The bytes.
   /// - Returns: The signature.
   func sign(_ data: Data) -> Data? {
-    SecKeyCreateSignature(privateKey, Self.algorithm, data as CFData, nil) as Data?
+    privateKey.flatMap { SecKeyCreateSignature($0, Self.algorithm, data as CFData, nil) as Data? }
   }
 
   /// Whether `signature` is this Mac's signature of `data`.

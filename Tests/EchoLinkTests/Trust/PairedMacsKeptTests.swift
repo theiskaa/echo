@@ -35,12 +35,20 @@ struct PairedMacsKeptTests {
     #expect(writes.withLock { $0 } == 0)
   }
 
-  @Test("with no key kept there are no Macs")
-  func noKey() throws {
+  @Test("the seal the kept list is read by can sign nothing, so no list can be saved under it")
+  func readingSealSavesNothing() throws {
+    let seal = TestSeal.make()
     let keeping = ListKeeping.unsaved()
-    try PairedMacs([work])
-      .save(to: keeping, seal: TestSeal.make(), after: 0)
-    #expect(PairedMacsStore.kept(keeping: keeping, seal: nil).isEmpty)
+    let saved = try PairedMacs([work])
+      .save(to: keeping, seal: seal, after: 0)
+    let before = keeping.read()
+    #expect(throws: LinkError.pairedMacsUnsaved) {
+      try PairedMacs([work, home])
+        .save(to: keeping, seal: seal.readOnly, after: saved)
+    }
+    #expect(keeping.read() == before)
+    #expect(seal.latest == saved)
+    #expect(PairedMacsStore.kept(keeping: keeping, seal: seal) == [work])
   }
 
   @Test("a list this device didn't sign gives no Macs")

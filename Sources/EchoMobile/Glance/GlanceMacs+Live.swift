@@ -8,9 +8,8 @@
     /// nothing is signed or written, and nothing goes on the network. Before the device's first unlock since it
     /// started, when the Keychain says nothing, there are no Macs.
     static let live = GlanceMacs {
-      let paired = PairedMacsStore.kept(keeping: .keychain(), seal: Identity.keptSeal())
       let kept = MobilePreferences.keptMacs(in: .standard)
-      return GlanceList.macs(paired: paired, looks: kept.looks, lastOpened: kept.lastOpened)
+      return GlanceList.macs(paired: PairedMacsStore.kept(), looks: kept.looks, lastOpened: kept.lastOpened)
     }
   }
 #endif
