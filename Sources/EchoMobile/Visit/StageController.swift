@@ -211,7 +211,7 @@ final class StageController {
   ///   - address: Its address, as the list of Macs has it.
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
-  ///   - scale: Fit, or 100%; nil for the scale a visit opens at.
+  ///   - scale: Fit, or 100%; nil for the scale a visit opens at, or the one already kept for the visit under way.
   ///   - first: What came before the dial on the way to the visit's first picture.
   func open(
     _ address: String,
@@ -223,7 +223,9 @@ final class StageController {
     asked()
     counted?.opened = true
     visit.connect(to: address, called: name, expecting: key, counting: first)
-    restoring = scale.flatMap { scale in visit.shown.map { ($0.serial, scale) } }
+    if let scale {
+      restoring = visit.shown.map { ($0.serial, scale) }
+    }
     endCountIfOver()
   }
 

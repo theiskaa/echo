@@ -129,6 +129,22 @@ struct StageControllerTests {
     await eventually { !closed.all.isEmpty }
   }
 
+  @Test(
+    "Open on the Mac a scene made again is already opening keeps the scale that Mac was left at",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func openAgainKeepsScale() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    stage.enter(.active)
+    stage.open("Studio.local", called: "Studio", expecting: hostKey, at: .actual)
+    stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.onStage == true }
+    await eventually { stage.visit.shown?.chrome.scale == .actual }
+  }
+
   @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
   func keptUntilBack() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
