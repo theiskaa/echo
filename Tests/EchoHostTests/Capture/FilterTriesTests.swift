@@ -28,7 +28,9 @@ struct FilterTriesTests {
 
   @Test("the looks for a window end inside the wait for it, so the wait is answered by a picture that stopped")
   func insideTheWait() {
-    #expect(FilterTries.longest < HiddenWindows.longestWait)
+    // A wait follows every look that missed, the last one too.
+    let looking = FilterTries.lookEvery * (FilterTries.looksAgain + 1)
+    #expect(looking < HiddenWindows.longestWait)
   }
 
   @Test("a listing that misses a window which must reach no viewer goes to the stream only if the stream shows it too")

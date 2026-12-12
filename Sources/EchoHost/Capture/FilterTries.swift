@@ -26,11 +26,6 @@ struct FilterTries {
     looked > Self.looksAgain
   }
 
-  /// The longest the looks for a window last.
-  static var longest: Duration {
-    lookEvery * (looksAgain + 1)
-  }
-
   /// A listing failed, or the stream didn't take its filter.
   mutating func failed() {
     failures += 1
