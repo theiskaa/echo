@@ -36,7 +36,7 @@
       // The thermal state is read before its notification is followed, as Foundation asks.
       var readings = SignalReadings()
       read(device, into: &readings.facts)
-      var battery = Self.battery(device)
+      var battery = Battery(device).line
       Log.saving.notice("Battery: \(battery, privacy: .public)")
       let (changes, changed) = AsyncStream<Change>.makeStream()
       let center = NotificationCenter.default
@@ -58,7 +58,7 @@
         switch change {
         case .device:
           read(device, into: &readings.facts)
-          let now = Self.battery(device)
+          let now = Battery(device).line
           if now != battery {
             battery = now
             Log.saving.notice("Battery: \(now, privacy: .public)")
@@ -76,32 +76,13 @@
       }
     }
 
-    // The device's heat, Low Power Mode and power as they are now. A battery whose state isn't known counts as
-    // unplugged.
+    // The device's heat, Low Power Mode and power as they are now.
     @MainActor
     private static func read(_ device: UIDevice, into facts: inout SavingFacts) {
       let process = ProcessInfo.processInfo
       facts.heat = Heat(process.thermalState)
       facts.lowPowerMode = process.isLowPowerModeEnabled
-      facts.onPower = device.batteryState == .charging || device.batteryState == .full
-    }
-
-    // The battery's level and state, as the log says them.
-    @MainActor
-    private static func battery(_ device: UIDevice) -> String {
-      let state =
-        switch device.batteryState {
-        case .unplugged: "unplugged"
-        case .charging: "charging"
-        case .full: "full"
-        case .unknown: "state unknown"
-        @unknown default: "state unknown"
-        }
-      // The level is below zero while it isn't known.
-      guard device.batteryLevel >= 0 else {
-        return state
-      }
-      return "\(Double(device.batteryLevel).formatted(.percent.precision(.fractionLength(0)))), \(state)"
+      facts.onPower = Battery(device).onPower
     }
   }
 #endif
