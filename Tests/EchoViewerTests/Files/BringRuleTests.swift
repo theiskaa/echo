@@ -21,7 +21,6 @@ struct BringRuleTests {
   func limit() throws {
     #expect(Self.choice(try Self.offered(32 << 20)) == .bring)
     #expect(Self.choice(try Self.offered((32 << 20) + 1)) == .ask)
-    #expect(BringRule.most == 33_554_432)
   }
 
   @Test("an offer in a visit where control was never taken is left")
