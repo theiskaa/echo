@@ -53,7 +53,7 @@ struct HomeList: View {
               .padding(.horizontal, HomeLayout.headingInset)
           }
         }
-        .frame(maxWidth: SheetLayout.column)
+        .frame(maxWidth: SheetLayout.column, alignment: .leading)
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
