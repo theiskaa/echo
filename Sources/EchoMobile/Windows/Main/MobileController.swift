@@ -1001,8 +1001,11 @@ final class MobileController {
     }
   }
 
-  // A list of a paired Mac's tailnet's Macs came during a visit: looked for at once, so they show while it goes on.
+  // A list of a paired Mac's tailnet's Macs came during a visit, in place of the one it gave before: what the old one
+  // alone named goes at once, also from the look under way, and the new one is looked for at once, so its Macs show
+  // while the visit goes on.
   private func lookAgain() {
+    search.keepOnTailnet(preferences.tailnets.macs(at: .now))
     guard case .success(let device) = device else {
       return
     }

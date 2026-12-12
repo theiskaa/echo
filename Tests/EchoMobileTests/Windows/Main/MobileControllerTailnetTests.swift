@@ -162,6 +162,55 @@ struct MobileControllerTailnetTests {
     #expect(kept.map(\.name) == ["isswork"])
   }
 
+  @Test("a list a paired Mac hands over in place of its last takes the old one's waiting Macs off the look under way")
+  func replacedListDropsWaiting() async throws {
+    let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
+    let numbers: ClosedRange<UInt8> = 2...7
+    preferences.tailnets.heard(try numbers.map { try mac("m\($0)", $0) }, from: work.key, at: .now)
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: work.key)
+    defer { close() }
+    let asked = Recorder<String>()
+    let released = Recorder<Bool>()
+    let controller = try await controller(
+      paired: [work],
+      ask: { [work] address, _, _ in
+        asked.record(address)
+        guard address != "Work.local" else {
+          return .sharing(work.key)
+        }
+        // Unstructured: a look stopped still waits, as a handshake under way would.
+        await Task {
+          while released.all.isEmpty {
+            await Task.yield()
+          }
+        }
+        .value
+        return .noAnswer
+      },
+      dial: { _, _, _, _, _ in viewer }
+    )
+    controller.enter(.active)
+    await eventually { asked.all.count == 5 }
+    controller.send(.main(.open(id: "Work.local")))
+    try await host.welcome(as: "Work")
+    while true {
+      if case .tailnetWanted = try await host.control.receive() {
+        break
+      }
+    }
+    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [])))
+    await eventually {
+      let stored = MobilePreferences(suite.defaults, kind: .iPhone)
+      return stored.tailnets.macs(at: .now)
+        .isEmpty
+    }
+    released.record(true)
+    await eventually { asked.all.filter { $0 == "Work.local" }.count > 1 }
+    await settle()
+    #expect(asked.all.filter { $0.hasPrefix("100.64.0.") }.count == 4)
+  }
+
   @Test("forgetting a Mac takes the Macs only its list had off the list at once, with no look to wait for")
   func forgottenRowsGo() async throws {
     let preferences = MobilePreferences(suite.defaults, kind: .iPhone)
