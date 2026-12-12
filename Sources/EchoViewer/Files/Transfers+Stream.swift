@@ -73,9 +73,9 @@ extension Transfers {
     if let root = unreadableRoot.withLock({ $0 }) {
       shown.name = root
     }
-    let (handed, over) = queue.withLock { $0.sending }
+    let (handed, over) = queue.withLock { $0.sending(now: .now) }
     await stream.end()
-    pacing.ended(end, handed: handed, of: total, over: over ?? .now)
+    pacing.ended(end, handed: handed, of: total, over: over)
     return end
   }
 
@@ -162,7 +162,8 @@ extension Transfers {
     }
   }
 
-  // The transfer's sending is over, and the other Mac is given time to end its side.
+  // The transfer's sending is over, and the other Mac is given time to end its side. The time is the continuous
+  // clock's, not the one given, as the side pace times a transfer on it for the log.
   private nonisolated func over() {
     queue.withLock { $0.sendingOver(at: .now) }
   }

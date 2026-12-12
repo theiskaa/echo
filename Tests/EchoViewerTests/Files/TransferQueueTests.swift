@@ -51,7 +51,7 @@ struct TransferQueueTests {
     #expect(queue.sent(4, of: 1_000) == nil)
     #expect(queue.sent(995, of: 1_000)?.stage == .sending(sent: 995, of: 1_000))
     #expect(queue.sent(1_000, of: 1_000)?.stage == .sending(sent: 1_000, of: 1_000))
-    #expect(queue.sending.handed == 1_000)
+    #expect(queue.handed == 1_000)
   }
 
   @Test("a cancel reaches the sender once, and changes nothing once every byte is handed over")

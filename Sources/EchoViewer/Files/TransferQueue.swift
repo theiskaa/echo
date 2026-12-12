@@ -27,9 +27,10 @@ struct TransferQueue {
   private var current: TransferReport?
   private var wake: Hook?
   private var cancel: Hook?
-  // The bytes of files the transfer under way handed to the link so far, and when its sending was over, if the other
-  // Mac was then given time to end its side.
-  private var handed: UInt64 = 0
+  /// The bytes of files the transfer under way handed to the link so far.
+  private(set) var handed: UInt64 = 0
+  // When the transfer's sending was over, if the other Mac was then given time to end its side: on the continuous
+  // clock, as the side pace times a transfer from its own start on it for the log, and on nothing else.
   private var over: ContinuousClock.Instant?
   // Each paste's hold until its transfer ends, with where the paste waiting on it hears how it ended, by the paste's
   // number; the last number given, and the one under way.
@@ -50,9 +51,13 @@ struct TransferQueue {
     current?.stage
   }
 
-  /// What the transfer under way handed to the link so far, and when its sending was over, if it is.
-  var sending: (handed: UInt64, over: ContinuousClock.Instant?) {
-    (handed, over)
+  /// What the transfer under way handed to the link so far, and when its sending was over, for the side pace's log.
+  ///
+  /// - Parameter now: The time now on the continuous clock, taken as when it was over if the other Mac was never
+  ///   given time to end its side.
+  /// - Returns: The bytes handed, and when the sending was over.
+  func sending(now: ContinuousClock.Instant) -> (handed: UInt64, over: ContinuousClock.Instant) {
+    (handed, over ?? now)
   }
 
   /// A drop or paste joins those waiting. A paste made while no session serves would land late, over whatever was
@@ -246,7 +251,7 @@ struct TransferQueue {
 
   /// The transfer's sending is over, and the other Mac is given time to end its side.
   ///
-  /// - Parameter now: When.
+  /// - Parameter now: When, on the continuous clock the side pace times transfers by.
   mutating func sendingOver(at now: ContinuousClock.Instant) {
     over = now
   }
