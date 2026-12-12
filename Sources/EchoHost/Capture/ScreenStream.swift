@@ -14,7 +14,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
   /// The time between two captures at their fastest, in nanoseconds of host time.
   static let interval = 1_000_000_000 / UInt64(perSecond)
   // The picture keeps only the newest capture, so one buffer is ever held here; the rest are ScreenCaptureKit's to
-  // fill while that one is converted.
+  // fill while that one is converted. Not measured: whether fewer ever leave a capture waiting, which needs Screen
+  // Recording to time.
   private static let depth = 3
 
   private let stream: SCStream

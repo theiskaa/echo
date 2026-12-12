@@ -3,6 +3,7 @@ import CoreGraphics
 /// What changed in a picture, as tiles of 32 pixels: rectangles that overlap, within one capture or over several in a
 /// row, count once, so a region redrawn by every capture of a scroll is that region, not that region many times.
 struct ChangedArea: Equatable, Sendable {
+  // Not measured: how well another size predicts a frame's bytes.
   private static let tile = 32
 
   private let width: Int

@@ -25,7 +25,8 @@ struct FrameLine {
     case sent(EncodedFrame)
   }
 
-  // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke.
+  // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke. Not
+  // measured: how many drops in a row a busy moment brings.
   static let failuresBeforeRemake = 3
   // How soon a picture that couldn't be converted is tried again: about three frames at 60 Hz, as a conversion fails
   // only while its buffer pool is spent, which frees as the frames before it go. The one encode out holds its buffer
