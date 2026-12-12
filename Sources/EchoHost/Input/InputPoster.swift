@@ -8,11 +8,12 @@ import Synchronization
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
 /// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. A held key's
-/// repeat that waited behind something slow, as a drop, goes only if nothing newer of its key came meanwhile
-/// (``WaitingRepeats``).
+/// repeat that waited behind something slow, as a drop, goes only if nothing newer of its key, no release and no lock
+/// came meanwhile (``WaitingRepeats``), and repeats go no faster than this Mac's own (``RepeatSpacing``).
 actor InputPoster {
   private enum Order {
     case post(InputMessage, repeat: Int?)
+    case pace(KeyRepeatPace)
     case show(UInt32)
     case layout(LayoutTable)
     case lock(Bool)
@@ -29,6 +30,9 @@ actor InputPoster {
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
   private let waiting = Mutex(WaitingRepeats())
+  private let send: @Sendable (CGEvent) -> Void
+  private let elapsed: @Sendable () -> Duration
+  private var spacing = RepeatSpacing()
   private var state = InputState()
   private var display: UInt32 = 0
   private var table = LayoutTable()
@@ -44,12 +48,16 @@ actor InputPoster {
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - dropping: Drops files at a point, as a person's drag would; whether the place there took them.
+  ///   - clock: What repeats are spaced on.
+  ///   - send: Posts one event: to the session event tap.
   init?(
     clipboard: Clipboard,
     opening: SystemOpening,
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
-    dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool
+    dropping: @escaping @Sendable ([URL], CGPoint) async -> Bool,
+    clock: any Clock<Duration> = ContinuousClock(),
+    send: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }
   ) {
     // A source of its own, so this Mac's own keyboard state never mixes into what the viewer sends.
     guard let source = CGEventSource(stateID: .privateState) else {
@@ -61,6 +69,8 @@ actor InputPoster {
     self.shortcuts = shortcuts
     self.refused = refused
     self.dropping = dropping
+    elapsed = clock.elapsed()
+    self.send = send
     (queue, orders) = AsyncStream<Order>.makeStream()
   }
 
@@ -96,7 +106,15 @@ actor InputPoster {
 
   /// The screen locked or unlocked; locking lets go of everything, and nothing is posted until it unlocks.
   nonisolated func lock(_ locked: Bool) {
-    orders.yield(.lock(locked))
+    waiting.withLock { waiting in
+      waiting.lock(locked)
+      _ = orders.yield(.lock(locked))
+    }
+  }
+
+  /// How a held key repeats here, as just read: repeats go no faster from now.
+  nonisolated func pace(_ pace: KeyRepeatPace) {
+    orders.yield(.pace(pace))
   }
 
   /// Drops files where the viewer let them go, after the input before it; the input after it waits for it, as it
@@ -127,7 +145,10 @@ actor InputPoster {
 
   /// Lets go of everything held, then ends ``work()``.
   nonisolated func finish() {
-    orders.yield(.letGo)
+    waiting.withLock { waiting in
+      waiting.cut()
+      _ = orders.yield(.letGo)
+    }
     orders.finish()
   }
 
@@ -137,7 +158,7 @@ actor InputPoster {
       guard !locked else {
         return
       }
-      if let number, case .key(let key) = message, waiting.withLock({ $0.isStale(number, of: key.code) }) {
+      if case .key(let key) = message, !spaced(key, repeat: number) {
         return
       }
       switch message {
@@ -148,6 +169,8 @@ actor InputPoster {
       default:
         deliver(message)
       }
+    case .pace(let pace):
+      spacing.pace = pace
     case .show(let display):
       self.display = display
     case .layout(let table):
@@ -195,9 +218,23 @@ actor InputPoster {
         pointerOntoShown()
       }
       for event in InputEvents.shortcut(shortcut, holding: state.modifiers, source: source) {
-        event.post(tap: .cgSessionEventTap)
+        send(event)
       }
     }
+  }
+
+  // Whether a key goes at its turn: a repeat goes unless something queued after it made it stale or it comes sooner
+  // than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
+  private func spaced(_ key: Key, repeat number: Int?) -> Bool {
+    guard let number else {
+      if key.down {
+        spacing.down(key.code, at: elapsed())
+      } else {
+        spacing.up(key.code)
+      }
+      return true
+    }
+    return !waiting.withLock { $0.isStale(number, of: key.code) } && spacing.allows(key.code, at: elapsed())
   }
 
   // The pointer goes onto the display shown, where the viewer left it or to its middle, when it is on another.
@@ -208,8 +245,9 @@ actor InputPoster {
       return
     }
     at = point
-    InputEvents.move(to: point, buttons: [], modifiers: state.modifiers, source: source)?
-      .post(tap: .cgSessionEventTap)
+    if let event = InputEvents.move(to: point, buttons: [], modifiers: state.modifiers, source: source) {
+      send(event)
+    }
   }
 
   private func deliver(_ message: InputMessage) {
@@ -238,7 +276,7 @@ actor InputPoster {
     case .text(let text):
       // The key it may become goes down and up at once, so nothing of it is noted as held.
       for event in InputEvents.typed(text.text, held: state.modifiers, table: table, source: source) {
-        event.post(tap: .cgSessionEventTap)
+        send(event)
       }
       return
     case .letGo:
@@ -247,22 +285,27 @@ actor InputPoster {
     case .frameAck, .clipboard, .draggedOut, .systemAction:
       return
     }
-    event?.post(tap: .cgSessionEventTap)
+    if let event {
+      send(event)
+    }
   }
 
   private func release() {
+    spacing.letGo()
     let held = state.held
     for code in held.keys {
-      if let key = Key(code: code, down: false, modifiers: []) {
-        InputEvents.key(key, repeating: false, source: source)?
-          .post(tap: .cgSessionEventTap)
+      if let key = Key(code: code, down: false, modifiers: []),
+        let event = InputEvents.key(key, repeating: false, source: source)
+      {
+        send(event)
       }
     }
     if let point = at {
       for button in held.buttons {
-        if let click = Click(button: button, down: false, count: 1, x: 0, y: 0) {
-          InputEvents.click(click, at: point, modifiers: [], source: source)?
-            .post(tap: .cgSessionEventTap)
+        if let click = Click(button: button, down: false, count: 1, x: 0, y: 0),
+          let event = InputEvents.click(click, at: point, modifiers: [], source: source)
+        {
+          send(event)
         }
       }
     }

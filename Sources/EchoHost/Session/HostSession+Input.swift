@@ -186,7 +186,8 @@ extension HostSession {
   }
 
   /// The gate follows the lock, and the viewer is told as the screen locks and unlocks. Locking lets go of every key
-  /// held here, so none counts as held for when this Mac's key repeat is read again.
+  /// held here, and nothing sent while locked is posted, so none counts as held for when this Mac's key repeat is read
+  /// again.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -194,9 +195,7 @@ extension HostSession {
     var last: Bool?
     for await locked in posting.locks where locked != last {
       wires.gate.lock(locked)
-      if locked {
-        wires.repeatCheck.withLock { $0.forget() }
-      }
+      wires.repeatCheck.withLock { $0.lock(locked) }
       wires.follow.yield(.gate)
       // An unlocked screen at the start is the usual case, and says nothing.
       if last != nil || locked {

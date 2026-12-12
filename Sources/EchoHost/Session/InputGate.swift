@@ -6,7 +6,8 @@ import Synchronization
 /// posted under its lock, and so is the let go as Accessibility shuts it, so no key goes down after that let go. A
 /// class, as its `Mutex` can't be copied.
 final class InputGate: Sendable {
-  private let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, stops: Int)>
+  // Internal, not private, so a test can see that posting holds it.
+  let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, stops: Int)>
 
   /// Creates the gate.
   ///
@@ -75,12 +76,6 @@ final class InputGate: Sendable {
       }
       return post()
     }
-  }
-
-  /// Whether the gate's lock is held now, as while input is posted or let go of under it: checks that the two never
-  /// overlap read it from inside either.
-  var isBusy: Bool {
-    state.withLockIfAvailable { _ in false } ?? true
   }
 
   /// Whether the session was ended from this Mac.

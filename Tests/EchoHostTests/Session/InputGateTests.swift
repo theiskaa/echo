@@ -40,3 +40,10 @@ struct InputGateTests {
     #expect(!gate.admit { true })
   }
 }
+
+extension InputGate {
+  // Whether the gate's lock is held now, read from inside a post or a let go.
+  fileprivate var isBusy: Bool {
+    state.withLockIfAvailable { _ in false } ?? true
+  }
+}

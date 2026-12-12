@@ -51,7 +51,11 @@ extension Posting {
       drags: .live,
       locks: locks,
       pointerShape: { await PointerShapes.current() },
-      keyRepeat: { await RepeatRead.now() },
+      keyRepeat: {
+        let pace = await RepeatRead.now()
+        poster?.pace(pace)
+        return pace
+      },
       follow: { await focus.follow($0.map(CGDisplayBounds)) },
       look: { await focus.look($0) },
       focuses: focuses,

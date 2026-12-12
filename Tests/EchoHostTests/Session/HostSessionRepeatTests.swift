@@ -182,7 +182,7 @@ struct HostSessionRepeatTests {
   }
 
   @Test(
-    "the screen locking lets go of the keys held here, so the first press after it unlocks reads the pace",
+    "the screen locking lets go of the keys held here, and a key sent while locked counts as none, so the first press after it unlocks reads the pace",
     .timeLimit(.minutes(1))
   )
   func lockForgetsHeld() async throws {
@@ -201,6 +201,12 @@ struct HostSessionRepeatTests {
         return notice
       }
       #expect(notice == (locked ? .locked : .unlocked))
+      if locked {
+        // Sent while locked, so never posted: it counts as nothing held.
+        let posted = hands.posted.withLock { $0.count }
+        try await viewer.input.send(SessionFixture.fresh(try key(3, down: true)))
+        await eventually { hands.posted.withLock { $0.count } == posted + 1 }
+      }
     }
     hands.repeating.withLock { $0.now = .off }
     try await viewer.input.send(SessionFixture.fresh(try key(2, down: true)))
