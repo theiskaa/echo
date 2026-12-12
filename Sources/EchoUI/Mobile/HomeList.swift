@@ -45,12 +45,17 @@ struct HomeList<Live: View>: View {
             LookingRow(title: looking)
           }
           if let empty = home.empty {
-            HomeEmpty(empty: empty, actions: oneColumn, send: send)
-              .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height))
+            HomeEmpty(
+              empty: empty,
+              actions: oneColumn,
+              sideBySide: HomeLayout.emptySideBySide(in: room.size),
+              send: send
+            )
+            .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height))
           }
           menuHint
         }
-        .frame(maxWidth: SheetLayout.column, alignment: .leading)
+        .frame(maxWidth: column(in: room.size), alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.frame(in: .global).minX
         } action: { leading in
@@ -118,6 +123,11 @@ struct HomeList<Live: View>: View {
       } action: { leading in
         markLeading = leading
       }
+  }
+
+  // How wide the list's column may grow: wider for the home with no Mac standing its words beside its steps.
+  private func column(in room: CGSize) -> CGFloat {
+    home.empty != nil && HomeLayout.emptySideBySide(in: room) ? HomeLayout.emptyWideColumn : SheetLayout.column
   }
 
   // The corner of a row lifted by its menu: the shared card's one column wide, the row's own beside the page.

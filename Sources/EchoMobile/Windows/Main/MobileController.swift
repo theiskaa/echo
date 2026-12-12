@@ -423,9 +423,12 @@ final class MobileController {
     }
     switch event {
     case .main(.select(.add)):
+      closeEndedInAddsPlace()
       chosen = .add
       front = .page
       stepAside()
+      // A Mac that turned sharing on since the last look is listed on the page that pairs with it.
+      lookForMacs(asked: false)
     case .main(.select(.mac(let id))):
       select(id)
     case .main(.lookAgain):
@@ -605,11 +608,17 @@ final class MobileController {
     scanSheet.close()
   }
 
-  // Whether Echo may use the camera, as the system says now, kept only when it changed.
+  // Whether Echo may use the camera, as the system says now, kept only when it changed. A scanner that couldn't scan
+  // stays so, though the camera is allowed, until it can start.
   private func readCamera() {
+    guard cameraAccess != nil else {
+      return
+    }
     let access = camera.access()
-    if cameraAccess != nil, cameraAccess != access {
-      cameraAccess = access
+    let stillCant = access == .allowed && cameraAccess == .unavailable && !camera.isAvailable()
+    let now = stillCant ? .unavailable : access
+    if cameraAccess != now {
+      cameraAccess = now
     }
   }
 
@@ -868,6 +877,17 @@ final class MobileController {
     began = place
     letIn = false
     return true
+  }
+
+  // A visit that ended where it was asked for, by a name typed, a scan or a Mac no look lists, holds the page for
+  // adding a Mac until its ending is closed; the person asking for that page closes it.
+  private func closeEndedInAddsPlace() {
+    guard let shown = visit?.shown, shown.ended,
+      shown.typed || shown.scanned || !search.directory.listed.contains(where: shown.visits)
+    else {
+      return
+    }
+    send(.main(.viewer(.close)))
   }
 
   // The page just chosen takes the window from the visit under way, which goes on behind it; only a visit whose Mac

@@ -203,6 +203,33 @@ struct MobileControllerTests {
     await eventually { looks.all.count == 2 }
   }
 
+  @Test("asking for the page for adding a Mac looks again, so a Mac that just turned sharing on is listed there")
+  func addLooksAgain() async throws {
+    let looks = Recorder<Int>()
+    let controller = try await controller {
+      looks.record(1)
+      return looks.all.count > 1 ? [FoundMac(name: "studio", address: "Studio.local", online: true)] : []
+    }
+    controller.enter(.active)
+    await eventually { looks.all.count == 1 && controller.state.home.looking == nil }
+    controller.send(.main(.select(.add)))
+    await eventually { looks.all.count == 2 }
+  }
+
+  @Test("asking for the page for adding a Mac closes a visit that ended in its place, and the page shows")
+  func addClosesEnded() async throws {
+    let controller = try await controller(nearby: { [] })
+    controller.enter(.active)
+    controller.stage?.visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
+    await eventually { controller.stage?.visit.shown?.ended == true }
+    controller.send(.main(.select(.add)))
+    #expect(controller.stage?.visit.shown == nil)
+    guard case .add = controller.state.stage else {
+      Issue.record("the page for adding a Mac isn't shown: \(controller.state.stage)")
+      return
+    }
+  }
+
   @Test("no look runs in the background")
   func noLookInBackground() async throws {
     let looks = Recorder<Int>()

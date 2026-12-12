@@ -124,6 +124,16 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan == nil)
   }
 
+  @Test("a camera that still can't scan isn't offered again as the scene comes back")
+  func stillUnavailable() async throws {
+    let (controller, _) = try await window(camera: .test(starts: false))
+    controller.send(.scan(.open))
+    await eventually { scanNote(controller) == MobileWords.cameraUnavailable }
+    controller.enter(.inactive)
+    controller.enter(.active)
+    #expect(scanNote(controller) == MobileWords.cameraUnavailable)
+  }
+
   @Test("a camera that fails with the sheet up closes it and says so on the page, and Scan is back once the scene is")
   func cameraFails() async throws {
     let (controller, _) = try await scanning()

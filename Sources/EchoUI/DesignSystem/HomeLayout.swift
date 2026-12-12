@@ -43,6 +43,13 @@ enum HomeLayout {
   static let emptyIcon: CGFloat = 72
   /// Above and below the home's sections.
   static let listPadding = Spacing.s
+  /// The home with no Mac stands its words beside its steps and buttons in a room wider than tall and lower than
+  /// this, as on a phone held sideways, so the buttons are in sight without a scroll.
+  static let emptyLowRoom: CGFloat = 480
+  /// The words' side of the home with no Mac, when they stand beside its steps and buttons.
+  static let emptyBeside: CGFloat = 260
+  /// How wide the home's column may grow while its words stand beside its steps and buttons.
+  static let emptyWideColumn: CGFloat = 760
 
   /// How far above its place the open card starts as it comes in.
   static let cardEntrance: CGFloat = -8
@@ -64,6 +71,14 @@ enum HomeLayout {
   /// - Returns: The inset; none where the column starts before the place.
   static func markInset(column: CGFloat, place: CGFloat) -> CGFloat {
     max(.zero, column - place)
+  }
+
+  /// Whether the home with no Mac stands its words beside its steps and buttons, rather than over them.
+  ///
+  /// - Parameter room: The list's size.
+  /// - Returns: True in a room wider than tall and lower than ``emptyLowRoom``.
+  static func emptySideBySide(in room: CGSize) -> Bool {
+    room.width > room.height && room.height < emptyLowRoom
   }
 
   /// How tall the home with no Mac stands, so its button sits at the foot of the list's room, at the thumb.

@@ -52,7 +52,7 @@ enum HomeWords {
   }
 
   /// The second step: choosing Pair iPhone or iPad on the Mac and scanning its code, where this device can scan, or
-  /// pairing here with the Mac found nearby or by its Tailscale name, where it can't.
+  /// pairing here with a Mac Echo finds or by its Tailscale name, where it can't.
   ///
   /// - Parameter scans: Whether this device can scan the Mac's code.
   /// - Returns: The step, the names of what to choose on the Mac in bold.
@@ -64,7 +64,7 @@ enum HomeWords {
       )
     } else {
       AttributedString(
-        localized: "Back here, pair it from the Macs nearby, or type its Tailscale name.",
+        localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name.",
         comment: "Home, while this device can't scan and knows no Mac: the second step, done on this device"
       )
     }

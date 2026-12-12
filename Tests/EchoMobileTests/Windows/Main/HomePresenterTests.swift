@@ -169,13 +169,25 @@ struct HomePresenterTests {
     #expect(shown.hint == nil)
   }
 
-  @Test("with no Macs on a device that can't scan, the home's one button is Add a Mac, and pairing is done here")
-  func noMacsNoCamera() throws {
-    let empty = try #require(home([], hasPaired: false, camera: nil).empty)
-    #expect(String(empty.steps[1].characters) == "Back here, pair it from the Macs nearby, or type its Tailscale name.")
-    #expect(empty.action == HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add))))
-    #expect(empty.other == nil)
-    #expect(empty.note == nil)
+  @Test("with no Macs, step 2, the button and the way under it follow whether the camera can scan")
+  func noMacsByCamera() throws {
+    let scan = "Choose Pair iPhone or iPad, then scan the code it shows."
+    let here = "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
+    let cameras: [(CameraAccess?, String, String, String?)] = [
+      (.notAsked, scan, "Scan Code", "Other ways to add a Mac"),
+      (.allowed, scan, "Scan Code", "Other ways to add a Mac"),
+      (.denied, here, "Add a Mac", nil),
+      (.restricted, here, "Add a Mac", nil),
+      (.unavailable, here, "Add a Mac", nil),
+      (nil, here, "Add a Mac", nil),
+    ]
+    for (camera, step, title, other) in cameras {
+      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
+      #expect(String(empty.steps[1].characters) == step)
+      #expect(empty.action.title == title)
+      #expect(empty.other?.title == other)
+    }
+    #expect(home([], hasPaired: false, camera: nil).empty?.note == nil)
   }
 
   @Test("with no Macs once the camera can't scan, the home says why, with Open Settings only where the person said no")

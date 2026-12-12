@@ -214,7 +214,7 @@
     static var homeEmptyCameraDenied: HomeEmptyState {
       var empty = homeEmpty
       empty.steps[1] = AttributedString(
-        localized: "Back here, pair it from the Macs nearby, or type its Tailscale name."
+        localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
       empty.action = HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add)))
       empty.other = nil
