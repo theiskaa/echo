@@ -9,8 +9,8 @@ import SwiftUI
 /// known before it shows. The Mac has no sheet with a bar: its Settings is a window.
 struct SheetBar: View {
   let title: String
-  /// The button's word, such as "Done".
-  let done: String
+  /// The button's word, such as "Done"; nil for a bar with its title alone, where the sheet has its way out elsewhere.
+  let done: String?
   let close: () -> Void
 
   var body: some View {
@@ -43,10 +43,12 @@ struct SheetBar: View {
       .accessibilitySortPriority(1)
   }
 
-  private var button: some View {
-    Button(done, action: close)
-      .buttonStyle(.capsule(.primary, .small))
-      .fixedSize()
+  @ViewBuilder private var button: some View {
+    if let done {
+      Button(done, action: close)
+        .buttonStyle(.capsule(.primary, .small))
+        .fixedSize()
+    }
   }
 }
 

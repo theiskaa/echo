@@ -3,7 +3,8 @@ import SwiftUI
 /// The sheet that scans a Mac's code on iOS: a bar with its title and Cancel, the camera, and under it how to scan, or
 /// for a moment what was wrong with the last read. After a read that opens a visit the sheet stays, so the person
 /// keeps looking where they scanned: the camera gives way to a tick in a green ring where the code was, over the
-/// Mac's name, and a card rises from the foot that says where the visit stands, with its own Cancel. It is generic
+/// Mac's name, and a card rises from the foot that says where the visit stands, with the sheet's one Cancel, which
+/// leaves the bar for it. It is generic
 /// over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the
 /// one Help › Gestures' sheet has.
 struct ScanSheet<Camera: View>: View {
@@ -14,7 +15,7 @@ struct ScanSheet<Camera: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SheetBar(title: state.title, done: state.cancel, close: cancel)
+      SheetBar(title: state.title, done: state.wait == nil ? state.cancel : nil, close: cancel)
       ZStack(alignment: .top) {
         camera
           .frame(maxWidth: .infinity, maxHeight: .infinity)
