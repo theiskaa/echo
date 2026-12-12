@@ -1,0 +1,101 @@
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoHost
+
+@Suite(.timeLimit(.minutes(1)))
+struct PictureFramesTests {
+  private let viewport = Viewport(display: 1, width: 64, height: 48)
+  private let streams = FakeStreams()
+
+  private func picture() -> Picture {
+    Picture(hiding: HiddenWindows(pause: ManualClock.never), showingPointer: false, streaming: streams.streaming)
+  }
+
+  // The next frame, acknowledged as a viewer would.
+  private func next(of picture: Picture, on frames: inout AsyncStream<EncodedFrame>.Iterator) async -> EncodedFrame? {
+    let frame = await frames.next(isolation: #isolation)
+    if let frame {
+      picture.acknowledge(FrameAck(id: frame.id, received: 0), at: 0)
+    }
+    return frame
+  }
+
+  @Test("a capture that waits while an encode is out is replaced by a newer one, so only the newest goes")
+  func newestWins() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.hold(.encode)
+    streams.now.withLock { $0 = 10 }
+    await streams.capture(from: 1)
+    let encode = await streams.waiting(.encode)
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    streams.now.withLock { $0 = 30 }
+    await streams.capture(from: 1)
+    streams.letThrough(.encode)
+    encode?.open()
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 10)
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 30)
+    #expect(streams.encodes == 2)
+    await picture.finish()
+  }
+
+  @Test("a capture that can't be converted is tried again a moment later, and no older picture goes in its place")
+  func convertedAgain() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.now.withLock { $0 = 10 }
+    await streams.capture(from: 1)
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 10)
+    streams.converts.withLock { $0 = false }
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    let retry = await streams.sleeping(.nanoseconds(Int64(Picture.retryAfter)))
+    #expect(streams.encodes == 1)
+    streams.converts.withLock { $0 = true }
+    retry?.open()
+    #expect(await next(of: picture, on: &frames)?.capturedAt == 20)
+    await picture.finish()
+  }
+
+  @Test("a picture the encoder dropped goes again, and after three drops in a row a new encoder gives a key frame")
+  func encoderMadeAgain() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    await streams.capture(from: 1)
+    #expect(await next(of: picture, on: &frames)?.isKey == true)
+    streams.failedEncodes.withLock { $0 = Picture.failuresBeforeRestart }
+    streams.now.withLock { $0 = 20 }
+    await streams.capture(from: 1)
+    let frame = await next(of: picture, on: &frames)
+    #expect(frame?.isKey == true)
+    #expect(frame?.capturedAt == 20)
+    #expect(streams.encodersMade.withLock { $0 } == 2)
+    await picture.finish()
+  }
+
+  @Test("when no new encoder can be made the picture stops, its stream with it, and the viewer is told")
+  func noEncoder() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.makesEncoder.withLock { $0 = false }
+    streams.failedEncodes.withLock { $0 = Picture.failuresBeforeRestart }
+    await streams.capture(from: 1)
+    #expect(await notices.next() == .pictureFailed)
+    #expect(await streams.stopped() == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    await picture.finish()
+  }
+}

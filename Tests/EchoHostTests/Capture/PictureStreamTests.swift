@@ -1,0 +1,232 @@
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoHost
+
+@Suite(.timeLimit(.minutes(1)))
+struct PictureStreamTests {
+  private let viewport = Viewport(display: 1, width: 64, height: 48)
+  private let streams = FakeStreams()
+  private let hidden = HiddenWindows(pause: ManualClock.never)
+
+  private func picture() -> Picture {
+    Picture(hiding: hidden, showingPointer: false, streaming: streams.streaming)
+  }
+
+  // The frame a capture brings, acknowledged as a viewer would.
+  private func frame(
+    of picture: Picture,
+    from stream: Int,
+    width: Int = FakeStreams.side.width,
+    height: Int = FakeStreams.side.height,
+    on frames: inout AsyncStream<EncodedFrame>.Iterator
+  ) async -> EncodedFrame? {
+    await streams.capture(from: stream, width: width, height: height)
+    let frame = await frames.next(isolation: #isolation)
+    if let frame {
+      picture.acknowledge(FrameAck(id: frame.id, received: 0), at: 0)
+    }
+    return frame
+  }
+
+  @Test("a picture's first frame is a key frame of the stream it was told it started")
+  func firstFrame() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    let started = try await picture.start(for: viewport)
+    #expect(started == StreamStarted(generation: 1, display: 1, width: 64, height: 48))
+    let first = await frame(of: picture, from: 1, on: &frames)
+    #expect(first?.isKey == true)
+    #expect(first?.generation == started.generation)
+    #expect(await frame(of: picture, from: 1, on: &frames)?.isKey == false)
+    await picture.finish()
+  }
+
+  @Test("a new stream takes the place of the running one, and a late picture of the old one never goes out")
+  func replaced() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    let started = try await picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    #expect(started.generation == 2)
+    #expect(await streams.stopped() == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    let next = await frame(of: picture, from: 2, on: &frames)
+    #expect(next?.isKey == true)
+    #expect(next?.generation == 2)
+    await picture.finish()
+  }
+
+  @Test(
+    "the same display at another size changes the running stream in place, as a new generation that starts with a key frame, and a picture still at the old size is dropped"
+  )
+  func resized() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    let started = try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    #expect(started == StreamStarted(generation: 2, display: 1, width: 32, height: 24))
+    #expect(streams.streams == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    let next = await frame(of: picture, from: 1, width: 32, height: 24, on: &frames)
+    #expect(next?.isKey == true)
+    #expect(next?.generation == 2)
+    await picture.finish()
+  }
+
+  @Test("the very same viewport again keeps the stream and its generation, and brings the last picture as a key frame")
+  func sameAgain() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    let first = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    #expect(await frame(of: picture, from: 1, on: &frames)?.isKey == false)
+    let again = try await picture.start(for: viewport)
+    #expect(again == first)
+    #expect(await frames.next()?.isKey == true)
+    #expect(streams.streams == 1)
+    await picture.finish()
+  }
+
+  @Test("a stream that won't take a new size gives way to a new one")
+  func cantResize() async throws {
+    let picture = picture()
+    _ = try await picture.start(for: viewport)
+    streams.resizes.withLock { $0 = false }
+    let started = try await picture.start(for: Viewport(display: 1, width: 32, height: 24))
+    #expect(started.width == 32)
+    #expect(streams.streams == 2)
+    #expect(await streams.stopped() == 1)
+    await picture.finish()
+  }
+
+  @Test("a stream that doesn't start says why, is stopped, and leaves nothing running that a window would wait on")
+  func cantStart() async throws {
+    let picture = picture()
+    streams.starts.withLock { $0 = .screenRecordingOff }
+    await #expect(throws: HostError.screenRecordingOff) {
+      try await picture.start(for: viewport)
+    }
+    #expect(await streams.stopped() == 1)
+    hidden.hide(42)
+    #expect(await hidden.whenLeftOut(42))
+    await streams.capture(from: 1)
+    #expect(streams.encodes == 0)
+    await picture.finish()
+  }
+
+  @Test("a listing that fails starts no stream, and the next viewport starts one")
+  func cantList() async throws {
+    let picture = picture()
+    streams.failedListings.withLock { $0 = 1 }
+    await #expect(throws: HostError.captureFailed) {
+      try await picture.start(for: viewport)
+    }
+    #expect(streams.streams == 0)
+    _ = try await picture.start(for: viewport)
+    #expect(streams.streams == 1)
+    await picture.finish()
+  }
+
+  @Test("macOS stopping the stream halts the picture and tells the viewer why")
+  func stoppedByTheSystem() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    var notices = ends.notices.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    streams.stop(1, because: .screenRecordingOff)
+    #expect(await notices.next() == .screenRecordingOff)
+    #expect(await streams.stopped() == 1)
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    _ = try await picture.start(for: viewport)
+    streams.stop(2, because: .captureFailed)
+    #expect(await notices.next() == .pictureFailed)
+    await picture.finish()
+  }
+
+  @Test("a picture finished while its stream starts stops that stream and reports no picture")
+  func finishedWhileStarting() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    streams.hold(.start)
+    async let started = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    await picture.finish()
+    start?.open()
+    #expect(await started == .failure(.captureFailed))
+    #expect(await streams.stopped() == 1)
+    for await _ in ends.frames {}
+    await streams.capture(from: 1)
+    #expect(streams.encodes == 0)
+  }
+
+  @Test("once finished, a viewport starts nothing")
+  func finished() async throws {
+    let picture = picture()
+    await picture.finish()
+    await #expect(throws: HostError.captureFailed) {
+      try await picture.start(for: viewport)
+    }
+    #expect(streams.asked.isEmpty)
+  }
+
+  @Test(
+    "a picture kept for the next session ends the last one's streams and encodes nothing until that session says what it shows, then goes on with a key frame on the same stream"
+  )
+  func kept() async throws {
+    let picture = picture()
+    let last = picture.attach()
+    var frames = last.frames.makeAsyncIterator()
+    let first = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    await picture.hold()
+    #expect(await frames.next() == nil)
+    let ends = picture.attach()
+    var next = ends.frames.makeAsyncIterator()
+    let sent = streams.encodes
+    await streams.capture(from: 1)
+    #expect(streams.encodes == sent)
+    let again = try await picture.start(for: viewport)
+    #expect(again == first)
+    #expect(await next.next()?.isKey == true)
+    #expect(streams.streams == 1)
+    await picture.finish()
+  }
+
+  @Test("an encode still out as the picture is kept brings the next session nothing, as it couldn't decode it")
+  func keptWithAnEncodeOut() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    #expect(await frame(of: picture, from: 1, on: &frames) != nil)
+    streams.hold(.encode)
+    await streams.capture(from: 1)
+    let encode = await streams.waiting(.encode)
+    await picture.hold()
+    let taken = picture.attach()
+    var next = taken.frames.makeAsyncIterator()
+    encode?.open()
+    streams.letThrough(.encode)
+    _ = try await picture.start(for: viewport)
+    let first = await next.next()
+    #expect(first?.isKey == true)
+    #expect(first?.id == 3)
+    await picture.finish()
+  }
+}

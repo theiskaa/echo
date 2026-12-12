@@ -1,0 +1,320 @@
+import CoreVideo
+import Dispatch
+import EchoWire
+import Synchronization
+
+@testable import EchoHost
+
+/// A capture and an encoder a test drives: it says which windows the capture lists and what its streams take, holds
+/// the calls it wants to act between, and reads, as events, everything the picture asks of them.
+final class FakeStreams: Sendable {
+  /// A call the picture waits on.
+  enum Call: Hashable, Sendable {
+    case list
+    case start
+    case resize
+    case hide
+    case stop
+    case sleep
+    case encode
+  }
+
+  /// A call held until the test lets it go on.
+  struct Gate: Sendable {
+    fileprivate let wake: AsyncStream<Void>.Continuation
+
+    /// Lets the call go on.
+    func open() {
+      wake.yield()
+    }
+  }
+
+  /// What the picture asked, in order.
+  enum Event: Sendable {
+    /// A listing, with the windows it was to look for.
+    case listed(Set<UInt32>)
+    /// A stream made, by its number, with the windows it leaves out.
+    case opened(Int, leavingOut: Set<UInt32>)
+    case started(Int)
+    case resized(Int, width: Int, height: Int)
+    /// A running stream given a new filter, with the windows it leaves out from now.
+    case hid(Int, Set<UInt32>)
+    case stopped(Int)
+    case encoding(EncodeRequest)
+    /// A held call that waits, with how long a sleep was asked for.
+    case waiting(Call, for: Duration, Gate)
+  }
+
+  private struct Open {
+    let queue: DispatchSerialQueue
+    let deliver: Streaming.Deliver
+    let stopped: @Sendable (HostError) -> Void
+  }
+
+  /// A display's side in pixels, small enough that a picture of it costs nothing.
+  static let side = (width: 64, height: 48)
+
+  /// The windows the capture doesn't list, as one just coming up.
+  let unlisted = Mutex<Set<UInt32>>([])
+  /// How many listings fail before they work.
+  let failedListings = Mutex(0)
+  /// Whether a stream starts when asked, takes a new size, and takes a new filter.
+  let starts = Mutex<HostError?>(nil)
+  let resizes = Mutex(true)
+  let takesFilters = Mutex(true)
+  /// Whether an encoder can be made, how many were, and how many encodes fail before they work.
+  let makesEncoder = Mutex(true)
+  let encodersMade = Mutex(0)
+  let failedEncodes = Mutex(0)
+  /// Whether a picture can be converted.
+  let converts = Mutex(true)
+  /// Whether the frames encoded decode alone when asked to, as an encoder does, or never.
+  let makesKeyFrames = Mutex(true)
+  /// Host time, which only a test moves.
+  let now = Mutex<UInt64>(0)
+
+  private let held = Mutex<Set<Call>>([.sleep])
+  private let opened = Mutex<[Open]>([])
+  private let log = Mutex<[Event]>([])
+  private let events: AsyncStream<Event>
+  private let report: AsyncStream<Event>.Continuation
+
+  init() {
+    (events, report) = AsyncStream.makeStream()
+  }
+
+  /// Holds every call of a kind from now, until its gate is opened. Sleeps are always held.
+  func hold(_ call: Call) {
+    _ = held.withLock { $0.insert(call) }
+  }
+
+  /// Lets calls of a kind through again.
+  func letThrough(_ call: Call) {
+    _ = held.withLock { $0.remove(call) }
+  }
+
+  /// Everything asked so far.
+  var asked: [Event] {
+    log.withLock { $0 }
+  }
+
+  /// The filters running streams were given so far.
+  var filters: [Set<UInt32>] {
+    asked.compactMap { event in
+      if case .hid(_, let windows) = event { windows } else { nil }
+    }
+  }
+
+  /// How many streams were made, and how many encodes asked for, so far.
+  var streams: Int {
+    opened.withLock { $0.count }
+  }
+
+  var encodes: Int {
+    asked.count { event in
+      if case .encoding = event { true } else { false }
+    }
+  }
+
+  /// The next event `match` takes, skipping others.
+  func next<Value>(_ match: (Event) -> Value?) async -> Value? {
+    for await event in events {
+      if let value = match(event) {
+        return value
+      }
+    }
+    return nil
+  }
+
+  /// The gate of the next held call of a kind.
+  func waiting(_ call: Call) async -> Gate? {
+    await next { event in
+      if case .waiting(call, _, let gate) = event { gate } else { nil }
+    }
+  }
+
+  /// The gate of the next sleep of exactly this long.
+  func sleeping(_ duration: Duration) async -> Gate? {
+    await next { event in
+      if case .waiting(.sleep, duration, let gate) = event { gate } else { nil }
+    }
+  }
+
+  /// Waits until a stream stops, and says which.
+  func stopped() async -> Int? {
+    await next { event in
+      if case .stopped(let stream) = event { stream } else { nil }
+    }
+  }
+
+  /// A new picture from a stream, the whole of it changed, delivered on the capture queue as ScreenCaptureKit does:
+  /// returns once the picture has dealt with it.
+  func capture(from stream: Int, width: Int = FakeStreams.side.width, height: Int = FakeStreams.side.height) async {
+    guard let open = opened.withLock({ $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }) else {
+      return
+    }
+    var made: CVPixelBuffer?
+    CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &made)
+    guard let made else {
+      return
+    }
+    // Handed to the capture queue and never touched here again.
+    nonisolated(unsafe) let picture = made
+    let at = now.withLock { $0 }
+    await withCheckedContinuation { dealt in
+      open.queue.async {
+        open.deliver(picture, at, ChangedArea(nil, width: width, height: height))
+        dealt.resume()
+      }
+    }
+  }
+
+  /// macOS stops a stream, as when the person clicks Stop Sharing.
+  func stop(_ stream: Int, because reason: HostError) {
+    opened.withLock { $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }?
+      .stopped(reason)
+  }
+
+  /// Returns once everything already handed to the capture queue has run.
+  func drained(_ stream: Int) async {
+    guard let open = opened.withLock({ $0.indices.contains(stream - 1) ? $0[stream - 1] : nil }) else {
+      return
+    }
+    await withCheckedContinuation { drained in
+      open.queue.async { drained.resume() }
+    }
+  }
+
+  var streaming: Streaming {
+    Streaming(
+      list: { hiding async throws(HostError) in
+        self.note(.listed(hiding))
+        await self.pass(.list)
+        if Self.spend(self.failedListings) {
+          throw .captureFailed
+        }
+        return self.listing(of: hiding)
+      },
+      open: { plan, queue, deliver, stopped in
+        let number = self.opened.withLock { opened in
+          opened.append(Open(queue: queue, deliver: deliver, stopped: stopped))
+          return opened.count
+        }
+        self.note(.opened(number, leavingOut: plan.hiding.hidden))
+        return self.stream(number)
+      },
+      converter: { _ in
+        { picture in self.converts.withLock { $0 } ? picture : nil }
+      },
+      encoder: { _ in
+        guard self.makesEncoder.withLock({ $0 }) else {
+          return nil
+        }
+        self.encodersMade.withLock { $0 += 1 }
+        return { _, request, done in self.encode(request, done) }
+      },
+      now: { self.now.withLock { $0 } },
+      pause: { duration in
+        guard await self.pass(.sleep, for: duration) else {
+          throw CancellationError()
+        }
+      }
+    )
+  }
+
+  private func stream(_ number: Int) -> Streaming.Stream {
+    Streaming.Stream(
+      start: { () async throws(HostError) in
+        await self.pass(.start)
+        if let error = self.starts.withLock({ $0 }) {
+          throw error
+        }
+        self.note(.started(number))
+      },
+      resize: { size, _ in
+        await self.pass(.resize)
+        self.note(.resized(number, width: size.width, height: size.height))
+        return self.resizes.withLock { $0 }
+      },
+      hide: { listing in
+        await self.pass(.hide)
+        guard self.takesFilters.withLock({ $0 }) else {
+          return false
+        }
+        self.note(.hid(number, listing.hidden))
+        return true
+      },
+      stop: {
+        await self.pass(.stop)
+        self.note(.stopped(number))
+      }
+    )
+  }
+
+  private func listing(of hiding: Set<UInt32>) -> Listing {
+    let displays = [UInt32(1), 2].map { id in
+      Listing.Display(id: id) { Self.side }
+    }
+    let found = hiding.subtracting(unlisted.withLock { $0 })
+    return Listing(displays: displays, hidden: found, screen: Screen(displays: [], hidden: [], names: [:]))
+  }
+
+  // An encode answers at once, on the caller's thread as the encoder's own may, unless encodes are held.
+  private func encode(_ request: EncodeRequest, _ done: @escaping @Sendable (EncodedFrame?) -> Void) {
+    note(.encoding(request))
+    let frame =
+      Self.spend(failedEncodes)
+      ? nil
+      : EncodedFrame(
+        id: request.id,
+        generation: request.generation,
+        qp: request.qp,
+        isKey: request.key && makesKeyFrames.withLock { $0 },
+        isSharpening: request.sharpening,
+        parameterSets: [],
+        units: Data([0, 0, 0, 1, 2]),
+        capturedAt: request.capturedAt,
+        encodedAt: now.withLock { $0 }
+      )
+    guard held.withLock({ $0.contains(.encode) }) else {
+      done(frame)
+      return
+    }
+    let (wakes, wake) = AsyncStream<Void>.makeStream()
+    note(.waiting(.encode, for: .zero, Gate(wake: wake)))
+    // Unstructured: the encoder's own thread, which answers once the test opens the gate.
+    Task {
+      for await _ in wakes {
+        done(frame)
+        return
+      }
+    }
+  }
+
+  private func note(_ event: Event) {
+    log.withLock { $0.append(event) }
+    report.yield(event)
+  }
+
+  // Goes on at once unless calls of this kind are held: then once its gate is opened, or, false, as its task is
+  // cancelled.
+  @discardableResult
+  private func pass(_ call: Call, for duration: Duration = .zero) async -> Bool {
+    guard held.withLock({ $0.contains(call) }) else {
+      return true
+    }
+    let (wakes, wake) = AsyncStream<Void>.makeStream()
+    note(.waiting(call, for: duration, Gate(wake: wake)))
+    for await _ in wakes {
+      return true
+    }
+    return false
+  }
+
+  private static func spend(_ left: borrowing Mutex<Int>) -> Bool {
+    left.withLock { left in
+      defer { left = max(0, left - 1) }
+      return left > 0
+    }
+  }
+}
