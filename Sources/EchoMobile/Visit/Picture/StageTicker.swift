@@ -18,9 +18,9 @@
     /// Called on each refresh while it runs, with the link, whose times are the refresh's.
     var tick: (CADisplayLink) -> Void = { _ in }
     private let rates: CAFrameRateRange
-    private let counts: Bool
     private var link: CADisplayLink?
     #if DEBUG
+      private let counts: Bool
       private var last: CFTimeInterval?
       private var frames = 0
       private var late = 0
@@ -38,7 +38,9 @@
     ///   - counts: Whether a debug build counts its frames as a zoom's.
     init(rates: CAFrameRateRange = steady, counts: Bool = false) {
       self.rates = rates
-      self.counts = counts
+      #if DEBUG
+        self.counts = counts
+      #endif
     }
 
     /// Starts it, if it isn't running.
