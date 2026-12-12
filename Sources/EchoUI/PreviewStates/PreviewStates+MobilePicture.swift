@@ -39,8 +39,12 @@
       return chrome
     }
 
-    /// The line at the picture's foot as it first arrives, with iOS's control shortcut.
-    static let mobileHint = ControlHintState(keys: "⌘ /", words: "takes control", visit: 1)
+    /// What stands under Studio's picture while the person watches it.
+    static let watchingCard = WatchingCardState(
+      title: "Watching Studio",
+      detail: "Your touches stay here until you take control.",
+      take: "Take Control"
+    )
 
     /// The trackpad's first-use card, in the words iOS shows in English.
     static let trackpadTip = TrackpadTipState(
@@ -66,7 +70,7 @@
     ]
 
     /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
-    /// controls, with the list of Macs away.
+    /// controls, with the list of Macs away, and while the person watches, the watching card under it.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       let controls = picture.chrome
       var state = mobileHome
@@ -83,6 +87,9 @@
       )
       state.picture = picture
       state.picture?.trackpadRoom = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
+      if picture.chrome.chosen == .watching, picture.chrome.canControl, picture.chrome.hasPicture {
+        state.picture?.watching = watchingCard
+      }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
       let line = steady ? "\(picture.chrome.status) · this network" : picture.chrome.status
@@ -126,8 +133,9 @@
       )
     }
 
+    /// Studio's picture while the person watches it, the watching card under it.
     static var mobileWatching: MobileMainState {
-      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched, hint: mobileHint))
+      mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
     }
 
     /// Studio's picture as control begins, under the control note.

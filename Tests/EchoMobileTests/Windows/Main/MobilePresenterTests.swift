@@ -120,7 +120,8 @@ struct MobilePresenterTests {
     reconnectingShown: Bool = false,
     scale: ViewerScale = .fit,
     keys: String = "",
-    saving: SavingShown? = nil
+    saving: SavingShown? = nil,
+    mode: ViewerMode = .watching
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -131,7 +132,7 @@ struct MobilePresenterTests {
     let chrome = ViewerPresenter.chrome(
       macs: VisitMacs(own: "Studio", id: studio.choiceID, thisDevice: MobileWords.iPad, looks: MacLooks(), here: .iPad),
       phase: phase,
-      mode: .watching,
+      mode: mode,
       scale: scale,
       showsStats: false,
       connectingShown: true,
@@ -893,6 +894,36 @@ struct MobilePresenterTests {
     let picture = try #require(shown.picture)
     #expect(picture.showsControlNote)
     #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil))
+  }
+
+  @Test("while watching a Mac that lets this device control it, Take Control stands under the picture")
+  func watchingCard() throws {
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"))
+    let card = WatchingCardState(
+      title: MobileWords.watchingMac("Studio"),
+      detail: MobileWords.touchesStay,
+      take: MobileWords.takeControl
+    )
+    #expect(try #require(shown.picture).watching == card)
+  }
+
+  @Test("the watching card goes as control begins, and never shows for a Mac that lets this device only watch")
+  func noWatchingCard() throws {
+    let controlling = state([studio], chosen: chosen, visit: visit(.connected(watching), mode: .controlling))
+    #expect(try #require(controlling.picture).watching == nil)
+    var watchOnly = watching
+    watchOnly.control = .watchOnly
+    let watched = state([studio], chosen: chosen, visit: visit(.connected(watchOnly)))
+    #expect(try #require(watched.picture).watching == nil)
+  }
+
+  @Test("Take Control shows the control shortcut once a hardware keyboard or pointer was used, and not after a touch")
+  func watchingCardKeys() throws {
+    let visit = visit(.connected(watching), keys: "⌘ /")
+    let clicked = state([studio], chosen: chosen, visit: visit, last: .keyOrClick)
+    #expect(try #require(clicked.picture).watching?.keys == "⌘ /")
+    let touched = state([studio], chosen: chosen, visit: visit, last: .touch)
+    #expect(try #require(touched.picture).watching?.keys == nil)
   }
 
   @Test("no line plays at the picture's foot while the Mac lets this device only watch")

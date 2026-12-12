@@ -12,7 +12,9 @@ import SwiftUI
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
 /// foot. While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), a quiet field
 /// the trackpad's first-use card stands on, which ends above what a keyboard brings to the room's foot and is gone once
-/// a zoom gives the picture the whole room.
+/// a zoom gives the picture the whole room. While the person watches a Mac they may control, the deck holds the
+/// watching card with Take Control, or where the room has no deck, the card's pill stands at the picture's foot in the
+/// line's place. Watching and controlling switch as one springy move, felt once.
 /// iOS's own, as the Mac's window places its picture with an AppKit pane inside the window's card; the rule that fits
 /// it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
@@ -22,16 +24,18 @@ struct PictureCard<Picture: View>: View {
   var cover: CGFloat?
   /// Puts the trackpad's first-use card away for good.
   var tipDone: () -> Void = {}
+  /// Starts controlling the Mac, as Take Control on the watching card asks.
+  var take: () -> Void = {}
   @ViewBuilder let picture: Picture
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     GeometryReader { room in
       let frame = PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
-      card(in: frame, room: room.size)
+      let deck = DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover)
+      card(in: frame, room: room.size, deck: deck)
         .background(alignment: .topLeading) {
-          if state?.trackpadRoom == true,
-            let deck = DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover)
-          {
+          if let deck, state?.trackpadRoom == true || state?.watching != nil {
             RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
               .fill(Palette.deck)
               .frame(width: deck.width, height: deck.height)
@@ -46,8 +50,20 @@ struct PictureCard<Picture: View>: View {
               .frame(width: space.width, height: space.height)
               .offset(x: space.minX, y: space.minY)
               .transition(tipFade)
+          } else if let watching = state?.watching, let deck {
+            WatchingCard(card: watching, look: .room, take: take)
+              .frame(width: deck.width, height: deck.height)
+              .offset(x: deck.minX, y: deck.minY)
+              .transition(switching)
           }
         }
+    }
+    // Watching and controlling switch as one move: the card under the picture, the trackpad it gives way to, the bar's
+    // words and the control ring all on one spring, which takes over from wherever the last switch stood.
+    .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: state?.chrome.chosen)
+    // Felt once for each switch, whatever switched: the card, the bar or a key; never as a visit opens.
+    .sensoryFeedback(.impact(weight: .medium), trigger: state?.chrome.chosen) { old, new in
+      old != nil && new != nil
     }
   }
 
@@ -64,7 +80,7 @@ struct PictureCard<Picture: View>: View {
 
   // The card at the picture's frame, and over its ground the picture's own view, which spans the whole room and is
   // told where the picture stands in it, so what fingers do in the room around the picture reaches it.
-  private func card(in frame: CGRect, room: CGSize) -> some View {
+  private func card(in frame: CGRect, room: CGSize, deck: CGRect?) -> some View {
     Color.clear
       .frame(width: frame.width, height: frame.height)
       .overlay(alignment: .topLeading) {
@@ -90,6 +106,10 @@ struct PictureCard<Picture: View>: View {
           TrackpadTipNote(tip: tip, done: tipDone)
             .padding(.bottom, MainLayout.hintBottom + footCover)
             .transition(tipFade)
+        } else if let watching = state?.watching, deck == nil {
+          WatchingCard(card: watching, look: .pill, take: take)
+            .padding(.bottom, MainLayout.hintBottom + footCover)
+            .transition(switching)
         } else if let hint = state?.hint {
           ControlHint.played(hint)
             .padding(.bottom, MainLayout.hintBottom + footCover)
@@ -103,6 +123,13 @@ struct PictureCard<Picture: View>: View {
   private var tipFade: some Transition {
     OpacityTransition()
       .animation(Motion.strong(Motion.crossFade))
+  }
+
+  // The watching card coming in as watching begins and going as control does: its words and Take Control grow from a
+  // little under their size as they fade in, and shrink back as they fade out; with Reduce Motion they only fade.
+  private var switching: some Transition {
+    ScaleTransition(reduceMotion ? 1 : WatchingCardLayout.from)
+      .combined(with: OpacityTransition())
   }
 
   private var lift: CGFloat {

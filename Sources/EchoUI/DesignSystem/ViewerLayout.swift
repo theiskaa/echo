@@ -18,6 +18,8 @@ public enum ViewerLayout {
   static let capsulePadding: CGFloat = 14
   /// The control ring's width.
   public static let ring: CGFloat = 2
+  /// How far outside the picture the control ring's edge starts as control begins on iOS, closing in onto it.
+  public static let ringReach: CGFloat = 8
   /// The picture's edge while files dragged over it would go there: twice the control ring, so it reads over it.
   static let dropEdge: CGFloat = 4
   /// How strongly the picture is tinted while files dragged over it would go there.

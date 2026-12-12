@@ -1,11 +1,14 @@
 #if os(iOS)
   import EchoUI
+  import SwiftUI
   import UIKit
 
   /// The control ring, drawn by the stage round what it shows of the picture, so it follows a zoom as the fingers move
-  /// it without the window laying anything out: the accent on the inside of its edge, at the picture's corner. It comes
-  /// in softly as control starts and goes out quicker as it stops, or only fades with Reduce Motion, and never takes a
-  /// touch.
+  /// it without the window laying anything out: the accent on the inside of its edge, at the picture's corner. As
+  /// control starts its edge closes in onto the picture from a little outside and settles with a little give, as it
+  /// comes in; as control stops it opens out again as it goes; both on the spring the bar and the card under the
+  /// picture switch on (``Motion/modeChange``), which a switch back halfway turns round from where it stands. With
+  /// Reduce Motion it only fades. It never takes a touch.
   final class StageRing: UIView {
     /// Creates the ring, hidden.
     init() {
@@ -26,6 +29,15 @@
       nil
     }
 
+    /// Stands the ring round what shows of the picture: by its size and centre, so the edge's move stays a transform
+    /// over the frame.
+    ///
+    /// - Parameter frame: What shows of the picture, on the stage.
+    func place(_ frame: CGRect) {
+      bounds = CGRect(origin: .zero, size: frame.size)
+      center = CGPoint(x: frame.midX, y: frame.midY)
+    }
+
     /// Shows the ring while the person controls the Mac, or hides it.
     ///
     /// - Parameters:
@@ -37,23 +49,36 @@
         return
       }
       if reduceMotion {
+        transform = .identity
         UIView.animate(withDuration: Motion.reducedDuration, delay: .zero, options: .curveEaseOut) {
           self.alpha = target
         }
-      } else if shown {
-        UIView.animate(springDuration: Motion.modeChangeDuration, bounce: .zero) {
-          self.alpha = target
-        }
-      } else {
-        UIView.animate(withDuration: Motion.ringOutDuration, delay: .zero, options: .curveEaseOut) {
-          self.alpha = target
-        }
+        return
+      }
+      if shown, alpha == .zero {
+        transform = opened
+      }
+      UIView.animate(Motion.modeChange) {
+        self.alpha = target
+        self.transform = shown ? .identity : self.opened
       }
     }
 
     override func tintColorDidChange() {
       super.tintColorDidChange()
       layer.borderColor = tintColor.resolvedColor(with: traitCollection).cgColor
+    }
+
+    // The edge as far out from the picture as it starts coming in and ends going out.
+    private var opened: CGAffineTransform {
+      guard bounds.width > .zero, bounds.height > .zero else {
+        return .identity
+      }
+      let reach = ViewerLayout.ringReach * 2
+      return CGAffineTransform(
+        scaleX: (bounds.width + reach) / bounds.width,
+        y: (bounds.height + reach) / bounds.height
+      )
     }
   }
 #endif

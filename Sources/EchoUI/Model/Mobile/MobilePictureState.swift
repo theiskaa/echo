@@ -28,6 +28,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// anywhere in it moves the pointer. The room under the picture is then drawn as the deck where it has space for
   /// one (``DeckRule``).
   public var trackpadRoom = false
+  /// What stands under the picture while the person watches a Mac that lets this device control it, with Take
+  /// Control; nil while controlling, and for a Mac that only lets this device watch.
+  public var watching: WatchingCardState?
 
   /// Creates the state.
   public init(

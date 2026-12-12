@@ -173,6 +173,8 @@
       state.bar = made.bar
       state.picture?.chrome = picture.chrome
       state.picture?.showsControlNote = picture.showsControlNote
+      state.picture?.trackpadRoom = picture.trackpadRoom
+      state.picture?.watching = picture.watching
       state.keys = made.keys
     }
 

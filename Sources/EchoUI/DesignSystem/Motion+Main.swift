@@ -31,12 +31,12 @@ extension Motion {
   public static let sharpenWait = Duration.milliseconds(400)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
-  /// A visit switching between watching and controlling: the bar's button morphing to the other symbol, where the Mac
-  /// stands under its name, and the control ring, on a soft spring with no bounce. Nothing the person waits on waits
-  /// for it: control starts or stops at once.
-  static let modeChange = Animation.spring(duration: modeChangeDuration, bounce: 0)
-  /// How long a switch between watching and controlling shows.
-  public static let modeChangeDuration = 0.3
+  /// A visit switching between watching and controlling on iOS, as one move: the bar's button morphing to the other
+  /// symbol, where the Mac stands under its name, the card under the picture giving way to the trackpad or coming back,
+  /// and the control ring's edge settling onto the picture, all on this one spring with a little give. A spring takes
+  /// over from wherever the last one stood, so a switch back halfway turns round without a jump. Nothing the person
+  /// waits on waits for it: control starts or stops at once.
+  public static let modeChange = Animation.spring(duration: 0.4, bounce: 0.22)
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.

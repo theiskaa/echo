@@ -371,7 +371,7 @@
     ///
     /// - Parameter frame: What shows of the picture, on the stage.
     func standShown(_ frame: CGRect) {
-      ring.frame = frame
+      ring.place(frame)
       card.place(frame, clipped: convert(frame, to: scroller))
     }
 

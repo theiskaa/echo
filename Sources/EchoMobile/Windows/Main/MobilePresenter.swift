@@ -391,6 +391,7 @@ enum MobilePresenter {
       footCover: cover
     )
     picture.trackpadRoom = trackpadRoom
+    picture.watching = watchingCard(visit, last: last)
     if trackpadTip {
       picture.trackpadTip = TrackpadTipState(
         title: MobileWords.trackpadTipTitle,
@@ -400,6 +401,21 @@ enum MobilePresenter {
       )
     }
     return picture
+  }
+
+  // The card under the picture while the person watches a Mac that lets this device control it, once its picture
+  // shows: Take Control at the thumb, with the control shortcut beside it once a hardware keyboard or pointer was used.
+  private static func watchingCard(_ visit: VisitShown, last: LastInput?) -> WatchingCardState? {
+    let chrome = visit.chrome
+    guard visit.onStage, chrome.hasPicture, chrome.canControl, chrome.chosen == .watching else {
+      return nil
+    }
+    return WatchingCardState(
+      title: MobileWords.watchingMac(chrome.name),
+      detail: MobileWords.touchesStay,
+      take: MobileWords.takeControl,
+      keys: last == .keyOrClick ? chrome.controlNote.keys : nil
+    )
   }
 
   // The line at the picture's foot while it has the stage: the Mac's control hint, with the keys that send the Mac

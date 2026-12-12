@@ -170,7 +170,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // which the window's own safe area holds. The keys row is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
     PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
-      PictureCard(state: state.picture, cover: room.cover, tipDone: { send(.trackpadTipDone) }) {
+      PictureCard(
+        state: state.picture,
+        cover: room.cover,
+        tipDone: { send(.trackpadTipDone) },
+        take: { send(.main(.viewer(.control))) }
+      ) {
         picture
       }
       .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
