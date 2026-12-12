@@ -244,6 +244,20 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.slots(width: 1, key: key) == 1)
   }
 
+  @Test("in Customize Keys the row lays out at the window's width and is drawn smaller where the page is narrower")
+  func previewShrinks() {
+    let fit = KeyRowFit.preview(width: 800, room: 400)
+    #expect(fit.width == 800)
+    #expect(fit.scale == 0.5)
+  }
+
+  @Test("in Customize Keys the row is never drawn larger, and with no window's width it takes the page's whole")
+  func previewNeverGrows() {
+    #expect(KeyRowFit.preview(width: 400, room: 800) == (400, 1))
+    #expect(KeyRowFit.preview(width: nil, room: 640) == (640, 1))
+    #expect(KeyRowFit.preview(width: nil, room: 0) == (0, 1))
+  }
+
   @Test("a tray of one key is one line")
   func oneKeyTray() {
     #expect(KeyRowFit.tray([.customize], cells: 8) == [[.customize]])

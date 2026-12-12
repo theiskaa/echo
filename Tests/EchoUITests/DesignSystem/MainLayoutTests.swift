@@ -1,9 +1,18 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import EchoUI
 
 struct MainLayoutTests {
+  @Test("the name's field is as wide as Open at its least, and the whole page once text is at an accessibility size")
+  func nameField() {
+    #expect(MainLayout.nameField(at: .large) == MainLayout.nameField)
+    #expect(MainLayout.nameField(at: .xxxLarge) == MainLayout.nameField)
+    #expect(MainLayout.nameField(at: .accessibility1) == nil)
+    #expect(MainLayout.nameField(at: .accessibility5) == nil)
+  }
+
   @Test("the window buttons, the toggle and the header's controls share one line, with even room round the controls")
   func centreLine() {
     let line = WindowChrome.titleBand / 2

@@ -102,7 +102,7 @@ public struct ViewerOverlay: View {
     ring
       .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
       .clipShape(ring)
-      .opacity(drawsRing && state.mode == .controlling ? 1 : 0)
+      .opacity(state.showsRing(drawn: drawsRing) ? 1 : 0)
       .animation(ringChange, value: state.mode)
   }
 
@@ -134,7 +134,7 @@ public struct ViewerOverlay: View {
       .opacity(showsControlNote ? 1 : 0)
       .accessibilityHidden(!showsControlNote)
       .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-      .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
+      .padding(.bottom, state.controlNoteFoot)
       if let note = state.note {
         chip(height: ControlLayout.noteChip) {
           Text(note)

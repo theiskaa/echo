@@ -15,7 +15,7 @@ struct HomeMacPage: View {
       above: {
         if let naming = shown.naming {
           NameField(field: naming, send: send)
-            .frame(maxWidth: textSize.isAccessibilitySize ? nil : MainLayout.nameField)
+            .frame(maxWidth: MainLayout.nameField(at: textSize))
         }
       },
       below: {

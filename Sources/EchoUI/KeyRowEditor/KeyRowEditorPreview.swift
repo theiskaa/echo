@@ -16,9 +16,9 @@ struct KeyRowEditorPreview: View {
         laidOut(mode)
       }
     }
-    .frame(width: drawn)
-    .scaleEffect(scale)
-    .frame(width: room, height: KeyRowFit.height(key: scaled) * scale)
+    .frame(width: fit.width)
+    .scaleEffect(fit.scale)
+    .frame(width: room, height: KeyRowFit.height(key: scaled) * fit.scale)
     .frame(maxWidth: .infinity)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
@@ -29,14 +29,9 @@ struct KeyRowEditorPreview: View {
     .accessibilityHidden(true)
   }
 
-  // The width the row lays out at: the window's, or the page's own.
-  private var drawn: CGFloat {
-    width ?? room
-  }
-
-  // How much smaller the row is drawn where the page is narrower than that width; never larger.
-  private var scale: CGFloat {
-    drawn > .zero ? min(room / drawn, 1) : 1
+  // The row at the window's width, made smaller where the page is narrower.
+  private var fit: (width: CGFloat, scale: CGFloat) {
+    KeyRowFit.preview(width: width, room: room)
   }
 }
 
