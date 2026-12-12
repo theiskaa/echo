@@ -6,8 +6,9 @@ import Foundation
 /// the form for a shortcut of the person's own while one is open; Show Keys, Always, Automatically or Never, and the
 /// switch for the keys' haptics where the device plays them; the two steppers for how held keys repeat, on the keys row
 /// and on a keyboard, each with the value it stands at; and the hardware keyboard's control shortcut and switches, ⌥Tab
-/// and ⌥Space and ⌘. as Esc. Its words name the device's own system. With Never, where the device has no menu bar,
-/// it says where the keyboard comes from, as the keys row's Keyboard key no longer shows.
+/// and ⌥Space and ⌘. as Esc, and Trackpad Swipes, the key that makes a trackpad's two-finger swipe the Mac's. Its words
+/// name the device's own system. With Never, where the device has no menu bar, it says where the keyboard comes from,
+/// as the keys row's Keyboard key no longer shows.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -67,8 +68,35 @@ extension MobileSettingsPresenter {
         detail: nil,
         isOn: keys.keyboard.periodEscapes
       ),
-      hardwareFootnote: MobileSettingsWords.hardwareFootnote(here)
+      swipeKey: MenuRowState(
+        title: MobileSettingsWords.swipeKey,
+        choices: SwipeKey.allCases.map(swipeKeyWord),
+        chosen: SwipeKey.allCases.firstIndex(of: keys.keyboard.swipeKey) ?? .zero
+      ),
+      hardwareFootnote: hardwareFootnote(here, swipeKey: keys.keyboard.swipeKey)
     )
+  }
+
+  /// Trackpad Swipes' choice at `place`.
+  ///
+  /// - Parameter place: The choice's place in the menu.
+  /// - Returns: The choice; ⌃ for a place the menu doesn't have.
+  static func swipeKey(_ place: Int) -> SwipeKey {
+    SwipeKey.allCases.indices.contains(place) ? SwipeKey.allCases[place] : .control
+  }
+
+  // A Trackpad Swipes choice's words.
+  private static func swipeKeyWord(_ key: SwipeKey) -> String {
+    key.symbol.map(MobileSettingsWords.swipeWith) ?? MobileSettingsWords.swipeOff
+  }
+
+  // Under the hardware keyboard's switches: what iPadOS keeps, ⌘. as Esc, and what the key chosen for Trackpad Swipes
+  // does, with one chosen.
+  private static func hardwareFootnote(_ here: Here, swipeKey: SwipeKey) -> String {
+    let swipes = swipeKey.symbol.map(MobileSettingsWords.swipeLine)
+    return [MobileSettingsWords.hardwareFootnote(here), swipes]
+      .compactMap(\.self)
+      .joined(separator: " ")
   }
 
   // Under Show Keys' choices: what Automatically shows and how a modifier is held, and with Never, where no menu bar

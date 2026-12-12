@@ -3,8 +3,8 @@ import SwiftUI
 /// Keyboard in Settings on iOS, one page for every device: the way to Customize Keys, when the keys row shows and
 /// whether its keys play haptics; how held keys repeat, each a stepper with the value it stands at; and, under
 /// Hardware Keyboard, the control shortcut on the Mac's card, then the switches for ⌥Tab and ⌥Space and for ⌘. as
-/// Esc. Each group has its note under it. The
-/// card's recorder is the view given, which takes the next key typed while the card waits.
+/// Esc, and the key that makes a trackpad's swipe the Mac's. Each group has its note under it. The card's recorder is
+/// the view given, which takes the next key typed while the card waits.
 struct MobileKeyboardPage<Recorder: View>: View {
   let state: MobileKeyboardSettingsState
   let title: String
@@ -35,6 +35,7 @@ struct MobileKeyboardPage<Recorder: View>: View {
         FormGroup(footnote: state.hardwareFootnote, look: .sheet, rowsLead: .nothing) {
           SwitchRow(row: state.remaps) { send(.remaps($0)) }
           SwitchRow(row: state.periodEscapes) { send(.periodEscapes($0)) }
+          MenuRow(row: state.swipeKey) { send(.swipeKey($0)) }
         }
       }
     }

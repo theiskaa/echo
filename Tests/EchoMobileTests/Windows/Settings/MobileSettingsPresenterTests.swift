@@ -244,6 +244,24 @@ struct MobileSettingsPresenterTests {
     #expect(!settings(MobileKeysChoice(keyboard: KeyboardChoice(periodEscapes: false))).keyboard.periodEscapes.isOn)
   }
 
+  @Test("Trackpad Swipes offers ⌃, ⌥ and Off, ⌃ until the person chooses, and the footnote says what the key does")
+  func swipeKey() {
+    let control = settings().keyboard
+    #expect(control.swipeKey.title == "Trackpad Swipes")
+    #expect(control.swipeKey.choices == ["With ⌃", "With ⌥", "Off"])
+    #expect(control.swipeKey.chosen == 0)
+    let line = """
+      Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as three \
+      fingers do on a Mac.
+      """
+    #expect(control.hardwareFootnote.hasSuffix(line))
+    let off = settings(MobileKeysChoice(keyboard: KeyboardChoice(swipeKey: .off))).keyboard
+    #expect(off.swipeKey.chosen == 2)
+    #expect(!off.hardwareFootnote.contains("swipe"))
+    #expect(MobileSettingsPresenter.swipeKey(1) == .option)
+    #expect(MobileSettingsPresenter.swipeKey(9) == .control)
+  }
+
   @Test("Show Keys offers Always, Automatically and Never, Automatically unless the person chose another")
   func showKeys() {
     let automatic = settings().keyboard.showKeys

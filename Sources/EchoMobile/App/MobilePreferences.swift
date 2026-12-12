@@ -7,13 +7,13 @@ import Observation
 /// opened from it, the person's choice in the window, which Echo opens on again, the visit the stage left as the
 /// scene went to the background, which a scene made again soon after dials again, the control shortcut, whether ⌥Tab
 /// and ⌥Space send ⌘Tab and ⌘Space, how many times the line about switching apps on the Mac has shown, when the keys
-/// row shows, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, how many times the tip
-/// about pasting from the keys row has shown, how fingers point on each Mac's picture and on a Mac with no pick,
-/// whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power Mode and Low
-/// Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their own
-/// shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the zoom
-/// the picture zooms to as the keyboard comes over text too small to type into, how fast Trackpad mode's pointer goes,
-/// and the Macs each paired Mac said its tailnet has.
+/// row shows, whether its keys play haptics, how a held key repeats, whether ⌘. goes as Esc, the key that makes a
+/// trackpad's swipe the Mac's, how many times the tip about pasting from the keys row has shown, how fingers point on
+/// each Mac's picture and on a Mac with no pick, whether the tip about the Mac trackpad's gestures has shown, whether
+/// Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the
+/// person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's
+/// displays were last left at, the zoom the picture zooms to as the keyboard comes over text too small to type into,
+/// how fast Trackpad mode's pointer goes, and the Macs each paired Mac said its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -29,6 +29,7 @@ final class MobilePreferences {
     static let repeatDelay = "repeatDelay"
     static let repeatInterval = "repeatInterval"
     static let periodEscapes = "periodEscapes"
+    static let swipeKey = "swipeKey"
     static let pasteTips = "pasteTips"
     static let pointing = "pointing"
     static let pointingDefault = "pointingDefault"
@@ -111,6 +112,12 @@ final class MobilePreferences {
   /// Whether ⌘., which iPadOS gives as a bare Escape, goes to the Mac as Esc: on unless the person turned it off.
   var periodEscapes: Bool {
     didSet { defaults.set(periodEscapes, forKey: Key.periodEscapes) }
+  }
+
+  /// The key that, held on a keyboard, makes a trackpad's two-finger swipe the Mac trackpad's three-finger one: ⌃
+  /// unless the person chose ⌥ or Off.
+  var swipeKey: SwipeKey {
+    didSet { defaults.set(swipeKey.rawValue, forKey: Key.swipeKey) }
   }
 
   /// How many times the tip about pasting from the keys row without being asked has shown, as it shows once ever.
@@ -237,6 +244,9 @@ final class MobilePreferences {
       interval: intervals[KeyRepeatPace.step(of: storedInterval, in: intervals)]
     )
     periodEscapes = defaults.bool(forKey: Key.periodEscapes)
+    swipeKey =
+      defaults.string(forKey: Key.swipeKey)
+      .flatMap(SwipeKey.init(rawValue:)) ?? .control
     pasteTips = defaults.integer(forKey: Key.pasteTips)
     let picked = defaults.dictionary(forKey: Key.pointing) as? [String: String] ?? [:]
     pointing = picked.compactMapValues(TouchMode.init(rawValue:))
@@ -273,7 +283,8 @@ final class MobilePreferences {
       remaps: remaps,
       pace: keyRepeat,
       periodEscapes: periodEscapes,
-      shortcuts: keyRow.shortcuts
+      shortcuts: keyRow.shortcuts,
+      swipeKey: swipeKey
     )
   }
 

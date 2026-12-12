@@ -1,6 +1,6 @@
 /// Keyboard in Settings on iOS: the way to Customize Keys, when the keys row shows and whether its keys play haptics,
-/// how held keys repeat, and the hardware keyboard's control shortcut and switches; and Customize Keys' page itself,
-/// with the form for a shortcut of the person's own while one is open.
+/// how held keys repeat, and the hardware keyboard's control shortcut, switches and Trackpad Swipes; and Customize
+/// Keys' page itself, with the form for a shortcut of the person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -32,6 +32,8 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var remaps: SwitchRowState
   /// The switch that sends ⌘. as Esc.
   public var periodEscapes: SwitchRowState
+  /// Trackpad Swipes: the key that, held, makes a trackpad's two-finger swipe the Mac's, or Off.
+  public var swipeKey: MenuRowState
   /// Under the switches.
   public var hardwareFootnote: String
 
@@ -52,6 +54,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     shortcut: ShortcutCardState,
     remaps: SwitchRowState,
     periodEscapes: SwitchRowState,
+    swipeKey: MenuRowState,
     hardwareFootnote: String
   ) {
     self.keys = keys
@@ -69,6 +72,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.shortcut = shortcut
     self.remaps = remaps
     self.periodEscapes = periodEscapes
+    self.swipeKey = swipeKey
     self.hardwareFootnote = hardwareFootnote
   }
 }

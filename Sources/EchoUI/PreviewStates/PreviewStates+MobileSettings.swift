@@ -115,9 +115,11 @@
             isOn: true
           ),
           periodEscapes: SwitchRowState(title: "Use ⌘. as Esc", detail: nil, isOn: true),
+          swipeKey: MenuRowState(title: "Trackpad Swipes", choices: ["With ⌃", "With ⌥", "Off"], chosen: 0),
           hardwareFootnote: """
             \(SampleDevice.current.system) keeps ⌘Tab and ⌘Space for itself. With ⌘. as Esc, a keyboard with no Esc \
-            key can still send it, as in \(SampleDevice.current.system).
+            key can still send it, as in \(SampleDevice.current.system). Hold ⌃ and swipe two fingers on a trackpad \
+            for Mission Control, the app's windows and your desktops, as three fingers do on a Mac.
             """
         ),
         touch: MobileTouchSettingsState(

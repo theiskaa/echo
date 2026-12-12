@@ -87,6 +87,39 @@ enum MobileSettingsWords {
     localized: "Use ⌘. as Esc",
     comment: "Settings › Keyboard: the switch that sends ⌘. to the Mac as the Esc key"
   )
+  static let swipeKey = String(
+    localized: "Trackpad Swipes",
+    comment: "Settings › Keyboard: the menu of the key that, held, makes a trackpad's two-finger swipe the Mac's"
+  )
+  static let swipeOff = String(
+    localized: "Off",
+    comment: "Settings › Keyboard: Trackpad Swipes' choice that leaves every two-finger scroll a scroll"
+  )
+
+  /// Trackpad Swipes' choice of a key.
+  ///
+  /// - Parameter key: The key's symbol, ⌃ or ⌥.
+  /// - Returns: The choice's words.
+  static func swipeWith(_ key: String) -> String {
+    String(
+      localized: "With \(key)",
+      comment: "Settings › Keyboard: Trackpad Swipes' choice of the key held to swipe; the key's symbol, ⌃ or ⌥"
+    )
+  }
+
+  /// Under the hardware keyboard's switches, with a key chosen for Trackpad Swipes: what it does.
+  ///
+  /// - Parameter key: The key's symbol, ⌃ or ⌥.
+  /// - Returns: The line.
+  static func swipeLine(_ key: String) -> String {
+    String(
+      localized: """
+        Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
+        three fingers do on a Mac.
+        """,
+      comment: "Settings › Keyboard: under the hardware keyboard's switches, what Trackpad Swipes does; the key held"
+    )
+  }
   static let pointing = String(
     localized: "Pointing",
     comment: "Settings › Touch: the group over how fingers point on a Mac the person picked no way for"

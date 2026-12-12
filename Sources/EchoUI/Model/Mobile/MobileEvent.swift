@@ -57,6 +57,9 @@ public enum MobileEvent: Equatable, Sendable {
   case repeatRate(Int)
   /// Whether ⌘. goes to the Mac as Esc.
   case periodEscapes(Bool)
+  /// The key that, held, makes a trackpad's two-finger swipe the Mac's: the choice of Trackpad Swipes' menu, by its
+  /// place.
+  case swipeKey(Int)
   /// How fingers point on a Mac the person picked no way for: the choice of Settings › Touch, by its place.
   case pointing(Int)
   /// How fingers point on one paired Mac: the choice of Pointing's menu on the Mac's page in Settings, by the Mac's

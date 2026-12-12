@@ -19,4 +19,13 @@ nonisolated enum SwipeKey: String, CaseIterable, Sendable {
     case .off: nil
     }
   }
+
+  /// The key's symbol, as the keyboard shows it; nil for Off.
+  var symbol: String? {
+    switch self {
+    case .control: "⌃"
+    case .option: "⌥"
+    case .off: nil
+    }
+  }
 }

@@ -509,6 +509,8 @@ final class MobileController {
       preferences.keyRepeat = MobileSettingsPresenter.pace(preferences.keyRepeat, rate: step)
     case .periodEscapes(let on):
       preferences.periodEscapes = on
+    case .swipeKey(let place):
+      preferences.swipeKey = MobileSettingsPresenter.swipeKey(place)
     case .pointing(let place):
       preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
     case .macPointing(let id, let place):

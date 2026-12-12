@@ -115,6 +115,15 @@ struct MobilePreferencesTests {
     #expect(!again.keyboard.periodEscapes)
   }
 
+  @Test("the key that swipes on a trackpad is ⌃ until the person chooses another, and that is kept")
+  func keepsSwipeKey() throws {
+    let suite = try TestDefaults()
+    let first = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(first.keyboard.swipeKey == .control)
+    first.swipeKey = .off
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).keyboard.swipeKey == .off)
+  }
+
   @Test("the tip about pasting from the keys row has shown no times until it does, and that is kept")
   func keepsPasteTips() throws {
     let suite = try TestDefaults()
