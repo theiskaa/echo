@@ -1,9 +1,9 @@
-import EchoLink
 import EchoTestSupport
 import EchoWire
 import Synchronization
 import Testing
 
+@testable import EchoLink
 @testable import EchoViewer
 
 extension ViewerSessionTests {
@@ -87,7 +87,7 @@ extension ViewerSessionTests {
     try await store.remember(PairedMac(name: "work", address: "work.local", key: hostKey, mayConnectHere: false))
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     try await store.keepRoutes([route], for: hostKey)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
     let session = try makeSession(
@@ -101,8 +101,8 @@ extension ViewerSessionTests {
       report: { _ in }
     )
     async let connected = session.connect(to: "work.local", called: "work", expecting: hostKey) { _ in true }
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .milliseconds(250))
+    await clock.until(asleep: LinkDialer.headStart)
+    clock.advance(by: LinkDialer.headStart)
     _ = await connected
     #expect(dialled.all == ["work.local", "100.101.102.103"])
     #expect(pinned.all == [hostKey, hostKey])
@@ -112,7 +112,7 @@ extension ViewerSessionTests {
   func scannedDialledAtBoth() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))
     let invite = Invite.sample(for: hostKey, route: route)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let dialled = Recorder<String>()
     let pinned = Recorder<KeyHash?>()
     let session = try makeSession(
@@ -126,8 +126,8 @@ extension ViewerSessionTests {
     )
     let address = try #require(invite.address)
     async let connected = session.connect(to: address, called: "Studio", expecting: nil, invite: invite) { _ in true }
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .milliseconds(250))
+    await clock.until(asleep: LinkDialer.headStart)
+    clock.advance(by: LinkDialer.headStart)
     _ = await connected
     #expect(dialled.all == ["studio.local", "100.101.102.103"])
     #expect(pinned.all == [hostKey, hostKey])
@@ -139,7 +139,7 @@ extension ViewerSessionTests {
     let invite = Invite.sample(for: hostKey, route: route)
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let reports = Recorder<ViewerState>()
     let compared = Recorder<PairingCode>()
     let session = try makeSession(
@@ -158,8 +158,8 @@ extension ViewerSessionTests {
       compared.record(code)
       return true
     }
-    await eventually { clock.sleeping == 1 }
-    clock.advance(by: .milliseconds(250))
+    await clock.until(asleep: LinkDialer.headStart)
+    clock.advance(by: LinkDialer.headStart)
     try await allowScan(on: host)
     close()
     _ = await connected

@@ -72,7 +72,7 @@ extension ViewerSessionTests {
   func quietTime() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 2_000, key: true))
@@ -92,7 +92,7 @@ extension ViewerSessionTests {
   func smallChange() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let reports = Told<ViewerState>()
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let session = try makeSession(clock: clock, awake: .screen(quietAfter: .seconds(300))) { reports.record($0) }
     async let run: Link?? = try? session.run(viewer, name: "work")
     try await host.video.send(try frame(1, bytes: 300, key: false))
@@ -107,15 +107,19 @@ extension ViewerSessionTests {
     _ = await run
   }
 
-  // The next thing the session tells the Mac on the control lane that isn't a clock probe.
+  // The next thing the session tells the Mac on the control lane that isn't a clock probe, within as many turns of
+  // other tasks as `within` gives: one that never comes fails the test then rather than holding it.
   private func told(on host: Link) async throws -> ControlMessage {
-    while true {
-      let message = try await host.control.receive()
-      if case .clockProbe = message {
-        continue
+    let message = try await within {
+      while true {
+        let message = try await host.control.receive()
+        if case .clockProbe = message {
+          continue
+        }
+        return message
       }
-      return message
     }
+    return try #require(message, "the session told the Mac nothing more")
   }
 
   // A frame of `bytes` that doesn't decode, so the session asks for a key frame once it has taken it in.
@@ -134,22 +138,26 @@ extension ViewerSessionTests {
     )
   }
 
-  // Waits until the session asked for a key frame: by then it has taken in the frame that didn't decode.
+  // Waits until the session asked for a key frame, by when it has taken in the frame that did not decode; a session
+  // that never asks fails the test.
   private func keyFrameAsked(on host: Link) async throws {
-    while true {
-      if case .keyFrameRequest = try await host.control.receive() {
-        return
+    let asked: Void? = try await within {
+      while true {
+        if case .keyFrameRequest = try await host.control.receive() {
+          return
+        }
       }
     }
+    try #require(asked != nil, "the session never asked for a key frame")
   }
 
   // A second on the session's clock, a quarter at a time, each once its three loops sleep (probes, stats, silence).
-  private func second(on clock: ManualClock) async {
+  private func second(on clock: WatchedClock) async {
     for _ in 0..<4 {
-      await eventually { clock.sleeping == 3 }
+      await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))
     }
-    await eventually { clock.sleeping == 3 }
+    await loopsAsleep(on: clock)
   }
 
   // Whether the session last said the screen should stay lit; nil before it is connected.

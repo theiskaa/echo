@@ -12,13 +12,13 @@ extension ViewerSessionTests {
     let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in
       try await session.run(viewer, name: "work") { _ async throws(LinkError) in standby }
     }
     for _ in 0..<3 {
-      await eventually { clock.sleeping == 3 }
+      await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))
     }
     let next = try await run.get()
@@ -31,7 +31,7 @@ extension ViewerSessionTests {
   func standbyLetGo() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
     let session = try makeSession(clock: clock) { _ in }
     async let run = Result { () async throws(LinkError) in
@@ -41,17 +41,17 @@ extension ViewerSessionTests {
       }
     }
     for _ in 0..<3 {
-      await eventually { clock.sleeping == 3 }
+      await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))
     }
     var dialling = dials.makeAsyncIterator()
     let dialled = await dialling.next()
     try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
-    await eventually { clock.sleeping == 3 }
+    await loopsAsleep(on: clock)
     clock.advance(by: .milliseconds(250))
-    await eventually { clock.sleeping == 3 }
+    await loopsAsleep(on: clock)
     dialled?.resume()
-    await eventually { clock.sleeping == 3 }
+    await loopsAsleep(on: clock)
     close()
     let ended = await run
     #expect(throws: LinkError.closed) { try ended.get() }
@@ -98,7 +98,7 @@ extension ViewerSessionTests {
     let standbyKey = KeyHash.sample("standby")
     let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
     let dials = Mutex(0)
-    let clock = ManualClock()
+    let clock = WatchedClock()
     let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
     try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
     let session = try makeSession(
@@ -116,7 +116,7 @@ extension ViewerSessionTests {
     async let connect = session.connect(to: "work", called: "work", expecting: hostKey) { _ in true }
     try await host.welcome(as: "work")
     for _ in 0..<3 {
-      await eventually { clock.sleeping == 3 }
+      await loopsAsleep(on: clock)
       clock.advance(by: .milliseconds(250))
     }
     guard case .handedOver(let next, _) = await connect else {

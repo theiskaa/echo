@@ -1,11 +1,12 @@
 import Synchronization
+import Testing
 
 /// What a test was told, in order, with a wait that ends as the telling it waits for comes, rather than by looking
 /// again and again. A class, as its `Mutex` can't be copied.
 final class Told<Value: Sendable>: Sendable {
   private struct Waiter {
     let holds: @Sendable () -> Bool
-    let go: CheckedContinuation<Void, Never>
+    let go: CheckedContinuation<Bool, Never>
   }
 
   private struct State {
@@ -33,30 +34,53 @@ final class Told<Value: Sendable>: Sendable {
       return state.waiting
     }
     for (id, waiter) in waiting where waiter.holds() {
-      wake(id)
+      wake(id, held: true)
     }
   }
 
-  /// Waits until what was told makes the condition hold; at once when it does already.
+  /// Waits until what was told makes the condition hold; at once when it does already. One that never comes fails the
+  /// test where it waited, within as many turns of other tasks as `eventually` gives, and a cancelled wait ends.
   ///
-  /// - Parameter holds: The condition, asked again at each telling.
-  func until(_ holds: @escaping @Sendable () -> Bool) async {
-    await withCheckedContinuation { go in
-      let id = state.withLock { state in
-        state.next += 1
-        state.waiting[state.next] = Waiter(holds: holds, go: go)
-        return state.next
+  /// - Parameters:
+  ///   - sourceLocation: Where the test waited.
+  ///   - holds: The condition, asked again at each telling.
+  func until(sourceLocation: SourceLocation = #_sourceLocation, _ holds: @escaping @Sendable () -> Bool) async {
+    let held = try? await within { await self.waited(for: holds) }
+    if held != true, !holds() {
+      Issue.record("what the test waited for was never told", sourceLocation: sourceLocation)
+    }
+  }
+
+  // Whether the condition came to hold: false once the wait is cancelled.
+  private func waited(for holds: @escaping @Sendable () -> Bool) async -> Bool {
+    let id = state.withLock { state in
+      state.next += 1
+      return state.next
+    }
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { go in
+        let cancelled = state.withLock { state in
+          guard !Task.isCancelled else {
+            return true
+          }
+          state.waiting[id] = Waiter(holds: holds, go: go)
+          return false
+        }
+        if cancelled {
+          go.resume(returning: false)
+        } else if holds() {
+          // It may hold already, or since the wait began.
+          wake(id, held: true)
+        }
       }
-      // It may hold already, or since the wait began.
-      if holds() {
-        wake(id)
-      }
+    } onCancel: {
+      wake(id, held: false)
     }
   }
 
   // Each waiter goes once, however many tellings find its condition holding.
-  private func wake(_ id: Int) {
+  private func wake(_ id: Int, held: Bool) {
     let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
-    waiter?.go.resume()
+    waiter?.go.resume(returning: held)
   }
 }
