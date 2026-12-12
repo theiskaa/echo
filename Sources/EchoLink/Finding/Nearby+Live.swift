@@ -8,8 +8,8 @@ extension Nearby {
   /// Browses for Echo's service when the list is opened, for as long as ``NearbyListening`` says: a moment, or on the
   /// first look since launch, while the browse waits on Local Network's alert, until a moment after the person answers
   /// it; never left running. Each Mac whose advert came at any time in the look is listed by its name, to be dialled at
-  /// the host name its advert gives, also one whose advert went before the look ended; the look says how many adverts
-  /// it heard and how its browse went: under way, held by Local Network, or failed.
+  /// the host name its advert gives, also one whose advert went before the look ended; the look says each advert it
+  /// heard, at most ``NearbyHeard/most``, and how its browse went: under way, held by Local Network, or failed.
   ///
   /// - Parameter own: This Mac's own host name, left out.
   /// - Returns: The neighbourhood.
@@ -56,8 +56,13 @@ extension Nearby {
       )
       looked.store(true, ordering: .relaxed)
       browsing.cancel()
-      let (macs, adverts) = heard.withLock { ($0.macs, $0.adverts) }
-      return NearbyLook(macs: others(macs, skipping: own), browse: browse.withLock { $0 }, adverts: adverts)
+      let (macs, adverts, tooMany) = heard.withLock { ($0.macs, Array($0.adverts.values), $0.tooMany) }
+      return NearbyLook(
+        macs: others(macs, skipping: own),
+        browse: browse.withLock { $0 },
+        adverts: adverts,
+        tooMany: tooMany
+      )
     }
   }
 

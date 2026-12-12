@@ -47,18 +47,24 @@ public struct NearbyLook: Equatable, Sendable {
   public var macs: [FoundMac]
   /// How the browse went.
   public var browse: Browse
-  /// The other Macs' adverts heard at any time in the look, also those with no host to dial.
-  public var adverts: Int
+  /// The other Macs' adverts heard at any time in the look, each by the address it gives, nil for one with no host to
+  /// dial: two adverts of one host are two entries. An advert not among them was not heard by this look, which says
+  /// only that: a Mac whose advert came late, was lost on the network, or was never sent is absent alike.
+  public var adverts: [String?]
+  /// Whether more adverts came than a look keeps, the rest only counted as more.
+  public var tooMany: Bool
 
   /// Creates a look's outcome.
   ///
   /// - Parameters:
   ///   - macs: The Macs whose adverts came.
   ///   - browse: How the browse went.
-  ///   - adverts: The adverts heard; one for each Mac when nil.
-  public init(macs: [FoundMac], browse: Browse, adverts: Int? = nil) {
+  ///   - adverts: The adverts heard, by the address each gives; one for each Mac when nil.
+  ///   - tooMany: Whether more adverts came than a look keeps.
+  public init(macs: [FoundMac], browse: Browse, adverts: [String?]? = nil, tooMany: Bool = false) {
     self.macs = macs
     self.browse = browse
-    self.adverts = adverts ?? macs.count
+    self.adverts = adverts ?? macs.map(\.address)
+    self.tooMany = tooMany
   }
 }
