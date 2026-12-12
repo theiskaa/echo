@@ -25,7 +25,7 @@ struct StageInputDeleteTests {
     let click = try #require(Click(button: Click.primary, down: true, count: 1, x: 1, y: 1))
     input.typeDelete()
     input.send(.click(click))
-    #expect(try sent.all == [down, down, up, text("x"), down, up, .click(click)])
+    #expect(try sent.all == [down, up, down, up, text("x"), down, up, .click(click)])
   }
 
   @Test("a held Delete comes up once its wait passes with no call, and nothing here repeats it meanwhile")
@@ -83,7 +83,7 @@ struct StageInputDeleteTests {
     #expect(try sent.all == [down, up])
   }
 
-  @Test("a modifier held once goes with one Delete alone, its whole press; the calls after it are a plain held Delete")
+  @Test("a modifier held once goes with one Delete alone, its whole press; the calls after it are plain Deletes")
   func onceGoesWithOneDelete() async throws {
     let clock = ManualClock()
     let (input, sent) = StageInput.controlling(clock: clock)
@@ -97,7 +97,7 @@ struct StageInputDeleteTests {
     #expect(
       try Array(sent.all.dropFirst(before)) == [
         .key(KeyCode.delete, true, .option), .key(KeyCode.delete, false, .option), .key(KeyCode.leftOption, false),
-        down, down, up,
+        down, up, down, up,
       ]
     )
   }
@@ -129,7 +129,7 @@ struct StageInputDeleteTests {
     _ = input.began(.test(leftOption, option))
     input.typeDelete()
     _ = input.ended(.test(hardwareDelete, option))
-    #expect(deletes(in: sent) == [true, true, false])
+    #expect(deletes(in: sent) == [true, false, true, false])
     #expect(toggles.all.isEmpty)
   }
 
@@ -152,13 +152,13 @@ struct StageInputDeleteTests {
     #expect(try sent.all == [.key(0x00, true), .key(0x00, false)])
   }
 
-  @Test("a call while the row's own Delete is down is one more down, and the row's lift its one up")
+  @Test("a call while the row's own Delete is down is a fresh press of it, and the row's lift its one up")
   func rowDeleteHeld() throws {
     let (input, sent) = StageInput.controlling()
     input.row(.press(.delete), at: .zero)
     input.typeDelete()
     input.row(.lift(.delete), at: .seconds(1))
-    #expect(try sent.all == [down, down, up])
+    #expect(try sent.all == [down, up, down, up])
   }
 
   @Test("a call while the row's Delete is held and repeating leaves its repeats going, timed from its own down")
@@ -171,11 +171,11 @@ struct StageInputDeleteTests {
     // The row's repeat and the call's run wait on the clock.
     await eventually { clock.sleeping == 2 }
     clock.advance(by: KeyRepeatPace.standard.delay)
-    await eventually { sent.all.count == 3 }
+    await eventually { sent.all.count == 4 }
     await eventually { clock.sleeping == 2 }
     clock.advance(by: KeyRepeatPace.standard.interval)
-    await eventually { sent.all.count == 4 }
-    #expect(try sent.all == [down, down, down, down])
+    await eventually { sent.all.count == 5 }
+    #expect(try sent.all == [down, up, down, down, down])
   }
 
   @Test("a modifier held once goes with one Delete while the row's Delete is held, and the calls after it go plain")
@@ -194,24 +194,26 @@ struct StageInputDeleteTests {
     #expect(downs == [[], .option, []])
   }
 
-  @Test("a call while a hardware Delete is held is one more down, and the hardware up the one up, also at a let go")
+  @Test(
+    "a call while a hardware Delete is held is a fresh press of it, and the hardware up the last up, also at a let go"
+  )
   func hardwareDeleteHeld() throws {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(hardwareDelete))
     input.typeDelete()
     input.typeDelete()
     _ = input.ended(.test(hardwareDelete))
-    #expect(deletes(in: sent) == [true, true, true, false])
+    #expect(deletes(in: sent) == [true, false, true, false, true, false])
     _ = input.began(.test(hardwareDelete))
     input.typeDelete()
     input.letGo()
-    #expect(deletes(in: sent) == [true, true, true, false, true, true])
+    #expect(deletes(in: sent) == [true, false, true, false, true, false, true, false, true])
   }
 
   @Test(
-    "a held Delete's later downs, and a call's while the row's Delete is down, go as repeats, which a paste waiting drops"
+    "a held Delete's later calls, and a call while the row's Delete is down, go as fresh presses, never as repeats"
   )
-  func laterDownsAreRepeats() throws {
+  func laterCallsArePresses() throws {
     let clipboard = MobileClipboard(.empty)
     let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
     let sent = Recorder<InputMessage>()
@@ -229,9 +231,8 @@ struct StageInputDeleteTests {
     input.row(.press(.delete), at: .zero)
     input.typeDelete()
     input.letGo()
-    let delete = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
-    #expect(repeats.all == [delete, delete, delete])
-    #expect(try sent.all == [down, up, down, .letGo(LetGo())])
+    #expect(repeats.all.isEmpty)
+    #expect(try sent.all == [down, up, down, up, down, up, down, up, down, .letGo(LetGo())])
   }
 
   @Test("a whole word the keyboard takes while its Delete is held goes as one more Delete of the run, never a fix")
@@ -240,7 +241,7 @@ struct StageInputDeleteTests {
     input.type("hello world")
     input.typeDelete()
     input.typeReplacing(6..<10, with: "")
-    #expect(try sent.all == [text("hello world"), down, down])
+    #expect(try sent.all == [text("hello world"), down, up, down])
   }
 
   private func deletes(in sent: Recorder<InputMessage>) -> [Bool] {

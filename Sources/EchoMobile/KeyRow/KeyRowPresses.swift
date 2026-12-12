@@ -469,7 +469,8 @@ nonisolated struct KeyRowPresses {
   }
 
   // One of the person's shortcuts: its modifiers not already down go down, then its key, held with them until it comes
-  // up. One no longer kept, or whose key is down, sends nothing.
+  // up; another of the row's keys holding the same key down already, it goes down once. One no longer kept, or whose
+  // key is down, sends nothing.
   private mutating func press(_ shortcut: RowShortcut?, as key: KeyRowKey, held: Modifiers) -> [Key] {
     guard let shortcut, down[key] == nil, let code = Self.code(shortcut.key) else {
       return []
@@ -488,8 +489,9 @@ nonisolated struct KeyRowPresses {
     guard let sent = Key(code: code, down: true, modifiers: now) else {
       return keys
     }
+    let isDown = holds(code)
     down[key] = code
-    return keys + [sent]
+    return isDown ? keys : keys + [sent]
   }
 
   // Whether a modifier's key is down on the Mac.
@@ -552,22 +554,24 @@ nonisolated struct KeyRowPresses {
     return keys + ups(from: before, held: held)
   }
 
-  // A key goes down, unless it is already.
+  // A key goes down, unless it is already, or another of the row's keys holds the same key down.
   private mutating func goDown(_ key: KeyRowKey, held: Modifiers) -> [Key] {
     guard down[key] == nil, let code = Self.code(key),
       let sent = Key(code: code, down: true, modifiers: modifiers.union(held))
     else {
       return []
     }
+    let isDown = holds(code)
     down[key] = code
     if Self.arrows.contains(key) {
       lit = key
       beats += 1
     }
-    return [sent]
+    return isDown ? [] : [sent]
   }
 
-  // A key down comes up, and, if it ended rather than its touch, the modifiers held once go up after it.
+  // A key down comes up, unless another of the row's keys still holds the same key down, and, if it ended rather than
+  // its touch, the modifiers held once go up after it.
   private mutating func goUp(_ key: KeyRowKey, held: Modifiers, usesOnce: Bool) -> [Key] {
     guard let code = down.removeValue(forKey: key),
       let sent = Key(code: code, down: false, modifiers: modifiers.union(held))
@@ -579,7 +583,8 @@ nonisolated struct KeyRowPresses {
     }
     let before = modifiers
     pressedWith[key] = nil
-    return [sent] + ups(from: before, held: held) + (usesOnce ? use(held: held) : [])
+    let up = holds(code) ? [] : [sent]
+    return up + ups(from: before, held: held) + (usesOnce ? use(held: held) : [])
   }
 
   // The arrows' own keys, which light as they go.

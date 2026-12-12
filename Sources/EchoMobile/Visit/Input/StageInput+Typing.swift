@@ -156,7 +156,7 @@ extension StageInput {
       switch item {
       case .typed(let character):
         if let code = TextSending.key(character) {
-          keys.row { $0.typed(code, held: $1) }
+          keys.typeKey(code)
         } else if let text = TypedText(String(character)) {
           go(text)
         }
@@ -174,6 +174,8 @@ extension StageInput {
   // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
   private func plainly(deletes: Int, _ text: String) {
     keys.row { $0.interrupt(held: $1) }
+    let pressed = text.compactMap(TextSending.key)
+    keys.textGoes(pressing: Set(deletes > 0 ? pressed + [KeyCode.delete] : pressed))
     for message in TextSending.plainly(deletes: deletes, text, holding: macModifiers, keys: keys.heldCodes) {
       send(message)
     }
@@ -188,6 +190,7 @@ extension StageInput {
       events.cutOff(cut, down)
       return
     }
+    keys.textGoes(pressing: [])
     send(.text(text))
     keys.row { $0.use(held: $1) }
   }
