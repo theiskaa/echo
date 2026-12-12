@@ -43,7 +43,8 @@ package final class Visit {
   @ObservationIgnored package internal(set) var focusWanted = false
   /// Every wait the visit makes is on it.
   @ObservationIgnored let clock: any Clock<Duration>
-  /// Which Mac is open, where its visit has got to, and everything it shows and remembers.
+  /// Which Mac is open, where its visit has got to, and everything it shows and remembers. Settable in the module
+  /// only so the visit's extensions in other files can call its transitions, which are the only way they change it.
   @ObservationIgnored var state = VisitState()
   /// The visit's way to the picture's layer, shut as the visit ends.
   @ObservationIgnored var gate: PictureGate?
@@ -132,7 +133,7 @@ package final class Visit {
       guard (try? await clock.sleep(for: Motion.connectingDelay)) != nil, let self else {
         return
       }
-      self.state.connectingShown = true
+      self.state.connectingLasted()
       self.redraw()
     }
     count(first)
@@ -264,6 +265,6 @@ package final class Visit {
 
   // A first picture is counted from the dial that begins now, where the front end counts it.
   func count(_ picture: FirstPicture) {
-    state.first = front.firstPicture == nil ? nil : (picture, clock.elapsed())
+    state.count(front.firstPicture == nil ? nil : (picture, clock.elapsed()))
   }
 }

@@ -24,27 +24,27 @@ struct VisitState {
   /// Whether the person watches or controls.
   var mode = ViewerMode.watching
   /// Fit, or one pixel per pixel.
-  var scale = ViewerScale.fit
+  private(set) var scale = ViewerScale.fit
   /// Whether the stats show.
-  var showsStats = false
+  private(set) var showsStats = false
   /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
-  var pictureVisible = true
+  private(set) var pictureVisible = true
   /// Whether connecting has lasted long enough to say so.
-  var connectingShown = false
+  private(set) var connectingShown = false
   /// Whether a paused picture has been paused long enough to say Reconnecting over it.
-  var reconnectingShown = false
+  private(set) var reconnectingShown = false
   /// Whether the wait shown has lasted long enough to say what to check.
-  var stillWaiting = false
+  private(set) var stillWaiting = false
   /// Why Pair Again… couldn't forget the Mac at that address, as the sentence a person reads.
   var pairAgainFailed: String?
   /// Whether the other Mac had a route into the tailnet stored as the visit ended, so a dial that found nobody was also
   /// tried there.
-  var routed = false
+  private(set) var routed = false
   /// While a reconnect is under way, the picture it paused and whether the person was controlling: the paused picture
   /// stays until the new session draws a frame, and control comes back with it.
   var paused: (picture: Watching, mode: ViewerMode)?
   /// A note shown for a moment, such as that the Mac's clipboard can't be read.
-  var passingNote: String?
+  private(set) var passingNote: String?
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
   /// The display the person chose, shown again after a reconnect.
@@ -60,7 +60,7 @@ struct VisitState {
   /// standby, a pause and an ended visit opened again, and takes in what a session giving way still carries.
   var earlier: [LinkTally] = []
   /// Bumped by a click on the picture while watching, so Control bounces once.
-  var pulse = 0
+  private(set) var pulse = 0
   /// The first picture the visit is on its way to, and the time since its dial began, until it draws or the visit
   /// stops trying.
   var first: (picture: FirstPicture, since: @Sendable () -> Duration)?
@@ -92,20 +92,6 @@ struct VisitState {
   /// - Returns: Whether to say it.
   mutating func refused(_ action: SystemAction) -> Bool {
     refusedActions.insert(action).inserted
-  }
-
-  /// Whether a Mac asked for is the one under way, at its address or wherever else a look found it: it only comes
-  /// forward. A visit that ended gives way instead.
-  ///
-  /// - Parameters:
-  ///   - address: The address asked for.
-  ///   - key: The key the Mac there was paired with, if it was.
-  /// - Returns: Whether the visit under way is to that Mac.
-  func isVisiting(_ address: String, key: KeyHash?) -> Bool {
-    guard let opened, !isEnded else {
-      return false
-    }
-    return opened.address == address || opened.choiceID == ListedMac.choiceID(key: key, address: address)
   }
 
   /// Opens a Mac: a new visit starts from nothing of the last, watching, fitted and drawing, under the next serial.
@@ -200,14 +186,6 @@ struct VisitState {
     return true
   }
 
-  /// The Mac whose pinned key Pair Again… forgets: the one open, while its visit ended on another key.
-  var pairsAgain: VisitOpened? {
-    guard case .ended(.otherKey) = phase else {
-      return nil
-    }
-    return opened
-  }
-
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
   /// and counting its data from nothing, as a visit opened anew does.
   ///
@@ -265,14 +243,6 @@ struct VisitState {
     inputs == input
   }
 
-  /// Whether a serial is the visit's now, so what a session left behind still says changes nothing.
-  ///
-  /// - Parameter serial: The serial a session, a question or a wait began under.
-  /// - Returns: Whether it is.
-  func isCurrent(_ serial: Int) -> Bool {
-    opened?.serial == serial
-  }
-
   /// The Mac is paired from here on, so the code scanned is let go and a reconnect goes by its key. A visit opened
   /// with no key to expect is from here on the paired Mac's whose key let this device in, under the name that Mac
   /// gives itself.
@@ -322,6 +292,87 @@ struct VisitState {
   /// No wait is counted for now: a paused visit's is counted from its return, not from leaving.
   mutating func stopCounting() {
     waited = nil
+  }
+
+  /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
+  /// let in: it shows Connecting at once, with nothing of an ending left, and watching, so nothing copied there is
+  /// written here until control is taken again.
+  mutating func again() {
+    onStage = false
+    phase = .connecting
+    connectingShown = true
+    reconnectingShown = false
+    stillWaiting = false
+    pairAgainFailed = nil
+    paused = nil
+    mode = .watching
+    tookControl = false
+  }
+
+  /// Fit, or one pixel per pixel, from now on.
+  ///
+  /// - Parameter next: The scale.
+  mutating func show(scale next: ViewerScale) {
+    scale = next
+  }
+
+  /// Shows the stats, or hides them.
+  mutating func toggleStats() {
+    showsStats.toggle()
+  }
+
+  /// The window can be seen, or no longer.
+  ///
+  /// - Parameter visible: Whether it can be seen.
+  mutating func see(_ visible: Bool) {
+    pictureVisible = visible
+  }
+
+  /// The person clicked the picture while watching, so Control bounces once more.
+  mutating func pulsed() {
+    pulse += 1
+  }
+
+  /// Connecting has lasted long enough to say so.
+  mutating func connectingLasted() {
+    connectingShown = true
+  }
+
+  /// A paused picture has been paused long enough to say Reconnecting over it.
+  mutating func reconnectingLasted() {
+    reconnectingShown = true
+  }
+
+  /// The wait shown has lasted long enough to say what to check.
+  mutating func waitLasted() {
+    stillWaiting = true
+  }
+
+  /// A note shows for a moment, in place of any shown before.
+  ///
+  /// - Parameter note: The sentence a person reads.
+  mutating func show(note: String) {
+    passingNote = note
+  }
+
+  /// The note's moment passed.
+  mutating func notePassed() {
+    passingNote = nil
+  }
+
+  /// The visit ended with the other Mac's routes into the tailnet read, so a dial that found nobody was also tried
+  /// there if it had any.
+  ///
+  /// - Parameter any: Whether it had a route stored.
+  mutating func routesRead(any: Bool) {
+    routed = any
+  }
+
+  /// A first picture is counted from now, or none is.
+  ///
+  /// - Parameter first: The first picture on its way and the time since its dial began; nil when nothing counts it.
+  mutating func count(_ first: (picture: FirstPicture, since: @Sendable () -> Duration)?) {
+    self.first = first
   }
 
   // The visit's hold on the Mac ends, as it is left or paused: its sessions stop, and only a visit in which control

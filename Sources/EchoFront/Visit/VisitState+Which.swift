@@ -1,0 +1,34 @@
+import EchoLink
+
+/// Which visit a Mac asked for, a serial or Pair Again… is about.
+extension VisitState {
+  /// Whether a Mac asked for is the one under way, at its address or wherever else a look found it: it only comes
+  /// forward. A visit that ended gives way instead.
+  ///
+  /// - Parameters:
+  ///   - address: The address asked for.
+  ///   - key: The key the Mac there was paired with, if it was.
+  /// - Returns: Whether the visit under way is to that Mac.
+  func isVisiting(_ address: String, key: KeyHash?) -> Bool {
+    guard let opened, !isEnded else {
+      return false
+    }
+    return opened.address == address || opened.choiceID == ListedMac.choiceID(key: key, address: address)
+  }
+
+  /// The Mac whose pinned key Pair Again… forgets: the one open, while its visit ended on another key.
+  var pairsAgain: VisitOpened? {
+    guard case .ended(.otherKey) = phase else {
+      return nil
+    }
+    return opened
+  }
+
+  /// Whether a serial is the visit's now, so what a session left behind still says changes nothing.
+  ///
+  /// - Parameter serial: The serial a session, a question or a wait began under.
+  /// - Returns: Whether it is.
+  func isCurrent(_ serial: Int) -> Bool {
+    opened?.serial == serial
+  }
+}

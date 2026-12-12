@@ -27,7 +27,7 @@ struct VisitStateHeardTests {
   @Test("the first picture is counted to the moment it draws, and handed over once")
   func firstPictureOnce() {
     var state = VisitState.open()
-    state.first = (FirstPicture(), { .milliseconds(40) })
+    state.count((FirstPicture(), { .milliseconds(40) }))
     let before = state.heard(.connected(.sample(drawn: false)))
     #expect(before?.firstPicture == nil)
     #expect(state.first != nil)
@@ -86,7 +86,7 @@ struct VisitStateHeardTests {
   @Test("an ending stops the count to a first picture and leaves the person watching with nothing paused")
   func endingStops() {
     var state = VisitState.open()
-    state.first = (FirstPicture(), { .zero })
+    state.count((FirstPicture(), { .zero }))
     _ = state.connected(.sample())
     state.choose(.controlling)
     state.retry(from: .sample())

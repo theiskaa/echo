@@ -68,7 +68,7 @@ extension Visit {
 
   /// The person clicked the picture while watching, so Control bounces once.
   package func watchingInput() {
-    state.pulse += 1
+    state.pulsed()
     redraw()
   }
 
@@ -85,7 +85,7 @@ extension Visit {
     guard case .connected = state.phase else {
       return
     }
-    state.scale = scale
+    state.show(scale: scale)
     front.surface.scale(scale)
     redraw()
   }
@@ -139,13 +139,13 @@ extension Visit {
   ///
   /// - Parameter visible: Whether it can be seen.
   package func showPicture(_ visible: Bool) {
-    state.pictureVisible = visible
+    state.see(visible)
     session?.showPicture(visible)
   }
 
   /// Shows or hides the stats over the picture.
   package func toggleStats() {
-    state.showsStats.toggle()
+    state.toggleStats()
     session?.showStats(state.showsStats)
     redraw()
   }

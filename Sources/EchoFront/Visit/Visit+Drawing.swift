@@ -51,27 +51,27 @@ extension Visit {
         guard (try? await clock.sleep(for: chip)) != nil, let self else {
           return
         }
-        self.state.reconnectingShown = true
+        self.state.reconnectingLasted()
         self.redraw()
       }
       guard (try? await clock.sleep(for: wait.patience - (wait.reconnectingAfter ?? .zero))) != nil, let self else {
         return
       }
-      self.state.stillWaiting = true
+      self.state.waitLasted()
       self.redraw()
     }
   }
 
   // Shows a note for a few seconds.
   func showNote(_ note: String) {
-    state.passingNote = note
+    state.show(note: note)
     notePasses?.cancel()
     // Unstructured: the note shows for a few seconds; cancelled with the visit.
     notePasses = Task { [weak self, clock] in
       guard (try? await clock.sleep(for: Motion.passingNote)) != nil else {
         return
       }
-      self?.state.passingNote = nil
+      self?.state.notePassed()
       self?.redraw()
     }
   }

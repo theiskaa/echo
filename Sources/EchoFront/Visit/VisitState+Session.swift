@@ -198,21 +198,6 @@ extension VisitState {
     return (ask, (clipboardNote, filesNote))
   }
 
-  /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet
-  /// let in: it shows Connecting at once, with nothing of an ending left, and watching, so nothing copied there is
-  /// written here until control is taken again.
-  mutating func again() {
-    onStage = false
-    phase = .connecting
-    connectingShown = true
-    reconnectingShown = false
-    stillWaiting = false
-    pairAgainFailed = nil
-    paused = nil
-    mode = .watching
-    tookControl = false
-  }
-
   /// Whether what a session copied on the other Mac is written here: only from the visit under way, or the one just
   /// left while its last copy may still arrive.
   ///

@@ -50,7 +50,7 @@ extension Visit {
       else {
         return
       }
-      self.state.routed = !routes.isEmpty
+      self.state.routesRead(any: !routes.isEmpty)
       self.end(ending)
     }
   }

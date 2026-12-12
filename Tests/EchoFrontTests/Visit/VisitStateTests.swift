@@ -108,7 +108,7 @@ struct VisitStateTests {
   @Test("a new session asks for its size even when the window's is unchanged, and 100% is shown again")
   func newSessionAsksForItsSize() {
     var state = VisitState()
-    state.scale = .actual
+    state.show(scale: .actual)
     _ = state.connected(watching(first))
     state.retry(from: watching(first))
     state.startSession()
@@ -155,7 +155,7 @@ struct VisitStateTests {
     _ = state.connected(watching(first))
     state.choose(.controlling)
     state.retry(from: watching(first))
-    state.stillWaiting = true
+    state.waitLasted()
     state.pairAgainFailed = "It couldn't be saved."
     state.end(.cantReach(afterDrop: true))
     state.again()
@@ -207,10 +207,9 @@ struct VisitStateTests {
     state.retry(from: silent)
     _ = state.connected(watching(first, drawn: false))
     #expect(!state.isOpening)
-    state.reconnectingShown = true
+    state.reconnectingLasted()
     #expect(state.isOpening)
     _ = state.connected(watching(first))
-    state.reconnectingShown = false
     #expect(!state.isOpening)
   }
 }

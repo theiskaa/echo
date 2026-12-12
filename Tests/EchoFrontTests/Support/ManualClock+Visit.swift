@@ -16,6 +16,6 @@ extension ManualClock {
   @MainActor
   func passLastCopy(beside others: Int) async {
     await eventually { sleeping == others + 1 }
-    advance(by: Visit.lastCopy)
+    advance(by: LastCopyRule.copy)
   }
 }

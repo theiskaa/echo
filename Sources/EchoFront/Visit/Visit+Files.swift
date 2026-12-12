@@ -3,12 +3,6 @@ import EchoViewer
 
 /// A visit's files and input: made fresh for it, and let go a moment after it, so a late copy still lands.
 extension Visit {
-  /// A last copy made there arrives after the let go a disconnect sends, within this.
-  static let lastCopy = Duration.milliseconds(500)
-  // A copy that came by itself as the visit was left is let finish within this from leaving: the most that comes by
-  // itself, 32 MiB, at the 1.1 MB/s measured over the internet.
-  private static let lastFetch = Duration.seconds(30)
-
   // A visit's files, what it brings here and its input, made fresh for it, so a visit opened again or paired again
   // never sends on a closed queue, and what one brings lands only while it is the visit shown. Input reaches only the
   // files it was made with, so a late send from one left behind never reaches the next.
@@ -69,10 +63,10 @@ extension Visit {
     // Unstructured: the old session ends a moment later, or once a copy that came by itself has come; a new visit
     // doesn't wait for it.
     return Task { [weak self, clock] in
-      try? await clock.sleep(for: Self.lastCopy)
+      try? await clock.sleep(for: LastCopyRule.copy)
       await withTaskGroup(of: Void.self) { group in
         group.addTask { await fetches?.settled() }
-        group.addTask { try? await clock.sleep(for: Self.lastFetch - Self.lastCopy) }
+        group.addTask { try? await clock.sleep(for: LastCopyRule.fetch - LastCopyRule.copy) }
         await group.next()
         group.cancelAll()
       }

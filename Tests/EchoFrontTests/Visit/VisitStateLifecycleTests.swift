@@ -14,8 +14,8 @@ struct VisitStateLifecycleTests {
     let first = try #require(state.serial)
     _ = state.connected(.sample())
     state.choose(.controlling)
-    state.scale = .actual
-    state.pulse = 3
+    state.show(scale: .actual)
+    state.pulsed()
     _ = state.leave()
     #expect(state.opened == nil)
     #expect(!state.runs)
@@ -147,8 +147,8 @@ struct VisitStateLifecycleTests {
   @Test("pausing forgets the passing note, the first picture counted and the wait counted")
   func pausingForgets() {
     var state = VisitState.open()
-    state.passingNote = "The clipboard there can't be read."
-    state.first = (FirstPicture(), { .zero })
+    state.show(note: "The clipboard there can't be read.")
+    state.count((FirstPicture(), { .zero }))
     _ = state.waitMovedOn()
     #expect(state.waited == .connecting)
     _ = state.pause()
@@ -260,7 +260,7 @@ struct VisitStateLifecycleTests {
     var state = VisitState.open()
     let began = state.waitMovedOn()
     #expect(state.waited == .connecting)
-    state.stillWaiting = true
+    state.waitLasted()
     let same = state.waitMovedOn()
     #expect(state.stillWaiting)
     _ = state.connected(.sample())
@@ -270,7 +270,7 @@ struct VisitStateLifecycleTests {
     state.retry(from: .sample())
     let changed = state.waitMovedOn()
     #expect(state.waited == .reconnecting)
-    state.reconnectingShown = true
+    state.reconnectingLasted()
     state.stopCounting()
     let returned = state.waitMovedOn()
     #expect(!state.reconnectingShown)
