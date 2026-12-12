@@ -34,6 +34,13 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
+  /// Echo's mark beside its name at the bar's leading side, the gap between them, and the text style both grow with.
+  static let markSize: CGFloat = 22
+  static let markGap = Spacing.s
+  static let nameGrowth = Font.TextStyle.title3
+  /// The app's icon over what the home says while it knows no Mac.
+  static let emptyIcon: CGFloat = 64
+
   /// How far above its place the open card starts as it comes in.
   static let cardEntrance: CGFloat = -8
 
@@ -43,6 +50,17 @@ enum HomeLayout {
   /// - Returns: The size.
   static func picture(in card: CGFloat) -> CGSize {
     card >= wideCard ? picture : pictureNarrow
+  }
+
+  /// How far Echo's mark stands in from its place in the bar, so it starts where the list's column does: on a phone
+  /// held sideways and in a wide window the column stands centred, far in from the bar's leading side.
+  ///
+  /// - Parameters:
+  ///   - column: Where the list's column starts across the window.
+  ///   - place: Where the bar's place for the mark starts across the window.
+  /// - Returns: The inset; none where the column starts before the place.
+  static func markInset(column: CGFloat, place: CGFloat) -> CGFloat {
+    max(.zero, column - place)
   }
 
   /// Where the line between two rows that share a card starts: past the tile, under the words.

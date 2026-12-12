@@ -83,6 +83,8 @@ enum Typography {
   static let oneLineLeastScale: CGFloat = 0.5
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
+  /// Echo's name beside its mark at the leading side of the home's bar on iOS.
+  static let homeName = Font.title3.weight(.semibold)
   /// The app's name in About; on iOS a text style, so it grows with the person's text size.
   static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())
 }

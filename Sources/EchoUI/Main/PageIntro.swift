@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// What a page opens with while it has no Mac to show: Echo's mark in grey, a title, a sentence, and the buttons that
-/// lead on, side by side under them.
+/// What a page opens with while it has no Mac to show: Echo's mark in grey, or the app's icon, a title, a sentence, and
+/// the buttons that lead on, side by side under them.
 struct PageIntro<Actions: View>: View {
   let title: String
   let detail: String
+  /// The side of the app's icon drawn over the title; nil for Echo's mark in grey.
+  var icon: CGFloat?
   /// The buttons under the sentence, each drawn as a large capsule of the kind a second button takes.
   @ViewBuilder let actions: Actions
 
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
-      EchoMark(active: false)
-        .foregroundStyle(Palette.device)
-        .frame(width: MainLayout.pageMark, height: MainLayout.pageMark)
+      head
         .accessibilityHidden(true)
       Text(title)
         .font(Typography.introTitle)
@@ -29,6 +29,16 @@ struct PageIntro<Actions: View>: View {
       .padding(.top, MainLayout.openGap)
     }
     .multilineTextAlignment(.center)
+  }
+
+  @ViewBuilder private var head: some View {
+    if let icon {
+      AppIconArt(side: icon)
+    } else {
+      EchoMark(active: false)
+        .foregroundStyle(Palette.device)
+        .frame(width: MainLayout.pageMark, height: MainLayout.pageMark)
+    }
   }
 }
 

@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// The home on iOS, in the split view's list: "Echo" large in the system's bar beside two round buttons, the plus that
-/// adds a Mac and the gear that opens Settings; the Mac a visit is open to under "Open now"; the other Macs, under
-/// "All" only then; and one line that says what holding a Mac does. One column wide the rows share a card, a tap on a
-/// row does what its end shows, and the home stands on the ground of a page of lists. With room for the list and the
-/// page each row stands alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's
-/// row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details
-/// shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the
-/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as
-/// it goes: while the list is, and the card is scrolled into it.
+/// The home on iOS, in the split view's list: Echo's mark and name small at the bar's leading side, where the list's
+/// column starts, and the plus that adds a Mac and the gear that opens Settings together in one capsule at its trailing
+/// side; the Mac a visit is open to under "Open now"; the other Macs, under "All" only then; and one line that says
+/// what holding a Mac does. One column wide the rows share a card, a tap on a row does what its end shows, and the home
+/// stands on the ground of a page of lists. With room for the list and the page each row stands alone, a tap chooses it
+/// and it is drawn chosen while its page shows beside. A paired Mac's row, held, opens a menu at any width: Rename…
+/// opens the Mac's own editor of its name and icon by the row, Details shows its page, and Forget asks first, as in
+/// Settings; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs again. It says
+/// whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and the card is
+/// scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -26,6 +27,9 @@ struct HomeList<Live: View>: View {
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
+  // Where the list's column and the bar's place for the mark start across the window.
+  @State private var columnLeading: CGFloat = 0
+  @State private var markLeading: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -47,6 +51,11 @@ struct HomeList<Live: View>: View {
           menuHint
         }
         .frame(maxWidth: SheetLayout.column, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.frame(in: .global).minX
+        } action: { leading in
+          columnLeading = leading
+        }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
@@ -65,17 +74,17 @@ struct HomeList<Live: View>: View {
     .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
       send(.cardInSight(cardInSight))
     }
+    // The title stays for VoiceOver and the app switcher; the bar shows the mark in its place.
     .navigationTitle(home.title)
-    .toolbarTitleDisplayMode(.inlineLarge)
-    // With the editor's role the system's bar keeps the title at the leading side where it has no room to be large,
-    // as on a phone held sideways.
+    .toolbarTitleDisplayMode(.inline)
+    // With the editor's role the system's bar keeps the title's place at its leading side, in any room.
     .toolbarRole(.editor)
     .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
+      ToolbarItem(placement: .principal) {
+        mark
       }
-      ToolbarSpacer(.fixed, placement: .primaryAction)
-      ToolbarItem(placement: .primaryAction) {
+      ToolbarItemGroup(placement: .primaryAction) {
+        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
         Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
       }
     }
@@ -96,6 +105,19 @@ struct HomeList<Live: View>: View {
       }
       .transition(entrance)
     }
+  }
+
+  // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
+  private var mark: some View {
+    HomeMark(name: home.title)
+      .padding(.leading, HomeLayout.markInset(column: columnLeading, place: markLeading))
+      // As wide as the bar's free room, so the inset moves the mark and never the place the bar gives it.
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.frame(in: .global).minX
+      } action: { leading in
+        markLeading = leading
+      }
   }
 
   // The corner of a row lifted by its menu: the shared card's one column wide, the row's own beside the page.

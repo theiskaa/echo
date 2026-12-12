@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The home on iOS while this device knows no Mac: Echo's mark in grey, that there are none yet, what adding one
+/// The home on iOS while this device knows no Mac: the app's icon, that there are none yet, what adding one
 /// gives, and Add a Mac where the page for adding one isn't beside it.
 struct HomeEmpty: View {
   let empty: HomeEmptyState
@@ -8,7 +8,7 @@ struct HomeEmpty: View {
   let add: (() -> Void)?
 
   var body: some View {
-    PageIntro(title: empty.title, detail: empty.detail) {
+    PageIntro(title: empty.title, detail: empty.detail, icon: HomeLayout.emptyIcon) {
       if let add {
         Button(empty.add, action: add)
       }
