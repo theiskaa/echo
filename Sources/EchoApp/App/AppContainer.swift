@@ -62,13 +62,10 @@ final class AppContainer {
             return .disk(at: visit, keeping: configuration.kept)
           },
           dial: dial,
-          present: present,
-          download: checkUpdates,
-          onChange: onChange
+          asks: ViewerAsks(present: present, download: checkUpdates, changed: onChange)
         )
       },
-      arrivals: configuration.arrivals,
-      kept: configuration.kept
+      folders: DropFolders(arrivals: configuration.arrivals, kept: configuration.kept)
     )
     let echo = echo
     updates = UpdateController(

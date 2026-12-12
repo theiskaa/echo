@@ -8,12 +8,13 @@ import EchoWire
 import Observation
 
 /// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, Setup, Settings, the prompt
-/// and the banner ask, and holds what each of them draws.
+/// and the banner ask, and holds what each of them draws. Its state is set only here and in its own extensions,
+/// which share this Mac, close Echo for an update or a reopen, and keep the paired Macs.
 @Observable
 final class EchoController {
-  private(set) var sharing = false
-  // Services still winding down after sharing was switched off, whose sessions may still post until they end.
-  private var stopsUnderway = 0
+  var sharing = false
+  /// Services still winding down after sharing was switched off, whose sessions may still post until they end.
+  var stopsUnderway = 0
 
   /// Whether Echo's own windows must drop posted input: while sharing, and until every session of a service switched
   /// off has withdrawn its input.
@@ -21,30 +22,21 @@ final class EchoController {
     Self.guarding(sharing: sharing, stopsUnderway: stopsUnderway)
   }
 
-  /// Whether Echo's own windows must drop posted input.
-  ///
-  /// - Parameters:
-  ///   - sharing: Whether this Mac is shared.
-  ///   - stopsUnderway: Services switched off whose sessions may still post until they end.
-  /// - Returns: Whether posted input is dropped.
-  static func guarding(sharing: Bool, stopsUnderway: Int) -> Bool {
-    sharing || stopsUnderway > 0
-  }
-  private(set) var host = HostState()
+  var host = HostState()
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
   var directory: MacDirectory {
     search.directory
   }
-  private(set) var failure: Problem?
+  var failure: Problem?
   /// What went wrong, else that the Macs paired before must pair again.
   var problem: Problem? {
     failure ?? (preferences.pairAgain ? .pairAgain : nil) ?? (preferences.listLost ? .listLost : nil)
   }
-  private(set) var prompt = PromptChoice()
+  var prompt = PromptChoice()
   /// Whether Echo is opening a new copy of itself, so Reopen isn't asked twice.
-  private(set) var reopening = false
-  // Whether Echo is closed to sessions for an update, until it opens again or quits.
-  private var closedForUpdate = false
+  var reopening = false
+  /// Whether Echo is closed to sessions for an update, until it opens again or quits.
+  var closedForUpdate = false
 
   /// Whether Echo is closed to sessions: reopening, or closed for an update.
   var isClosed: Bool {
@@ -55,23 +47,25 @@ final class EchoController {
     search.isLooking
   }
   /// When the Mac using this one came in.
-  private(set) var personSince: Date?
+  var personSince: Date?
   /// When the Mac asking now began to ask.
-  private(set) var requestSince: Date?
+  var requestSince: Date?
 
-  @ObservationIgnored private let thisMac: ThisMac?
-  @ObservationIgnored private let tailnet: Tailnet
-  @ObservationIgnored private let search: MacSearch
-  @ObservationIgnored private let preferences: Preferences
-  // The main window while it shows a visit, and the drop's panel, which the picture this Mac shares leaves out.
-  @ObservationIgnored private let hidden: HiddenWindows
+  @ObservationIgnored let thisMac: ThisMac?
+  @ObservationIgnored let tailnet: Tailnet
+  @ObservationIgnored let search: MacSearch
+  @ObservationIgnored let preferences: Preferences
+  /// The main window while it shows a visit, and the drop's panel, which the picture this Mac shares leaves out.
+  @ObservationIgnored let hidden: HiddenWindows
   /// The one way Echo's own posted events reach its windows: a drop of files the viewer let go here, while it runs.
   @ObservationIgnored let opening = DropOpening()
-  // Where files another Mac drops arrive, and where they stay once handed over.
-  @ObservationIgnored private let arrivals: URL
-  @ObservationIgnored private let kept: URL
-  @ObservationIgnored private var service: HostService?
-  @ObservationIgnored private var sharingTask: Task<Void, Never>?
+  /// Where files another Mac drops arrive, and where they stay once handed over.
+  @ObservationIgnored let folders: DropFolders
+  /// The time now, for when a Mac began to ask or to use this one.
+  @ObservationIgnored let now: () -> Date
+  /// The service sharing this Mac, while it is shared, and the task it runs in.
+  @ObservationIgnored var service: HostService?
+  @ObservationIgnored var sharingTask: Task<Void, Never>?
   @ObservationIgnored private(set) var viewer: ViewerController?
 
   /// This Mac's name, as other Macs see it: the one the person chose, else its own.
@@ -124,7 +118,7 @@ final class EchoController {
       looking: isLooking,
       visiting: viewer?.visit.visiting,
       looks: looks,
-      now: .now
+      now: now()
     )
   }
 
@@ -143,8 +137,9 @@ final class EchoController {
   ///   - hidden: The windows the picture this Mac shares leaves out.
   ///   - makeViewer: Makes what opens the other Macs, once this Mac's identity is read, with what it calls after a
   ///     visit moves on.
-  ///   - arrivals: Where files another Mac drops arrive; what a session left there goes now.
-  ///   - kept: Where files another Mac dropped stay once handed over; those past their time go now.
+  ///   - folders: Where files another Mac drops arrive and stay: what a session left arriving goes now, and so do
+  ///     those kept past their time.
+  ///   - now: The time now; the real clock unless given.
   init(
     thisMac: Result<ThisMac, LinkError>,
     tailnet: Tailnet,
@@ -152,12 +147,12 @@ final class EchoController {
     preferences: Preferences,
     hidden: HiddenWindows,
     makeViewer: (ThisMac, _ onChange: @escaping () -> Void) -> ViewerController,
-    arrivals: URL,
-    kept: URL
+    folders: DropFolders,
+    now: @escaping () -> Date = { .now }
   ) {
-    self.arrivals = arrivals
-    self.kept = kept
-    HostService.clearArrivals(arrivals, kept: kept)
+    self.folders = folders
+    self.now = now
+    HostService.clearArrivals(folders.arrivals, kept: folders.kept)
     search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
     self.preferences = preferences
@@ -246,319 +241,14 @@ final class EchoController {
     }
   }
 
-  private func startSharing() {
-    guard let thisMac, service == nil else {
-      return
-    }
-    let (states, report) = AsyncStream<HostState>.makeStream()
-    let service = HostService(
-      identity: thisMac.identity,
-      name: name,
-      store: thisMac.store,
-      advert: thisMac.advert(as: name),
-      tailnet: tailnet,
-      hidden: hidden,
-      opening: opening,
-      arrivals: arrivals,
-      kept: kept
-    ) {
-      report.yield($0)
-    }
-    let previous = sharingTask
-    self.service = service
-    sharing = true
-    // Unstructured: sharing lasts until the person turns it off, which cancels it. It starts listening only once the
-    // previous listener has let go of the port.
-    sharingTask = Task {
-      await previous?.value
-      await withDiscardingTaskGroup { group in
-        group.addTask {
-          do throws(LinkError) {
-            try await service.run()
-          } catch {
-            report.yield(HostState())
-            report.finish()
-            if error != .closed {
-              await MainActor.run { self.failure = .link(error) }
-            }
-          }
-        }
-        for await state in states where self.service === service {
-          if state.request != host.request {
-            prompt = PromptChoice(control: preferences.newMacsControl)
-            requestSince = state.request == nil ? nil : .now
-          }
-          if state.viewerKey != host.viewerKey {
-            personSince = state.viewer == nil ? nil : .now
-          }
-          host = state
-          if let problem = state.problem {
-            failure = .link(problem)
-          }
-          await refreshMacs()
-        }
-      }
-      if self.service === service {
-        // Closing stops this copy listening but not the person's choice: the switch stays as they set it.
-        if isClosed {
-          self.service = nil
-          host = HostState()
-        } else {
-          stopSharing()
-        }
-      }
-    }
-  }
-
-  /// Before Echo quits: the Mac using this one is told the session ended and its held keys are let go, and a visit
-  /// open here lets go too, so quitting never leaves a key down on either Mac.
-  func prepareToQuit() async {
-    async let visit: Void? = viewer?.visit.leave()
-    async let shared: Void? = service?.stop()
-    _ = await (visit, shared)
-  }
-
-  /// Whether no session is open here or from here, none is asked for or winding down, and Echo isn't closed: what an
-  /// update waits for before it closes Echo to new sessions. Observable.
-  var isIdle: Bool {
-    Self.isIdle(
-      closed: isClosed,
-      stopsUnderway: stopsUnderway,
-      host: host,
-      visiting: viewer?.visit.visiting != nil,
-      drainingVisits: viewer?.visit.drainingVisits ?? 0
-    )
-  }
-
-  /// Whether Echo is idle enough for an update to close it.
+  /// Hands the service one short call, while this Mac is shared.
   ///
-  /// - Parameters:
-  ///   - closed: Whether Echo is reopening, or already closed for an update.
-  ///   - stopsUnderway: Services switched off whose sessions may still post until they end.
-  ///   - host: The session this Mac shares, and the Mac asking for one.
-  ///   - visiting: Whether this Mac shows another.
-  ///   - drainingVisits: Visits that ended and still let go of their session.
-  /// - Returns: Whether it is idle.
-  static func isIdle(
-    closed: Bool,
-    stopsUnderway: Int,
-    host: HostState,
-    visiting: Bool,
-    drainingVisits: Int
-  ) -> Bool {
-    !closed && stopsUnderway == 0 && host.viewer == nil && host.request == nil && !visiting && drainingVisits == 0
-  }
-
-  /// Closes Echo to new sessions for an update, while it is idle: no Mac may open this one, nor this one another,
-  /// until ``resumeAfterUpdate()``, and sharing stops listening so the new version can.
-  ///
-  /// - Returns: Whether it closed, or when to ask again.
-  func closeIfIdle() async -> IdleAnswer {
-    let service = service
-    return await Self.close(
-      idle: isIdle,
-      shut: { self.shutForUpdate($0) },
-      sharing: { await service?.closeIfIdle() ?? .closed },
-      letGo: letGoForReopen
-    )
-  }
-
-  /// Closes Echo for an update: shut before sharing is asked, so nothing starts while it answers; open again when
-  /// sharing isn't idle yet; and let go once it is.
-  ///
-  /// - Parameters:
-  ///   - idle: Whether Echo is idle (``isIdle``).
-  ///   - shut: Shuts Echo to sessions, or opens it again.
-  ///   - sharing: Closes sharing if it is idle, or says when to ask again.
-  ///   - letGo: Lets go of what this copy holds, so the new version can take it.
-  /// - Returns: Whether it closed, or when to ask again.
-  static func close(
-    idle: Bool,
-    shut: (Bool) -> Void,
-    sharing: () async -> IdleAnswer,
-    letGo: () async -> Void
-  ) async -> IdleAnswer {
-    guard idle else {
-      return .retry(after: .zero)
-    }
-    shut(true)
-    let answer = await sharing()
-    guard answer == .closed else {
-      shut(false)
-      return answer
-    }
-    await letGo()
-    return .closed
-  }
-
-  private func shutForUpdate(_ shut: Bool) {
-    closedForUpdate = shut
-    viewer?.visit.isClosing = shut
-  }
-
-  /// Reopen was clicked: until it opens or fails, it isn't asked again.
-  func beginReopen() {
-    reopening = true
-  }
-
-  /// Reopen couldn't open the new copy: sharing comes back as the person left it, and the panel says what happened.
-  func reopenFailed() {
-    reopening = false
-    resumeSharing()
-    failure = .reopenFailed
-  }
-
-  /// An update that closed Echo didn't install: sessions open again, and sharing comes back as the person left it.
-  func resumeAfterUpdate() {
-    shutForUpdate(false)
-    resumeSharing()
-  }
-
-  // Sharing as the person left it: started when it's on and nothing still holds the port, else shown off.
-  private func resumeSharing() {
-    if preferences.shareThisMac {
-      startSharing()
-    } else {
-      sharing = false
-    }
-  }
-
-  /// Before a new copy opens: as before quitting, and this copy stops listening too, so the new one can, with
-  /// sharing as the person left it.
-  func letGoForReopen() async {
-    let stopping = service
-    await prepareToQuit()
-    let task = sharingTask
-    task?.cancel()
-    await task?.value
-    // Only the service this stopped: one started meanwhile, after a failed Reopen, stays.
-    if service === stopping {
-      service = nil
-    }
-    // Reopen failed, or the update was called off, while this was still letting go: sharing comes back now that it can.
-    if !isClosed {
-      resumeSharing()
-    }
-  }
-
-  private func stopSharing() {
-    let task = sharingTask
-    let stopping = service
-    stopsUnderway += 1
-    // Unstructured: turning sharing off returns at once; the service winds down behind it, and the guard holds until
-    // it has.
-    Task {
-      await stopping?.stop()
-      task?.cancel()
-      stopsUnderway -= 1
-    }
-    service = nil
-    sharing = false
-    host = HostState()
-  }
-
-  /// A new invite, for the code the sheet that pairs an iPhone or iPad shows from now.
-  ///
-  /// - Returns: The invite, or nil while this Mac isn't shared, or has neither a local host name nor a route.
-  func newInvite() async -> Invite? {
-    await service?.newInvite()
-  }
-
-  /// Ends every invite, as that sheet closes: no code is good from now.
-  func endInvites() {
-    tell { await $0.endInvites() }
-  }
-
-  private func tell(_ action: @escaping (HostService) async -> Void) {
+  /// - Parameter action: The call.
+  func tell(_ action: @escaping (HostService) async -> Void) {
     guard let service else {
       return
     }
     // Unstructured: a click hands the service one short call.
     Task { await action(service) }
-  }
-
-  private func forget(_ id: String) {
-    guard let thisMac, let mac = macs.first(where: { $0.rowID == id }) else {
-      return
-    }
-    let service = service
-    // Unstructured: a click hands the service, or the store when not sharing, one short change.
-    Task {
-      do throws(LinkError) {
-        if let service {
-          try await service.stopAllowing(mac.key)
-        } else {
-          try await thisMac.store.stopAllowing(mac.key)
-        }
-      } catch {
-        failure = .link(error)
-      }
-      await refreshMacs()
-      forgetLook(of: mac)
-    }
-  }
-
-  private func forgetOpened(_ id: String) {
-    guard let thisMac, let mac = macs.first(where: { $0.rowID == id }) else {
-      return
-    }
-    // Unstructured: a click hands the store one short change.
-    Task {
-      do throws(LinkError) {
-        try await thisMac.store.stopOpening(mac.key)
-      } catch {
-        failure = .link(error)
-      }
-      await refreshMacs()
-      forgetLook(of: mac)
-    }
-  }
-
-  // A Mac no longer paired either way is forgotten, and so is the name and icon chosen for it.
-  private func forgetLook(of mac: PairedMac) {
-    guard !macs.contains(where: { $0.key == mac.key }) else {
-      return
-    }
-    preferences.looks.forget(ListedMac.choiceID(key: mac.key), at: mac.address)
-  }
-
-  /// Looks for the other Macs once, as the panel opens (``MacSearch/look(as:)``).
-  func lookForMacs() {
-    guard let thisMac else {
-      return
-    }
-    search.look(as: thisMac.identity)
-  }
-
-  /// Opens the Mac at `address` on the main window's card.
-  ///
-  /// - Parameter address: Its address, as the Mac list has it.
-  func open(_ address: String) {
-    guard !isClosed else { return }
-    let dial = directory.opening(address)
-    viewer?.visit.connect(to: address, called: dial.name, expecting: dial.expecting)
-  }
-
-  private func refreshMacs() async {
-    guard let thisMac else {
-      return
-    }
-    search.paired(await thisMac.store.macs)
-    var looks = preferences.looks
-    looks.adopt(directory.paired)
-    // Set only when it changes: each set writes the user defaults.
-    if looks != preferences.looks {
-      preferences.looks = looks
-    }
-    let owed = PairAgain.stays(preferences.pairAgain, paired: macs.count)
-    // Set only when it changes: each set writes the user defaults.
-    if owed != preferences.pairAgain {
-      preferences.pairAgain = owed
-    }
-    let lost = PairAgain.stays(preferences.listLost, paired: macs.count)
-    // Set only when it changes: each set writes the user defaults.
-    if lost != preferences.listLost {
-      preferences.listLost = lost
-    }
   }
 }

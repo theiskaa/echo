@@ -7,192 +7,197 @@ import EchoUI
 /// whether it applies and is on as its menu opens. While controlling, the picture takes every shortcut but the control
 /// shortcut before the menus see it, ⌃⌘S too.
 enum MainMenu {
-  static func make(
-    settings: @escaping () -> Void,
-    checkUpdates: @escaping () -> Void,
-    viewer: @escaping () -> ViewerMenuState?,
-    controlShortcut: @escaping @MainActor () -> ControlShortcut,
-    control: @escaping () -> Void,
-    stats: @escaping () -> Void,
-    scale: @escaping (ViewerScale) -> Void,
-    sidebarShown: @escaping () -> Bool?,
-    toggleSidebar: @escaping () -> Void,
-    showWindow: @escaping () -> Void
-  ) -> NSMenu {
+  /// Builds the menus, and makes Window the menu AppKit lists the windows in.
+  ///
+  /// - Parameter actions: What the menus' own items read and do.
+  /// - Returns: The main menu.
+  static func make(_ actions: MainMenuActions) -> NSMenu {
     let menu = NSMenu()
-    menu.addItem(
-      submenu(MenuWords.title) { app in
-        app.addItem(
-          NSMenuItem(
-            title: MainMenuWords.about,
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-            keyEquivalent: ""
-          )
-        )
-        app.addItem(MenuAction.item(MenuWords.checkUpdates, chord: nil, action: checkUpdates))
-        app.addItem(.separator())
-        app.addItem(MenuAction.item(MenuBarWords.settings, chord: MenuKeys.settings, action: settings))
-        app.addItem(.separator())
-        app.addItem(
-          NSMenuItem(title: MainMenuWords.hide, action: #selector(NSApplication.hide(_:)), chord: MenuKeys.hide)
-        )
-        app.addItem(
-          NSMenuItem(
-            title: MainMenuWords.hideOthers,
-            action: #selector(NSApplication.hideOtherApplications(_:)),
-            chord: MenuKeys.hideOthers
-          )
-        )
-        app.addItem(
-          NSMenuItem(
-            title: MainMenuWords.showAll,
-            action: #selector(NSApplication.unhideAllApplications(_:)),
-            keyEquivalent: ""
-          )
-        )
-        app.addItem(.separator())
-        app.addItem(
-          NSMenuItem(
-            title: MenuWords.quit,
-            action: #selector(NSApplication.terminate(_:)),
-            chord: MenuKeys.quit
-          )
-        )
-      }
-    )
-    menu.addItem(
-      submenu(MainMenuWords.edit) { edit in
-        edit.addItem(
-          NSMenuItem(
-            title: MainMenuWords.copy,
-            action: #selector(NSText.copy(_:)),
-            chord: MenuKeys.copy
-          )
-        )
-        edit.addItem(
-          NSMenuItem(
-            title: MainMenuWords.paste,
-            action: #selector(NSText.paste(_:)),
-            chord: MenuKeys.paste
-          )
-        )
-        edit.addItem(
-          NSMenuItem(
-            title: MainMenuWords.selectAll,
-            action: #selector(NSText.selectAll(_:)),
-            chord: MenuKeys.selectAll
-          )
-        )
-      }
-    )
+    menu.addItem(submenu(MenuWords.title) { fillApp($0, actions) })
+    menu.addItem(submenu(MainMenuWords.edit, fill: fillEdit))
     menu.addItem(
       submenu(MenuBarWords.view) { view in
-        let controlItem = MenuAction.item(
-          MenuBarWords.takeControl,
-          chord: nil,
-          look: {
-            let now = viewer()
-            return MenuAction.Look(
-              enabled: now?.canControl == true,
-              title: now?.controlTitle ?? MenuBarWords.takeControl
-            )
-          },
-          action: control
-        )
-        // Its keys show the shortcut the person chose, changed as they choose another. The picture takes the shortcut
-        // itself, by its key's place; the menu answers it only while no picture shows.
-        follow(controlShortcut) { shortcut in
-          controlItem.keyEquivalent = shortcut.character
-          controlItem.keyEquivalentModifierMask = shortcut.modifiers.eventFlags
-        }
-        view.addItem(controlItem)
-        view.addItem(
-          MenuAction.item(
-            MenuBarWords.stats,
-            chord: MenuKeys.stats,
-            look: {
-              let now = viewer()
-              return MenuAction.Look(enabled: now?.connected == true, title: now?.statsTitle ?? MenuBarWords.stats)
-            },
-            action: stats
-          )
-        )
+        fillVisit(view, actions)
         view.addItem(.separator())
-        view.addItem(
-          MenuAction.item(
-            MenuBarWords.fit,
-            chord: MenuKeys.fit,
-            look: {
-              let now = viewer()
-              return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .fit)
-            }
-          ) { scale(.fit) }
-        )
-        view.addItem(
-          MenuAction.item(
-            MenuBarWords.actualSize,
-            chord: MenuKeys.actualSize,
-            look: {
-              let now = viewer()
-              return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .actual)
-            }
-          ) { scale(.actual) }
-        )
-        view.addItem(.separator())
-        // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
-        view.addItem(
-          MenuAction.item(
-            MainWords.hideSidebar,
-            chord: MenuKeys.sidebar,
-            look: {
-              let shown = sidebarShown()
-              let title = shown == false ? MainWords.showSidebar : MainWords.hideSidebar
-              return MenuAction.Look(enabled: shown != nil, title: title)
-            },
-            action: toggleSidebar
-          )
-        )
-        // AppKit's own item: it says Enter or Exit, and AppKit adds no second one beside it.
-        view.addItem(
-          NSMenuItem(
-            title: MainMenuWords.enterFullScreen,
-            action: #selector(NSWindow.toggleFullScreen(_:)),
-            chord: MenuKeys.fullScreen
-          )
-        )
+        fillWindowView(view, actions)
       }
     )
-    let window = submenu(MainMenuWords.window) { window in
-      window.addItem(
-        NSMenuItem(
-          title: MainMenuWords.minimize,
-          action: #selector(NSWindow.performMiniaturize(_:)),
-          chord: MenuKeys.minimize
-        )
-      )
-      window.addItem(
-        NSMenuItem(title: MainMenuWords.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-      )
-      window.addItem(
-        NSMenuItem(
-          title: MainMenuWords.close,
-          action: #selector(NSWindow.performClose(_:)),
-          chord: MenuKeys.close
-        )
-      )
-      window.addItem(.separator())
-      window.addItem(MenuAction.item(MainWords.windowTitle, chord: nil, action: showWindow))
-      window.addItem(
-        NSMenuItem(
-          title: MainMenuWords.bringAllToFront,
-          action: #selector(NSApplication.arrangeInFront(_:)),
-          keyEquivalent: ""
-        )
-      )
-    }
+    let window = submenu(MainMenuWords.window) { fillWindow($0, actions) }
     menu.addItem(window)
     NSApplication.shared.windowsMenu = window.submenu
     return menu
+  }
+
+  private static func fillApp(_ app: NSMenu, _ actions: MainMenuActions) {
+    app.addItem(
+      NSMenuItem(
+        title: MainMenuWords.about,
+        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+        keyEquivalent: ""
+      )
+    )
+    app.addItem(MenuAction.item(MenuWords.checkUpdates, chord: nil, action: actions.checkUpdates))
+    app.addItem(.separator())
+    app.addItem(MenuAction.item(MenuBarWords.settings, chord: MenuKeys.settings, action: actions.settings))
+    app.addItem(.separator())
+    app.addItem(
+      NSMenuItem(title: MainMenuWords.hide, action: #selector(NSApplication.hide(_:)), chord: MenuKeys.hide)
+    )
+    app.addItem(
+      NSMenuItem(
+        title: MainMenuWords.hideOthers,
+        action: #selector(NSApplication.hideOtherApplications(_:)),
+        chord: MenuKeys.hideOthers
+      )
+    )
+    app.addItem(
+      NSMenuItem(
+        title: MainMenuWords.showAll,
+        action: #selector(NSApplication.unhideAllApplications(_:)),
+        keyEquivalent: ""
+      )
+    )
+    app.addItem(.separator())
+    app.addItem(
+      NSMenuItem(
+        title: MenuWords.quit,
+        action: #selector(NSApplication.terminate(_:)),
+        chord: MenuKeys.quit
+      )
+    )
+  }
+
+  private static func fillEdit(_ edit: NSMenu) {
+    edit.addItem(
+      NSMenuItem(
+        title: MainMenuWords.copy,
+        action: #selector(NSText.copy(_:)),
+        chord: MenuKeys.copy
+      )
+    )
+    edit.addItem(
+      NSMenuItem(
+        title: MainMenuWords.paste,
+        action: #selector(NSText.paste(_:)),
+        chord: MenuKeys.paste
+      )
+    )
+    edit.addItem(
+      NSMenuItem(
+        title: MainMenuWords.selectAll,
+        action: #selector(NSText.selectAll(_:)),
+        chord: MenuKeys.selectAll
+      )
+    )
+  }
+
+  // A visit's own items: control, stats and the picture's scale, each saying whether it applies as the menu opens.
+  private static func fillVisit(_ view: NSMenu, _ actions: MainMenuActions) {
+    let controlItem = MenuAction.item(
+      MenuBarWords.takeControl,
+      chord: nil,
+      look: {
+        let now = actions.viewer()
+        return MenuAction.Look(
+          enabled: now?.canControl == true,
+          title: now?.controlTitle ?? MenuBarWords.takeControl
+        )
+      },
+      action: actions.control
+    )
+    // Its keys show the shortcut the person chose, changed as they choose another. The picture takes the shortcut
+    // itself, by its key's place; the menu answers it only while no picture shows.
+    follow(actions.controlShortcut) { shortcut in
+      controlItem.keyEquivalent = shortcut.character
+      controlItem.keyEquivalentModifierMask = shortcut.modifiers.eventFlags
+    }
+    view.addItem(controlItem)
+    view.addItem(
+      MenuAction.item(
+        MenuBarWords.stats,
+        chord: MenuKeys.stats,
+        look: {
+          let now = actions.viewer()
+          return MenuAction.Look(enabled: now?.connected == true, title: now?.statsTitle ?? MenuBarWords.stats)
+        },
+        action: actions.stats
+      )
+    )
+    view.addItem(.separator())
+    view.addItem(
+      MenuAction.item(
+        MenuBarWords.fit,
+        chord: MenuKeys.fit,
+        look: {
+          let now = actions.viewer()
+          return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .fit)
+        }
+      ) { actions.scale(.fit) }
+    )
+    view.addItem(
+      MenuAction.item(
+        MenuBarWords.actualSize,
+        chord: MenuKeys.actualSize,
+        look: {
+          let now = actions.viewer()
+          return MenuAction.Look(enabled: now?.connected == true, on: now?.scale == .actual)
+        }
+      ) { actions.scale(.actual) }
+    )
+  }
+
+  // The window's own items in View: the sidebar and full screen.
+  private static func fillWindowView(_ view: NSMenu, _ actions: MainMenuActions) {
+    // For the main window or Settings while it is key: Hide while the sidebar shows, beside the card or over it.
+    view.addItem(
+      MenuAction.item(
+        MainWords.hideSidebar,
+        chord: MenuKeys.sidebar,
+        look: {
+          let shown = actions.sidebarShown()
+          let title = shown == false ? MainWords.showSidebar : MainWords.hideSidebar
+          return MenuAction.Look(enabled: shown != nil, title: title)
+        },
+        action: actions.toggleSidebar
+      )
+    )
+    // AppKit's own item: it says Enter or Exit, and AppKit adds no second one beside it.
+    view.addItem(
+      NSMenuItem(
+        title: MainMenuWords.enterFullScreen,
+        action: #selector(NSWindow.toggleFullScreen(_:)),
+        chord: MenuKeys.fullScreen
+      )
+    )
+  }
+
+  private static func fillWindow(_ window: NSMenu, _ actions: MainMenuActions) {
+    window.addItem(
+      NSMenuItem(
+        title: MainMenuWords.minimize,
+        action: #selector(NSWindow.performMiniaturize(_:)),
+        chord: MenuKeys.minimize
+      )
+    )
+    window.addItem(
+      NSMenuItem(title: MainMenuWords.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+    )
+    window.addItem(
+      NSMenuItem(
+        title: MainMenuWords.close,
+        action: #selector(NSWindow.performClose(_:)),
+        chord: MenuKeys.close
+      )
+    )
+    window.addItem(.separator())
+    window.addItem(MenuAction.item(MainWords.windowTitle, chord: nil, action: actions.showWindow))
+    window.addItem(
+      NSMenuItem(
+        title: MainMenuWords.bringAllToFront,
+        action: #selector(NSApplication.arrangeInFront(_:)),
+        keyEquivalent: ""
+      )
+    )
   }
 
   private static func submenu(_ title: String, fill: (NSMenu) -> Void) -> NSMenuItem {

@@ -10,16 +10,18 @@ struct MainMenuTests {
   @Test("every key of Echo's menus is one MenuKeys holds, so the control shortcut is refused each one")
   func keysAreMenuKeys() {
     let menu = MainMenu.make(
-      settings: {},
-      checkUpdates: {},
-      viewer: { nil },
-      controlShortcut: { .standard },
-      control: {},
-      stats: {},
-      scale: { _ in },
-      sidebarShown: { nil },
-      toggleSidebar: {},
-      showWindow: {}
+      MainMenuActions(
+        settings: {},
+        checkUpdates: {},
+        viewer: { nil },
+        controlShortcut: { .standard },
+        control: {},
+        stats: {},
+        scale: { _ in },
+        sidebarShown: { nil },
+        toggleSidebar: {},
+        showWindow: {}
+      )
     )
     let items = menu.items.flatMap { $0.submenu?.items ?? [] }
     let keyed = items.filter { !$0.keyEquivalent.isEmpty && $0.title != MenuBarWords.takeControl }

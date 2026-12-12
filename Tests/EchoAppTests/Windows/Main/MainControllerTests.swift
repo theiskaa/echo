@@ -24,23 +24,27 @@ struct MainControllerTests {
           thisMac: thisMac,
           preferences: preferences,
           pane: pane,
-          present: {},
-          download: {},
-          onChange: onChange
+          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      arrivals: nowhere,
-      kept: nowhere
+      folders: DropFolders(
+        arrivals: nowhere,
+        kept: nowhere
+      )
     )
     return MainController(
       echo: echo,
       preferences: preferences,
       permissions: PermissionWatch(),
       pane: pane,
-      checkUpdates: {},
-      openSettings: { _ in },
-      openSetup: {},
-      openPairCode: {},
+      router: PanelRouter(
+        echo: echo,
+        checkUpdates: {},
+        open: { echo.open($0) },
+        openSettings: { _ in },
+        openSetup: {},
+        openPairCode: {}
+      ),
       toggleFullScreen: {}
     )
   }

@@ -27,8 +27,10 @@ final class EchoControllerTests {
       preferences: try preferences ?? Preferences(try #require(UserDefaults(suiteName: Self.suite))),
       hidden: HiddenWindows(),
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
-      arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-      kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+      folders: DropFolders(
+        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
+        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+      )
     )
   }
 
@@ -49,13 +51,13 @@ final class EchoControllerTests {
           thisMac: thisMac,
           preferences: preferences,
           pane: .bare(preferences),
-          present: {},
-          download: {},
-          onChange: onChange
+          asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-      kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+      folders: DropFolders(
+        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
+        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory)
+      )
     )
   }
 

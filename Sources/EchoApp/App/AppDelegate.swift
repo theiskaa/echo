@@ -72,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   // Builds the app's parts and opens what the launch calls for; a copy that finished an update then says it is ready.
   private func start(_ configuration: Configuration, handoff: UpdateHandshake?, recoveryFailure: UpdateFailure?) {
-    let checkUpdates: () -> Void = { [weak self] in self?.checkForUpdates() }
     let container = AppContainer(
       configuration: configuration,
       checkUpdates: checkUpdates,
@@ -87,6 +86,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     } apply: { [weak self] mustShow in
       if mustShow { self?.presentMain() }
     }
+    let (handler, settings, setup) = makeSettings(container)
+    let controller = makeMain(container, settings: settings, setup: setup)
+    guardInput(container, handler: handler)
+    menuBar = MenuBarController(
+      echo: container.echo,
+      router: router(container, settings: settings, setup: setup) { controller.open($0) }
+    )
+    open(container.preferences)
+    if let handoff, !UpdateLaunch.confirm(handoff) {
+      NSApplication.shared.terminate(nil)
+      return
+    }
+    // Unstructured: tidying what earlier updates left runs to its end on its own, off the main thread, after startup.
+    Task {
+      await UpdateLaunch.tidy(configuration)
+    }
+  }
+
+  // Check for Updates, from wherever it is asked.
+  private var checkUpdates: () -> Void {
+    { [weak self] in self?.checkForUpdates() }
+  }
+
+  // The permission guide, Settings and Setup, over what they share.
+  private func makeSettings(_ container: AppContainer) -> (SettingsHandler, SettingsController, SetupController) {
     let guide = GuideController(
       echo: container.echo,
       permissions: container.permissions,
@@ -116,46 +140,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.presentMain()
     }
     self.setup = setup
+    return (handler, settings, setup)
+  }
+
+  // The main window's controller and the main menu, which reads and drives it.
+  private func makeMain(
+    _ container: AppContainer,
+    settings: SettingsController,
+    setup: SetupController
+  ) -> MainController {
+    let echo = container.echo
     let controller = MainController(
-      echo: container.echo,
+      echo: echo,
       preferences: container.preferences,
       permissions: container.permissions,
       pane: container.pane,
-      checkUpdates: checkUpdates
-    ) {
-      settings.show(section: $0)
-    } openSetup: {
-      setup.show()
-    } openPairCode: {
-      settings.showPairCode()
-    } toggleFullScreen: { [weak self] in
+      router: router(container, settings: settings, setup: setup) { echo.open($0) }
+    ) { [weak self] in
       self?.main?.toggleFullScreen(nil)
     }
     mainController = controller
     NSApplication.shared.mainMenu = MainMenu.make(
-      settings: { settings.show() },
-      checkUpdates: checkUpdates,
-      viewer: { container.echo.viewer?.visit.menu },
-      controlShortcut: { container.preferences.controlShortcut },
-      control: { container.echo.viewer?.visit.toggleControl() },
-      stats: { container.echo.viewer?.visit.toggleStats() },
-      scale: { container.echo.viewer?.visit.show(scale: $0) },
-      // For Settings or the main window, whichever is key.
-      sidebarShown: { [weak self] in
-        settings.sidebarShown ?? (self?.main?.isKeyWindow == true ? controller.sidebarShown : nil)
-      },
-      toggleSidebar: {
-        if settings.sidebarShown != nil {
-          settings.toggleSidebar()
-        } else {
-          controller.toggleSidebar()
-        }
-      },
-      showWindow: { [weak self] in self?.presentMain() }
+      MainMenuActions(
+        settings: { settings.show() },
+        checkUpdates: checkUpdates,
+        viewer: { echo.viewer?.visit.menu },
+        controlShortcut: { container.preferences.controlShortcut },
+        control: { echo.viewer?.visit.toggleControl() },
+        stats: { echo.viewer?.visit.toggleStats() },
+        scale: { echo.viewer?.visit.show(scale: $0) },
+        // For Settings or the main window, whichever is key.
+        sidebarShown: { [weak self] in
+          settings.sidebarShown ?? (self?.main?.isKeyWindow == true ? controller.sidebarShown : nil)
+        },
+        toggleSidebar: {
+          if settings.sidebarShown != nil {
+            settings.toggleSidebar()
+          } else {
+            controller.toggleSidebar()
+          }
+        },
+        showWindow: { [weak self] in self?.presentMain() }
+      )
     )
     #if DEBUG
-      NSApplication.shared.mainMenu?.addItem(DebugMenu.make { container.echo.viewer?.holdLink(for: $0) })
+      NSApplication.shared.mainMenu?.addItem(DebugMenu.make { echo.viewer?.holdLink(for: $0) })
     #endif
+    return controller
+  }
+
+  // What the panel's buttons do, in the menu bar and in the main window's sidebar, which open a Mac's row each its
+  // own way.
+  private func router(
+    _ container: AppContainer,
+    settings: SettingsController,
+    setup: SetupController,
+    open: @escaping (String) -> Void
+  ) -> PanelRouter {
+    PanelRouter(
+      echo: container.echo,
+      checkUpdates: checkUpdates,
+      open: open,
+      openSettings: { settings.show(section: $0) },
+      openSetup: { setup.show() },
+      openPairCode: { settings.showPairCode() }
+    )
+  }
+
+  // The prompt, the banner, and the guard that keeps posted input out of Echo's own windows, with its note.
+  private func guardInput(_ container: AppContainer, handler: SettingsHandler) {
     approval = ApprovalController(echo: container.echo)
     banner = BannerController(handler: handler)
     let note = GuardNoteController { [echo = container.echo] in echo.name }
@@ -169,24 +222,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       (echo.guarding, echo.host.viewer != nil)
     } apply: { guarding, _ in
       posted.set(guarding)
-    }
-    menuBar = MenuBarController(echo: container.echo, checkUpdates: checkUpdates) {
-      controller.open($0)
-    } openSettings: {
-      settings.show(section: $0)
-    } openSetup: {
-      setup.show()
-    } openPairCode: {
-      settings.showPairCode()
-    }
-    open(container.preferences)
-    if let handoff, !UpdateLaunch.confirm(handoff) {
-      NSApplication.shared.terminate(nil)
-      return
-    }
-    // Unstructured: tidying what earlier updates left runs to its end on its own, off the main thread, after startup.
-    Task {
-      await UpdateLaunch.tidy(configuration)
     }
   }
 

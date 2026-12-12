@@ -1,6 +1,7 @@
 import EchoFront
 import EchoLink
 import EchoViewer
+import Foundation
 
 /// The main window's visits: a ``Visit`` on the window's card, given this Mac's name, certificate and paired Macs, the
 /// person's choices, the clipboard and the picture's pane. The app reads and drives the visit itself; what stays here
@@ -21,23 +22,19 @@ final class ViewerController {
   ///   - preferences: The names and icons chosen, the control shortcut, whether the stats show at first, and when each
   ///     Mac was last opened.
   ///   - pane: The picture and what sits on it, which every visit uses in turn.
-  ///   - rule: When a dropped link is tried again.
   ///   - arriving: A folder for one visit's brought files, where they arrive and are kept.
   ///   - dial: How each link is reached: Echo's port at the Mac's address, or a debug build's relay, unless a test says
   ///     otherwise.
-  ///   - present: Brings the main window forward, where a visit shows.
-  ///   - download: Checks for the newer Echo in the main window, or opens the page it is downloaded from.
-  ///   - onChange: Called after a visit moves on, so the paired Macs can be read again.
+  ///   - now: The time now, for when a Mac was last opened; the real clock unless given.
+  ///   - asks: What a visit asks of the app around it.
   init(
     thisMac: ThisMac,
     preferences: Preferences,
     pane: PicturePane,
-    rule: ReconnectRule = ReconnectRule(),
     arriving: @escaping () -> ArrivalFolder = { .refusing },
     dial: @escaping ViewerSession.Dial = ViewerSession.dialDirectly,
-    present: @escaping () -> Void,
-    download: @escaping () -> Void,
-    onChange: @escaping () -> Void
+    now: @escaping () -> Date = { .now },
+    asks: ViewerAsks
   ) {
     #if DEBUG
       let fault = LinkFault()
@@ -63,16 +60,16 @@ final class ViewerController {
             shortcut: preferences.controlShortcut
           )
         },
-        opened: { [preferences] in preferences.lastOpened[$0] = .now },
+        opened: { [preferences] in preferences.lastOpened[$0] = now() },
         dial: dialling,
-        rule: rule,
+        rule: ReconnectRule(),
         awake: .activities,
         clipboard: { .live() },
         arriving: { arriving() },
         surface: .pane(pane),
-        present: { present() },
-        download: { download() },
-        changed: { onChange() },
+        present: { asks.present() },
+        download: { asks.download() },
+        changed: { asks.changed() },
         firstPicture: nil
       )
     )

@@ -20,7 +20,6 @@ final class MainController {
   /// The picture a visit shows on the card, which the window's own changes reach directly.
   @ObservationIgnored let pane: PicturePane
   @ObservationIgnored private let router: PanelRouter
-  @ObservationIgnored private let openSettings: (SettingsSection?) -> Void
   @ObservationIgnored private let toggleFullScreen: () -> Void
   // The visit as last seen, as the sidebar and the control hint saw it, and the following that sees it change.
   @ObservationIgnored private var lastSeen: VisitShown?
@@ -37,35 +36,21 @@ final class MainController {
   ///   - preferences: What the person chose.
   ///   - permissions: Whether each permission is on, watched while the window is open.
   ///   - pane: The picture a visit shows on the card.
-  ///   - checkUpdates: Opens the update card in the main window.
-  ///   - openSettings: Opens Settings, at a section if one is given.
-  ///   - openSetup: Opens Setup.
-  ///   - openPairCode: Opens Settings at Sharing, with the code an iPhone or iPad scans to pair.
+  ///   - router: What the panel's buttons do, in the sidebar under this Mac, and what opens Settings.
   ///   - toggleFullScreen: Enters or leaves full screen, which is the window's own.
   init(
     echo: EchoController,
     preferences: Preferences,
     permissions: PermissionWatch,
     pane: PicturePane,
-    checkUpdates: @escaping () -> Void,
-    openSettings: @escaping (SettingsSection?) -> Void,
-    openSetup: @escaping () -> Void,
-    openPairCode: @escaping () -> Void,
+    router: PanelRouter,
     toggleFullScreen: @escaping () -> Void
   ) {
     self.echo = echo
     self.preferences = preferences
     self.permissions = permissions
     self.pane = pane
-    router = PanelRouter(
-      echo: echo,
-      checkUpdates: checkUpdates,
-      open: { [echo] in echo.open($0) },
-      openSettings: openSettings,
-      openSetup: openSetup,
-      openPairCode: openPairCode
-    )
-    self.openSettings = openSettings
+    self.router = router
     self.toggleFullScreen = toggleFullScreen
     session = MainSession(sidebar: SidebarFit(hidden: preferences.sidebarHidden))
     visitFollowing = follow { [echo] in
@@ -136,7 +121,7 @@ final class MainController {
     case .panel(let event):
       router.handle(event)
     case .fixSharing:
-      openSettings(.sharing)
+      router.openSettings(.sharing)
     case .toggleSidebar:
       toggleSidebar()
     case .dismissSidebarOverlay:
