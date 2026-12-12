@@ -25,3 +25,18 @@ struct KeyRowTray<Key: View>: View {
     .glassCard(radius: KeyRowLayout.trayCorner)
   }
 }
+
+#if DEBUG
+  #Preview("More's keys at a phone's width") {
+    let width = PreviewStates.phoneWidth
+    let cells = KeyRowFit.slots(width: width, key: KeyRowLayout.key)
+    let lines = KeyRowFit.tray(PreviewStates.keyRowMore.tray, cells: cells)
+    KeyRowTray(lines: lines, cell: KeyRowFit.trayCell(width: width, key: KeyRowLayout.key, lines: lines)) { key in
+      KeyRowGlyph(face: PreviewStates.keyRowCap(key).face)
+        .frame(height: KeyRowFit.key(KeyRowLayout.key))
+    }
+    .frame(width: width)
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

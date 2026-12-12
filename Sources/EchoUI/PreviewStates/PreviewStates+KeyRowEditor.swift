@@ -4,7 +4,7 @@
     /// the middle, More's keys after, and the keys in no part to add.
     static var keyRowEditor: KeyRowEditorState {
       let row = keyRow
-      let cap = { (key: KeyRowKey) in row.caps([key]).first ?? KeyRowCap(key: key, face: .word(""), name: "") }
+      let cap = keyRowCap
       let names: [KeyRowPart: String] = [.left: "Left", .middle: "Middle", .more: "More"]
       let place = { (key: KeyRowKey, part: KeyRowPart) in
         KeyRowEditorState.Row(

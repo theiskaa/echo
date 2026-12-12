@@ -20,3 +20,15 @@ struct KeyRowCallout: View {
     .glassCard(radius: KeyRowLayout.calloutCorner)
   }
 }
+
+#if DEBUG
+  #Preview("A glyph and its name, a word and its name, and a word alone") {
+    VStack(spacing: Spacing.s) {
+      ForEach([KeyRowKey.option, .escape, .tab], id: \.self) { key in
+        KeyRowCallout(cap: PreviewStates.keyRowCap(key))
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

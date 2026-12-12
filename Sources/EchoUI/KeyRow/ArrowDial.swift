@@ -15,3 +15,15 @@ struct ArrowDial: View {
       .glassCard(radius: side / 2)
   }
 }
+
+#if DEBUG
+  #Preview("At rest, and with the up arrow going") {
+    HStack(spacing: Spacing.l) {
+      ForEach([nil, PreviewStates.keyRowLitBeat.lit], id: \.self) { lit in
+        ArrowDial(lit: lit, side: KeyRowFit.key(KeyRowLayout.key) * KeyRowLayout.dialScale)
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

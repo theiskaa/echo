@@ -60,3 +60,20 @@ struct ArrowJoystickFace: View {
       .onEnded { _ in send(.lift(cap.key)) }
   }
 }
+
+#if DEBUG
+  #Preview("At rest, and with the up arrow going") {
+    HStack(spacing: .zero) {
+      ForEach([nil, PreviewStates.keyRowLitBeat.lit], id: \.self) { lit in
+        ArrowJoystickFace(
+          cap: PreviewStates.keyRowCap(.arrows),
+          side: KeyRowFit.key(KeyRowLayout.key),
+          lit: lit,
+          haptics: false
+        ) { _ in }
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

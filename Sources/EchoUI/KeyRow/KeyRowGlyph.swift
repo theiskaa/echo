@@ -30,3 +30,14 @@ struct KeyRowGlyph: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("A word, a glyph, a symbol, a page arrow, the arrows and More") {
+    HStack(spacing: Spacing.l) {
+      ForEach([KeyRowKey.escape, .option, .paste, .pageUp, .arrows, .more], id: \.self) { key in
+        KeyRowGlyph(face: PreviewStates.keyRowCap(key).face)
+      }
+    }
+    .padding(Spacing.l)
+  }
+#endif

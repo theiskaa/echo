@@ -12,3 +12,15 @@ struct KeyRowMark: View {
       .accessibilityHidden(true)
   }
 }
+
+#if DEBUG
+  #Preview("A word, a glyph and the arrows") {
+    HStack(spacing: Spacing.s) {
+      ForEach([KeyRowKey.escape, .command, .arrows], id: \.self) { key in
+        KeyRowMark(cap: PreviewStates.keyRowCap(key))
+      }
+    }
+    .padding()
+    .background(Palette.listCard)
+  }
+#endif

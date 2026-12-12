@@ -52,3 +52,15 @@ struct ArrowJoystick: View {
     return CGSize(width: cos(toward.radians) * lean, height: sin(toward.radians) * lean)
   }
 }
+
+#if DEBUG
+  #Preview("At rest, and each arrow going") {
+    HStack(spacing: Spacing.l) {
+      ArrowJoystick(lit: nil)
+      ForEach(PreviewStates.keyRowCap(.arrows).parts, id: \.key) { arrow in
+        ArrowJoystick(lit: arrow.key)
+      }
+    }
+    .padding(Spacing.l)
+  }
+#endif

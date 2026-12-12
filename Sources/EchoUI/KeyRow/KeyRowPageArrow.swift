@@ -18,3 +18,14 @@ struct KeyRowPageArrow: View {
       .rotationEffect(up ? .zero : .radians(.pi))
   }
 }
+
+#if DEBUG
+  #Preview("Page Up's and Page Down's") {
+    HStack(spacing: Spacing.l) {
+      ForEach([true, false], id: \.self) { up in
+        KeyRowPageArrow(up: up)
+      }
+    }
+    .padding(Spacing.l)
+  }
+#endif

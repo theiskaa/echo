@@ -226,3 +226,19 @@ struct KeyRowMiddle: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("A phone's middle, with ⌃ pinned at its edge") {
+    let row = PreviewStates.keyRowPinned
+    let layout = KeyRowFit.layout(
+      width: PreviewStates.phoneWidth,
+      key: KeyRowLayout.key,
+      left: row.left,
+      middle: row.middle,
+      right: row.right
+    )
+    KeyRowMiddle(layout: layout, state: row, corner: KeyRowFit.height(key: KeyRowLayout.key) / 2) { _ in }
+      .padding(Spacing.l)
+      .background(PreviewStates.wallpaper)
+  }
+#endif

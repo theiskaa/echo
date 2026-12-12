@@ -27,3 +27,17 @@ struct KeyRowBlocks<Key: View>: View {
     }
   }
 }
+
+#if DEBUG
+  #Preview("The left card's keys and the middle's, a hairline between them") {
+    KeyRowBlocks(
+      blocks: [PreviewStates.keyRow.left, PreviewStates.keyRow.middle],
+      side: KeyRowFit.key(KeyRowLayout.key)
+    ) { key in
+      KeyRowGlyph(face: PreviewStates.keyRowCap(key).face)
+        .frame(width: KeyRowFit.key(KeyRowLayout.key), height: KeyRowFit.key(KeyRowLayout.key))
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

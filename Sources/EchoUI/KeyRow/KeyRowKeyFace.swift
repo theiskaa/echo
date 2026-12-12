@@ -142,3 +142,23 @@ struct KeyRowKeyFace: View {
       .onEnded { _ in send(.lift(cap.key)) }
   }
 }
+
+#if DEBUG
+  #Preview("At rest, held for the next key, locked, and on") {
+    HStack(spacing: .zero) {
+      ForEach(
+        PreviewStates.keyRowLatched.caps([.escape, .command, .shift]) + PreviewStates.keyRowMore.caps([.more]),
+        id: \.key
+      ) { cap in
+        KeyRowKeyFace(
+          cap: cap,
+          width: KeyRowFit.key(KeyRowLayout.key),
+          height: KeyRowFit.key(KeyRowLayout.key),
+          haptics: false
+        ) { _ in }
+      }
+    }
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

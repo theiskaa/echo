@@ -25,3 +25,21 @@ extension KeyRowEditorRow where Trailing == EmptyView {
     self.init(row: row) { EmptyView() }
   }
 }
+
+#if DEBUG
+  #Preview("A key that stays, and the left card's keys with a button at their end") {
+    let editor = PreviewStates.keyRowEditor
+    VStack(spacing: Spacing.m) {
+      KeyRowEditorRow(row: editor.more)
+      ForEach(editor.parts.first?.rows ?? []) { row in
+        KeyRowEditorRow(row: row) {
+          Button(editor.words.remove) {}
+            .buttonStyle(.capsule(.quiet, .small))
+        }
+      }
+    }
+    .padding()
+    .frame(width: PreviewStates.phoneWidth)
+    .background(Palette.listCard)
+  }
+#endif

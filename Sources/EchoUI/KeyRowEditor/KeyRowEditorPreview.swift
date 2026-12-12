@@ -31,3 +31,16 @@ struct KeyRowEditorPreview: View {
     .accessibilityHidden(true)
   }
 }
+
+#if DEBUG
+  #Preview("At the page's own width, and a wide window's row made smaller") {
+    VStack(spacing: Spacing.l) {
+      ForEach([nil, PreviewStates.iPadSize.width], id: \.self) { width in
+        KeyRowEditorPreview(state: PreviewStates.keyRowEditor.preview, width: width) { _ in }
+      }
+    }
+    .frame(width: PreviewStates.phoneWidth)
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif
