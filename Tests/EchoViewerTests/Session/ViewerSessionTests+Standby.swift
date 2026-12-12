@@ -1,0 +1,131 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Synchronization
+import Testing
+
+@testable import EchoViewer
+
+extension ViewerSessionTests {
+  @Test("a link silent for three quarters of a second hands over to a standby that connects while it is still silent")
+  func handsOver() async throws {
+    let (viewer, _, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let standbyKey = KeyHash.sample("standby")
+    let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
+    let clock = ManualClock()
+    let session = try makeSession(clock: clock) { _ in }
+    async let run = Result { () async throws(LinkError) in
+      try await session.run(viewer, name: "work") { _ async throws(LinkError) in standby }
+    }
+    for _ in 0..<3 {
+      await eventually { clock.sleeping == 3 }
+      clock.advance(by: .milliseconds(250))
+    }
+    let next = try await run.get()
+    #expect(next?.peer == standbyKey)
+    close()
+    closeStandby()
+  }
+
+  @Test("a standby that connects after the link answered again is let go, and the session goes on on its link")
+  func standbyLetGo() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let clock = ManualClock()
+    let (dials, dial) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+    let session = try makeSession(clock: clock) { _ in }
+    async let run = Result { () async throws(LinkError) in
+      try await session.run(viewer, name: "work") { _ async throws(LinkError) in
+        await withCheckedContinuation { dial.yield($0) }
+        return standby
+      }
+    }
+    for _ in 0..<3 {
+      await eventually { clock.sleeping == 3 }
+      clock.advance(by: .milliseconds(250))
+    }
+    var dialling = dials.makeAsyncIterator()
+    let dialled = await dialling.next()
+    try await host.control.send(.clockReply(ClockReply(id: 1, sent: 1, received: 2, replied: 2)))
+    await eventually { clock.sleeping == 3 }
+    clock.advance(by: .milliseconds(250))
+    await eventually { clock.sleeping == 3 }
+    dialled?.resume()
+    await eventually { clock.sleeping == 3 }
+    close()
+    let ended = await run
+    #expect(throws: LinkError.closed) { try ended.get() }
+    closeStandby()
+  }
+
+  @Test("a session on a standby lets go of everything first, and input queued before it got in never goes")
+  func standbyStartsWithLetGo() async throws {
+    let (standby, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let session = try makeSession(store: store) { _ in }
+    session.send(.key(try #require(Key(code: 1, down: true, modifiers: []))))
+    async let connect = session.connect(to: "work", called: "work", expecting: hostKey, over: standby) { _ in true }
+    try await host.welcome(as: "work")
+    var inputs: [InputMessage] = []
+    while inputs.count < 2 {
+      let message = try await host.input.receive()
+      if case .frameAck = message {
+        continue
+      }
+      inputs.append(message)
+      if inputs.count == 1 {
+        session.send(.key(try #require(Key(code: 2, down: true, modifiers: []))))
+      }
+    }
+    guard case .letGo = inputs.first, case .key(let key) = inputs.last else {
+      Issue.record("the first input on the standby wasn't a let go")
+      return
+    }
+    #expect(key.code == 2)
+    close()
+    _ = await connect
+  }
+
+  @Test("a session hands its silent link over, closing it from here rather than keeping it, and returns the standby")
+  func connectHandsOver() async throws {
+    let quieted = Mutex(0)
+    let (viewer, host, close) = Link.memoryPair(
+      viewer: viewerKey,
+      host: hostKey,
+      quiet: { quieted.withLock { $0 += 1 } }
+    )
+    let standbyKey = KeyHash.sample("standby")
+    let (standby, _, closeStandby) = Link.memoryPair(viewer: viewerKey, host: standbyKey)
+    let dials = Mutex(0)
+    let clock = ManualClock()
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal)
+    try await store.remember(PairedMac(name: "work", address: "work", key: hostKey, mayConnectHere: false))
+    let session = try makeSession(
+      clock: clock,
+      store: store,
+      dial: { _, _, _, _, _ in
+        let count = dials.withLock { dials in
+          dials += 1
+          return dials
+        }
+        return count == 1 ? viewer : standby
+      },
+      report: { _ in }
+    )
+    async let connect = session.connect(to: "work", called: "work", expecting: hostKey) { _ in true }
+    try await host.welcome(as: "work")
+    for _ in 0..<3 {
+      await eventually { clock.sleeping == 3 }
+      clock.advance(by: .milliseconds(250))
+    }
+    guard case .handedOver(let next, _) = await connect else {
+      Issue.record("not handed over")
+      return
+    }
+    #expect(next.peer == standbyKey)
+    #expect(quieted.withLock { $0 } == 0)
+    close()
+    closeStandby()
+  }
+}

@@ -8,20 +8,20 @@ import Testing
 
 // Fetches of what the other Mac offered, against a shared Mac played by hand on the other end of a link in memory.
 struct FetchesTests {
-  private let keys = (
+  let keys = (
     viewer: KeyHash.sample("viewer"),
     host: KeyHash.sample("host")
   )
   private static let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2])
-  private static let tree = FileTree([
+  static let tree = FileTree([
     "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false),
     "/d/movie.mov": .file(.noise(300_000), runs: false),
   ])
-  private static let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
-  private static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
+  static let wide = FileSending.Pace(piece: { FileData.longest }, sent: { _ in 0 }, wait: { _ in })
+  static let never: @Sendable () async -> Void = { try? await ManualClock.never(.seconds(1)) }
 
   // What the shared Mac offered of these files: number 1.
-  private static func offered(_ files: [String], picture: Data? = nil) throws -> FilesOffered {
+  static func offered(_ files: [String], picture: Data? = nil) throws -> FilesOffered {
     if let picture {
       return try #require(
         FilesOffered(id: 1, purpose: .pastedPicture, items: 1, bytes: UInt64(picture.count), name: "Picture.png")
@@ -40,7 +40,7 @@ struct FetchesTests {
   }
 
   // The shared Mac's side of a fetch: reads it, then sends what was offered as any sender does, or the picture.
-  private static func send(
+  static func send(
     _ offered: FilesOffered,
     picture: Data? = nil,
     on stream: SideStream<FileMessage>
@@ -68,7 +68,7 @@ struct FetchesTests {
     return end
   }
 
-  private static func ended(_ reports: Told<FetchReport?>) -> FileEnd? {
+  static func ended(_ reports: Told<FetchReport?>) -> FileEnd? {
     guard case .ended(let end) = reports.last??.stage else {
       return nil
     }
@@ -99,140 +99,6 @@ struct FetchesTests {
     close()
     serving.cancel()
     await serving.value
-  }
-
-  // The shared Mac's side of a drag's fetch: reads it, then sends `urls` as a drag, named as the offer's first item.
-  private static func send(drag: DragOffered, _ urls: [URL], on stream: SideStream<FileMessage>) async throws -> FileEnd
-  {
-    guard case .fetch(let fetch) = try await stream.next(), fetch.id == drag.id else {
-      return .dropped
-    }
-    let walk = FileWalk(urls, source: tree.source)
-    let name = drag.items.first?.name ?? ""
-    let offer = try #require(
-      FileOffer(purpose: .dragged, items: UInt32(walk.items.count), bytes: walk.bytes, name: name)
-    )
-    let end = await FileSending.send(
-      walk,
-      as: offer,
-      on: stream,
-      source: tree.source,
-      pace: wide,
-      cancelling: { _ in },
-      lingering: never,
-      progress: { _ in }
-    )
-    await stream.end()
-    return end
-  }
-
-  @Test("a drag is fetched once a place takes it, handed whole to where it was dropped, and told saved there")
-  func dragPlaced() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    let item = try #require(DragItem(.file, named: "report.pdf"))
-    let drag = try #require(DragOffered(id: 2, items: [item]))
-    let delivered = Recorder<[URL]>()
-    let placement = try #require(DragPlacement(folder: "Projects", first: "report.pdf", placed: 1, asked: 1))
-    let delivery = DragDelivery(
-      deliver: { urls in
-        delivered.record(urls)
-        return placement
-      },
-      failed: { Issue.record("a placed drag's promises failed") }
-    )
-    fetches.fetch(drag: drag, from: session, delivery: delivery)
-    let urls = [URL(filePath: "/d/report.pdf")]
-    let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
-    #expect(end == .landed(FileLanding(outcome: .saved, name: "report.pdf")))
-    #expect(delivered.all == [[URL(filePath: "/in/report.pdf")]])
-    #expect(fake.events.all.isEmpty)
-    await reports.until { reports.last??.stage == .placed(placement) }
-    close()
-    serving.cancel()
-    await serving.value
-  }
-
-  @Test("a drag placed only in part tells the other Mac it wasn't saved, and says how much was placed")
-  func dragPlacedInPart() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    let items = [try #require(DragItem(.file, named: "report.pdf")), try #require(DragItem(.file, named: "movie.mov"))]
-    let drag = try #require(DragOffered(id: 2, items: items))
-    let placement = try #require(DragPlacement(folder: "Projects", first: "report.pdf", placed: 1, asked: 2))
-    let delivery = DragDelivery(deliver: { _ in placement }, failed: {})
-    fetches.fetch(drag: drag, from: session, delivery: delivery)
-    let urls = [URL(filePath: "/d/report.pdf"), URL(filePath: "/d/movie.mov")]
-    let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
-    #expect(end == .failed(.couldntWrite))
-    await reports.until { reports.last??.stage == .placed(placement) }
-    close()
-    serving.cancel()
-    await serving.value
-  }
-
-  @Test("a drag whose items at the top aren't the ones offered is a bad entry, and its promises fail")
-  func dragNotAsOffered() async throws {
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    let fake = FakeBringing()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    let first = try #require(DragItem(.file, named: "report.pdf"))
-    let second = try #require(DragItem(.file, named: "notes"))
-    let drag = try #require(DragOffered(id: 2, items: [first, second]))
-    let failed = Told<Bool>()
-    let delivery = DragDelivery(
-      deliver: { _ in
-        Issue.record("a drag not as offered was placed")
-        return nil
-      },
-      failed: { failed.record(true) }
-    )
-    fetches.fetch(drag: drag, from: session, delivery: delivery)
-    let urls = [URL(filePath: "/d/report.pdf"), URL(filePath: "/d/movie.mov")]
-    let end = try await Self.send(drag: drag, urls, on: try #require(await streams.next()))
-    #expect(end == .failed(.badEntry))
-    await failed.until { failed.all == [true] }
-    close()
-    serving.cancel()
-    await serving.value
-  }
-
-  @Test("a newer drag fails the one waiting, and so do leaving, a new session, and a session that ended")
-  func dragsWaiting() async throws {
-    let fake = FakeBringing()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: { _ in })
-    let session = fetches.begin()
-    let item = try #require(DragItem(.file, named: "report.pdf"))
-    let failed = Recorder<Int>()
-    func delivery(_ number: Int) -> DragDelivery {
-      DragDelivery(deliver: { _ in nil }, failed: { failed.record(number) })
-    }
-    fetches.fetch(drag: try #require(DragOffered(id: 1, items: [item])), from: session, delivery: delivery(1))
-    fetches.fetch(drag: try #require(DragOffered(id: 2, items: [item])), from: session, delivery: delivery(2))
-    #expect(failed.all == [1])
-    fetches.leave()
-    #expect(failed.all == [1, 2])
-    fetches.fetch(drag: try #require(DragOffered(id: 3, items: [item])), from: session, delivery: delivery(3))
-    _ = fetches.begin()
-    #expect(failed.all == [1, 2, 3])
-    fetches.fetch(drag: try #require(DragOffered(id: 4, items: [item])), from: session, delivery: delivery(4))
-    #expect(failed.all == [1, 2, 3, 4])
   }
 
   @Test("a copy made here meanwhile is left alone, and the files are shown instead")
@@ -510,118 +376,6 @@ struct FetchesTests {
     close()
     serving.cancel()
     await serving.value
-  }
-
-  // A fetch of movie.mov that came by itself, cut by the link once 100,000 bytes of it came: it waits for the
-  // connection, with no session serving. The walk and the offer it came as.
-  private func cut(_ fetches: Fetches, _ reports: Told<FetchReport?>) async throws -> (FileWalk, FileOffer) {
-    let offered = try Self.offered(["/d/movie.mov"])
-    let walk = FileWalk([URL(filePath: "/d/movie.mov")], source: Self.tree.source)
-    let offer = try #require(
-      FileOffer(purpose: offered.purpose, items: offered.items, bytes: offered.bytes, name: offered.name)
-    )
-    let item = try #require(walk.items.first)
-    let entry = item.entry
-    let file = try #require(item.source.flatMap(Self.tree.source.open))
-    let bytes = try #require(file.read(100_000))
-    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var streams = host.fileStreams()
-      .makeAsyncIterator()
-    let session = fetches.begin()
-    let serving = Task { await fetches.serve(viewer, as: session) }
-    fetches.letGo(since: 0)
-    fetches.offer(offered, from: session, writes: true)
-    let stream = try #require(await streams.next())
-    _ = try await stream.next()
-    try await stream.send(.offer(offer))
-    #expect(try await stream.next() == .accept)
-    try await stream.send(.entry(entry))
-    try await stream.send(.data(try #require(FileData(bytes.prefix(FileData.longest)))))
-    try await stream.send(.data(try #require(FileData(bytes.dropFirst(FileData.longest)))))
-    await reports.until {
-      if case .getting(let taken, _) = reports.last??.stage { taken == 100_000 } else { false }
-    }
-    close()
-    serving.cancel()
-    await serving.value
-    return (walk, offer)
-  }
-
-  @Test("a fetch the link cut waits for the connection, and goes on from where it stopped on the next session")
-  func resumedNext() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    // The first session: the shared Mac sends part of the file, then the link drops.
-    let (walk, offer) = try await cut(fetches, reports)
-    guard case .paused(let taken, _) = reports.last??.stage else {
-      Issue.record("not waiting for the connection: \(String(describing: reports.last))")
-      return
-    }
-    #expect(taken == 100_000)
-    // The next session: the viewer takes it up, and the shared Mac goes on from where it stood.
-    let (next, nextHost, closeNext) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
-    var nextStreams = nextHost.fileStreams()
-      .makeAsyncIterator()
-    let nextSession = fetches.begin()
-    let nextServing = Task { await fetches.serve(next, as: nextSession) }
-    let resuming = try #require(await nextStreams.next())
-    let resume = FileResume(offer: offer)
-    #expect(try await resuming.next() == .resume(resume))
-    let end = await FileSending.resume(
-      walk,
-      as: resume,
-      on: resuming,
-      source: Self.tree.source,
-      pace: Self.wide,
-      cancelling: { _ in },
-      lingering: Self.never,
-      progress: { _ in }
-    )
-    await resuming.end()
-    #expect(end == .landed(FileLanding(outcome: .onClipboard, name: "movie.mov")))
-    #expect(fake.tree.events.contains("reopen /in/movie.mov at 100000"))
-    closeNext()
-    nextServing.cancel()
-    await nextServing.value
-  }
-
-  @Test("a fetch waiting for the connection that the person cancels ends so, and what came of it is thrown away")
-  func cancelledWaiting() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    _ = try await cut(fetches, reports)
-    fetches.cancel()
-    #expect(Self.ended(reports) == .failed(.cancelled))
-    #expect(fake.tree.events.last == "discard /in")
-    // Nothing is left to cancel or to end with the visit.
-    let told = reports.all.count
-    fetches.cancel()
-    fetches.close()
-    #expect(reports.all.count == told)
-  }
-
-  @Test("a fetch waiting for the connection as the visit ends is dropped, and what came of it is thrown away")
-  func closedWaiting() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    _ = try await cut(fetches, reports)
-    fetches.close()
-    #expect(Self.ended(reports) == .dropped)
-    #expect(fake.tree.events.last == "discard /in")
-  }
-
-  @Test("nothing is waited for with no fetch under way, nor for one kept while no session serves")
-  func settledAtOnce() async throws {
-    let fake = FakeBringing()
-    let reports = Told<FetchReport?>()
-    let fetches = Fetches(bringing: fake.bringing, pause: ManualClock.never, elapsed: { .zero }, report: reports.record)
-    await fetches.settled()
-    _ = try await cut(fetches, reports)
-    await fetches.settled()
-    fetches.close()
   }
 
   @Test("an offer waiting for Bring that the person puts away leaves no card, and Bring then fetches nothing")
