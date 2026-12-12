@@ -417,8 +417,10 @@ struct MobilePresenterTests {
       Issue.record("the add page didn't show")
       return
     }
-    #expect(add.seenAs == SeenAsState(lead: "Your Mac will see this iPad as", name: "iPad", change: "Change"))
-    #expect(named.seenAs?.name == "Maya's iPad")
+    #expect(add.seenAs == SeenAsState(sentence: "Your Mac will see this iPad as iPad.", name: "iPad", change: "Change"))
+    let typed = "Maya's iPad".inSentence
+    #expect(named.seenAs?.sentence == "Your Mac will see this iPad as \(typed).")
+    #expect(named.seenAs?.name == typed)
     #expect(addPaired.seenAs == nil)
   }
 
@@ -449,7 +451,7 @@ struct MobilePresenterTests {
       Issue.record("the pages didn't show")
       return
     }
-    #expect(add.seenAs?.lead == "Your Mac will see this iPhone as")
+    #expect(add.seenAs?.sentence.hasPrefix("Your Mac will see this iPhone as ") == true)
     #expect(shown.naming?.label == "Studio will see this iPhone as")
     #expect(shown.page.note == "Opening it asks Studio to allow this iPhone.")
   }

@@ -97,13 +97,13 @@ struct AddMacPage: View {
           PageScroll(alignment: .top) {
             AddMacPage(page: sample.state) { _ in }
           }
-          .frame(width: 720, height: 720)
+          .frame(width: SheetLayout.column, height: SheetLayout.column)
           .background(Palette.listGround)
           Divider()
         }
       }
     }
-    .frame(height: 800)
+    .frame(height: PreviewStates.iPadSize.height)
   }
 
   #Preview("With the scan card, and with the camera off, in a narrow room") {
@@ -112,7 +112,7 @@ struct AddMacPage: View {
         PageScroll(alignment: .top) {
           AddMacPage(page: sample.state) { _ in }
         }
-        .frame(width: 390, height: 844)
+        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
         .background(Palette.listGround)
       }
     }
@@ -122,7 +122,7 @@ struct AddMacPage: View {
     PageScroll(alignment: .top) {
       AddMacPage(page: PreviewStates.addMacFound) { _ in }
     }
-    .frame(width: 390, height: 844)
+    .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
     .background(Palette.listGround)
     .preferredColorScheme(.dark)
   }

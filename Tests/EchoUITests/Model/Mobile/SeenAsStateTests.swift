@@ -4,12 +4,13 @@ import Testing
 @testable import EchoUI
 
 struct SeenAsStateTests {
-  @Test("the line ends with the device's name and a full stop, the name alone in the stronger ink")
+  @Test("the line is the whole sentence, the device's name alone in the stronger ink, where it last stands")
   func text() {
-    let line = SeenAsState(lead: "Your Mac will see this iPhone as", name: "Maya's iPhone", change: "Change")
+    let line = SeenAsState(sentence: "Your Mac will see this iPhone as iPhone.", name: "iPhone", change: "Change")
     let text = line.text(quiet: .secondary, strong: .primary)
-    #expect(String(text.characters) == "Your Mac will see this iPhone as Maya's iPhone.")
+    #expect(String(text.characters) == "Your Mac will see this iPhone as iPhone.")
     let strong = text.runs.filter { $0.foregroundColor == .primary }
-    #expect(strong.map { String(text[$0.range].characters) } == ["Maya's iPhone"])
+    #expect(strong.count == 1)
+    #expect(strong.first.map { text[$0.range].endIndex } == text.index(beforeCharacter: text.endIndex))
   }
 }

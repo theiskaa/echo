@@ -198,17 +198,18 @@ enum MobileWords {
     comment: "The trackpad's first-use card: the button that puts it away for good"
   )
 
-  static func yourMacSees(_ here: Here) -> String {
-    switch here {
+  static func yourMacSees(_ name: String, here: Here) -> String {
+    let name = name.inSentence
+    return switch here {
     case .mac, .iPad:
       String(
-        localized: "Your Mac will see this iPad as",
-        comment: "iPad: before this iPad's name, under the scan card on the page for adding a Mac, until it first pairs"
+        localized: "Your Mac will see this iPad as \(name).",
+        comment: "iPad: under the scan card on the page for adding a Mac, until it first pairs; the name is the iPad's"
       )
     case .iPhone:
       String(
-        localized: "Your Mac will see this iPhone as",
-        comment: "iPhone: before this iPhone's name, under the scan card on Add a Mac, until it first pairs"
+        localized: "Your Mac will see this iPhone as \(name).",
+        comment: "iPhone: under the scan card on Add a Mac, until it first pairs; the name is the iPhone's"
       )
     }
   }

@@ -20,7 +20,7 @@
     /// What the Mac will see this device as, under the scan card, until it first pairs.
     static var seenAs: SeenAsState {
       let device = SampleDevice.current.name
-      return SeenAsState(lead: "Your Mac will see this \(device) as", name: device, change: "Change")
+      return SeenAsState(sentence: "Your Mac will see this \(device) as \(device).", name: device, change: "Change")
     }
 
     /// The page with a Mac found on this network, on a device that can't scan.
@@ -474,8 +474,11 @@
       mobileMacPage(notPairedPage, line: "Not the Mac you paired", dot: .caution)
     }
 
+    /// The page of the Mac whose row says it was opened yesterday, so its facts say so too.
     static var mobileOfflinePage: MobileMacPageState {
-      mobileMacPage(offlinePage, line: "Offline", note: offlinePage.note)
+      var shown = mobileMacPage(offlinePage, line: "Offline", note: offlinePage.note)
+      shown.facts?.opened = "Yesterday"
+      return shown
     }
 
     /// The page of the Mac open here, as it stands for the visit's first moments: its button shows the visit.

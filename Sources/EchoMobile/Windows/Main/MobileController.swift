@@ -540,7 +540,8 @@ final class MobileController {
 
   // The camera read a code while it ran: one read as the sheet is down or the scene isn't active counts for nothing.
   // One that isn't a code to act on is said under the camera, a newer Echo's until the next read and anything else
-  // for a moment, and nothing is opened for it. One that is closes the sheet, is felt and said, and opens its Mac.
+  // for a moment, and nothing is opened for it. One that is stops the camera, is felt and said, and opens its Mac,
+  // the sheet staying up to wait on it.
   private func read(_ text: String) {
     guard scanSheet.cameraRuns else {
       return

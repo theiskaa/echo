@@ -10,7 +10,7 @@ struct MobileWordsTests {
   // Every sentence the window and Settings on iOS say differently for the device in hand.
   private let sentences: [(Here) -> String] = [
     { MobileWords.keyUnreadable($0) },
-    { MobileWords.yourMacSees($0) },
+    { MobileWords.yourMacSees("Maya's", here: $0) },
     { MobileWords.seesAs("Studio", here: $0) },
     { MobileWords.sheetAsks($0) },
     { MobileWords.cameraRestricted($0) },

@@ -1,20 +1,18 @@
 import SwiftUI
 
 extension SeenAsState {
-  /// The line: what the Mac will see this device as, a sentence that ends with its name, the name in the stronger
-  /// ink.
+  /// The line as it is drawn: the sentence, with the device's name where it last stands in it in the stronger ink.
   ///
   /// - Parameters:
   ///   - quiet: The sentence's ink.
   ///   - strong: The name's ink.
-  /// - Returns: The line as it is drawn.
+  /// - Returns: The line.
   func text(quiet: Color, strong: Color) -> AttributedString {
-    var lead = AttributedString(lead + " ")
-    lead.foregroundColor = quiet
-    var name = AttributedString(name)
-    name.foregroundColor = strong
-    var end = AttributedString(".")
-    end.foregroundColor = quiet
-    return lead + name + end
+    var text = AttributedString(sentence)
+    text.foregroundColor = quiet
+    if let name = text.range(of: name, options: .backwards) {
+      text[name].foregroundColor = strong
+    }
+    return text
   }
 }

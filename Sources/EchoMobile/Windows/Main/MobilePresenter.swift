@@ -10,14 +10,15 @@ import Foundation
 /// none of these. A paired Mac out of reach with no route kept has, in place of its page's note, a note of
 /// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
 /// found no Mac on this network says where to turn Local Network on, as iOS doesn't say whether it is off, and one
-/// that found only Macs already paired says so. A visit to a Mac no look lists, or one opened by the name typed or
-/// begun by a scan, shows on the page for adding a Mac. That page opens with Scan where the device can scan, or in its
-/// place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says, and says under its camera how
-/// to scan, or what was wrong with the last read. A visit's picture takes the shown display's shape, under what the
-/// Mac's window draws over its own, and has the whole window from its first picture until the visit ends, also while
-/// a lock or a reconnect stands in its place: the list of Macs is away until the person brings it back. Add a Mac or
-/// another Mac's page chosen meanwhile shows in its place, the list beside it, while the visit goes on behind, its
-/// picture kept and its card still first on the home, until the person shows it again. Over the
+/// that found only Macs already paired lists none. A visit to a Mac no look lists, or one opened by the name typed or
+/// begun by a scan, shows on the page for adding a Mac. That page opens with the scan card where the device can scan,
+/// which says in its button's place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says,
+/// and says under its camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
+/// visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the whole
+/// window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the list
+/// of Macs is away until the person brings it back. Add a Mac or another Mac's page chosen meanwhile shows in its
+/// place, the list beside it, while the visit goes on behind, its picture kept and its card still first on the home,
+/// until the person shows it again. Over the
 /// picture, as on a Mac, the control note shows as control first begins, and a line at its foot says the control
 /// shortcut as the picture first arrives, or, once ⌘Tab or ⌘Space went to this device, the keys that send them to the
 /// Mac. Both talk as the person last worked: to a finger they say to tap Control or Watch, with no key; and once ever,
@@ -180,9 +181,10 @@ enum MobilePresenter {
     } else {
       let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
       let seenAs = naming.map { typed in
-        SeenAsState(
-          lead: MobileWords.yourMacSees(facts.here),
-          name: MacName.chosen(typed, own: ownName) ?? ownName,
+        let name = MacName.chosen(typed, own: ownName) ?? ownName
+        return SeenAsState(
+          sentence: MobileWords.yourMacSees(name, here: facts.here),
+          name: name.inSentence,
           change: MobileWords.change
         )
       }
