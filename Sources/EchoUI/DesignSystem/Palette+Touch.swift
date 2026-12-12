@@ -13,6 +13,8 @@ extension Palette {
   static let padFoot = adaptive(light: PlatformColor(hex: 0xDCDCE1), dark: PlatformColor(hex: 0x2E2E32))
   /// The hairline round the pad: in dark a stronger one than a card's, so its edge shows on the dark page.
   static let padEdge = adaptive(light: .black.withAlphaComponent(0.08), dark: .white.withAlphaComponent(0.14))
+  /// The shade inside the pad's top edge, where the page stands over it.
+  static let padShade = adaptive(light: .black.withAlphaComponent(0.06), dark: .black.withAlphaComponent(0.35))
   /// The pad's lit top edge, where the room's light catches it.
   static let padHighlight = adaptive(light: .white.withAlphaComponent(0.9), dark: .white.withAlphaComponent(0.12))
   /// The light under a finger on the pad; under one that drags it takes the accent.

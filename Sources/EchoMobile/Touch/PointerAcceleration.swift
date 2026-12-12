@@ -7,20 +7,20 @@ import CoreGraphics
 /// Pure.
 ///
 /// The numbers are worked out from the rooms the stage has, measured on the simulators: an upright iPhone 17 Pro's
-/// stage is 386 pt across, its pad 362 pt, showing a 14-inch MacBook Pro's display, 1,512 pt across, in 386 pt at Fit;
-/// an upright iPad Air 11-inch's stage is 804 pt across, its pad 780 pt, the picture 804 pt. A device has yet to tune
-/// them by feel. With this curve a slow aim moves the pointer as far on the picture as the finger moved, 1.00 of it on
-/// the phone and 0.97 on the iPad, and one medium swipe across the pad, about 500 pt a second, crosses 108% of the
-/// display. Aiming one to one leaves no room for a medium swipe to cross less than the display: its gain can't fall
-/// under the aim's.
+/// stage is 386 pt across, its picture and the pad under it, which is as wide, 386 pt, showing a 14-inch MacBook
+/// Pro's display, 1,512 pt across; an upright iPad Air 11-inch's stage, picture and pad are 804 pt across. A device
+/// has yet to tune them by feel. With this curve a slow aim moves the pointer as far on the picture as the finger
+/// moved, on the phone and on the iPad alike, and one medium swipe across the pad, about 500 pt a second, crosses 113%
+/// of the display. Aiming one to one leaves no room for a medium swipe to cross less than the display: its gain can't
+/// fall under the aim's.
 nonisolated enum PointerAcceleration {
   /// The finger's speed, in points a second, under which it aims and the gain is ``least``.
   static let aim: CGFloat = 100
   /// The finger's speed, in points a second, from which it crosses the display and the gain is ``most``.
   static let cross: CGFloat = 1_200
-  /// The share of the display a swipe across the room moves the pointer while the finger aims: on the phone's pad, the
-  /// pad's width over the picture's, so the pointer goes as far on the picture as the finger goes on the glass.
-  static let least: CGFloat = 0.94
+  /// The share of the display a swipe across the room moves the pointer while the finger aims: the pad's width over the
+  /// picture's, which it lines up with, so the pointer goes as far on the picture as the finger goes on the glass.
+  static let least: CGFloat = 1
   /// The share of the display a swipe across the room moves the pointer at its fastest: twice across.
   static let most: CGFloat = 2
 

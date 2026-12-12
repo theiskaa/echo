@@ -16,13 +16,13 @@ public enum TouchLayout {
   /// The least height of the deck under the picture: room for a thumb's stroke across a few of the Mac's buttons.
   /// Unmeasured: under an upright phone's picture there is about 400.
   public static let deck: CGFloat = 160
-  /// The trackpad under the picture: its corner, and how far it stands in from the room's sides.
-  static let padCorner: CGFloat = 24
-  static let padInset = Spacing.m
-  /// How far above the pad's foot its word stands.
-  static let padWordBottom = Spacing.m
+  /// The trackpad's corner: the picture's, so the two read as one pair, edge over edge.
+  static let padCorner = MainLayout.screenRadius
   /// How thick the pad's lit top edge is.
   static let padHighlight: CGFloat = 1
+  /// The soft shade inside the pad's top edge, as a surface set a little into the page: how far it spreads and falls.
+  static let padShade: CGFloat = 3
+  static let padShadeDrop: CGFloat = 1
   /// How far the pad sinks under a tap to click, of its size, and how long the dip and its return take.
   static let padPress: CGFloat = 0.985
   static let padPressIn = 0.06

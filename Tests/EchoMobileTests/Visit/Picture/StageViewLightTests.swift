@@ -16,7 +16,7 @@
     @Test("a finger lights the pad only where the pad shows, never over the picture")
     func lightsOnlyOverThePad() throws {
       try trackpad { stage, fingers in
-        let pad = try #require(DeckRule.pad(in: room, picture: picture))
+        let pad = try #require(DeckRule.frame(in: room, picture: picture))
         fingers.placed([
           ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY),
           ObjectIdentifier(stage): CGPoint(x: picture.midX, y: picture.midY),
@@ -28,7 +28,7 @@
     @Test("as the person gives control back, the pad's lights go at once, though no finger moved")
     func watchingClearsTheLights() throws {
       try trackpad { stage, fingers in
-        let pad = try #require(DeckRule.pad(in: room, picture: picture))
+        let pad = try #require(DeckRule.frame(in: room, picture: picture))
         fingers.placed([ObjectIdentifier(fingers): CGPoint(x: pad.midX, y: pad.midY)])
         #expect(lights(on: stage) == 1)
         stage.pane?.input.cover(true)

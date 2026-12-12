@@ -7,14 +7,26 @@ struct DeckRuleTests {
   // A 14-inch MacBook Pro's display, in pixels.
   private let display = CGSize(width: 3024, height: 1964)
 
-  @Test("an upright phone has a deck under the picture, as wide as the room and down to its foot")
+  @Test("an upright phone has a pad under the picture, its sides on the picture's sides, down to the room's foot")
   func uprightPhone() throws {
     let room = CGSize(width: 386, height: 700)
     let picture = PictureFit.frame(display: display, in: room, top: true)
     let deck = try #require(DeckRule.frame(in: room, picture: picture))
     #expect(deck.minY == picture.maxY + PictureRoom.gap)
-    #expect(deck.width == room.width)
+    #expect(deck.minX == picture.minX)
+    #expect(deck.maxX == picture.maxX)
     #expect(deck.maxY == room.height)
+  }
+
+  @Test("under a picture narrower than its room, the pad is as narrow as the picture and stands under it")
+  func narrowPicture() throws {
+    let room = CGSize(width: 386, height: 700)
+    let shape = CGSize(width: 1000, height: 1200)
+    let narrow = PictureFit.frame(display: shape, in: CGSize(width: 386, height: 400), top: true)
+    let deck = try #require(DeckRule.frame(in: room, picture: narrow))
+    #expect(narrow.width < room.width)
+    #expect(deck.minX == narrow.minX)
+    #expect(deck.width == narrow.width)
   }
 
   @Test("a phone held sideways has none")
@@ -66,14 +78,5 @@ struct DeckRuleTests {
         }
       }
     }
-  }
-
-  @Test("the pad stands on the deck, in from its sides as the surface draws it, and nowhere the deck isn't")
-  func pad() throws {
-    let room = CGSize(width: 402, height: 700)
-    let picture = CGRect(x: 8, y: 8, width: 386, height: 241)
-    let deck = try #require(DeckRule.frame(in: room, picture: picture))
-    #expect(DeckRule.pad(in: room, picture: picture) == deck.insetBy(dx: TouchLayout.padInset, dy: .zero))
-    #expect(DeckRule.pad(in: room, picture: CGRect(origin: .zero, size: room)) == nil)
   }
 }

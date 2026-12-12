@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The surface under the picture, set into the room a step off the page, with its top edge lit and a hairline round
-/// it: the trackpad while the person controls in Trackpad mode, and what the watching card stands on before. A
-/// tap to click dips it for a moment, as a trackpad gives under a press; with Reduce Motion it only dims for that
-/// moment. Until a finger first moves the pointer on it, it says what it is at its foot.
+/// The trackpad under the picture: one surface as wide as the picture, with its corner, set a little into the page,
+/// darkening a touch to its foot, its top edge lit and a hairline round it. It is the trackpad while the person
+/// controls in Trackpad mode, and what the watching card stands on before. A tap to click dips it for a moment, as a
+/// trackpad gives under a press; with Reduce Motion it only dims for that moment. Until a finger first moves the
+/// pointer on it, it says what it is at its foot.
 struct TrackpadSurface: View {
   /// Counts the taps that clicked on it: each new one dips it.
   let presses: Int
@@ -13,7 +14,10 @@ struct TrackpadSurface: View {
 
   var body: some View {
     shape
-      .fill(LinearGradient(colors: [Palette.padTop, Palette.padFoot], startPoint: .top, endPoint: .bottom))
+      .fill(
+        LinearGradient(colors: [Palette.padTop, Palette.padFoot], startPoint: .top, endPoint: .bottom)
+          .shadow(.inner(color: Palette.padShade, radius: TouchLayout.padShade, y: TouchLayout.padShadeDrop))
+      )
       .overlay {
         shape
           .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
@@ -29,11 +33,10 @@ struct TrackpadSurface: View {
           Text(word)
             .font(Typography.caption)
             .foregroundStyle(.tertiary)
-            .padding(.bottom, TouchLayout.padWordBottom)
+            .padding(.bottom, Spacing.m)
             .transition(.opacity)
         }
       }
-      .padding(.horizontal, TouchLayout.padInset)
       .keyframeAnimator(initialValue: CGFloat(1), trigger: presses) { [fades = reduceMotion] surface, depth in
         surface
           .scaleEffect(fades ? 1 : depth)
@@ -55,7 +58,7 @@ struct TrackpadSurface: View {
     LightAndDark {
       TrackpadSurface(presses: 0, word: "Trackpad")
         .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
-        .padding(.vertical)
+        .padding()
         .background(Palette.page)
     }
   }

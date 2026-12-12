@@ -16,11 +16,11 @@ struct PointerAccelerationTests {
 
   // The pad a finger moves on, under the picture.
   private var phonePad: CGFloat {
-    DeckRule.pad(in: phoneStage, picture: phonePicture)?.width ?? .zero
+    DeckRule.frame(in: phoneStage, picture: phonePicture)?.width ?? .zero
   }
 
   private var iPadPad: CGFloat {
-    DeckRule.pad(in: iPadStage, picture: iPadPicture)?.width ?? .zero
+    DeckRule.frame(in: iPadStage, picture: iPadPicture)?.width ?? .zero
   }
 
   @Test("while the finger aims the gain stays at its least, and from crossing speed on it stays at its most")
@@ -45,16 +45,16 @@ struct PointerAccelerationTests {
     #expect(steeper)
   }
 
-  @Test("the rooms are the pads the stage draws on an upright phone and iPad")
+  @Test("the rooms are the pads the stage draws on an upright phone and iPad, each as wide as its picture")
   func rooms() {
-    #expect(phonePad == 362)
-    #expect(iPadPad == 780)
+    #expect(phonePad == phonePicture.width)
+    #expect(iPadPad == iPadPicture.width)
   }
 
   @Test("one medium swipe across an upright phone's pad crosses about the whole display")
   func mediumSwipe() {
     let swipe = move(phonePad, speed: 500, room: phonePad)
-    #expect(abs(swipe / display.width - 1.08) < 0.01)
+    #expect(abs(swipe / display.width - 1.13) < 0.01)
   }
 
   @Test("a slow aim moves the pointer about as far on the picture as the finger moved, on a phone and on an iPad")
@@ -62,7 +62,7 @@ struct PointerAccelerationTests {
     let phone = move(10, speed: 50, room: phonePad) * phonePicture.width / display.width
     let iPad = move(10, speed: 50, room: iPadPad) * iPadPicture.width / display.width
     #expect(abs(phone - 10) < 0.1)
-    #expect(abs(iPad - 9.7) < 0.1)
+    #expect(abs(iPad - 10) < 0.1)
   }
 
   @Test("a swipe across the pad crosses as much of the display on a phone as on an iPad")

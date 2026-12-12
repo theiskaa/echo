@@ -354,7 +354,7 @@
       guard let picture = pictureFrame else {
         return nil
       }
-      return DeckRule.pad(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+      return DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
     }
 
     // Every finger lifted: no button the fingers pressed stays down on the Mac.

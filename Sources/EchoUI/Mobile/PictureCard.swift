@@ -10,9 +10,10 @@ import SwiftUI
 /// says, and the control hint plays at the picture's foot. Its room ends above the keys row while that shows
 /// (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card rises as the
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
-/// foot. While the room is a trackpad, the room under the picture is drawn as the deck (``DeckRule``), the pad's
-/// surface (``TrackpadSurface``) the trackpad's first-use card stands on, which dips under a tap that clicks, ends
-/// above what a keyboard brings to the room's foot and is gone once a zoom gives the picture the whole room. While the
+/// foot. While the room is a trackpad, the room under the picture is drawn as the pad (``DeckRule``,
+/// ``TrackpadSurface``), as wide as the picture and with its corner, which the trackpad's first-use card stands on,
+/// dips under a tap that clicks, ends above what a keyboard brings to the room's foot and is gone once a zoom gives
+/// the picture the whole room. While the
 /// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
 /// deck, the card's pill stands at the picture's foot in the line's place: one card in one place at a time, which
 /// changes its look in place, never animated, as a zoom takes the deck away or gives it back. Watching and controlling
