@@ -120,15 +120,37 @@ struct TypingBufferTests {
     #expect(buffer.selection == 9..<9)
   }
 
-  @Test("a whole word the keyboard's Delete takes at once is one Delete, its last character, and the keyboard is told")
+  @Test(
+    "a whole word the keyboard's held Delete takes at once is one Delete, its last character, and the keyboard is told"
+  )
   func wordDeleteIsOneDelete() {
     var buffer = TypingBuffer()
     _ = buffer.insert("hello world")
-    let deleted = buffer.replace(6..<11, with: "")
+    let deleted = buffer.replace(6..<11, with: "", deleting: true)
     #expect(deleted == [.delete])
     #expect(buffer.text == "hello worl")
     #expect(buffer.selection == 10..<10)
     #expect(buffer.changedItself)
+  }
+
+  @Test("a deletion inside what was sent while Delete is held is one Delete too, never a fix of many")
+  func heldDeleteInsideTheTail() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("abc xyz ")
+    let deleted = buffer.replace(4..<7, with: "", deleting: true)
+    #expect(deleted == [.delete])
+    #expect(buffer.text == "abc xyz")
+    #expect(buffer.changedItself)
+  }
+
+  @Test("with no Delete held, a deletion of what was sent is a fix of exactly what it takes, with nothing held")
+  func deletionIsAnExactFix() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("hello world")
+    let fixed = buffer.replace(6..<11, with: "")
+    #expect(fixed == [.fix(deletes: 5, text: "")])
+    #expect(buffer.text == "hello ")
+    #expect(!buffer.changedItself)
   }
 
   @Test("the double space's period replaces the space before the caret")
@@ -145,8 +167,7 @@ struct TypingBufferTests {
     var buffer = TypingBuffer()
     _ = buffer.insert("ok 👍🏽")
     let fixed = buffer.replace(3..<7, with: "")
-    #expect(fixed == [.delete])
-    #expect(!buffer.changedItself)
+    #expect(fixed == [.fix(deletes: 1, text: "")])
     #expect(buffer.text == "ok ")
     _ = buffer.insert("🇬🇪")
     let deleted = buffer.deleteBackward()

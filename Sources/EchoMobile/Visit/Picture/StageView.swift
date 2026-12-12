@@ -322,12 +322,29 @@
           center.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
         }
       }
+      // The stage's own window losing the key, this app's keyboard going and the scene going each let everything held
+      // come up on the Mac.
+      for name in [UIResponder.keyboardWillHideNotification, UIScene.didDisconnectNotification] {
+        center.removeObserver(self, name: name, object: nil)
+      }
       if let window {
         center.addObserver(
           self,
           selector: #selector(windowResignedKey),
           name: UIWindow.didResignKeyNotification,
           object: window
+        )
+        center.addObserver(
+          self,
+          selector: #selector(keyboardWillHide),
+          name: UIResponder.keyboardWillHideNotification,
+          object: nil
+        )
+        center.addObserver(
+          self,
+          selector: #selector(sceneDisconnected),
+          name: UIScene.didDisconnectNotification,
+          object: window.windowScene
         )
       }
       keyChanged()
@@ -615,6 +632,19 @@
     // The stage's own window stopped being key, as a menu's or a sheet's window of its own scene took the key.
     @objc private func windowResignedKey() {
       pane?.input.windowResignedKey()
+    }
+
+    // A keyboard is going: this app's own, not another app's beside it.
+    @objc private func keyboardWillHide(_ notification: Notification) {
+      guard notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true else {
+        return
+      }
+      pane?.input.keyboardWent()
+    }
+
+    // The stage's scene disconnected.
+    @objc private func sceneDisconnected() {
+      pane?.input.sceneDisconnected()
     }
 
     @objc private func keyChanged() {

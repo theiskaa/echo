@@ -14,6 +14,7 @@ struct StageInputDeleteTests {
   private let option = 1 << 19
   private let leftShift = 0xE1
   private let leftOption = 0xE2
+  private let hardwareDelete = 0x2A
 
   @Test("any other input ends a held Delete with its up first: a character, then a click")
   func otherInputEndsDelete() throws {
@@ -115,23 +116,32 @@ struct StageInputDeleteTests {
     )
   }
 
-  @Test("with ⌥Delete the control shortcut, a held Delete never becomes it: its one down still gets its one up")
+  @Test("with ⌥Delete the control shortcut, the on-screen Delete never claims it, so a hardware Delete's up still goes")
   func neverBecomesTheShortcut() throws {
     let shortcut = ControlShortcut(keyCode: KeyCode.delete, character: "\u{8}", modifiers: .option)
     let (input, sent) = StageInput.kept(choice: KeyboardChoice(shortcut: shortcut))
+    let toggles = Recorder<Int>()
+    var events = StageEvents.none
+    events.toggle = { toggles.record(toggles.all.count) }
+    input.events = events
     input.show(.controlling)
-    _ = input.began(.test(leftShift, shift))
-    _ = input.began(.test(leftOption, shift | option))
+    _ = input.began(.test(hardwareDelete))
+    _ = input.began(.test(leftOption, option))
     input.typeDelete()
-    _ = input.ended(.test(leftShift, option))
+    _ = input.ended(.test(hardwareDelete, option))
+    #expect(deletes(in: sent) == [true, true, false])
+    #expect(toggles.all.isEmpty)
+  }
+
+  @Test("with ⌥Delete the control shortcut and ⌥ held once, the on-screen Delete goes as ⌥Delete alone, using it up")
+  func onceNeverClaimsTheShortcut() throws {
+    let shortcut = ControlShortcut(keyCode: KeyCode.delete, character: "\u{8}", modifiers: .option)
+    let (input, sent) = StageInput.kept(choice: KeyboardChoice(shortcut: shortcut))
+    input.show(.controlling)
+    input.tapRow(.option)
     input.typeDelete()
-    let deletes = sent.all.compactMap { message -> Bool? in
-      guard case .key(let key) = message, key.code == KeyCode.delete else {
-        return nil
-      }
-      return key.down
-    }
-    #expect(deletes == [true, false])
+    #expect(deletes(in: sent) == [true, false])
+    #expect(input.row.latches[.option] == .off)
   }
 
   @Test("the stage's window giving the key to another of its scene's windows lets a key held come up on the Mac")
@@ -149,6 +159,93 @@ struct StageInputDeleteTests {
     input.typeDelete()
     input.row(.lift(.delete), at: .seconds(1))
     #expect(try sent.all == [down, down, up])
+  }
+
+  @Test("a call while the row's Delete is held and repeating leaves its repeats going, timed from its own down")
+  func rowRepeatGoesOn() async throws {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.row(.press(.delete), at: .zero)
+    await eventually { clock.sleeping == 1 }
+    input.typeDelete()
+    clock.advance(by: KeyRepeatPace.standard.delay)
+    await eventually { sent.all.count == 3 }
+    #expect(try sent.all == [down, down, down])
+    await eventually { clock.sleeping == 1 }
+  }
+
+  @Test("a modifier held once goes with one Delete while the row's Delete is held, and the calls after it go plain")
+  func onceWithRowDeleteHeld() throws {
+    let (input, sent) = StageInput.controlling()
+    input.row(.press(.delete), at: .zero)
+    input.tapRow(.option, at: .milliseconds(10))
+    input.typeDelete()
+    input.typeDelete()
+    let downs = sent.all.compactMap { message -> Modifiers? in
+      guard case .key(let key) = message, key.code == KeyCode.delete, key.down else {
+        return nil
+      }
+      return key.modifiers
+    }
+    #expect(downs == [[], .option, []])
+  }
+
+  @Test("a call while a hardware Delete is held is one more down, and the hardware up the one up, also at a let go")
+  func hardwareDeleteHeld() throws {
+    let (input, sent) = StageInput.controlling()
+    _ = input.began(.test(hardwareDelete))
+    input.typeDelete()
+    input.typeDelete()
+    _ = input.ended(.test(hardwareDelete))
+    #expect(deletes(in: sent) == [true, true, true, false])
+    _ = input.began(.test(hardwareDelete))
+    input.typeDelete()
+    input.letGo()
+    #expect(deletes(in: sent) == [true, true, true, false, true, true])
+  }
+
+  @Test(
+    "a held Delete's later downs, and a call's while the row's Delete is down, go as repeats, which a paste waiting drops"
+  )
+  func laterDownsAreRepeats() throws {
+    let clipboard = MobileClipboard(.empty)
+    let input = StageInput(clipboard: clipboard, choice: { KeyboardChoice() }, clock: ManualClock())
+    let sent = Recorder<InputMessage>()
+    let repeats = Recorder<Key>()
+    let visit = VisitInput(
+      clipboard: clipboard.reader(),
+      sendRepeat: { repeats.record($0) },
+      send: { sent.record($0) }
+    )
+    input.begin(visit)
+    input.show(.controlling)
+    input.typeDelete()
+    input.typeDelete()
+    input.typeDelete()
+    input.row(.press(.delete), at: .zero)
+    input.typeDelete()
+    input.letGo()
+    let delete = try #require(Key(code: KeyCode.delete, down: true, modifiers: []))
+    #expect(repeats.all == [delete, delete, delete])
+    #expect(try sent.all == [down, up, down, .letGo(LetGo())])
+  }
+
+  @Test("a whole word the keyboard takes while its Delete is held goes as one more Delete of the run, never a fix")
+  func wordWhileHeldIsOneMore() throws {
+    let (input, sent) = StageInput.controlling()
+    input.type("hello world")
+    input.typeDelete()
+    input.typeReplacing(6..<10, with: "")
+    #expect(try sent.all == [text("hello world"), down, down])
+  }
+
+  private func deletes(in sent: Recorder<InputMessage>) -> [Bool] {
+    sent.all.compactMap { message -> Bool? in
+      guard case .key(let key) = message, key.code == KeyCode.delete else {
+        return nil
+      }
+      return key.down
+    }
   }
 
   private var down: InputMessage {

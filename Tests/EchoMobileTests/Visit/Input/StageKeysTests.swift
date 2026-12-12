@@ -273,6 +273,46 @@ struct StageKeysTests {
   )
 
   // Keys watching, with ⌃⌘` as the control shortcut and ⌥Tab remapped, and what reached the Mac.
+  @Test("a ⌘V that pasted comes up with everything held as the keys stop being followed, and its own up adds nothing")
+  func forgetHeldLetsPastedVUp() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftCommand, command))
+    #expect(keys.began(.test(v, command, "v")) == .passOn)
+    _ = try #require(keys.paste())
+    keys.forgetHeld()
+    #expect(
+      try sent.all == [
+        key(KeyCode.leftCommand, down: true, .command), key(0x09, down: false, .command),
+        key(KeyCode.leftCommand, down: false),
+      ]
+    )
+    _ = keys.ended(.test(v, command, "v"))
+    #expect(sent.all.count == 3)
+  }
+
+  @Test("a ⌘V gone on to the system that hasn't pasted as the keys stop being followed pastes as the menu's Paste")
+  func forgetHeldBeforeThePaste() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    #expect(keys.began(.test(v, command, "v")) == .passOn)
+    keys.forgetHeld()
+    let paste = try #require(keys.paste())
+    #expect(try InputMessage.key(try #require(paste.up)) == key(0x09, down: false))
+  }
+
+  @Test("a ⌘V made with the row's ⌘ and a hardware V goes once and never repeats as raw ⌘Vs")
+  func rowCommandVNeverRepeats() async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    keys.row { $0.press(.command, at: .zero, held: $1) }
+    #expect(keys.began(.test(v, 0, "v")) == .handled)
+    #expect(try sent.all.last == key(0x09, down: true, .command))
+    await settle(turns: 100)
+    #expect(clock.sleeping == 0)
+  }
+
   private func stage(clock: ManualClock = ManualClock()) -> (StageKeys, Recorder<InputMessage>) {
     (StageKeys(choice: { KeyboardChoice(shortcut: Self.graveChord) }, clock: clock), Recorder<InputMessage>())
   }

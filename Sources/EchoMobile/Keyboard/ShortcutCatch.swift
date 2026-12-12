@@ -5,7 +5,9 @@ import EchoWire
 /// or gives it back, once however long it is held, and its key's up is swallowed, so nothing else sees half of it, even
 /// once its modifiers are let go first. Every other key comes up as it went down: a key's up that looks like the
 /// shortcut only because its modifiers went down after it is that key's own. The up of a press never seen here is
-/// swallowed when it is the shortcut, as when the menu's Take Control took the press. Pure.
+/// swallowed when it is the shortcut, as when the menu's Take Control took the press. Each press is told by the keys it
+/// came from, a hardware keyboard or the keys row: a key already down on the Mac from one is never the shortcut from
+/// the other, so neither press loses its up to it. Pure.
 nonisolated struct ShortcutCatch: Equatable {
   /// What a key does.
   enum Outcome: Equatable {
@@ -17,29 +19,52 @@ nonisolated struct ShortcutCatch: Equatable {
     case other
   }
 
+  /// The keys a press comes from.
+  enum Source: Equatable, Hashable {
+    /// A hardware keyboard, and the menu's keys.
+    case keyboard
+    /// The keys row.
+    case row
+  }
+
+  // A key of one source.
+  private struct Press: Equatable, Hashable {
+    let source: Source
+    let code: UInt16
+  }
+
   // The shortcut's key, from its press caught here to its up.
-  private var held: UInt16?
+  private var held: Press?
   // The keys whose press was seen here and not caught, which come up as they went down.
-  private var seen: Set<UInt16> = []
+  private var seen: Set<Press> = []
 
   /// A key went down.
   ///
   /// - Parameters:
   ///   - code: Its code.
+  ///   - source: The keys it came from.
   ///   - modifiers: The modifiers it goes with.
   ///   - shortcut: The control shortcut.
   /// - Returns: What it does.
-  mutating func down(_ code: UInt16, modifiers: Modifiers, shortcut: ControlShortcut) -> Outcome {
-    guard shortcut.matches(code, modifiers) else {
+  mutating func down(
+    _ code: UInt16,
+    from source: Source = .keyboard,
+    modifiers: Modifiers,
+    shortcut: ControlShortcut
+  ) -> Outcome {
+    let press = Press(source: source, code: code)
+    let downElsewhere = seen.union([held].compactMap(\.self))
+      .contains { $0.code == code && $0.source != source }
+    guard shortcut.matches(code, modifiers), !downElsewhere else {
       // A fresh press of the shortcut's key alone is that key's own.
-      if held == code {
+      if held == press {
         held = nil
       }
-      seen.insert(code)
+      seen.insert(press)
       return .other
     }
-    seen.remove(code)
-    held = code
+    seen.remove(press)
+    held = press
     return .toggle
   }
 
@@ -47,15 +72,22 @@ nonisolated struct ShortcutCatch: Equatable {
   ///
   /// - Parameters:
   ///   - code: Its code.
+  ///   - source: The keys it came from.
   ///   - modifiers: The modifiers it goes with.
   ///   - shortcut: The control shortcut.
   /// - Returns: What it does.
-  mutating func up(_ code: UInt16, modifiers: Modifiers, shortcut: ControlShortcut) -> Outcome {
-    if held == code {
+  mutating func up(
+    _ code: UInt16,
+    from source: Source = .keyboard,
+    modifiers: Modifiers,
+    shortcut: ControlShortcut
+  ) -> Outcome {
+    let press = Press(source: source, code: code)
+    if held == press {
       held = nil
       return .swallow
     }
-    if seen.remove(code) != nil {
+    if seen.remove(press) != nil {
       return .other
     }
     return shortcut.matches(code, modifiers) ? .swallow : .other
@@ -74,10 +106,11 @@ nonisolated struct ShortcutCatch: Equatable {
     guard !chord.isEmpty, held.isSuperset(of: chord) else {
       return true
     }
-    guard self.held != shortcut.keyCode else {
+    let press = Press(source: .keyboard, code: shortcut.keyCode)
+    guard self.held != press else {
       return false
     }
-    self.held = shortcut.keyCode
+    self.held = press
     return true
   }
 

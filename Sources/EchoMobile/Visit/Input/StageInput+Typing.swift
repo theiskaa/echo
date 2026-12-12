@@ -23,7 +23,7 @@ extension StageInput {
   ///
   /// - Parameter text: The text.
   func type(_ text: String) {
-    logged("insertText", length: text.utf16.count) {
+    logged("insertText", typed: text) {
       go(buffer.insert(text))
     }
   }
@@ -41,8 +41,8 @@ extension StageInput {
   ///   - range: The range, in UTF-16 units of the keyboard's text.
   ///   - text: The new text.
   func typeReplacing(_ range: Range<Int>, with text: String) {
-    logged("replace", length: text.utf16.count, range: range) {
-      go(buffer.replace(range, with: text))
+    logged("replace", typed: text, range: range) {
+      go(buffer.replace(range, with: text, deleting: keys.deleteRun.isRunning))
     }
   }
 
@@ -207,9 +207,10 @@ extension StageInput {
   // Does what the keyboard called for. In a debug build it also logs the call, for measuring on a device how the
   // keyboard calls while its Delete is held: when, whether the text input had text, the length of what it typed and of
   // the range it named, whether that range reached what was sent, and the Delete run (number and call) before and
-  // after. Never what was typed, and nothing in a build that ships.
-  private func logged(_ call: StaticString, length: Int = 0, range: Range<Int>? = nil, _ body: () -> Void) {
+  // after. Never what was typed, and nothing in a build that ships, which only does the call.
+  private func logged(_ call: StaticString, typed: String = "", range: Range<Int>? = nil, _ body: () -> Void) {
     #if DEBUG
+      let length = typed.utf16.count
       let hadText = buffer.length > .zero
       let reachesTail = range.map { $0.lowerBound < buffer.tail.utf16.count } ?? false
       let before = keys.deleteRun

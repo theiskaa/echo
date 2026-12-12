@@ -4,7 +4,7 @@
 /// down again, which the Mac marks as a repeat, and the up goes when the run ends: at any other input, a let go, the
 /// keyboard going, or a wait with no call. One Delete goes for each call, never more, so nothing is deleted past what
 /// the person saw, and the pace stays the keyboard's own. A call that must go alone, as one a modifier held once goes
-/// with, is a whole press of its own (``tap(at:)``). Pure.
+/// with, is a whole press of its own (``tap()``). Pure.
 nonisolated struct DeleteRun: Equatable {
   /// What goes to the Mac for Delete.
   enum Step: Equatable {
@@ -25,10 +25,12 @@ nonisolated struct DeleteRun: Equatable {
 
   /// When the run ends with no call before it; nil while there is no run.
   private(set) var ends: Duration?
-  /// How many runs have begun, the one under way among them.
-  private(set) var runs = 0
   /// How many calls the run under way, or the last, has had.
   private(set) var calls = 0
+  #if DEBUG
+    /// How many runs have begun, the one under way among them, for the debug build's log alone.
+    private(set) var runs = 0
+  #endif
 
   /// Whether a run is under way, so Delete is down on the Mac.
   var isRunning: Bool {
@@ -42,7 +44,9 @@ nonisolated struct DeleteRun: Equatable {
   mutating func call(at now: Duration) -> [Step] {
     var steps = tick(at: now)
     if ends == nil {
-      runs += 1
+      #if DEBUG
+        runs += 1
+      #endif
       calls = 0
       steps.append(.down)
     } else {
@@ -67,11 +71,12 @@ nonisolated struct DeleteRun: Equatable {
   /// A Delete call that goes as a whole press of its own, down and up, as one a modifier held once goes with, which
   /// is for that one Delete only: a run under way ends first.
   ///
-  /// - Parameter now: When it came, on the keys' clock.
   /// - Returns: What goes to the Mac, in order.
-  mutating func tap(at now: Duration) -> [Step] {
+  mutating func tap() -> [Step] {
     let steps = end()
-    runs += 1
+    #if DEBUG
+      runs += 1
+    #endif
     calls = 1
     return steps + [.down, .up]
   }

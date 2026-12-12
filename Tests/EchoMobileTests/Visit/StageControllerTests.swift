@@ -147,6 +147,40 @@ struct StageControllerTests {
     await eventually { stage.visit.shown?.chrome.scale == .actual }
   }
 
+  @Test(
+    "leaving a visit with a hardware Delete held lets it go once, by the let go, with no up of it after",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func leavingLetsGoOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio]) { _, _, _, _, _ throws(LinkError) in link }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    let input = stage.pane.input
+    input.keyChanged(true, for: stage)
+    stage.visit.send(.control)
+    await eventually { input.controlling }
+    _ = input.began(.test(0x2A))
+    stage.visit.disconnect()
+    // The keys the Mac heard, by code and whether each went down, and the let goes, until the second.
+    var heard: [String] = []
+    while heard.filter({ $0 == "let go" }).count < 2 {
+      switch try await host.input.receive() {
+      case .key(let key):
+        heard.append("\(key.code) \(key.down ? "down" : "up")")
+      case .letGo:
+        heard.append("let go")
+      default:
+        break
+      }
+    }
+    #expect(heard == ["\(KeyCode.delete) down", "let go", "let go"])
+  }
+
   @Test("a visit left is kept until the scene is back: soon it carries on, and after two minutes it ends")
   func keptUntilBack() async throws {
     let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)

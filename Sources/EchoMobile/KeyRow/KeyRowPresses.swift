@@ -17,7 +17,7 @@ import EchoWire
 /// which is what picks the app there, so ⌘ is off after it whatever its latch said. Spotlight sends ⌘Space, ⌘ held
 /// once going with it and no other latch. More's tray opens and closes here too, Paste pastes on the first lift after a
 /// finger lands on it, and the arrow going is kept, with a count of the arrows sent, so the row lights each. Of the
-/// row's keys, only the ones that move through text repeat while held, the arrows, ⌦, Page Up and Page Down
+/// row's keys, only the ones that move through text repeat while held, the arrows, ⌫, ⌦, Page Up and Page Down
 /// (``repeats(_:)``): Echo's choice for keys under a finger, which a long touch shouldn't fire again.
 ///
 /// In a middle that scrolls, a key's press waits from the landing for the lift or the hold (``landed(_:at:)``); a
@@ -232,7 +232,8 @@ nonisolated struct KeyRowPresses {
 
   /// Delete from the on-screen keyboard held (``DeleteRun``): as its run begins, Switch Apps' ⌘ goes up first, then
   /// Delete goes down with the latched modifiers; as the run goes on, it goes down again with them, as a held key
-  /// repeats. No once is used up until its up, and a run never begins with one held (``holdsOnce``).
+  /// repeats. No once is used up until its up, and a run never begins with one held (``holdsOnce``): that call goes
+  /// as one Delete alone.
   ///
   /// - Parameters:
   ///   - again: Whether the run is under way already.
@@ -364,13 +365,22 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func hidden(held: Modifiers) -> [Key] {
+    trayOpen = false
+    return release(held: held)
+  }
+
+  /// Every key the row holds comes up, latches and Switch Apps' ⌘ too, as the stage stopped following them; a finger
+  /// still on a key sends nothing as it lifts. More's tray stays as it is.
+  ///
+  /// - Parameter held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func release(held: Modifiers) -> [Key] {
     let ups = letUp(held: held)
     let before = modifiers
     isSwitching = false
     for key in latches.keys {
       latches[key]?.letGo()
     }
-    trayOpen = false
     pasteArmed = false
     waiting = [:]
     return ups + self.ups(from: before, held: held)
@@ -391,7 +401,7 @@ nonisolated struct KeyRowPresses {
     pasteArmed = false
   }
 
-  /// Whether a key held on the row repeats: the arrows, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
+  /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
   /// the F-keys, Home and End go once, however long a finger holds them, Echo's choice for keys under a finger; a
   /// hardware keyboard's keys all repeat, as a Mac's do.
   ///

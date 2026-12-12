@@ -32,19 +32,14 @@ final class StageInput {
   // What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored private(set) var practice = PracticeGate()
   /// Whether the on-screen keyboard is up while controlling: asked for with the keys row's Keyboard key, or brought as
-  /// focus on the Mac entered a field. Its going ends a held Delete.
+  /// focus on the Mac entered a field. Its going lets everything held come up, a held Delete first.
   var typing = false {
     didSet {
       guard typing != oldValue else {
         return
       }
       if !typing {
-        #if DEBUG
-          if keys.deleteRun.isRunning {
-            Log.stage.notice("Keyboard went with a Delete held: its run ends")
-          }
-        #endif
-        keys.endDelete()
+        keyboardWent()
       }
       for follower in followers.values {
         follower.keysChanged()
@@ -279,15 +274,27 @@ final class StageInput {
   }
 
   /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
-  /// its own scene took the key: the hardware keys' ups go to that window now, so what they hold comes up on the Mac.
+  /// its own scene took the key: the hardware keys' ups go to that window now, so everything held comes up on the Mac.
   func windowResignedKey() {
     guard takesKeys else {
       return
     }
-    #if DEBUG
-      Log.stage.notice("Stage window resigned key while taking keys: held keys come up")
-    #endif
-    keys.forgetHeld()
+    releaseHeld("Stage window resigned key while taking keys: held keys come up")
+  }
+
+  /// The on-screen keyboard is going, whether or not its text input let go of the keys first: while controlling,
+  /// everything held comes up on the Mac, a held Delete first. Control stopping has let it all go already, and the
+  /// modifier keys a hardware keyboard holds are still followed for when control starts again.
+  func keyboardWent() {
+    guard controlling else {
+      return
+    }
+    releaseHeld("Keyboard went while controlling: held keys come up")
+  }
+
+  /// The stage's scene disconnected: everything held comes up on the Mac, as nothing here follows it any more.
+  func sceneDisconnected() {
+    releaseHeld("Scene disconnected: held keys come up")
   }
 
   /// Whether the stage's scene is active, in front and taking events.
@@ -351,19 +358,14 @@ final class StageInput {
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
-  // over the picture stand now. Control stopping lets everything go.
+  // over the picture stand now. Control stopping lets everything go, before anything else: its let go frees what is
+  // held on the Mac, so nothing held comes up after it a second time.
   private func route() {
     let focus = WindowFocus(isKey: keyHolders.hasKeys && isActive)
     let wanted = InputRoute.isControlling(focus, chrome, covered: covered) && visit != nil
     // Not while covered, so a field over the picture keeps the keys; the menu's item still takes the shortcut then.
     let taking = !covered && InputRoute.caught(focus, chrome, systemShortcuts: false, covered: covered) != .nothing
-    // Once no view on the stage takes the keys, their ups go elsewhere: which modifiers are held is no longer known.
-    if !taking, takesKeys {
-      #if DEBUG
-        Log.stage.notice("Stage stopped taking keys: held keys come up")
-      #endif
-      keys.forgetHeld()
-    }
+    let wasTaking = takesKeys
     if wanted != controlling {
       controlling = wanted
       if wanted, let visit {
@@ -376,6 +378,10 @@ final class StageInput {
       }
       trackpadRoomChanged()
     }
+    // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.
+    if !taking, wasTaking {
+      releaseHeld("Stage stopped taking keys: held keys come up")
+    }
     if taking != takesKeys {
       takesKeys = taking
       for follower in followers.values {
@@ -383,6 +389,16 @@ final class StageInput {
       }
     }
     askForFocus()
+  }
+
+  // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
+  // controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
+  // only forgotten, as control stopping let it go there already. A debug build logs why.
+  private func releaseHeld(_ why: StaticString) {
+    #if DEBUG
+      Log.stage.notice("\(String(describing: why), privacy: .public)")
+    #endif
+    keys.forgetHeld()
   }
 
   /// A system action, from a gesture or More's key for it: it goes for the Mac to carry out its own way, after Switch

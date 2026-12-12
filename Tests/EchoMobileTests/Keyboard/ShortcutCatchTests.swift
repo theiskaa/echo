@@ -74,4 +74,15 @@ struct ShortcutCatchTests {
     let lifted = caught.up(KeyCode.grave, modifiers: [], shortcut: shortcut)
     #expect(lifted == .other)
   }
+
+  @Test("a key down on the Mac from one keyboard is never the shortcut from the other, and each press gets its own up")
+  func keyDownElsewhereIsTheKeys() {
+    let delete = ControlShortcut(keyCode: KeyCode.delete, character: "\u{8}", modifiers: .option)
+    var caught = ShortcutCatch()
+    let hardware = caught.down(KeyCode.delete, from: .keyboard, modifiers: [], shortcut: delete)
+    let row = caught.down(KeyCode.delete, from: .row, modifiers: .option, shortcut: delete)
+    let rowUp = caught.up(KeyCode.delete, from: .row, modifiers: .option, shortcut: delete)
+    let hardwareUp = caught.up(KeyCode.delete, from: .keyboard, modifiers: .option, shortcut: delete)
+    #expect([hardware, row, rowUp, hardwareUp] == [.other, .other, .other, .other])
+  }
 }

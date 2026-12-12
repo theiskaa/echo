@@ -112,29 +112,34 @@ nonisolated struct TypingBuffer: Equatable {
     return [.delete]
   }
 
-  /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, one
-  /// Delete goes for each character from the range's start to the tail's end, then the new text and the rest of the
-  /// tail after the range, as the Mac's caret is at the tail's end. While text waits here or it holds, the Deletes go
-  /// and the new text waits, ahead of what waits already. A deletion back from the tail's end, as the keyboard's Delete
-  /// held takes a whole word, is a Delete as ``deleteBackward()`` makes: one, whatever its range, so a call never
-  /// deletes more on the Mac than one Delete; the keyboard is told the text changed by itself.
+  /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, it is a
+  /// fix of what was sent, exactly what it changes: one Delete goes for each character from the range's start to the
+  /// tail's end, then the new text and the rest of the tail after the range, as the Mac's caret is at the tail's end.
+  /// While text waits here or it holds, the Deletes go and the new text waits, ahead of what waits already. While the
+  /// keyboard's Delete is held, a deletion reaching the tail, as one taking a whole word, is one more step of that
+  /// Delete instead, as ``deleteBackward()`` makes: one Delete for the call, whatever its range, so the held Delete
+  /// never deletes more on the Mac than one a call; the keyboard is told the text changed by itself.
   ///
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
   ///   - string: The new text.
+  ///   - deleting: Whether the keyboard's Delete is held now, its calls a run (``DeleteRun``).
   /// - Returns: What goes to the Mac.
-  mutating func replace(_ range: Range<Int>, with string: String) -> [Sent] {
+  mutating func replace(_ range: Range<Int>, with string: String, deleting: Bool = false) -> [Sent] {
     changedItself = false
     // A password field keeps no tail to fix, so a replacement is the keyboard typing.
     if secret {
       return typeSecret(string)
     }
     let range = range.clamped(to: 0..<length)
-    if string.isEmpty, unsent.isEmpty, range.lowerBound < tailLength, range.upperBound == tailLength {
+    if deleting, string.isEmpty, unsent.isEmpty, range.lowerBound < tailLength {
+      let wanted = tail
       selection = length..<length
-      let before = length
       let sent = deleteBackward()
-      changedItself = before - length != range.count
+      let units = Array(wanted.utf16)
+      changedItself =
+        tail
+        != String(decoding: Array(units[..<range.lowerBound]) + Array(units[range.upperBound...]), as: UTF16.self)
       return sent
     }
     if range.lowerBound >= tailLength {
