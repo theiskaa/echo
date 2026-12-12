@@ -22,30 +22,7 @@
         }
       },
       hardwareKeyboard: { GCKeyboard.coalesced != nil },
-      hardwareKeyboardChanges: {
-        AsyncStream { continuation in
-          let center = NotificationCenter.default
-          // Unstructured: follows keyboards being attached for as long as the stream is read, first reading whether
-          // one is, so a keyboard found before it listens isn't missed.
-          let attached = Task { @MainActor in
-            let connected = center.notifications(named: .GCKeyboardDidConnect)
-            continuation.yield(GCKeyboard.coalesced != nil)
-            for await _ in connected {
-              continuation.yield(true)
-            }
-          }
-          // Unstructured: follows keyboards going for as long as the stream is read.
-          let gone = Task { @MainActor in
-            for await _ in center.notifications(named: .GCKeyboardDidDisconnect) {
-              continuation.yield(GCKeyboard.coalesced != nil)
-            }
-          }
-          continuation.onTermination = { _ in
-            attached.cancel()
-            gone.cancel()
-          }
-        }
-      },
+      hardwareKeyboardChanges: { KeyboardWatch.changes(in: .default) { GCKeyboard.coalesced != nil } },
       camera: .live,
       version: (
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
