@@ -1,0 +1,37 @@
+#if os(iOS)
+  import Testing
+  import UIKit
+  import UniformTypeIdentifiers
+
+  @testable import EchoMobile
+
+  @MainActor
+  struct PasteboardLiveTests {
+    // A pasteboard of the test's own: the general one may be shared with the Mac the simulator runs on.
+    private let board = UIPasteboard.withUniqueName()
+
+    @Test("a copy its app marks concealed or transient is private, and a plain one isn't")
+    func privateCopies() {
+      let pasteboard = Pasteboard.over(board)
+      board.string = "plain"
+      #expect(!pasteboard.isPrivate())
+      for marker in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
+        board.setItems([[marker: Data(), UTType.utf8PlainText.identifier: "secret"]])
+        #expect(pasteboard.isPrivate(), "\(marker)")
+        #expect(pasteboard.hasText())
+      }
+    }
+
+    @Test("text put on it is the text read from it, and the copy moves its count")
+    func text() {
+      let pasteboard = Pasteboard.over(board)
+      let count = pasteboard.changeCount()
+      #expect(!pasteboard.hasText())
+      #expect(pasteboard.text() == nil)
+      pasteboard.put("hello")
+      #expect(pasteboard.hasText())
+      #expect(pasteboard.text() == "hello")
+      #expect(pasteboard.changeCount() != count)
+    }
+  }
+#endif
