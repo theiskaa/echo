@@ -3,6 +3,7 @@ import EchoTestSupport
 import EchoWire
 import Foundation
 import Observation
+import Synchronization
 import Testing
 
 @testable import EchoApp
@@ -41,6 +42,12 @@ final class PairCodeBench {
   var route: TailnetRoute?
   /// Whether the next invite can be made.
   var hasInvite = true
+  /// Whether each invite waits until ``releaseInvite()``, as one this Mac's sharing is slow to make.
+  var holdsInvites = false
+  private var heldInvite: CheckedContinuation<Void, Never>?
+  private let inviteAsked: AsyncStream<Void>
+  private let tellInviteAsked: AsyncStream<Void>.Continuation
+  private let cancels = Mutex(0)
   private var ended: (@MainActor () -> Void)?
   private let drawn: AsyncStream<PairCodeSession?>
   private let draw: AsyncStream<PairCodeSession?>.Continuation
@@ -53,7 +60,7 @@ final class PairCodeBench {
       isOn: { [sharing] in sharing.isOn },
       asking: { [sharing] in sharing.asking },
       isAway: { [sharing] in sharing.isAway },
-      newInvite: { [weak self] in self?.newInvite() },
+      newInvite: { [weak self] in await self?.newInvite() },
       endInvites: { [weak self] in self?.endings += 1 }
     ),
     hidden: hidden,
@@ -81,6 +88,7 @@ final class PairCodeBench {
     let hidden = HiddenWindows(pause: { try await limits.pause($0) })
     self.hidden = hidden
     (drawn, draw) = AsyncStream.makeStream()
+    (inviteAsked, tellInviteAsked) = AsyncStream.makeStream()
     let (waitedOn, tell) = AsyncStream<Void>.makeStream()
     self.waitedOn = waitedOn
     defaults = try TestDefaults()
@@ -106,6 +114,31 @@ final class PairCodeBench {
   deinit {
     pauses.cancelAll()
     limits.cancelAll()
+    heldInvite?.resume()
+  }
+
+  /// How many held invites were cancelled while they waited.
+  var invitesCancelled: Int {
+    cancels.withLock { $0 }
+  }
+
+  /// Waits until an invite is asked for and held.
+  func invitePending() async {
+    for await _ in inviteAsked {
+      return
+    }
+  }
+
+  /// The held invite is made, cancelled or not, as a slow one that doesn't heed its cancelling is.
+  func releaseInvite() {
+    heldInvite?.resume()
+    heldInvite = nil
+  }
+
+  /// Lets what is already queued on the main actor run first: one task queued after it, awaited.
+  func turn() async {
+    await Task { @MainActor in }
+      .value
   }
 
   /// A picture this Mac shares starts, leaving no window out until ``pictureLeavesOut(_:)``.
@@ -172,8 +205,18 @@ final class PairCodeBench {
     await drawn { $0?.code != nil && $0?.shown != last?.shown }
   }
 
-  private func newInvite() -> Invite? {
+  private func newInvite() async -> Invite? {
     invites += 1
+    if holdsInvites {
+      await withTaskCancellationHandler {
+        await withCheckedContinuation { wait in
+          heldInvite = wait
+          tellInviteAsked.yield()
+        }
+      } onCancel: { [weak self] in
+        self?.cancels.withLock { $0 += 1 }
+      }
+    }
     guard hasInvite else {
       return nil
     }

@@ -59,7 +59,7 @@ struct PairCodeControllerTests {
     #expect(bench.hidden.numbers.isEmpty)
   }
 
-  @Test("a code is up for half a minute on the clock, then a new one takes its place, and the tenth is the last")
+  @Test("each code shows for half a minute on the given clock, then a new one comes, and none after the tenth")
   func expires() async throws {
     let bench = try PairCodeBench()
     await bench.show()
@@ -204,5 +204,73 @@ struct PairCodeControllerTests {
     bench.sheetEnded()
     #expect(bench.controller.session == nil)
     #expect(bench.hidden.numbers.isEmpty)
+  }
+
+  @Test("closed while it looks for the sheet's window, the sheet stops looking, and nothing is left out or drawn")
+  func closedWhileLooking() async throws {
+    let bench = try PairCodeBench()
+    bench.controller.show()
+    await bench.pauses.asked(for: PairCodeController.lookEvery)
+    bench.controller.close()
+    #expect(bench.pauses.holding(PairCodeController.lookEvery) == 0)
+    #expect(bench.controller.session == nil)
+    bench.attached = PairCodeBench.sheet
+    await bench.turn()
+    #expect(bench.hidden.numbers.isEmpty)
+    #expect(bench.concealed == 0)
+    #expect(bench.invites == 0)
+  }
+
+  @Test("a look cancelled just as the sheet's window came leaves nothing out and draws nothing")
+  func cancelledAsTheSheetCame() async throws {
+    let bench = try PairCodeBench()
+    bench.controller.show()
+    await bench.pauses.asked(for: PairCodeController.lookEvery)
+    bench.attached = PairCodeBench.sheet
+    bench.pauses.end(PairCodeController.lookEvery)
+    bench.attached = nil
+    bench.controller.close()
+    bench.attached = PairCodeBench.sheet
+    await bench.turn()
+    #expect(bench.concealed == 0)
+    #expect(bench.hidden.numbers.isEmpty)
+    #expect(bench.controller.session == nil)
+    #expect(bench.invites == 0)
+  }
+
+  @Test("closed while the picture is yet to leave the sheet out, the wait ends, no code is asked for, and it is back")
+  func closedWhileLeavingOut() async throws {
+    let bench = try PairCodeBench()
+    bench.startPicture()
+    await bench.show()
+    await bench.windowWaitedOn()
+    await bench.limits.asked(for: HiddenWindows.longestWait)
+    bench.controller.close()
+    #expect(bench.limits.holding(HiddenWindows.longestWait) == 0)
+    try bench.pictureLeavesOut([PairCodeBench.sheet])
+    await bench.turn()
+    #expect(bench.invites == 0)
+    #expect(bench.controller.session?.code == nil)
+    #expect(bench.controller.session?.leftOut == false)
+    bench.sheetEnded()
+    #expect(bench.hidden.numbers.isEmpty)
+    #expect(bench.controller.session == nil)
+  }
+
+  @Test("closed while an invite is being made, the invite is cancelled and its code never drawn, and the sheet is back")
+  func closedWhileInviting() async throws {
+    let bench = try PairCodeBench()
+    bench.holdsInvites = true
+    await bench.show()
+    await bench.invitePending()
+    bench.controller.close()
+    #expect(bench.invitesCancelled == 1)
+    bench.releaseInvite()
+    await bench.turn()
+    #expect(bench.controller.session?.code == nil)
+    #expect(bench.controller.session?.shown == 0)
+    bench.sheetEnded()
+    #expect(bench.hidden.numbers.isEmpty)
+    #expect(bench.controller.session == nil)
   }
 }
