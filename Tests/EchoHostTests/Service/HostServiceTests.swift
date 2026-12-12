@@ -150,7 +150,12 @@ struct HostServiceTests {
   }
 
   // Each session gets a screen of its own, unless the test hands one in.
-  func make(hands: FakeHands = FakeHands(), screen: FakeScreen? = nil, tailnet: Tailnet? = nil) throws -> (
+  func make(
+    hands: FakeHands = FakeHands(),
+    screen: FakeScreen? = nil,
+    tailnet: Tailnet? = nil,
+    full: Ending = Ending()
+  ) throws -> (
     HostService, PairedMacsStore, ManualClock, Recorder<HostState>
   ) {
     let identity = Identity.sample("work")
@@ -170,6 +175,11 @@ struct HostServiceTests {
         landing: { .refusing },
         locks: { AsyncStream { $0.finish() } }
       ),
+      listen: { _, _ throws(LinkError) in
+        try? await ManualClock.never(.seconds(1))
+        throw .closed
+      },
+      full: full,
       report: { states.record($0) }
     )
     return (service, store, clock, states)

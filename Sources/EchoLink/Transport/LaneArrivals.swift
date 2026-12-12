@@ -11,18 +11,17 @@ actor LaneArrivals<Stream: Sendable> {
 
   /// Adds a session lane's stream.
   ///
-  /// - Returns: The three lanes' streams once this one completes them; nil before that, for a lane that came twice, or
-  ///   for one that came after the connection was given up.
-  func add(_ stream: Stream, as lane: Lane) -> (control: Stream, input: Stream, video: Stream)? {
+  /// - Returns: The three lanes' streams once this one completes them, held until then, or refused.
+  func add(_ stream: Stream, as lane: Lane) -> LaneArrival<Stream> {
     guard !finished, streams[lane] == nil else {
-      return nil
+      return .refused
     }
     streams[lane] = stream
     guard let control = streams[.control], let input = streams[.input], let video = streams[.video] else {
-      return nil
+      return .waiting
     }
     completed = true
-    return (control, input, video)
+    return .complete(control: control, input: input, video: video)
   }
 
   /// The time a connection has to open its lanes is up: one that hasn't opened all three is given up.

@@ -51,7 +51,7 @@ extension HostService {
   func begin(_ number: Int) -> Bool {
     let now = elapsed()
     tries.removeAll { $0 + Self.minute <= now }
-    guard !sharingStops, exchanging == nil, tries.count < Self.triesPerMinute else {
+    guard !sharingStops, !full.hasEnded, exchanging == nil, tries.count < Self.triesPerMinute else {
       return false
     }
     tries.append(now)

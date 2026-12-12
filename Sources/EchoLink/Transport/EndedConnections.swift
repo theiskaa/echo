@@ -14,13 +14,21 @@ import Foundation
 /// opening Echo again clears, not in the Mac running out of memory. What a viewer keeps of its own links is not
 /// weighed, as only its person makes it.
 package enum EndedConnections {
-  /// What a kept connection or stream costs: 19 KB each, 140 kept on loopback with nothing left unread (macOS 27). One
-  /// left with 16 MB unread held 1.3 MB, so a stream no session reads is read to its end before it is kept
-  /// (`LinkListener`).
-  package static let part = 20_000
-  /// How much the shared Mac keeps before it stops taking connections. A visit or a panel's probe keeps a connection
-  /// and three lanes, about 80 KB, so two Macs' panels asking a hundred times a day keep 16 MB a day: this lasts four
-  /// weeks of that between launches, while a flood stops it after at most some 25,000 connections.
+  // Measured on loopback (27, with keeping forced on, both sides in one process, after the dialing side let go and
+  // Network's own caches lapsed): a kept connection with nothing on it costs 15 KB; a stream read to its end costs
+  // 85 KB once it carried a few MB, 10 KB when it carried a byte, and 6 KB when the read was cut at its second, as
+  // that ends receiving on it. A panel's probe left 73 KB for a connection and three lanes that carried little.
+
+  /// What a kept connection costs: 15 KB measured.
+  package static let connection = 16_000
+  /// What a kept session lane costs: a lane is read to its end, and one that carried a session's picture costs what
+  /// any stream read to its end after a few MB does, 85 KB measured.
+  package static let lane = 90_000
+  /// What a kept stream no session read to its end costs, read to its end first or for its second: 85 KB at most.
+  package static let unread = 90_000
+  /// How much the shared Mac keeps before it stops taking connections. A visit keeps a connection and three lanes,
+  /// weighed at 286 KB, so two Macs' panels asking a hundred times a day weigh 57 MB a day: this lasts a week of that
+  /// between launches, while a flood stops it after at most some 32,000 connections.
   package static let most = 512_000_000
 
   /// Whether what the shared Mac takes, and what a viewer keeps of a link the other Mac ended, is kept for good: below

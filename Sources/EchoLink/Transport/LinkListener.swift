@@ -76,6 +76,9 @@ public struct LinkListener: Sendable {
   ///   too much of what connections left (`EndedConnections`) and the sessions running then are over,
   ///   ``LinkError/closed`` once cancelled.
   public func run(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
+    guard !Task.isCancelled else {
+      throw .closed
+    }
     guard !kept.filled.hasEnded else {
       throw .overfull
     }
@@ -96,12 +99,12 @@ public struct LinkListener: Sendable {
       Log.link.error("Can't listen: \(String(describing: error), privacy: .public)")
       throw .cantListen
     }
-    let sessions = RunningSessions()
+    let sessions = RunningSessions(full: kept.filled)
     // Network takes no new connection past this, and goes on with those it took.
     let stopTaking: @Sendable () -> Void = { listener.newConnectionLimit = 0 }
     try await Self.listening(until: kept.filled, sessions: sessions, stopTaking: stopTaking) {
       [identity, paired, pace, kept, pause, elapsed] in
-      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, kept: kept)
+      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, kept: kept, now: elapsed)
       try await listener.run { connection in
         await Self.serve(connection, local: identity.keyHash, door: door, pause: pause) { link in
           guard await sessions.start() else {
@@ -168,12 +171,13 @@ public struct LinkListener: Sendable {
     throw .closed
   }
 
-  // What every connection the listener takes shares: the door, how a paired key is known, and what keeps what they
-  // leave.
+  // What every connection the listener takes shares: the door, how a paired key is known, what keeps what they
+  // leave, and the clock.
   private struct Door: Sendable {
     let doorway: Doorway
     let paired: @Sendable (KeyHash) async -> Bool
     let kept: KeptParts
+    let now: @Sendable () -> Duration
   }
 
   // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
@@ -192,7 +196,7 @@ public struct LinkListener: Sendable {
     // gone their release can be its last copy: its deinit then cancels its group from inside the group's cleanup,
     // under the lock that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's
     // probe that hung up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
-    door.kept.keep(connection, weighing: EndedConnections.part)
+    door.kept.keep(connection, weighing: EndedConnections.connection)
     // Read while the connection is still being set up: Network names the other end only in its path by then (macOS
     // 27, loopback). Only a finished handshake proves it.
     let address = DoorAddress(connection.currentPath?.remoteEndpoint)
@@ -207,7 +211,15 @@ public struct LinkListener: Sendable {
       }
       LinkParameters.report(state, to: ending)
     }
-    let taken = Taken(connection, local: local, ending: ending, visit: visit, kept: door.kept, pause: pause) {
+    let taken = Taken(
+      connection,
+      local: local,
+      ending: ending,
+      visit: visit,
+      kept: door.kept,
+      pause: pause,
+      now: door.now
+    ) {
       await LinkHealth.read(connection, pause: pause)
     }
     await attend(taken.arrivals, visit: visit, over: taken.over, ending: ending, pause: pause) {
@@ -224,7 +236,7 @@ public struct LinkListener: Sendable {
   /// - Parameters:
   ///   - arrivals: The connection's lanes as they come.
   ///   - visit: The connection at the door, told when it ends.
-  ///   - over: Fires once the connection's session is over, or it can have none.
+  ///   - over: Fires once the connection's session is over, or it can have none, or it must end.
   ///   - ending: Fires once the connection ends.
   ///   - pause: The clock's sleep.
   ///   - lanes: Takes the connection's streams and runs its session; Network may go on handing it streams after that.

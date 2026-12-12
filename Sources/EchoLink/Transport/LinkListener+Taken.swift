@@ -7,7 +7,7 @@ extension LinkListener {
   struct Taken: Sendable {
     /// The session's lanes as they come.
     let arrivals = LaneArrivals<QUIC.Stream<QUICStream>>()
-    /// Fires once the connection's session is over, or it can have none.
+    /// Fires once the connection's session is over, or it can have none, or it opened more streams than it may.
     let over = Ending()
     private let connection: NetworkConnection<QUIC>
     private let local: KeyHash
@@ -15,6 +15,7 @@ extension LinkListener {
     private let visit: DoorVisit
     private let kept: KeptParts
     private let pause: @Sendable (Duration) async throws -> Void
+    private let now: @Sendable () -> Duration
     private let health: @Sendable () async -> LinkHealth?
     private let sides: SideArrivals
     private let tally = LinkTally()
@@ -28,6 +29,7 @@ extension LinkListener {
     ///   - visit: The connection at the door.
     ///   - kept: What keeps its streams.
     ///   - pause: The clock's sleep.
+    ///   - now: The time on that clock.
     ///   - health: Reads what QUIC believes of its path.
     init(
       _ connection: NetworkConnection<QUIC>,
@@ -36,6 +38,7 @@ extension LinkListener {
       visit: DoorVisit,
       kept: KeptParts,
       pause: @escaping @Sendable (Duration) async throws -> Void,
+      now: @escaping @Sendable () -> Duration,
       health: @escaping @Sendable () async -> LinkHealth?
     ) {
       self.connection = connection
@@ -44,6 +47,7 @@ extension LinkListener {
       self.visit = visit
       self.kept = kept
       self.pause = pause
+      self.now = now
       self.health = health
       sides = SideArrivals(keptBy: kept) { Self.grantStreams($0, on: connection, unless: ending) }
     }
@@ -67,9 +71,21 @@ extension LinkListener {
       _ stream: QUIC.Stream<QUICStream>,
       _ session: @escaping @Sendable (Link) async -> Void
     ) async throws(LinkError) {
+      let arrived = now()
+      // A connection no session took that opens more than it may is ended.
+      guard sides.taken || visit.arrived() else {
+        over.finish()
+        await keepUnread(stream, since: arrived)
+        return
+      }
+      // Once this Mac keeps too much no stream more is taken: the session running then goes on with what it has.
+      guard !kept.filled.hasEnded else {
+        await keepUnread(stream, since: arrived)
+        return
+      }
       // Any stream shows the key, as one has now arrived, and the door decides on the first; none is read before.
       guard await visit.through(LinkParameters.peer(of: connection)) else {
-        kept.keep(stream, weighing: EndedConnections.part)
+        await keepUnread(stream, since: arrived)
         await arrivals.untilFinished()
         return
       }
@@ -77,22 +93,30 @@ extension LinkListener {
       // this version doesn't know, which end that stream only, so a later viewer's extra lanes don't end the link.
       // Read as bytes: a stream that ends empty hands back none, which Network's typed receive traps on.
       guard let byte = try? await stream.receive(exactly: 1).content.first, let lane = try? Lane(byte: byte) else {
-        await keepUnread(stream)
+        await keepUnread(stream, since: arrived)
         return
       }
       tally.received(1)
       guard !lane.isSide else {
-        await side(stream)
+        await side(stream, since: arrived)
         return
       }
       // Every lane a viewer opens is kept, never let go, as `EndedConnections` says: on this side Network cancels the
       // handlers itself when the viewer goes, so nothing here can tell who ended a connection, and a probe from a
       // viewer's panel that hangs up at once trapped on macOS 26.2 as its streams went. With no pings from this end,
       // a connection the viewer left times out by itself.
-      kept.keep(stream, weighing: EndedConnections.part)
-      guard let streams = await arrivals.add(stream, as: lane) else {
+      let streams: (control: QUIC.Stream<QUICStream>, input: QUIC.Stream<QUICStream>, video: QUIC.Stream<QUICStream>)
+      switch await arrivals.add(stream, as: lane) {
+      case .refused:
+        await keepUnread(stream, since: arrived)
+        return
+      case .waiting:
+        kept.keep(stream, weighing: EndedConnections.lane)
         await arrivals.untilFinished()
         return
+      case .complete(let control, let input, let video):
+        kept.keep(stream, weighing: EndedConnections.lane)
+        streams = (control, input, video)
       }
       if let peer = LinkParameters.peer(of: connection) {
         tally.takes(DataCount.Route(connection.currentPath?.remoteEndpoint))
@@ -117,26 +141,36 @@ extension LinkListener {
       throw .closed
     }
 
-    // A stream no session reads is read to its end first where it is kept, what it carried dropped, so what it holds
-    // is the stream and not what the other Mac sent on it, which no one would ever read (`EndedConnections`).
-    private func keepUnread(_ stream: QUIC.Stream<QUICStream>) async {
+    // A stream no session reads is read to its end first where it is kept, for what is left of its time since it
+    // arrived, what it carried dropped, so what it holds is the stream and not what the other Mac sent on it, which no
+    // one would ever read (`EndedConnections`).
+    private func keepUnread(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
       if kept.forGood {
-        await Self.readToEnd(within: Self.unreadLimit, pause: pause) {
-          try await stream.receive(atMost: Self.unreadChunk)
-            .metadata
-            .endOfStream
-        }
+        await readToEnd(stream, since: arrived)
       }
-      kept.keep(stream, weighing: EndedConnections.part)
+      kept.keep(stream, weighing: EndedConnections.unread)
+    }
+
+    private func readToEnd(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
+      let left = Self.unreadLimit - (now() - arrived)
+      guard left > .zero else {
+        return
+      }
+      await Self.readToEnd(within: left, pause: pause) {
+        try await stream.receive(atMost: Self.unreadChunk)
+          .metadata
+          .endOfStream
+      }
     }
 
     // A side stream goes to the session behind a hold that keeps it for good from the moment it arrives, as the lanes
     // are kept: on macOS 26.2 a stream let go once it is no longer connected traps, and the viewer may reset one at
-    // any moment. The session ends it once its transfer is over, or it is ended at once when no session takes it; then
-    // `sides` says whether the viewer is granted one stream more. The handler waits until then, so the stream lives no
-    // shorter than it does.
-    private func side(_ stream: QUIC.Stream<QUICStream>) async {
-      await sides.arrived(stream) { hold in
+    // any moment. The session ends it once its transfer is over, or, read to its end first, it is ended at once when
+    // no session takes it; then `sides` says whether the viewer is granted one stream more. The handler waits until
+    // then, so the stream lives no shorter than it does.
+    private func side(_ stream: QUIC.Stream<QUICStream>, since arrived: Duration) async {
+      let unread: (QUIC.Stream<QUICStream>) async -> Void = { await readToEnd($0, since: arrived) }
+      await sides.arrived(stream, unread: unread) { hold in
         SideStream(holding: hold, counting: tally)
       }
     }

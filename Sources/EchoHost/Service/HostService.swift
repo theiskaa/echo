@@ -96,6 +96,9 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // Fires once this Mac keeps too much of what connections left (`EndedConnections`): no Mac more is let in, while
+  // the session running goes on to its end.
+  let full: Ending
   // Macs past admission whose serve hasn't finished: stop() waits for them too, so each is told before the task ends.
   var letIn = 0
   // Macs the person here stopped, and when.
@@ -174,6 +177,7 @@ public actor HostService {
   ///   - clock: What every wait and every age is told by.
   ///   - machine: This Mac's screen, input, landing place and lock.
   ///   - listen: How it listens; on Echo's port, as `LinkListener` does, unless said.
+  ///   - full: Fires once this Mac keeps too much of what connections left; as `EndedConnections` says, unless said.
   ///   - report: Called with every change, on no particular thread.
   init<C: Clock>(
     identity: Identity,
@@ -184,9 +188,11 @@ public actor HostService {
     clock: C,
     machine: Machine,
     listen: Listen? = nil,
+    full: Ending = EndedConnections.kept.filled,
     report: @escaping @Sendable (HostState) -> Void
   ) where C.Duration == Duration {
     self.listen = listen ?? Self.listening(as: identity, advert: advert)
+    self.full = full
     self.identity = identity
     self.name = name
     self.store = store
@@ -229,7 +235,20 @@ public actor HostService {
     let session: @Sendable (Link) async -> Void = { [weak self] link in
       await self?.serve(link)
     }
+    async let _: Void = filling()
     try await listen(paired, session)
+  }
+
+  // Once this Mac keeps too much the person hears it at once, though the session running goes on: no Mac more is let
+  // in, and one asking is told no, so the listener stops as soon as that session is over.
+  private func filling() async {
+    await full.wait()
+    guard !Task.isCancelled else {
+      return
+    }
+    answer(false)
+    endInvites()
+    state.problem = .overfull
   }
 
   /// This Mac's name changed: the next Mac to connect is welcomed with it. The local network's advert keeps the name it

@@ -92,7 +92,7 @@ struct LinkListenerTests {
     }
     over.finish()
     await attending.value
-    #expect(await arrivals.add("late", as: .control) == nil)
+    #expect(await arrivals.add("late", as: .control) == .refused)
   }
 
   @Test("a connection that ends before its three lanes came is let go at once", .timeLimit(.minutes(1)))
@@ -171,7 +171,11 @@ struct LinkListenerTests {
   func cancelled() async {
     for throwing in [false, true] {
       let listening = Task {
-        try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
+        try await LinkListener.listening(
+          until: Ending(),
+          sessions: RunningSessions(full: Ending()),
+          stopTaking: Self.goesOnTaking
+        ) {
           do {
             try await ManualClock.never(.seconds(1))
           } catch {
@@ -191,12 +195,20 @@ struct LinkListenerTests {
   @Test("a listener that can't listen, or stops by itself, says it can't listen")
   func cantListen() async {
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
+      try await LinkListener.listening(
+        until: Ending(),
+        sessions: RunningSessions(full: Ending()),
+        stopTaking: Self.goesOnTaking
+      ) {
         throw LinkError.closed
       }
     }
     await #expect(throws: LinkError.cantListen) {
-      try await LinkListener.listening(until: Ending(), sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {}
+      try await LinkListener.listening(
+        until: Ending(),
+        sessions: RunningSessions(full: Ending()),
+        stopTaking: Self.goesOnTaking
+      ) {}
     }
   }
 
@@ -204,7 +216,11 @@ struct LinkListenerTests {
   func overfull() async {
     let full = Ending()
     let listening = Task {
-      try await LinkListener.listening(until: full, sessions: RunningSessions(), stopTaking: Self.goesOnTaking) {
+      try await LinkListener.listening(
+        until: full,
+        sessions: RunningSessions(full: full),
+        stopTaking: Self.goesOnTaking
+      ) {
         try await ManualClock.never(.seconds(1))
       }
     }
@@ -220,7 +236,7 @@ struct LinkListenerTests {
   )
   func overfullLetsSessionFinish() async {
     let full = Ending()
-    let sessions = RunningSessions()
+    let sessions = RunningSessions(full: full)
     let stopped = Ending()
     let ended = Ending()
     #expect(await sessions.start())
@@ -238,6 +254,36 @@ struct LinkListenerTests {
     await sessions.end()
     await #expect(throws: LinkError.overfull) {
       try await listening.value
+    }
+  }
+
+  @Test("no session starts once this Mac keeps too much, though the listener hasn't closed its sessions yet")
+  func noSessionOnceFull() async {
+    let full = Ending()
+    let sessions = RunningSessions(full: full)
+    full.finish()
+    #expect(!(await sessions.start()))
+  }
+
+  @Test("a listener cancelled before it starts ends in closed, even with this Mac too full or its port taken")
+  func cancelledFirst() async {
+    let kept = KeptParts(most: 0, forGood: true)
+    kept.keep(0, weighing: 1)
+    let listener = LinkListener(
+      identity: Identity.sample("host"),
+      advert: nil,
+      port: 0,
+      paired: { _ in false },
+      pace: DoorPace(),
+      kept: kept,
+      clock: ManualClock()
+    )
+    let running = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      try await listener.run { _ in }
+    }
+    await #expect(throws: LinkError.closed) {
+      try await running.value
     }
   }
 }

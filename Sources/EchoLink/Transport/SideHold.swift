@@ -54,7 +54,7 @@ final class SideHold<Stream: Sendable>: Sendable {
   ///   - grant: What lets the viewer open one more stream, or notes it is owed one (`SideArrivals`).
   /// - Returns: The hold.
   static func accepted(_ stream: Stream, keptBy kept: KeptParts, grant: @escaping @Sendable () -> Void) -> SideHold {
-    kept.keep(stream, weighing: EndedConnections.part)
+    kept.keep(stream, weighing: EndedConnections.unread)
     return SideHold(stream) { _ in grant() }
   }
 

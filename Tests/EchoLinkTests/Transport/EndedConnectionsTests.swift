@@ -37,16 +37,22 @@ struct EndedConnectionsTests {
     #expect(!kept.filled.hasEnded)
   }
 
-  @Test("each part kept weighs 20 KB, past the 19 KB a part with nothing unread on it costs")
-  func partWeight() {
-    #expect(EndedConnections.part >= 19_000)
+  @Test("a kept connection weighs past the 15 KB one with nothing on it costs")
+  func connectionWeight() {
+    #expect(EndedConnections.connection >= 15_000)
+  }
+
+  @Test("a kept lane or unread stream weighs past the 85 KB a stream read to its end after a few MB costs")
+  func streamWeight() {
+    #expect(EndedConnections.lane >= 85_000)
+    #expect(EndedConnections.unread >= 85_000)
   }
 
   @Test(
-    "the most kept holds four weeks of two Macs' panels asking a hundred times a day, a connection and three lanes each"
+    "the most kept holds a week of two Macs' panels asking a hundred times a day, a connection and three lanes each"
   )
-  func fourWeeks() {
-    let visit = 4 * EndedConnections.part
-    #expect(EndedConnections.most >= 4 * 7 * 2 * 100 * visit)
+  func aWeek() {
+    let visit = EndedConnections.connection + 3 * EndedConnections.lane
+    #expect(EndedConnections.most >= 7 * 2 * 100 * visit)
   }
 }

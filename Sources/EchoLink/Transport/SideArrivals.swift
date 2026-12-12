@@ -9,10 +9,10 @@ import Synchronization
 /// where nothing is kept, Network grants one as each is let go, and nothing is granted here. A Mac that was never let
 /// in has no session, so it is granted none: what it can leave behind stays within the streams a connection starts
 /// with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as it does. Once the
-/// link's session is over, whether it took them or not, nothing more is granted. Grants take turns under a lock of
-/// their own, as raising Network's allowance is a read and then a write: two at once could lose one, and the other Mac
-/// would be a stream short for good. Network is asked outside the lock that hands streams to the session, so neither
-/// waits on the other.
+/// link's session is over, whether it took them or not, or this Mac keeps too much, nothing more is granted. Grants
+/// are decided and made in turn under a lock of their own, which closing takes too, as raising Network's allowance is
+/// a read and then a write: two at once could lose one, and the other Mac would be a stream short for good. Network is
+/// asked outside the lock that hands streams to the session, so neither waits on the other.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
 /// stream's end is told from where nothing can.
@@ -56,21 +56,24 @@ package final class SideArrivals: Sendable {
   }
 
   /// A stream the other Mac opened is over: it may open one more, now while a session takes its streams, once one does
-  /// when none has yet, and never once the session is over.
+  /// when none has yet, and never once the session is over or this Mac keeps too much. Decided and granted in turn
+  /// with every other grant and with ``close()``, so none is made once that returns.
   func ended() {
-    let now = phase.withLock { phase in
-      switch phase {
-      case .waiting(let owed):
-        phase = .waiting(owed: owed + 1)
-        return false
-      case .taking:
-        return true
-      case .over:
-        return false
+    granting.withLock { _ in
+      let now = phase.withLock { phase in
+        switch phase {
+        case .waiting(let owed):
+          phase = .waiting(owed: owed + 1)
+          return false
+        case .taking:
+          return true
+        case .over:
+          return false
+        }
       }
-    }
-    if now {
-      granted(1)
+      if now, mayGrant {
+        grant(1)
+      }
     }
   }
 
@@ -80,14 +83,17 @@ package final class SideArrivals: Sendable {
   ///
   /// - Parameters:
   ///   - stream: The stream, past its lane byte.
+  ///   - unread: Reads what a stream no session takes carried, dropping it, before it is ended.
   ///   - side: The side stream on its hold.
   func arrived<Stream: Sendable>(
     _ stream: Stream,
+    unread: (Stream) async -> Void,
     as side: (SideHold<Stream>) -> SideStream<FileMessage>
   ) async {
     let hold = SideHold.accepted(stream, keptBy: kept, grant: ended)
     let side = side(hold)
     if !offer(side) {
+      _ = await hold.lending(unread)
       await side.end()
     }
     await hold.released.wait()
@@ -111,7 +117,11 @@ package final class SideArrivals: Sendable {
       return streams
     }
     if owed > 0 {
-      granted(owed)
+      granting.withLock { _ in
+        if isTaking, mayGrant {
+          grant(owed)
+        }
+      }
     }
     taking.onTermination = { [weak self] _ in
       self?.close()
@@ -119,24 +129,43 @@ package final class SideArrivals: Sendable {
     return streams
   }
 
-  /// No more are taken: the session is over.
+  /// No more are taken: the session is over. Once this returns no stream more is granted.
   package func close() {
-    let taking = phase.withLock { phase -> AsyncStream<SideStream<FileMessage>>.Continuation? in
-      defer { phase = .over }
-      guard case .taking(let taking) = phase else {
-        return nil
+    let taking = granting.withLock { _ in
+      phase.withLock { phase -> AsyncStream<SideStream<FileMessage>>.Continuation? in
+        defer { phase = .over }
+        guard case .taking(let taking) = phase else {
+          return nil
+        }
+        return taking
       }
-      return taking
     }
     taking?.finish()
   }
 
   // Where nothing is kept, Network grants a stream itself as each is let go, so one granted here too would be one more
-  // the other Mac could hold open at once.
-  private func granted(_ more: Int) {
-    guard kept.forGood else {
-      return
+  // the other Mac could hold open at once; and once this Mac keeps too much, none is, so a session running then can
+  // leave no more than the streams it may open already.
+  private var mayGrant: Bool {
+    kept.forGood && !kept.filled.hasEnded
+  }
+
+  /// Whether a session took the streams: the Mac was let in.
+  var taken: Bool {
+    phase.withLock { phase in
+      guard case .waiting = phase else {
+        return true
+      }
+      return false
     }
-    granting.withLock { _ in grant(more) }
+  }
+
+  private var isTaking: Bool {
+    phase.withLock { phase in
+      guard case .taking = phase else {
+        return false
+      }
+      return true
+    }
   }
 }

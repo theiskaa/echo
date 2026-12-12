@@ -146,7 +146,7 @@ extension HostService {
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil
-    guard !sharingStops, !forgotten, !isStopped else {
+    guard !sharingStops, !full.hasEnded, !forgotten, !isStopped else {
       return nil
     }
     // A viewer that can only watch, by its leave or because this Mac can't post without Accessibility, sees this Mac's

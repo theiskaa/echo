@@ -32,7 +32,7 @@ package final class Ending: Sendable {
   }
 
   /// Returns once the connection has ended, or this task is cancelled.
-  func wait() async {
+  package func wait() async {
     let id = state.withLock { state in
       defer { state.next += 1 }
       return state.next

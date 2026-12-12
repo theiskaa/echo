@@ -172,4 +172,14 @@ struct DoorVisitTests {
     _ = doorway.enter(from: "10.0.0.2") {}
     #expect(!visit.turnedAway.hasEnded)
   }
+
+  @Test("a connection may open no more streams in all than a connection starts with, until a session takes them")
+  func streamsBeforeLetIn() {
+    let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
+    let stranger = DoorVisit(at: doorway, from: "10.0.0.1") { _ in false }
+    for _ in 0..<LinkParameters.streams {
+      #expect(stranger.arrived())
+    }
+    #expect(!stranger.arrived())
+  }
 }

@@ -20,6 +20,7 @@ final class DoorVisit: Sendable {
     var shown = false
     var ticket: Int?
     var over = false
+    var arrived = 0
   }
 
   /// Fires when the door turns the connection away.
@@ -80,6 +81,18 @@ final class DoorVisit: Sendable {
   func letIn() {
     if let ticket = state.withLock({ $0.ticket }) {
       doorway.letIn(ticket)
+    }
+  }
+
+  /// A stream arrived while no session takes the connection's streams. Until one does, the connection may open no
+  /// more in all than a connection starts with (`LinkParameters.streams`), however many of them it ends: where streams
+  /// are let go, Network grants a new one as each goes, so only this bounds what a Mac never let in can open.
+  ///
+  /// - Returns: Whether the connection may go on.
+  func arrived() -> Bool {
+    state.withLock { state in
+      state.arrived += 1
+      return state.arrived <= LinkParameters.streams
     }
   }
 

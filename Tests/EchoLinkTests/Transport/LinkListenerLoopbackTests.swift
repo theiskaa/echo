@@ -253,17 +253,19 @@
     }
 
     @Test(
-      "where streams are kept, one no session reads is read to its end, or for a second while it goes on sending, then kept",
+      "where streams are kept, one no session reads is read to its end, or until its second is up while it goes on sending, then kept",
       .timeLimit(.minutes(1))
     )
     func unreadReadToEnd() async throws {
       let viewer = Identity.sample("viewer")
       let port = UInt16.random(in: 40_000...60_000)
       let kept = Self.keeping()
+      // The shared Mac's time, which only this test moves.
+      let clock = ManualClock()
       let (peers, arrived) = AsyncStream.makeStream(of: KeyHash.self)
       let listening = Task {
         defer { arrived.finish() }
-        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept)
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept, clock: clock)
           .run { link in arrived.yield(link.peer) }
       }
       defer { listening.cancel() }
@@ -280,13 +282,15 @@
       try await ended.send(Data([0xFF]) + Data(count: 8_000_000), endOfStream: true)
       // The probe's connection, and the stream.
       await eventually(turns: 50_000_000) { kept.count == before + 2 }
-      // One that goes on sending is read for its second before it is kept, never sooner, however slow this Mac is.
-      let clock = ContinuousClock()
-      let start = clock.now
+      // One that goes on sending is read until its second is up, and only then kept.
+      let sleeping = clock.sleeping
       let sending = try await probe.openStream()
       try await sending.send(Data([0xFF]) + Data(count: 100_000))
+      await eventually(turns: 50_000_000) { clock.sleeping > sleeping }
+      await settle()
+      #expect(kept.count == before + 2)
+      clock.advance(by: LinkListener.Taken.unreadLimit)
       await eventually(turns: 50_000_000) { kept.count == before + 3 }
-      #expect(clock.now - start >= LinkListener.Taken.unreadLimit)
       withExtendedLifetime((first, probe, ended, sending)) {}
     }
 
@@ -297,7 +301,7 @@
     func overfull() async throws {
       let port = UInt16.random(in: 40_000...60_000)
       // A connection and its three lanes fit; one stream more is past it.
-      let kept = Self.keeping(most: 4 * EndedConnections.part)
+      let kept = Self.keeping(most: EndedConnections.connection + 3 * EndedConnections.lane)
       let (links, arrived) = AsyncStream.makeStream(of: Link.self)
       let stopped = Ending()
       let listening = Task {
@@ -327,6 +331,43 @@
         try await listening.value
       }
       withExtendedLifetime(side) {}
+    }
+
+    @Test(
+      "where streams are kept, one that arrives once the shared Mac keeps too much is kept unread, never handed to the running session",
+      .timeLimit(.minutes(1))
+    )
+    func noneTakenOnceFull() async throws {
+      let port = UInt16.random(in: 40_000...60_000)
+      let kept = Self.keeping(most: Self.room)
+      let (links, arrived) = AsyncStream.makeStream(of: Link.self)
+      let handed = Recorder<Int>()
+      let listening = Task {
+        try await Self.listener(as: Identity.sample("host"), on: port, keeping: kept)
+          .run { link in
+            arrived.yield(link)
+            for await stream in link.fileStreams() {
+              handed.record(1)
+              await stream.end()
+            }
+          }
+      }
+      defer { listening.cancel() }
+      let viewer = try await Self.dial("127.0.0.1", port: port, as: Identity.sample("viewer"))
+      var arriving = links.makeAsyncIterator()
+      let host = try #require(await arriving.next())
+      let first = try await viewer.openFileStream()
+      try await first.send(.done)
+      await eventually(turns: 50_000_000) { handed.all.count == 1 }
+      // Past what it may keep, as a crowd of earlier connections would leave it.
+      kept.keep(0, weighing: Self.room)
+      let before = kept.count
+      let late = try await viewer.openFileStream()
+      try await late.send(.done)
+      await eventually(turns: 50_000_000) { kept.count == before + 1 }
+      await settle()
+      #expect(handed.all.count == 1)
+      withExtendedLifetime((host, first, late)) {}
     }
 
     @Test(
@@ -394,6 +435,8 @@
     private static let rules = EndedConnections.forGood ? [true] : [true, false]
     // What keeps for good is never let go itself, as a test's own would be as it ends, letting go of all it kept.
     private static let held = Mutex<[KeptParts]>([])
+    // Room for a few connections' parts.
+    private static let room = 100 * EndedConnections.unread
 
     private static func keeping(most: Int = .max) -> KeptParts {
       let kept = KeptParts(most: most, forGood: true)
@@ -405,11 +448,12 @@
       forGood ? keeping() : KeptParts(most: .max, forGood: false)
     }
 
-    // On the system's clock: a real connection's time is real. Keeping as below macOS 27 unless said.
+    // On the system's clock unless said: a real connection's time is real. Keeping as below macOS 27 unless said.
     private static func listener(
       as host: Identity,
       on port: UInt16,
-      keeping kept: KeptParts = Self.keeping()
+      keeping kept: KeptParts = Self.keeping(),
+      clock: some Clock<Duration> = ContinuousClock()
     ) -> LinkListener {
       LinkListener(
         identity: host,
@@ -418,7 +462,7 @@
         paired: { _ in false },
         pace: DoorPace(),
         kept: kept,
-        clock: ContinuousClock()
+        clock: clock
       )
     }
 
