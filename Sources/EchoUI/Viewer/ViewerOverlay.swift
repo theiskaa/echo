@@ -80,59 +80,10 @@ public struct ViewerOverlay: View {
         }
         .transition(.opacity)
       }
-      // Stroked on its edge at twice the width and clipped to the same shape, so only the inner half shows: the ring is
-      // the same width on every side, its corners following the picture's.
-      ring
-        .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
-        .clipShape(ring)
-        .opacity(drawsRing && state.mode == .controlling ? 1 : 0)
-        .animation(ringChange, value: state.mode)
-      ZStack {
-        Palette.dropTint
-        ring
-          .stroke(Color.accentColor, lineWidth: ViewerLayout.dropEdge * 2)
-          .clipShape(ring)
-      }
-      .opacity(state.dropping ? 1 : 0)
-      .animation(Motion.strong(Motion.crossFade), value: state.dropping)
-      VStack {
-        Spacer()
-        chip(height: ControlLayout.chip) {
-          Text(state.controlNote.lead)
-          if let keys = state.controlNote.keys {
-            KeyCap(keys: keys)
-          }
-          if let tail = state.controlNote.tail {
-            Text(tail)
-          }
-        }
-        .opacity(showsControlNote ? 1 : 0)
-        .accessibilityHidden(!showsControlNote)
-        .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
-        .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
-        if let note = state.note {
-          chip(height: ControlLayout.noteChip) {
-            Text(note)
-              .font(Typography.small)
-          }
-          .padding(.bottom, state.noteRaised ? ViewerLayout.noteOverCard : Spacing.m)
-          .transition(.opacity)
-        }
-      }
-      .padding(.bottom, footInset)
-      if !state.statsLines.isEmpty {
-        // At the picture's top right, inside it however short it is, and in two columns where even its rows closed up
-        // don't fit in one, as over a wide Mac's picture on an upright phone.
-        ViewThatFits(in: .vertical) {
-          StatsPlacement {
-            stats(columns: 1)
-          }
-          StatsPlacement {
-            stats(columns: 2)
-          }
-        }
-        .transition(.opacity)
-      }
+      controlRing
+      dropEdge
+      notes
+      statsCard
     }
     .animation(Motion.strong(Motion.crossFade), value: state.dimmed)
     .animation(Motion.strong(Motion.crossFade), value: state.reconnecting)
@@ -143,6 +94,73 @@ public struct ViewerOverlay: View {
     .animation(Motion.strong(Motion.crossFade), value: state.statsLines.isEmpty)
     .environment(\.colorScheme, .dark)
     .allowsHitTesting(false)
+  }
+
+  // Stroked on its edge at twice the width and clipped to the same shape, so only the inner half shows: the ring is
+  // the same width on every side, its corners following the picture's.
+  private var controlRing: some View {
+    ring
+      .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
+      .clipShape(ring)
+      .opacity(drawsRing && state.mode == .controlling ? 1 : 0)
+      .animation(ringChange, value: state.mode)
+  }
+
+  // The tint and the edge a file dragged over the picture lights.
+  private var dropEdge: some View {
+    ZStack {
+      Palette.dropTint
+      ring
+        .stroke(Color.accentColor, lineWidth: ViewerLayout.dropEdge * 2)
+        .clipShape(ring)
+    }
+    .opacity(state.dropping ? 1 : 0)
+    .animation(Motion.strong(Motion.crossFade), value: state.dropping)
+  }
+
+  // The notes at the picture's foot: how to let go of control, and under it what the visit says for a moment.
+  private var notes: some View {
+    VStack {
+      Spacer()
+      chip(height: ControlLayout.chip) {
+        Text(state.controlNote.lead)
+        if let keys = state.controlNote.keys {
+          KeyCap(keys: keys)
+        }
+        if let tail = state.controlNote.tail {
+          Text(tail)
+        }
+      }
+      .opacity(showsControlNote ? 1 : 0)
+      .accessibilityHidden(!showsControlNote)
+      .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
+      .padding(.bottom, state.note == nil && !state.noteRaised ? MainLayout.hintBottom : Spacing.s)
+      if let note = state.note {
+        chip(height: ControlLayout.noteChip) {
+          Text(note)
+            .font(Typography.small)
+        }
+        .padding(.bottom, state.noteRaised ? ViewerLayout.noteOverCard : Spacing.m)
+        .transition(.opacity)
+      }
+    }
+    .padding(.bottom, footInset)
+  }
+
+  // At the picture's top right, inside it however short it is, and in two columns where even its rows closed up
+  // don't fit in one, as over a wide Mac's picture on an upright phone.
+  @ViewBuilder private var statsCard: some View {
+    if !state.statsLines.isEmpty {
+      ViewThatFits(in: .vertical) {
+        StatsPlacement {
+          stats(columns: 1)
+        }
+        StatsPlacement {
+          stats(columns: 2)
+        }
+      }
+      .transition(.opacity)
+    }
   }
 
   private func stats(columns: Int) -> some View {

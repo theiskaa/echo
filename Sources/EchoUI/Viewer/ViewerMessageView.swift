@@ -25,43 +25,7 @@ struct ViewerMessageView: View {
       if let code = message.code {
         codeBox(code)
       }
-      if let waiting = message.waiting {
-        fitted {
-          HStack(spacing: Spacing.s) {
-            wait(waiting)
-          }
-        } column: {
-          VStack(spacing: Spacing.s) {
-            wait(waiting)
-          }
-          .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .padding(.top, ViewerLayout.waitingGap)
-      } else if message.secondary != nil || message.action != nil {
-        fitted {
-          HStack(spacing: ViewerLayout.actionGap) {
-            if let secondary = message.secondary {
-              button(secondary)
-            }
-            if let action = message.action {
-              button(action)
-            }
-          }
-        } column: {
-          VStack(spacing: ViewerLayout.actionGap) {
-            if let action = message.action {
-              button(action, fills: true)
-            }
-            if let secondary = message.secondary {
-              button(secondary, fills: true)
-            }
-          }
-        }
-        .padding(.top, ViewerLayout.actionsGap)
-      }
+      waitOrActions
       if let help = message.help {
         helpLine(help, path: message.helpPath)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
@@ -87,6 +51,47 @@ struct ViewerMessageView: View {
     }
     .onChange(of: message.escape, initial: true) {
       focused = message.escape != nil
+    }
+  }
+
+  // Under the words: a wait's spinner and words, or the message's buttons.
+  @ViewBuilder private var waitOrActions: some View {
+    if let waiting = message.waiting {
+      fitted {
+        HStack(spacing: Spacing.s) {
+          wait(waiting)
+        }
+      } column: {
+        VStack(spacing: Spacing.s) {
+          wait(waiting)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+      }
+      .font(Typography.small)
+      .foregroundStyle(.secondary)
+      .accessibilityElement(children: .combine)
+      .padding(.top, ViewerLayout.waitingGap)
+    } else if message.secondary != nil || message.action != nil {
+      fitted {
+        HStack(spacing: ViewerLayout.actionGap) {
+          if let secondary = message.secondary {
+            button(secondary)
+          }
+          if let action = message.action {
+            button(action)
+          }
+        }
+      } column: {
+        VStack(spacing: ViewerLayout.actionGap) {
+          if let action = message.action {
+            button(action, fills: true)
+          }
+          if let secondary = message.secondary {
+            button(secondary, fills: true)
+          }
+        }
+      }
+      .padding(.top, ViewerLayout.actionsGap)
     }
   }
 

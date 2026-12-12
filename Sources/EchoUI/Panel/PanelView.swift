@@ -29,86 +29,11 @@ public struct PanelView: View {
   /// The view's content.
   public var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      PanelHeader(title: state.shareTitle, detail: state.shareDetail, isOn: state.isSharing) {
-        send(.share($0))
-      }
-      if let callout = state.callout {
-        PanelCalloutView(callout: callout, send: send)
-          .padding(PanelLayout.calloutMargin)
-          .transition(entrance)
-      }
-      if let problem = state.problemLine {
-        Label(problem, systemImage: "exclamationmark.triangle.fill")
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-          .symbolRenderingMode(.multicolor)
-          .padding(.horizontal, PanelLayout.rowPadding)
-          .padding(.bottom, Spacing.s)
-          .transition(entrance)
-      }
-      if let person = state.person {
-        PanelPersonRow(person: person) { send(.stop) }
-          .transition(entrance)
-      }
+      sharing
       separator
-      Text(state.section)
-        .font(Typography.section)
-        .foregroundStyle(.secondary)
-        .padding(
-          EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
-        )
-      if state.isLooking {
-        LookingRow(title: state.lookingTitle)
-          .transition(.opacity)
-      }
-      if state.isEmpty {
-        PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
-          send(.openSetup)
-        }
-        .transition(.opacity)
-      }
-      ForEach(state.macs) { mac in
-        PanelMacRow(
-          mac: mac,
-          isHighlighted: highlighted == .mac(mac.id),
-          isPointed: pointed == mac.id,
-          hover: point(mac)
-        ) {
-          send(.open(id: mac.id))
-        }
-        .transition(entrance)
-      }
+      macs
       separator
-      if let pairCode = state.pairCode {
-        PanelMenuRow(
-          title: pairCode,
-          keys: "",
-          shortcut: nil,
-          isLit: highlighted == .pairCode,
-          hover: light(.pairCode)
-        ) { send(.pairCode) }
-      }
-      PanelMenuRow(
-        title: state.settings,
-        keys: state.settingsKeys,
-        shortcut: state.settingsKey,
-        isLit: highlighted == .settings,
-        hover: light(.settings)
-      ) { send(.settings) }
-      PanelMenuRow(
-        title: state.checkUpdates,
-        keys: "",
-        shortcut: nil,
-        isLit: highlighted == .checkUpdates,
-        hover: light(.checkUpdates)
-      ) { send(.checkUpdates) }
-      PanelMenuRow(
-        title: state.quit,
-        keys: state.quitKeys,
-        shortcut: state.quitKey,
-        isLit: highlighted == .quit,
-        hover: light(.quit)
-      ) { send(.quit) }
+      menu
     }
     .padding(PanelLayout.inset)
     .frame(width: PanelLayout.width)
@@ -145,6 +70,97 @@ public struct PanelView: View {
       focused = true
     }
     .topOfWindow()
+  }
+
+  // Sharing and its switch, then what stands under them while there is something to say: a callout, a problem's line
+  // and the person here.
+  @ViewBuilder private var sharing: some View {
+    PanelHeader(title: state.shareTitle, detail: state.shareDetail, isOn: state.isSharing) {
+      send(.share($0))
+    }
+    if let callout = state.callout {
+      PanelCalloutView(callout: callout, send: send)
+        .padding(PanelLayout.calloutMargin)
+        .transition(entrance)
+    }
+    if let problem = state.problemLine {
+      Label(problem, systemImage: "exclamationmark.triangle.fill")
+        .font(Typography.caption)
+        .foregroundStyle(.secondary)
+        .symbolRenderingMode(.multicolor)
+        .padding(.horizontal, PanelLayout.rowPadding)
+        .padding(.bottom, Spacing.s)
+        .transition(entrance)
+    }
+    if let person = state.person {
+      PanelPersonRow(person: person) { send(.stop) }
+        .transition(entrance)
+    }
+  }
+
+  // The Macs nearby under their heading: looking, none, or a row each.
+  @ViewBuilder private var macs: some View {
+    Text(state.section)
+      .font(Typography.section)
+      .foregroundStyle(.secondary)
+      .padding(
+        EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
+      )
+    if state.isLooking {
+      LookingRow(title: state.lookingTitle)
+        .transition(.opacity)
+    }
+    if state.isEmpty {
+      PanelEmpty(title: state.emptyTitle, detail: state.emptyDetail, openSetup: state.openSetup) {
+        send(.openSetup)
+      }
+      .transition(.opacity)
+    }
+    ForEach(state.macs) { mac in
+      PanelMacRow(
+        mac: mac,
+        isHighlighted: highlighted == .mac(mac.id),
+        isPointed: pointed == mac.id,
+        hover: point(mac)
+      ) {
+        send(.open(id: mac.id))
+      }
+      .transition(entrance)
+    }
+  }
+
+  // The panel's last rows, as a menu's.
+  @ViewBuilder private var menu: some View {
+    if let pairCode = state.pairCode {
+      PanelMenuRow(
+        title: pairCode,
+        keys: "",
+        shortcut: nil,
+        isLit: highlighted == .pairCode,
+        hover: light(.pairCode)
+      ) { send(.pairCode) }
+    }
+    PanelMenuRow(
+      title: state.settings,
+      keys: state.settingsKeys,
+      shortcut: state.settingsKey,
+      isLit: highlighted == .settings,
+      hover: light(.settings)
+    ) { send(.settings) }
+    PanelMenuRow(
+      title: state.checkUpdates,
+      keys: "",
+      shortcut: nil,
+      isLit: highlighted == .checkUpdates,
+      hover: light(.checkUpdates)
+    ) { send(.checkUpdates) }
+    PanelMenuRow(
+      title: state.quit,
+      keys: state.quitKeys,
+      shortcut: state.quitKey,
+      isLit: highlighted == .quit,
+      hover: light(.quit)
+    ) { send(.quit) }
   }
 
   // The rows the keyboard lands on.
