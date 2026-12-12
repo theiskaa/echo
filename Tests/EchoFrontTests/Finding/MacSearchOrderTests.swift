@@ -62,6 +62,62 @@ struct MacSearchOrderTests {
     await eventually { !search.isLooking }
   }
 
+  @Test("until this network's browse came, a list's Macs get only half the asks, so a Mac heard nearby is still asked")
+  func asksLeftForNearby() async throws {
+    let (network, letNetworkGo) = AsyncStream<Void>.makeStream()
+    let kept = found("k", MacDirectory.othersAsked, online: nil)
+    let asked = Recorder<String>()
+    let search = MacSearch(
+      nearby: Nearby {
+        for await _ in network {}
+        return [FoundMac(name: "desk", address: "desk.local", online: true)]
+      },
+      tailnet: Tailnet { kept },
+      ask: { address, _, _ in
+        asked.record(address)
+        return .refused
+      }
+    )
+    search.look(as: Identity.sample("home"))
+    await eventually { asked.all.count == MacDirectory.othersAsked / 2 }
+    await settle()
+    #expect(asked.all.count == MacDirectory.othersAsked / 2)
+    letNetworkGo.finish()
+    await eventually { !search.isLooking }
+    #expect(asked.all.contains("desk.local"))
+    #expect(asked.all.count == MacDirectory.othersAsked)
+  }
+
+  @Test("Macs a browse gave a look before wait for this look's own browse, and aren't asked if it lacks them")
+  func networkOnlyItsOwn() async throws {
+    let looks = Recorder<Int>()
+    let (held, letGo) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<String>()
+    let search = MacSearch(
+      nearby: Nearby {
+        looks.record(1)
+        guard looks.all.count > 1 else {
+          return [FoundMac(name: "desk", address: "desk.local", online: true)]
+        }
+        for await _ in held {}
+        return []
+      },
+      tailnet: Tailnet { [] },
+      ask: { address, _, _ in
+        asked.record(address)
+        return .noAnswer
+      }
+    )
+    search.look(as: Identity.sample("home"))
+    await eventually { !search.isLooking }
+    search.look(as: Identity.sample("home"))
+    await eventually { looks.all.count == 2 }
+    await settle()
+    letGo.finish()
+    await eventually { !search.isLooking }
+    #expect(asked.all == ["desk.local"])
+  }
+
   @Test("a look started while a stopped one's probes still run shares the same four places with them")
   func fourAcrossLooks() async throws {
     let held = HeldProbes()

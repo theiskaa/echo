@@ -20,6 +20,9 @@ package final class MacSearch {
   }
 
   private static let probesAtOnce = 4
+  // The Macs that aren't paired one look asks before this network's browse came, so a list's fast answers never spend
+  // the asks a Mac heard nearby needs.
+  private static let othersBeforeNetwork = MacDirectory.othersAsked / 2
 
   /// The paired Macs, the Macs found in the last look and what each answered, and which of them are one Mac.
   package private(set) var directory = MacDirectory()
@@ -120,7 +123,9 @@ package final class MacSearch {
   // One look. Whether a tunnel is up is asked first, and nothing else starts before it answers; without one, no
   // address in Tailscale's ranges is asked. The paired Macs are asked at once, where each was opened, while Tailscale
   // is asked for the tailnet's Macs and the local network is browsed; the Macs on each list are asked as it comes,
-  // whichever comes first, the tailnet's only once this look's list came. What to ask next is chosen as each probe
+  // whichever comes first, the tailnet's only once this look's list came and this network's only once its browse did,
+  // as a network left may have given the last. Until the browse came, only half the Macs that aren't paired are asked,
+  // so a list's fast answers never spend what a Mac heard nearby needs. What to ask next is chosen as each probe
   // starts, from the directory as it is then, so a Mac heard now goes before a kept one already waiting, and one let
   // go meanwhile isn't asked. At most four are asked at once of every look together, and at most 24 that aren't paired
   // in one look, so a large tailnet never opens dozens of handshakes; each answer shows as it comes. Once the look is
@@ -140,6 +145,8 @@ package final class MacSearch {
     let nearby = nearby
     let tailnet = tailnet
     var tailnetHeard = false
+    var networkHeard = false
+    var othersLimit = Self.othersBeforeNetwork
     var asked: Set<String> = []
     var othersAsked = 0
     var answers: [String: ProbeAnswer] = [:]
@@ -152,7 +159,7 @@ package final class MacSearch {
       }
       var waitingForSlot = false
       while true {
-        while let address = nextAsk(besides: asked, othersLeft: MacDirectory.othersAsked - othersAsked, tailnetHeard) {
+        while let address = nextAsk(besides: asked, othersLeft: othersLimit - othersAsked, tailnetHeard, networkHeard) {
           // Reached only through Tailscale's tunnel, which is down: not asked, and said so.
           let unreachable = !up && TailnetRoute.address(address) != nil
           if !unreachable, probing >= Self.probesAtOnce {
@@ -191,6 +198,8 @@ package final class MacSearch {
         case .network(let look):
           directory.onNetwork = look.macs
           heardNetwork = look
+          networkHeard = true
+          othersLimit = MacDirectory.othersAsked
         case .answer(let address, let answered):
           freeSlot()
           directory.answered(address, with: answered.key)
@@ -216,8 +225,13 @@ package final class MacSearch {
   }
 
   // The next address to ask, if any.
-  private func nextAsk(besides asked: Set<String>, othersLeft: Int, _ tailnetHeard: Bool) -> String? {
-    directory.toAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard)
+  private func nextAsk(
+    besides asked: Set<String>,
+    othersLeft: Int,
+    _ tailnetHeard: Bool,
+    _ networkHeard: Bool
+  ) -> String? {
+    directory.toAsk(besides: asked, othersLeft: othersLeft, tailnetHeard: tailnetHeard, networkHeard: networkHeard)
       .first
   }
 
