@@ -14,9 +14,7 @@ enum HandoffStop {
     _ app: NSRunningApplication,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(UpdateFailure) {
-    guard !app.isTerminated, app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-      app.bundleIdentifier == Configuration.bundleID
-    else { return }
+    guard !app.isTerminated, OtherCopies.has(app) else { return }
     app.terminate()
     // Unstructured: waiting for the copy to go must finish even when Quit cancelled the install that asked.
     let stopped = await Task { await terminated(app, pause: pause) }

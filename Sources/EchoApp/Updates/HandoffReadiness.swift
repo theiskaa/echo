@@ -21,9 +21,7 @@ enum HandoffReadiness {
     signer: CodeCheck,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async -> Bool {
-    guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-      app.bundleIdentifier == Configuration.bundleID
-    else { return false }
+    guard OtherCopies.has(app) else { return false }
     let (changes, changed) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let launched = app.observe(\.isFinishedLaunching, options: [.initial, .new]) { _, _ in changed.yield() }
     let ended = app.observe(\.isTerminated, options: [.new]) { _, _ in changed.yield() }

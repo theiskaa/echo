@@ -15,9 +15,27 @@ enum OtherCopies {
     }
   }
 
+  /// Whether a running app is a copy of Echo other than this one: the only apps an update waits for or stops.
+  ///
+  /// - Parameter app: The running app.
+  /// - Returns: Whether it is.
+  static func has(_ app: NSRunningApplication) -> Bool {
+    isOne(pid: app.processIdentifier, bundleID: app.bundleIdentifier, besides: getpid())
+  }
+
+  /// Whether a process is a copy of Echo other than `own`.
+  ///
+  /// - Parameters:
+  ///   - pid: The process.
+  ///   - bundleID: Its app's bundle ID, if it has one.
+  ///   - own: This process, which is never another copy.
+  /// - Returns: Whether it is.
+  nonisolated static func isOne(pid: pid_t, bundleID: String?, besides own: pid_t) -> Bool {
+    pid != own && bundleID == Configuration.bundleID
+  }
+
   private static func running() -> Bool {
-    let own = ProcessInfo.processInfo.processIdentifier
-    return NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
-      .contains { $0.processIdentifier != own && !$0.isTerminated }
+    NSRunningApplication.runningApplications(withBundleIdentifier: Configuration.bundleID)
+      .contains { has($0) && !$0.isTerminated }
   }
 }
