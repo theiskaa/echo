@@ -120,6 +120,17 @@ struct TypingBufferTests {
     #expect(buffer.selection == 9..<9)
   }
 
+  @Test("a whole word the keyboard's Delete takes at once is one Delete, its last character, and the keyboard is told")
+  func wordDeleteIsOneDelete() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("hello world")
+    let deleted = buffer.replace(6..<11, with: "")
+    #expect(deleted == [.delete])
+    #expect(buffer.text == "hello worl")
+    #expect(buffer.selection == 10..<10)
+    #expect(buffer.changedItself)
+  }
+
   @Test("the double space's period replaces the space before the caret")
   func doubleSpace() {
     var buffer = TypingBuffer()
@@ -134,7 +145,8 @@ struct TypingBufferTests {
     var buffer = TypingBuffer()
     _ = buffer.insert("ok 👍🏽")
     let fixed = buffer.replace(3..<7, with: "")
-    #expect(fixed == [.fix(deletes: 1, text: "")])
+    #expect(fixed == [.delete])
+    #expect(!buffer.changedItself)
     #expect(buffer.text == "ok ")
     _ = buffer.insert("🇬🇪")
     let deleted = buffer.deleteBackward()

@@ -115,7 +115,9 @@ nonisolated struct TypingBuffer: Equatable {
   /// The keyboard replaced `range` with `string`. Inside what waits here, it changes here; reaching the tail, one
   /// Delete goes for each character from the range's start to the tail's end, then the new text and the rest of the
   /// tail after the range, as the Mac's caret is at the tail's end. While text waits here or it holds, the Deletes go
-  /// and the new text waits, ahead of what waits already.
+  /// and the new text waits, ahead of what waits already. A deletion back from the tail's end, as the keyboard's Delete
+  /// held takes a whole word, is a Delete as ``deleteBackward()`` makes: one, whatever its range, so a call never
+  /// deletes more on the Mac than one Delete; the keyboard is told the text changed by itself.
   ///
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
@@ -128,6 +130,13 @@ nonisolated struct TypingBuffer: Equatable {
       return typeSecret(string)
     }
     let range = range.clamped(to: 0..<length)
+    if string.isEmpty, unsent.isEmpty, range.lowerBound < tailLength, range.upperBound == tailLength {
+      selection = length..<length
+      let before = length
+      let sent = deleteBackward()
+      changedItself = before - length != range.count
+      return sent
+    }
     if range.lowerBound >= tailLength {
       if range.isEmpty, range.lowerBound == length, !keepsHere {
         return send(string)

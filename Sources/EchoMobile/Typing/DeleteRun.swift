@@ -3,7 +3,8 @@
 /// more while it stays. So calls that come close together are one run: the first sends Delete's down, each next one the
 /// down again, which the Mac marks as a repeat, and the up goes when the run ends: at any other input, a let go, the
 /// keyboard going, or a wait with no call. One Delete goes for each call, never more, so nothing is deleted past what
-/// the person saw, and the pace stays the keyboard's own. Pure.
+/// the person saw, and the pace stays the keyboard's own. A call that must go alone, as one a modifier held once goes
+/// with, is a whole press of its own (``tap(at:)``). Pure.
 nonisolated struct DeleteRun: Equatable {
   /// What goes to the Mac for Delete.
   enum Step: Equatable {
@@ -61,6 +62,18 @@ nonisolated struct DeleteRun: Equatable {
       return []
     }
     return end()
+  }
+
+  /// A Delete call that goes as a whole press of its own, down and up, as one a modifier held once goes with, which
+  /// is for that one Delete only: a run under way ends first.
+  ///
+  /// - Parameter now: When it came, on the keys' clock.
+  /// - Returns: What goes to the Mac, in order.
+  mutating func tap(at now: Duration) -> [Step] {
+    let steps = end()
+    runs += 1
+    calls = 1
+    return steps + [.down, .up]
   }
 
   /// The run ends now, as other input came, the keyboard went or everything was let go.

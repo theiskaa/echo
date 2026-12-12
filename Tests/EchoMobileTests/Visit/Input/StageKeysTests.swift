@@ -102,17 +102,25 @@ struct StageKeysTests {
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
   }
 
-  @Test("the stage no longer taking the keys stops a key repeating, as its up goes elsewhere")
-  func forgetHeldStopsRepeat() async throws {
+  @Test(
+    "the stage no longer taking the keys lets each key held come up on the Mac, modifiers last, and nothing repeats"
+  )
+  func forgetHeldLetsUp() async throws {
     let clock = ManualClock()
     let (keys, sent) = stage(clock: clock)
     keys.start(input(sent))
-    _ = keys.began(.test(a))
+    _ = keys.began(.test(leftShift, shift))
+    _ = keys.began(.test(a, shift))
     await eventually { clock.sleeping == 1 }
     keys.forgetHeld()
     await eventually { clock.sleeping == 0 }
     clock.advance(by: KeyRepeatPace.standard.delay)
-    #expect(try sent.all == [key(0x00, down: true)])
+    #expect(
+      try sent.all == [
+        key(KeyCode.leftShift, down: true, .shift), key(0x00, down: true, .shift), key(0x00, down: false, .shift),
+        key(KeyCode.leftShift, down: false),
+      ]
+    )
   }
 
   @Test("the control shortcut stops the key repeating before it")

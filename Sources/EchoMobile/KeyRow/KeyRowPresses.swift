@@ -219,8 +219,8 @@ nonisolated struct KeyRowPresses {
     return (before, down, up)
   }
 
-  /// A key from the on-screen keyboard, Return, Tab or Delete: Switch Apps' ⌘ goes up first, then the key down and up
-  /// with the latched modifiers, which a once uses up.
+  /// A key from the on-screen keyboard, Return or Tab: Switch Apps' ⌘ goes up first, then the key down and up with the
+  /// latched modifiers, which a once uses up. Its Delete goes as a held Delete (``deleteDown(again:held:)``).
   ///
   /// - Parameters:
   ///   - code: The key's code.
@@ -232,7 +232,7 @@ nonisolated struct KeyRowPresses {
 
   /// Delete from the on-screen keyboard held (``DeleteRun``): as its run begins, Switch Apps' ⌘ goes up first, then
   /// Delete goes down with the latched modifiers; as the run goes on, it goes down again with them, as a held key
-  /// repeats. No once is used up until its up.
+  /// repeats. No once is used up until its up, and a run never begins with one held (``holdsOnce``).
   ///
   /// - Parameters:
   ///   - again: Whether the run is under way already.
@@ -241,6 +241,19 @@ nonisolated struct KeyRowPresses {
   mutating func deleteDown(again: Bool, held: Modifiers) -> [Key] {
     let before = again ? [] : interrupt(held: held)
     return before + [Key(code: KeyCode.delete, down: true, modifiers: modifiers.union(held))].compactMap(\.self)
+  }
+
+  /// Whether a modifier is held once, for the next key only, so a Delete goes alone with it.
+  var holdsOnce: Bool {
+    latches.values.contains { $0.latch == .once }
+  }
+
+  /// Whether one of the row's keys holds `code` down on the Mac, as a key of the person's own on Delete.
+  ///
+  /// - Parameter code: The key.
+  /// - Returns: Whether it is down.
+  func holds(_ code: UInt16) -> Bool {
+    down.values.contains(code)
   }
 
   /// The held Delete's run ended: Delete comes up, and a once is used up.

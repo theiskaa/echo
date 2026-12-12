@@ -39,6 +39,11 @@ final class StageInput {
         return
       }
       if !typing {
+        #if DEBUG
+          if keys.deleteRun.isRunning {
+            Log.stage.notice("Keyboard went with a Delete held: its run ends")
+          }
+        #endif
         keys.endDelete()
       }
       for follower in followers.values {
@@ -273,6 +278,18 @@ final class StageInput {
     route()
   }
 
+  /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
+  /// its own scene took the key: the hardware keys' ups go to that window now, so what they hold comes up on the Mac.
+  func windowResignedKey() {
+    guard takesKeys else {
+      return
+    }
+    #if DEBUG
+      Log.stage.notice("Stage window resigned key while taking keys: held keys come up")
+    #endif
+    keys.forgetHeld()
+  }
+
   /// Whether the stage's scene is active, in front and taking events.
   ///
   /// - Parameter isActive: Whether it is.
@@ -285,9 +302,10 @@ final class StageInput {
   /// and whatever those following the input have under way, as the views' gestures and glides. The on-screen keyboard
   /// goes too, but for a pause control comes back from, through which what is typed waits.
   func letGo() {
+    // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
+    keys.stop()
     typing = typing && chrome?.controlReturns == true
     forgetTail()
-    keys.stop()
     pointer.letGo()
     practice.letGo()
     picking = []
@@ -341,6 +359,9 @@ final class StageInput {
     let taking = !covered && InputRoute.caught(focus, chrome, systemShortcuts: false, covered: covered) != .nothing
     // Once no view on the stage takes the keys, their ups go elsewhere: which modifiers are held is no longer known.
     if !taking, takesKeys {
+      #if DEBUG
+        Log.stage.notice("Stage stopped taking keys: held keys come up")
+      #endif
       keys.forgetHeld()
     }
     if wanted != controlling {

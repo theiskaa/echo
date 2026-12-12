@@ -140,9 +140,9 @@ extension StageInput {
 
   // What the keyboard's call sends goes to the Mac. A character typed by itself goes through the shared Mac's own
   // layout, checked first against the chords that would cut the person off; Return and Tab pressed by themselves go as
-  // keys with the row's latches, each using up a once; Delete goes as one held Delete for a run of calls, whose up
-  // uses up a once. Longer text and a fix of what was sent go with
-  // nothing held there, so no piece of them becomes a shortcut, and leave the latches as they were.
+  // keys with the row's latches, each using up a once; Delete goes as one held Delete for a run of calls, or alone with
+  // a once. Longer text and a fix of what was sent go with nothing held there, so no piece of them becomes a shortcut,
+  // and leave the latches as they were.
   private func go(_ sent: [TypingBuffer.Sent]) {
     if buffer.changedItself {
       tellTyped()

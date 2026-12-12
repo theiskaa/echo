@@ -322,6 +322,14 @@
           center.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
         }
       }
+      if let window {
+        center.addObserver(
+          self,
+          selector: #selector(windowResignedKey),
+          name: UIWindow.didResignKeyNotification,
+          object: window
+        )
+      }
       keyChanged()
       backSwipes()
       // A zoom under way stops as the stage leaves its window, so its refreshes never run on without it.
@@ -602,6 +610,11 @@
         navigation.interactivePopGestureRecognizer?.isEnabled = on
         navigation.interactiveContentPopGestureRecognizer?.isEnabled = on
       }
+    }
+
+    // The stage's own window stopped being key, as a menu's or a sheet's window of its own scene took the key.
+    @objc private func windowResignedKey() {
+      pane?.input.windowResignedKey()
     }
 
     @objc private func keyChanged() {

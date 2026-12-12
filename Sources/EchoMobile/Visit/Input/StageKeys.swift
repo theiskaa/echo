@@ -51,6 +51,8 @@ final class StageKeys {
   private var shortcutCatch = ShortcutCatch()
   // The keys a menu item took and sent itself, whose own ups, if they come, are swallowed.
   private var taken: Set<UInt16> = []
+  // The hardware keyboard's keys but its modifiers whose downs went to the Mac and whose ups haven't yet.
+  private var pressed: Set<UInt16> = []
   // The ⌘V gone on to the system, whose paste sends it.
   private var passedPaste: Key?
   private var command: CommandPress?
@@ -69,7 +71,7 @@ final class StageKeys {
     elapsed = clock.elapsed()
     repeater = KeyRepeater(clock: clock)
     repeater.send = { [weak self] in
-      self?.sendRemapped($0)
+      self?.sendRemapped($0, isRepeat: true)
       self?.row.repeated($0.code)
     }
   }
@@ -117,6 +119,7 @@ final class StageKeys {
   /// and a ⌘V gone on to the system pastes nothing. The let go that frees what is held there is the caller's.
   func stop() {
     input = nil
+    pressed = []
     repeater.stop()
     _ = deleteRun.end()
     deleteEnds?.cancel()
@@ -126,9 +129,20 @@ final class StageKeys {
   }
 
   /// The view stopped taking the keys, as its window stopped being key, the scene left, or something covered the
-  /// picture: which keys are held is no longer known, as their ups go elsewhere, so nothing repeats any more.
+  /// picture: which keys are held is no longer known, as their ups go elsewhere. So each hardware key held comes up on
+  /// the Mac now, the modifiers last, and nothing repeats any more.
   func forgetHeld() {
     repeater.stop()
+    if isControlling {
+      let modifiers = row.modifiers.union(reader.held)
+      for code in pressed.sorted() {
+        send(Key(code: code, down: false, modifiers: modifiers))
+      }
+      for down in reader.heldDowns {
+        send(Key(code: down.code, down: false, modifiers: row.modifiers))
+      }
+    }
+    pressed = []
     reader.forget()
     shortcutCatch.forget()
     taken = []
@@ -175,13 +189,16 @@ final class StageKeys {
       return .passOn
     }
     send(Key(code: read.code, down: true, modifiers: modifiers))
+    pressed.insert(read.code)
     return .handled
   }
 
-  /// A key came up, or the system cancelled its press, as when the scene left with it held: its up goes as any up.
+  /// A key came up, or the system cancelled its press, as when the scene left with it held: its up goes as any up,
+  /// after a held Delete's.
   ///
   /// - Returns: What it did.
   func ended(_ press: KeyPress) -> Outcome {
+    endDelete()
     guard let read = reader.read(press, down: false, periodEscapes: choice().periodEscapes) else {
       return isControlling ? .handled : .passOn
     }
@@ -191,6 +208,7 @@ final class StageKeys {
       send(Key(code: read.code, down: false, modifiers: modifiers))
       return isControlling ? .handled : .passOn
     }
+    pressed.remove(read.code)
     let caught = shortcutCatch.up(read.code, modifiers: modifiers, shortcut: choice().shortcut)
     if taken.remove(read.code) != nil || caught == .swallow {
       return .handled
@@ -211,20 +229,31 @@ final class StageKeys {
   }
 
   /// Delete from the on-screen keyboard: each call is one Delete on the Mac, and a run of calls one held Delete
-  /// (``DeleteRun``), with the keys row's latches, which its up uses up. Nothing but the keyboard repeats it.
+  /// (``DeleteRun``), with the keys row's latches, which its up uses up. Nothing but the keyboard repeats it. A
+  /// modifier held once goes with one Delete alone, a whole press; with Delete already down from the row, the call is
+  /// one more down, whose up is the row's.
   func typeDelete() {
     guard isControlling else {
       return
     }
-    sendDelete(deleteRun.call(at: elapsed()))
-    endDeleteLater()
+    let now = elapsed()
+    if row.holds(KeyCode.delete) {
+      endDelete()
+      send(Key(code: KeyCode.delete, down: true, modifiers: row.modifiers.union(reader.held)), repeats: false)
+    } else if row.holdsOnce {
+      deleteEnds?.cancel()
+      sendDelete(deleteRun.tap(at: now))
+    } else {
+      sendDelete(deleteRun.call(at: now))
+      endDeleteLater()
+    }
   }
 
   /// Other input came, or the keyboard went: a held Delete comes up first, if one is down.
   func endDelete() {
-    sendDelete(deleteRun.end())
     deleteEnds?.cancel()
     deleteEnds = nil
+    sendDelete(deleteRun.end())
   }
 
   /// The menu's Take Control was chosen: whether it takes or gives back control. Chosen by the shortcut's own keys, it
@@ -406,29 +435,44 @@ final class StageKeys {
     return .handled
   }
 
-  // The held Delete's steps go to the Mac as keys, with the row's latches; none of them starts a repeat here.
+  // The held Delete's steps go to the Mac as keys, with the row's latches; none of them starts a repeat here. Only a
+  // run's first down can be the control shortcut: one that is goes nowhere, so the run ends with no up. Its later
+  // downs and its up go as they are, so a modifier changed meanwhile never makes them the shortcut's, and its up
+  // always goes, once, by this one path.
   private func sendDelete(_ steps: [DeleteRun.Step]) {
     for step in steps {
       let held = reader.held
       switch step {
-      case .down: sendRow(row.deleteDown(again: false, held: held), repeating: false)
-      case .again: sendRow(row.deleteDown(again: true, held: held), repeating: false)
-      case .up: sendRow(row.deleteUp(held: held), repeating: false)
+      case .down:
+        if sendRow(row.deleteDown(again: false, held: held), repeating: false) == .toggle {
+          _ = deleteRun.end()
+          deleteEnds?.cancel()
+          return
+        }
+      case .again:
+        for key in row.deleteDown(again: true, held: held) {
+          send(key, repeats: false)
+        }
+      case .up:
+        for key in row.deleteUp(held: held) {
+          send(key, repeats: false)
+        }
       }
     }
   }
 
-  // The Delete run ends once its wait passed with no call.
+  // The Delete run ends once its wait passed with no call: the wait counts from the call, fixed as it came, however
+  // late the main actor gets round to it.
   private func endDeleteLater() {
     deleteEnds?.cancel()
     guard let ends = deleteRun.ends else {
       deleteEnds = nil
       return
     }
-    let wait = ends - elapsed()
+    let wait = clock.wait(ends - elapsed())
     // Unstructured: waits out the Delete run's wait; cancelled by the next call or as the run ends otherwise.
-    deleteEnds = Task { [weak self, clock] in
-      guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled, let self else {
+    deleteEnds = Task { [weak self] in
+      guard (try? await wait()) != nil, !Task.isCancelled, let self else {
         return
       }
       sendDelete(deleteRun.tick(at: elapsed()))
@@ -458,13 +502,18 @@ final class StageKeys {
     repeater.note(key, repeats: repeats)
   }
 
-  // A key goes to the Mac through the remaps, as itself or with ⌥ and ⌘ swapped around it.
-  private func sendRemapped(_ key: Key) {
+  // A key goes to the Mac through the remaps, as itself or with ⌥ and ⌘ swapped around it; a held key's repeat goes
+  // as one, so a stall never replays a burst of them.
+  private func sendRemapped(_ key: Key, isRepeat: Bool = false) {
     guard let input else {
       return
     }
     for remapped in remaps.key(key) {
-      input.input(.key(remapped))
+      if isRepeat, remapped.code == key.code, remapped.down {
+        input.repeated(remapped)
+      } else {
+        input.input(.key(remapped))
+      }
       sent(.key(remapped))
     }
   }
