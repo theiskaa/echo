@@ -31,8 +31,8 @@ final class KeyCapture {
     case lift(UInt16)
     /// Leave a key's up to this Mac, as it is meant for another app's panel, and stop the key repeating here.
     case passLift(UInt16)
-    /// Leave it to this Mac, as it is meant for another app's panel, and send it to the shared Mac too: a key's up or a
-    /// modifier's change, so nothing whose down went stays down there and nothing repeats with other modifiers.
+    /// Leave it to this Mac, as it is meant for another app's panel, and offer it to the shared Mac: a key's up or a
+    /// modifier's change, which goes there only for a key whose down went there, so nothing stays down there.
     case passSend(Key)
   }
 
@@ -41,6 +41,7 @@ final class KeyCapture {
   private let onKey: (Key, _ isPaste: Bool) -> Void
   private let onToggle: () -> Void
   private let onLift: (UInt16) -> Void
+  private let onForeign: (Key) -> Void
   private let onResume: () -> Void
   // Whether every key is caught, or the control shortcut alone.
   private var everything = false
@@ -58,6 +59,7 @@ final class KeyCapture {
   ///   - onKey: Receives each key, and whether it is the ⌘V that pastes.
   ///   - onToggle: Called for the control shortcut, to take control or give it back.
   ///   - onLift: Called for a key's up that is dropped, as its down never went, so nothing repeats it.
+  ///   - onForeign: Receives a key's up or a modifier's change meant for another app's panel.
   ///   - onResume: Called as the tap macOS turned off is turned back on, as keys went to this Mac meanwhile.
   init(
     isAllowed: @escaping () -> Bool = { AXIsProcessTrusted() },
@@ -65,6 +67,7 @@ final class KeyCapture {
     onKey: @escaping (Key, _ isPaste: Bool) -> Void,
     onToggle: @escaping () -> Void,
     onLift: @escaping (UInt16) -> Void = { _ in },
+    onForeign: @escaping (Key) -> Void = { _ in },
     onResume: @escaping () -> Void = {}
   ) {
     self.isAllowed = isAllowed
@@ -72,6 +75,7 @@ final class KeyCapture {
     self.onKey = onKey
     self.onToggle = onToggle
     self.onLift = onLift
+    self.onForeign = onForeign
     self.onResume = onResume
   }
 
@@ -163,7 +167,7 @@ final class KeyCapture {
             MainActor.assumeIsolated { capture.onLift(code) }
             return unsafe Unmanaged.passUnretained(event)
           case .passSend(let key):
-            MainActor.assumeIsolated { capture.onKey(key, false) }
+            MainActor.assumeIsolated { capture.onForeign(key) }
             return unsafe Unmanaged.passUnretained(event)
           }
         },
@@ -236,9 +240,8 @@ final class KeyCapture {
     let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
     let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
     // Keys meant for another app's panel, such as Spotlight opened from its menu bar icon, go to it. A key's up and a
-    // modifier's change go to the shared Mac too while every key goes there, as the key's down may have gone there
-    // before the panel took the keys: so nothing stays down there, and the key stops repeating here. The shortcut's
-    // key coming up there is no longer held here.
+    // modifier's change are offered to the shared Mac too while every key goes there, as the key's down may have gone
+    // there before the panel took the keys; only those go. The shortcut's key coming up there is no longer held here.
     let target = event.getIntegerValueField(.eventTargetUnixProcessID)
     guard target == 0 || target == Int64(getpid()) else {
       guard type != .keyDown else {

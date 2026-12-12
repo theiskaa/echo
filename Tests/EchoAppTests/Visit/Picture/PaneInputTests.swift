@@ -163,6 +163,42 @@ struct PaneInputTests {
     routing.end()
   }
 
+  @Test("of the keys meant for another app's panel only the up of a key whose down went reaches the other Mac, once")
+  func foreignOnlyForKeysSent() async throws {
+    let suite = try TestDefaults()
+    let preferences = Preferences(suite.defaults)
+    let window = KeyWindow()
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { window },
+      onToggle: {},
+      controlChanged: {},
+      clock: ManualClock(),
+      catchesKeys: { false }
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    try #require(routing.controlling)
+    let sent = recorder.all.count
+    let typedDown = try #require(Key(code: 0, down: true, modifiers: []))
+    let typedUp = try #require(Key(code: 0, down: false, modifiers: []))
+    let option = try #require(Key(code: 58, down: true, modifiers: .option))
+    let down = try #require(Key(code: 51, down: true, modifiers: []))
+    let up = try #require(Key(code: 51, down: false, modifiers: []))
+    routing.foreign(typedDown)
+    routing.foreign(typedUp)
+    routing.foreign(option)
+    routing.caught(down, isPaste: false)
+    routing.foreign(up)
+    routing.caught(up, isPaste: false)
+    await settle(turns: 100)
+    #expect(Array(recorder.all.dropFirst(sent)) == [.key(down), .key(up)])
+    routing.end()
+  }
+
   private func event(
     _ code: UInt16,
     _ characters: String,

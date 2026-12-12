@@ -19,6 +19,8 @@ final class PaneInput {
   private var chrome: ViewerChromeState?
   private var covered = false
   private var keyUps: Any?
+  // The keys and modifier keys whose downs went to the other Mac and whose ups haven't.
+  private var sentDown: Set<UInt16> = []
   // This Mac locked, asleep or switched to another user counts as the window not being key.
   private lazy var away = AwayWatch { [weak self] in
     self?.route()
@@ -35,6 +37,8 @@ final class PaneInput {
     self?.onToggle()
   } onLift: { [weak self] code in
     self?.repeater.lifted(code)
+  } onForeign: { [weak self] key in
+    self?.foreign(key)
   } onResume: { [weak self] in
     if self?.controlling == true {
       self?.letGo()
@@ -90,13 +94,20 @@ final class PaneInput {
 
   /// A key the tap or the picture caught, sent only while control reaches the other Mac: the tap can outlast control
   /// for a moment, as when Accessibility is turned off or the window stops being key. The newest key held repeats
-  /// until its up; the paste never does.
+  /// until its up; the paste never does. A key's up goes only for a down that went, once, so one let go already, as
+  /// the picture was covered, never comes up there twice.
   ///
   /// - Parameters:
   ///   - key: The key.
   ///   - isPaste: Whether it is the ⌘V that pastes.
   func caught(_ key: Key, isPaste: Bool) {
     guard controlling, let input else {
+      return
+    }
+    if key.down {
+      sentDown.insert(key.code)
+    } else if sentDown.remove(key.code) == nil {
+      repeater.lifted(key.code)
       return
     }
     if isPaste {
@@ -106,6 +117,17 @@ final class PaneInput {
       input.input(.key(key))
       repeater.note(key)
     }
+  }
+
+  /// A key's up or a modifier's change meant for another app's panel: it goes to the other Mac only as the up of a key
+  /// whose down went there, so nothing stays down there; whatever is typed in the panel never goes.
+  ///
+  /// - Parameter key: The key.
+  func foreign(_ key: Key) {
+    guard !key.down, sentDown.contains(key.code) else {
+      return
+    }
+    caught(key, isPaste: false)
   }
 
   /// A visit began: its input goes through `input`, and whether this Mac is at its screen is followed.
@@ -172,6 +194,7 @@ final class PaneInput {
       input.arrive()
       let flags = CGEventSource.flagsState(.combinedSessionState)
       for key in InputMapping.held(NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue))) {
+        sentDown.insert(key.code)
         input.input(.key(key))
       }
       keyUps = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
@@ -223,6 +246,7 @@ final class PaneInput {
   // back on after macOS turned it off, as the ups of keys held may have gone to this Mac meanwhile.
   private func letGo() {
     repeater.stop()
+    sentDown = []
     input?.input(.letGo(LetGo()))
   }
 
