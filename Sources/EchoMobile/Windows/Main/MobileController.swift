@@ -84,8 +84,9 @@ final class MobileController {
   @ObservationIgnored private let version: (number: String, build: String)
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
-  // Whether the scene is active, as a look that nobody asked for starts only then.
-  @ObservationIgnored private var isActive = false
+  // Whether the scene is active, as a look that nobody asked for starts only then, and a still of the visit's
+  // picture is made for the home's card only then.
+  private var isActive = false
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
   // visit's.
   @ObservationIgnored private var visited: String?
@@ -206,6 +207,12 @@ final class MobileController {
       self?.visit?.shown.map { ScanVisit(scanned: $0.scanned, letIn: $0.letIn, ended: $0.ended) }
     } apply: { [weak self] visit in
       self?.scanSheet.visit(visit)
+    }
+    // The card's still of the visit's picture is made, kept or let go as the home's rule says.
+    follow { [weak self] in
+      self?.live.still ?? .gone
+    } apply: { [weak self] in
+      self?.stage?.pane.still.want($0)
     }
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -1076,6 +1083,19 @@ final class MobileController {
   // window one column wide: whatever brings a visit's picture into sight puts its page in front.
   private var pictureCovered: Bool {
     listCoversPicture || front == .list || steppedAside || settings.isOpen || gesturesOpen
+  }
+
+  // What decides the still on the home's card: the card in sight, the scene active, no sheet over the home, and
+  // what a visit the Mac let in has in its picture's place.
+  private var live: HomeLive {
+    let chrome = visit?.shown.flatMap { $0.letIn && !$0.ended ? $0.chrome : nil }
+    return HomeLive(
+      cardInSight: cardInSight,
+      sceneActive: isActive,
+      covered: settings.isOpen || gesturesOpen || scanSheet.isUp,
+      picture: chrome.flatMap(HomeLive.picture),
+      saving: chrome?.saving != nil
+    )
   }
 
   // The visit on the stage, while there is one.

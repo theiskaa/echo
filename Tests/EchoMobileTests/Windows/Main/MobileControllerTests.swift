@@ -1163,6 +1163,67 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.address == "Work.local")
   }
 
+  @Test(
+    "the still is wanted only while the view says the card is in sight",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func stillWantedInSight() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let still = try #require(controller.stage?.pane.still)
+    await settle()
+    #expect(still.beat == nil)
+    controller.send(.cardInSight(true))
+    await eventually { still.beat == HomeLive.beat }
+    controller.send(.cardInSight(false))
+    await eventually { still.beat == nil }
+  }
+
+  @Test(
+    "no still is made under Settings or in a scene that isn't active, and one is again once they are over",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func stillWaitsUnderSheet() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let still = try #require(controller.stage?.pane.still)
+    controller.send(.cardInSight(true))
+    await eventually { still.beat == HomeLive.beat }
+    controller.send(.openSettings)
+    await eventually { still.beat == nil }
+    controller.send(.closeSettings)
+    await eventually { still.beat == HomeLive.beat }
+    controller.enter(.inactive)
+    await eventually { still.beat == nil }
+    controller.enter(.active)
+    await eventually { still.beat == HomeLive.beat }
+  }
+
+  @Test("while the device saves the card's stills come at the slower beat", .enabled(if: Frame.pictureDecodes))
+  func stillSlowerWhileSaving() async throws {
+    let script = SignalScript()
+    script.say { $0.lowPowerMode = true }
+    let (controller, close) = try await controlling(signals: script.signals)
+    defer { close() }
+    let still = try #require(controller.stage?.pane.still)
+    await eventually { controller.state.bar?.saving != nil }
+    controller.send(.cardInSight(true))
+    await eventually { still.beat == HomeLive.savingBeat }
+  }
+
+  @Test("with no visit open no still is wanted, whatever the view says", .enabled(if: Frame.pictureDecodes))
+  func noStillWithoutVisit() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let still = try #require(controller.stage?.pane.still)
+    controller.send(.cardInSight(true))
+    await eventually { still.beat == HomeLive.beat }
+    controller.send(.main(.viewer(.leave)))
+    await eventually { still.beat == nil }
+    #expect(controller.state.home.openNow == nil)
+    #expect(still.layer.contents == nil)
+  }
+
   // Studio is paired and visited, its picture drawn, in a key window; the person controls it and asked for the keys
   // row. The device says what `signals` do.
   private func controlling(signals: DeviceSignals = .cool) async throws -> (MobileController, @Sendable () -> Void) {
