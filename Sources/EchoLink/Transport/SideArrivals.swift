@@ -8,7 +8,8 @@ import Synchronization
 /// `EndedConnections` says, and Network lets it open a new one only as this Mac says so (`LinkListener`). A Mac that
 /// was never let in has no session, so it is granted none: what it can leave behind stays within the streams a
 /// connection starts with (`LinkParameters.streams`). What ended before the session took them is owed, and granted as
-/// it does.
+/// it does. Each grant runs under its lock, as raising Network's allowance is a read and then a write: two at once
+/// could lose one, and the other Mac would be a stream short for good.
 ///
 /// A class, as its `Mutex` can't be copied, and not an actor, as ``take()`` answers a session that doesn't wait and a
 /// stream's end is told from where nothing can.
@@ -20,17 +21,17 @@ package final class SideArrivals: Sendable {
   }
 
   private let phase = Mutex(Phase.waiting(owed: 0))
-  private let grant: @Sendable () -> Void
+  private let grant: @Sendable (Int) -> Void
 
   /// Nothing taken yet, and nothing to grant, as on the viewer and where there is no QUIC.
   package convenience init() {
-    self.init(grant: {})
+    self.init(grant: { _ in })
   }
 
   /// Nothing taken yet.
   ///
-  /// - Parameter grant: Lets the other Mac open one more stream.
-  init(grant: @escaping @Sendable () -> Void) {
+  /// - Parameter grant: Lets the other Mac open this many more streams.
+  init(grant: @escaping @Sendable (Int) -> Void) {
     self.grant = grant
   }
 
@@ -49,16 +50,32 @@ package final class SideArrivals: Sendable {
   /// A stream the other Mac opened is over: it may open one more, now when a session has taken its streams, and
   /// otherwise only once one does.
   func ended() {
-    let granted = phase.withLock { phase in
+    phase.withLock { phase in
       guard case .waiting(let owed) = phase else {
-        return true
+        grant(1)
+        return
       }
       phase = .waiting(owed: owed + 1)
-      return false
     }
-    if granted {
-      grant()
+  }
+
+  /// A stream the other Mac opened arrived: it is held for good from now, handed to the session or ended at once when
+  /// none takes it, and waited on until it is settled, when ``ended()`` is told. Generic over the stream, so the rules
+  /// are tested without a connection.
+  ///
+  /// - Parameters:
+  ///   - stream: The stream, past its lane byte.
+  ///   - side: The side stream on its hold.
+  func arrived<Stream: Sendable>(
+    _ stream: Stream,
+    as side: (SideHold<Stream>) -> SideStream<FileMessage>
+  ) async {
+    let hold = SideHold.accepted(stream, grant: ended)
+    let side = side(hold)
+    if !offer(side) {
+      await side.end()
     }
+    await hold.released.wait()
   }
 
   /// The streams the other Mac opens from now on, until the session stops reading them. Only the first call gets them;
@@ -67,19 +84,19 @@ package final class SideArrivals: Sendable {
   /// - Returns: The streams.
   package func take() -> AsyncStream<SideStream<FileMessage>> {
     let (streams, taking) = AsyncStream<SideStream<FileMessage>>.makeStream()
-    let owed = phase.withLock { phase -> Int? in
+    let taken = phase.withLock { phase in
       guard case .waiting(let owed) = phase else {
-        return nil
+        return false
       }
       phase = .taking(taking)
-      return owed
+      if owed > 0 {
+        grant(owed)
+      }
+      return true
     }
-    guard let owed else {
+    guard taken else {
       taking.finish()
       return streams
-    }
-    for _ in 0..<owed {
-      grant()
     }
     taking.onTermination = { [weak self] _ in
       self?.close()

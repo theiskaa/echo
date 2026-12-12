@@ -31,7 +31,7 @@ extension LinkListener {
       self.local = local
       self.ending = ending
       self.health = health
-      sides = SideArrivals { Self.grantStream(on: connection, unless: ending) }
+      sides = SideArrivals { Self.grantStreams($0, on: connection, unless: ending) }
     }
 
     /// Takes the connection's streams for as long as Network hands them over, running `session` once its three lanes
@@ -108,23 +108,21 @@ extension LinkListener {
     // `sides` says whether the viewer is granted one stream more. The handler waits until then, so the stream lives no
     // shorter than it does.
     private func side(_ stream: QUIC.Stream<QUICStream>) async {
-      let hold = SideHold.accepted(stream, grant: sides.ended)
-      let side = SideStream<FileMessage>(holding: hold, counting: tally)
-      if !sides.offer(side) {
-        await side.end()
+      await sides.arrived(stream) { hold in
+        SideStream(holding: hold, counting: tally)
       }
-      await hold.released.wait()
     }
 
-    // Lets the viewer open one more stream. Network grants a new one only as an earlier one is let go, which this side
-    // never does, so it raises the limit itself; with the connection ended there is nothing to grant.
-    private static func grantStream(on connection: NetworkConnection<QUIC>, unless ending: Ending) {
+    // Lets the viewer open `more` streams. Network grants a new one only as an earlier one is let go, which this side
+    // never does, so it raises the limit itself, in turn with every other grant on the connection (`SideArrivals`);
+    // with the connection ended there is nothing to grant.
+    private static func grantStreams(_ more: Int, on connection: NetworkConnection<QUIC>, unless ending: Ending) {
       guard !ending.hasEnded,
         let quic = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
       else {
         return
       }
-      quic.localMaxStreamsBidirectional += 1
+      quic.localMaxStreamsBidirectional += more
     }
   }
 }
