@@ -3,6 +3,8 @@ import EchoWire
 
 @testable import EchoHost
 
+// Two copies, here and in the other test target of the shared Mac's session: a test target can't import another,
+// and EchoTestSupport, which the iOS tests build too, can't import EchoHost.
 extension HostSession {
   /// Runs a session as a test gives it. Unless said: no files land, nothing is kept of transfers from the session
   /// before, files are read from the disk, the picture stops as the session ends, this Mac has no routes, and the
