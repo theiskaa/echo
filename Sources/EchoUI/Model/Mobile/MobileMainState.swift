@@ -50,6 +50,10 @@ public struct MobileMainState: Equatable, Sendable {
   public var gestures: GestureListState?
   /// The card the bar's saving mark opens, while open.
   public var savingCard: SavingCardState?
+  /// The sheet that scans a Mac's code, while up.
+  public var scan: ScanSheetState?
+  /// How many codes were read and taken, so each is felt once.
+  public var scanReads: Int
 
   /// Creates the state.
   public init(
@@ -73,7 +77,9 @@ public struct MobileMainState: Equatable, Sendable {
     strip: TypingStripState? = nil,
     windowItems: WindowItemsState? = nil,
     gestures: GestureListState? = nil,
-    savingCard: SavingCardState? = nil
+    savingCard: SavingCardState? = nil,
+    scan: ScanSheetState? = nil,
+    scanReads: Int = 0
   ) {
     self.macsHeading = macsHeading
     self.macs = macs
@@ -96,5 +102,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.windowItems = windowItems
     self.gestures = gestures
     self.savingCard = savingCard
+    self.scan = scan
+    self.scanReads = scanReads
   }
 }

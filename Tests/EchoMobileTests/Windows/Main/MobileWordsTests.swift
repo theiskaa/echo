@@ -12,7 +12,9 @@ struct MobileWordsTests {
     { MobileWords.keyUnreadable($0) },
     { MobileWords.yourMacSees($0) },
     { MobileWords.seesAs("Studio", here: $0) },
-    { MobileWords.typedHint($0) },
+    { MobileWords.typedHint($0, scans: false) },
+    { MobileWords.typedHint($0, scans: true) },
+    { MobileWords.cameraRestricted($0) },
     { MobileSettingsWords.thisDevice($0) },
     { MobileSettingsWords.repeatFootnote($0) },
     { MobileSettingsWords.hardwareFootnote($0) },
@@ -31,6 +33,13 @@ struct MobileWordsTests {
       #expect(said == iPad)
       #expect(!said.localizedCaseInsensitiveContains("this Mac"))
     }
+  }
+
+  @Test("the scan sheet says to point the device in hand at the code")
+  func scanAim() {
+    let (iPad, iPhone) = (MobileWords.scanAim(.iPad), MobileWords.scanAim(.iPhone))
+    #expect(iPad.hasSuffix("then point this iPad at the code."))
+    #expect(iPhone.hasSuffix("then point this iPhone at the code."))
   }
 
   @Test("the stage's value says the zoom: Fit, 100% at the Mac's own size, and the percent between")

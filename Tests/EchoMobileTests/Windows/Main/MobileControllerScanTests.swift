@@ -1,0 +1,234 @@
+import EchoFront
+import EchoTestSupport
+import EchoUI
+import EchoViewer
+import EchoWire
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import EchoLink
+@testable import EchoMobile
+
+@MainActor
+struct MobileControllerScanTests {
+  private struct Dialled: Equatable {
+    let address: String
+    let key: KeyHash?
+  }
+
+  private let suite: TestDefaults
+  // The waits, which pass only as a test moves it.
+  private let clock = ManualClock()
+  private let studioKey = KeyHash.sample("Studio")
+  private let dials = Recorder<Dialled>()
+
+  private var studio: PairedMac {
+    PairedMac(name: "Studio", address: "studio.local", key: studioKey, mayConnectHere: false)
+  }
+
+  init() throws {
+    suite = try TestDefaults()
+  }
+
+  // A window whose scene is active and whose paired Macs are read, on a device that can scan; every dial is
+  // recorded, and finds `link`, or nobody.
+  private func window(
+    paired: [PairedMac] = [],
+    camera: ScanCamera = .test(),
+    hold: Duration = .zero,
+    link: EchoLink.Link? = nil
+  ) async throws -> (MobileController, PairedMacsStore) {
+    let identity = Identity.sample("iPad")
+    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
+    for mac in paired {
+      try await store.remember(mac)
+    }
+    var seams = MobileSeams.test(
+      clock: clock,
+      dial: { [dials] address, name, _, key, _ async throws(LinkError) in
+        dials.record(Dialled(address: address, key: key))
+        guard let link else {
+          throw .unreachable(name)
+        }
+        return link
+      },
+      camera: camera
+    )
+    seams.scanHold = hold
+    let controller = MobileController(
+      device: .success(ThisDevice(identity: identity, store: store)),
+      kind: .iPhone,
+      search: MacSearch(nearby: Nearby(macs: { [] }), tailnet: Tailnet(macs: { [] })),
+      preferences: MobilePreferences(suite.defaults, kind: .iPhone),
+      seams: seams
+    )
+    controller.enter(.active)
+    await eventually { controller.state.add != nil && controller.state.macs.count == paired.count }
+    return (controller, store)
+  }
+
+  // The window with the scan sheet up.
+  private func scanning(
+    paired: [PairedMac] = [],
+    hold: Duration = .zero,
+    link: EchoLink.Link? = nil
+  ) async throws -> (MobileController, PairedMacsStore) {
+    let (controller, store) = try await window(paired: paired, hold: hold, link: link)
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    return (controller, store)
+  }
+
+  private func read(_ text: String) -> MobileEvent {
+    .scan(.read(CodeText(text)))
+  }
+
+  @Test("Scan asks for the camera the first time, and the sheet goes up with its camera running once it is allowed")
+  func asksOnTheTap() async throws {
+    let (controller, _) = try await window(camera: .test(.notAsked, answer: .allowed))
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    #expect(controller.cameraRuns)
+  }
+
+  @Test("a person who says no to the camera gets no sheet, and the page says where to turn the camera on")
+  func deniedOnTheTap() async throws {
+    let (controller, _) = try await window(camera: .test(.notAsked, answer: .denied))
+    controller.send(.scan(.open))
+    await eventually {
+      guard case .add(let page) = controller.state.stage else {
+        return false
+      }
+      return page.scan?.note == MobileWords.cameraDenied
+    }
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
+  }
+
+  @Test("a read that isn't an Echo code dials nothing, says so for a moment, and leaves the scanner open")
+  func notEcho() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read("https://echotail.net/pair"))
+    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.cameraRuns)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: Motion.scanNote)
+    await eventually { controller.state.scan?.under == .aim(MobileWords.scanAim(.iPhone)) }
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+  }
+
+  @Test("a code naming a host or a route a dial may not go to is refused before any dial, and nothing is remembered")
+  func refusedBeforeAnyDial() async throws {
+    let (controller, store) = try await scanning()
+    let outside: [UInt8] = [1, TailnetRoute.Kind.ipv4.rawValue, 8, 8, 8, 8]
+    controller.send(read(ForgedCode.line(for: studioKey, host: "example.com")))
+    controller.send(read(ForgedCode.line(for: studioKey, host: "studio.local", route: outside)))
+    await settle()
+    #expect(controller.state.scan?.under == .note(MobileWords.notEchoCode))
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+    #expect(await store.macs.isEmpty)
+  }
+
+  @Test("a code for another key than the Mac paired at its host ends as another key, nothing dialled or remembered")
+  func otherKey() async throws {
+    let (controller, store) = try await scanning(paired: [studio])
+    controller.send(read(Invite.sample(for: .sample("someone else"), host: "Studio.local").text))
+    await eventually { controller.stage?.visit.shown?.ended == true }
+    // Only the person's Pair Again goes on from here.
+    let message = controller.stage?.visit.shown?.chrome.message
+    #expect(message?.secondary?.event == .pairAgain)
+    #expect(message?.action?.event == .close)
+    #expect(controller.state.selected == .mac("studio.local"))
+    #expect(dials.all.isEmpty)
+    #expect(await store.macs == [studio])
+  }
+
+  @Test("the camera stops the moment a read is taken, as the sheet is put away, and as the scene leaves the front")
+  func cameraStops() async throws {
+    let (controller, _) = try await scanning()
+    for phase in [ScenePhase.inactive, .background] {
+      controller.enter(phase)
+      #expect(!controller.cameraRuns)
+      controller.enter(.active)
+      #expect(controller.cameraRuns)
+    }
+    controller.send(.scan(.cancel))
+    #expect(!controller.cameraRuns)
+    #expect(controller.state.scan == nil)
+    controller.send(.scan(.open))
+    await eventually { controller.cameraRuns }
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(!controller.cameraRuns)
+    #expect(controller.state.scan == nil)
+  }
+
+  @Test("a code read once the sheet is down opens nothing")
+  func lateRead() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.scan(.cancel))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    await settle()
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+  }
+
+  @Test("a new Mac's code is dialled with its key pinned, pairs by the code, and waits for Allow where it was scanned")
+  func pairsByCode() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let (controller, _) = try await scanning(link: viewer)
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.state.scanReads == 1)
+    try #require(await host.saysHello())
+    try await host.control.send(.welcome(Welcome(name: "Studio", paired: false)))
+    guard case .pairInvite = try await host.control.receive() else {
+      Issue.record("no proof of the code came")
+      return
+    }
+    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
+    let message = try #require(controller.stage?.visit.shown?.chrome.message)
+    #expect(message.code == nil)
+    #expect(controller.state.stage == .message(message))
+    #expect(controller.state.selected == .add)
+    #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
+  }
+
+  @Test("a paired Mac's code opens that Mac, its row chosen, expecting the key it was paired with")
+  func opensPaired() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
+    defer { close() }
+    let (controller, _) = try await scanning(paired: [studio], link: viewer)
+    controller.send(read(Invite.sample(for: studioKey, host: "office.local").text))
+    try await host.welcome()
+    await eventually { controller.stage?.visit.shown?.letIn == true }
+    #expect(controller.state.selected == .mac("studio.local"))
+    #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
+  }
+
+  @Test("Scan Again leaves the visit that ended and opens the scanner")
+  func scanAgain() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(read(Invite.sample(for: studioKey).text))
+    await eventually { controller.stage?.visit.shown?.ended == true }
+    #expect(controller.state.scan == nil)
+    controller.send(.main(.viewer(.scanAgain)))
+    #expect(controller.stage?.visit.shown == nil)
+    await eventually { controller.state.scan != nil }
+  }
+
+  @Test("a read held by a debug launch closes the sheet at once and dials only once its hold is over")
+  func held() async throws {
+    let (controller, _) = try await scanning(hold: .seconds(70))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    #expect(controller.state.scan == nil)
+    await eventually { clock.sleeping == 1 }
+    #expect(dials.all.isEmpty)
+    clock.advance(by: .seconds(70))
+    await eventually { dials.all.count == 1 }
+  }
+}

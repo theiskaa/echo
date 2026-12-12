@@ -31,6 +31,8 @@ public enum MobileEvent: Equatable, Sendable {
   case typed(String)
   /// Pairs with the Mac at the name or address typed.
   case pairTyped
+  /// What the person does to scan a Mac's code, and what the camera reads.
+  case scan(ScanEvent)
   /// Whether ⌥Tab and ⌥Space go to the Mac as ⌘Tab and ⌘Space while controlling.
   case remaps(Bool)
   /// When the keys row shows: the choice of Show Keys' menu, by its place.

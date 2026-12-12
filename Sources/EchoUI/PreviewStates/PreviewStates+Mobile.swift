@@ -25,6 +25,7 @@
         link: URL(string: "https://echotail.net"),
         nearby: "Pair while you're near your Mac: someone at it needs to click Allow.",
         naming: nameField,
+        scan: nil,
         network: "On this network",
         macs: [sidebarMacs[0]],
         pair: "Pair",
@@ -75,6 +76,187 @@
       page.macs = []
       page.noNew = "No new Macs on this network. Your Macs are in the sidebar."
       return page
+    }
+
+    /// Scan, as a device that can scan shows it first on the page.
+    static var scanSection: ScanSectionState {
+      ScanSectionState(
+        title: "Scan",
+        code: "The code Echo shows on your Mac",
+        note: nil,
+        openSettings: nil,
+        footnote: "On your Mac, choose Pair iPhone or iPad in Echo's menu. Only a Mac you are at can be scanned."
+      )
+    }
+
+    /// The page with Scan first, and the hint under the Tailscale field ending with it.
+    static var addMacScan: AddMacPageState {
+      var page = addMacFound
+      page.scan = scanSection
+      page.typedHint = """
+        \(SampleDevice.current.system) doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, \
+        such as studio.example.ts.net, or its address, or scan the code Echo shows on it.
+        """
+      return page
+    }
+
+    /// The page once the person said no to the camera, which Settings turns on again.
+    static var addMacScanDenied: AddMacPageState {
+      var page = addMacScan
+      page.scan?.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
+      page.scan?.openSettings = "Open Settings"
+      return page
+    }
+
+    /// The page on a device that doesn't let its camera be used, which the person can't change for Echo.
+    static var addMacScanRestricted: AddMacPageState {
+      var page = addMacScan
+      page.scan?.note = "The camera is off on this \(SampleDevice.current.name)."
+      return page
+    }
+
+    static var addMacScans: [PreviewSample<AddMacPageState>] {
+      [
+        PreviewSample(name: "Scan", state: addMacScan),
+        PreviewSample(name: "The camera denied", state: addMacScanDenied),
+        PreviewSample(name: "The camera restricted", state: addMacScanRestricted),
+      ]
+    }
+
+    /// The scan sheet as it opens.
+    static var scanSheet: ScanSheetState {
+      ScanSheetState(
+        title: "Scan the Code",
+        cancel: "Cancel",
+        under: .aim(
+          """
+          On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this \(SampleDevice.current.name) at the \
+          code.
+          """
+        )
+      )
+    }
+
+    static var scanSheets: [PreviewSample<ScanSheetState>] {
+      var notEcho = scanSheet
+      notEcho.under = .note("That isn't an Echo code.")
+      var newer = scanSheet
+      newer.under = .note("This code is from a newer Echo. Update Echo, then scan again.")
+      return [
+        PreviewSample(name: "How to scan", state: scanSheet),
+        PreviewSample(name: "Not an Echo code", state: notEcho),
+        PreviewSample(name: "A newer Echo's code", state: newer),
+      ]
+    }
+
+    /// The scan sheet over the page for adding a Mac.
+    static func mobileScanning(_ sheet: ScanSheetState) -> MobileMainState {
+      var state = mobileAdd(addMacScan)
+      state.scan = sheet
+      return state
+    }
+
+    /// A visit a scan began, shown where the person scanned: on the page for adding a Mac, under the visit's bar.
+    static func mobileScanned(_ message: ViewerMessage, bar: HeaderState) -> MobileMainState {
+      var state = mobileAdd(addMacScan)
+      state.bar = bar
+      state.bar?.name = "Studio"
+      state.stage = message.isBusy ? .connecting(message) : .message(message)
+      return state
+    }
+
+    /// Connecting to the Mac just scanned, by the name its code gave: Cancel is the bar's button.
+    static var mobileScannedConnecting: MobileMainState {
+      var message = connecting
+      message.title = "Connecting to Studio"
+      message.secondary = nil
+      var bar = headerConnecting
+      bar.leave = "Cancel"
+      return mobileScanned(message, bar: bar)
+    }
+
+    /// Waiting for Allow after a scan: no code to compare, and none named.
+    static var mobileScannedWaiting: MobileMainState {
+      var message = matched
+      message.waiting = nil
+      return mobileScanned(message, bar: headerChecking)
+    }
+
+    /// How a visit a scan began ended, with Scan Again.
+    static func mobileScanEnded(title: String, body: String, status: String, symbol: String) -> MobileMainState {
+      var bar = headerHome
+      bar.status = status
+      bar.dot = .resting
+      let message = ViewerMessage(
+        device: "macstudio",
+        badge: ViewerBadge(symbol: symbol, tone: .ended),
+        title: title,
+        body: body,
+        secondary: ViewerAction(title: "Close", event: .close),
+        action: ViewerAction(title: "Scan Again", event: .scanAgain, isDefault: true),
+        escape: .close
+      )
+      return mobileScanned(message, bar: bar)
+    }
+
+    static var mobileScanEndings: [PreviewSample<MobileMainState>] {
+      let device = SampleDevice.current.name
+      return [
+        PreviewSample(
+          name: "code-ran-out",
+          state: mobileScanEnded(
+            title: "That code ran out",
+            body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
+            status: "Not allowed",
+            symbol: "hand.raised.fill"
+          )
+        ),
+        PreviewSample(
+          name: "code-used",
+          state: mobileScanEnded(
+            title: "Another device used this code",
+            body: "Click Don't Allow on Studio, then scan a new code.",
+            status: "Not allowed",
+            symbol: "hand.raised.fill"
+          )
+        ),
+        PreviewSample(
+          name: "scan-cant-reach",
+          state: mobileScanEnded(
+            title: "Can't reach Studio",
+            body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
+            status: "Can't reach",
+            symbol: "wifi.slash"
+          )
+        ),
+        PreviewSample(
+          name: "scan-tailscale-off",
+          state: mobileScanEnded(
+            title: "Can't reach Studio",
+            body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
+            status: "Can't reach",
+            symbol: "wifi.slash"
+          )
+        ),
+        PreviewSample(
+          name: "scan-another-mac",
+          state: mobileScanEnded(
+            title: "Another Mac answered",
+            body: "A Mac other than the one you scanned answered at Studio's address. Scan its code again.",
+            status: "Can't reach",
+            symbol: "exclamationmark"
+          )
+        ),
+        PreviewSample(
+          name: "scan-not-allowed",
+          state: mobileScanEnded(
+            title: "Studio didn't allow this \(device)",
+            body: "Nobody allowed it there in time. Ask again when someone is at Studio.",
+            status: "Not allowed",
+            symbol: "hand.raised.fill"
+          )
+        ),
+      ]
     }
 
     static var addMacPages: [PreviewSample<AddMacPageState>] {
@@ -668,6 +850,14 @@
         PreviewSample(name: "add-none", state: mobileAdd(addMacNoneNearby)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
         PreviewSample(name: "add-paired", state: mobileAddOnlyPaired),
+        PreviewSample(name: "add-scan", state: mobileAdd(addMacScan)),
+        PreviewSample(name: "add-scan-denied", state: mobileAdd(addMacScanDenied)),
+        PreviewSample(name: "add-scan-restricted", state: mobileAdd(addMacScanRestricted)),
+        PreviewSample(name: "scan", state: mobileScanning(scanSheets[0].state)),
+        PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
+        PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),
+        PreviewSample(name: "scan-connecting", state: mobileScannedConnecting),
+        PreviewSample(name: "scan-waiting", state: mobileScannedWaiting),
         PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
@@ -766,7 +956,7 @@
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-picture", state: mobileWithSettings(mobileSettings(at: [.section(.picture)]))),
         PreviewSample(name: "settings-picture-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
-      ]
+      ] + mobileScanEndings
     }
 
     static var mobileSettings: MobileSettingsState {

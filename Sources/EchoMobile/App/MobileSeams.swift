@@ -3,8 +3,8 @@ import EchoViewer
 /// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,
 /// its clipboard, the clock waits and repeats are timed on, the time since the device started, which key presses are
 /// timed on, how a visit's link is reached, what the device says of its heat, power and network, whether the device
-/// plays haptics, how Echo's page in the system's Settings opens, whether a hardware keyboard is attached, and the
-/// app's version. The app passes the live ones (``live``); tests pass their own.
+/// plays haptics, how Echo's page in the system's Settings opens, whether a hardware keyboard is attached, the camera
+/// that scans a Mac's code, and the app's version. The app passes the live ones (``live``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -26,6 +26,10 @@ struct MobileSeams {
   var hardwareKeyboard: @MainActor @Sendable () -> Bool
   /// Whether a hardware keyboard is attached as it starts listening, and again each time one is attached or goes.
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
+  /// The camera that scans a Mac's code.
+  var camera: ScanCamera
   /// The app's version and build, as Settings › About shows them.
   var version: (number: String, build: String)
+  /// How long a read waits before its dial: nothing, but in a debug build launched to hold it (``ScanPin``).
+  var scanHold = Duration.zero
 }

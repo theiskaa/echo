@@ -55,6 +55,7 @@ struct MobilePresenterTests {
     lift: CGFloat = 0,
     last: LastInput? = nil,
     savingOpen: Bool = false,
+    scan: ScanFacts = ScanFacts(),
     here: Here = .iPad
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -74,6 +75,7 @@ struct MobilePresenterTests {
       name: name,
       ownName: DeviceKind.iPad.defaultName,
       typed: "",
+      scan: scan,
       front: .list,
       columns: columns,
       settings: nil,
@@ -96,6 +98,7 @@ struct MobilePresenterTests {
     serial: Int = 1,
     onStage: Bool? = nil,
     typed: Bool = false,
+    scanned: Bool = false,
     reconnectingShown: Bool = false,
     scale: ViewerScale = .fit,
     keys: String = "",
@@ -132,7 +135,8 @@ struct MobilePresenterTests {
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
-      typed: typed
+      typed: typed,
+      scanned: scanned
     )
   }
 
@@ -377,6 +381,87 @@ struct MobilePresenterTests {
     #expect(shown.bar != nil)
   }
 
+  @Test("a visit a scan began shows on the page for adding a Mac, also once a look lists its Mac")
+  func scannedVisitOnAddPage() {
+    let visit = visit(.waiting(nil, matched: true), scanned: true)
+    let shown = state([studio], chosen: .add, visit: visit)
+    #expect(shown.selected == .add)
+    #expect(shown.bar != nil)
+    #expect(shown.stage == visit.chrome.message.map(MobileStageState.message))
+  }
+
+  @Test("the add page shows Scan first where the device can scan, before the camera was asked for and once allowed")
+  func scanFirst() {
+    for camera in [CameraAccess.notAsked, .allowed] {
+      guard case .add(let page) = state([], scan: ScanFacts(camera: camera)).stage else {
+        Issue.record("the add page didn't show")
+        return
+      }
+      let scan = ScanSectionState(
+        title: MobileWords.scan,
+        code: MobileWords.scanCode,
+        note: nil,
+        openSettings: nil,
+        footnote: MobileWords.scanFootnote
+      )
+      #expect(page.scan == scan)
+    }
+  }
+
+  @Test("there is no Scan where the device can't scan, and no line says to scan")
+  func noScan() {
+    guard case .add(let page) = state([]).stage else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(page.scan == nil)
+    #expect(page.typedHint == MobileWords.typedHint(.iPad, scans: false))
+  }
+
+  @Test("a camera the person said no to says where to turn it on, and one the device keeps off has no button")
+  func cameraOff() {
+    guard case .add(let denied) = state([], scan: ScanFacts(camera: .denied)).stage,
+      case .add(let restricted) = state([], scan: ScanFacts(camera: .restricted), here: .iPhone).stage
+    else {
+      Issue.record("the add page didn't show")
+      return
+    }
+    #expect(denied.scan?.note == MobileWords.cameraDenied)
+    #expect(denied.scan?.openSettings == MobileWords.openSettings)
+    #expect(restricted.scan?.note == "The camera is off on this iPhone.")
+    #expect(restricted.scan?.openSettings == nil)
+  }
+
+  @Test("where the device can scan, the Tailscale hint and a Mac with no route away end with scanning its code")
+  func hintsEndWithScanning() {
+    var away = studio
+    (away.online, away.sharing, away.pairedKey) = (nil, false, studioKey)
+    let paired = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let scans = ScanFacts(camera: .allowed)
+    guard case .add(let page) = state([], scan: scans, here: .iPhone).stage,
+      case .mac(_, _, let note) = state([away], paired: [paired], chosen: .mac(choiceID: away.choiceID), scan: scans)
+        .stage
+    else {
+      Issue.record("the pages didn't show")
+      return
+    }
+    #expect(page.typedHint.hasPrefix("iOS doesn't let Echo see the Macs on your tailnet."))
+    #expect(page.typedHint.hasSuffix("or its address, or scan the code Echo shows on it."))
+    #expect(note?.text.hasSuffix("or add it by its Tailscale name or by scanning its code.") == true)
+  }
+
+  @Test("the scan sheet is up only while the rule says so, and says how to scan or what was wrong with the last read")
+  func scanSheet() {
+    #expect(state([], scan: ScanFacts(camera: .allowed)).scan == nil)
+    let aiming = state([], scan: ScanFacts(camera: .allowed, isUp: true), here: .iPhone).scan
+    #expect(aiming?.title == MobileWords.scanTitle)
+    #expect(aiming?.under == .aim(MobileWords.scanAim(.iPhone)))
+    let notEcho = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .notEcho)).scan
+    #expect(notEcho?.under == .note(MobileWords.notEchoCode))
+    let newer = state([], scan: ScanFacts(camera: .allowed, isUp: true, refused: .newer)).scan
+    #expect(newer?.under == .note(MobileWords.newerCode))
+  }
+
   @Test("a paired Mac with no route says how to get one")
   func noRouteAway() throws {
     var away = studio
@@ -387,7 +472,8 @@ struct MobilePresenterTests {
       Issue.record("the Mac's page didn't show")
       return
     }
-    #expect(note == AwayNoteState(text: MobileWords.noRouteAway("Studio"), addByName: MobileWords.addByName))
+    let words = MobileWords.noRouteAway("Studio", scans: false)
+    #expect(note == AwayNoteState(text: words, addByName: MobileWords.addByName))
     #expect(page.note == nil)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     guard case .mac(let routed, _, let routedNote) = state([away], paired: [paired], chosen: chosen).stage else {

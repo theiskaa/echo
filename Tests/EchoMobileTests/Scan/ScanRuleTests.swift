@@ -1,30 +1,15 @@
 import EchoLink
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Testing
 
 @testable import EchoMobile
-@testable import EchoWire
 
 struct ScanRuleTests {
   private let studioKey = KeyHash.sample("Studio")
   private var studio: PairedMac {
     PairedMac(name: "Studio", address: "studio.local", key: studioKey, mayConnectHere: false)
-  }
-
-  // The line of a code whose invite holds these bytes after its version, key and secret, as a forged code could.
-  private func line(version: UInt8 = Invite.version, rest: [UInt8]) -> String {
-    let bytes = Data([version]) + studioKey.bytes + Data(repeating: 1, count: 16) + Data(rest)
-    let base64 = bytes.base64EncodedString()
-      .replacing("+", with: "-")
-      .replacing("/", with: "_")
-      .replacing("=", with: "")
-    return "ECHO " + base64
-  }
-
-  // A name, a host and a route's bytes as an invite holds them.
-  private func rest(host: String, route: [UInt8] = [0]) -> [UInt8] {
-    [6] + Array("Studio".utf8) + [UInt8(host.utf8.count)] + Array(host.utf8) + route
   }
 
   @Test(
@@ -40,7 +25,11 @@ struct ScanRuleTests {
   @Test("the forged lines read as a code's once their host and route are ones a dial may go to")
   func forgedReads() {
     let tailnet: [UInt8] = [1, TailnetRoute.Kind.ipv4.rawValue, 100, 100, 1, 2]
-    guard case .pair(let invite) = ScanRule.read(line(rest: rest(host: "studio.local", route: tailnet)), paired: [])
+    guard
+      case .pair(let invite) = ScanRule.read(
+        ForgedCode.line(for: studioKey, host: "studio.local", route: tailnet),
+        paired: []
+      )
     else {
       Issue.record("the line didn't read as a code")
       return
@@ -54,7 +43,7 @@ struct ScanRuleTests {
     arguments: ["example.com", "studio.example.com", "office.studio.local", "10.0.0.1"]
   )
   func hostElsewhere(_ host: String) {
-    #expect(ScanRule.read(line(rest: rest(host: host)), paired: []) == .notEcho)
+    #expect(ScanRule.read(ForgedCode.line(for: studioKey, host: host), paired: []) == .notEcho)
   }
 
   @Test("a code naming a route outside the tailnet's ranges, or a name for one, is not Echo's")
@@ -62,19 +51,21 @@ struct ScanRuleTests {
     let outside: [UInt8] = [1, TailnetRoute.Kind.ipv4.rawValue, 8, 8, 8, 8]
     let name: [UInt8] = [1, TailnetRoute.Kind.name.rawValue, 11] + Array("example.com".utf8)
     for route in [outside, name] {
-      #expect(ScanRule.read(line(rest: rest(host: "studio.local", route: route)), paired: []) == .notEcho)
+      #expect(
+        ScanRule.read(ForgedCode.line(for: studioKey, host: "studio.local", route: route), paired: []) == .notEcho
+      )
     }
   }
 
   @Test("a code that says nowhere to dial is not Echo's")
   func nowhere() {
-    #expect(ScanRule.read(line(rest: rest(host: "")), paired: []) == .notEcho)
+    #expect(ScanRule.read(ForgedCode.line(for: studioKey, host: ""), paired: []) == .notEcho)
   }
 
   @Test("a code of a newer version asks to update, and one of no version there ever was is not Echo's")
   func newer() {
-    #expect(ScanRule.read(line(version: Invite.version + 1, rest: []), paired: []) == .newer)
-    #expect(ScanRule.read(line(version: 0, rest: []), paired: []) == .notEcho)
+    #expect(ScanRule.read(ForgedCode.line(for: studioKey, version: Invite.version + 1, rest: []), paired: []) == .newer)
+    #expect(ScanRule.read(ForgedCode.line(for: studioKey, version: 0, rest: []), paired: []) == .notEcho)
   }
 
   @Test("a code for a paired Mac opens that Mac, carrying the code")

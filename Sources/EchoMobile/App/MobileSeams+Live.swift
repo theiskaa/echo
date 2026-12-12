@@ -7,7 +7,7 @@
   extension MobileSeams {
     /// The app's own: the system, the general pasteboard, the real clock, Echo's port at each Mac's address, the
     /// device's own signals, its own haptics, as its hardware tells, Echo's page in the system's Settings, the hardware
-    /// keyboards GameController sees come and go, and the version and build in the app's bundle.
+    /// keyboards GameController sees come and go, the device's camera, and the version and build in the app's bundle.
     static let live = MobileSeams(
       system: .live,
       pasteboard: .live,
@@ -46,6 +46,7 @@
           }
         }
       },
+      camera: .live,
       version: (
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""

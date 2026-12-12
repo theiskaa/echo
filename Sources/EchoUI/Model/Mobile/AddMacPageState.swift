@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// The page for adding a Mac on iOS: where to get Echo for the Mac, with Share, the field for this device's name until
-/// it first pairs, and two sections. The first holds the Macs found on this network, each with Pair, or in their place
-/// that a look is under way, where to turn Local Network on when a look found none, or that the ones it found are
-/// already paired; its title ends in Look Again. The second holds the field for a Mac's Tailscale name or address,
-/// with Pair.
+/// it first pairs, and three sections. The first scans the code a Mac shows, where the device can scan. The second
+/// holds the Macs found on this network, each with Pair, or in their place that a look is under way, where to turn
+/// Local Network on when a look found none, or that the ones it found are already paired; its title ends in Look
+/// Again. The third holds the field for a Mac's Tailscale name or address, with Pair.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Mac".
   public var title: String
@@ -14,11 +14,13 @@ public struct AddMacPageState: Equatable, Sendable {
   public var share: String
   /// Where Echo for the Mac is downloaded; nil shows no Share.
   public var link: URL?
-  /// That pairing happens near the Mac, where someone clicks Allow, under the first section.
+  /// That pairing happens near the Mac, where someone clicks Allow, under the Macs found.
   public var nearby: String
   /// The field for this device's name, above the Macs found, until it first pairs; nil once it has.
   public var naming: NameFieldState?
-  /// "On this network", the first section's title.
+  /// The section that scans a Mac's code, first on the page; nil where the device can't scan.
+  public var scan: ScanSectionState?
+  /// "On this network", the title over the Macs found.
   public var network: String
   /// The Macs found that this device isn't paired with, in the panel's words.
   public var macs: [PanelMac]
@@ -34,9 +36,9 @@ public struct AddMacPageState: Equatable, Sendable {
   public var openSettings: String
   /// That a look found only Macs already paired, and where they are listed; nil when it found one to pair, or none.
   public var noNew: String?
-  /// "Over Tailscale", the second section's title.
+  /// "Over Tailscale", the last section's title.
   public var tailscale: String
-  /// What to type in the field for a Mac's Tailscale name or address, under the second section.
+  /// What to type in the field for a Mac's Tailscale name or address, under the last section.
   public var typedHint: String
   /// "Name or address", shown in that field while nothing is typed.
   public var typedPlaceholder: String
@@ -44,7 +46,7 @@ public struct AddMacPageState: Equatable, Sendable {
   public var typed: String
   /// Whether what is typed is a name or an address, so its Pair can be pressed.
   public var canPairTyped: Bool
-  /// "Look Again", at the end of the first section's title; nil while a look is under way.
+  /// "Look Again", at the end of the title over the Macs found; nil while a look is under way.
   public var lookAgain: String?
 
   /// Creates the page.
@@ -55,6 +57,7 @@ public struct AddMacPageState: Equatable, Sendable {
     link: URL?,
     nearby: String,
     naming: NameFieldState?,
+    scan: ScanSectionState?,
     network: String,
     macs: [PanelMac],
     pair: String,
@@ -76,6 +79,7 @@ public struct AddMacPageState: Equatable, Sendable {
     self.link = link
     self.nearby = nearby
     self.naming = naming
+    self.scan = scan
     self.network = network
     self.macs = macs
     self.pair = pair

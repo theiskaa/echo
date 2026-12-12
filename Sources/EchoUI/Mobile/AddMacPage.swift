@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The page for adding a Mac on iOS, and what shows while none is known: one column down the page's ground, from its
 /// top. It opens as the Mac's empty page does (``PageIntro``), with Share for where to get Echo for the Mac. Under that
-/// stand the field for this device's name until it first pairs, the Macs found on this network, each with Pair, under
-/// a title that ends in Look Again, and the field for a Mac's Tailscale name or address with Pair. The page is iOS's
+/// stand the field for this device's name until it first pairs, Scan for the code a Mac shows, the Macs found on this
+/// network, each with Pair, under a title that ends in Look Again, and the field for a Mac's Tailscale name or address
+/// with Pair. The page is iOS's
 /// own because pairing starts on it: the Mac's empty page only leads to Setup, and the Macs it finds are rows of its
 /// sidebar. Each of its parts is a view the Mac draws with too.
 struct AddMacPage: View {
@@ -22,12 +23,30 @@ struct AddMacPage: View {
       if let naming = page.naming {
         NameField(field: naming, send: send)
       }
+      scan
       network
       tailscale
     }
     .frame(maxWidth: SheetLayout.column)
     .padding(.top, SheetLayout.columnTop)
     .padding(.bottom, Spacing.xl)
+  }
+
+  // Scan, or in its place why Echo can't use the camera, with Open Settings where the person can turn it on.
+  @ViewBuilder private var scan: some View {
+    if let scan = page.scan {
+      FormGroup(title: scan.title, footnote: scan.footnote, look: look) {
+        if let note = scan.note {
+          NoteRow(text: note, action: scan.openSettings.map { FormAction(title: $0) { send(.openSystemSettings) } })
+        } else {
+          FormRow(symbol: "qrcode.viewfinder", title: scan.code) {
+            Button(scan.title) { send(.scan(.open)) }
+              .buttonStyle(.capsule(.primary, .small))
+              .accessibilityHint(scan.code)
+          }
+        }
+      }
+    }
   }
 
   private var network: some View {
@@ -97,6 +116,18 @@ struct AddMacPage: View {
       }
     }
     .frame(height: 800)
+  }
+
+  #Preview("With Scan, and with the camera off, in a narrow room") {
+    HStack(spacing: 0) {
+      ForEach(PreviewStates.addMacScans, id: \.name) { sample in
+        PageScroll(alignment: .top) {
+          AddMacPage(page: sample.state) { _ in }
+        }
+        .frame(width: 390, height: 720)
+        .background(Palette.page)
+      }
+    }
   }
 
   #Preview("Found, dark, in a narrow room") {

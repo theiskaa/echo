@@ -13,14 +13,16 @@ struct PreviewStatesMobileTests {
   func drawnForTheDevice() {
     let samples = SampleDevice.$current.withValue(.iPhone) { PreviewStates.mobileMains }
     for sample in samples {
+      // The Mac's own menu item names both devices, whichever is in hand.
       let said = Self.words(in: sample.state)
+        .map { $0.replacing("Pair iPhone or iPad", with: "") }
       #expect(!said.contains { $0.contains("iPad") }, "\(sample.name)")
     }
     let named = samples.filter { sample in
       Self.words(in: sample.state)
         .contains { $0.contains("iPhone") }
     }
-    let naming: Set = ["mac", "add-none", "code", "settings-general", "saving-warm", "cant-decode"]
+    let naming: Set = ["mac", "add-none", "code", "settings-general", "saving-warm", "cant-decode", "scan"]
     #expect(naming.isSubset(of: named.map(\.name)))
   }
 

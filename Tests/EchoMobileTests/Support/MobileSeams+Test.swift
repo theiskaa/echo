@@ -5,7 +5,8 @@ import EchoViewer
 extension MobileSeams {
   /// Seams for a test: its own system, clock and dial, a clipboard that holds nothing, a device up since zero, a cool
   /// device on its own Wi-Fi unless the test scripts its signals, haptics as the test says, none unless it does,
-  /// Settings opening as the test records it, and version 1.0, build 7.
+  /// Settings opening as the test records it, a camera that can't scan unless the test gives one, and version 1.0,
+  /// build 7.
   ///
   /// - Parameters:
   ///   - system: What the stage asks of the system.
@@ -16,6 +17,7 @@ extension MobileSeams {
   ///   - openSettings: Opens Echo's page in the system's Settings.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - keyboardChanges: A keyboard being attached or going, as the test says.
+  ///   - camera: The camera that scans a Mac's code.
   /// - Returns: The seams.
   static func test(
     system: StageSystem = .inert,
@@ -25,7 +27,8 @@ extension MobileSeams {
     playsHaptics: Bool = false,
     openSettings: @escaping @MainActor @Sendable () -> Void = {},
     hardwareKeyboard: Bool = true,
-    keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() }
+    keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
+    camera: ScanCamera = .none
   ) -> MobileSeams {
     MobileSeams(
       system: system,
@@ -38,6 +41,7 @@ extension MobileSeams {
       openSettings: openSettings,
       hardwareKeyboard: { hardwareKeyboard },
       hardwareKeyboardChanges: { keyboardChanges },
+      camera: camera,
       version: ("1.0", "7")
     )
   }

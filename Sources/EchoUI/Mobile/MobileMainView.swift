@@ -4,12 +4,14 @@ import SwiftUI
 /// The picture's card (``PictureCard``) stands under the pages from the start, so its size is known before the first
 /// picture comes and doesn't change as the bar shows. In a window that fills its screen a visit has the screen; in a
 /// window nothing of the sort is asked, as the system's overlays there include the window's own buttons. A keyboard
-/// takes none of the picture's room: the card rises at Fit as the state says.
-public struct MobileMainView<Picture: View, Recorder: View>: View {
+/// takes none of the picture's room: the card rises at Fit as the state says. The sheet that scans a Mac's code is up
+/// while the state has one, with the front end's camera in it, and a code read and taken is felt once.
+public struct MobileMainView<Picture: View, Recorder: View, Camera: View>: View {
   let state: MobileMainState
   let send: (MobileEvent) -> Void
   let picture: Picture
   let recorder: Recorder
+  let camera: Camera
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
@@ -34,16 +36,19 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
   ///   - send: Receives what the person does.
   ///   - picture: The Mac's picture, shown while the stage has it.
   ///   - recorder: The view that takes the next key typed while Settings waits for a new control shortcut.
+  ///   - camera: The camera that reads a Mac's code, shown while the scan sheet is up.
   public init(
     state: MobileMainState,
     send: @escaping (MobileEvent) -> Void,
     @ViewBuilder picture: () -> Picture,
-    @ViewBuilder recorder: () -> Recorder
+    @ViewBuilder recorder: () -> Recorder,
+    @ViewBuilder camera: () -> Camera
   ) {
     self.state = state
     self.send = send
     self.picture = picture()
     self.recorder = recorder()
+    self.camera = camera()
   }
 
   /// The view's content.
@@ -163,6 +168,17 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
         .presentationSizing(.form)
       }
     }
+    .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
+      if let scan = state.scan {
+        ScanSheet(state: scan) {
+          send(.scan(.cancel))
+        } camera: {
+          camera
+        }
+        .presentationSizing(.form)
+      }
+    }
+    .sensoryFeedback(.success, trigger: state.scanReads)
   }
 
   @ViewBuilder private var stage: some View {
@@ -320,6 +336,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
             PreviewStates.mobileStandIn(for: sample.state.picture)
           } recorder: {
             EmptyView()
+          } camera: {
+            ScanStandIn()
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }
@@ -337,6 +355,8 @@ public struct MobileMainView<Picture: View, Recorder: View>: View {
             PreviewStates.mobileStandIn(for: sample.state.picture)
           } recorder: {
             EmptyView()
+          } camera: {
+            ScanStandIn()
           }
           .frame(width: PreviewStates.iPadSize.width, height: PreviewStates.iPadSize.height)
         }

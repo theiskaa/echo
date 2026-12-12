@@ -41,10 +41,10 @@ enum MobileWords {
   )
 
   /// Under the field for a Mac's Tailscale name or address: the system doesn't let Echo list the tailnet's Macs, as the
-  /// Mac's own window does, so the person types one.
-  static func typedHint(_ here: Here) -> String {
-    switch here {
-    case .mac, .iPad:
+  /// Mac's own window does, so the person types one, or, where the device can scan, scans the code the Mac shows.
+  static func typedHint(_ here: Here, scans: Bool) -> String {
+    switch (here, scans) {
+    case (.mac, false), (.iPad, false):
       String(
         localized: """
           iPadOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
@@ -52,7 +52,7 @@ enum MobileWords {
           """,
         comment: "Add a Mac on iPad: under the field for a Mac's Tailscale name or address and its Pair"
       )
-    case .iPhone:
+    case (.iPhone, false):
       String(
         localized: """
           iOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
@@ -60,7 +60,90 @@ enum MobileWords {
           """,
         comment: "Add a Mac on iPhone: under the field for a Mac's Tailscale name or address and its Pair"
       )
+    case (.mac, true), (.iPad, true):
+      String(
+        localized: """
+          iPadOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
+          studio.example.ts.net, or its address, or scan the code Echo shows on it.
+          """,
+        comment: "Add a Mac on an iPad that can scan: under the field for a Mac's Tailscale name or address"
+      )
+    case (.iPhone, true):
+      String(
+        localized: """
+          iOS doesn't let Echo see the Macs on your tailnet. Type a Mac's Tailscale name, such as \
+          studio.example.ts.net, or its address, or scan the code Echo shows on it.
+          """,
+        comment: "Add a Mac on an iPhone that can scan: under the field for a Mac's Tailscale name or address"
+      )
     }
+  }
+
+  static let scan = String(
+    localized: "Scan",
+    comment: "Add a Mac: the first section's title and its button, which opens the camera to scan a Mac's code"
+  )
+  static let scanCode = String(
+    localized: "The code Echo shows on your Mac",
+    comment: "Add a Mac: the row beside Scan, what the camera is pointed at"
+  )
+  static let scanFootnote = String(
+    localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu. Only a Mac you are at can be scanned.",
+    comment: "Add a Mac: under Scan, where the Mac shows its code, and that a Mac somewhere else can't be scanned"
+  )
+  static let cameraDenied = String(
+    localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
+    comment: "Add a Mac: in Scan's place once the person said no to the camera, above Open Settings"
+  )
+
+  static func cameraRestricted(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "The camera is off on this iPad.",
+        comment: "Add a Mac on iPad: in Scan's place where the iPad doesn't let its camera be used"
+      )
+    case .iPhone:
+      String(
+        localized: "The camera is off on this iPhone.",
+        comment: "Add a Mac on iPhone: in Scan's place where the iPhone doesn't let its camera be used"
+      )
+    }
+  }
+
+  static let scanTitle = String(localized: "Scan the Code", comment: "The scan sheet's title")
+  static let cancel = String(localized: "Cancel", comment: "The scan sheet: puts it away with nothing scanned")
+
+  static func scanAim(_ here: Here) -> String {
+    switch here {
+    case .mac, .iPad:
+      String(
+        localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPad at the code.",
+        comment: "The scan sheet on iPad: under the camera, how to scan"
+      )
+    case .iPhone:
+      String(
+        localized: "On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this iPhone at the code.",
+        comment: "The scan sheet on iPhone: under the camera, how to scan"
+      )
+    }
+  }
+
+  static let notEchoCode = String(
+    localized: "That isn't an Echo code.",
+    comment: "The scan sheet: under the camera for a moment, after it read something that isn't a Mac's code"
+  )
+  static let newerCode = String(
+    localized: "This code is from a newer Echo. Update Echo, then scan again.",
+    comment: "The scan sheet: under the camera, after it read the code of a Mac whose Echo is newer"
+  )
+  static let yourMac = String(
+    localized: "your Mac",
+    comment: "What a Mac just scanned is called, in a sentence, when its code gave no name"
+  )
+
+  static func scanned(_ name: String) -> String {
+    String(localized: "Scanned \(name).", comment: "VoiceOver: a Mac's code was read; the name is the Mac's")
   }
   static let typedPlaceholder = String(
     localized: "Name or address",
@@ -165,14 +248,23 @@ enum MobileWords {
     )
   }
 
-  static func noRouteAway(_ name: String) -> String {
+  static func noRouteAway(_ name: String, scans: Bool) -> String {
     let name = name.inSentence
+    guard scans else {
+      return String(
+        localized: """
+          Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open \
+          it once from its network, or add it by its Tailscale name.
+          """,
+        comment: "iPad: under Open, on the page of a paired Mac out of reach with no Tailscale route kept"
+      )
+    }
     return String(
       localized: """
         Away from its network, Echo reaches \(name) only over Tailscale. Turn on Tailscale on \(name), then open it \
-        once from its network, or add it by its Tailscale name.
+        once from its network, or add it by its Tailscale name or by scanning its code.
         """,
-      comment: "iPad: under Open, on the page of a paired Mac out of reach with no Tailscale route kept"
+      comment: "A device that can scan: under Open, on the page of a paired Mac out of reach with no route kept"
     )
   }
 

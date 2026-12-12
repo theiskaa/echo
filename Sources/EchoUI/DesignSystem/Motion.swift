@@ -67,6 +67,8 @@ public enum Motion {
   public static let reconnectingChip = Duration.seconds(2)
   /// How long a reconnect goes on before the viewer says what to check and how long it keeps trying.
   public static let stillReconnecting = Duration.seconds(15)
+  /// How long the scan sheet says a read wasn't an Echo code, before it says how to scan again.
+  public static let scanNote = Duration.seconds(2)
   /// How long the prompt holds after its request ran out, saying so, before it fades.
   public static let promptRanOut = Duration.seconds(2)
   /// One crossing of Echo's mark while connecting, in seconds: the disc and the ring trading places.

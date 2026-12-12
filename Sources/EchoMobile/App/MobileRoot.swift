@@ -8,8 +8,10 @@ import SwiftUI
 /// its screen, which hides the status bar while a picture shows in a window that does, and how far up its foot Echo's
 /// own keyboard reaches, which the keys row stands on, moving as the keyboard does; and it gives the scene its title;
 /// it gives the menu bar its items, and Settings the view that takes a new control shortcut's keys. While the person
-/// resizes the window by hand, the stage tells the Mac nothing. Its bar stays across its top (``BarOnTop``). A debug
-/// build launched as a sample draws it instead (``SampleRoot``).
+/// resizes the window by hand, the stage tells the Mac nothing. Its bar stays across its top (``BarOnTop``). The scan
+/// sheet holds the device's camera, which runs as the controller says and hands it each code read. A debug build
+/// launched as a sample draws it instead (``SampleRoot``), and one launched to scan with no camera stands a stand-in
+/// where the camera is, which reads the launch's text (``ScanPin``).
 struct MobileRoot: View {
   /// The kind of device it runs on.
   let kind: DeviceKind
@@ -73,6 +75,10 @@ struct MobileRoot: View {
           #if os(iOS)
             ShortcutResponder(recorder: controller.recorder)
           #endif
+        } camera: {
+          #if os(iOS)
+            camera(of: controller)
+          #endif
         }
         .focusedSceneValue(\.mobileMenu, MobileMenu(state: controller.menu, send: controller.send))
         #if os(iOS)
@@ -89,8 +95,31 @@ struct MobileRoot: View {
       let made = Self.controller(kind: kind)
       controller = made
       made?.enter(phase)
+      #if DEBUG
+        if ScanPin.current?.text != nil {
+          made?.send(.scan(.open))
+        }
+      #endif
     }
   }
+
+  #if os(iOS)
+    // The scan sheet's camera, which hands the controller each code it reads; in a debug build launched to scan with
+    // no camera, a stand-in that reads the launch's text once as it shows.
+    @ViewBuilder
+    private func camera(of controller: MobileController) -> some View {
+      #if DEBUG
+        if let text = ScanPin.current?.text {
+          ScanStandIn()
+            .task { controller.send(.scan(.read(CodeText(text)))) }
+        } else {
+          ScanCameraView(runs: controller.cameraRuns) { controller.send(.scan(.read(CodeText($0)))) }
+        }
+      #else
+        ScanCameraView(runs: controller.cameraRuns) { controller.send(.scan(.read(CodeText($0)))) }
+      #endif
+    }
+  #endif
 
   // This device's key and paired Macs, the look for Macs on this network, and the person's choices, over the app's
   // own seams. iOS can't list Tailscale's devices, so the tailnet lists none. Off iOS, where only tests build this,
@@ -103,6 +132,13 @@ struct MobileRoot: View {
         // A launch that pins a saving step holds it whatever the device says (``SavingPin``).
         if let pin = SavingPin.current {
           seams.signals = pin.signals
+        }
+        // A launch that scans with no camera, or holds a read, does so whatever the device has (``ScanPin``).
+        if let pin = ScanPin.current {
+          seams.scanHold = pin.hold
+          if pin.text != nil {
+            seams.camera = ScanPin.camera
+          }
         }
       #endif
       return MobileController(
