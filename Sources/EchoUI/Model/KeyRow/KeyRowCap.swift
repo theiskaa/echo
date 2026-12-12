@@ -10,7 +10,7 @@ public struct KeyRowCap: Equatable, Sendable {
   /// What VoiceOver reads after its name: a modifier's latch, "Locked", or whether More's tray shows, "Shown".
   public var value: String?
   /// What VoiceOver reads after a pause: what it does, or the gesture that does the same, "Or swipe up with three
-  /// fingers".
+  /// fingers on the screen".
   public var hint: String?
   /// A modifier's latch; nil for a key that doesn't latch.
   public var latch: Latch?

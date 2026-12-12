@@ -146,12 +146,12 @@ nonisolated enum KeyRowWords {
     switch key {
     case .missionControl:
       String(
-        localized: "Or swipe up with three fingers",
+        localized: "Or swipe up with three fingers on the screen",
         comment: "Keys row, VoiceOver: the hint of Mission Control, the gesture that does the same"
       )
     case .appWindows:
       String(
-        localized: "Or swipe down with three fingers",
+        localized: "Or swipe down with three fingers on the screen",
         comment: "Keys row, VoiceOver: the hint of App Windows, the gesture that does the same"
       )
     case .notificationCenter:

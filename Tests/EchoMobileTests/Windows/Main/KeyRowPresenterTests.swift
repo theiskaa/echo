@@ -128,7 +128,7 @@ struct KeyRowPresenterTests {
     let hinted = try [KeyRowKey.missionControl, .appWindows, .notificationCenter]
       .map { try cap($0, in: state).hint }
     let gestures = [
-      "Or swipe up with three fingers", "Or swipe down with three fingers",
+      "Or swipe up with three fingers on the screen", "Or swipe down with three fingers on the screen",
       "Or swipe in from the right edge with two fingers",
     ]
     #expect(hinted == gestures)

@@ -60,7 +60,7 @@
     static var mobileGestureTip: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.controlNote = ControlNote(
-        lead: "Swipe three fingers to switch desktops, or up for Mission Control.",
+        lead: "Swipe three fingers on the screen to switch desktops, or up for Mission Control.",
         keys: nil,
         tail: nil
       )
