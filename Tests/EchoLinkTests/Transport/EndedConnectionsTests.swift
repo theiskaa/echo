@@ -3,19 +3,22 @@ import Testing
 @testable import EchoLink
 
 struct EndedConnectionsTests {
-  @Test("what the shared Mac takes is weighed as it is kept, and what a viewer keeps of its own links is not")
+  @Test("what the shared Mac takes is weighed as it is kept, and what a viewer keeps of its own links weighs nothing")
   func weighed() {
-    let before = EndedConnections.bytes
-    EndedConnections.keep(0, weighing: 7)
-    #expect(EndedConnections.bytes >= before + 7)
-    EndedConnections.keep(0)
-    #expect(EndedConnections.count > 0)
+    let kept = KeptParts(most: 100)
+    kept.keep(0, weighing: 7)
+    kept.keep(0)
+    #expect(kept.bytes == 7)
+    #expect(kept.count == 2)
   }
 
-  @Test("the shared Mac stops only past the most it keeps")
-  func pastMost() {
-    #expect(!EndedConnections.isPast(EndedConnections.most))
-    #expect(EndedConnections.isPast(EndedConnections.most + 1))
+  @Test("what is kept fills as its weight passes the most, from the keeping that passes it, and only then")
+  func fills() {
+    let kept = KeptParts(most: 10)
+    kept.keep(0, weighing: 10)
+    #expect(!kept.filled.hasEnded)
+    kept.keep(0, weighing: 1)
+    #expect(kept.filled.hasEnded)
   }
 
   @Test(

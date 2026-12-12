@@ -70,11 +70,10 @@ public struct LinkListener: Sendable {
   /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/overfull`` once this Mac keeps
   ///   too much of what connections left (`EndedConnections`), ``LinkError/closed`` once cancelled.
   public func run(_ session: @escaping @Sendable (Link) async -> Void) async throws(LinkError) {
-    guard !EndedConnections.isFull else {
+    guard !EndedConnections.filled.hasEnded else {
       throw .overfull
     }
-    let full = Ending()
-    try await Self.listening(until: full) { [identity, advert, port, paired, pace, pause, elapsed] in
+    try await Self.listening(until: EndedConnections.filled) { [identity, advert, port, paired, pace, pause, elapsed] in
       let bonjour = advert.map { advert in
         BonjourListenerProvider(
           name: advert.name,
@@ -87,7 +86,7 @@ public struct LinkListener: Sendable {
         using: LinkParameters.parameters(identity) { _ in true }
           .localPort(NWEndpoint.Port(integerLiteral: port))
       )
-      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired, full: full)
+      let door = Door(doorway: Doorway(pace: pace, now: elapsed), paired: paired)
       try await listener.run { connection in
         await Self.serve(connection, local: identity.keyHash, door: door, pause: pause, session)
       }
@@ -137,12 +136,10 @@ public struct LinkListener: Sendable {
     throw .closed
   }
 
-  // What every connection the listener takes shares: the door, how a paired key is known, and the ending that stops
-  // sharing once too much is kept.
+  // What every connection the listener takes shares: the door, and how a paired key is known.
   private struct Door: Sendable {
     let doorway: Doorway
     let paired: @Sendable (KeyHash) async -> Bool
-    let full: Ending
   }
 
   // A connection that hasn't opened all three lanes in time is dropped, so a half-open one holds nothing, and one
@@ -163,9 +160,6 @@ public struct LinkListener: Sendable {
     // that cleanup holds, and macOS 26.2 stops the process (2026-12-05, and 2026-12-09 on a viewer's probe that hung
     // up as its lanes opened, let go at the lane limit). It is still cancelled as `serve` returns.
     EndedConnections.keep(connection, weighing: EndedConnections.connection)
-    if EndedConnections.isFull {
-      door.full.finish()
-    }
     // Read while the connection is still being set up: Network names the other end only in its path by then (macOS
     // 27, loopback). Only a finished handshake proves it.
     let address = DoorAddress(connection.currentPath?.remoteEndpoint)

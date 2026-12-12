@@ -24,13 +24,13 @@ package enum EndedConnections {
   /// that between launches, while it takes a flood of some 50,000 connections, half a gigabyte, to stop it.
   package static let most = 512_000_000
 
-  private static let kept = Mutex<(parts: [any Sendable], bytes: Int)>(([], 0))
+  private static let kept = KeptParts(most: most)
 
   /// Keeps what holds an ended connection's streams for as long as Echo runs.
   ///
   /// - Parameter parts: A link, or what holds its streams.
   package static func keep(_ parts: any Sendable) {
-    keep(parts, weighing: 0)
+    kept.keep(parts)
   }
 
   /// Keeps a connection or stream another Mac made the shared Mac take, for as long as Echo runs, and weighs it.
@@ -39,32 +39,16 @@ package enum EndedConnections {
   ///   - parts: The connection or stream.
   ///   - bytes: What it costs, about: ``connection`` or ``stream``.
   package static func keep(_ parts: any Sendable, weighing bytes: Int) {
-    kept.withLock { kept in
-      kept.parts.append(parts)
-      kept.bytes += bytes
-    }
+    kept.keep(parts, weighing: bytes)
   }
 
   /// How many are kept.
   package static var count: Int {
-    kept.withLock { $0.parts.count }
+    kept.count
   }
 
-  /// What the shared Mac keeps, weighed.
-  package static var bytes: Int {
-    kept.withLock { $0.bytes }
-  }
-
-  /// Whether what the shared Mac keeps is past ``most``.
-  package static var isFull: Bool {
-    isPast(bytes)
-  }
-
-  /// Whether so much kept is past ``most``.
-  ///
-  /// - Parameter bytes: What is kept, weighed.
-  /// - Returns: Whether it is.
-  static func isPast(_ bytes: Int) -> Bool {
-    bytes > most
+  /// Fires once what the shared Mac keeps is past ``most``, from the keeping that passed it.
+  package static var filled: Ending {
+    kept.filled
   }
 }
