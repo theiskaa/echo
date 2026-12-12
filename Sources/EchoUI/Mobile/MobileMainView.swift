@@ -15,7 +15,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   let camera: Camera
   let live: Live
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.windowFillsScreen) private var fillsScreen
   @Environment(\.keyboardRoom) private var keyboardRoom
@@ -58,17 +57,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   /// The view's content.
   public var body: some View {
-    NavigationSplitView(
-      columnVisibility: Binding(
-        get: { state.columns.visibility },
-        set: {
-          if let made = MobileColumns($0, oneColumn: oneColumn) {
-            send(.columns(made))
-          }
-        }
-      ),
-      preferredCompactColumn: Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
-    ) {
+    NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
         home: state.home,
         chosen: state.chosenRow(oneColumn: oneColumn),
@@ -78,72 +67,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         send: send
       )
     } detail: {
-      ZStack {
-        // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar
-        // that shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the
-        // home indicator, which the window's own safe area holds. The keys row is in the room, after the picture to
-        // VoiceOver.
-        PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
-          PictureCard(state: state.picture, cover: room.cover, tipDone: { send(.trackpadTipDone) }) {
-            picture
-          }
-          .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
-          .opacity(showsPicture ? 1 : 0)
-          .accessibilityHidden(!showsPicture)
-          keyRow
-        }
-        .onGeometryChange(for: CGSize.self) { proxy in
-          proxy.size
-        } action: { size in
-          wholeRoom = size
-        }
-        .overlay(alignment: .bottom) {
-          loneStrip
-        }
-        .padding(cardInsets)
-        .ignoresSafeArea(edges: [.horizontal, .bottom])
-        stage
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
-        if let gestures = state.gestures {
-          GestureList(state: gestures) { send(.closeGestures) }
-            .presentationSizing(.form)
-        }
-      }
-      .onChange(of: room, initial: true) { _, room in
-        send(.pictureRoom(room))
-      }
-      .background {
-        // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
-        ground
-          .ignoresSafeArea()
-      }
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.width
-      } action: { width in
-        pageWidth = width
-      }
-      .toolbarTitleDisplayMode(.inline)
-      // With the editor's role the system's bar keeps its title at the leading side, in any room.
-      .toolbarRole(.editor)
-      #if os(iOS)
-        .toolbarBackground(Palette.page, for: .navigationBar)
-        .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
-      #endif
-      .toolbar {
-        if let bar = state.bar {
-          MobileToolbar(
-            bar: bar,
-            windowItems: state.windowItems,
-            savingCard: state.savingCard,
-            width: pageWidth,
-            oneColumn: oneColumn,
-            reduceMotion: reduceMotion,
-            send: send
-          )
-        }
-      }
+      page
     }
     // While a picture shows, no keyboard makes room here: iPadOS gives this room for any app's keyboard, another's
     // beside Echo too, and within the split view's page it is counted twice. The keys row stands on Echo's own keyboard
@@ -193,11 +117,101 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .sensoryFeedback(.success, trigger: state.scanReads)
   }
 
+  // The page beside the list: the picture's room, the stage's page over it, and the visit's bar.
+  private var page: some View {
+    ZStack {
+      pictureRoom
+      stage
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
+      if let gestures = state.gestures {
+        GestureList(state: gestures) { send(.closeGestures) }
+          .presentationSizing(.form)
+      }
+    }
+    .onChange(of: room, initial: true) { _, room in
+      send(.pictureRoom(room))
+    }
+    .background {
+      // Under the keyboard too: its glass shows what stands behind it, which is the window's black otherwise.
+      ground
+        .ignoresSafeArea()
+    }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.width
+    } action: { width in
+      pageWidth = width
+    }
+    .toolbarTitleDisplayMode(.inline)
+    // With the editor's role the system's bar keeps its title at the leading side, in any room.
+    .toolbarRole(.editor)
+    #if os(iOS)
+      .toolbarBackground(Palette.page, for: .navigationBar)
+      .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
+    #endif
+    .toolbar {
+      if let bar = state.bar {
+        MobileToolbar(
+          bar: bar,
+          windowItems: state.windowItems,
+          savingCard: state.savingCard,
+          width: pageWidth,
+          oneColumn: oneColumn,
+          reduceMotion: reduceMotion,
+          send: send
+        )
+      }
+    }
+  }
+
+  // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar that
+  // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
+  // which the window's own safe area holds. The keys row is in the room, after the picture to VoiceOver.
+  private var pictureRoom: some View {
+    PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
+      PictureCard(state: state.picture, cover: room.cover, tipDone: { send(.trackpadTipDone) }) {
+        picture
+      }
+      .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
+      .opacity(showsPicture ? 1 : 0)
+      .accessibilityHidden(!showsPicture)
+      keyRow
+    }
+    .onGeometryChange(for: CGSize.self) { proxy in
+      proxy.size
+    } action: { size in
+      wholeRoom = size
+    }
+    .overlay(alignment: .bottom) {
+      loneStrip
+    }
+    .padding(cardInsets)
+    .ignoresSafeArea(edges: [.horizontal, .bottom])
+  }
+
+  // The columns in sight, as the state has them; the person's change of them is sent.
+  private var columns: Binding<NavigationSplitViewVisibility> {
+    Binding(
+      get: { state.columns.visibility },
+      set: {
+        if let made = MobileColumns($0, oneColumn: oneColumn) {
+          send(.columns(made))
+        }
+      }
+    )
+  }
+
+  // The column in front where the window is one column wide; the system's way back to the list is sent.
+  private var front: Binding<NavigationSplitViewColumn> {
+    Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
+  }
+
   @ViewBuilder private var stage: some View {
     switch state.stage {
     case .mac(let page):
       PageScroll {
-        macPage(page)
+        HomeMacPage(shown: page, send: send)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
     case .add(let page):
@@ -259,37 +273,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How much of the room over the row the strip takes while it shows, with the lift under it.
   private var stripRoom: CGFloat {
     state.strip == nil ? .zero : stripHeight + KeyRowLayout.lift
-  }
-
-  // A Mac's page with what iOS adds in its two slots: above Open the name's field, as wide as the page once text is at
-  // an accessibility size, where a name is cut in less; below it the away note, a paired Mac's facts, and the links
-  // that rename and forget it.
-  private func macPage(_ shown: MobileMacPageState) -> some View {
-    MacPage(
-      page: shown.page,
-      send: { send(.main($0)) },
-      above: {
-        if let naming = shown.naming {
-          NameField(field: naming, send: send)
-            .frame(maxWidth: textSize.isAccessibilitySize ? nil : MainLayout.nameField)
-        }
-      },
-      below: {
-        if let away = shown.away {
-          FormGroup(look: .page) {
-            NoteRow(text: away.text, action: FormAction(title: away.addByName) { send(.main(.select(.add))) })
-          }
-          .padding(.top, Spacing.s)
-        }
-        if let facts = shown.facts {
-          MacFacts(facts: facts, send: send)
-            .padding(.top, Spacing.m)
-        }
-        if let links = shown.links {
-          MacPageLinks(links: links, id: shown.page.id, editor: shown.page.editor, send: send)
-        }
-      }
-    )
   }
 
   // What the page stands on: the lists' ground under a page of lists, the visit's own under a visit.

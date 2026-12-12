@@ -31,18 +31,7 @@ struct HomeList<Live: View>: View {
     GeometryReader { room in
       ScrollView {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
-          if let open = home.openNow {
-            section(open.heading) {
-              OpenNowCard(card: open, live: live) { send(.showVisit) }
-                .onScrollVisibilityChange { cardScrolledIn = $0 }
-                .contextMenu { menu(for: open.id, details: false) }
-                .accessibilityActions { menu(for: open.id, details: false) }
-                .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
-                  send(.settings(.editor($0)))
-                }
-            }
-            .transition(entrance)
-          }
+          openNow
           if !home.macs.isEmpty {
             section(home.heading) {
               rows
@@ -55,13 +44,7 @@ struct HomeList<Live: View>: View {
             HomeEmpty(empty: empty, add: oneColumn ? { send(.main(.select(.add))) } : nil)
               .frame(maxWidth: .infinity)
           }
-          if oneColumn, let hint = home.hint {
-            Text(hint)
-              .font(Typography.caption)
-              .foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.horizontal, HomeLayout.headingInset)
-          }
+          menuHint
         }
         .frame(maxWidth: SheetLayout.column, alignment: .leading)
         .padding(.horizontal, HomeLayout.inset)
@@ -95,6 +78,33 @@ struct HomeList<Live: View>: View {
       ToolbarItem(placement: .primaryAction) {
         Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
       }
+    }
+  }
+
+  // The Mac open here in its card, under its heading: its tap goes back to the visit, and it has a paired Mac's menu.
+  @ViewBuilder private var openNow: some View {
+    if let open = home.openNow {
+      section(open.heading) {
+        OpenNowCard(card: open, live: live) { send(.showVisit) }
+          .onScrollVisibilityChange { cardScrolledIn = $0 }
+          .contextMenu { menu(for: open.id, details: false) }
+          .accessibilityActions { menu(for: open.id, details: false) }
+          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .trailing) {
+            send(.settings(.editor($0)))
+          }
+      }
+      .transition(entrance)
+    }
+  }
+
+  // The line under the list one column wide, saying what a row's menu holds.
+  @ViewBuilder private var menuHint: some View {
+    if oneColumn, let hint = home.hint {
+      Text(hint)
+        .font(Typography.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, HomeLayout.headingInset)
     }
   }
 

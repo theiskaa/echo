@@ -21,71 +21,91 @@ struct AddMacPage: View {
       if let scan = page.scan {
         ScanHero(hero: scan, send: send)
       }
-      if let seenAs = page.seenAs {
-        HStack(spacing: Spacing.s) {
-          Text(seenAs.text(quiet: .secondary, strong: .primary))
-            .font(Typography.small)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          Button(seenAs.change) { send(.deviceName) }
-            .buttonStyle(.capsule(.quiet, .small))
-        }
-        .padding(.horizontal, Spacing.xs)
-      }
-      if let network = page.network {
-        FormGroup(title: network, look: look) {
-          if let looking = page.looking {
-            LookingRow(title: looking, inset: look.rowInset.leading, height: look.rowHeight)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-          ForEach(page.macs) { mac in
-            FormRow(symbol: mac.symbol, title: mac.name) {
-              Button(page.pair) { send(.main(.open(id: mac.id))) }
-                .buttonStyle(.capsule(.quiet, .small))
-                .disabled(!mac.canOpen)
-            }
-          }
-          if let localNetwork = page.localNetwork {
-            NoteRow(text: localNetwork, action: FormAction(title: page.openSettings) { send(.openSystemSettings) })
-          }
-        }
-      }
-      FormGroup(title: page.tailscale, look: look, rowsLead: .nothing) {
-        FormRow {
-          TextField(
-            page.tailscale,
-            text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
-            prompt: Text(page.typedPlaceholder)
-          )
-          .rowField()
-          .submitLabel(.go)
-          .onSubmit { send(.pairTyped) }
-        } trailing: {
-          if page.canPairTyped {
-            Button(page.pair) { send(.pairTyped) }
-              .buttonStyle(.capsule(.quiet, .small))
-              .transition(.opacity)
-          }
-        }
-      }
-      .modifier(ClearOfKeyboard())
-      HStack(spacing: Spacing.s) {
-        Text(page.getEcho)
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        if let link = page.link {
-          ShareLink(page.share, item: link)
-            .buttonStyle(.capsule(.quiet, .small))
-        }
-      }
-      .padding(.horizontal, Spacing.xs)
+      seenAsLine
+      nearby
+      byName
+      getEcho
     }
     .frame(maxWidth: SheetLayout.column)
     .padding(.top, Spacing.s)
     .padding(.bottom, Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
+  }
+
+  // The name Macs see this device as, with the button that changes it.
+  @ViewBuilder private var seenAsLine: some View {
+    if let seenAs = page.seenAs {
+      HStack(spacing: Spacing.s) {
+        Text(seenAs.text(quiet: .secondary, strong: .primary))
+          .font(Typography.small)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Button(seenAs.change) { send(.deviceName) }
+          .buttonStyle(.capsule(.quiet, .small))
+      }
+      .padding(.horizontal, Spacing.xs)
+    }
+  }
+
+  // The Macs on this network, to pair with: looking, a row each, and the note where the network is closed to Echo.
+  @ViewBuilder private var nearby: some View {
+    if let network = page.network {
+      FormGroup(title: network, look: look) {
+        if let looking = page.looking {
+          LookingRow(title: looking, inset: look.rowInset.leading, height: look.rowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        ForEach(page.macs) { mac in
+          FormRow(symbol: mac.symbol, title: mac.name) {
+            Button(page.pair) { send(.main(.open(id: mac.id))) }
+              .buttonStyle(.capsule(.quiet, .small))
+              .disabled(!mac.canOpen)
+          }
+        }
+        if let localNetwork = page.localNetwork {
+          NoteRow(text: localNetwork, action: FormAction(title: page.openSettings) { send(.openSystemSettings) })
+        }
+      }
+    }
+  }
+
+  // A Mac by its name or address, typed, with Pair once there is something to pair with.
+  private var byName: some View {
+    FormGroup(title: page.tailscale, look: look, rowsLead: .nothing) {
+      FormRow {
+        TextField(
+          page.tailscale,
+          text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
+          prompt: Text(page.typedPlaceholder)
+        )
+        .rowField()
+        .submitLabel(.go)
+        .onSubmit { send(.pairTyped) }
+      } trailing: {
+        if page.canPairTyped {
+          Button(page.pair) { send(.pairTyped) }
+            .buttonStyle(.capsule(.quiet, .small))
+            .transition(.opacity)
+        }
+      }
+    }
+    .modifier(ClearOfKeyboard())
+  }
+
+  // Where a Mac gets Echo, with the link to send it.
+  private var getEcho: some View {
+    HStack(spacing: Spacing.s) {
+      Text(page.getEcho)
+        .font(Typography.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if let link = page.link {
+        ShareLink(page.share, item: link)
+          .buttonStyle(.capsule(.quiet, .small))
+      }
+    }
+    .padding(.horizontal, Spacing.xs)
   }
 }
 

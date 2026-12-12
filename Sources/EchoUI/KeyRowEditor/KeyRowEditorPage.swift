@@ -19,27 +19,10 @@ struct KeyRowEditorPage: View {
         KeyRowEditorPreview(state: state.preview, width: state.previewWidth) { mode = $0 }
       } footer: {
         if let mode {
-          Text(mode == .fits ? state.fits : state.scrolls)
+          Text(state.line(for: mode))
         }
       }
-      ForEach(state.parts, id: \.part) { part in
-        Section {
-          ForEach(part.rows) { row in
-            placed(row)
-              .deleteDisabled(!row.removable)
-          }
-          .onMove { send(.reorder(part.part, $0, $1)) }
-          .onDelete { offsets in
-            for offset in offsets {
-              send(.remove(part.rows[offset].key))
-            }
-          }
-        } header: {
-          Text(part.title)
-        } footer: {
-          Text(part.footnote)
-        }
-      }
+      parts
       Section {
         KeyRowEditorRow(row: state.more)
         Toggle(state.arrows.title, isOn: Binding(get: { state.arrows.isOn }, set: { send(.arrows($0)) }))
@@ -48,18 +31,7 @@ struct KeyRowEditorPage: View {
       } footer: {
         Text(state.rightFootnote)
       }
-      Section(state.addTitle) {
-        ForEach(state.groups, id: \.title) { group in
-          DisclosureGroup(group.title) {
-            ForEach(group.rows) { row in
-              adding(row)
-            }
-            if let new = group.new {
-              Button(new) { send(.newShortcut) }
-            }
-          }
-        }
-      }
+      keysToAdd
       Section {
         Button(state.reset, role: .destructive) { asksReset = true }
       }
@@ -79,6 +51,44 @@ struct KeyRowEditorPage: View {
       Text(state.resetQuestion.message)
     }
     .animation(Motion.strong(Motion.crossFade), value: state.parts)
+  }
+
+  // The left card, the middle and More: each one's keys, to drag into a new order and to remove.
+  private var parts: some View {
+    ForEach(state.parts, id: \.part) { part in
+      Section {
+        ForEach(part.rows) { row in
+          placed(row)
+            .deleteDisabled(!row.removable)
+        }
+        .onMove { send(.reorder(part.part, $0, $1)) }
+        .onDelete { offsets in
+          for offset in offsets {
+            send(.remove(part.rows[offset].key))
+          }
+        }
+      } header: {
+        Text(part.title)
+      } footer: {
+        Text(part.footnote)
+      }
+    }
+  }
+
+  // The keys in no part, in the catalog's groups, each to add.
+  private var keysToAdd: some View {
+    Section(state.addTitle) {
+      ForEach(state.groups, id: \.title) { group in
+        DisclosureGroup(group.title) {
+          ForEach(group.rows) { row in
+            adding(row)
+          }
+          if let new = group.new {
+            Button(new) { send(.newShortcut) }
+          }
+        }
+      }
+    }
   }
 
   // A key in a part: its face and name, and its menu, which moves it, edits a shortcut of the person's own, or removes
