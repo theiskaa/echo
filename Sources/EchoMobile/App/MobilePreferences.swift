@@ -15,7 +15,7 @@ import Observation
 /// zoom the picture zooms to as the keyboard comes over text too small to type into.
 @Observable
 final class MobilePreferences {
-  private enum Key {
+  nonisolated private enum Key {
     static let name = "name"
     static let lastOpened = "lastOpened"
     static let choice = "choice"
@@ -201,8 +201,8 @@ final class MobilePreferences {
       ]
     )
     name = defaults.string(forKey: Key.name)
-    let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
-    lastOpened = opened.mapValues(Date.init(timeIntervalSinceReferenceDate:))
+    let macs = Self.keptMacs(in: defaults)
+    lastOpened = macs.lastOpened
     let kept = defaults.string(forKey: Key.choice)
     choice = kept.flatMap(MobileChoice.init(rawValue:)) ?? MobileChoice()
     left = defaults.string(forKey: Key.left)
@@ -246,10 +246,22 @@ final class MobilePreferences {
     zooms =
       defaults.data(forKey: Key.zooms)
       .flatMap { try? decoder.decode([String: [String: KeptZoom]].self, from: $0) } ?? [:]
-    // Looks from another version that no longer read are dropped: each Mac shows its own name and icon again.
-    macLooks =
+    macLooks = macs.looks
+  }
+
+  /// The names and icons chosen for the Macs and when each was last opened, as kept now, for a reader with no window:
+  /// nothing is registered or written. Looks from another version that no longer read are dropped: each Mac shows its
+  /// own name and icon again.
+  ///
+  /// - Parameter defaults: Where they are kept.
+  /// - Returns: The looks, and when each Mac was last opened, by its paired key or else its address.
+  nonisolated static func keptMacs(in defaults: UserDefaults) -> (looks: MacLooks, lastOpened: [String: Date]) {
+    let opened = defaults.dictionary(forKey: Key.lastOpened) as? [String: Double] ?? [:]
+    let decoder = JSONDecoder()
+    let looks =
       defaults.data(forKey: Key.macLooks)
       .flatMap { try? decoder.decode(MacLooks.self, from: $0) } ?? MacLooks()
+    return (looks, opened.mapValues(Date.init(timeIntervalSinceReferenceDate:)))
   }
 
   /// The choices for the keys that go to the Mac.

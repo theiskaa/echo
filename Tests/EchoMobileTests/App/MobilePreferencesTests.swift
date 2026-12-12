@@ -23,6 +23,23 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(defaults, kind: .iPad).left == nil)
   }
 
+  @Test("what is kept for the Macs reads the same with no window as the window keeps it, and nothing until then")
+  func keptMacs() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    #expect(MobilePreferences.keptMacs(in: defaults).looks == MacLooks())
+    #expect(MobilePreferences.keptMacs(in: defaults).lastOpened.isEmpty)
+    let preferences = MobilePreferences(defaults, kind: .iPad)
+    var looks = MacLooks()
+    looks.keep(MacLook(name: "Desk", icon: .iMac), for: "key c3R1ZGlv")
+    preferences.macLooks = looks
+    let opened = Date(timeIntervalSinceReferenceDate: 786_000_000)
+    preferences.lastOpened["key c3R1ZGlv"] = opened
+    let kept = MobilePreferences.keptMacs(in: defaults)
+    #expect(kept.looks == looks)
+    #expect(kept.lastOpened == ["key c3R1ZGlv": opened])
+  }
+
   @Test("the keys row is the standard one until the person arranges it, and their row and shortcuts are kept")
   func keepsKeyRow() throws {
     let suite = try TestDefaults()
