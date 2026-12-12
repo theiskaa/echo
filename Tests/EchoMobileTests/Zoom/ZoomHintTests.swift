@@ -37,29 +37,24 @@ struct ZoomHintTests {
     #expect(hint.goes(after: last + .milliseconds(400)) == Motion.zoomHintHold - .milliseconds(400))
   }
 
-  @Test("past Fit the outline shows the part that shows, in the display's shape")
-  func outlineShowsThePart() {
-    let outline = ZoomHint.outline(CGSize(width: 2880, height: 1800))
-    #expect(outline.width == ZoomHintLook.outline)
-    #expect(abs(outline.height - ZoomHintLook.outline * 0.625) < 0.0001)
-    let part = ZoomHint.part(CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.5), in: outline)
-    #expect(
-      part == CGRect(x: outline.width / 4, y: outline.height / 2, width: outline.width / 2, height: outline.height / 2)
-    )
-    #expect(ZoomHint.showsOutline(zoomed: true, largeText: false))
-    #expect(!ZoomHint.showsOutline(zoomed: false, largeText: false))
-  }
-
-  @Test("at the accessibility text sizes only the figure shows")
-  func largeTextFigureOnly() {
-    #expect(!ZoomHint.showsOutline(zoomed: true, largeText: true))
-  }
-
-  @Test("the figure says Fit at Fit and whole percents past it")
+  @Test("the hint says Fit at Fit, Actual size at 100%, and otherwise how many times Fit it is, to a tenth")
   func figure() {
-    #expect(ZoomHint.figure(0.27, fit: 0.27, fitName: fitName) == fitName)
-    #expect(ZoomHint.figure(1, fit: 0.27, fitName: fitName) == "100%")
-    #expect(ZoomHint.figure(0.6234, fit: 0.27, fitName: fitName) == "62%")
-    #expect(ZoomHint.figure(2, fit: 0.27, fitName: fitName) == "200%")
+    #expect(words(0.27, fit: 0.27) == "Fit")
+    #expect(words(1, fit: 0.27) == "Actual size")
+    #expect(words(1.003, fit: 0.27) == "Actual size")
+    #expect(words(0.54, fit: 0.27) == "2×")
+    #expect(words(0.945, fit: 0.27) == "3.5×")
+    #expect(words(0.6234, fit: 0.27) == "2.3×")
+  }
+
+  @Test("on a phone a zoom a person calls big never reads as under a hundred percent")
+  func phoneZoomReadsAsTimesFit() {
+    let fit: CGFloat = 0.25
+    #expect(words(0.79, fit: fit) == "3.2×")
+  }
+
+  // The hint's words for a zoom, in a region that writes a tenth after a point.
+  private func words(_ value: CGFloat, fit: CGFloat) -> String {
+    ZoomHint.figure(value, fit: fit, fitName: "Fit", actualName: "Actual size")
   }
 }

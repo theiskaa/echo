@@ -18,6 +18,8 @@
 
     /// Whether a point of the stage is in the room around the picture rather than on it.
     var beside: (CGPoint) -> Bool = { _ in false }
+    /// Whether a touch on a view over the stage is that view's alone, as the zoom hint's and the map's are.
+    var aside: (UIView?) -> Bool = { _ in false }
     /// Where the Mac's pointer goes for a swipe in from an edge, as its pan would begin; nil outside the bands.
     var edge: (UIPanGestureRecognizer) -> CGPoint? = { _ in nil }
     /// A finger landed: told once for each touch.
@@ -194,6 +196,9 @@
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      guard !aside(touch.view) else {
+        return false
+      }
       let reaches = GestureOrder.reachesBeside(
         kind(of: gestureRecognizer),
         controlling: controlling,

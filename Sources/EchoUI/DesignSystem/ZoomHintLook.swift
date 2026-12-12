@@ -1,32 +1,36 @@
 import SwiftUI
 
-/// The zoom hint on iOS, the small capsule under the bar while the person moves the view of the Mac's picture, as the
-/// stage draws it without SwiftUI: the overlay chip's look, smaller, with the zoom in figures and a tiny outline of the
-/// Mac's display with the part that shows filled in.
+/// The zoom hint on iOS, the small capsule under the bar while the person moves the view of the Mac's picture, and the
+/// map of the Mac's display in the corner while zoomed, as the stage draws them without SwiftUI: the overlay chip's
+/// look, smaller, the hint with the zoom in words and the map with the part that shows outlined.
 public enum ZoomHintLook {
   /// Its ground, as the overlay chips'.
   public static let ground = Palette.overlay
-  /// Its figure and the outline's line.
+  /// Its words, and the map's lines.
   public static let ink = Palette.overlayText
-  /// How much of the ink the outline's line takes.
+  /// How much of the ink the map's outline takes.
   public static let line = 0.7
-  /// How much of the ink the outline's line takes with Increase Contrast.
+  /// How much of the ink the map's outline takes with Increase Contrast.
   public static let lineStrong = 1.0
-  /// How much of the ink the part that shows takes.
-  public static let part = 0.45
-  /// How much of the ink the part that shows takes with Increase Contrast.
-  public static let partStrong = 0.8
-  /// How wide the outline's line is.
+  /// How much of the ink fills the part that shows, outlined in the ink.
+  public static let part = 0.3
+  /// How much of the ink fills the part that shows with Increase Contrast.
+  public static let partStrong = 0.6
+  /// How wide the map's lines are.
   public static let lineWidth: CGFloat = 1
-  /// How wide the outline is; its height follows the display's shape.
-  public static let outline: CGFloat = 40
-  /// The outline's corner.
-  public static let outlineCorner: CGFloat = 2
+  /// The room the map fits the display's shape into, in the corner of what shows of the picture.
+  public static let map = CGSize(width: 84, height: 54)
+  /// The map's corner.
+  public static let mapCorner: CGFloat = 9
+  /// The corner of the part that shows in the map.
+  public static let partCorner: CGFloat = 2
+  /// How far in from the corner of what shows of the picture the map stands.
+  public static let mapInset = Spacing.s
   /// The capsule's height at the default text size; it grows with the figure.
   public static let height: CGFloat = 28
   /// The room inside the capsule's ends.
   public static let padding = Spacing.m
-  /// The room between the figure and the outline.
+  /// The room over and under the words, at the larger text sizes.
   public static let gap = Spacing.s
   /// How far under the top of what shows the capsule stands.
   public static let top = Spacing.s

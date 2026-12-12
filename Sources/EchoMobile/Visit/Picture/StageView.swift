@@ -26,6 +26,8 @@
     let card = StageCard()
     /// The zoom hint, under the bar while the person moves the view by hand.
     let hint = StageZoomHint()
+    /// The map of the display in the corner of what shows of the picture, while zoomed past Fit.
+    let map = StageZoomMap()
     /// When the zoom hint shows.
     var hintRule = ZoomHint()
     /// The wait before the zoom hint goes, while it shows.
@@ -116,6 +118,7 @@
       addSubview(card.edge)
       addSubview(ring)
       addSubview(hint)
+      addSubview(map)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -143,6 +146,21 @@
       addPencil()
       gestures.beside = { [weak self] in
         self?.onPicture($0) == false
+      }
+      gestures.aside = { [weak self] view in
+        view != nil && (view === self?.hint || view === self?.map)
+      }
+      hint.tapped = { [weak self] in
+        self?.zoom(to: .fit)
+      }
+      map.tapped = { [weak self] in
+        self?.zoom(to: .fit)
+      }
+      map.dragged = { [weak self] place in
+        guard let self, let shown = pane?.zoom else {
+          return
+        }
+        zoom(to: shown, middle: place)
       }
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.stage = ShowingStage(
@@ -359,6 +377,7 @@
       }
       coverChanged = false
       placeShown()
+      mapFollows(scale: 1, offset: scroller.contentOffset)
       placeTyper()
       placePointer()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))

@@ -223,6 +223,10 @@ enum MobileWords {
     }
   }
 
+  static let actualSize = String(
+    localized: "Actual size",
+    comment: "The zoom hint on the Mac's picture at 100%, one of the Mac's points to a point of the screen"
+  )
   static let zoomIn = String(localized: "Zoom In", comment: "VoiceOver: an action on the Mac's picture, a step closer")
   static let zoomOut = String(localized: "Zoom Out", comment: "VoiceOver: an action on the Mac's picture, a step back")
 

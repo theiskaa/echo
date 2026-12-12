@@ -5,9 +5,8 @@ import Foundation
 /// When the zoom hint shows, and what it says: it shows as the person moves the view by hand, a pinch, a pan, a double
 /// tap, a key, a menu, the bar, the pointer's push or glide, or a kept zoom opening, holds while they go on, and goes
 /// ``Motion/zoomHintHold`` after the last; the caret's moves and the typing zoom never show it, as the person is
-/// watching the caret and the keyboard says why. It says the zoom in whole percents, "Fit" at Fit, and past Fit a
-/// tiny outline of the Mac's display with the part that shows, which at the accessibility text sizes goes, leaving
-/// the figure. Pure.
+/// watching the caret and the keyboard says why. It says the zoom as a person sees it: "Fit" at Fit, "Actual size" at
+/// 100%, and otherwise how many times Fit it is, "2×" or "3.5×"; the map in the corner says where (``ZoomMap``). Pure.
 nonisolated struct ZoomHint: Equatable {
   /// What moved the view.
   enum Mover: Equatable {
@@ -57,19 +56,25 @@ nonisolated struct ZoomHint: Equatable {
     moved = nil
   }
 
-  /// The zoom in figures: Fit's name at Fit, else whole percents, "62%".
+  /// The zoom in words: Fit's name at Fit, Actual Size's at 100%, one of the Mac's points to a point of the screen,
+  /// and otherwise how many times Fit it is, to a tenth where it isn't whole: "2×", "3.5×".
   ///
   /// - Parameters:
   ///   - value: The zoom shown, in screen points for each of the Mac's points.
   ///   - fit: The room's Fit.
   ///   - fitName: Fit's name.
-  /// - Returns: The figure.
-  static func figure(_ value: CGFloat, fit: CGFloat, fitName: String) -> String {
+  ///   - actualName: Actual Size's name.
+  /// - Returns: The words.
+  static func figure(_ value: CGFloat, fit: CGFloat, fitName: String, actualName: String) -> String {
     guard pastFit(value, fit: fit) else {
       return fitName
     }
-    return Double(value)
-      .formatted(.percent.precision(.fractionLength(0)))
+    guard abs(value - 1) > atActual else {
+      return actualName
+    }
+    let times = Double(value / fit)
+      .formatted(.number.precision(.fractionLength(0...1)))
+    return "\(times)×"
   }
 
   /// Whether a zoom shown is past Fit, beyond what rounding at Fit leaves.
@@ -82,47 +87,8 @@ nonisolated struct ZoomHint: Equatable {
     value > fit * (1 + atFit)
   }
 
-  /// The outline of the Mac's display: ``ZoomHintLook/outline`` wide, in its shape.
-  ///
-  /// - Parameter display: The display's size.
-  /// - Returns: The outline's size; none for a display of no size.
-  static func outline(_ display: CGSize) -> CGSize {
-    guard display.width > 0, display.height > 0 else {
-      return .zero
-    }
-    return CGSize(width: ZoomHintLook.outline, height: ZoomHintLook.outline * display.height / display.width)
-  }
-
-  /// The part that shows, filled in the outline.
-  ///
-  /// - Parameters:
-  ///   - shown: What of the display shows, as shares of it.
-  ///   - outline: The outline's size.
-  /// - Returns: Its frame in the outline.
-  static func part(_ shown: CGRect, in outline: CGSize) -> CGRect {
-    let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
-    let part = shown.intersection(whole)
-    guard !part.isNull else {
-      return .zero
-    }
-    return CGRect(
-      x: part.minX * outline.width,
-      y: part.minY * outline.height,
-      width: part.width * outline.width,
-      height: part.height * outline.height
-    )
-  }
-
-  /// Whether the outline shows: past Fit, and not at the accessibility text sizes, where the figure alone stays.
-  ///
-  /// - Parameters:
-  ///   - zoomed: Whether the zoom is past Fit.
-  ///   - largeText: Whether the person's text is at an accessibility size.
-  /// - Returns: Whether it shows.
-  static func showsOutline(zoomed: Bool, largeText: Bool) -> Bool {
-    zoomed && !largeText
-  }
-
-  // How near Fit, as a share of it, a zoom still reads as Fit, so rounding at Fit never says a percent.
+  // How near Fit, as a share of it, a zoom still reads as Fit, so rounding at Fit never says a multiple.
   private static let atFit: CGFloat = 0.005
+  // How near 100% a zoom still reads as Actual Size, as a settle on 100% may rest a hair off it.
+  private static let atActual: CGFloat = 0.005
 }
