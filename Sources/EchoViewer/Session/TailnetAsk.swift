@@ -1,39 +1,38 @@
 import EchoWire
 
-/// One session's ask for the shared Mac's tailnet's Macs: asked once, so only the first answer after the ask is taken
-/// and any other is ignored, and never a Mac at one of the shared Mac's own addresses, as it would be the same Mac
-/// under another name.
+/// One session's ask for the shared Mac's tailnet's Macs: asked once, so only one answer is taken, and only once the
+/// shared Mac's own routes came, as it sends them first, so a Mac at one of its own addresses, the same Mac under
+/// another name, is always left out. An answer before the ask or before the routes, and any after the one taken, is
+/// ignored, and nothing is read or kept for it.
 struct TailnetAsk {
-  // Whether the ask was sent and no answer has come yet.
+  // Whether the ask was sent and no answer has been taken yet.
   private var waiting = false
-  // The shared Mac's own routes, as it said them this session.
-  private var own: Set<TailnetRoute> = []
+  // The shared Mac's own routes as it last said them this session: at most a message's worth, each list replacing
+  // the one before.
+  private var own: Set<TailnetRoute>?
 
   /// The ask was sent.
   mutating func sent() {
     waiting = true
   }
 
-  /// The shared Mac said its own routes.
+  /// The shared Mac said its own routes, in place of any it said before.
   ///
   /// - Parameter routes: Its routes.
   mutating func heard(_ routes: Routes) {
-    own.formUnion(routes.list)
+    own = Set(routes.list)
   }
 
-  /// The Macs to keep from an answer: none unless it is the first since the ask, and never one at the shared Mac's own
-  /// addresses, as said this session or kept from before.
+  /// The Macs to keep from an answer: none unless the ask is waiting and the shared Mac's routes came, and never one
+  /// at one of those routes.
   ///
-  /// - Parameters:
-  ///   - macs: The answer.
-  ///   - kept: The shared Mac's routes kept from before.
+  /// - Parameter macs: The answer.
   /// - Returns: The Macs, or nil when the answer isn't taken.
-  mutating func answer(_ macs: TailnetMacs, kept: [TailnetRoute]) -> [TailnetMac]? {
-    guard waiting else {
+  mutating func answer(_ macs: TailnetMacs) -> [TailnetMac]? {
+    guard waiting, let own else {
       return nil
     }
     waiting = false
-    let mine = own.union(kept)
-    return macs.list.filter { !mine.contains($0.route) }
+    return macs.list.filter { !own.contains($0.route) }
   }
 }

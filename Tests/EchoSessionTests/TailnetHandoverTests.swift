@@ -90,20 +90,47 @@ struct TailnetHandoverTests {
     _ = await watching
   }
 
-  @Test("an iPhone viewer asks once, and takes only the first answer however many the shared Mac sends")
+  // Reads the shared Mac's side of the control lane until the viewer's ask comes.
+  private func asked(on host: Link) async throws {
+    while try await host.control.receive() != .tailnetWanted(TailnetWanted()) {}
+  }
+
+  @Test("an iPhone viewer asks once, and takes only the first answer after its ask and the routes, however many come")
   func onlyFirstAnswer() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
     let kept = Recorder<[TailnetMac]>()
     let session = session { _, macs in kept.record(macs) }
     async let watching: Link?? = try? session.run(viewer, name: "work")
+    let early = [try mac("early", 4)]
     let first = [try mac("studio", 2)]
     let later = [try mac("other", 3)]
+    // Sent before the ask is read and before any routes: an answer the viewer never takes.
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: early)))
+    try await asked(on: host)
+    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
-    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
     let heard = try await heard(on: host)
-    #expect(heard.filter { $0 == .tailnetWanted(TailnetWanted()) }.count == 1)
+    #expect(!heard.contains(.tailnetWanted(TailnetWanted())))
     #expect(kept.all == [first])
+    close()
+    _ = await watching
+  }
+
+  @Test("an answer before the routes, even after the ask, is not taken, so the shared Mac never lists itself")
+  func notBeforeRoutes() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: hostKey)
+    let kept = Recorder<[TailnetMac]>()
+    let session = session { _, macs in kept.record(macs) }
+    async let watching: Link?? = try? session.run(viewer, name: "work")
+    let own = try mac("work", 1)
+    let studio = try mac("studio", 2)
+    try await asked(on: host)
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))
+    try await host.control.send(.routes(Routes(firstOf: [own.route])))
+    try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))
+    _ = try await heard(on: host)
+    #expect(kept.all == [[studio]])
     close()
     _ = await watching
   }

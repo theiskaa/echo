@@ -24,8 +24,7 @@ extension ViewerSession {
         continue
       }
       if case .tailnetMacs(let macs) = message {
-        let kept = await store.mac(with: link.peer)?.routes ?? []
-        if let list = tailnet.answer(macs, kept: kept) {
+        if let list = tailnet.answer(macs) {
           calls.tailnetMacs?(link.peer, list)
         }
         continue

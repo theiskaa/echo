@@ -125,8 +125,11 @@ struct VisitLeftBehindTests {
     let toldRoute = try #require(TailnetRoute.address("100.64.0.8"))
     let late = [try #require(TailnetMac(name: "late", route: lateRoute))]
     let told = [try #require(TailnetMac(name: "desk", route: toldRoute))]
+    let route = try #require(TailnetRoute.address("100.64.0.1"))
+    try await studioMac.control.send(.routes(Routes(firstOf: [route])))
     try await studioMac.control.send(.tailnetMacs(TailnetMacs(firstOf: late)))
     try await studioMac.untilHeard()
+    try await workMac.control.send(.routes(Routes(firstOf: [route])))
     try await workMac.control.send(.tailnetMacs(TailnetMacs(firstOf: told)))
     try await workMac.untilHeard()
     await eventually { !front.tailnets.isEmpty }

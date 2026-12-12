@@ -9,25 +9,27 @@ struct TailnetAskTests {
     return try #require(TailnetMac(name: name, route: route))
   }
 
-  @Test("an answer is taken only after the ask, and only the first")
+  @Test("an answer is taken only after the ask and the shared Mac's routes, and only the first")
   func onlyFirstAfterAsk() throws {
     var ask = TailnetAsk()
     let macs = TailnetMacs(firstOf: [try mac("studio", 2)])
-    #expect(ask.answer(macs, kept: []) == nil)
+    #expect(ask.answer(macs) == nil)
     ask.sent()
-    #expect(ask.answer(macs, kept: []) == macs.list)
-    #expect(ask.answer(macs, kept: []) == nil)
+    #expect(ask.answer(macs) == nil)
+    ask.heard(Routes(firstOf: [try mac("work", 1).route]))
+    #expect(ask.answer(macs) == macs.list)
+    #expect(ask.answer(macs) == nil)
   }
 
-  @Test("a Mac at one of the shared Mac's own addresses, said this session or kept, is left out")
+  @Test("a Mac at one of the shared Mac's own addresses, as it last said them, is left out")
   func neverItself() throws {
     var ask = TailnetAsk()
-    let said = try mac("again", 1)
-    let kept = try mac("other-name", 3)
+    let before = try mac("before", 3)
+    let again = try mac("again", 1)
     let studio = try mac("studio", 2)
-    ask.heard(Routes(firstOf: [said.route]))
+    ask.heard(Routes(firstOf: [before.route]))
+    ask.heard(Routes(firstOf: [again.route]))
     ask.sent()
-    let list = ask.answer(TailnetMacs(firstOf: [said, studio, kept]), kept: [kept.route])
-    #expect(list == [studio])
+    #expect(ask.answer(TailnetMacs(firstOf: [again, studio, before])) == [studio, before])
   }
 }

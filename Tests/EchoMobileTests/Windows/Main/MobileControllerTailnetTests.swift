@@ -138,6 +138,7 @@ struct MobileControllerTailnetTests {
         break
       }
     }
+    try await host.control.send(.routes(Routes(firstOf: [try mac("studio", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [try mac("isswork", 2)])))
     await eventually { controller.state.home.macs.contains { $0.name == "isswork" } }
     let row = try #require(controller.state.home.macs.first { $0.name == "isswork" })
