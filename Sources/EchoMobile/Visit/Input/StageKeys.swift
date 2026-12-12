@@ -126,8 +126,9 @@ final class StageKeys {
   }
 
   /// The view stopped taking the keys, as its window stopped being key, the scene left, or something covered the
-  /// picture: which keys are held is no longer known, as their ups go elsewhere.
+  /// picture: which keys are held is no longer known, as their ups go elsewhere, so nothing repeats any more.
   func forgetHeld() {
+    repeater.stop()
     reader.forget()
     shortcutCatch.forget()
     taken = []

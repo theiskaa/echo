@@ -102,6 +102,19 @@ struct StageKeysTests {
     #expect(try sent.all == [key(0x00, down: true), key(0x00, down: true), key(0x00, down: false)])
   }
 
+  @Test("the stage no longer taking the keys stops a key repeating, as its up goes elsewhere")
+  func forgetHeldStopsRepeat() async throws {
+    let clock = ManualClock()
+    let (keys, sent) = stage(clock: clock)
+    keys.start(input(sent))
+    _ = keys.began(.test(a))
+    await eventually { clock.sleeping == 1 }
+    keys.forgetHeld()
+    await eventually { clock.sleeping == 0 }
+    clock.advance(by: KeyRepeatPace.standard.delay)
+    #expect(try sent.all == [key(0x00, down: true)])
+  }
+
   @Test("the control shortcut stops the key repeating before it")
   func shortcutStopsRepeat() async {
     let clock = ManualClock()
