@@ -43,18 +43,22 @@ public struct NearbyLook: Equatable, Sendable {
     }
   }
 
-  /// The Macs whose adverts came.
+  /// The Macs whose adverts came, at any time in the look.
   public var macs: [FoundMac]
   /// How the browse went.
   public var browse: Browse
+  /// The other Macs' adverts heard at any time in the look, also those with no host to dial.
+  public var adverts: Int
 
   /// Creates a look's outcome.
   ///
   /// - Parameters:
   ///   - macs: The Macs whose adverts came.
   ///   - browse: How the browse went.
-  public init(macs: [FoundMac], browse: Browse) {
+  ///   - adverts: The adverts heard; one for each Mac when nil.
+  public init(macs: [FoundMac], browse: Browse, adverts: Int? = nil) {
     self.macs = macs
     self.browse = browse
+    self.adverts = adverts ?? macs.count
   }
 }

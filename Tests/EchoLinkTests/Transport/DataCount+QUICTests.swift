@@ -15,6 +15,7 @@ struct DataCountQUICTests {
         DataCount.Route(ipv6: true, tailnet: true), DataCount.Route(ipv6: false, tailnet: true),
       ]
     )
-    #expect(DataCount.Route(nil) == .lan)
+    #expect(DataCount.Route(nil) == .unknown)
+    #expect(DataCount.Route(nil).logLine == "a way it can't tell, counted as IPv4 on the LAN")
   }
 }

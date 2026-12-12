@@ -7,40 +7,46 @@ import Testing
 struct LookReportTests {
   private let key = KeyHash(bytes: Data(repeating: 7, count: 32))
 
-  @Test("a look's report counts each answer once, under where it was found")
+  @Test("a look's report counts each Mac found once for each list, this network first, and what else was asked")
   func eachOnce() {
+    let studio = FoundMac(name: "Studio", address: "studio.local", online: true)
     let directory = MacDirectory(
       paired: [PairedMac(name: "Studio", address: "studio.local", key: key, mayConnectHere: false)],
-      onTailnet: [FoundMac(name: "work", address: "work.tail1.ts.net", online: true)],
-      onNetwork: [FoundMac(name: "Studio", address: "studio.local", online: true)]
+      onTailnet: [
+        FoundMac(name: "work", address: "work.tail1.ts.net", online: true),
+        FoundMac(name: "Studio", address: "studio.local", online: true),
+      ],
+      onNetwork: [studio]
     )
     let report = LookReport(
       directory: directory,
-      browse: .underWay(after: .milliseconds(400)),
+      network: NearbyLook(macs: [studio], browse: .underWay(after: .milliseconds(400))),
       answers: ["studio.local": .sharing(key), "work.tail1.ts.net": .noAnswer, "100.101.102.103": .refused]
-    )
-    #expect(report.fromNetwork == [.sharing(key)])
-    #expect(report.fromTailnet == [.noAnswer])
-    #expect(report.elsewhere == [.refused])
-  }
-
-  @Test("a look that heard an advert whose Mac didn't answer says so, with no name or address")
-  func heardNotAnswered() {
-    let directory = MacDirectory(
-      onNetwork: [
-        FoundMac(name: "issBook", address: "issbook.local", online: true),
-        FoundMac(name: "Friend's Mac", address: "friends-mac.local", online: true),
-      ]
-    )
-    let report = LookReport(
-      directory: directory,
-      browse: .underWay(after: .milliseconds(412)),
-      answers: ["issbook.local": .sharing(key), "friends-mac.local": .noAnswer]
     )
     #expect(
       report.line
-        == "Look: this network under way after 412 ms, 2 adverts, asked 2: 1 no answer in time, 1 sharing; tailnet 0, "
-        + "asked none; elsewhere asked none"
+        == "Look: this network under way after 400 ms, 1 adverts, to ask 1: 1 sharing; tailnet 1: 1 no answer in time; "
+        + "elsewhere asked 1: 1 refused"
+    )
+  }
+
+  @Test("a look says of each advert what it answered or that it wasn't asked, with no name or address")
+  func eachAdvert() {
+    let heard = [
+      FoundMac(name: "issBook", address: "issbook.local", online: true),
+      FoundMac(name: "Friend's Mac", address: "friends-mac.local", online: true),
+      FoundMac(name: "Printer Mac", address: "printer.local", online: true),
+    ]
+    let listed = [FoundMac(name: "desk", address: "100.64.0.2", online: nil)]
+    let report = LookReport(
+      directory: MacDirectory(onTailnet: listed, onNetwork: heard),
+      network: NearbyLook(macs: heard, browse: .underWay(after: .milliseconds(412)), adverts: 4),
+      answers: ["issbook.local": .sharing(key), "friends-mac.local": .cantTell]
+    )
+    #expect(
+      report.line
+        == "Look: this network under way after 412 ms, 4 adverts, to ask 3: 1 can't tell, 1 not asked, 1 sharing; "
+        + "tailnet 1: 1 not asked; elsewhere asked 0"
     )
     #expect(!report.line.contains("Friend"))
     #expect(!report.line.contains(".local"))

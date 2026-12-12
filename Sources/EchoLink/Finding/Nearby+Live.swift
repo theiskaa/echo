@@ -7,8 +7,9 @@ extension Nearby {
 
   /// Browses for Echo's service when the list is opened, for as long as ``NearbyListening`` says: a moment, or on the
   /// first look since launch, while the browse waits on Local Network's alert, until a moment after the person answers
-  /// it; never left running. Each Mac found is listed by its name, to be dialled at the host name its advert gives,
-  /// and the look says how its browse went: under way, held by Local Network, or failed.
+  /// it; never left running. Each Mac whose advert came at any time in the look is listed by its name, to be dialled at
+  /// the host name its advert gives, also one whose advert went before the look ended; the look says how many adverts
+  /// it heard and how its browse went: under way, held by Local Network, or failed.
   ///
   /// - Parameter own: This Mac's own host name, left out.
   /// - Returns: The neighbourhood.
@@ -29,17 +30,17 @@ extension Nearby {
           listening.withLock { $0.browse(waits: waits, at: now) }
           browse.withLock { $0 = $0.after(state, at: now, isFirst: isFirst) }
         }
-      let latest = Mutex<[FoundMac]>([])
+      let heard = Mutex(NearbyHeard(skipping: own))
       // Unstructured: the browse is stopped once the look ends and not waited for, as a browse that hasn't started,
       // such as one waiting on Local Network consent, can be slow to stop.
       let browsing = Task {
         do {
           try await browser.run { endpoints in
-            let macs = endpoints.compactMap { endpoint in
-              endpoint.txtRecord.dictionary[Advert.hostKey]
-                .flatMap { FoundMac(advertised: endpoint.name, host: $0) }
+            heard.withLock { heard in
+              for endpoint in endpoints {
+                heard.advert(endpoint.name, host: endpoint.txtRecord.dictionary[Advert.hostKey])
+              }
             }
-            latest.withLock { $0 = macs }
           }
         } catch {
           // Stopping the browse as the look ends ends it with an error too.
@@ -55,7 +56,8 @@ extension Nearby {
       )
       looked.store(true, ordering: .relaxed)
       browsing.cancel()
-      return NearbyLook(macs: others(latest.withLock { $0 }, skipping: own), browse: browse.withLock { $0 })
+      let (macs, adverts) = heard.withLock { ($0.macs, $0.adverts) }
+      return NearbyLook(macs: others(macs, skipping: own), browse: browse.withLock { $0 }, adverts: adverts)
     }
   }
 

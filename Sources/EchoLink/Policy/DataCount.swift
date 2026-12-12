@@ -9,13 +9,21 @@ public struct DataCount: Equatable, Sendable {
     let ipv6: Bool
     /// Whether the packets go inside Tailscale's tunnel.
     let tailnet: Bool
+    /// Whether the way was read: one whose path gave no address can't be told, and is counted as an IPv4 address
+    /// outside the tailnet.
+    var known = true
 
     /// An IPv4 address outside the tailnet.
     static let lan = Route(ipv6: false, tailnet: false)
+    /// A way that couldn't be read.
+    static let unknown = Route(ipv6: false, tailnet: false, known: false)
 
-    /// The route as the log names it, such as "IPv6 in the tailnet".
+    /// The route as the log names it, such as "IPv6 in the tailnet", or that it can't be told.
     var logLine: String {
-      "\(ipv6 ? "IPv6" : "IPv4") \(tailnet ? "in the tailnet" : "on the LAN")"
+      guard known else {
+        return "a way it can't tell, counted as IPv4 on the LAN"
+      }
+      return "\(ipv6 ? "IPv6" : "IPv4") \(tailnet ? "in the tailnet" : "on the LAN")"
     }
   }
 

@@ -132,6 +132,8 @@ public enum LinkDialer {
         break
       }
     }
+    // A lane that couldn't open says why, as the connection's own state may not.
+    let note: @Sendable (NWError) -> Void = { error in trouble.withLock { $0 = error } }
     // A real dial waits on the real clock: it is reached over the network, never in a unit test.
     let pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     let started = ContinuousClock.now
@@ -150,9 +152,9 @@ public enum LinkDialer {
     do {
       return try await withDeadline(limit, failure: .unreachable(name), endingOn: refusals, pause: runningOut) {
         () async throws(LinkError) -> Link in
-        let control: LaneStream<ControlMessage> = try await open(on: connection, counting: tally)
-        let input: LaneStream<InputMessage> = try await open(on: connection, counting: tally)
-        let video: LaneStream<Frame> = try await open(on: connection, counting: tally)
+        let control: LaneStream<ControlMessage> = try await open(on: connection, counting: tally, noting: note)
+        let input: LaneStream<InputMessage> = try await open(on: connection, counting: tally, noting: note)
+        let video: LaneStream<Frame> = try await open(on: connection, counting: tally, noting: note)
         guard let peer = LinkParameters.peer(of: connection) else {
           throw .unreachable(name)
         }
@@ -278,14 +280,19 @@ public enum LinkDialer {
     return onTailnet && !interfaces.contains(.other)
   }
 
+  // Opens one lane, telling `note` the network's reason when it can't.
   private static func open<Message: LaneMessage>(
     on connection: NetworkConnection<QUIC>,
-    counting tally: LinkTally
+    counting tally: LinkTally,
+    noting note: @Sendable (NWError) -> Void
   ) async throws(LinkError) -> LaneStream<Message> {
     let stream: QUIC.Stream<QUICStream>
     do {
       stream = try await connection.openStream()
     } catch {
+      if let error = error as? NWError {
+        note(error)
+      }
       throw .closed
     }
     try await ShieldedSend.send(Data([Message.lane.rawValue]), on: stream, counting: tally)

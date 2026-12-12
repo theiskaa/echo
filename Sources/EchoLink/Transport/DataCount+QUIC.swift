@@ -4,7 +4,7 @@ import Network
 extension DataCount.Route {
   /// The way to the other end of a connection: IPv6 or not, and inside Tailscale's tunnel when its address is in
   /// Tailscale's ranges. An IPv4 address that Network gives as IPv6 is taken as IPv4, and an end it gives as no
-  /// address at all as the local network's.
+  /// address at all can't be told.
   ///
   /// - Parameter endpoint: The connection's other end, as its path gives it.
   init(_ endpoint: NWEndpoint?) {
@@ -18,7 +18,7 @@ extension DataCount.Route {
         self.init(ipv6: true, tailnet: TailnetRoute(.ipv6, bytes: Array(address.rawValue)) != nil)
       }
     default:
-      self = .lan
+      self = .unknown
     }
   }
 

@@ -151,7 +151,7 @@ package final class MacSearch {
       return
     }
     directory.forgetAnswers(besides: queued)
-    let report = LookReport(directory: directory, browse: heardNetwork.browse, answers: answers)
+    let report = LookReport(directory: directory, network: heardNetwork, answers: answers)
     Log.finding.notice("\(report.line, privacy: .public)")
     lastLook = report
     looking = nil

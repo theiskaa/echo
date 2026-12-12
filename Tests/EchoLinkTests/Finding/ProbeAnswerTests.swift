@@ -16,14 +16,18 @@ struct ProbeAnswerTests {
     #expect(answer == .localNetworkRefused)
   }
 
-  @Test("a probe with no answer says whether it was turned away, heard nothing, or found no such name")
+  @Test("a probe with no answer says whether it was turned away, heard nothing, found no such name, or can't tell")
   func whyNoAnswer() {
     func answer(_ error: LinkError, _ trouble: NWError?) -> ProbeAnswer {
       ProbeAnswer.unanswered(by: error, at: "friend.local", waitingOn: trouble, reason: nil, over: [.wifi])
     }
     let notFound = NWError.dns(DNSServiceErrorType(kDNSServiceErr_NoSuchRecord))
     #expect(answer(.unreachable("friend"), .posix(.ECONNREFUSED)) == .refused)
-    #expect(answer(.closed, nil) == .refused)
+    #expect(answer(.closed, .posix(.ECONNREFUSED)) == .refused)
+    #expect(answer(.closed, .posix(.ETIMEDOUT)) == .noAnswer)
+    #expect(answer(.closed, nil) == .cantTell)
+    #expect(answer(.closed, .posix(.ENETDOWN)) == .cantTell)
+    #expect(ProbeAnswer.cantTell.said == "can't tell")
     #expect(answer(.unreachable("friend"), nil) == .noAnswer)
     #expect(answer(.unreachable("friend"), .posix(.ETIMEDOUT)) == .noAnswer)
     #expect(answer(.unreachable("friend"), notFound) == .nameNotFound)
