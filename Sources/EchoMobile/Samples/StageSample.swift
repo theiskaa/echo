@@ -48,7 +48,7 @@
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
-      let stream = SampleStream(pane: pane) { size, part, mark in
+      let stream = SampleStream(pane: pane, clock: clock) { size, part, mark in
         grid(size, of: part, mark: mark)
       }
       pane.events = StageEvents(
@@ -77,6 +77,19 @@
         typing.begin()
       }
       return pane
+    }
+
+    /// Watch or Control switched the sample: the pane's visit shows in `mode`, as the Mac would draw it.
+    ///
+    /// - Parameters:
+    ///   - mode: Watching or controlling.
+    ///   - pane: The pane.
+    static func show(_ mode: ViewerMode, on pane: StagePane) {
+      guard var chrome = pane.chrome else {
+        return
+      }
+      chrome.mode = mode
+      pane.draw(chrome)
     }
 
     // A grid of numbered squares over a wash, twelve across, in the display's shape, drawn for a part of the display,

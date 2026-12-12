@@ -65,11 +65,12 @@ struct MobileRoot: View {
   private var window: some View {
     ZStack {
       if let controller {
-        MobileMainView(state: controller.state, send: controller.send) {
+        let state = controller.state
+        MobileMainView(state: state, send: controller.send) {
           #if os(iOS)
             // Hosted from the start, so its size is known before the first picture comes.
             if let pane = controller.stage?.pane {
-              StagePicture(pane: pane)
+              StagePicture(pane: pane, controlling: state.picture?.chrome.mode == .controlling)
             }
           #endif
         } recorder: {

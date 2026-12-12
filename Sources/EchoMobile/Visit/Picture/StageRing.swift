@@ -38,12 +38,15 @@
       center = CGPoint(x: frame.midX, y: frame.midY)
     }
 
-    /// Shows the ring while the person controls the Mac, or hides it.
+    /// Shows the ring while the person controls the Mac, or hides it: in `animate` where the switch is published in a
+    /// transaction of its own, so it moves and turns back with the card and the bar, and otherwise on the mode's own
+    /// spring.
     ///
     /// - Parameters:
     ///   - shown: Whether it shows.
     ///   - reduceMotion: Whether the person asked for less motion.
-    func show(_ shown: Bool, reduceMotion: Bool) {
+    ///   - animate: Runs its change in the switch's transaction; nil for the ring's own spring.
+    func show(_ shown: Bool, reduceMotion: Bool, in animate: ((() -> Void) -> Void)? = nil) {
       let target: CGFloat = shown ? 1 : .zero
       guard alpha != target else {
         return
@@ -60,9 +63,14 @@
       if shown, drawn.opacity == .zero {
         transform = opened
       }
-      UIView.animate(Motion.modeChange) {
+      let change = {
         self.alpha = target
         self.transform = shown ? .identity : self.opened
+      }
+      if let animate {
+        animate(change)
+      } else {
+        UIView.animate(Motion.modeChange, changes: change)
       }
     }
 

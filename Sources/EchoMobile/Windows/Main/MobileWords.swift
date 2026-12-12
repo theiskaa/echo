@@ -356,8 +356,8 @@ enum MobileWords {
 
   static func tapsGo(_ name: String) -> String {
     String(
-      localized: "Your taps and typing go to \(name). Tap Watch to stop.",
-      comment: "Picture: the note as control begins by touch, and how to stop; the name is the Mac's"
+      localized: "Your taps and typing go to \(name) until you go back to watching.",
+      comment: "Picture: the note as control begins by touch, it names no button, as the bar shows Watch by width"
     )
   }
 

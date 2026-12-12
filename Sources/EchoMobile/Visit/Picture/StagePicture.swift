@@ -3,10 +3,13 @@
 
   /// The stage (``StageView``) and the text input beside it (``StageHolder``), in the window's SwiftUI, drawn from its
   /// pane, which outlives them. The stage spans the picture card's room, and stands the picture where the card says it
-  /// is there (``EnvironmentValues/pictureFrame``), moving it as the card moves.
+  /// is there (``EnvironmentValues/pictureFrame``), moving it as the card moves. Its control ring follows the mode the
+  /// window shows, in the same transaction that moves the card and the bar, so all of them go, and turn back, as one.
   struct StagePicture: UIViewRepresentable {
     /// Where the visit's picture shows.
     weak var pane: StagePane?
+    /// Whether the window shows the visit controlling, which the ring round the picture says.
+    var controlling = false
 
     func makeUIView(context: Context) -> StageHolder {
       StageHolder(pane: pane)
@@ -20,6 +23,12 @@
       }
       // What the pane says, read here, is followed: as it changes, SwiftUI updates the view with the window's layout.
       view.stage.update()
+      let animated = context.transaction.animation != nil
+      view.stage.ring.show(
+        controlling,
+        reduceMotion: context.environment.accessibilityReduceMotion,
+        in: animated ? { context.animate(changes: $0) } : nil
+      )
     }
   }
 #endif

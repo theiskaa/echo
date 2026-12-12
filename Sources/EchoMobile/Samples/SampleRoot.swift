@@ -18,6 +18,8 @@
     @State private var feed: SampleFeed?
     // Whether the home's card of the open Mac is in sight, as the sample last said.
     @State private var cardInSight = false
+    // Whether the sample's visit controls its Mac now, as it opened and as Watch or Control switched it since.
+    @State private var controlling: Bool?
 
     var body: some View {
       MobileGallery(
@@ -28,7 +30,7 @@
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
         shape: sample.shape,
         typing: sample.keyboard == "YES",
-        stage: pane.map { StagePicture(pane: $0) },
+        stage: pane.map { StagePicture(pane: $0, controlling: controls) },
         live: pane.map { LiveStillView(still: $0.still) },
         sight: { inSight in
           cardInSight = inSight
@@ -36,7 +38,14 @@
         },
         scale: pane?.scale ?? .fit,
         presses: pane?.padPresses ?? 0,
-        ask: { pane?.ask($0) }
+        shownHeight: pane?.shownHeight,
+        ask: { pane?.ask($0) },
+        mode: { mode in
+          controlling = mode == .controlling
+          if let pane {
+            StageSample.show(mode, on: pane)
+          }
+        }
       ) { room in
         pane?.room(room)
       }
@@ -54,7 +63,7 @@
             pointing: pointing,
             shape: sample.shape,
             device: kind,
-            watching: sample.watch || MobileGallery<EmptyView, EmptyView>.watches(sample.name),
+            watching: !controls,
             caret: sample.caret
           )
           pane = made
@@ -65,6 +74,11 @@
           }
         }
       }
+    }
+
+    // Whether the live stage controls its Mac: as Watch or Control last switched the sample, or as it launched.
+    private var controls: Bool {
+      controlling ?? !(sample.watch || MobileGallery<EmptyView, EmptyView>.watches(sample.name))
     }
 
     // The live stage's still is made while the sample's card is in sight, as a visit's is.

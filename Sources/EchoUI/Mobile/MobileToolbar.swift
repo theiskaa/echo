@@ -117,7 +117,7 @@ struct MobileToolbar: ToolbarContent {
         .id(bar.status)
         .transition(.opacity)
       }
-      .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: bar.status)
+      .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
       if let saving = bar.saving {
         savingMark(saving)
       }

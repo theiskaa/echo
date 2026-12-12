@@ -13,6 +13,7 @@
   final class SampleStream {
     private weak var pane: StagePane?
     private let draw: (CGSize, CGRect, CGRect?) -> CGImage?
+    private let clock: any Clock<Duration>
     private var generation: UInt32 = 0
     private var serving: Task<Void, Never>?
     // The last generation's size and part, once its pictures have sharpened.
@@ -40,9 +41,11 @@
     ///
     /// - Parameters:
     ///   - pane: The pane, whose layer shows the pictures.
+    ///   - clock: What its moments are timed on: the real clock on a device, a test's own in a test.
     ///   - draw: Draws the picture of a part of the display, as shares of it, at a size in pixels, with a mark on it.
-    init(pane: StagePane, draw: @escaping (CGSize, CGRect, CGRect?) -> CGImage?) {
+    init(pane: StagePane, clock: any Clock<Duration>, draw: @escaping (CGSize, CGRect, CGRect?) -> CGImage?) {
       self.pane = pane
+      self.clock = clock
       self.draw = draw
     }
 
@@ -51,9 +54,10 @@
     /// - Parameter viewport: The viewport.
     func asked(_ viewport: Viewport) {
       serving?.cancel()
+      let clock = clock
       // Unstructured: the answer comes later, as over a network; a newer viewport cancels it.
       serving = Task { [weak self] in
-        guard (try? await Task.sleep(for: Self.answer)) != nil, !Task.isCancelled else {
+        guard (try? await clock.sleep(for: Self.answer)) != nil, !Task.isCancelled else {
           return
         }
         await self?.serve(viewport)
@@ -87,7 +91,7 @@
       sharp = nil
       var wait = Self.firstPicture
       for coarse in Self.coarseness {
-        guard (try? await Task.sleep(for: wait)) != nil, !Task.isCancelled else {
+        guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled else {
           return
         }
         show(draw(CGSize(width: size.width / coarse, height: size.height / coarse), part, mark), of: generation)

@@ -57,7 +57,7 @@ struct PictureCard<Picture: View>: View {
     }
     // Watching and controlling switch as one move: the card under the picture, the trackpad it gives way to, the bar's
     // words and the control ring all on one spring, which takes over from wherever the last switch stood.
-    .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: state?.chrome.chosen)
+    .modifier(ModeSwitchMotion(value: state?.chrome.chosen))
     // Felt once for each switch the person makes: from the card, the bar or a key; never as a visit opens, nor as the
     // Mac locks or stops letting this device control it.
     .sensoryFeedback(.impact(weight: .medium), trigger: state?.switches) { old, new in

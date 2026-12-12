@@ -24,7 +24,7 @@ struct ModeButton: View {
         .barGlyph()
     }
     .buttonStyle(.plain)
-    .animation(reduceMotion ? Motion.reduced : Motion.modeChange, value: state.chosen)
+    .modifier(ModeSwitchMotion(value: state.chosen))
     .help(state.modeHint)
     .accessibilityLabel(shown.title)
     .accessibilityHint(state.modeHint)

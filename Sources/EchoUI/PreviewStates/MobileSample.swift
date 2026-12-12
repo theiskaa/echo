@@ -62,11 +62,13 @@
     /// - Parameters:
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad.
+    ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     /// - Returns: The state to draw.
-    func drawn(at scale: ViewerScale, presses: Int = 0) -> MobileMainState {
+    func drawn(at scale: ViewerScale, presses: Int = 0, shownHeight: CGFloat? = nil) -> MobileMainState {
       var scaled = state
       scaled.picture?.chrome.scale = scale
       scaled.picture?.padPresses = presses
+      scaled.picture?.shownHeight = scale == .fit ? nil : shownHeight
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled
     }
@@ -179,6 +181,7 @@
       state.picture?.showsControlNote = picture.showsControlNote
       state.picture?.trackpadRoom = picture.trackpadRoom
       state.picture?.watching = picture.watching
+      state.picture?.switches += 1
       state.keys = made.keys
     }
 
