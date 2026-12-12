@@ -277,6 +277,26 @@ struct MobileControllerGlanceTests {
     await dialled(["Studio.local"])
   }
 
+  @Test("one interval to a first picture is open for each visit begun, whatever asks come meanwhile, and it ends")
+  func oneInterval() async throws {
+    let (controller, _) = try await window()
+    let stage = try #require(controller.stage)
+    controller.enter(.background)
+    controller.glance(.mac(choiceID: id(mini)))
+    #expect(!stage.isCounting)
+    controller.enter(.active)
+    await dialled(["Mini.local"])
+    #expect(stage.isCounting)
+    controller.send(.goBack)
+    controller.glance(.recent)
+    controller.glance(.mac(choiceID: id(studio)))
+    #expect(stage.isCounting)
+    controller.send(.showVisit)
+    controller.send(.main(.viewer(.leave)))
+    await settle()
+    #expect(!stage.isCounting)
+  }
+
   @Test("an ask is settled once: the scene active again later opens nothing more")
   func settledOnce() async throws {
     let (controller, _) = try await window()

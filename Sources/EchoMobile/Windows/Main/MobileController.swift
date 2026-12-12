@@ -364,24 +364,17 @@ final class MobileController {
     }
   }
 
-  /// Does what an ask from outside the window came to. Whatever stands over the window gives way first, the scan
-  /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer. A Mac is opened as its row's
-  /// Open opens it, whatever the last look said of it, and leaving its visit lands on the home.
+  /// Does what an ask from outside the window came to. A Mac is opened as its row's Open opens it, whatever the last
+  /// look said of it, and leaving its visit lands on the home. Whatever stood over the window gives way, the scan
+  /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer.
   ///
   /// - Parameters:
   ///   - step: What it came to.
   ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
   func take(_ step: GlanceStep, counting first: FirstPicture) {
-    guard step != .wait else {
-      return
-    }
-    closeScan()
-    closeSettings()
-    gesturesOpen = false
-    _ = stage?.takeLeft(now: .now)
     switch step {
     case .wait:
-      break
+      return
     case .show:
       showVisit()
     case .add:
@@ -395,12 +388,15 @@ final class MobileController {
     case .open(let choiceID, let scale):
       if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
         open(mac, from: .home, at: scale, counting: first)
-        return
+      } else {
+        // A paired Mac whose address another now answers at has no dial: its page says so.
+        select(choiceID: choiceID)
       }
-      // A paired Mac whose address another now answers at has no dial: its page says so.
-      select(choiceID: choiceID)
     }
-    stage?.askSettled()
+    closeScan()
+    closeSettings()
+    gesturesOpen = false
+    _ = stage?.takeLeft(now: .now)
   }
 
   // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.

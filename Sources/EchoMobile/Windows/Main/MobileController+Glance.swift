@@ -10,7 +10,6 @@ extension MobileController {
   /// - Parameter ask: The Mac to show.
   func glance(_ ask: GlanceAsk) {
     glanceKept = (ask, clock.elapsed(), nil)
-    stage?.asked()
     settleGlance()
   }
 
