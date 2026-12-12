@@ -20,10 +20,26 @@ final class ApprovalController {
   private let press: AllowPress
   // The request the prompt shows, for what it says once that goes unanswered.
   private var prompted: PairingRequest?
-  private var ranOutHold: Task<Void, Never>?
+  // The time the prompt holds once its request ran out, saying so.
+  private let ranOut: Hold
+  private let pause: (Duration) async throws -> Void
+  private let now: () -> Date
 
-  init(echo: EchoController) {
+  /// Creates the prompt, hidden until an unknown Mac asks.
+  ///
+  /// - Parameters:
+  ///   - echo: The app's state.
+  ///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
+  ///   - now: The time now, which the time left to answer is counted from.
+  init(
+    echo: EchoController,
+    pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    now: @escaping () -> Date = { .now }
+  ) {
     self.echo = echo
+    self.pause = pause
+    self.now = now
+    ranOut = Hold(pause: pause)
     press = AllowPress(echo: echo)
     hosting.sizingOptions = [.intrinsicContentSize]
     window = CardWindow(content: hosting.pinnedToTop(), onEverySpace: true, keyboard: .afterClick)
@@ -45,11 +61,10 @@ final class ApprovalController {
       went()
       return
     }
-    ranOutHold?.cancel()
-    ranOutHold = nil
+    ranOut.stop()
     window.ignoresMouseEvents = false
     prompted = request
-    let now = Date.now
+    let now = now()
     let elapsed = Duration.seconds(now.timeIntervalSince(since ?? now))
     let state = ApprovalPresenter.prompt(request, choice: choice, left: Admission.decisionWindow - elapsed)
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
@@ -67,8 +82,8 @@ final class ApprovalController {
     place(hosting.fittingSize)
     fade.show()
     // Unstructured: the countdown redraws once a second while the prompt is up.
-    ticking = Task { [weak self] in
-      while (try? await Task.sleep(for: Self.tick)) != nil {
+    ticking = Task { [weak self, pause] in
+      while (try? await pause(Self.tick)) != nil {
         guard let self else {
           return
         }
@@ -83,7 +98,7 @@ final class ApprovalController {
     ticking = nil
     press.stop()
     // Already saying it ran out: that holds its time.
-    guard ranOutHold == nil else {
+    guard !ranOut.isHolding else {
       return
     }
     defer { prompted = nil }
@@ -118,14 +133,9 @@ final class ApprovalController {
     }
     AccessibilityNotification.Announcement(state.title)
       .post()
-    // Unstructured: the ran-out card's hold, cancelled by a new request; acts only while it stands.
-    ranOutHold = Task { [weak self] in
-      // A sleep that ended just as a new request cancelled it must not hide that request's prompt.
-      guard (try? await Task.sleep(for: Motion.promptRanOut)) != nil, !Task.isCancelled, let self else {
-        return
-      }
-      self.ranOutHold = nil
-      self.fade.hide()
+    // Held until a new request takes its place, and no longer.
+    ranOut.start(for: Motion.promptRanOut) { [weak self] in
+      self?.fade.hide()
     }
   }
 

@@ -10,13 +10,23 @@ final class GuardNoteController {
   private let window: CardWindow
   private let fade: CardFade
   private var shownAt: ContinuousClock.Instant?
-  private var hold: Task<Void, Never>?
+  private let hold: Hold
+  private let now: () -> ContinuousClock.Instant
   private let name: () -> String
 
   /// Creates the note, hidden.
   ///
-  /// - Parameter name: This Mac's name, as other Macs see it, read as the note shows, as the person may rename it.
-  init(name: @escaping () -> String) {
+  /// - Parameters:
+  ///   - hold: Waits out the time the note holds before it fades.
+  ///   - now: The moment now, for how long ago the note last showed.
+  ///   - name: This Mac's name, as other Macs see it, read as the note shows, as the person may rename it.
+  init(
+    hold: Hold = Hold(),
+    now: @escaping () -> ContinuousClock.Instant = { .now },
+    name: @escaping () -> String
+  ) {
+    self.hold = hold
+    self.now = now
     self.name = name
     hosting = CardHostingView(rootView: GuardNoteView(state: GuardNotePresenter.note(thisMac: name())))
     hosting.sizingOptions = [.intrinsicContentSize]
@@ -31,7 +41,7 @@ final class GuardNoteController {
   ///
   /// - Parameter location: Where the click was, as Quartz gives it.
   func show(at location: CGPoint) {
-    let now = ContinuousClock.now
+    let now = now()
     guard GuardNotePresenter.shows(since: shownAt.map { $0.duration(to: now) }),
       let main = NSScreen.screens.first
     else {
@@ -64,12 +74,8 @@ final class GuardNoteController {
     window.setCard(frame, display: true)
     shownAt = now
     fade.show()
-    hold?.cancel()
-    // Unstructured: the note's hold, replaced by the next note's and acting only while the note stands.
-    hold = Task { [weak self] in
-      guard (try? await Task.sleep(for: Motion.guardNoteHold)) != nil else {
-        return
-      }
+    // Held until the next note takes its place, and no longer.
+    hold.start(for: Motion.guardNoteHold) { [weak self] in
       self?.fade.hide()
     }
   }

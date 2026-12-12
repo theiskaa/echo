@@ -13,15 +13,21 @@ final class BannerController {
   private let window: CardWindow
   private let fade: CardFade
   private var shown: BannerState?
-  private var hold: Task<Void, Never>?
+  private let hold: Hold
+  private let now: () -> Date
   // Whether the banner follows the permissions, which it does while it offers a fix.
   private var watching = false
 
   /// Creates the banner, hidden until a Mac connects.
   ///
-  /// - Parameter handler: Where the session is and what the fix's step does, as the permission rows do it.
-  init(handler: SettingsHandler) {
+  /// - Parameters:
+  ///   - handler: Where the session is and what the fix's step does, as the permission rows do it.
+  ///   - hold: Waits out the time the banner holds before it fades.
+  ///   - now: The time now, for a session whose start wasn't noted.
+  init(handler: SettingsHandler, hold: Hold = Hold(), now: @escaping () -> Date = { .now }) {
     self.handler = handler
+    self.hold = hold
+    self.now = now
     hosting.sizingOptions = [.intrinsicContentSize]
     window = CardWindow(content: hosting.pinnedToTop(), onEverySpace: true, keyboard: .never)
     window.level = .floating
@@ -29,10 +35,10 @@ final class BannerController {
     hosting.resized = { [weak self] in
       self?.fit($0)
     }
-    follow { [echo = handler.echo, permissions = handler.permissions, preferences = handler.preferences] in
+    follow { [echo = handler.echo, permissions = handler.permissions, preferences = handler.preferences, now] in
       BannerPresenter.banner(
         echo.host,
-        since: echo.personSince ?? .now,
+        since: echo.personSince ?? now(),
         permissions: permissions.states,
         asked: preferences.asked,
         reopening: echo.reopening,
@@ -47,7 +53,7 @@ final class BannerController {
     watch(state?.fix != nil)
     guard let state else {
       shown = nil
-      hold?.cancel()
+      hold.stop()
       fade.hide()
       return
     }
@@ -60,17 +66,12 @@ final class BannerController {
       return
     }
     fade.show()
-    hold?.cancel()
-    hold = nil
+    hold.stop()
     guard state.fix == nil else {
       return
     }
-    // Unstructured: the banner's hold, cancelled when the session ends or changes, and acting only while it stands.
-    hold = Task { [weak self] in
-      // A sleep that ended just as a new state cancelled it must not hide what replaced it.
-      guard (try? await Task.sleep(for: Motion.bannerHold)) != nil, !Task.isCancelled else {
-        return
-      }
+    // Held until the session ends or changes, and no longer.
+    hold.start(for: Motion.bannerHold) { [weak self] in
       self?.fade.hide()
     }
   }
