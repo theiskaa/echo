@@ -65,6 +65,25 @@
       }
     }
 
+    @Test("a scroll begun off the picture leaves a coast under way to go on, its end still to come once")
+    func offPictureKeepsCoast() throws {
+      try controlled { stage, sent in
+        let pan = Scrolling()
+        pan.step(.began, to: CGPoint(x: 0, y: -22), on: stage)
+        pan.step(.ended, to: CGPoint(x: 0, y: -22), speed: CGPoint(x: 0, y: -2_800), on: stage)
+        let input = try #require(stage.pane?.input)
+        _ = input.coast(at: .seconds(CACurrentMediaTime()))
+        let before = sent.all.count
+        let off = Scrolling()
+        off.place = CGPoint(x: -50, y: -50)
+        off.step(.began, to: CGPoint(x: 0, y: -10), on: stage)
+        #expect(sent.all.count == before)
+        #expect(input.isCoasting)
+        #expect(stage.coaster.running)
+        stage.coaster.stop()
+      }
+    }
+
     // Runs `body` with Studio controlled on a stage in a window of the test's own, with what it sends kept.
     private func controlled(_ body: (StageView, Recorder<InputMessage>) throws -> Void) throws {
       try UIWindow.test { window in
@@ -90,9 +109,10 @@
   }
 
   // A trackpad's scroll as UIKit's pan gives it: its whole translation, its speed, which setting the translation sets
-  // to zero, and the modifiers held, over the middle of whatever view it is read in.
+  // to zero, and the modifiers held, over a place given or else the middle of whatever view it is read in.
   private final class Scrolling: UIPanGestureRecognizer {
     var keys: UIKeyModifierFlags = []
+    var place: CGPoint?
     private var phase = UIGestureRecognizer.State.possible
     private var travel = CGPoint.zero
     private var speed = CGPoint.zero
@@ -132,7 +152,7 @@
     }
 
     override func location(in view: UIView?) -> CGPoint {
-      CGPoint(x: view?.bounds.midX ?? 0, y: view?.bounds.midY ?? 0)
+      place ?? CGPoint(x: view?.bounds.midX ?? 0, y: view?.bounds.midY ?? 0)
     }
   }
 #endif

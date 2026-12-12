@@ -41,9 +41,12 @@
       let size = canvas.bounds.size
       switch pan.state {
       case .began:
-        coaster.stop()
         let held = ModifierKeys.modifiers(pan.modifierFlags.rawValue)
         input.scroll(translation, phase: .began, at: point, in: size, holding: held)
+        // A scroll that began off the picture leaves a coast under way to go on; any other ended it, its end sent.
+        if !input.isCoasting {
+          coaster.stop()
+        }
       case .changed:
         input.scroll(translation, phase: .changed, at: point, in: size)
       case .ended:
