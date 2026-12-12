@@ -117,8 +117,9 @@ nonisolated struct TypingBuffer: Equatable {
   /// tail's end, then the new text and the rest of the tail after the range, as the Mac's caret is at the tail's end.
   /// While text waits here or it holds, the Deletes go and the new text waits, ahead of what waits already. While the
   /// keyboard's Delete is held, a deletion reaching the tail, as one taking a whole word, is one more step of that
-  /// Delete instead, as ``deleteBackward()`` makes: one Delete for the call, whatever its range, so the held Delete
-  /// never deletes more on the Mac than one a call; the keyboard is told the text changed by itself.
+  /// Delete instead: one Delete for the call at the tail's end, whatever its range and whatever waits here, as a
+  /// composition, so the held Delete never deletes more on the Mac than one a call; the keyboard is told the text
+  /// changed by itself. An empty range replaced with nothing changes nothing.
   ///
   /// - Parameters:
   ///   - range: The range, in units of the whole text.
@@ -132,15 +133,23 @@ nonisolated struct TypingBuffer: Equatable {
       return typeSecret(string)
     }
     let range = range.clamped(to: 0..<length)
-    if deleting, string.isEmpty, unsent.isEmpty, range.lowerBound < tailLength {
-      let wanted = tail
-      selection = length..<length
-      let sent = deleteBackward()
-      let units = Array(wanted.utf16)
-      changedItself =
-        tail
-        != String(decoding: Array(units[..<range.lowerBound]) + Array(units[range.upperBound...]), as: UTF16.self)
-      return sent
+    // Nothing replaced with nothing changes nothing.
+    if range.isEmpty, string.isEmpty {
+      return []
+    }
+    if deleting, string.isEmpty, range.lowerBound < tailLength {
+      let units = Array(text.utf16)
+      let wanted = String(
+        decoding: Array(units[..<range.lowerBound]) + Array(units[range.upperBound...]),
+        as: UTF16.self
+      )
+      // One Delete at the Mac's caret, the tail's end; what waits here, as a composition, stays as it is.
+      if let last = tail.popLast() {
+        shift(by: -last.utf16.count)
+        settle()
+      }
+      changedItself = text != wanted
+      return [.delete]
     }
     if range.lowerBound >= tailLength {
       if range.isEmpty, range.lowerBound == length, !keepsHere {

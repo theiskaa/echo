@@ -143,6 +143,28 @@ struct TypingBufferTests {
     #expect(buffer.changedItself)
   }
 
+  @Test("while Delete is held, a deletion reaching what was sent is one Delete even with a composition waiting")
+  func heldDeleteWithComposition() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert(String(repeating: "a", count: TypingBuffer.tailLimit))
+    _ = buffer.deleteBackward()
+    buffer.mark("か", selected: 1..<1)
+    let deleted = buffer.replace(0..<(TypingBuffer.tailLimit - 1), with: "", deleting: true)
+    #expect(deleted == [.delete])
+    #expect(buffer.text == String(repeating: "a", count: TypingBuffer.tailLimit - 2) + "か")
+    #expect(buffer.changedItself)
+  }
+
+  @Test("an empty range replaced with nothing deletes nothing, while Delete is held or not")
+  func emptyReplacementChangesNothing() {
+    for deleting in [true, false] {
+      var buffer = TypingBuffer()
+      _ = buffer.insert("abc")
+      #expect(buffer.replace(1..<1, with: "", deleting: deleting).isEmpty)
+      #expect(buffer.text == "abc")
+    }
+  }
+
   @Test("with no Delete held, a deletion of what was sent is a fix of exactly what it takes, with nothing held")
   func deletionIsAnExactFix() {
     var buffer = TypingBuffer()
