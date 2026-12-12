@@ -5,6 +5,10 @@ import EchoWire
 
 /// The capture and the encoder as the picture uses them: a seam, live through ScreenCaptureKit and VideoToolbox and
 /// faked in tests.
+///
+/// What its members make, a stream, a converter and an encoder, isn't `@Sendable`: live, each holds ScreenCaptureKit's
+/// stream and display or a VideoToolbox session, none of them `Sendable`, so the compiler keeps them on the capture
+/// queue, where the picture uses them, as the frame path must stay.
 struct Streaming: Sendable {
   /// Turns a captured picture into the 4:4:4 one the encoder takes; nil when it couldn't.
   typealias Convert = (CVPixelBuffer) -> CVPixelBuffer?
