@@ -13,6 +13,8 @@ extension HostService {
     let known: PairedMac?
     // Whether the person here chose to remember it as it was let in.
     let remembered: Bool
+    // How many times its key had been taken back here as it said hello.
+    let revocations: Int
 
     // Whether it was let in as a paired Mac, rather than once: Forget then turns it away.
     var paired: Bool { known != nil || remembered }
@@ -83,6 +85,7 @@ extension HostService {
   // never queues one that is allowed behind their reads; one it allows is read again whole first, as another copy of
   // Echo may have taken its leave back.
   private func admit(_ link: Link, _ number: Int) async -> Guest? {
+    let revocations = revoked[link.peer] ?? 0
     var known: PairedMac?
     if store.allowedHere.contains(link.peer) {
       known = await store.confirmed(link.peer)
@@ -108,7 +111,14 @@ extension HostService {
     }
     endExchange(number)
     let remembered = choices[number]?.remember ?? false
-    return Guest(number: number, link: link, viewer: viewer, known: known, remembered: remembered)
+    return Guest(
+      number: number,
+      link: link,
+      viewer: viewer,
+      known: known,
+      remembered: remembered,
+      revocations: revocations
+    )
   }
 
   /// The log's line for a device that wasn't let in: one that left first, as a look's probe does, told apart from one
@@ -146,13 +156,15 @@ extension HostService {
   // or the Mac forgotten or stopped, while it was being let in, also one paired just now and forgotten before this.
   // Nothing waits between those checks and the session being registered, so Stop, Forget, sharing off or a newer
   // session reach it from then on.
-  private func seat(_ guest: Guest, control: Bool, posting: Posting) async -> Seat? {
+  private func seat(_ guest: Guest, control chosen: Bool, posting: Posting) async -> Seat? {
     let link = guest.link
-    // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, as
-    // Forget may have come since.
+    // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, and
+    // may control only if the list still says so, as Forget or a change may have come since. A Forget here since it
+    // said hello turns it away, whatever the list says by now.
     let listed = remembered.remove(guest.number) != nil || guest.known != nil
     let still = listed ? await store.confirmed(link.peer) : nil
-    let forgotten = listed && still?.mayConnectHere != true
+    let forgotten = (listed && still?.mayConnectHere != true) || (revoked[link.peer] ?? 0) != guest.revocations
+    let control = chosen && (!listed || still?.mayControl == true)
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil

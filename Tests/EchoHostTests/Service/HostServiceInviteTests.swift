@@ -215,10 +215,20 @@ struct HostServiceInviteTests {
     await served
   }
 
+  @Test("no code's invite is made once this Mac keeps too much to let a Mac in")
+  func noInviteOnceFull() async throws {
+    let full = Ending()
+    let (service, _, _, _, _) = try make(full: full)
+    #expect(await service.newInvite() != nil)
+    full.finish()
+    #expect(await service.newInvite() == nil)
+  }
+
   private func make(
     advert: Advert? = Advert(name: "work", host: "work.local"),
     tailnet: Tailnet? = nil,
-    locks: AsyncStream<Bool> = AsyncStream { $0.finish() }
+    locks: AsyncStream<Bool> = AsyncStream { $0.finish() },
+    full: Ending = Ending()
   ) throws -> (
     service: HostService, store: PairedMacsStore, clock: ManualClock, states: Recorder<HostState>, identity: Identity
   ) {
@@ -239,6 +249,7 @@ struct HostServiceInviteTests {
         landing: { .refusing },
         locks: { locks }
       ),
+      full: full,
       report: { states.record($0) }
     )
     return (service, store, clock, states, identity)

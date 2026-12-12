@@ -94,6 +94,8 @@ public actor HostService {
   var choices: [Int: Choice] = [:]
   // The links whose Mac the person allowed and asked to remember, saved, until their session is seated.
   var remembered: Set<Int> = []
+  // How many times each key was taken back here, so a Mac being let in as it is is turned away before its session.
+  var revoked: [KeyHash: Int] = [:]
   var current: Current?
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
@@ -251,6 +253,7 @@ public actor HostService {
     answer(false)
     endInvites()
     state.problem = .overfull
+    state.isFull = true
   }
 
   /// This Mac's name changed: the next Mac to connect is welcomed with it. The local network's advert keeps the name it
@@ -333,6 +336,7 @@ public actor HostService {
   /// - Parameter key: Its key's hash.
   /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved.
   public func stopAllowing(_ key: KeyHash) async throws(LinkError) {
+    revoked[key, default: 0] += 1
     try await store.stopAllowing(key)
     await drops.drop(key)
     await fetches.drop(key)

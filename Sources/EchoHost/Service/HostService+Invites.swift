@@ -10,11 +10,12 @@ extension HostService {
   /// as a session does; without one it carries no route.
   ///
   /// - Returns: The invite; or nil when this Mac has neither a local host name nor a route, so a code would say
-  ///   nowhere to dial, once sharing is being turned off, or when the task asking was cancelled.
+  ///   nowhere to dial, once sharing is being turned off or this Mac keeps too much to let a Mac in, or when the task
+  ///   asking was cancelled.
   public func newInvite() async -> Invite? {
     let routes = await tailnetAnswer()?.routes ?? []
     // Asked for by a code that stopped showing meanwhile: nothing is held good for it.
-    guard !sharingStops, !Task.isCancelled else {
+    guard !sharingStops, !full.hasEnded, !Task.isCancelled else {
       return nil
     }
     var generator = SystemRandomNumberGenerator()

@@ -106,16 +106,12 @@ extension HostService {
   }
 
   func ask(_ request: PairingRequest, _ number: Int, from key: KeyHash) async -> Bool {
-    // Allowed by another copy of Echo since this one read the list, as the list says read whole: let in as the person
-    // there chose, without asking again. Read only here, one Mac at a time, so others never queue behind it.
-    if let mac = await store.confirmed(key), mac.mayConnectHere {
-      choices[number] = Choice(control: mac.mayControl, remember: false)
-      remembered.insert(number)
-      return true
-    }
+    // The list is read whole for the Mac about to be asked about, one at a time, so a Mac another copy of Echo allowed
+    // since connects as paired from its next hello; this one is still asked about, its code on both Macs.
+    _ = await store.confirmed(key)
     // A scan whose code stopped showing since its proof was used has nowhere to be answered: it is told no at once,
-    // rather than holding the one exchange for a minute.
-    guard waiting == nil, request.code != nil || scanned == number else {
+    // rather than holding the one exchange for a minute; and once sharing stops or this Mac keeps too much, none is.
+    guard !sharingStops, !full.hasEnded, waiting == nil, request.code != nil || scanned == number else {
       return false
     }
     if scanned == number {

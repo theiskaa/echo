@@ -31,9 +31,11 @@ final class EchoController {
   }
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
-  /// What went wrong, else that the Macs paired before must pair again.
+  /// What went wrong, else that this Mac keeps too much to let a Mac in, for as long as it does, else that the Macs
+  /// paired before must pair again.
   var problem: Problem? {
-    failure ?? (preferences.pairAgain ? .pairAgain : nil) ?? (preferences.listLost ? .listLost : nil)
+    failure ?? (host.isFull ? .link(.overfull) : nil) ?? (preferences.pairAgain ? .pairAgain : nil)
+      ?? (preferences.listLost ? .listLost : nil)
   }
   /// The choices the prompt for the Mac asking now shows.
   private(set) var prompt = PromptChoice()

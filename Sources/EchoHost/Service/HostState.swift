@@ -18,6 +18,9 @@ public struct HostState: Equatable, Sendable {
   public var controlBlocked = false
   /// A problem the person should hear about, such as an allowed Mac that couldn't be saved.
   public var problem: LinkError?
+  /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): no Mac more
+  /// is let in, and sharing stops once the session running is over.
+  public var isFull = false
   /// What last went between this Mac and the Mac connected, until the session ends.
   public var transferred: Transferred?
 

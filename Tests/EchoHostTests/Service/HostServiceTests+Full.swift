@@ -20,6 +20,7 @@ extension HostServiceTests {
     await eventually { states.last?.viewer != nil }
     full.finish()
     await eventually { states.last?.problem == .overfull }
+    #expect(states.last?.isFull == true)
     #expect(states.last?.viewer != nil)
     close()
     await served
@@ -65,5 +66,18 @@ extension HostServiceTests {
     stranger.close()
     await servedStranger
     #expect(states.all.allSatisfy { $0.viewer == nil && $0.request == nil })
+  }
+
+  @Test(
+    "a Mac whose exchange began before this Mac filled is told no as it would be asked about, and no prompt shows",
+    .timeLimit(.minutes(1))
+  )
+  func noPromptOnceFull() async throws {
+    let full = Ending()
+    let (service, _, _, states) = try make(full: full)
+    full.finish()
+    let request = PairingRequest(name: "Home", code: SampleCode.code)
+    #expect(!(await service.ask(request, 1, from: viewerKey)))
+    #expect(states.all.allSatisfy { $0.request == nil })
   }
 }
