@@ -11,6 +11,8 @@ public struct MacPageState: Equatable, Sendable {
   public var name: String
   /// "Reached over Tailscale", "On this network", "Offline"; nil for none.
   public var line: String?
+  /// The dot before the line, where the line says the Mac's state as its row does; nil for none.
+  public var dot: PanelMac.Dot?
   /// "Open Studio", "Offline", "Check…".
   public var open: String
   /// Whether Open can be pressed.
@@ -31,6 +33,7 @@ public struct MacPageState: Equatable, Sendable {
     badge: ViewerBadge?,
     name: String,
     line: String?,
+    dot: PanelMac.Dot? = nil,
     open: String,
     canOpen: Bool,
     isDimmed: Bool,
@@ -43,6 +46,7 @@ public struct MacPageState: Equatable, Sendable {
     self.badge = badge
     self.name = name
     self.line = line
+    self.dot = dot
     self.open = open
     self.canOpen = canOpen
     self.isDimmed = isDimmed

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey with its state
-/// on its corner, its name with the pencil that changes it and its icon, how it is reached, what the device asks above
+/// on its corner, its name with the pencil that changes it and its icon, how it is reached or where it stands after
+/// its row's dot, what the device asks above
 /// the button that opens it, the button, a note under it, and what the device adds below. An offline Mac's page is
 /// faded.
 struct MacPage<Above: View, Below: View>: View {
@@ -35,7 +36,7 @@ struct MacPage<Above: View, Below: View>: View {
         }
         .padding(.top, MainLayout.pageTitleGap)
       if let line = page.line {
-        Text(line)
+        StateLine(detail: line, dot: page.dot?.color)
           .font(Typography.body)
           .foregroundStyle(.secondary)
       }

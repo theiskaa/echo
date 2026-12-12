@@ -15,6 +15,8 @@ package enum MacPagePresenter {
   ///   - visiting: The address of the Mac open here, if any.
   ///   - edit: What the pencil beside its name says; nil draws no pencil.
   ///   - editor: The editor, if a Mac is being changed; the page carries it while this Mac is changed from its page.
+  ///   - saysOpened: Whether the note under Open says when a paired Mac was last opened; a front end that says it
+  ///     elsewhere on the page leaves it out.
   /// - Returns: The page.
   package static func page(
     _ mac: ListedMac,
@@ -23,13 +25,14 @@ package enum MacPagePresenter {
     opening: String?,
     visiting: String?,
     edit: String?,
-    editor: MacEditorState? = nil
+    editor: MacEditorState? = nil,
+    saysOpened: Bool = true
   ) -> MacPageState {
     let opened = facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
+    let lastOpened =
+      saysOpened ? LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let note =
-      facts.unpaired.contains(mac.id)
-      ? MacWords.asksToAllow(row.name.inSentence, here: facts.here)
-      : LastOpenedWords.note(opened, here: facts.here, now: facts.now, calendar: facts.calendar)
+      facts.unpaired.contains(mac.id) ? MacWords.asksToAllow(row.name.inSentence, here: facts.here) : lastOpened
     let route = facts.routes[mac.id].map(Self.route)
     var page = MacPageState(
       id: mac.id,
