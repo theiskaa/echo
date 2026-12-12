@@ -37,6 +37,12 @@ extension Motion {
   /// over from wherever the last one stood, so a switch back halfway turns round without a jump. Nothing the person
   /// waits on waits for it: control starts or stops at once.
   public static let modeChange = Animation.spring(duration: 0.4, bounce: 0.22)
+  /// Watch · Control's highlight gliding to the choice: on iOS the mode's own spring, so it moves with the card, the
+  /// bar's words and the ring as one; on the Mac a segment's glide.
+  static let modeSegment = Platform.pick(mac: segmentSlide, mobile: modeChange)
+  /// Whether Watch · Control's highlight fades to the choice with Reduce Motion, as everything else the switch moves
+  /// does on iOS; on the Mac it moves at once.
+  static let modeSegmentFades = Platform.pick(mac: false, mobile: true)
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.

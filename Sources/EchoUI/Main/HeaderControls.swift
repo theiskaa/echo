@@ -79,7 +79,9 @@ struct HeaderControls<More: View>: View {
       items: state.modes,
       selected: state.chosen,
       iconsOnly: iconsOnly,
-      pulse: pulse
+      pulse: pulse,
+      glide: Motion.modeSegment,
+      fades: Motion.modeSegmentFades
     ) { mode in
       send(.viewer(mode.event))
     }

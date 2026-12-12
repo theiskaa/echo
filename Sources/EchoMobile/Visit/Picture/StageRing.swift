@@ -55,7 +55,9 @@
         }
         return
       }
-      if shown, alpha == .zero {
+      // From where it is drawn now, so one coming back while it still goes carries on from there.
+      let drawn = layer.presentation() ?? layer
+      if shown, drawn.opacity == .zero {
         transform = opened
       }
       UIView.animate(Motion.modeChange) {

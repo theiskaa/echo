@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Two or three choices in one capsule, such as Watch · Control or Fit · 100%, on a header control's face: the chosen
 /// one raised, or filled with the accent where choosing it matters, as Control does. One highlight glides to the chosen
-/// segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once. VoiceOver reads it as a
+/// segment on a spring, taking on its colour as it goes; with Reduce Motion it moves at once, or fades there where
+/// asked. VoiceOver reads it as a
 /// group named for the choice, holding one button per segment with the chosen one selected, each where it is drawn.
 ///
 /// The highlight is one shape behind the segments, placed from where each segment sits, and it follows a copy of the
@@ -27,6 +28,10 @@ struct SegmentedCapsule<Value: Hashable>: View {
   var iconsOnly = false
   /// Bumped to make the accent segment's symbol bounce, as when Control is refused.
   var pulse = 0
+  /// How the highlight glides to the chosen segment.
+  var glide = Motion.segmentSlide
+  /// Whether the highlight fades to the chosen segment with Reduce Motion, rather than moving there at once.
+  var fades = false
   let choose: (Value) -> Void
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
@@ -40,6 +45,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     selected: Value?,
     iconsOnly: Bool = false,
     pulse: Int = 0,
+    glide: Animation = Motion.segmentSlide,
+    fades: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
     self.label = label
@@ -47,6 +54,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     self.selected = selected
     self.iconsOnly = iconsOnly
     self.pulse = pulse
+    self.glide = glide
+    self.fades = fades
     self.choose = choose
     _shown = State(initialValue: selected)
   }
@@ -73,14 +82,22 @@ struct SegmentedCapsule<Value: Hashable>: View {
           highlight
             .frame(width: place.width, height: place.height)
             .offset(x: place.minX, y: place.minY)
+            // Fading, each choice's highlight is its own, so one fades out as the next fades in.
+            .id(fadesNow ? shown : nil)
+            .transition(.opacity)
         }
       }
     }
     .onChange(of: selected) { _, next in
-      withAnimation(reduceMotion ? nil : Motion.segmentSlide) {
+      withAnimation(reduceMotion ? (fades ? Motion.reduced : nil) : glide) {
         shown = next
       }
     }
+  }
+
+  // Whether the highlight fades to the choice now, rather than gliding.
+  private var fadesNow: Bool {
+    fades && reduceMotion
   }
 
   private var highlight: some View {
