@@ -198,11 +198,18 @@
       var opened = 0
       while opened < LinkParameters.streams * 2, let stream = try? await viewer.openFileStream() {
         opened += 1
-        // The shared Mac ends its direction as it ends the stream, which is when it grants the next.
-        _ = try? await stream.next()
+        // The shared Mac ends its direction as it ends the stream, which is when it grants the next; where it lets the
+        // stream go, that resets it, and only the stream.
+        do {
+          let reply = try await stream.next()
+          #expect(reply == nil)
+        } catch {
+          #expect(!forGood)
+        }
         await stream.end()
       }
       #expect(opened == LinkParameters.streams * 2)
+      #expect(!viewer.hasEnded)
     }
 
     @Test(
@@ -320,7 +327,10 @@
       let side = try await viewer.openFileStream()
       await kept.filled.wait()
       let taken = kept.count
-      _ = try? await Self.dial("127.0.0.1", port: port, as: Identity.sample("other"), within: .seconds(2))
+      // Its handshake never finishes, as the listener takes no connection more.
+      let other = try? await Self.dial("127.0.0.1", port: port, as: Identity.sample("other"), within: .seconds(2))
+      #expect(other == nil)
+      await settle()
       #expect(kept.count == taken)
       let notice = ControlMessage.notice(.locked)
       try await host.control.send(notice)

@@ -40,7 +40,11 @@ struct HostServiceDoorTests {
     _ = await running.result
   }
 
-  static func service(on store: PairedMacsStore, listen: @escaping HostService.Listen) -> HostService {
+  static func service(
+    on store: PairedMacsStore,
+    report: @escaping @Sendable (HostState) -> Void = { _ in },
+    listen: @escaping HostService.Listen
+  ) -> HostService {
     HostService(
       identity: Identity.sample("work"),
       name: "work",
@@ -55,7 +59,7 @@ struct HostServiceDoorTests {
         locks: { AsyncStream { $0.finish() } }
       ),
       listen: listen,
-      report: { _ in }
+      report: report
     )
   }
 }

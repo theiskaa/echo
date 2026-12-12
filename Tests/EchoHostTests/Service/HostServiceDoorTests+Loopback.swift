@@ -7,18 +7,22 @@
 
   extension HostServiceDoorTests {
     @Test(
-      "over loopback, a paired Mac gets in while its address has no place left, and once taken back it doesn't",
+      "over loopback, a paired Mac gets in while its address has no place left, and once another copy of Echo takes it back it is asked about",
       .enabled(if: Loopback.isAsked),
       .timeLimit(.minutes(1))
     )
     func pairedThroughFullDoor() async throws {
-      let store = PairedMacsStore(keeping: .unsaved(), seal: TestSeal.make())
+      let keeping = ListKeeping.unsaved()
+      let seal = TestSeal.make()
+      let store = PairedMacsStore(keeping: keeping, seal: seal)
+      let elsewhere = PairedMacsStore(keeping: keeping, seal: seal)
       let home = Identity.sample("home")
       let stranger = Identity.sample("stranger")
       try await store.remember(PairedMac(name: "Home", address: nil, key: home.keyHash, mayConnectHere: true))
       let port = UInt16.random(in: 40_000...60_000)
+      let states = Recorder<HostState>()
       // No place for any address, and a clock nobody moves, so no place comes back.
-      let service = Self.service(on: store) { paired, session throws(LinkError) in
+      let listen: HostService.Listen = { paired, session throws(LinkError) in
         try await LinkListener(
           identity: Identity.sample("work"),
           advert: nil,
@@ -30,16 +34,22 @@
         )
         .run(session)
       }
+      let service = Self.service(on: store, report: { states.record($0) }, listen: listen)
       let running = Task { try await service.run() }
       defer { running.cancel() }
       #expect(try await Self.enter(as: home, port: port) == "work")
-      await #expect(throws: LinkError.self) {
+      await #expect(throws: LinkError.refused("work")) {
         try await Self.enter(as: stranger, port: port)
       }
-      try await store.stopAllowing(home.keyHash)
-      await #expect(throws: LinkError.self) {
-        try await Self.enter(as: home, port: port)
-      }
+      // Taken back where this copy of Echo hasn't read it: its door still lets the Mac past, and letting it in reads
+      // the list whole.
+      try await elsewhere.stopAllowing(home.keyHash)
+      #expect(store.allowedHere.contains(home.keyHash))
+      let entering = Task { try await Self.enter(as: home, port: port) }
+      defer { entering.cancel() }
+      await eventually(turns: 50_000_000) { states.last?.request != nil }
+      #expect(!store.allowedHere.contains(home.keyHash))
+      #expect(states.all.allSatisfy { $0.viewer == nil || $0.request == nil })
     }
 
     // A viewer's dial and its side of getting in, as a Mac that knows this one; the first dial waits for the listener.

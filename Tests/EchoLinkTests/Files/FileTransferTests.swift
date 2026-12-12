@@ -102,8 +102,8 @@ struct FileTransferTests {
     )
     let (sent, _) = try await Self.transfer(["/d/a"], from: source, into: FileTree(), pace: pace)
     #expect(sent == .landed(FileLanding(outcome: .saved, name: "a")))
-    #expect(!waits.all.isEmpty)
-    #expect(waits.all.allSatisfy { $0 == .milliseconds(20) })
+    // Each of the fourteen entries and pieces that carry this transfer (counted on 2026-12-12) waits the gap.
+    #expect(waits.all == Array(repeating: .milliseconds(20), count: 14))
   }
 
   @Test("a file that may be run arrives able to run, and one that may not, not")

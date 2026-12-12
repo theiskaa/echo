@@ -21,7 +21,9 @@ struct AllowedKeysTests {
     #expect(!store.allowedHere.contains(Self.home))
   }
 
-  @Test("the keys allowed here are those of the list read at launch, and of one another copy saved once it is read")
+  @Test(
+    "the keys allowed here are the list's read at launch, still so once another copy saves, until this copy reads it"
+  )
   func followsOtherCopies() async throws {
     let keeping = ListKeeping.unsaved()
     let seal = TestSeal.make()
@@ -30,7 +32,8 @@ struct AllowedKeysTests {
     let store = PairedMacsStore(keeping: keeping, seal: seal)
     #expect(store.allowedHere.contains(Self.home))
     try await other.stopAllowing(Self.home)
-    _ = await store.mac(with: Self.studio)
+    #expect(store.allowedHere.contains(Self.home))
+    #expect(await store.confirmed(Self.home)?.mayConnectHere != true)
     #expect(!store.allowedHere.contains(Self.home))
   }
 }

@@ -79,14 +79,16 @@ struct DoorVisitTests {
   @Test("a paired Mac's connection that ends while its first stream shows the key is never charged")
   func endedWhileShowingFree() async {
     let doorway = Doorway(pace: DoorPace(room: 1), now: { .zero })
+    let asked = Ending()
     let gate = Ending()
     let visit = DoorVisit(at: doorway, from: "10.0.0.1") { _ in
+      asked.finish()
       await gate.wait()
       return true
     }
     visit.handshook()
     let showing = Task { await visit.through(Self.paired) }
-    await settle()
+    await asked.wait()
     visit.left()
     gate.finish()
     _ = await showing.value
@@ -138,16 +140,12 @@ struct DoorVisitTests {
     }
     let first = Task { await visit.through(Self.paired) }
     await eventually { steps.all == ["asked"] }
-    let second = Task {
-      let through = await visit.through(Self.paired)
-      steps.record("second")
-      return through
-    }
-    await settle()
-    #expect(steps.all == ["asked"])
+    // One that went on without waiting would find no key shown yet, and say the connection doesn't go on.
+    let second = Task { await visit.through(Self.paired) }
     gate.finish()
     #expect(await first.value)
     #expect(await second.value)
+    #expect(steps.all == ["asked"])
   }
 
   @Test(
