@@ -67,14 +67,16 @@ extension StageInput {
     case goes
     /// It only picked the app under the pointer in the Mac's switcher.
     case picksApp
-    /// It went nowhere: the person only watches and Control bounced, or the list of Macs covered the picture and went.
+    /// It went nowhere: the person only watches and Control bounced, the list of Macs covered the picture and went, or
+    /// a display switched to isn't shown yet, so it counts toward no double click either.
     case watching
   }
 
-  /// The display or the session changed: the last click is forgotten, so nothing goes back to a place of another, and
-  /// the Mac is told where the pointer is again before anything acts at it.
+  /// The display or the session changed: the last click is forgotten, so nothing goes back to a place of another, the
+  /// next click counts one, and the Mac is told where the pointer is again before anything acts at it.
   func forgetPlaces() {
     lastClick = nil
+    pointer.startOver()
     touch.pointerTold = false
   }
 
@@ -125,6 +127,9 @@ extension StageInput {
     guard !practising else {
       closeTray()
       return .goes
+    }
+    guard !fence.awaits else {
+      return .watching
     }
     forgetTail()
     typedMayMove()

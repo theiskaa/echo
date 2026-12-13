@@ -339,12 +339,34 @@ final class StageInput {
   }
 
   /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
-  /// its own scene took the key: the hardware keys' ups go to that window now, so everything held comes up on the Mac.
-  func windowResignedKey() {
+  /// its own scene took the key: the hardware keys' ups and the pointer's releases go to that window now, so every
+  /// button held comes up on the Mac where the pointer is, a coast ends, the stage's gestures under way are cut short,
+  /// and everything held on the keys comes up.
+  ///
+  /// - Parameter picture: The picture's size.
+  func windowResignedKey(in picture: CGSize) {
+    letGoOfPointer(in: picture)
     guard takesKeys else {
       return
     }
     releaseHeld("Stage window resigned key while taking keys: held keys come up")
+  }
+
+  /// Every button held comes up on the Mac where the pointer is and a coast ends there, and the views following the
+  /// input cut short what their gestures have under way, though control goes on.
+  ///
+  /// - Parameter picture: The picture's size.
+  func letGoOfPointer(in picture: CGSize) {
+    for button in pressed.sorted() {
+      release(button, at: pointerPoint(in: picture), in: picture)
+    }
+    if pointer.isCoasting {
+      send(pointer.endCoast())
+      measured { $0.coastEnded(.cut, at: elapsed()) }
+    }
+    for follower in followers.values {
+      follower.cut()
+    }
   }
 
   /// The on-screen keyboard went, as typing stopped: while controlling, everything held comes up on the Mac, a held

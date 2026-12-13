@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -57,7 +58,7 @@ struct StageInputReleaseTests {
 
   private func lose(_ input: StageInput, _ loss: Loss) {
     switch loss {
-    case .windowResignedKey: input.windowResignedKey()
+    case .windowResignedKey: input.windowResignedKey(in: CGSize(width: 400, height: 300))
     case .keyboardWillHide:
       input.typing = true
       input.keyboardWillHide()

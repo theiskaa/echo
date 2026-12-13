@@ -63,6 +63,11 @@
     // they first are, when the person only watches.
     private var applied: (mode: TouchMode, controlling: Bool)?
 
+    /// How fingers point, as the gestures were last set; nil until they first are.
+    var mode: TouchMode? {
+      applied?.mode
+    }
+
     /// What a gesture does: one the stage made or knows, else the system's. The scroll view's own pan is two fingers'
     /// pan of the picture while the person controls the Mac in Touch mode, and one finger's otherwise.
     ///
@@ -190,7 +195,7 @@
     }
 
     /// Turns the fingers' gestures on and off as control and how fingers point say, when either changed since they
-    /// were last set.
+    /// were last set. Either changing cuts short what the fingers have under way, and holds them off until all lift.
     ///
     /// - Parameters:
     ///   - mode: How fingers point.
@@ -201,10 +206,13 @@
         return false
       }
       let controlChanged = applied.map { $0.controlling != controlling } ?? false
+      let modeChanged = applied.map { $0.mode != mode } ?? false
       applied = (mode, controlling)
-      if controlChanged {
+      if controlChanged || modeChanged {
         hold.controlChanged(fingersDown: watcher?.isEmpty == false)
         cutFingers()
+      }
+      if controlChanged {
         Self.cut(clicks)
       }
       for gesture in fingers {

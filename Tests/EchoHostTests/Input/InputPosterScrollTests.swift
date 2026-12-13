@@ -21,7 +21,7 @@ final class InputPosterScrollTests {
   private nonisolated static let display = CGMainDisplayID()
   private nonisolated static let hasDisplay = !CGDisplayBounds(display).isEmpty
   // A display no Mac has, which a switch goes to.
-  private nonisolated static let other = display &+ 1
+  private nonisolated static let other: CGDirectDisplayID = 0xFFFF_FFF0
 
   @Test(
     "a scroll cut by a display switch is ended once, and nothing scrolls at the last display's point after it",
@@ -98,6 +98,25 @@ final class InputPosterScrollTests {
     #expect(events.all.isEmpty)
   }
 
+  @Test(
+    "a held button comes up at the last point its display had as it goes, and its own release after goes nowhere",
+    .enabled(if: hasDisplay)
+  )
+  func displayGoneReleases() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(Self.display)
+    poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 100, y: 100))))
+    poster.show(Self.other)
+    poster.post(.pointer(try #require(Pointer(x: 900, y: 900, buttons: [.left]))))
+    poster.post(.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 900, y: 900))))
+    poster.finish()
+    await working
+    let presses = events.all
+    #expect(presses.count == 2)
+    #expect(presses.first?.dropFirst("down".count) == presses.last?.dropFirst("up".count))
+  }
+
   // A poster over the main display, its pointer placed, a scroll begun and a coast under way.
   private func scrolling() throws -> InputPoster {
     let poster = try makePoster()
@@ -134,9 +153,17 @@ final class InputPosterScrollTests {
     Scroll(dx: 0, dy: 100, lines: false, phase: .none, momentum: momentum)
   }
 
-  // A scroll event as its phases, the fingers' or the coast's; nil for any other event.
+  // A scroll event as its phases, the fingers' or the coast's, and the primary button's press and release with where
+  // they went; nil for any other event.
   private nonisolated static func described(_ event: CGEvent) -> String? {
-    guard event.type == .scrollWheel else {
+    switch event.type {
+    case .leftMouseDown:
+      return "down \(event.location)"
+    case .leftMouseUp:
+      return "up \(event.location)"
+    case .scrollWheel:
+      break
+    default:
       return nil
     }
     let phases: [Int64: String] = [1: "began", 2: "changed", 4: "ended", 8: "cancelled"]

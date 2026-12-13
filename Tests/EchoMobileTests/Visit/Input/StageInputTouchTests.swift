@@ -561,6 +561,35 @@ struct StageInputTouchTests {
     #expect(!input.isCoasting)
   }
 
+  @Test("a tap while a display is awaited counts toward no double click, and the next tap there clicks once")
+  func fencedTapCountsNothing() {
+    let (input, sent) = StageInput.controlling()
+    input.fence.awaitDisplay()
+    let held = input.tap(Click.primary, at: landed, in: picture, time: .zero)
+    input.fence.displayShown()
+    input.tap(Click.primary, at: landed, in: picture, time: .milliseconds(200))
+    let counts = sent.all.compactMap { message -> UInt8? in
+      guard case .click(let click) = message else {
+        return nil
+      }
+      return click.count
+    }
+    #expect(held == nil)
+    #expect(counts == [1, 1])
+  }
+
+  @Test("losing the key window lets a held button up where the pointer is, and the next tap clicks once")
+  func windowLossReleasesButtons() throws {
+    let (input, sent) = StageInput.controlling()
+    input.holdPressed(Click.primary, at: landed, in: picture, time: .zero)
+    input.windowResignedKey(in: picture)
+    input.holdLifted(Click.primary, in: picture)
+    let ups = sent.all.filter {
+      if case .click(let click) = $0 { !click.down } else { false }
+    }
+    #expect(ups == [try click(down: false, count: 1, 6_554, 13_107)])
+  }
+
   @Test("a finger that stops a coast and lifts still clicks nothing, and the next tap clicks")
   func brakeClicksNothing() {
     let (input, sent) = StageInput.controlling()

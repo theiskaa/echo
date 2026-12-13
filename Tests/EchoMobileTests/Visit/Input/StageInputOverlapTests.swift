@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -61,7 +62,7 @@ struct StageInputOverlapTests {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(space, option))
     _ = input.ended(.test(space, option))
-    input.windowResignedKey()
+    input.windowResignedKey(in: CGSize(width: 400, height: 300))
     _ = input.began(.test(q))
     let keys = sent.all.compactMap { message -> Key? in
       guard case .key(let key) = message else {

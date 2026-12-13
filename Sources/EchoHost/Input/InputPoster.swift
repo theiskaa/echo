@@ -186,8 +186,10 @@ actor InputPoster {
     case .pace(let pace):
       spacing.pace = pace
     case .show(let display):
-      // Another display: what scrolled the one before ends there, and nothing is posted at its last point again.
+      // Another display: a button held and what scrolled on the one before end there, and nothing is posted at its
+      // last point again.
       if display != self.display {
+        releaseButtons()
         closeScrolls()
         at = nil
       }
@@ -280,15 +282,23 @@ actor InputPoster {
       let repeating = state.note(message)
       event = InputEvents.key(key, repeating: repeating, source: source)
     case .pointer(let pointer):
-      at = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds)
-      event = at.flatMap { point in
-        InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
-      }
-    case .click(let click):
-      at = PointerMap.point(x: click.x, y: click.y, on: bounds)
-      guard let point = at else {
+      // A display that went keeps the last point it had, where a held button still comes up.
+      guard let point = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds) else {
         return
       }
+      at = point
+      event = InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
+    case .click(let click):
+      // A release whose display went comes up at the last point there, so no button stays down; one of a button not
+      // held, which came up already, goes nowhere.
+      guard click.down || state.held.buttons.contains(click.button) else {
+        return
+      }
+      let mapped = PointerMap.point(x: click.x, y: click.y, on: bounds)
+      guard let point = mapped ?? (click.down ? nil : lastPoint) else {
+        return
+      }
+      at = point
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
     case .scroll(let scroll):
@@ -345,19 +355,30 @@ actor InputPoster {
     remainder = (0, 0)
   }
 
+  // Where a held button comes up when no point of the display shown is known: the last posted, else where the pointer
+  // is now.
+  private var lastPoint: CGPoint? {
+    at ?? CGEvent(source: nil)?.location
+  }
+
   private func release() {
     closeScrolls()
     spacing.letGo()
-    let held = state.held
-    for code in held.keys {
+    for code in state.held.keys {
       if let key = Key(code: code, down: false, modifiers: []),
         let event = InputEvents.key(key, repeating: false, source: source)
       {
         send(event)
       }
     }
-    if let point = at {
-      for button in held.buttons {
+    releaseButtons()
+    state = InputState()
+  }
+
+  // Every button held comes up where the pointer last was.
+  private func releaseButtons() {
+    if let point = lastPoint {
+      for button in state.held.buttons {
         if let click = Click(button: button, down: false, count: 1, x: 0, y: 0),
           let event = InputEvents.click(click, at: point, modifiers: [], source: source)
         {
@@ -365,6 +386,6 @@ actor InputPoster {
         }
       }
     }
-    state = InputState()
+    state.buttonsUp()
   }
 }
