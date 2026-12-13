@@ -15,15 +15,16 @@
   /// Keys, in the bar's menu of a window one column wide, take the sample's keys row away and bring it back. The saving
   /// mark opens its card, whose switch turns, as Settings' Save Energy does, and a tap away closes it. Everything else
   /// goes nowhere. Drawn narrower than the window, or one column wide, it stands for a narrower window, approximately:
-  /// it is narrowed inside the window it is in. Given a live stage, it stands that over the stand-in, so what fingers
-  /// do on the picture can be looked at too, tells it the picture's room as the window does, and takes its scale, the
-  /// picture having the whole room at 100% as the window gives it. Its samples are drawn for the device given, as the
-  /// window there draws them: its sentences name it, and its bar's View menu holds what that device's menu bar would.
+  /// it is narrowed inside the window it is in. Given a live stage, it stands that in the stand-in's place, so what
+  /// fingers do on the picture can be looked at too, tells it the picture's room as the window does, and takes its
+  /// scale, the picture having the whole room at 100% as the window gives it. Its samples are drawn for the device
+  /// given, as the window there draws them: its sentences name it, and its bar's View menu holds what that device's
+  /// menu bar would.
   /// The card of the Mac open on a sample's home holds the stand-in small, or the live stage's own still of its
   /// picture where a front end gives one, which is told as the card comes in sight and goes.
   public struct MobileGallery<Stage: View, Live: View>: View {
     let name: String
-    // A live stage over the stand-in, as a front end gives one; nil for the stand-in alone.
+    // A live stage in the stand-in's place, as a front end gives one; nil for the stand-in.
     private let stage: Stage?
     // The live stage's still of its picture, for the home's card; nil for the stand-in.
     private let live: Live?
@@ -86,7 +87,7 @@
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
-    ///   - stage: A live stage to stand over the stand-in; nil for none.
+    ///   - stage: A live stage to stand in the stand-in's place; nil for none.
     ///   - live: The live stage's still of its picture, for the home's card; nil for the stand-in.
     ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
     ///   - scale: The live stage's scale.
@@ -173,10 +174,13 @@
           ),
           send: answer
         ) {
-          ZStack {
-            standIn
-              .modifier(SampleStandIn(onStage: stage != nil, controlling: sample.controlling))
+          // A live stage draws its own picture and its card round only what it shows, as in the product: a stand-in
+          // under it would show past that, as under the keys row while a zoom gives the picture the room.
+          if let stage {
             stage
+          } else {
+            standIn
+              .modifier(SampleStandIn(controlling: sample.controlling))
           }
         } recorder: {
           EmptyView()
