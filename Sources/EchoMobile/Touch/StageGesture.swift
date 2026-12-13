@@ -9,8 +9,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// Fit; held after the tap and dragged, up zooms in and down zooms out, about the tap.
   case doubleTap
   /// One finger's touch and hold. In Trackpad mode the button goes down, a drag follows the finger, and the lift lets
-  /// it up, anywhere but the pad's strip, which scrolls; in Touch mode a still lift right-clicks where it is, and a
-  /// move drags from there (``TouchHold``).
+  /// it up; in Touch mode a still lift right-clicks where it is, and a move drags from there (``TouchHold``).
   case hold
   /// One finger's swipe in from an edge of the picture, in Touch mode.
   case edgeSwipe

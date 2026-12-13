@@ -1,5 +1,7 @@
 import CoreGraphics
 import CoreVideo
+import EchoTestSupport
+import EchoViewer
 import Testing
 
 @testable import EchoMobile
@@ -12,11 +14,11 @@ struct DrawnPictureTests {
     #expect(drawn.last().picture == nil)
     let first = try Self.picture()
     let second = try Self.picture()
-    drawn.drew(first, of: 1)
+    drawn.drew(first, PictureTag(generation: 1, frame: 1, qp: 22))
     #expect(drawn.last().picture === first)
     #expect(drawn.last().count == 1)
-    drawn.drew(second, of: 1)
-    drawn.drew(second, of: 2)
+    drawn.drew(second, PictureTag(generation: 1, frame: 1, qp: 22))
+    drawn.drew(second, PictureTag(generation: 2, frame: 1, qp: 22))
     let last = drawn.last()
     #expect(last.picture === second)
     #expect(last.image == nil)
@@ -27,14 +29,65 @@ struct DrawnPictureTests {
   @Test("letting go of the picture keeps the count, so a picture drawn after is never taken for one seen before")
   func countOutlivesForgetting() throws {
     let drawn = DrawnPicture()
-    drawn.drew(try Self.picture(), of: 1)
-    drawn.drew(try Self.picture(), of: 1)
+    drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 1, qp: 22))
+    drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 1, qp: 22))
     drawn.forget()
     #expect(drawn.last().picture == nil)
     #expect(drawn.last().generation == nil)
     #expect(drawn.last().count == 2)
-    drawn.drew(try Self.picture(), of: 2)
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 22))
     #expect(drawn.last().count == 3)
+  }
+
+  @Test("a frame drawn again counts once, so its second draw never takes a sharp still's place")
+  @MainActor
+  func redrawCountsOnce() async throws {
+    let drawn = DrawnPicture()
+    let told = Recorder<String>()
+    drawn.await(2, overSharp: true) {
+      told.record("first")
+    } drawn: {
+      told.record("shown")
+    }
+    let key = PictureTag(generation: 2, frame: 1, qp: 44, isKey: true)
+    let picture = try Self.picture()
+    for _ in 0..<3 {
+      drawn.drew(picture, key)
+    }
+    await eventually { told.all == ["first"] }
+    drawn.drew(picture, PictureTag(generation: 2, frame: 2, qp: 22, isSharpening: true))
+    await eventually { told.all == ["first", "shown"] }
+  }
+
+  @Test("pictures of a generation other than the one awaited never tell its wait anything")
+  @MainActor
+  func otherGenerationTellsNothing() async throws {
+    let drawn = DrawnPicture()
+    let told = Recorder<String>()
+    drawn.await(2, overSharp: false) {
+      told.record("first")
+    } drawn: {
+      told.record("shown")
+    }
+    drawn.drew(try Self.picture(), PictureTag(generation: 1, frame: 9, qp: 22))
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
+    await eventually { told.all == ["shown"] }
+  }
+
+  @Test("a picture that changes what shows takes a sharp still's place at once, and the wait's end at the first")
+  @MainActor
+  func changeShowsAtOnce() async throws {
+    let drawn = DrawnPicture()
+    let told = Recorder<String>()
+    drawn.await(2, overSharp: true) {
+      told.record("first")
+    } drawn: {
+      told.record("shown")
+    }
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 2, qp: 40))
+    await eventually { told.all == ["first", "shown"] }
+    #expect(drawn.enough(2) == nil)
   }
 
   // A small picture as the decoder hands one over.

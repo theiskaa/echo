@@ -31,8 +31,8 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: a finger held still on the Mac's picture in Touch mode right-clicks as it lifts"
   )
   static let scroll = String(
-    localized: "In Trackpad mode, two fingers to scroll, or one along the pad's edge",
-    comment: "Help › Gestures: two fingers moving in Trackpad mode, or one in the strip along the pad's side"
+    localized: "In Trackpad mode, two fingers to scroll",
+    comment: "Help › Gestures: two fingers moving in Trackpad mode"
   )
   static let rightClick = String(
     localized: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner",

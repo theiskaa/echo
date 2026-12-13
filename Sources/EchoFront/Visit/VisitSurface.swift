@@ -41,9 +41,10 @@ package struct VisitSurface: Sendable {
   package var keyRepeat: @MainActor @Sendable (KeyRepeatPace) -> Void
   /// A new generation of the picture started, for a front end that stands its layer over the part of the display each
   /// generation shows: the generation's pictures go only once this has returned, with the layer standing where they
-  /// show, which may first take a still of the picture before it. Nil where the layer always shows the whole display,
-  /// as on a Mac, and every generation goes as it comes.
-  package var started: (@MainActor @Sendable (StreamStarted) async -> Void)?
+  /// show, which may first take a still of the picture before it. It says whether it placed the generation: one of a
+  /// display other than the one it shows it never places, and its pictures never go. Nil where the layer always shows
+  /// the whole display, as on a Mac, and every generation goes as it comes.
+  package var started: (@MainActor @Sendable (StreamStarted) async -> Bool)?
 
   /// Creates the surface from its parts.
   ///
@@ -80,7 +81,7 @@ package struct VisitSurface: Sendable {
     keyRepeat: @escaping @MainActor @Sendable (KeyRepeatPace) -> Void,
     pointerShape: (@MainActor @Sendable (PointerShape) -> Void)? = nil,
     focus: (@MainActor @Sendable (Focus) -> Void)? = nil,
-    started: (@MainActor @Sendable (StreamStarted) async -> Void)? = nil
+    started: (@MainActor @Sendable (StreamStarted) async -> Bool)? = nil
   ) {
     self.renderer = renderer
     self.begin = begin

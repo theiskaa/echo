@@ -121,9 +121,12 @@ final class RecordedFront {
     if asksTailnet {
       keeping = { [self] in tailnets.append(TailnetHeard(key: $0, macs: $1)) }
     }
-    var placing: (@MainActor @Sendable (StreamStarted) -> Void)?
+    var placing: (@MainActor @Sendable (StreamStarted) -> Bool)?
     if placesGenerations {
-      placing = { [self] in placed.append($0.generation) }
+      placing = { [self] in
+        placed.append($0.generation)
+        return true
+      }
     }
     return VisitFront(
       identity: identity,

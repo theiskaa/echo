@@ -659,6 +659,35 @@ struct VisitTests {
     visit.disconnect()
   }
 
+  @Test("choosing another display holds the pictures of the one placed until the Mac starts one that is placed")
+  func displayChoiceHoldsPictures() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await recordedFront(paired: [studio], dials: [.success(link)])
+    front.placesGenerations = true
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.letIn()
+    await eventually { visit.shown?.letIn == true }
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    let first = StreamStarted(generation: 1, display: 1, width: 1206, height: 784)
+    try await mac.control.send(.streamStarted(first))
+    await eventually { front.placed == [1] }
+    let gate = try #require(visit.sessionGate)
+    #expect(gate.passes(1) {})
+    visit.send(.showDisplay(1))
+    #expect(!gate.passes(1) {})
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 2, display: 2, width: 1206, height: 678)))
+    await eventually { front.placed == [1, 2] }
+    #expect(gate.passes(2) {})
+    visit.send(.showDisplay(0))
+    // The display first shown started again as it was: placed again, as nothing of it may draw until it is.
+    try await mac.control.send(.streamStarted(first))
+    await eventually { front.placed == [1, 2, 1] }
+    #expect(gate.passes(1) {})
+    visit.disconnect()
+  }
+
   @Test("a Mac opened while warm is capped from its first session")
   func cappedFromFirstSession() async throws {
     let (first, studioMac, closeFirst) = Link.memoryPair(viewer: homeKey, host: studioKey)

@@ -11,6 +11,9 @@ enum WatchingCardLayout {
   static let button: CGFloat = 260
   /// Inside the card's edge.
   static let padding = Spacing.l
+  /// Take Control's size in the pill: a large button, a whole finger tall on iOS and in the room's button's type, so
+  /// over the picture's foot it reads as the main action as it does in the room.
+  static let pillButton = CapsuleButtonStyle.Size.large
   /// Inside the pill's edge.
   static let pillPadding = Spacing.xs
   /// Before the pill's words, more than inside its other edges.

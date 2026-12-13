@@ -65,6 +65,9 @@ final class StagePane {
   @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
+  // Counts each generation placed and each display switched to, so what a wait for pictures tells, or a timer set for
+  // it, acts only while what it was for is still the latest.
+  @ObservationIgnored var placings = 0
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation showed it, and only over its own display.
   @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
@@ -109,7 +112,7 @@ final class StagePane {
   @ObservationIgnored var haptics: () -> Bool = { true }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
-  /// Reads the pad's places as the person has them: on which side, and which were used.
+  /// Reads the pad's corner as the person has it: on which side, and whether it was used.
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
   @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }
@@ -292,13 +295,14 @@ final class StagePane {
     _ = endReshaping()
     _ = endSettling()
     newVisit()
+    placings &+= 1
+    swapTimer?.cancel()
+    input.fence = DisplayFence()
     zoom = .fit
     middle = nil
     region = nil
     pictures = nil
-    parts = []
-    drawn.forget()
-    still.forget()
+    forgetPictures()
     stage.stillsGone()
     ask.forget()
     moving = MoveAsk()
@@ -331,7 +335,11 @@ final class StagePane {
     guard input.focusWanted else {
       return
     }
-    caretHeard(focus.placedCaret)
+    // A caret is a place on the display the Mac posts to, which, while another is asked for, may not be the one shown.
+    let caret = input.fence.awaits ? nil : focus.placedCaret
+    if !input.fence.awaits {
+      caretHeard(caret)
+    }
     input.fieldHeard(focus)
     guard input.followsFields else {
       input.fieldKeyboard.stands(focus)
@@ -341,15 +349,21 @@ final class StagePane {
       return
     }
     focusTimer?.cancel()
-    focusTimer = after(wait) { $0.settleFocus(caret: focus.placedCaret) }
+    focusTimer = after(wait) { $0.settleFocus(caret: caret) }
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
   /// display other than the one shown ends the zoom to type, keeps the zoom of the one before, and opens at its own
-  /// kept zoom, else at Fit, and the home's still of the one before goes, with every still the stage stands of it.
+  /// kept zoom, else at Fit, about its kept middle even at the same size; the home's still of the one before goes,
+  /// with every still the stage stands of it. What moved the view, the waits for the Mac's focus and for a
+  /// generation's pictures, and the caret of the display before all stop. Switched from a display shown, the layer
+  /// hides until the new display's first picture is drawn, and what lands at a place waits until the Mac starts the
+  /// new display (``DisplayFence``). A new size of the display shown lets go of the stills of its old size, which
+  /// would stretch over the new.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
+    let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     if other {
       mapAsked = false
       input.forgetClick()
@@ -358,13 +372,21 @@ final class StagePane {
       ask.forget()
       moving = MoveAsk()
       region = nil
+      let switches = zoomDisplay != nil
       zoomDisplay = display.id
-      parts = []
-      drawn.forget()
-      still.forget()
-      stage.stillsGone()
+      forgetPictures()
+      stopWaits()
+      // Switched from a display shown, the layer holds its picture, and the Mac may still post there.
+      if switches {
+        stills.blank(over: metalLayer)
+        input.fence.awaitDisplay()
+      } else {
+        stage.stillsGone()
+      }
+    } else if let shape, pixels != shape {
+      forgetPictures()
+      stills.blank(over: metalLayer)
     }
-    let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     if points != self.points {
       self.points = points
@@ -382,8 +404,33 @@ final class StagePane {
       let kept = keptZoom(display.id)
       let zoom = kept.map { kept in fit.map { StageZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
       take(zoom ?? .fit, middle: kept?.middle)
+      // The part shown on the new display is known only once the stage lays out there, so only that is asked for.
+      if stage.switched(), !reshaping {
+        reshaping = true
+        report.hold(.fitting)
+      }
     }
     tell(next())
+  }
+
+  // Every picture of the display before goes: the parts its generations showed, the picture last drawn and the
+  // home's still of it.
+  private func forgetPictures() {
+    parts = []
+    drawn.forget()
+    still.forget()
+  }
+
+  // What was under way for the display before stops: the wait for its focus to settle, for its pictures to sharpen
+  // and for a finger to rest, and its caret goes.
+  private func stopWaits() {
+    placings &+= 1
+    focusTimer?.cancel()
+    swapTimer?.cancel()
+    restTimer?.cancel()
+    restTimer = nil
+    caret = nil
+    input.fieldKeyboard.startOver()
   }
 
   /// The window measured the picture's room and what stands at its foot. As the keys row comes or goes the picture

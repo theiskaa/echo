@@ -28,7 +28,7 @@ enum MobileSettingsPresenter {
   ///   - keys: The keyboard's choices, and the shortcut's recording.
   ///   - pointing: How fingers point on a Mac with no pick of its own, as the person chose; nil for Automatically.
   ///   - tracking: How fast Trackpad mode's pointer goes, as the person set it.
-  ///   - leftHanded: Whether the pad's corner and strip stand on its left.
+  ///   - leftHanded: Whether the pad's corner stands on its left.
   ///   - picks: How fingers point on each Mac the person picked a way for, by the Mac's ``ListedMac/choiceID``.
   ///   - saveEnergy: Whether Echo saves in Low Power Mode and Low Data Mode.
   ///   - sleepsSooner: Whether the device's screen sleeps sooner in Low Power Mode.

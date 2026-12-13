@@ -77,4 +77,10 @@ struct HomeLayoutTests {
     #expect(HomeLayout.watchFills(in: 370))
     #expect(!HomeLayout.watchFills(in: 500))
   }
+
+  @Test("a row under a finger lights and lifts with rounded corners: the shared card's one column wide, its own beside")
+  func pressCorner() {
+    #expect(HomeLayout.pressCorner(oneColumn: true) == Radius.group)
+    #expect(HomeLayout.pressCorner(oneColumn: false) == HomeLayout.rowCorner)
+  }
 }

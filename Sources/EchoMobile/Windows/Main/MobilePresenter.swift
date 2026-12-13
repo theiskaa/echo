@@ -67,7 +67,7 @@ enum MobilePresenter {
   ///   - lesson: The trackpad lesson's step under way, while it runs; it shows only while the room is a trackpad.
   ///   - lessonSteps: How many of the lesson's steps were passed, each of which is felt.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
-  ///   - padPlaces: The pad's corner and strip as the person has them.
+  ///   - padPlaces: The pad's corner as the person has it.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - zoomedPad: How far past Fit the zoom is while the trackpad stays under the picture; nil otherwise.
   ///   - zoomMoves: Whether a zoom past Fit moves the picture now, by fingers or as it settles.

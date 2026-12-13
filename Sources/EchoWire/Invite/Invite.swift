@@ -8,8 +8,8 @@ public struct Invite: Equatable, Sendable {
   static let keySize = 32
   static let secretSize = 16
   static let prefix = "ECHO "
-  /// The longest line a code holds: what a QR code of version 10 at level M takes in byte mode, 57 modules a side, so
-  /// a phone still reads it off a screen at arm's length.
+  /// The longest line a code holds: at level Q, which leaves room for Echo's mark in its middle, a QR code of version
+  /// 13 in byte mode, 69 modules a side, which a phone still reads off a screen at arm's length.
   public static let longestText = 213
   // What the line leaves for the invite: base64url writes three bytes as four characters.
   static let longest = (longestText - prefix.utf8.count) / 4 * 3

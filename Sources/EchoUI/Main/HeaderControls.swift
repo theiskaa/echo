@@ -33,17 +33,9 @@ struct HeaderControls<More: View>: View {
     }
   }
 
-  // Fit and 100%, as the capsule and the folded menu show them.
+  // Fit and 100%, as the capsule shows them.
   private var scales: [SegmentedCapsule<ViewerScale>.Item] {
-    [.init(value: .fit, title: state.fit), .init(value: .actual, title: state.actual)]
-  }
-
-  private var shownDisplay: Binding<Int> {
-    Binding(get: { state.shownDisplay }, set: { send(.viewer(.showDisplay($0))) })
-  }
-
-  private var showsStats: Binding<Bool> {
-    Binding(get: { state.showsStats }, set: { _ in send(.viewer(.toggleStats)) })
+    ControlsMenuItems.scales(state)
   }
 
   private func controls(iconsOnly: Bool, full: Bool) -> some View {
@@ -90,52 +82,14 @@ struct HeaderControls<More: View>: View {
 
   private var menu: some View {
     ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
-      if let shown = state.shownDisplayName {
-        displays(shown)
-      }
-      if modeSwitch == .menu {
-        Picker(selection: Binding(get: { state.chosen }, set: { send(.viewer($0.event)) })) {
-          ForEach(state.modes, id: \.value) { item in
-            Label(item.title, systemImage: item.symbol ?? "")
-              .tag(item.value)
-          }
-        } label: {
-          Text(state.modeLabel)
-        }
-        .pickerStyle(.inline)
-        .disabled(!state.canControl)
-      }
-      Picker(selection: Binding(get: { state.shownScale }, set: { $0.map { send(.viewer(.scale($0))) } })) {
-        ForEach(scales, id: \.value) { item in
-          Text(item.title)
-            .tag(Optional(item.value))
-        }
-      } label: {
-        Text(state.scaleLabel)
-      }
-      .pickerStyle(.inline)
-      Toggle(isOn: showsStats) {
-        Label(state.stats, systemImage: Self.statsSymbol)
-      }
+      ControlsMenuItems(state: state, modes: modeSwitch == .menu, send: send)
       more
     }
   }
 
-  // The displays to choose from, a checkmark on the one shown, as in any menu of choices.
-  private func displays(_ shown: String) -> some View {
-    Picker(shown, selection: shownDisplay) {
-      ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
-        Text(name)
-          .tag(index)
-      }
-    }
-    .pickerStyle(.inline)
-    .labelsHidden()
-  }
-
   private func displayMenu(_ shown: String) -> some View {
     Menu {
-      displays(shown)
+      DisplayPicker(state: state, shown: shown, send: send)
     } label: {
       // Its name always shows beside its symbol, also where a bar would show a label's symbol alone.
       Label(shown, systemImage: "display")
@@ -152,7 +106,7 @@ struct HeaderControls<More: View>: View {
   }
 
   private static var statsSymbol: String {
-    "waveform.path.ecg"
+    ControlsMenuItems.statsSymbol
   }
 
   private func iconButton(

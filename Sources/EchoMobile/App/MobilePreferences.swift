@@ -44,7 +44,6 @@ final class MobilePreferences {
     static let trackpadLesson = "trackpadLessonDone"
     static let leftHanded = "leftHanded"
     static let padCornerUsed = "padCornerUsed"
-    static let padStripUsed = "padStripUsed"
   }
 
   // The zoom to type at first: 100%.
@@ -187,13 +186,12 @@ final class MobilePreferences {
     didSet { defaults.set(trackingSpeed.rawValue, forKey: Key.trackingSpeed) }
   }
 
-  /// The places on Trackpad mode's pad as the person has them: on its left with Left Hand on in Settings › Touch, and
-  /// whether its corner and its strip were ever used, as each shows faintly until it first is.
+  /// The corner on Trackpad mode's pad as the person has it: on its left with Left Hand on in Settings › Touch, and
+  /// whether it was ever used, as it shows faintly until it first is.
   var padPlaces: PadPlacesState {
     didSet {
       defaults.set(padPlaces.leftHanded, forKey: Key.leftHanded)
       defaults.set(padPlaces.cornerUsed, forKey: Key.padCornerUsed)
-      defaults.set(padPlaces.stripUsed, forKey: Key.padStripUsed)
     }
   }
 
@@ -251,8 +249,7 @@ final class MobilePreferences {
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     padPlaces = PadPlacesState(
       leftHanded: defaults.bool(forKey: Key.leftHanded),
-      cornerUsed: defaults.bool(forKey: Key.padCornerUsed),
-      stripUsed: defaults.bool(forKey: Key.padStripUsed)
+      cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = defaults.kept(forKey: Key.zooms) ?? [:]

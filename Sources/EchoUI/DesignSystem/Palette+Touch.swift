@@ -23,13 +23,10 @@ extension Palette {
   /// The accent on the pad, for Skip and the lesson's dots: the system's blue, a step deeper in light and lighter in
   /// dark, so it too stands at least 4.5 to 1 against the pad.
   static let padLink = adaptive(light: PlatformColor(hex: 0x0058B9), dark: PlatformColor(hex: 0x5AAEFF))
-  /// The pad's places, engraved: the strip's groove, a dark cut with a lit side beside it, and the corner's arc; in
-  /// the strong pair where Increase Contrast asks.
-  static let padGroove = adaptive(light: .black.withAlphaComponent(0.13), dark: .black.withAlphaComponent(0.55))
-  static let padGrooveLit = adaptive(light: .white.withAlphaComponent(0.95), dark: .white.withAlphaComponent(0.07))
+  /// The pad's corner, engraved: its arc; in the strong one where Increase Contrast asks.
   static let padArc = adaptive(light: .black.withAlphaComponent(0.13), dark: .white.withAlphaComponent(0.1))
   static let padPlaceStrong = adaptive(light: .black.withAlphaComponent(0.4), dark: .white.withAlphaComponent(0.4))
-  /// The strip's chevrons and the corner's picture of a secondary click, shown until each place is first used.
+  /// The corner's picture of a secondary click, shown until the corner is first used.
   static let padPlaceInk = adaptive(light: placeInkLight, dark: placeInkDark)
   private static let placeInkLight = PlatformColor(hex: 0x6E6E73)
     .withAlphaComponent(0.55)
@@ -51,6 +48,4 @@ extension Palette {
   public static let cornerFlash = 0.12
   /// How strong the corner's arc is, in the accent, as a tap there right-clicks.
   public static let cornerFlashArc = 0.6
-  /// How strong the strip's groove is in the accent while it scrolls.
-  public static let grooveLit = 0.35
 }

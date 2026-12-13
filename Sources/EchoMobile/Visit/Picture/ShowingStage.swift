@@ -15,6 +15,9 @@ struct ShowingStage {
   var firstDrawn: () -> Void = {}
   /// Lets go of every still, as the display or the visit they were of goes.
   var stillsGone: () -> Void = {}
+  /// Another display shows: whatever moves the view stops, and the stage lays out afresh about the middle kept for the
+  /// new display, even at the same size and zoom. Says whether it lays out, so the size it ends at is the one told.
+  var switched: () -> Bool = { false }
   /// Zooms the picture to a zoom on the settle spring, with a middle, as shares of the display, in the middle of what
   /// shows where one is given, as what zooms it says for the zoom hint, saying what it did (``StageZoomAnswer``).
   var zoom: (StageZoom, CGPoint?, ZoomHint.Mover) -> StageZoomAnswer = { _, _, _ in .noStage }

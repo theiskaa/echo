@@ -39,8 +39,8 @@ struct WatchingCard: View {
     }
   }
 
-  // The pill: the title, when it has one, and Take Control, its shortcut too when asked; whole, or its words shrinking
-  // to fit when `shrinks`.
+  // The pill: the title, when it has one, and Take Control, its shortcut too when asked, a large button in the room's
+  // button's type; whole, or its words shrinking to fit when `shrinks`.
   private func pill(titled: Bool, keys: Bool, shrinks: Bool = false) -> some View {
     HStack(spacing: WatchingCardLayout.pillGap) {
       if titled {
@@ -52,10 +52,11 @@ struct WatchingCard: View {
       }
       Button(action: take) {
         label(keys: keys)
+          .font(Typography.pageButton)
           .lineLimit(1)
           .minimumScaleFactor(shrinks ? WatchingCardLayout.leastScale : 1)
       }
-      .buttonStyle(.capsule(.primary, .small))
+      .buttonStyle(.capsule(.primary, WatchingCardLayout.pillButton))
       .fixedSize(horizontal: !shrinks, vertical: false)
     }
     .padding(.leading, titled ? WatchingCardLayout.pillLead : .zero)

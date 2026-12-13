@@ -14,7 +14,7 @@ extension VisitSurface {
     VisitSurface(
       renderer: {
         var renderer = PictureRenderer(layer: pane.metalLayer)
-        renderer?.drew = { [drawn = pane.drawn] in drawn.drew($0, of: $1) }
+        renderer?.drew = { [drawn = pane.drawn] in drawn.drew($0, $1) }
         return renderer
       },
       begin: { pane.begin($0) },

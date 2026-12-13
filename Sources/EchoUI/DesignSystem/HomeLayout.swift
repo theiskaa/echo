@@ -168,6 +168,16 @@ enum HomeLayout {
     cardInset + tile * tileScale + gap
   }
 
+  /// The corner a Mac's row lights in as a finger presses it and lifts in as the finger holds it into its menu: one
+  /// column wide, where the rows share a card, the card's own, so a row under a finger is never a square in a rounded
+  /// card; beside the page, where each row stands alone, the row's own.
+  ///
+  /// - Parameter oneColumn: Whether the list is one column wide.
+  /// - Returns: The corner.
+  static func pressCorner(oneColumn: Bool) -> CGFloat {
+    oneColumn ? Radius.group : rowCorner
+  }
+
   /// Whether a card's button stands as wide as the card: in a narrow card, as on a phone held upright.
   ///
   /// - Parameter card: The card's width.

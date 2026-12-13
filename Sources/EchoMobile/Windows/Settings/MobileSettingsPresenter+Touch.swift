@@ -5,7 +5,7 @@ import EchoUI
 /// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both; and the row
 /// that opens the gestures; and Tracking Speed, a slider of five steps from the slowest. A paired Mac's page has the
 /// same choice for that Mac alone, as a menu, its first choice Default, which follows this one, then Trackpad and
-/// Touch. Under Tracking Speed, Left Hand stands the pad's corner and strip on its left.
+/// Touch. Under Tracking Speed, Left Hand stands the pad's corner on its left.
 extension MobileSettingsPresenter {
   /// Pointing's choices in Settings › Touch, in their order: Trackpad, Touch, and Automatically, which leaves it to
   /// the window.
@@ -20,7 +20,7 @@ extension MobileSettingsPresenter {
   /// - Parameters:
   ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
   ///   - tracking: How fast the person set Trackpad mode's pointer to go.
-  ///   - leftHanded: Whether the pad's corner and strip stand on its left.
+  ///   - leftHanded: Whether the pad's corner stands on its left.
   ///   - here: The device it runs on, whose window Automatically goes by.
   /// - Returns: What it draws.
   static func touch(

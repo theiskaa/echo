@@ -72,7 +72,7 @@ struct PadRoomTests {
     #expect(split.pad == nil)
   }
 
-  @Test("on an iPad's wide pad its least height is a larger one, for the larger corner and strip")
+  @Test("on an iPad's wide pad its least height is a larger one, for the larger corner")
   func iPad() throws {
     let split = try #require(PadRoom.split(in: tablet, display: display, zoom: 6))
     let pad = try #require(split.pad)
