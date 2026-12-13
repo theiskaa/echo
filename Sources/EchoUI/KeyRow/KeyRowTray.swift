@@ -40,10 +40,9 @@ struct KeyRowTray<Key: View>: View {
     )
     let cell = KeyRowFit.trayCell(width: width, key: KeyRowLayout.key, lines: lines)
     let heights = lines.map { line in
-      KeyRowFit.trayLine(
-        key: KeyRowLayout.key,
-        named: PreviewStates.keyRow.caps(line).contains { $0.calloutName != nil }
-      )
+      let named = PreviewStates.keyRow.caps(line)
+        .contains { $0.calloutName != nil }
+      return KeyRowFit.trayLine(key: KeyRowLayout.key, named: named)
     }
     KeyRowTray(lines: lines, cell: cell, heights: heights) { key, height in
       KeyRowKeyFace(cap: PreviewStates.keyRowCap(key), width: cell, height: height, haptics: false, inTray: true) { _ in
