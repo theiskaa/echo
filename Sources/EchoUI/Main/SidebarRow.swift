@@ -8,6 +8,8 @@ struct SidebarRow<Content: View>: View {
   var height = MainLayout.rowHeight
   /// Its content's inset inside the capsule.
   var inset = MainLayout.rowInset
+  /// Its highlight's corners; nil for a capsule at the row's height.
+  var corner: CGFloat?
   let choose: () -> Void
   @ViewBuilder let content: Content
 
@@ -22,10 +24,10 @@ struct SidebarRow<Content: View>: View {
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 
-  // A capsule at the row's height. Where its words grow the row taller, it keeps the corners of that height, so they
-  // stay clear of its round ends rather than it rounding into a ball.
+  // A capsule at the row's height unless it has corners of its own. Where its words grow the row taller, it keeps the
+  // corners of that height, so they stay clear of its round ends rather than it rounding into a ball.
   private var outline: RoundedRectangle {
-    RoundedRectangle(cornerRadius: height / 2)
+    RoundedRectangle(cornerRadius: corner ?? height / 2, style: .continuous)
   }
 }
 

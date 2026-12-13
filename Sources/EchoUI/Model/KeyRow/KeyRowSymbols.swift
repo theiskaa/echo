@@ -1,21 +1,30 @@
-/// The glyphs and system symbols the keys row's keys show, in one place for the row's presenter and its previews.
+/// The system symbols the keys row's keys show, one for every key Apple draws one for, in one place for the row's
+/// presenter and its previews.
 public enum KeyRowSymbols {
+  /// Escape.
+  public static let escape = "escape"
+  /// Tab, ⇥.
+  public static let tab = "arrow.right.to.line"
+  /// Space, ␣.
+  public static let space = "space"
+  /// Return, ↩.
+  public static let returnKey = "return"
   /// ⌃.
-  public static let control = "⌃"
+  public static let control = "control"
   /// ⌥.
-  public static let option = "⌥"
+  public static let option = "option"
   /// ⌘.
-  public static let command = "⌘"
+  public static let command = "command"
   /// ⇧.
-  public static let shift = "⇧"
+  public static let shift = "shift"
   /// ⌦.
-  public static let forwardDelete = "⌦"
-  /// Home, the Mac's ↖.
-  public static let home = "arrow.up.left"
-  /// End, the Mac's ↘.
-  public static let end = "arrow.down.right"
+  public static let forwardDelete = "delete.right"
+  /// Home, to the top.
+  public static let home = "arrow.up.to.line"
+  /// End, to the bottom.
+  public static let end = "arrow.down.to.line"
   /// ⌫.
-  public static let delete = "⌫"
+  public static let delete = "delete.left"
   /// The left arrow.
   public static let left = "arrow.left"
   /// The right arrow.
@@ -31,8 +40,8 @@ public enum KeyRowSymbols {
   /// The arrows' joystick in the Large Content Viewer, which shows a symbol: a ring, a dot at its middle and an
   /// arrowhead toward each edge. The key itself is drawn (``ArrowJoystick``).
   static let arrows = "dot.arrowtriangles.up.right.down.left.circle"
-  /// Paste.
-  public static let paste = "doc.on.clipboard"
+  /// Paste: a clipboard drawn in outline, as light as the row's other symbols.
+  public static let paste = "clipboard"
   /// Touch, how fingers point: where they tap.
   public static let touchMode = "hand.point.up.left"
   /// Trackpad, how fingers point: moving a pointer.

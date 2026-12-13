@@ -41,6 +41,12 @@ public enum ZoomHintLook {
   /// The least a finger's target of the hint or the map spans each way, however small either draws: the least target
   /// Apple's guidelines give a touch.
   public static let reach: CGFloat = 44
+  /// The side of the round buttons in the map's place while Echo's keyboard is up: Show Map, and Back to Last Click.
+  public static let button: CGFloat = 32
+  /// Show Map's symbol.
+  public static let showMapSymbol = "map"
+  /// Back to Last Click's symbol.
+  public static let backToClickSymbol = "cursorarrow.click"
   /// The figure's size at the default text size, as the footnote style's.
   public static let figureSize: CGFloat = 13
 }

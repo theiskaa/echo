@@ -360,6 +360,7 @@
       let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
       zooming = .idle
       zoomFrames.stop()
+      zoomMoves(false)
       pane.zoomed(to: StageZoom(shown.zoom, fit: fit), middle: part.middle)
       noteShown()
       setNeedsLayout()
@@ -376,6 +377,7 @@
       zooming = .idle
       zoomFrames.stop()
       pane?.livePinch.zoom = nil
+      zoomMoves(false)
       marks.keepSize(under: 1)
       setNeedsLayout()
     }
@@ -455,6 +457,7 @@
       }
       if shown > fit {
         takeRoom(for: shown)
+        zoomMoves(true)
       }
       show(pinch)
     }
@@ -514,6 +517,10 @@
       if landing != .fit {
         takeRoom(for: target)
       }
+      // A settle to Fit from past it shows the picture over the room under it at Fit till it rests.
+      if landing != .fit || pinch.shown > fit {
+        zoomMoves(true)
+      }
       let landed = ZoomLanding(
         pinch,
         at: target,
@@ -562,6 +569,7 @@
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
       zooming = .idle
       zoomFrames.stop()
+      zoomMoves(false)
       stand(at: landed.frame)
       noteShown()
       setNeedsLayout()
@@ -607,6 +615,17 @@
         return
       }
       show(scale: step.scale, offset: step.offset, by: mover)
+    }
+
+    // The window is told whether a zoom past Fit moves the picture, so what it stands in the room under the picture at
+    // Fit fades as the picture grows over it, and back as it rests at Fit again.
+    private func zoomMoves(_ moves: Bool) {
+      guard let pane, pane.zoomMoves != moves else {
+        return
+      }
+      withAnimation(Motion.strong(Motion.crossFade)) {
+        pane.zoom(moves: moves)
+      }
     }
 
     // The trace's mark of the zoom's moves ends, at its let go or as it stops.

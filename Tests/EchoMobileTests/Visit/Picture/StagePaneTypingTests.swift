@@ -150,4 +150,39 @@ struct StagePaneTypingTests {
     pane.heard(Focus(window: nil, caret: nil, field: .text, turn: 0))
     #expect(followed.all.isEmpty)
   }
+
+  @Test("a primary click is the last click; a secondary one, or one while watching, isn't; a new display forgets it")
+  func lastClick() {
+    let (pane, _) = pane()
+    let picture = CGSize(width: 1512, height: 982)
+    let at = CGPoint(x: 756, y: 491)
+    pane.input.press(Click.primary, at: at, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
+    pane.input.release(Click.primary, at: at, in: picture)
+    #expect(pane.input.lastClick == CGPoint(x: 0.5, y: 0.5))
+    let corner = CGPoint(x: 1512, y: 982)
+    pane.input.press(Click.secondary, at: corner, in: picture, time: .seconds(1), by: .keyOrClick, reach: 4)
+    pane.input.release(Click.secondary, at: corner, in: picture)
+    #expect(pane.input.lastClick == CGPoint(x: 0.5, y: 0.5))
+    pane.mapAsked = true
+    let other = DisplayInfo(id: 2, name: "", pixelWidth: 100, pixelHeight: 100, pointWidth: 100, pointHeight: 100)
+    pane.show(display: other)
+    #expect(pane.input.lastClick == nil)
+    #expect(!pane.mapAsked)
+    pane.input.show(.watching)
+    pane.input.press(Click.primary, at: at, in: picture, time: .seconds(2), by: .keyOrClick, reach: 4)
+    #expect(pane.input.lastClick == nil)
+  }
+
+  @Test("a new session and the visit's end forget the last click")
+  func lastClickForgotten() {
+    let (pane, _) = pane()
+    pane.input.lastClick = CGPoint(x: 0.2, y: 0.2)
+    pane.newSession()
+    #expect(pane.input.lastClick == nil)
+    pane.input.lastClick = CGPoint(x: 0.2, y: 0.2)
+    pane.mapAsked = true
+    pane.end()
+    #expect(pane.input.lastClick == nil)
+    #expect(!pane.mapAsked)
+  }
 }

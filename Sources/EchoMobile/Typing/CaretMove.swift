@@ -3,9 +3,12 @@ import CoreGraphics
 /// How the view moves to keep the caret in sight while the person types: inside a comfort zone of what shows, clear of
 /// the keyboard, the row and the strip, nothing moves, so typing along a line moves the view only every few words;
 /// past it the view moves the least that brings the caret back; out of view altogether, as in a new field or a line
-/// wrapping back, the caret comes a third of the way across and to the middle down, so the line ahead shows. Kept on
-/// the display. Pure.
+/// wrapping back, the caret comes a third of the way across and to the middle down, so the line ahead shows. A keyboard
+/// floating over what shows covers only its own part: a caret under it moves the view the least that brings it
+/// ``clearance`` clear above, below or beside, and one anywhere else moves nothing for it. Kept on the display. Pure.
 nonisolated enum CaretMove {
+  /// How far clear of a floating keyboard the caret comes to show.
+  static let clearance: CGFloat = 16
   // The comfort zone's margins, as shares of what shows: a sixth from each side, a quarter from the top and a fifth
   // from the bottom. Starting values.
   private static let side: CGFloat = 1.0 / 6
@@ -21,8 +24,11 @@ nonisolated enum CaretMove {
   ///   - caret: The caret, in the picture's points.
   ///   - shown: What shows of the picture, uncovered, in its points.
   ///   - picture: The picture's size, in points.
+  ///   - floating: Where Echo's keyboard floats over what shows, from its top left, in the same points; nil for none.
   /// - Returns: The new top left of what shows; nil where nothing moves.
-  static func shown(keeping caret: CGRect, in shown: CGRect, picture: CGSize) -> CGPoint? {
+  static func shown(keeping caret: CGRect, in shown: CGRect, picture: CGSize, clearOf floating: CGRect? = nil)
+    -> CGPoint?
+  {
     let zone = CGRect(
       x: shown.minX + shown.width * side,
       y: shown.minY + shown.height * top,
@@ -36,9 +42,51 @@ nonisolated enum CaretMove {
     } else {
       origin = CGPoint(x: caret.midX - shown.width * across, y: caret.midY - shown.height * down)
     }
-    origin.x = min(max(origin.x, .zero), max(.zero, picture.width - shown.width))
-    origin.y = min(max(origin.y, .zero), max(.zero, picture.height - shown.height))
+    origin = kept(origin, shown: shown.size, picture: picture)
+    if let floating {
+      origin = clear(caret, of: floating, from: origin, shown: shown.size, picture: picture)
+    }
     return origin == shown.origin ? nil : origin
+  }
+
+  // The top left of what shows, kept on the picture.
+  private static func kept(_ origin: CGPoint, shown: CGSize, picture: CGSize) -> CGPoint {
+    CGPoint(
+      x: min(max(origin.x, .zero), max(.zero, picture.width - shown.width)),
+      y: min(max(origin.y, .zero), max(.zero, picture.height - shown.height))
+    )
+  }
+
+  // What shows moved the least that brings the caret clear of the keyboard floating over it and still in sight; as
+  // it was where the caret is clear already, or where no move on the picture clears it.
+  private static func clear(
+    _ caret: CGRect,
+    of floating: CGRect,
+    from origin: CGPoint,
+    shown: CGSize,
+    picture: CGSize
+  ) -> CGPoint {
+    let seen = caret.offsetBy(dx: -origin.x, dy: -origin.y)
+    let covered = floating.insetBy(dx: -clearance, dy: -clearance)
+    guard seen.intersects(covered) else {
+      return origin
+    }
+    let moves = [
+      CGVector(dx: .zero, dy: seen.maxY - covered.minY),
+      CGVector(dx: .zero, dy: seen.minY - covered.maxY),
+      CGVector(dx: seen.maxX - covered.minX, dy: .zero),
+      CGVector(dx: seen.minX - covered.maxX, dy: .zero),
+    ]
+    let room = CGRect(origin: .zero, size: shown)
+    let clears = moves.filter { move in
+      let moved = CGPoint(x: origin.x + move.dx, y: origin.y + move.dy)
+      return kept(moved, shown: shown, picture: picture) == moved
+        && room.contains(seen.offsetBy(dx: -move.dx, dy: -move.dy))
+    }
+    guard let least = clears.min(by: { abs($0.dx) + abs($0.dy) < abs($1.dx) + abs($1.dy) }) else {
+      return origin
+    }
+    return CGPoint(x: origin.x + least.dx, y: origin.y + least.dy)
   }
 
   // How far a span is past a zone along one way: its near end to the zone's, the least way back.

@@ -12,6 +12,23 @@ struct ZoomMapTests {
     #expect(!ZoomMap.shows(zoomed: true, typing: true))
   }
 
+  @Test("while Echo's keyboard is up the map shows only when asked for, Show Map offered until then")
+  func askedWhileTyping() {
+    #expect(ZoomMap.shows(zoomed: true, typing: true, asked: true))
+    #expect(ZoomMap.offers(zoomed: true, typing: true, asked: false))
+    #expect(!ZoomMap.offers(zoomed: true, typing: true, asked: true))
+    #expect(!ZoomMap.offers(zoomed: true, typing: false, asked: false))
+    #expect(!ZoomMap.offers(zoomed: false, typing: true, asked: false))
+  }
+
+  @Test("Back to Last Click is offered while zoomed with Echo's keyboard up, once a click is known")
+  func backOffered() {
+    #expect(ZoomMap.offersBack(zoomed: true, typing: true, clicked: true))
+    #expect(!ZoomMap.offersBack(zoomed: true, typing: true, clicked: false))
+    #expect(!ZoomMap.offersBack(zoomed: true, typing: false, clicked: true))
+    #expect(!ZoomMap.offersBack(zoomed: false, typing: true, clicked: true))
+  }
+
   @Test("the map takes the display's shape, as large as fits its room")
   func size() {
     let wide = ZoomMap.size(CGSize(width: 2880, height: 1800))

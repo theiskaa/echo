@@ -67,7 +67,11 @@ extension StageInput {
       }
       return place
     case .goes:
-      for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
+      let messages = pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach)
+      if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
+        clicked(button, at: place.point, in: picture)
+      }
+      for message in messages {
         send(message)
       }
       keys.row { $0.use(held: $1) }

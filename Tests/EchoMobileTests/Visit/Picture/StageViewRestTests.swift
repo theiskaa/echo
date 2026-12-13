@@ -124,6 +124,37 @@
       }
     }
 
+    @Test("Back to Last Click moves only the view to the click, never the pointer, and pauses caret following")
+    func backToClick() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        let layout = try #require(stage.layout)
+        let pointer = pane.input.pointerPoint(in: CGSize(width: 1, height: 1))
+        pane.input.lastClick = CGPoint(x: 0.95, y: 0.9)
+        stage.backToClick()
+        let part = try #require(stage.shownPart(layout))
+        #expect(part.maxX > 0.9)
+        #expect(part.maxY > 0.85)
+        #expect(pane.input.pointerPoint(in: CGSize(width: 1, height: 1)) == pointer)
+        #expect(pane.caretFollow.paused)
+      }
+    }
+
+    @Test("with Echo's keyboard up the map goes and Show Map stands in its place, and once asked the map is back")
+    func showMapWhileTyping() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        pane.keyboardUp = true
+        stage.refreshMap()
+        #expect(!stage.map.shows)
+        let corner = CGPoint(x: stage.uncovered.maxX - ZoomHintLook.mapInset - 1, y: stage.uncovered.minY + 20)
+        #expect(stage.mapButtons.reaches(corner))
+        stage.mapButtons.showMap()
+        #expect(pane.mapAsked)
+        #expect(stage.map.shows)
+        pane.keyboardWent(byPerson: true)
+        #expect(!pane.mapAsked)
+      }
+    }
+
     @Test("VoiceOver names the zoom at the display's own size Actual size, as the zoom hint does")
     func actualSizeName() throws {
       try zoomed(pointing: .touch) { stage, _ in

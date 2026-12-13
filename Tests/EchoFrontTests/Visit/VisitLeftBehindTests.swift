@@ -42,6 +42,23 @@ struct VisitLeftBehindTests {
   }
 
   @Test(
+    "a copy made here after a Mac was left is kept: that Mac's last copy coming after it never replaces it",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func newerCopyHereKept() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let (front, visit) = try await studioShown(by: mac, over: link)
+    visit.send(.control)
+    visit.disconnect()
+    front.clipboard.copy(.text(try #require(ClipboardText("copied here after"))))
+    try await mac.control.send(.clipboard(try #require(ClipboardText("made there"))))
+    try await mac.untilHeard()
+    await drained(visit)
+    #expect(front.clipboard.written.isEmpty)
+  }
+
+  @Test(
     "a copy made on a Mac only watched never lands here, during the visit or as it is left",
     .enabled(if: Frame.pictureDecodes)
   )

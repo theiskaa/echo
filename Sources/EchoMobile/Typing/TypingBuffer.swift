@@ -1,7 +1,8 @@
 /// The text the on-screen keyboard reads and writes through the stage's text input, counted in UTF-16 units as UIKit
 /// counts them. It is a short tail of what was already sent, which a keyboard reads back to fix (dictation correcting
 /// a word, the double-space period, a syllable built by replacing its letter), then what waits here: an input method's
-/// marked text, and text held in the strip. Committed text goes at once unless text waits or the buffer holds; a fix
+/// marked text, and text held in the strip. Committed text goes at once unless text waits, the buffer holds, or it is
+/// several characters with a line break, a tab or a character that can't go inside, which waits to be looked at; a fix
 /// that reaches the tail goes as one Delete for each character it takes there, then the new text. For a password field
 /// nothing is kept: no tail, and nothing waits, so what is typed while it holds goes nowhere. Pure.
 nonisolated struct TypingBuffer: Equatable {
@@ -31,8 +32,17 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var selection = 0..<0
   /// Whether committed text waits here instead of going, as while the picture is paused.
   var holds = false
-  /// Whether the Mac's field is a password field, of which nothing is kept here.
-  var secret = false
+  /// Whether what is typed into a password field goes nowhere, as while the picture is paused.
+  var dropsSecret = false
+  /// Whether the Mac's field is a password field, of which nothing is kept here. An input method's word being chosen
+  /// as it becomes one stays as waiting text, chosen no more, so nothing typed for the password joins it.
+  var secret = false {
+    didSet {
+      if secret {
+        marked = nil
+      }
+    }
+  }
   /// Whether the text changed by itself in the last call, as the tail was cut or emptied, which the keyboard must be
   /// told of once that call has returned.
   private(set) var changedItself = false
@@ -81,7 +91,7 @@ nonisolated struct TypingBuffer: Equatable {
     if secret {
       return typeSecret(string)
     }
-    guard keepsHere else {
+    guard keepsHere || Self.waits(string) else {
       return send(string)
     }
     put(string, at: caretInHeld)
@@ -152,7 +162,7 @@ nonisolated struct TypingBuffer: Equatable {
       return [.delete]
     }
     if range.lowerBound >= tailLength {
-      if range.isEmpty, range.lowerBound == length, !keepsHere {
+      if range.isEmpty, range.lowerBound == length, !keepsHere, !Self.waits(string) {
         return send(string)
       }
       if let marked, marked.overlaps(range) || marked.contains(range.lowerBound) {
@@ -266,6 +276,13 @@ nonisolated struct TypingBuffer: Equatable {
     selection = length..<length
   }
 
+  // Whether committed text of several characters waits here to be looked at, wherever it would otherwise go: a line
+  // break or tab inside it would press Return or Tab partway, and a character that can't go would be lost. One
+  // character alone, as the keyboard's own Return, goes as typed.
+  private static func waits(_ string: String) -> Bool {
+    string.count > 1 && TextSending.problem(string) != nil
+  }
+
   // Whether committed text stays here: while it holds, or while text waits that it would join.
   private var keepsHere: Bool {
     holds || !unsent.isEmpty
@@ -281,18 +298,18 @@ nonisolated struct TypingBuffer: Equatable {
     let others = unsent.utf16.count - range.count
     put(string, replacing: range)
     marked = nil
-    guard !holds, others == 0 else {
+    let committed = unsent
+    guard !holds, others == 0, !Self.waits(committed) else {
       return []
     }
-    let committed = unsent
     unsent = ""
     selection = tailLength..<tailLength
     return send(committed)
   }
 
-  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless it holds.
+  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless nothing goes now.
   private mutating func typeSecret(_ string: String) -> [Sent] {
-    holds ? [] : send(string)
+    dropsSecret ? [] : send(string)
   }
 
   // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a

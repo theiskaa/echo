@@ -31,6 +31,7 @@ final class MobilePreferences {
     static let pasteTips = "pasteTips"
     static let pointing = "pointing"
     static let pointingDefault = "pointingDefault"
+    static let lines = "typingLines"
     static let gestureTip = "gestureTip"
     static let saveEnergy = "saveEnergy"
     static let macLooks = "macLooks"
@@ -120,6 +121,12 @@ final class MobilePreferences {
   /// Mac's paired key or else its address; a Mac with no pick points as its window's room says.
   var pointing: [String: TouchMode] {
     didSet { defaults.set(pointing.mapValues(\.rawValue), forKey: Key.pointing) }
+  }
+
+  /// The Macs the person last typed on in Line, by the Mac's paired key or else its address; every other Mac types
+  /// Live. Only the choice is kept, never a line.
+  var lines: Set<String> {
+    didSet { defaults.set(lines.sorted(), forKey: Key.lines) }
   }
 
   /// How fingers point on a Mac the person picked no way for, as they chose in Settings: Trackpad until they choose,
@@ -234,6 +241,7 @@ final class MobilePreferences {
     let picked = defaults.dictionary(forKey: Key.pointing) as? [String: String] ?? [:]
     pointing = picked.compactMapValues(TouchMode.init(rawValue:))
     pointingDefault = TouchMode.preferred(kept: defaults.string(forKey: Key.pointingDefault))
+    lines = Set(defaults.stringArray(forKey: Key.lines) ?? [])
     gestureTipShown = defaults.bool(forKey: Key.gestureTip)
     trackpadLessonDone = defaults.bool(forKey: Key.trackpadLesson)
     saveEnergy = defaults.bool(forKey: Key.saveEnergy)

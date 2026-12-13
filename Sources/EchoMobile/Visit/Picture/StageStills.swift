@@ -3,26 +3,22 @@ import EchoWire
 import QuartzCore
 
 /// The stills the stage shows of pictures no longer drawn, the pane's own, both in the picture's own view, so a
-/// zoom's transform moves them with the layer. As a new generation starts, the picture before stands where it showed
-/// while the layer waits behind it, hidden, for the new generation's first picture, which then fades in over it: the
-/// layer never shows the picture before at the new place, nor the new picture before it is drawn. And the last
-/// picture of the whole display stays under the layer, soft, while the Mac sends only a part, so a quick pan or zoom
-/// past the sharp part shows it rather than an empty edge. Neither is ever written anywhere, both go with their
-/// display, and both hide with the layer as the scene goes to the background, so the snapshot the system keeps of the
-/// app holds neither.
+/// zoom's transform moves them with the layer. As a new generation starts, the part shown before stands where it
+/// showed while the layer waits behind it, hidden, for the new generation's first picture, which then fades in over
+/// it: the layer never shows the picture before at the new place, nor the new picture before it is drawn. And the last
+/// picture of the whole display stays under the layer, soft, while the Mac sends only a part and all through a swap,
+/// so a quick pan or zoom past the sharp part, or a return to Fit, shows it rather than an empty edge (``StillCover``).
+/// Neither is ever written anywhere, both go with their display, and both hide with the layer as the scene goes to the
+/// background, so the snapshot the system keeps of the app holds neither.
 final class StageStills {
-  // The picture before the new generation, over the part it showed.
+  /// What covers the picture now.
+  private(set) var cover = StillCover<CGImage>()
+  // The part shown before the new generation, over that part.
   private let before = CALayer()
   // The last picture of the whole display.
   private let whole = CALayer()
-  // The part of the display the picture before showed; nil for all of it.
-  private var beforeRegion: Region?
-  // The part the pictures drawn now show, as last placed; nil for all of it.
-  private var region: Region?
   // Whether the scene is hidden, when neither still shows whatever it holds.
   private var away = false
-  // Counts each still stood, so a fade's end that a newer still overtook leaves that one.
-  private var stood = 0
 
   /// Creates the stills, neither holding a picture.
   init() {
@@ -34,7 +30,7 @@ final class StageStills {
     }
   }
 
-  /// Puts the stills under everything the picture's view holds.
+  /// Puts the stills under everything the picture's view holds, the whole picture under the part.
   ///
   /// - Parameter canvas: The picture's view's layer.
   func lie(in canvas: CALayer) {
@@ -44,47 +40,49 @@ final class StageStills {
   }
 
   /// A new generation started: the picture before stands where it showed, if a still of it could be made, and the
-  /// layer hides behind it until the new generation's first picture is drawn.
+  /// layer hides behind the stills until the new generation's first picture is drawn.
   ///
   /// - Parameters:
-  ///   - image: The still of the picture before; nil for none.
+  ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
   ///   - region: The part of the display it shows; nil for all of it.
   ///   - picture: The layer the pictures are drawn in.
   func stand(_ image: CGImage?, region: Region?, over picture: CALayer) {
-    stood += 1
+    cover.stand(image, region: region)
     CALayer.atOnce {
       picture.endFadeIn()
       picture.opacity = .zero
-      before.contents = image
-      beforeRegion = region
       show()
     }
   }
 
-  /// The new generation's first picture is drawn: the layer fades in over the still, which then goes; a still of the
-  /// whole display stays under the layer as the last whole picture.
+  /// The new generation's first picture is drawn: the layer fades in over the stills, and once it shows fully the
+  /// still before goes, and the whole picture with it where the layer shows all of the display.
   ///
   /// - Parameter picture: The layer the pictures are drawn in.
   func firstDrawn(in picture: CALayer) {
-    let stood = stood
+    let stood = cover.firstDrawn()
     picture.fadeIn { [weak self] in
-      guard let self, self.stood == stood else {
+      guard let self else {
         return
       }
-      settle()
+      cover.faded(stood)
+      CALayer.atOnce {
+        show()
+      }
     }
   }
 
-  /// Stands the stills where they show in the picture's view as laid out now, the last whole picture only while the
-  /// pictures drawn show a part.
+  /// Stands the stills where they show in the picture's view as laid out now.
   ///
   /// - Parameters:
   ///   - frame: Where a part of the display stands in the picture's view; nil for all of it.
   ///   - region: The part the pictures drawn now show; nil for all of it.
   func place(_ frame: (Region?) -> CGRect, region: Region?) {
-    self.region = region
+    cover.place(region)
     CALayer.atOnce {
-      before.frame = frame(beforeRegion)
+      if let part = cover.before?.region {
+        before.frame = frame(part)
+      }
       whole.frame = frame(nil)
       show()
     }
@@ -101,35 +99,28 @@ final class StageStills {
     }
   }
 
+  /// The visit carries on in a new session: the stills stand until its first picture shows fully, then go.
+  func carryOn() {
+    cover.carryOn()
+  }
+
   /// Lets go of both stills, as their display or visit goes, and shows the layer.
   ///
   /// - Parameter picture: The layer the pictures are drawn in.
   func forget(over picture: CALayer) {
-    stood += 1
+    cover.forget()
     CALayer.atOnce {
-      before.contents = nil
-      whole.contents = nil
       show()
       picture.endFadeIn()
       picture.opacity = 1
     }
   }
 
-  // The fade ended: a still of the whole display becomes the last whole picture, and the still before goes.
-  private func settle() {
-    CALayer.atOnce {
-      if beforeRegion == nil, let contents = before.contents {
-        whole.contents = contents
-      }
-      before.contents = nil
-      show()
-    }
-  }
-
-  // Each still shows while it holds a picture and the scene isn't hidden, the last whole picture only while the
-  // pictures drawn show a part.
+  // Each still holds what covers the picture now, and shows while it does and the scene isn't hidden.
   private func show() {
-    before.isHidden = away || before.contents == nil
-    whole.isHidden = away || region == nil || whole.contents == nil
+    before.contents = cover.before?.still
+    whole.contents = cover.whole
+    before.isHidden = away || cover.before == nil
+    whole.isHidden = away || !cover.showsWhole
   }
 }

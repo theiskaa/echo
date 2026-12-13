@@ -52,6 +52,10 @@ public actor ViewerSession {
   // Every change in whether the window can be seen: the display is held awake only while it can, and a picture that
   // comes back is drawn again.
   let sights = Newest<Bool>()
+  // Asks to draw the newest picture again, as a new viewport needs, heard by a task of its own: a draw held up behind a
+  // long decode or a drawable that doesn't come never holds the Mac's next viewport, and asks that come meanwhile are
+  // drawn once, after it.
+  let redraws = Newest<Void>()
   // Asks for what QUIC believes of the path, read in a task of its own so a slow report never holds the silence check
   // up: each second for the refresh rule, and logged when asked so. An ask that comes while a read is out replaces the
   // one waiting, so reads never pile up on a stuck link; a log asked for then may give way to the next second's read.

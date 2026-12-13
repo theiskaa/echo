@@ -58,11 +58,16 @@ final class StagePane {
   @ObservationIgnored var caret: CGRect?
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
+  /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
+  /// display or the visit.
+  @ObservationIgnored var mapAsked = false
+  /// Where Echo's keyboard floats over the window, in its coordinates; nil while it is docked or down.
+  @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
-  // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
-  // its own generation showed it.
-  @ObservationIgnored var parts: [(generation: UInt32, region: Region?)] = []
+  // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
+  // stands where its own generation showed it, and only over its own display.
+  @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
   // When a panning finger last moved, as time since the pane was made on its clock.
   @ObservationIgnored var lastMove = Duration.zero
   // The time since the pane was made, on its clock.
@@ -110,6 +115,9 @@ final class StagePane {
   @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }
   /// How many taps clicked at Trackpad mode's pointer in the visits on this stage, each of which dips the pad.
   private(set) var padPresses = 0
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in the whole room
+  /// then, ahead of the zoom the window lays out, so the window stands nothing in the room under it at Fit.
+  private(set) var zoomMoves = false
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
@@ -252,17 +260,20 @@ final class StagePane {
     }
   }
 
-  /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
+  /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows,
+  /// and the stills of the session before stand only until the new session's first picture shows fully.
   ///
   /// - Parameter input: The visit's input.
   func begin(_ input: VisitInput) {
     self.input.begin(input)
     newVisit()
+    stills.carryOn()
   }
 
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
   /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next.
   func end() {
+    mapAsked = false
     endTypingZoom()
     keep()
     zoomDisplay = nil
@@ -298,12 +309,15 @@ final class StagePane {
   /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
+    input.forgetClick()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
+    input.focusStartsOver()
   }
 
   /// The Mac's focus as it is now, while the stage wants it: a zoomed view follows the caret while the person types,
-  /// and the input is for a password at once whenever the field the app names is one, whatever the keyboard. While the
+  /// the input is for a password at once whenever the field the app names is one, whatever the keyboard, and focus
+  /// newly placed keeps the waiting text from going by itself (``StageInput/fieldHeard(_:)``). While the
   /// on-screen keyboard follows the Mac's fields, it comes or goes once the focus settles, as ``FieldKeyboard`` says,
   /// by changing only the input's typing, and coming, it keeps the caret clear, as the place the person works. With a
   /// hardware keyboard it neither comes nor goes, and the focus is only where things stand.
@@ -314,9 +328,7 @@ final class StagePane {
       return
     }
     caretHeard(focus.placedCaret)
-    if focus.field != .unknown {
-      input.secret = focus.field == .secret
-    }
+    input.fieldHeard(focus)
     guard input.followsFields else {
       input.fieldKeyboard.stands(focus)
       return
@@ -331,15 +343,18 @@ final class StagePane {
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
   /// display other than the one shown ends the zoom to type, keeps the zoom of the one before, and opens at its own
-  /// kept zoom, else at Fit, and the home's still of the one before goes.
+  /// kept zoom, else at Fit, and the home's still of the one before goes, with every still the stage stands of it.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     if other {
+      mapAsked = false
+      input.forgetClick()
       endTypingZoom()
       keep()
       ask.forget()
       region = nil
       zoomDisplay = display.id
+      parts = []
       drawn.forget()
       still.forget()
       stage.stillsGone()
@@ -408,6 +423,15 @@ final class StagePane {
     padPresses += 1
   }
 
+  /// A zoom past Fit begins to move the picture, or its move ends.
+  ///
+  /// - Parameter moves: Whether one moves it now.
+  func zoom(moves: Bool) {
+    if moves != zoomMoves {
+      zoomMoves = moves
+    }
+  }
+
   /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in
   /// the visit, and goes as control stops.
   ///
@@ -440,7 +464,7 @@ final class StagePane {
     guard input.followsFields else {
       return
     }
-    let busy = input.typed.shows || input.hold.dictating
+    let busy = input.typed.drafts || input.hold.dictating
     switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
     case .show:
       // The picture shows the whole display, so the caret's share of the display is its share of the picture.

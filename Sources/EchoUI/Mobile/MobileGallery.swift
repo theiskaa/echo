@@ -49,6 +49,8 @@
     private let shownHeight: CGFloat?
     // How far past Fit the live stage zooms while its trackpad stays under the picture.
     private let zoomedPad: ZoomedPad?
+    // Whether a zoom past Fit moves the live stage's picture now.
+    private let zoomMoves: Bool
     // What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its places; nil
     // for the sample's own.
     private let pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)?
@@ -91,6 +93,7 @@
     ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
+    ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its
     ///     places; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
@@ -112,6 +115,7 @@
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
+      zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
@@ -126,6 +130,7 @@
       self.presses = presses
       self.shownHeight = shownHeight
       self.zoomedPad = zoomedPad
+      self.zoomMoves = zoomMoves
       self.pad = pad
       self.skip = skip
       self.ask = ask
@@ -163,6 +168,7 @@
             presses: presses,
             shownHeight: shownHeight,
             zoomedPad: zoomedPad,
+            zoomMoves: zoomMoves,
             pad: pad
           ),
           send: answer

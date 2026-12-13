@@ -22,6 +22,7 @@
             .contains(pasteboardTypes: privateTypes)
         },
         hasText: { board().hasStrings },
+        items: { board().numberOfItems },
         text: { board().string },
         put: { board().string = $0 }
       )

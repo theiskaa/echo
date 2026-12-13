@@ -7,8 +7,8 @@ struct KeyRowPopup: Equatable {
   enum Kind: Equatable {
     /// The key's glyph and name, as "⌥ Option".
     case callout(KeyRowCap)
-    /// The joystick larger, the arrow going lit.
-    case dial(lit: KeyRowKey?)
+    /// The joystick larger, the arrow going lit and its knob where the finger has it.
+    case dial(lit: KeyRowKey?, knob: CGSize?)
   }
 
   /// What it shows.

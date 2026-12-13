@@ -279,15 +279,32 @@ struct StageControllerTests {
     #expect(!stage.pane.input.row.trayOpen)
   }
 
-  @Test("the row's Paste shows the paste tip the first time only, and the tip's button takes it away")
-  func pasteTipOnce() async throws {
+  @Test("the row's Paste with nothing to send shows why, not the paste tip, and sends nothing")
+  func pasteMissedTip() async throws {
+    let (stage, preferences) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage)
+    stage.keys(.press(.paste))
+    stage.keys(.lift(.paste))
+    #expect(stage.pane.rowTip == KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: ""))
+    #expect(sent.all.isEmpty)
+    #expect(preferences.pasteTips == 0)
+  }
+
+  @Test("the missed paste tip's button pastes what the Mac holds with a plain ⌘V, and goes")
+  func pasteMacCopyFromTip() async throws {
+    let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
+    let sent = controlling(stage)
+    stage.keys(.activate(.paste))
+    stage.keys(.pasteMacCopy)
+    #expect(stage.pane.rowTip == nil)
+    #expect(try sent.all == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+  }
+
+  @Test("the row's Paste while watching shows no tip")
+  func pasteWatchingNoTip() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
     stage.keys(.press(.paste))
     stage.keys(.lift(.paste))
-    #expect(stage.pane.rowTip == KeyRowPresenter.pasteTip)
-    stage.keys(.openSystemSettings)
-    #expect(stage.pane.rowTip == nil)
-    stage.keys(.activate(.paste))
     #expect(stage.pane.rowTip == nil)
   }
 

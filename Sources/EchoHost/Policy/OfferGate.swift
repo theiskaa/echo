@@ -1,7 +1,7 @@
 import EchoWire
 
-/// Whether files copied on this Mac are offered to the viewer, and fetched by it: only while it may control this Mac,
-/// as copied text goes, not while the screen is locked, and a fetch only of the offer standing now.
+/// Whether what is copied on this Mac goes to the viewer, text as it is and files offered and fetched by it: only while
+/// it may control this Mac, not while the screen is locked, and a fetch only of the offer standing now.
 enum OfferGate {
   /// Whether a copy is offered now.
   ///

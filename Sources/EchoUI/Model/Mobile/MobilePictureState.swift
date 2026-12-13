@@ -46,6 +46,10 @@ public struct MobilePictureState: Equatable, Sendable {
   /// picture shrinks and the picture's room above it grows (``PadRoom``); nil otherwise, when a zoom past Fit gives the
   /// picture the whole room.
   public var zoomedPad: ZoomedPad?
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it in the whole
+  /// room, ahead of the zoom the window lays out, so the room under the picture at Fit is no deck (``DeckRule``) and
+  /// the watching card stands as its pill.
+  public var zoomMoves = false
 
   /// Creates the state.
   public init(

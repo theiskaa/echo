@@ -7,6 +7,9 @@ nonisolated struct Pasteboard: Sendable {
   var isPrivate: @MainActor @Sendable () -> Bool
   /// Whether the copy on it has text, read without asking.
   var hasText: @MainActor @Sendable () -> Bool
+  /// How many items the copy on it holds, read without asking: one copy of several things holds several, while one
+  /// thing offered in several forms, as a link as text and as a URL, is one.
+  var items: @MainActor @Sendable () -> Int
   /// Its text, if any: reading asks the person, unless it is read inside their own paste.
   var text: @MainActor @Sendable () -> String?
   /// Puts text on it.

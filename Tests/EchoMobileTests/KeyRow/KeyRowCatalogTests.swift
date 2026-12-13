@@ -27,14 +27,19 @@ struct KeyRowCatalogTests {
     #expect(Set(keys).count == keys.count)
   }
 
-  @Test("the standard row places each key once, two on the left, and no Pointing key")
+  @Test("the standard row places each key once, the left end free, and no Pointing key")
   func standard() {
     let row = KeyRowCatalog.standard
     #expect(Set(row.placed).count == row.placed.count)
-    #expect(row.left.count == KeyRowCatalog.leftMost)
+    #expect(row.left.isEmpty)
     #expect(KeyRowCatalog.key(named: "pointing") == nil)
     #expect(row.placed.allSatisfy(KeyRowCatalog.isPlaceable))
     #expect(row.arrows)
+  }
+
+  @Test("the standard middle is esc and tab, the modifiers in Apple's order ⌃ ⌥ ⇧ ⌘, then Paste")
+  func appleOrder() {
+    #expect(KeyRowCatalog.standard.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
   }
 
   @Test("More, the arrows and the keyboard's key can't be placed")

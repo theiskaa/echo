@@ -38,10 +38,7 @@
           KeyRowEditorState.Part(
             part: .left,
             title: "Left",
-            footnote: """
-              Up to two keys, at the left end. On a narrow screen only the second stays there, and the first scrolls \
-              with the middle.
-              """,
+            footnote: "Up to two keys, always at the left end. On a very narrow screen they scroll with the middle.",
             rows: row.left.map { place($0, .left) }
           ),
           KeyRowEditorState.Part(
@@ -66,9 +63,9 @@
           KeyRowEditorState.Group(
             title: "Keys",
             rows: [
-              add(.space, "Space", .word("space")),
-              add(.returnKey, "Return", .word("return")),
-              add(.delete, "Delete", .glyph(KeyRowSymbols.delete)),
+              add(.space, "Space", .symbol(KeyRowSymbols.space)),
+              add(.returnKey, "Return", .symbol(KeyRowSymbols.returnKey)),
+              add(.delete, "Delete", .symbol(KeyRowSymbols.delete)),
             ]
           ),
           KeyRowEditorState.Group(

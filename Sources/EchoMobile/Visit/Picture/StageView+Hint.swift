@@ -32,7 +32,8 @@
 
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
     /// `offset`, standing in the top trailing corner of what shows of the picture, while zoomed past Fit and Echo's
-    /// keyboard is down; otherwise it goes.
+    /// keyboard is down, or the person asked for it back; otherwise it goes. While the keyboard is up, Show Map stands
+    /// in its place, and Back to Last Click beside it, or beside the map.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -41,24 +42,55 @@
       guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0, let display = pane.shape
       else {
         map.hide()
+        mapButtons.hide()
         return
       }
       let size = canvas.bounds.size
       let picture = CGSize(width: size.width * scale, height: size.height * scale)
       let zoomed = ZoomHint.pastFit(picture.width / points.width, fit: fit)
-      guard ZoomMap.shows(zoomed: zoomed, typing: pane.keyboardUp) else {
+      let shown = shownFrame(scale: scale, offset: offset, in: scroller.frame)
+        .intersection(uncovered)
+      let corner = CGPoint(x: shown.maxX - ZoomHintLook.mapInset, y: shown.minY + ZoomHintLook.mapInset)
+      let showsMap = ZoomMap.shows(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
+      let offersMap = ZoomMap.offers(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
+      let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
+      if offersMap || offersBack {
+        let beside = showsMap ? ZoomMap.size(display).width + ZoomHintLook.mapInset : .zero
+        mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: corner.x - beside, y: corner.y))
+      } else {
+        mapButtons.hide()
+      }
+      guard showsMap else {
         map.hide()
         return
       }
       let part = ShownPart(offset: CGPoint(x: offset.x, y: offset.y + coverTop), room: uncovered.size, picture: picture)
-      let shown = shownFrame(scale: scale, offset: offset, in: scroller.frame)
-        .intersection(uncovered)
-      map.show(
-        part.rect,
-        display: display,
-        corner: CGPoint(x: shown.maxX - ZoomHintLook.mapInset, y: shown.minY + ZoomHintLook.mapInset),
-        reduceMotion: marks.reduceMotion
-      )
+      map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
+    }
+
+    /// The map and its buttons follow what shows now, as the keyboard came or went or the person asked for the map.
+    func refreshMap() {
+      guard zooming.isIdle else {
+        return
+      }
+      mapFollows(scale: 1, offset: scroller.contentOffset)
+    }
+
+    /// Back to Last Click: the zoomed view moves to have the place the person last clicked in its middle, and nothing
+    /// else moves, no pointer, no button, so nothing goes to the Mac; not while a zoom or a drag moves the view.
+    func backToClick() {
+      guard zooming.isIdle, !scroller.isDragging, let layout, !layout.fits, let click = pane?.input.lastClick else {
+        return
+      }
+      let room = uncovered.size
+      let offset = layout.offset(ShownPart.offset(middle: click, room: room, picture: layout.size), room: room)
+      guard offset != scroller.contentOffset else {
+        return
+      }
+      stopFollowing()
+      pane?.movedByHand(to: nil)
+      scroll(to: offset, by: .hand)
+      rests(at: offset)
     }
 
     // One wait at a time for the hint to go, on the pane's clock, waiting on while moves by hand go on.

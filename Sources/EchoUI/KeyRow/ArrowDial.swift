@@ -6,11 +6,13 @@ import SwiftUI
 struct ArrowDial: View {
   /// The arrow going; nil while none is.
   let lit: KeyRowKey?
+  /// The knob's lean, as the finger has it on the key; nil while none holds it.
+  var knob: CGSize?
   /// Its width and height.
   let side: CGFloat
 
   var body: some View {
-    ArrowJoystick(lit: lit, look: .dial)
+    ArrowJoystick(lit: lit, look: .dial, knob: knob)
       .frame(width: side, height: side)
       .glassCard(radius: side / 2)
   }

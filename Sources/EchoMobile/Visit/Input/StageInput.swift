@@ -40,12 +40,39 @@ final class StageInput {
       }
       if !typing {
         keyboardWent()
+      } else if buffer.unsent.isEmpty, buffer.marked == nil {
+        line = lineKept()
       }
+      showTyped()
       for follower in followers.values {
         follower.keysChanged()
       }
     }
   }
+  /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
+  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert.
+  @ObservationIgnored var line = false {
+    didSet {
+      guard line != oldValue else {
+        return
+      }
+      hold.line = line
+      forgetTail()
+      showTyped()
+      for follower in followers.values {
+        follower.keysChanged()
+      }
+    }
+  }
+  /// Where the person last clicked with the primary button while controlling, as shares of the display; nil before
+  /// any, and once the visit, its session or the display changes. Only the view ever goes back there.
+  @ObservationIgnored var lastClick: CGPoint?
+  /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
+  @ObservationIgnored var lineKept: () -> Bool = { false }
+  // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
+  @ObservationIgnored var lineKeys: Set<Int> = []
+  /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
+  @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
   /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
   /// nothing, and nothing typed is kept here.
   @ObservationIgnored var secret = false {
@@ -55,6 +82,7 @@ final class StageInput {
       }
       buffer.secret = secret
       forgetTail()
+      showTyped()
       for follower in followers.values {
         follower.keysChanged()
       }
@@ -84,6 +112,7 @@ final class StageInput {
   @ObservationIgnored var hold = HeldText() {
     didSet {
       buffer.holds = hold.holds
+      buffer.dropsSecret = hold.stops
     }
   }
   /// Time since the input was made, which text sent from the strip is timed by.
@@ -112,6 +141,11 @@ final class StageInput {
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the visit was told the stage wants the Mac's focus.
   @ObservationIgnored var focusWanted = false
+  /// The turn of the Mac's focus last heard in this session; nil before the first.
+  @ObservationIgnored var focusTurn: UInt8?
+  /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
+  /// until that dictation ends.
+  @ObservationIgnored var dropsDictation = false
   /// Whether the picture shows zoomed past Fit, where the view follows the caret while the person types.
   @ObservationIgnored var zoomed = false {
     didSet {
@@ -202,7 +236,15 @@ final class StageInput {
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
     note(.keyOrClick)
+    if line, typing, !secret, LinePress.edits(press) {
+      lineKeys.insert(press.usage)
+      return true
+    }
     forgetTail()
+    // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
+    if let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) {
+      typedMayMove()
+    }
     let outcome = keys.began(press)
     if outcome == .toggle {
       events.toggle()
@@ -214,7 +256,10 @@ final class StageInput {
   ///
   /// - Returns: Whether it goes on to the system.
   func ended(_ press: KeyPress) -> Bool {
-    keys.ended(press) == .passOn
+    guard lineKeys.remove(press.usage) == nil else {
+      return true
+    }
+    return keys.ended(press) == .passOn
   }
 
   /// Takes control or gives it back, as the menu's item does: once for each press of the shortcut, however often the
@@ -236,6 +281,7 @@ final class StageInput {
 
   /// The visit ended: nothing goes to the Mac, and nothing typed waits for it.
   func end() {
+    lastClick = nil
     chrome = nil
     route()
     visit = nil
@@ -249,6 +295,7 @@ final class StageInput {
     self.chrome = chrome
     route()
     pauseTyping(chrome.dimmed)
+    showTyped()
   }
 
   /// Whether something is over the picture, as the list of Macs, Settings or the saving mark's card.
@@ -319,6 +366,8 @@ final class StageInput {
     keys.stop()
     typing = typing && chrome?.controlReturns == true
     forgetTail()
+    typedMayMove()
+    dropsDictation = hold.dictating
     pointer.letGo()
     practice.letGo()
     picking = []
@@ -332,13 +381,19 @@ final class StageInput {
   }
 
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
-  /// of the ⌘V.
+  /// of that ⌘V alone; in Line it is written into the line instead.
   func paste() {
+    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
+    // password field, where nothing waits.
+    if line, typing, !secret {
+      pasteIntoLine()
+      return
+    }
     guard let pasted = keys.paste(), let visit else {
       return
     }
-    clipboard.pasting()
-    visit.paste(pasted.down)
+    forgetTail()
+    visit.paste(clipboard.pasting(), with: pasted.down)
     noted(.key(pasted.down))
     if let up = pasted.up {
       visit.input(.key(up))
@@ -347,19 +402,62 @@ final class StageInput {
     }
   }
 
-  /// The row's Paste: what was copied here is read now, in the person's tap, which iOS may ask them to allow, and goes
-  /// to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up, then the
-  /// modifiers held once come up, each waiting behind the paste being read. When nothing was copied, or the person
-  /// didn't allow the read, nothing goes. A copy marked private is never read, and the ⌘V pastes what the Mac holds.
-  func pasteFromRow() {
-    guard let visit, controlling, clipboard.pastingFromRow(), let pasted = keys.rowPaste() else {
-      return
+  /// The row's Paste, which pastes what was copied here and nothing else: it is read now, in the person's tap, which
+  /// iOS may ask them to allow, and goes to the Mac ahead of a plain ⌘V, then V's up, whatever the row has latched.
+  /// When nothing of it may go, as nothing was copied, its app marked it private or the person didn't allow the read,
+  /// nothing at all goes, and the latches stay: the Mac's own clipboard is pasted only when the person picks it
+  /// (``pasteMacCopy()``).
+  ///
+  /// - Returns: Whether it pasted, or why not.
+  @discardableResult
+  func pasteFromRow() -> RowPaste {
+    guard let visit, controlling else {
+      return .watching
     }
-    visit.paste(pasted.down)
+    if line, typing, !secret {
+      return pasteIntoLine()
+    }
+    let copy: ClipboardText
+    switch clipboard.pastingFromRow() {
+    case .success(let read): copy = read
+    case .failure(let miss): return .missed(miss)
+    }
+    guard let pasted = keys.rowPaste() else {
+      return .watching
+    }
+    forgetTail()
+    visit.paste(copy, with: pasted.down)
     noted(.key(pasted.down))
     visit.input(.key(pasted.up))
     noted(.key(pasted.up))
-    keys.row { $0.use(held: $1) }
+    return .pasted
+  }
+
+  /// Writes what was copied here into Line's line, line breaks and all, which never press Return; it goes only as the
+  /// person inserts it, and counts as no paste on the Mac, so the next ⌘V in Live still sends it.
+  ///
+  /// - Returns: Whether it was written, or why not.
+  @discardableResult
+  func pasteIntoLine() -> RowPaste {
+    switch clipboard.pastingFromRow(marksRead: false) {
+    case .success(let copy):
+      writeLine(copy.text)
+      return .pasted
+    case .failure(let miss):
+      return .missed(miss)
+    }
+  }
+
+  /// The person picked the Mac's own clipboard: a plain ⌘V goes, then V's up, and nothing here is read.
+  func pasteMacCopy() {
+    guard let visit, controlling, let pasted = keys.rowPaste() else {
+      return
+    }
+    forgetTail()
+    visit.paste(nil, with: pasted.down)
+    noted(.key(pasted.down))
+    visit.input(.key(pasted.up))
+    noted(.key(pasted.up))
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
@@ -517,14 +615,12 @@ final class StageInput {
   /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
     touch.noted(message)
+    if CaretFollow.isTyping(message, held: macModifiers) {
+      tellKeyTyped()
+    }
     switch message {
     case .key(let key):
       macModifiers = key.modifiers
-      if key.down, !KeyCode.isModifier(key.code) {
-        tellKeyTyped()
-      }
-    case .text:
-      tellKeyTyped()
     case .letGo:
       macModifiers = []
     default:
@@ -532,7 +628,8 @@ final class StageInput {
     }
   }
 
-  // A key other than a modifier went down on the Mac, or text went: whoever follows the input is told.
+  // The person typed on the Mac, a character or a key through text, never a shortcut: whoever follows the input is
+  // told.
   private func tellKeyTyped() {
     for follower in followers.values {
       follower.typed()

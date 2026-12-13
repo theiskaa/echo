@@ -18,7 +18,7 @@
     /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
     static var keyRowPinned: KeyRowState {
       var row = keyRow(latches: [.control: .once], trayOpen: false)
-      row.middleStart = .tab
+      row.middleStart = .option
       return row
     }
 
@@ -49,6 +49,17 @@
       row.tip = KeyRowTip(
         words: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
         open: "Open Settings"
+      )
+      return row
+    }
+
+    /// The tip over the row when its Paste sent nothing, whose button pastes the Mac's own copy instead.
+    static var keyRowPasteMissed: KeyRowState {
+      var row = keyRow
+      row.tip = KeyRowTip(
+        words: "Its app marked the copy on this \(SampleDevice.current.name) private, so Echo doesn't send it.",
+        open: "Paste from Studio",
+        action: .pasteMacCopy
       )
       return row
     }
@@ -114,15 +125,15 @@
         KeyRowCap(key: .left, face: .symbol(KeyRowSymbols.left), name: "Left Arrow"),
         KeyRowCap(key: .right, face: .symbol(KeyRowSymbols.right), name: "Right Arrow"),
       ]
-      let latched = modifiers.map { key, glyph, name in
+      let latched = modifiers.map { key, symbol, name in
         let latch = latches[key] ?? .off
-        return KeyRowCap(key: key, face: .glyph(glyph), name: name, value: latchWords(latch), latch: latch)
+        return KeyRowCap(key: key, face: .symbol(symbol), name: name, value: latchWords(latch), latch: latch)
       }
       let first =
         [
-          KeyRowCap(key: .escape, face: .word("esc"), name: "Escape"),
+          KeyRowCap(key: .escape, face: .symbol(KeyRowSymbols.escape), name: "Escape"),
           KeyRowCap(key: .customize, face: .symbol(KeyRowSymbols.customize), name: "Customize Keys"),
-          KeyRowCap(key: .tab, face: .word("tab"), name: "Tab"),
+          KeyRowCap(key: .tab, face: .symbol(KeyRowSymbols.tab), name: "Tab"),
         ] + latched + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
@@ -138,7 +149,7 @@
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
       let more = [
-        KeyRowCap(key: .forwardDelete, face: .glyph(KeyRowSymbols.forwardDelete), name: "Forward Delete"),
+        KeyRowCap(key: .forwardDelete, face: .symbol(KeyRowSymbols.forwardDelete), name: "Forward Delete"),
         KeyRowCap(key: .home, face: .symbol(KeyRowSymbols.home), name: "Home"),
         KeyRowCap(key: .end, face: .symbol(KeyRowSymbols.end), name: "End"),
         KeyRowCap(key: .pageUp, face: .pageArrow(up: true), name: "Page Up"),
@@ -160,8 +171,8 @@
         .map(\.key) + [.customize]
       return KeyRowState(
         caps: first + functions + more,
-        left: [.escape, .command],
-        middle: [.shift, .option, .control, .tab, .paste],
+        left: [],
+        middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
         right: [.more, .arrows, .keyboard],
         tray: tray,
         trayOpen: trayOpen

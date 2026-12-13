@@ -40,7 +40,8 @@ public struct KeyRowCap: Equatable, Sendable {
     self.isOn = isOn
   }
 
-  /// The name its callout shows beside its face: none where the face already says it, as "tab" or "F5".
+  /// The name its callout shows beside its face, and More's tray under it: none where the face already says it, as
+  /// "F5".
   var calloutName: String? {
     guard case .word(let word) = face else {
       return name

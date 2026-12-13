@@ -34,10 +34,11 @@ nonisolated enum KeyRowCatalog {
     ),
   ]
 
-  /// The row until the person changes it.
+  /// The row until the person changes it: the left end free for a key the person pins, then esc and tab, the
+  /// modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘, and Paste, the same upright and sideways.
   static let standard = KeyRowArrangement(
-    left: [.escape, .command],
-    middle: [.shift, .option, .control, .tab, .paste],
+    left: [],
+    middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
     more: Array(functionKeys.prefix(standardFunctionKeys)) + [
       .forwardDelete, .home, .end, .pageUp, .pageDown, .switchApps, .spotlight, .missionControl, .appWindows,
       .showDesktop, .apps, .notificationCenter,
