@@ -139,13 +139,13 @@ struct FrameSchedule {
   }
 
   /// The session the picture was kept for says what it shows: its first frame is a key frame, as it has none of what
-  /// went before.
+  /// went before, and goes on a still screen too.
   mutating func viewerShows() {
     guard held else {
       return
     }
     held = false
-    keyNext = true
+    requestKeyFrame()
   }
 
   /// One of this Mac's clock probes came back, which times the path to the viewer.
@@ -260,7 +260,7 @@ struct FrameSchedule {
     pacer.sent(id, bytes: bytes, at: at)
     if sharpened {
       quality.learn(bytes: bytes, changed: sharpening.coarse?.area ?? 0, qp: qp)
-      sharpening.stepped(to: qp)
+      sharpening.stepped(to: qp, at: at)
     } else {
       let area = key ? pixels : changed
       // A key frame costs more than changes over the same area; it would teach the cost of something else.

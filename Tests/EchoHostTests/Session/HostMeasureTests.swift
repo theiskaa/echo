@@ -40,7 +40,7 @@ struct HostMeasureTests {
     return frame
   }
 
-  @Test("a second's line names the run by its first capture and spreads each stage a frame went through")
+  @Test("a second's line names the run by its first frame and spreads each stage a frame went through")
   func line() {
     var measure = HostMeasure()
     let ms = Self.millisecond
@@ -50,8 +50,9 @@ struct HostMeasureTests {
     measure.left(second, handing: 65 * ms, handed: 65 * ms, waiting: 1)
     #expect(measure.line(at: 500 * ms) == nil)
     let line = measure.line(at: 1_030 * ms)
-    #expect(measure.run == String(0x10 * ms, radix: 16))
-    #expect(line?.hasPrefix("run=\(String(0x10 * ms, radix: 16)) side=mac span=1000 size=1600x1000") == true)
+    let run = "\(String(0x10 * ms, radix: 16))-\(String(30 * ms, radix: 16))"
+    #expect(measure.run == run)
+    #expect(line?.hasPrefix("run=\(run) side=mac span=1000 size=1600x1000") == true)
     #expect(line?.contains("frames=2 keys=1 repairs=0 kb=4 largest=2") == true)
     #expect(line?.contains("wait=2/16/0:1,17:1") == true)
     #expect(line?.contains("behind=2/1/0:1,1:1") == true)
@@ -68,6 +69,6 @@ struct HostMeasureTests {
     #expect(measure.line(at: 4_000 * ms) == nil)
     measure.left(Self.frame(id: 2, capturedAt: 9, started: 9, encodedAt: 9), handing: 9, handed: 9, waiting: 0)
     let last = measure.last(at: 4_000 * ms)
-    #expect(last?.hasPrefix("run=5 ") == true)
+    #expect(last?.hasPrefix("run=5-7 ") == true)
   }
 }

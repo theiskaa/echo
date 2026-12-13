@@ -74,6 +74,20 @@ struct FrameQueueTests {
     #expect(await reader.value == nil)
   }
 
+  @Test("a reader whose task is cancelled hears the end though frames wait, rather than reading them")
+  func cancelledLeavesWaiting() async {
+    let queue = FrameQueue<Int>(startsAfresh: { _ in false })
+    queue.put(1)
+    queue.put(2)
+    let reader = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      var frames = queue.makeAsyncIterator()
+      return await frames.next()
+    }
+    #expect(await reader.value == nil)
+    #expect(queue.count == 2)
+  }
+
   @Test("a frame that decodes alone takes the place of those waiting before it, which are counted as left out")
   func afresh() async {
     let queue = FrameQueue<Int>(startsAfresh: { $0 >= 10 })

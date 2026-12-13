@@ -105,11 +105,11 @@ extension HostSession {
       let handing = HostTime.now()
       try await link.video.send(frame)
       let handed = HostTime.now()
-      // The link has it: the picture may make the next.
-      capturing.frames.passedOn()
       if LinkEstimate.isBlocked(waited: handed - handing) {
         capturing.blocked(handed)
       }
+      // The link has it: the picture may make the next, told after any cut so the next is sized to it.
+      capturing.frames.passedOn()
       // The second before this frame: after a still spell it may have ended long before this frame began to leave.
       if let line = departures.line(at: handing) {
         Log.picture.notice("Left: \(line, privacy: .public)")

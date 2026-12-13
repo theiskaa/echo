@@ -41,7 +41,7 @@ struct Pacer {
     let bytes: Int
     let sentAt: UInt64
     // Bytes already on their way when it left, which it waited behind on the wire.
-    let ahead: Int
+    var ahead: Int
   }
 
   private var out: [Out] = []
@@ -178,11 +178,22 @@ struct Pacer {
     out.append(Out(id: id, bytes: bytes, sentAt: at, ahead: inFlight(at: at) + behind))
   }
 
-  /// A frame that never left: it stops counting, and teaches the link nothing.
+  /// A frame that never left: it stops counting, also as gone overdue, and teaches the link nothing; the frames
+  /// counted as leaving behind it never waited for its bytes.
   ///
   /// - Parameter id: Its ID.
   mutating func dropped(_ id: UInt32) {
+    guard let never = out.first(where: { $0.id == id }) ?? gone.first(where: { $0.id == id }) else {
+      return
+    }
     out.removeAll { $0.id == id }
+    gone.removeAll { $0.id == id }
+    for index in out.indices where out[index].sentAt >= never.sentAt {
+      out[index].ahead = max(0, out[index].ahead - never.bytes)
+    }
+    for index in gone.indices where gone[index].sentAt >= never.sentAt {
+      gone[index].ahead = max(0, gone[index].ahead - never.bytes)
+    }
   }
 
   /// Side bytes left beside the frames, which the link estimate counts in what is delivered.

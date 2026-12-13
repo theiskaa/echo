@@ -73,8 +73,15 @@ extension ViewerSession {
     tries.arrived(frame.generation)
     let draws = newest && asks.withLock { $0.pictureVisible } && tries.draws(isKey: isKey)
     let began = HostTime.now()
-    let decoded = await playback.present(frame, draws: draws, shown: shown)
-    measure.decoded(began: began, ended: HostTime.now())
+    let measure = measure
+    // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
+    let decoded = await playback.present(frame, draws: draws) { decodedAt, presented in
+      measure.decoded(began: began, ended: decodedAt)
+      shown(decodedAt, presented)
+    }
+    if !draws {
+      measure.decoded(began: began, ended: HostTime.now())
+    }
     if decoded {
       tries.decoded(isKey: isKey)
       if draws {

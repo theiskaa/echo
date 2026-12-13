@@ -5,8 +5,8 @@ import EchoLink
 /// took it, how many still waited behind it, its quantizer, and what the schedule believed of the link meanwhile. Each
 /// stage is a ``Spread``, so a script adds the lines of a run up and reads its median and p95 from every frame.
 ///
-/// A run is named by the capture time of the session's first frame, which the viewer reads from the same frame, so the
-/// two logs of one run are joined without anything more on the wire; a new session, as after a handover, is a new run.
+/// A run is named by the session's first frame (``RunName``), which the viewer reads from the same frame, so the two
+/// logs of one run are joined without anything more on the wire; a new session, as after a handover, is a new run.
 struct HostMeasure {
   private static let every: UInt64 = 1_000_000_000
   private static let kilobyte = 1_000
@@ -48,7 +48,7 @@ struct HostMeasure {
   mutating func left(_ frame: EncodedFrame, handing: UInt64, handed: UInt64, waiting: Int, dropped: Int = 0) {
     self.dropped = dropped
     let notes = frame.notes
-    run = run ?? String(frame.capturedAt, radix: 16)
+    run = run ?? RunName.of(capturedAt: frame.capturedAt, encodedAt: frame.encodedAt)
     since = since ?? handing
     frames += 1
     keys += frame.isKey ? 1 : 0
@@ -95,8 +95,8 @@ struct HostMeasure {
     let span = (now - min(now, since)) / 1_000_000
     // Counted from the last frame of the line before, so nothing between two lines goes uncounted.
     let base = previous ?? first
-    let cuts =
-      "cuts=\(last.cuts - base.cuts) forgot=\(last.forgotten - base.forgotten) resets=\(last.resets - base.resets)"
+    // Resets come between sessions, as the picture is kept for the next: the picture's own count, not this line's.
+    let cuts = "cuts=\(last.cuts - base.cuts) forgot=\(last.forgotten - base.forgotten) resets=\(last.resets)"
     let delivered = last.delivered.map { "\($0 / Self.kilobyte)" } ?? "-"
     let trips = "base=\(Self.milliseconds(last.roundTrip)) usual=\(Self.milliseconds(last.usualRoundTrip))"
     let link =

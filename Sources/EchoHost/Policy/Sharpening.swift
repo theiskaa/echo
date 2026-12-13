@@ -28,6 +28,8 @@ struct Sharpening {
   private(set) var coarse: (qp: UInt8, area: Int)?
   /// When a part of the picture last went coarse, which the second's wait for the finest counts from.
   private(set) var coarseAt: UInt64 = 0
+  // The last step went as far as the link allows, short of sharp.
+  private var settled = false
 
   /// A new picture went at `qp`, covering `area` pixels; coarse parts add up, sharp ones leave earlier coarse parts
   /// coarse.
@@ -42,6 +44,7 @@ struct Sharpening {
       return
     }
     coarseAt = at
+    settled = false
     // Parts already sharpened to QP 22 stay out: only the new coarse area needs going over again.
     let earlier: (qp: UInt8, area: Int) = coarse.flatMap { $0.qp > Self.sharp ? $0 : nil } ?? (qp, 0)
     coarse = (max(qp, earlier.qp), min(pixels, earlier.area + area))
@@ -49,10 +52,17 @@ struct Sharpening {
 
   /// A sharpening step went at `qp`: the coarse parts are now that fine.
   ///
-  /// - Parameter qp: Its quantizer.
-  mutating func stepped(to qp: UInt8) {
+  /// - Parameters:
+  ///   - qp: Its quantizer.
+  ///   - at: When it went.
+  mutating func stepped(to qp: UInt8, at: UInt64) {
     guard let coarse else {
       return
+    }
+    // A step a second on that left the picture short of sharp was the most the link allows: no more until the picture
+    // goes coarse again, though what a step costs is learned lower meanwhile.
+    if qp > Self.sharp, at >= coarseAt + Self.longStill {
+      settled = true
     }
     // At the finest, nothing is left to do: no more wake-ups for it.
     self.coarse = qp > QualityRule.finest ? (qp, coarse.area) : nil
@@ -69,7 +79,7 @@ struct Sharpening {
   ///   finer; after a second still, sharp, or the finest that fits a second of the link when even that doesn't; nil
   ///   when it is as sharp as it should be.
   func next(still: UInt64, now: UInt64, quality: QualityRule, bytesPerSecond: Int) -> UInt8? {
-    guard still >= Self.stillFor, let coarse else {
+    guard still >= Self.stillFor, let coarse, !settled else {
       return nil
     }
     let long = now >= coarseAt + Self.longStill
@@ -80,7 +90,9 @@ struct Sharpening {
       quality.predicted(changed: coarse.area, qp: qp) <= Double(bytesPerSecond) * Double(time) / 1_000_000_000
     }
     let steps = coarse.qp >= target + Self.leastGain ? target...(coarse.qp - Self.leastGain) : nil
-    if let finer = steps?.first(where: { fits($0, Self.stepBudget) }) {
+    // A second on, a step short of sharp goes only when sharp doesn't fit even the larger budget below: one step to
+    // readable rather than two.
+    if let finer = steps?.first(where: { fits($0, Self.stepBudget) }), !long || finer <= Self.sharp {
       return finer
     }
     // A picture sent at QP 23 to 25 is too close to sharp for a step of `leastGain`, yet its text isn't readable.

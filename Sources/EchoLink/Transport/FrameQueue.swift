@@ -127,18 +127,22 @@ public final class FrameQueue<Element: Sendable>: AsyncSequence, Sendable {
     reader?.resume(returning: nil)
   }
 
-  // The next frame, waiting for one; nil once finished and empty, or when the reading task is cancelled. One reader at
-  // a time; coming back passes the last frame on.
+  // The next frame, waiting for one; nil once finished and empty, or once the reading task is cancelled, though frames
+  // wait. One reader at a time; coming back passes the last frame on.
   private func take() async -> Element? {
     passedOn()
     return await withTaskCancellationHandler {
       await withCheckedContinuation { (continuation: CheckedContinuation<Element?, Never>) in
         let ready = state.withLock { state -> Element?? in
+          // A reader that was cancelled leaves what waits: those frames are for a session that is over.
+          if Task.isCancelled {
+            return .some(nil)
+          }
           if !state.waiting.isEmpty {
             state.inHand = true
             return .some(state.waiting.removeFirst())
           }
-          if state.finished || Task.isCancelled {
+          if state.finished {
             return .some(nil)
           }
           state.reader = continuation

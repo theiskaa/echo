@@ -96,6 +96,9 @@ struct LinkEstimate {
   }
 
   private var samples: [(at: UInt64, bytesPerSecond: Int)] = []
+  // What the link delivers at least, as a cut that forgot old samples left it, until samples timed since are `memory`
+  // old.
+  private var floor: (at: UInt64, bytesPerSecond: Int)?
   private var cap: Double?
   private var lastChange: UInt64 = 0
   // Frames the viewer acknowledged in the last two seconds, oldest first.
@@ -135,8 +138,12 @@ struct LinkEstimate {
 
   /// The rate the viewer received at, the highest of recent spans, once one has been timed.
   var delivered: Int? {
-    samples.map(\.bytesPerSecond)
-      .max()
+    // Without a copy of the samples: every frame's log notes read it.
+    let sampled = samples.max { $0.bytesPerSecond < $1.bytesPerSecond }?.bytesPerSecond
+    guard let floor else {
+      return sampled
+    }
+    return max(sampled ?? 0, floor.bytesPerSecond)
   }
 
   /// The rate to send at, in bytes a second.
@@ -192,6 +199,9 @@ struct LinkEstimate {
     }
     if let sample = deliverySample() {
       samples.append((at, sample))
+    }
+    if let floor, floor.at + Self.memory < at, samples.contains(where: { $0.at > floor.at }) {
+      self.floor = nil
     }
     // The frame's one-way delay beyond its own bytes at the rate believed: what the path and any queue took.
     let wire = UInt64(Double(frame.bytes) / Double(bytesPerSecond) * 1_000_000_000)
@@ -385,12 +395,18 @@ struct LinkEstimate {
     // Never below the floor, so recovery starts from what the link is believed to give at least.
     let capped = max(Double(Self.rates.lowerBound), min(cut, arriving ?? cut))
     cap = capped
+    // Each further cut says the link carries less again: what it delivers at least goes down with it.
+    if let floor {
+      self.floor = (floor.at, min(floor.bytesPerSecond, Int(capped)))
+    }
     forgetPeaks(at: at, cut: capped)
   }
 
   // A queue shows the link no longer carries what it did: samples older than `memory`, kept only so a quiet spell
   // wouldn't forget them, go, so recovery climbs back to what the link delivers now and not to a peak of another
-  // route; with none left, the cut rate stands for what it delivers.
+  // route. The cut rate stands for what it delivers at least until samples timed since say otherwise, as a cut is
+  // only by a quarter: a recent sample timed across the stall itself, 200 KB/s where 3 MB/s was learned, would
+  // otherwise be all that is left.
   private mutating func forgetPeaks(at: UInt64, cut: Double) {
     let before = samples.count
     samples.removeAll { $0.at + Self.memory < at }
@@ -398,9 +414,7 @@ struct LinkEstimate {
       return
     }
     forgotten += 1
-    if samples.isEmpty {
-      samples.append((at, Int(cut)))
-    }
+    floor = (at, Int(cut))
   }
 
   // Bytes a second the viewer received over the last half second, when the link is behind: they arrived at most

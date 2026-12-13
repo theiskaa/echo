@@ -8,8 +8,8 @@ import Synchronization
 /// from the shared Mac's screen to this one's; besides, the clock probes' round trips. Each stage is a ``Spread``, so a
 /// script adds the lines of a run up and reads its median and p95 from every frame.
 ///
-/// A run is named by the capture time of the session's first frame, which the shared Mac names its own log's run by,
-/// so the two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
+/// A run is named by the session's first frame (``RunName``), which the shared Mac names its own log's run by, so the
+/// two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
 /// first clock reply; frames before it count as unaligned. A class: the session's tasks share it.
 final class ViewerMeasure: Sendable {
   private static let every: UInt64 = 1_000_000_000
@@ -66,7 +66,7 @@ final class ViewerMeasure: Sendable {
   ///   - bytes: Its size on the wire.
   func arrived(_ frame: Frame, at received: UInt64, bytes: Int) {
     counts.withLock { counts in
-      counts.run = counts.run ?? String(frame.capturedAt, radix: 16)
+      counts.run = counts.run ?? RunName.of(capturedAt: frame.capturedAt, encodedAt: frame.encodedAt)
       counts.since = counts.since ?? received
       counts.frames += 1
       counts.keys += frame.flags.contains(.keyFrame) ? 1 : 0
@@ -118,7 +118,8 @@ final class ViewerMeasure: Sendable {
     }
   }
 
-  /// The line for the second just ended, once a second has passed since its first frame; nil until then.
+  /// The line for the second just ended, once a second has passed since the last line or, after a still spell, its
+  /// first frame; nil until then, and while nothing came.
   ///
   /// - Parameter now: Host time.
   /// - Returns: The line, after which the counts start over.
@@ -140,7 +141,7 @@ final class ViewerMeasure: Sendable {
   }
 
   private static func take(_ counts: inout Counts, at now: UInt64) -> String? {
-    guard let run = counts.run, let since = counts.since else {
+    guard let run = counts.run, let since = counts.since, counts.frames > 0 || counts.present.count > 0 else {
       return nil
     }
     let span = (now - min(now, since)) / 1_000_000
@@ -155,6 +156,8 @@ final class ViewerMeasure: Sendable {
     let kept = (offset: counts.offset, dropped: counts.dropped)
     counts = Counts()
     counts.run = run
+    // The next line goes on from this one, so a frame shown after it is counted, and lines stay a second long.
+    counts.since = now
     counts.offset = kept.offset
     counts.dropped = kept.dropped
     counts.droppedBefore = kept.dropped
