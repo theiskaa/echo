@@ -17,11 +17,57 @@
     func mapDragRests() throws {
       try zoomed(pointing: .touch) { stage, pane in
         stage.map.dragged(CGPoint(x: 1, y: 1))
+        stage.map.lifted()
         let part = try #require(pane.ask.part)
         #expect(abs(part.maxX - 1) < 0.01)
         #expect(abs(part.maxY - 1) < 0.01)
         let drawn = try #require(stage.map.layer.sublayers?.first?.frame)
         #expect(abs(drawn.maxX - stage.map.bounds.width) < 1)
+      }
+    }
+
+    @Test("a drag in the map corner to corner over the whole picture asks the Mac nothing until the finger lifts")
+    func mapDragAsksAtLift() throws {
+      try zoomed(pointing: .touch) { stage, pane in
+        try stood(pane)
+        var told: [Viewport] = []
+        pane.events.resized = { told.append($0) }
+        for step in 1...72 {
+          let share = CGFloat(step) / 72
+          stage.map.dragged(CGPoint(x: share, y: share))
+        }
+        #expect(told.isEmpty)
+        stage.map.lifted()
+        #expect(told.count == 1)
+        let part = try #require(pane.ask.part)
+        #expect(abs(part.maxX - 1) < 0.01)
+        #expect(abs(part.maxY - 1) < 0.01)
+      }
+    }
+
+    @Test("a glide of the view by the pointer asks the Mac nothing as it goes, and for where it ended as it ends")
+    func glideAsksAtItsEnd() throws {
+      try zoomed(pointing: .trackpad) { stage, pane in
+        try stood(pane)
+        var told: [Viewport] = []
+        pane.events.resized = { told.append($0) }
+        stage.glider.start(in: nil)
+        let layout = try #require(stage.layout)
+        let room = stage.uncovered.size
+        let end = layout.offset(CGPoint(x: layout.size.width, y: layout.size.height), room: room)
+        let start = stage.scroller.contentOffset
+        for step in 1...60 {
+          let share = CGFloat(step) / 60
+          let offset = CGPoint(x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share)
+          stage.scroll(to: offset, by: .hand)
+          stage.moves(to: offset, heading: CGPoint(x: 1, y: 1))
+        }
+        #expect(told.isEmpty)
+        stage.endGlide()
+        #expect(!stage.glider.running)
+        #expect(told.count == 1)
+        let part = try #require(pane.ask.part)
+        #expect(abs(part.maxX - 1) < 0.01)
       }
     }
 
@@ -52,6 +98,7 @@
         var told: [Viewport] = []
         pane.events.resized = { told.append($0) }
         stage.map.dragged(CGPoint(x: 1, y: 1))
+        stage.map.lifted()
         #expect(stage.zooming.isIdle)
         #expect(told.count == 1)
         let region = try #require(told.last?.region)
@@ -186,6 +233,24 @@
         #expect(after.midX > before.midX)
         #expect(stage.accessibilityValue?.contains("%") == true)
       }
+    }
+
+    // The pictures of the part shown started, over the last picture of the whole display, as after Fit.
+    private func stood(_ pane: StagePane) throws {
+      let context = try #require(
+        CGContext(
+          data: nil,
+          width: 1,
+          height: 1,
+          bitsPerComponent: 8,
+          bytesPerRow: 4,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+      )
+      pane.stills.stand(context.makeImage(), region: nil, over: pane.metalLayer)
+      pane.region = pane.ask.region
+      pane.pictures = pane.ask.pixels
     }
 
     // Runs `body` with Studio controlled, or watched, on a stage an upright phone's size, in a window of the test's

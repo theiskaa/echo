@@ -169,6 +169,9 @@ final class StagePane {
   @ObservationIgnored var tipPlayed: (() -> Void)?
   // What is asked of the Mac for the picture.
   @ObservationIgnored var ask = RegionAsk()
+  // The part the view wants while it moves and hasn't come to rest, which is asked only once it does, or where what
+  // shows leaves what is drawn.
+  @ObservationIgnored var moving = MoveAsk()
   // Counts the visits begun and ended, so work that awaited across one's end drops what it was to do.
   @ObservationIgnored var visits = 0
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
@@ -298,6 +301,7 @@ final class StagePane {
     still.forget()
     stage.stillsGone()
     ask.forget()
+    moving = MoveAsk()
     place = nil
     points = nil
     pointing = TouchModeDefault()
@@ -352,6 +356,7 @@ final class StagePane {
       endTypingZoom()
       keep()
       ask.forget()
+      moving = MoveAsk()
       region = nil
       zoomDisplay = display.id
       parts = []

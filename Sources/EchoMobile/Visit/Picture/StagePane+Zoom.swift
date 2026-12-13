@@ -103,7 +103,8 @@ extension StagePane {
   }
 
   /// What of the display the stage shows, or will once it comes to rest, as a pan's coast or a zoom's settle is let
-  /// go, or a finger rests: the Mac is asked for it, as ``RegionAsk`` says.
+  /// go, a finger rests or lifts, or a glide ends: the Mac is asked for it, as ``RegionAsk`` says, and any move of the
+  /// view under way ends.
   ///
   /// - Parameters:
   ///   - part: The part, as shares of the display; nil at Fit.
@@ -111,9 +112,48 @@ extension StagePane {
   ///   - zoom: The zoom's size; nil at Fit.
   ///   - heading: Which way the view is pushed or glides, across and down, by sign; none for none.
   func shows(_ part: CGRect?, pixels: CGSize, zoom: CGFloat?, heading: CGPoint = .zero) {
+    moving.rests()
     if ask.ask(shown: part, zoom: zoom ?? .zero, picture: pixels, heading: heading) {
       tell(next())
     }
+  }
+
+  /// The view moves and shows `part` now, or is on its way there, by a drag in the map, fingers, the pointer's push or
+  /// glide, or the caret followed, and hasn't come to rest: it is only the part wanted, and the Mac is asked for it
+  /// only where what shows leaves what is drawn, once until the Mac starts it (``MoveAsk``). The rest asks for where
+  /// the view ends (``shows(_:pixels:zoom:heading:)``).
+  ///
+  /// - Parameters:
+  ///   - part: The part, as shares of the display.
+  ///   - pixels: The pixels all of the display takes at that zoom.
+  ///   - zoom: The zoom's size.
+  ///   - heading: Which way the view moves, across and down, by sign; none for none.
+  ///   - live: What must show in the pictures drawn now, as the caret typed at, as shares of the display; nil for
+  ///     nothing.
+  func moves(_ part: CGRect, pixels: CGSize, zoom: CGFloat, heading: CGPoint, live: CGRect? = nil) {
+    let want = MoveAsk.Want(shown: part, zoom: zoom, picture: pixels, heading: heading)
+    let drawn = pictures == nil ? nil : region.map(Self.share) ?? Self.all
+    let covered = MoveAsk.covers(part, drawn: drawn, whole: stills.cover.whole != nil, live: live)
+    guard moving.moved(want, covered: covered) else {
+      return
+    }
+    if ask.ask(shown: part, zoom: zoom, picture: pixels, heading: heading) {
+      moving.asked()
+      tell(next())
+    }
+  }
+
+  // All of the display, as shares of it.
+  private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+  // A part of the display as the wire carries it, as shares of it.
+  private static func share(_ region: Region) -> CGRect {
+    CGRect(
+      x: CGFloat(Pointer.share(region.x)),
+      y: CGFloat(Pointer.share(region.y)),
+      width: CGFloat(Pointer.share(region.width)),
+      height: CGFloat(Pointer.share(region.height))
+    )
   }
 
   /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and

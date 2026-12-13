@@ -5,8 +5,10 @@
   extension StageView {
     /// Moves the view the least that keeps the caret in sight above what covers the picture's foot, and clear of Echo's
     /// keyboard floating over it (``CaretMove``), on the follow spring, which a new caret redirects from its own speed;
-    /// at once with Reduce Motion. The Mac is asked once for where it comes to rest. While the zoom to type settles, it
-    /// is where that comes to rest that keeps the caret in sight (``reaim()``), so the two never pull apart.
+    /// at once with Reduce Motion. The Mac is asked for where it comes to rest as it does, and on the way only where
+    /// the caret leaves the pictures drawn now, or what shows leaves what is drawn, so typing along a line restarts no
+    /// picture for each place the view passes. While the zoom to type settles, it is where that comes to rest that
+    /// keeps the caret in sight (``reaim()``), so the two never pull apart.
     ///
     /// - Parameter caret: The caret, as shares of the display.
     func follow(caret: CGRect) {
@@ -18,7 +20,7 @@
         return
       }
       let size = layout.size
-      let caret = CGRect(
+      let box = CGRect(
         x: caret.minX * size.width,
         y: caret.minY * size.height,
         width: caret.width * size.width,
@@ -27,15 +29,17 @@
       let from = following?.spring.target ?? scroller.contentOffset
       let shown = CGRect(origin: CGPoint(x: from.x, y: from.y + coverTop), size: uncovered.size)
       let floating = floatingOver(uncovered.origin)
-      guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
+      guard let moved = CaretMove.shown(keeping: box, in: shown, picture: size, clearOf: floating) else {
         return
       }
       let target = layout.offset(CGPoint(x: moved.x, y: moved.y - coverTop), room: uncovered.size)
-      rests(at: target)
       guard !marks.reduceMotion else {
         scroller.contentOffset = target
+        rests(at: target)
         return
       }
+      let now = scroller.contentOffset
+      moves(to: target, heading: Self.way(CGVector(dx: target.x - now.x, dy: target.y - now.y)), live: caret)
       if var following {
         following.spring.aim(at: target)
         self.following = following
@@ -61,6 +65,7 @@
       scroll(to: following.spring.position, by: .typing)
       if rests {
         followTicks.stop()
+        self.rests(at: following.spring.position)
       }
     }
 

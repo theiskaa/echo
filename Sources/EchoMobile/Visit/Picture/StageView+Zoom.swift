@@ -315,7 +315,8 @@
     }
 
     /// Moves the zoomed view straight to `middle`, as shares of the display, in the middle of what shows, as a drag in
-    /// the map asks at the zoom that shows.
+    /// the map asks at the zoom that shows. The finger is still down: what shows is the part wanted, asked once it
+    /// rests or lifts (``moves(to:heading:live:)``).
     ///
     /// - Parameter middle: The place.
     /// - Returns: Whether it could: not at Fit, nor while a zoom moves the view.
@@ -324,22 +325,31 @@
         return false
       }
       let room = uncovered.size
-      moveByHand(to: layout.offset(ShownPart.offset(middle: middle, room: room, picture: layout.size), room: room))
+      let offset = layout.offset(ShownPart.offset(middle: middle, room: room, picture: layout.size), room: room)
+      if moveByHand(to: offset, resting: false) {
+        pane?.panMoved()
+      }
       return true
     }
 
     // The person moved the view to `offset`, by the map or VoiceOver: it is theirs, so the caret isn't followed until
-    // they type, the Mac is asked once for what shows there, and Trackpad mode's pointer comes into sight with it.
+    // they type, and Trackpad mode's pointer comes into sight with it. Where it rests there, the Mac is asked once for
+    // what shows; otherwise it is the part wanted while the view moves on.
     @discardableResult
-    private func moveByHand(to offset: CGPoint) -> Bool {
+    private func moveByHand(to offset: CGPoint, resting: Bool = true) -> Bool {
       guard offset != scroller.contentOffset else {
         return false
       }
+      let from = scroller.contentOffset
       stopFollowing()
       pane?.movedByHand(to: nil)
       pane?.input.viewMoved(in: canvas.bounds.size)
       scroll(to: offset, by: .hand)
-      rests(at: offset)
+      if resting {
+        rests(at: offset)
+      } else {
+        moves(to: offset, heading: Self.way(CGVector(dx: offset.x - from.x, dy: offset.y - from.y)))
+      }
       keepPointerInSight()
       return true
     }
