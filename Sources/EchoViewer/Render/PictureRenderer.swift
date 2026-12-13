@@ -101,8 +101,10 @@ public struct PictureRenderer: @unchecked Sendable {
       return false
     }
     let inUse = InUse(picture: picture, planes: [luma, chroma])
-    whenShown(inUse, commands: commands, drawable: drawable) { time in
-      landed?(inUse.picture)
+    whenShown(inUse, commands: commands, drawable: drawable) { time, shown in
+      if shown {
+        landed?(inUse.picture)
+      }
       presented(time)
     }
     let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
@@ -150,21 +152,23 @@ public struct PictureRenderer: @unchecked Sendable {
     _ inUse: InUse,
     commands: MTLCommandBuffer,
     drawable: CAMetalDrawable,
-    presented: @escaping @Sendable (UInt64) -> Void
+    presented: @escaping @Sendable (_ time: UInt64, _ shown: Bool) -> Void
   ) {
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
-        presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
+        presented(UInt64(CACurrentMediaTime() * 1_000_000_000), true)
       }
     #else
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
       }
+      // A drawable presented at no time was dropped, never shown.
       drawable.addPresentedHandler { drawable in
-        let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
-        presented(UInt64(time * 1_000_000_000))
+        let shown = drawable.presentedTime > 0
+        let time = shown ? drawable.presentedTime : CACurrentMediaTime()
+        presented(UInt64(time * 1_000_000_000), shown)
       }
     #endif
   }

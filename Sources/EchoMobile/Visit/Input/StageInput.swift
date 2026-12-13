@@ -378,6 +378,7 @@ final class StageInput {
     for follower in followers.values {
       follower.letGo()
     }
+    fence.letGo()
     noted(.letGo(LetGo()))
     visit?.input(.letGo(LetGo()))
   }
@@ -602,7 +603,9 @@ final class StageInput {
   /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
   /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``).
   func send(_ message: InputMessage?) {
-    guard controlling, let message, practice.passes(message, practising: practising), fence.passes(message) else {
+    guard controlling, let message, practice.passes(message, practising: practising),
+      let message = fence.admit(message)
+    else {
       return
     }
     switch message {

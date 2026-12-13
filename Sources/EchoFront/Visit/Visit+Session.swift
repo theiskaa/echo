@@ -244,8 +244,8 @@ extension Visit {
   }
 
   // A picture the Mac started is placed on the surface, once, before its generation is let through and drawn. One the
-  // surface doesn't place, of a display other than the one it shows, never goes, and is offered again if it comes
-  // again.
+  // surface doesn't place, of a display other than the one it shows, never goes, nor does any other until one is
+  // placed, and it is offered again if it comes again.
   private func place(_ reported: ViewerState, in hearing: Hearing) async {
     guard case .connected(let watching) = reported, let stream = watching.stream, stream != placed,
       let started = front.surface.started
@@ -254,8 +254,10 @@ extension Visit {
     }
     placed = stream
     guard await started(stream) else {
+      // The Mac shows another display than the surface does: none of its pictures go until it shows that one.
       if placed == stream {
         placed = nil
+        hearing.gate.hold()
       }
       return
     }

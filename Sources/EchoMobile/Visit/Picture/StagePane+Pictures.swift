@@ -14,15 +14,17 @@ extension StagePane {
   /// what shows, that of a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). Each frame
   /// counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
-  /// shown isn't placed, nor one whose display or visit changed while the still was made; the first of the display
-  /// shown lets what lands at a place go to the Mac again. What the wait for its pictures tells acts only while it is
-  /// still the latest generation placed.
+  /// shown isn't placed, and what lands at a place waits from then, nor one whose display or visit changed while the
+  /// still was made; the first of the display shown lets what lands at a place go to the Mac again. What the wait for
+  /// its pictures tells acts only while it is still the latest generation placed.
   ///
   /// - Parameter started: The generation.
   /// - Returns: Whether it was placed, so its pictures may go.
   @discardableResult
   func started(_ started: StreamStarted) async -> Bool {
+    // The Mac shows another display: what lands at a place waits until it shows this one.
     if let display, started.display != display {
+      input.fence.awaitDisplay()
       return false
     }
     moving.started()

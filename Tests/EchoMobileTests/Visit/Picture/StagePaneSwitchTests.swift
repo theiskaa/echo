@@ -88,6 +88,25 @@ struct StagePaneSwitchTests {
     #expect(sent.all.count == 2)
   }
 
+  @Test("a start of another display than the one shown holds the pointer and presses again until the Mac shows it")
+  func otherDisplayStartFencesAgain() async throws {
+    let sent = Recorder<InputMessage>()
+    let (pane, _, _) = pane(sending: sent)
+    pane.input.show(.controlling)
+    pane.show(display: builtIn)
+    pane.show(display: twin)
+    await pane.started(StreamStarted(generation: 8, display: 2, width: 1158, height: 752))
+    let picture = CGSize(width: 386, height: 250)
+    pane.input.move(to: CGPoint(x: 10, y: 10), in: picture)
+    #expect(sent.all.count == 1)
+    await pane.started(StreamStarted(generation: 9, display: 1, width: 1158, height: 752))
+    pane.input.move(to: CGPoint(x: 20, y: 20), in: picture)
+    #expect(sent.all.count == 1)
+    await pane.started(StreamStarted(generation: 10, display: 2, width: 1158, height: 752))
+    pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
+    #expect(sent.all.count == 2)
+  }
+
   @Test("a switch tells the Mac one viewport, once the stage has laid out at the display switched to")
   func switchTellsOnce() async throws {
     let (pane, told, _) = pane()
@@ -108,7 +127,7 @@ struct StagePaneSwitchTests {
     #expect(asked.region != nil)
   }
 
-  @Test("a new size of the display shown lets go of its stills, which never stretch over the new size")
+  @Test("a new size of the display shown lets go of its stills and hides its picture, so none stretches over it")
   func resizedDisplayDropsItsStills() async throws {
     let (pane, _, _) = pane()
     pane.show(display: builtIn)
@@ -126,6 +145,8 @@ struct StagePaneSwitchTests {
       pointHeight: 1117
     )
     pane.show(display: wider)
+    #expect(pane.stills.cover.live == .hidden)
+    #expect(pane.metalLayer.opacity == 0)
     #expect(pane.stills.cover.whole == nil)
     #expect(pane.stills.cover.before == nil)
     #expect(pane.drawn.last().generation == nil)

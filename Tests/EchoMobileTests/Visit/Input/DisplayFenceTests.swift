@@ -12,10 +12,10 @@ struct DisplayFenceTests {
     let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 10, y: 10)))
     let key = InputMessage.key(try #require(Key(code: 0, down: true, modifiers: [])))
     let text = InputMessage.text(try #require(TypedText("a")))
-    let went = [move, down, key, text].map { fence.passes($0) }
+    let went = [move, down, key, text].map { fence.admit($0) != nil }
     #expect(went == [false, false, true, true])
     fence.displayShown()
-    let moved = fence.passes(move)
+    let moved = fence.admit(move) != nil
     #expect(moved)
   }
 
@@ -28,11 +28,11 @@ struct DisplayFenceTests {
       down: InputMessage.click(try #require(Click(button: Click.secondary, down: true, count: 1, x: 10, y: 10))),
       up: InputMessage.click(try #require(Click(button: Click.secondary, down: false, count: 1, x: 10, y: 10)))
     )
-    var went = [fence.passes(secondary.down)]
+    var went = [fence.admit(secondary.down) != nil]
     fence.awaitDisplay()
-    went += [fence.passes(down), fence.passes(secondary.up)]
+    went += [fence.admit(down) != nil, fence.admit(secondary.up) != nil]
     fence.displayShown()
-    went += [fence.passes(up), fence.passes(down), fence.passes(up)]
+    went += [fence.admit(up) != nil, fence.admit(down) != nil, fence.admit(up) != nil]
     #expect(went == [true, false, true, false, true, true])
   }
 
@@ -46,7 +46,35 @@ struct DisplayFenceTests {
       Scroll(dx: 0, dy: 0, lines: false, phase: .cancelled, momentum: .none),
       Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended),
     ]
-    let went = scrolls.map { fence.passes(.scroll($0)) }
+    let went = scrolls.map { fence.admit(.scroll($0)) != nil }
     #expect(went == [false, true, true, true])
+  }
+
+  @Test("a press held back is no longer held in the pointer's moves once the display shows")
+  func heldBackPressLeavesMoves() throws {
+    var fence = DisplayFence()
+    fence.awaitDisplay()
+    let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 10, y: 10)))
+    _ = fence.admit(down)
+    fence.displayShown()
+    let drag = InputMessage.pointer(try #require(Pointer(x: 100, y: 200, buttons: [.left, .right])))
+    guard case .pointer(let moved) = fence.admit(drag) else {
+      Issue.record("the move never went")
+      return
+    }
+    #expect(moved.buttons == [.right])
+  }
+
+  @Test("a let go forgets the presses held back, so the next press's release goes")
+  func letGoForgetsHeldBack() throws {
+    var fence = DisplayFence()
+    let down = InputMessage.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 10, y: 10)))
+    let up = InputMessage.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 10, y: 10)))
+    fence.awaitDisplay()
+    _ = fence.admit(down)
+    fence.letGo()
+    fence.displayShown()
+    let went = [fence.admit(down) != nil, fence.admit(up) != nil]
+    #expect(went == [true, true])
   }
 }

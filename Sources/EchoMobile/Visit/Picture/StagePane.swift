@@ -385,7 +385,7 @@ final class StagePane {
       }
     } else if let shape, pixels != shape {
       forgetPictures()
-      stills.forget(over: metalLayer)
+      stills.blank(over: metalLayer)
     }
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     if points != self.points {
@@ -428,6 +428,7 @@ final class StagePane {
     focusTimer?.cancel()
     swapTimer?.cancel()
     restTimer?.cancel()
+    restTimer = nil
     caret = nil
     input.fieldKeyboard.startOver()
   }
