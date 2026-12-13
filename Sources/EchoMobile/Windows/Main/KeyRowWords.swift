@@ -256,6 +256,14 @@ nonisolated enum KeyRowWords {
     localized: "Send and Return",
     comment: "Typing strip, VoiceOver: sends the text waiting there to the Mac, then Return"
   )
+  static let sendHere = String(
+    localized: "Send Here",
+    comment: "Typing strip: sends the text to where the Mac's focus is now, which may have changed since it was typed"
+  )
+  static let sendHereAndReturn = String(
+    localized: "Send Here and Return",
+    comment: "Typing strip, VoiceOver: sends the text to where the Mac's focus is now, then Return"
+  )
   static let clear = String(
     localized: "Clear",
     comment: "Typing strip: empties the text waiting there, sending nothing"
@@ -289,6 +297,20 @@ nonisolated enum KeyRowWords {
         comment: "Typing strip: the note when the text holds a control character or one too long to send"
       )
     }
+  }
+
+  static func typedMoved(_ name: String) -> String {
+    String(
+      localized: "Where this goes on \(name) may have changed. Check before you send it.",
+      comment: "Typing strip: the note when the Mac's focus moved since the text was typed; the name is the Mac's"
+    )
+  }
+
+  static func typedHidden(_ name: String) -> String {
+    String(
+      localized: "Your typing is hidden while \(name) asks for a password, and won't go there.",
+      comment: "Typing strip: the note while the Mac's field is a password field; the name is the Mac's"
+    )
   }
 
   static func mayNotHaveReached(_ name: String) -> String {

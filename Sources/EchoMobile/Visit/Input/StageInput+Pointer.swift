@@ -96,6 +96,7 @@ extension StageInput {
       return .goes
     }
     forgetTail()
+    typedMayMove()
     closeTray()
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))

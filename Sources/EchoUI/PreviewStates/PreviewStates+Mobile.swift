@@ -73,6 +73,8 @@
         PreviewSample(name: "keys-strip", state: mobileKeysStrip(stripWaiting)),
         PreviewSample(name: "keys-strip-composing", state: mobileKeysStrip(stripComposing)),
         PreviewSample(name: "keys-strip-line-break", state: mobileKeysStrip(stripLineBreak)),
+        PreviewSample(name: "keys-strip-moved", state: mobileKeysStrip(stripMoved)),
+        PreviewSample(name: "keys-strip-hidden", state: mobileKeysStrip(stripHidden)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
         PreviewSample(name: "keys-paused", state: mobileKeysPaused),

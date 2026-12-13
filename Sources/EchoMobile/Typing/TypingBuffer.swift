@@ -32,8 +32,17 @@ nonisolated struct TypingBuffer: Equatable {
   private(set) var selection = 0..<0
   /// Whether committed text waits here instead of going, as while the picture is paused.
   var holds = false
-  /// Whether the Mac's field is a password field, of which nothing is kept here.
-  var secret = false
+  /// Whether what is typed into a password field goes nowhere, as while the picture is paused.
+  var dropsSecret = false
+  /// Whether the Mac's field is a password field, of which nothing is kept here. An input method's word being chosen
+  /// as it becomes one stays as waiting text, chosen no more, so nothing typed for the password joins it.
+  var secret = false {
+    didSet {
+      if secret {
+        marked = nil
+      }
+    }
+  }
   /// Whether the text changed by itself in the last call, as the tail was cut or emptied, which the keyboard must be
   /// told of once that call has returned.
   private(set) var changedItself = false
@@ -298,9 +307,9 @@ nonisolated struct TypingBuffer: Equatable {
     return send(committed)
   }
 
-  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless it holds.
+  // Text typed into a password field, of which nothing is kept here, goes as it is typed, unless nothing goes now.
   private mutating func typeSecret(_ string: String) -> [Sent] {
-    holds ? [] : send(string)
+    dropsSecret ? [] : send(string)
   }
 
   // Committed text goes, and joins the tail: what follows a line break or tab alone, as the Mac's line or field is a

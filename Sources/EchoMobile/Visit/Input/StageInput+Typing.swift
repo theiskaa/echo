@@ -19,10 +19,14 @@ extension StageInput {
     typing = false
   }
 
-  /// Committed text from the keyboard, at its selection or in place of what an input method composed.
+  /// Committed text from the keyboard, at its selection or in place of what an input method composed; dropped while
+  /// the dictation control stopped during still gives words.
   ///
   /// - Parameter text: The text.
   func type(_ text: String) {
+    guard !(dropsDictation && hold.dictating) else {
+      return
+    }
     logged("insertText", typed: text) {
       go(buffer.insert(text))
     }
@@ -41,6 +45,9 @@ extension StageInput {
   ///   - range: The range, in UTF-16 units of the keyboard's text.
   ///   - text: The new text.
   func typeReplacing(_ range: Range<Int>, with text: String) {
+    guard !(dropsDictation && hold.dictating) else {
+      return
+    }
     logged("replace", typed: text, range: range) {
       go(buffer.replace(range, with: text, deleting: keys.deleteRun.isRunning))
     }
@@ -77,7 +84,19 @@ extension StageInput {
     hold.dictating = dictating
     if dictating {
       forgetTail()
+    } else {
+      dropsDictation = false
     }
+  }
+
+  /// Where the waiting text, or a word being chosen, goes on the Mac may have changed: it never goes by itself, and the
+  /// strip says so until it is sent or cleared.
+  func typedMayMove() {
+    guard !hold.moved, !buffer.unsent.isEmpty else {
+      return
+    }
+    hold.moved = true
+    showTyped()
   }
 
   /// The strip's Send: what waits goes with nothing held, then one Return with `returning`. Nothing goes, and the text
@@ -91,6 +110,9 @@ extension StageInput {
     }
     let text = buffer.take()
     hold.sent(text, at: elapsed())
+    if buffer.unsent.isEmpty {
+      hold.moved = false
+    }
     plainly(deletes: 0, returning ? text + "\n" : text)
     if returning {
       _ = buffer.forgetTail()
@@ -119,6 +141,7 @@ extension StageInput {
       return
     }
     if paused {
+      typedMayMove()
       let back = hold.pause(at: elapsed())
       _ = buffer.forgetTail()
       if !back.isEmpty {
@@ -134,6 +157,8 @@ extension StageInput {
   func endTyping() {
     typing = false
     secret = false
+    dropsDictation = false
+    focusTurn = nil
     hold = HeldText()
     buffer = TypingBuffer()
     tellTyped()
@@ -236,8 +261,8 @@ extension StageInput {
     }
   #endif
 
-  // What the strip shows, said only as it changes.
-  private func showTyped() {
+  /// What the strip shows, said only as it changes.
+  func showTyped() {
     let shown = TypingShown(buffer, hold)
     if shown != typed {
       typed = shown

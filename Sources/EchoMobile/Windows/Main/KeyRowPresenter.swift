@@ -105,7 +105,8 @@ nonisolated enum KeyRowPresenter {
 
   /// The strip of typed text over the row: what waits, a line break or tab in it shown by its symbol, an input
   /// method's composition, and the note, in the Mac's name, or what to remove before it can go; only while text is
-  /// held, and not while More's tray stands in its place. Send sends only while input goes to the Mac.
+  /// held, and not while More's tray stands in its place. Send sends only while input goes to the Mac. While the Mac's
+  /// field is a password field, the text is hidden and nothing sends.
   ///
   /// - Parameters:
   ///   - typed: What the strip shows of what is typed.
@@ -117,11 +118,23 @@ nonisolated enum KeyRowPresenter {
     guard typed.shows, !trayOpen else {
       return nil
     }
+    guard !typed.secret else {
+      return TypingStripState(
+        waiting: "",
+        composing: "",
+        note: KeyRowWords.typedHidden(mac),
+        send: KeyRowWords.send,
+        sendAndReturn: KeyRowWords.sendAndReturn,
+        clear: KeyRowWords.clear,
+        canSend: false
+      )
+    }
     let note: String? =
       switch (typed.note, typed.problem) {
       case (.paused, _): KeyRowWords.typingPaused
       case (_, let problem?): KeyRowWords.draftProblem(problem)
       case (.mayNotHaveReached, nil): KeyRowWords.mayNotHaveReached(mac)
+      case (.moved, nil): KeyRowWords.typedMoved(mac)
       case (nil, nil): nil
       }
     return TypingStripState(
@@ -129,8 +142,8 @@ nonisolated enum KeyRowPresenter {
       composing: typed.composing,
       after: shown(typed.afterComposing),
       note: note,
-      send: KeyRowWords.send,
-      sendAndReturn: KeyRowWords.sendAndReturn,
+      send: typed.note == .moved ? KeyRowWords.sendHere : KeyRowWords.send,
+      sendAndReturn: typed.note == .moved ? KeyRowWords.sendHereAndReturn : KeyRowWords.sendAndReturn,
       clear: KeyRowWords.clear,
       canSend: typed.sends && sending
     )

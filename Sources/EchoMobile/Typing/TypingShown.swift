@@ -9,6 +9,8 @@ nonisolated struct TypingShown: Equatable {
   var afterComposing = ""
   /// What the strip says under its text.
   var note: HeldText.Note?
+  /// Whether the Mac's field is a password field, where nothing waiting shows or goes.
+  var secret = false
 
   /// What the strip shows of `buffer` and `hold`.
   ///
@@ -20,6 +22,7 @@ nonisolated struct TypingShown: Equatable {
     composing = buffer.marked.map(buffer.text(in:)) ?? ""
     afterComposing = buffer.marked.map { buffer.text(in: $0.upperBound..<buffer.length) } ?? ""
     note = hold.note
+    secret = buffer.secret
   }
 
   /// Nothing typed.
@@ -40,9 +43,9 @@ nonisolated struct TypingShown: Equatable {
     !waiting.isEmpty || !composing.isEmpty
   }
 
-  /// Whether Send sends now: text waits that goes whole, no word is still being chosen in it, and the picture isn't
-  /// paused.
+  /// Whether Send sends now: text waits that goes whole, no word is still being chosen in it, the picture isn't
+  /// paused, and the Mac's field isn't a password field.
   var sends: Bool {
-    !waiting.isEmpty && composing.isEmpty && problem == nil && note != .paused
+    !waiting.isEmpty && composing.isEmpty && problem == nil && note != .paused && !secret
   }
 }

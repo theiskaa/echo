@@ -3,7 +3,7 @@
     /// The strip of typed text: dictation waiting, an input method composing inside it, text kept through a pause, and
     /// text with a line break that can't go until it is removed.
     static var typingStrips: [TypingStripState] {
-      [stripWaiting, stripComposing, stripPaused, stripLineBreak]
+      [stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden]
     }
 
     /// Dictation waiting.
@@ -27,6 +27,29 @@
         "rm -rf build↵make test",
         composing: "",
         note: "Remove the line break ↵ to send. It would press Return partway.",
+        canSend: false
+      )
+    }
+
+    /// Text whose place on the Mac may have changed since it was typed: it goes only by Send Here.
+    static var stripMoved: TypingStripState {
+      var strip = strip(
+        "deploy now",
+        composing: "",
+        note: "Where this goes on Studio may have changed. Check before you send it.",
+        canSend: true
+      )
+      strip.send = "Send Here"
+      strip.sendAndReturn = "Send Here and Return"
+      return strip
+    }
+
+    /// Text hidden while Studio's field is a password field, where nothing sends.
+    static var stripHidden: TypingStripState {
+      strip(
+        "",
+        composing: "",
+        note: "Your typing is hidden while Studio asks for a password, and won't go there.",
         canSend: false
       )
     }

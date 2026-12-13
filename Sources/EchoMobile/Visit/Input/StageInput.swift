@@ -55,6 +55,7 @@ final class StageInput {
       }
       buffer.secret = secret
       forgetTail()
+      showTyped()
       for follower in followers.values {
         follower.keysChanged()
       }
@@ -84,6 +85,7 @@ final class StageInput {
   @ObservationIgnored var hold = HeldText() {
     didSet {
       buffer.holds = hold.holds
+      buffer.dropsSecret = hold.stops
     }
   }
   /// Time since the input was made, which text sent from the strip is timed by.
@@ -116,6 +118,11 @@ final class StageInput {
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the visit was told the stage wants the Mac's focus.
   @ObservationIgnored var focusWanted = false
+  /// The turn of the Mac's focus last heard in this session; nil before the first.
+  @ObservationIgnored var focusTurn: UInt8?
+  /// Whether words the keyboard's dictation still gives are dropped, as control stopped while the person dictated:
+  /// until that dictation ends.
+  @ObservationIgnored var dropsDictation = false
   /// Whether the picture shows zoomed past Fit, where the view follows the caret while the person types.
   @ObservationIgnored var zoomed = false {
     didSet {
@@ -323,6 +330,8 @@ final class StageInput {
     keys.stop()
     typing = typing && chrome?.controlReturns == true
     forgetTail()
+    typedMayMove()
+    dropsDictation = hold.dictating
     pointer.letGo()
     practice.letGo()
     picking = []
@@ -342,6 +351,7 @@ final class StageInput {
     guard let pasted = keys.paste(), let visit else {
       return
     }
+    forgetTail()
     visit.paste(clipboard.pasting(), with: pasted.down)
     noted(.key(pasted.down))
     if let up = pasted.up {
@@ -371,6 +381,7 @@ final class StageInput {
     guard let pasted = keys.rowPaste() else {
       return .watching
     }
+    forgetTail()
     visit.paste(copy, with: pasted.down)
     noted(.key(pasted.down))
     visit.input(.key(pasted.up))
@@ -383,6 +394,7 @@ final class StageInput {
     guard let visit, controlling, let pasted = keys.rowPaste() else {
       return
     }
+    forgetTail()
     visit.paste(nil, with: pasted.down)
     noted(.key(pasted.down))
     visit.input(.key(pasted.up))

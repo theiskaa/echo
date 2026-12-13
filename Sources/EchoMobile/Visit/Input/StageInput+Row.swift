@@ -20,6 +20,9 @@ extension StageInput {
       toggleKeyboard()
     case .press(let key), .activate(let key):
       forgetTail()
+      if key == .switchApps {
+        typedMayMove()
+      }
       if let action = KeyRowPresses.action(key) {
         systemAction(action)
       } else if case .press = event {
