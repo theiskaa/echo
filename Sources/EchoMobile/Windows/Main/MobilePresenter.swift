@@ -65,7 +65,6 @@ enum MobilePresenter {
   ///   - between: Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
   ///   - trackpadRoom: Whether the picture's room is a trackpad, a finger anywhere in it moving the pointer.
   ///   - lesson: The trackpad lesson's step under way, while it runs; it shows only while the room is a trackpad.
-  ///   - lessonSteps: How many of the lesson's steps were passed, each of which is felt.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
   ///   - padPlaces: The pad's corner as the person has it.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
@@ -106,7 +105,6 @@ enum MobilePresenter {
     between: Bool = false,
     trackpadRoom: Bool = false,
     lesson: PadGesture? = nil,
-    lessonSteps: Int = 0,
     padPresses: Int = 0,
     padPlaces: PadPlacesState = PadPlacesState(),
     shownHeight: CGFloat? = nil,
@@ -245,7 +243,6 @@ enum MobilePresenter {
           last: last,
           trackpadRoom: trackpadRoom,
           lesson: lesson,
-          lessonSteps: lessonSteps,
           padPresses: padPresses,
           padPlaces: padPlaces,
           shownHeight: shown.chrome.scale == .fit ? nil : shownHeight,
@@ -263,8 +260,7 @@ enum MobilePresenter {
       windowItems: visit == nil ? nil : windowItems,
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
-      scan: scan.isUp ? scanSheet(scan, page: adding, visit: visit, here: facts.here) : nil,
-      scanReads: scan.reads
+      scan: scan.isUp ? scanSheet(scan, page: adding, visit: visit, here: facts.here) : nil
     )
   }
 
@@ -406,7 +402,6 @@ enum MobilePresenter {
     last: LastInput?,
     trackpadRoom: Bool,
     lesson: PadGesture?,
-    lessonSteps: Int,
     padPresses: Int,
     padPlaces: PadPlacesState,
     shownHeight: CGFloat?,
@@ -433,13 +428,11 @@ enum MobilePresenter {
     )
     picture.trackpadRoom = trackpadRoom
     picture.lesson = practising ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
-    picture.lessonSteps = lessonSteps
     picture.padPresses = padPresses
     picture.padPlaces = padPlaces
     picture.shownHeight = shownHeight
     picture.zoomedPad = zoomedPad
     picture.zoomMoves = zoomMoves
-    picture.switches = visit.switches
     picture.watching = watching
     return picture
   }

@@ -28,8 +28,6 @@ public struct MobilePictureState: Equatable, Sendable {
   /// The trackpad's lesson while it runs and the room is a trackpad, the first time the person controls a Mac in
   /// Trackpad mode and again when they ask; nil otherwise.
   public var lesson: TrackpadLessonState?
-  /// Counts the lesson's steps passed: each new one is felt as a success.
-  public var lessonSteps = 0
   /// What stands under the picture while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
   public var watching: WatchingCardState?
@@ -37,8 +35,6 @@ public struct MobilePictureState: Equatable, Sendable {
   public var padPresses = 0
   /// The pad's corner as the person has it: on which side, and whether it was used.
   public var padPlaces = PadPlacesState()
-  /// Counts the person's own switches between watching and controlling: each new one is felt.
-  public var switches = 0
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
   /// keeps a short zoomed picture at the room's top; nil at Fit.
   public var shownHeight: CGFloat?
@@ -66,19 +62,5 @@ public struct MobilePictureState: Equatable, Sendable {
     self.hint = hint
     self.lift = lift
     self.footCover = footCover
-  }
-
-  /// Whether a switch between watching and controlling is felt, as the count of the person's switches goes from `old`
-  /// to `new`: only as it grows, never as a visit opens, nor as another visit takes its place and counts from none.
-  ///
-  /// - Parameters:
-  ///   - old: The count before; nil with no picture.
-  ///   - new: The count now; nil with no picture.
-  /// - Returns: Whether it is felt.
-  public static func switchFelt(from old: Int?, to new: Int?) -> Bool {
-    guard let old, let new else {
-      return false
-    }
-    return new > old
   }
 }

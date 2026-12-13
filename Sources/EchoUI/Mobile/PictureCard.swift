@@ -87,21 +87,6 @@ struct PictureCard<Picture: View>: View {
     // Watching and controlling switch as one move: the card under the picture, the trackpad it gives way to, the bar's
     // words and the control ring all on one spring, which takes over from wherever the last switch stood.
     .modifier(ModeSwitchMotion(value: state?.chrome.chosen))
-    // Felt once for each switch the person makes: from the card, the bar or a key; never as a visit opens, nor as the
-    // Mac locks or stops letting this device control it.
-    .sensoryFeedback(.impact(weight: .medium), trigger: state?.switches) { old, new in
-      MobilePictureState.switchFelt(from: old, to: new)
-    }
-    // Felt once for each step of the trackpad's lesson the person passes, the last too, as the lesson goes.
-    .sensoryFeedback(.success, trigger: state?.lessonSteps, condition: Self.passed)
-  }
-
-  // Whether a step of the lesson was passed between two counts of them, rather than a visit beginning.
-  private static func passed(_ old: Int?, _ new: Int?) -> Bool {
-    guard let old, let new else {
-      return false
-    }
-    return new > old
   }
 
   // The watching card: in the deck where there is one, else its pill at the picture's foot. As a zoom takes the deck

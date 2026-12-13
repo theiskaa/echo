@@ -86,14 +86,6 @@
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
-    /// The firm tap one finger's hold gives as its button goes down and it grabs, made ready as a finger lands.
-    private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .rigid, view: self)
-    /// The light tap a tap to click gives in Trackpad mode, Touch mode's hold as its ring fills, and a pinch as it
-    /// reaches Fit or the closest zoom, made ready as a finger lands.
-    private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
-    /// The soft tap a finger's drag gives as it drops, and a finger on the picture as it places Trackpad mode's
-    /// pointer, made ready as a finger lands.
-    private(set) lazy var dropFeel = UIImpactFeedbackGenerator(style: .soft, view: self)
     /// The ring a Touch mode hold fills under the finger, and the word under it.
     let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.

@@ -46,9 +46,6 @@ struct KeyRail: View {
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())
-    .sensoryFeedback(.selection, trigger: beat?.count ?? .zero) { _, _ in
-      state.haptics
-    }
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
@@ -124,13 +121,12 @@ struct KeyRail: View {
   @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
     switch cap.face {
     case .arrows:
-      ArrowJoystickFace(cap: cap, width: width, height: square, lit: beat?.lit, haptics: state.haptics, send: send)
+      ArrowJoystickFace(cap: cap, width: width, height: square, lit: beat?.lit, send: send)
     case .word, .symbol, .pageArrow, .more:
       KeyRowKeyFace(
         cap: cap,
         width: width,
         height: trayLine ?? square,
-        haptics: state.haptics,
         inTray: trayLine != nil,
         send: send
       )

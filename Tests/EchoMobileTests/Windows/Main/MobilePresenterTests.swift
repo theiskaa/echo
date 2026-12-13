@@ -131,8 +131,7 @@ struct MobilePresenterTests {
     scale: ViewerScale = .fit,
     keys: String = "",
     saving: SavingShown? = nil,
-    mode: ViewerMode = .watching,
-    switches: Int = 0
+    mode: ViewerMode = .watching
   ) -> VisitShown {
     let (letIn, ended) =
       switch phase {
@@ -165,7 +164,6 @@ struct MobilePresenterTests {
       ended: ended,
       onStage: onStage ?? chrome.hasPicture,
       pulse: 0,
-      switches: switches,
       typed: typed,
       scanned: scanned
     )
@@ -622,7 +620,7 @@ struct MobilePresenterTests {
 
   @Test("after a read the sheet says the Mac was scanned and that it connects, then to click Allow there")
   func scanWait() throws {
-    let waits = ScanFacts(camera: .allowed, isUp: true, reads: 1, waitsFor: "Studio")
+    let waits = ScanFacts(camera: .allowed, isUp: true, waitsFor: "Studio")
     let held = try #require(state([], scan: waits, here: .iPhone).scan?.wait)
     #expect(held.scanned == "Scanned Studio")
     #expect(held.title == "Connecting to Studio…")
@@ -974,12 +972,6 @@ struct MobilePresenterTests {
     #expect(lesson.note == MobileWords.lessonNote("Studio"))
     let touch = state([studio], chosen: chosen, visit: visit, lesson: .scroll)
     #expect(try #require(touch.picture).lesson == nil)
-  }
-
-  @Test("the picture counts the person's own switches, which are what is felt")
-  func switchesFelt() throws {
-    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), switches: 3))
-    #expect(try #require(shown.picture).switches == 3)
   }
 
   @Test("the gesture tip shows in the control note's place, with no key")

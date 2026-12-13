@@ -46,7 +46,7 @@
         pad: pane.map { pane in
           let input = pane.input
           let lesson = input.lesson?.step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
-          return (room: input.roomIsTrackpad, lesson: lesson, steps: input.lessonSteps, places: places)
+          return (room: input.roomIsTrackpad, lesson: lesson, places: places)
         },
         skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },

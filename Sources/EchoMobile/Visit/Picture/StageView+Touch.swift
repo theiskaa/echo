@@ -115,18 +115,14 @@
       PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
     }
 
-    // A finger on the picture over a pad puts Trackpad mode's pointer under it, with a soft tap as it does once a
-    // stroke.
-    private func place(at point: CGPoint, felt: Bool = true) {
+    // A finger on the picture over a pad puts Trackpad mode's pointer under it, felt once a stroke.
+    private func place(at point: CGPoint) {
       let size = canvas.bounds.size
       guard let at = pane?.input.pointerPlaced(at: point, in: size) else {
         return
       }
       marks.showPointer(at: at)
       pane?.place(at, in: size)
-      if felt, pane?.haptics() == true {
-        dropFeel.impactOccurred(at: convert(at, from: canvas))
-      }
     }
 
     // A double tap while watching zooms the picture to 100% about it, and from any zoom past Fit back to Fit; held and
@@ -151,9 +147,6 @@
       case .pointer(let point):
         marks.showPointer(at: point)
         pane?.padPressed()
-        if pane?.haptics() == true {
-          tapFeel.impactOccurred(intensity: TouchLayout.tapFeel, at: convert(point, from: canvas))
-        }
       }
       pane?.place(place.point, in: size)
     }
@@ -192,10 +185,6 @@
         fingers.track.began(at: here, time: now)
         // The hold drags now: its light takes the drag's tint though no finger moved.
         fingerWatch?.placeAgain()
-        if one, pane?.haptics() == true {
-          pressFeel.impactOccurred(at: here)
-        }
-        fingers.drops = one
         pane?.place(place.point, in: size)
         if case .pointer(let at) = place {
           marks.showPointer(at: at)
@@ -240,9 +229,7 @@
         fingers.touchHold.held(at: here)
         holdMark.move(to: here)
         holdMark.full(MobileWords.holdRightClick)
-        if pane?.haptics() == true {
-          tapFeel.impactOccurred(at: here)
-        }
+        pane?.input.haptics.feel(.holdFull)
       case .changed:
         carryHold(fingers.touchHold.moved(to: here, slack: StageGesture.holdSlack))
       case .ended:
@@ -274,13 +261,9 @@
             continue
           }
           fingers.held = Click.primary
-          fingers.drops = true
           fingers.track.began(at: at, time: now)
           holdMark.grabbed()
           marks.showLoupe(at: at)
-          if pane?.haptics() == true {
-            pressFeel.impactOccurred(at: at)
-          }
           pane?.place(place.point, in: size)
         case .drag(let at):
           guard fingers.held != nil else {
@@ -304,7 +287,7 @@
       case .began:
         place(at: point)
       case .changed:
-        place(at: point, felt: false)
+        place(at: point)
       default:
         break
       }
@@ -484,7 +467,7 @@
         let at = pan?.location(in: canvas) ?? .zero
         input.touchScroll(travel, at: at, picture: size, display: display, phase: began ? .began : .changed)
       case .place:
-        place(at: pan?.location(in: canvas) ?? .zero, felt: began)
+        place(at: pan?.location(in: canvas) ?? .zero)
       }
     }
 
@@ -523,12 +506,8 @@
     private func endHold() {
       if let held = fingers.held {
         pane?.input.holdLifted(held, in: canvas.bounds.size)
-        if fingers.drops, pane?.haptics() == true {
-          dropFeel.impactOccurred(at: fingers.track.last ?? center)
-        }
       }
       fingers.held = nil
-      fingers.drops = false
       fingers.touchHold = TouchHold()
       fingers.track.ended()
       marks.hideLoupe()
@@ -585,6 +564,7 @@
 
     // Every finger lifted: the next finger decides its stroke afresh, and a ring no hold took goes.
     private func allLifted() {
+      pane?.input.haptics.ended(.stage)
       fingers.landing.lifted()
       if fingers.touchHold.state == .idle {
         holdMark.cancel()
@@ -599,9 +579,7 @@
       watchFingers()
       catchZoom()
       followCut()
-      pressFeel.prepare()
-      tapFeel.prepare()
-      dropFeel.prepare()
+      pane?.input.haptics.ready([.grab, .click, .drop])
       guard let input = pane?.input else {
         return
       }

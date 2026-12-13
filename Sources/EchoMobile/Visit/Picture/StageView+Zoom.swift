@@ -464,8 +464,8 @@
       pane.livePinch.zoom = shown / fit
       pinch.at = trackpadPointer == nil ? point : pinch.at
       zooming = .following(pinch)
-      if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)), pane.haptics() {
-        tapFeel.impactOccurred()
+      if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)) {
+        pane.input.haptics.feel(.zoomStop)
       }
       if shown > fit {
         takeRoom(for: shown)

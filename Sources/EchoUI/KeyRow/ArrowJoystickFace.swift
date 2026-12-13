@@ -3,9 +3,8 @@ import SwiftUI
 /// The four arrows as one key of the keys row, a joystick (``ArrowJoystick``). Its quarters would be under the touch
 /// minimum, so it isn't tapped but slid on: it tells where the finger is from where it landed, and the stage presses
 /// the arrow the slide points at. While a finger is on it the key takes the accent's tint, its knob follows the finger
-/// on a spring to the rim, where a haptic marks the edge, the row dims its other keys, and a dial above the thumb
-/// shows the joystick larger, as the finger hides the key. Each arrow sent ticks too, from the row (``KeyRowBeat``).
-/// Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
+/// on a spring to the rim, the row dims its other keys, and a dial above the thumb shows the joystick larger, as the
+/// finger hides the key. Its touch is a gesture state, as a key's is (``KeyRowKeyFace``).
 struct ArrowJoystickFace: View {
   /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
@@ -15,8 +14,6 @@ struct ArrowJoystickFace: View {
   let height: CGFloat
   /// The arrow going to the Mac; nil while none is.
   let lit: KeyRowKey?
-  /// Whether a touch landing plays a haptic.
-  let haptics: Bool
   let send: (KeyRowEvent) -> Void
   // Where the finger is from where it landed, while one is on the key.
   @GestureState private var slide: CGSize?
@@ -40,12 +37,6 @@ struct ArrowJoystickFace: View {
       .preference(key: ArrowsHeld.self, value: held)
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         held ? [KeyRowPopup(kind: .dial(lit: lit, knob: knob), anchor: anchor)] : []
-      }
-      .sensoryFeedback(.impact(weight: .light), trigger: slide == nil) { _, lifted in
-        haptics && !lifted
-      }
-      .sensoryFeedback(.impact(flexibility: .rigid), trigger: atEdge) { _, edge in
-        haptics && edge
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
@@ -74,11 +65,6 @@ struct ArrowJoystickFace: View {
     slide.map(JoystickLook.knob)
   }
 
-  // Whether the finger has taken the knob to the rim.
-  private var atEdge: Bool {
-    slide.map(JoystickLook.atEdge) ?? false
-  }
-
   // The touch lands, then each move says how far it is from where it landed.
   private var sliding: some Gesture {
     DragGesture(minimumDistance: .zero)
@@ -101,8 +87,7 @@ struct ArrowJoystickFace: View {
           cap: PreviewStates.keyRowCap(.arrows),
           width: KeyRowFit.cell(KeyRowLayout.key),
           height: KeyRowFit.key(KeyRowLayout.key),
-          lit: lit,
-          haptics: false
+          lit: lit
         ) { _ in }
         .environment(\.arrowsHeld, lit != nil)
       }

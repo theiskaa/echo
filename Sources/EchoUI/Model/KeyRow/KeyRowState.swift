@@ -15,8 +15,6 @@ public struct KeyRowState: Equatable, Sendable {
   public var tray: [KeyRowKey]
   /// Whether More's tray is open above the row.
   public var trayOpen: Bool
-  /// Whether its keys play haptics: where the device plays them and the person keeps them on.
-  public var haptics: Bool
   /// The tip over it, about pasting or about the middle's keys; nil while none shows.
   public var tip: KeyRowTip?
   /// Whether the keys send: not while input doesn't go to the Mac, when they show dimmed and take no touch.
@@ -34,7 +32,6 @@ public struct KeyRowState: Equatable, Sendable {
     right: [KeyRowKey],
     tray: [KeyRowKey],
     trayOpen: Bool = false,
-    haptics: Bool = false,
     tip: KeyRowTip? = nil,
     isEnabled: Bool = true,
     middleStart: KeyRowKey? = nil,
@@ -46,7 +43,6 @@ public struct KeyRowState: Equatable, Sendable {
     self.right = right
     self.tray = tray
     self.trayOpen = trayOpen
-    self.haptics = haptics
     self.tip = tip
     self.isEnabled = isEnabled
     self.middleStart = middleStart

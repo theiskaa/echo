@@ -23,6 +23,9 @@ final class StageController {
   let pane: StagePane
   // Whether the scene is active, as the screen stays lit only then.
   private var isActive = false
+  /// What the person feels of the visit's moves: a switch they made, and how a Mac they asked for answered.
+  @ObservationIgnored let haptics: Haptics
+  @ObservationIgnored private var visitFeel = VisitFeel()
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
   @ObservationIgnored private let clock: any Clock<Duration>
@@ -94,6 +97,7 @@ final class StageController {
     self.clock = clock
     uptime = seams.uptime
     elapsed = clock.elapsed()
+    haptics = Haptics(now: elapsed, player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in playsHaptics }
     self.kind = kind
     signals = seams.signals
     heat = HeatSteps(ahead: kind.heatAhead)
@@ -156,7 +160,9 @@ final class StageController {
         preferences.zooms[mac, default: [:]][String(display)] = kept
       }
     }
-    pane.haptics = { [playsHaptics = seams.playsHaptics()] in playsHaptics && preferences.haptics }
+    let playsHaptics = seams.playsHaptics()
+    pane.input.haptics.player = seams.haptics
+    pane.input.haptics.allowed = { playsHaptics && preferences.haptics }
     pane.trackingSpeed = { preferences.trackingSpeed }
     pane.padPlaces = { preferences.padPlaces }
     pane.usedPlace = { place in
@@ -185,8 +191,9 @@ final class StageController {
     )
     follow { [weak self] in
       self?.visit.shown
-    } apply: { [weak self] _ in
+    } apply: { [weak self] shown in
       self?.visitMoved()
+      self?.feel(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
     follow { [weak self] in
@@ -336,6 +343,7 @@ final class StageController {
     case .press, .lift, .cancel, .activate, .slide, .landed:
       pane.input.row(event, at: elapsed())
     }
+    pane.input.feel(event)
   }
 
   /// What the person does on the strip of typed text: Send, Send and Return, Clear, Edit or Discard on a send that
@@ -380,6 +388,7 @@ final class StageController {
   private func pasteFromRow() {
     switch pane.input.pasteFromRow() {
     case .missed(let miss):
+      pane.input.haptics.feel(.pasteRefused)
       pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
       return
     case .watching:
@@ -543,6 +552,13 @@ final class StageController {
       followSignals()
     }
     wasUnderWay = underWay
+  }
+
+  // The visit moved on: what of it is felt plays.
+  private func feel(_ shown: VisitShown?) {
+    if let moment = visitFeel.saw(shown) {
+      haptics.feel(moment)
+    }
   }
 
   // Each time the screen is kept lit or let go is logged, as a run on a device reads when Echo let the screen sleep.

@@ -107,9 +107,6 @@ final class StagePane {
   /// Reads how the person chose in Settings that fingers point on a Mac they picked no way for, if they chose; set
   /// once its visits' runner attaches.
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
-  /// Reads whether a finger's hold gives a light tap as its button goes down, and a tap to click one: where the device
-  /// plays haptics and the person keeps them on, as the keys row's keys do.
-  @ObservationIgnored var haptics: () -> Bool = { true }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
   /// Reads the pad's corner as the person has it: on which side, and whether it was used.

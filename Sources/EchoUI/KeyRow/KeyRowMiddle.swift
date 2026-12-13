@@ -25,7 +25,6 @@ struct KeyRowMiddle: View {
             cap: cap,
             width: pitch,
             height: layout.key,
-            haptics: state.haptics,
             waiting: waiting,
             send: send
           )
@@ -99,7 +98,7 @@ struct KeyRowMiddle: View {
   private func pinned(_ keys: [KeyRowKey], dotted: Bool) -> some View {
     HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
-        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, haptics: state.haptics, send: send)
+        KeyRowKeyFace(cap: cap, width: pitch, height: layout.key, send: send)
           .overlay(alignment: .topTrailing) {
             if dotted, cap.key == keys.last {
               Circle()

@@ -135,6 +135,7 @@ extension StageInput {
       hold.moved = false
     }
     plainly(deletes: 0, returning ? text + "\n" : text)
+    haptics.feel(.lineSent)
     if returning || hold.line {
       _ = buffer.forgetTail()
     }

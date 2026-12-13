@@ -15,8 +15,6 @@ struct KeyRowKeyFace: View {
   let width: CGFloat
   /// Its height: a key's, or a line of More's tray.
   let height: CGFloat
-  /// Whether its presses and locks play haptics.
-  let haptics: Bool
   /// Whether it stands in More's tray: on a tile, its name under its face.
   var inTray = false
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
@@ -37,12 +35,6 @@ struct KeyRowKeyFace: View {
       .onDisappear { send(.cancel(cap.key)) }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
         touched ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
-      }
-      .sensoryFeedback(.impact(weight: .light), trigger: touched) { _, pressed in
-        haptics && pressed
-      }
-      .sensoryFeedback(.impact(weight: .medium), trigger: cap.latch) { _, latch in
-        haptics && latch == .locked
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(cap.name)
@@ -187,8 +179,7 @@ struct KeyRowKeyFace: View {
         KeyRowKeyFace(
           cap: cap,
           width: KeyRowFit.cell(KeyRowLayout.key),
-          height: KeyRowFit.key(KeyRowLayout.key),
-          haptics: false
+          height: KeyRowFit.key(KeyRowLayout.key)
         ) { _ in }
       }
     }

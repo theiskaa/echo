@@ -137,14 +137,6 @@ struct JoystickLook: Equatable {
     return CGSize(width: translation.width * share, height: translation.height * share)
   }
 
-  /// Whether a finger `translation` from where it landed has taken the knob to the rim.
-  ///
-  /// - Parameter translation: How far the finger is from where it landed.
-  /// - Returns: Whether it has.
-  static func atEdge(_ translation: CGSize) -> Bool {
-    hypot(translation.width, translation.height) >= KeyRowLayout.knobReach
-  }
-
   /// Where the dot stands from the well's middle while a finger holds the knob (``knob(_:)``): as far along its
   /// ``travel`` as the knob leans; at the middle under Reduce Motion, where the lit arrowhead says which arrow goes.
   ///

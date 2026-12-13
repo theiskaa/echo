@@ -38,7 +38,8 @@ extension StageInput {
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
   /// a click and nothing after it, so a finger moving soon after only moves the pointer. While watching or covered,
   /// nothing clicks. While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no
-  /// click and leaves the keys row as it is, and fingers' tap may pass its step.
+  /// click and leaves the keys row as it is, and fingers' tap may pass its step. Fingers' tap at Trackpad mode's
+  /// pointer is felt as a trackpad's click.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -56,7 +57,11 @@ extension StageInput {
     fingers: Bool = true
   ) -> TouchInput.Place? {
     let place = touch.place(point, in: picture)
-    switch clickBegins(at: place.point, in: picture, by: .touch) {
+    let start = clickBegins(at: place.point, in: picture, by: .touch)
+    if fingers, start != .watching, case .pointer = place {
+      haptics.feel(.click)
+    }
+    switch start {
     case .watching:
       return nil
     case .picksApp:
@@ -79,7 +84,8 @@ extension StageInput {
     }
   }
 
-  /// A hold pressed: its button goes down where the finger is in Touch mode, at the pointer in Trackpad mode.
+  /// A hold pressed: its button goes down where the finger is in Touch mode, at the pointer in Trackpad mode. One
+  /// finger's, the primary button's, is felt as a grab.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
@@ -91,7 +97,13 @@ extension StageInput {
   func holdPressed(_ button: UInt8, at point: CGPoint, in picture: CGSize, time: Duration) -> TouchInput.Place? {
     let place = touch.place(point, in: picture)
     let start = press(button, at: place.point, in: picture, time: time, by: .touch, reach: touch.reach)
-    return start == .watching ? nil : place
+    guard start != .watching else {
+      return nil
+    }
+    if button == Click.primary {
+      haptics.feel(.grab)
+    }
+    return place
   }
 
   /// The finger holding moved: in Touch mode the pointer follows it, its button held; in Trackpad mode it moves the
@@ -115,13 +127,17 @@ extension StageInput {
   }
 
   /// The finger holding lifted, or its hold ended: the button comes up where the Mac's pointer was last sent, however
-  /// fingers point by then, and wherever a finger that joined it moved the hold's middle.
+  /// fingers point by then, and wherever a finger that joined it moved the hold's middle. One finger's is felt as a
+  /// drop.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire.
   ///   - picture: The picture's size.
   func holdLifted(_ button: UInt8, in picture: CGSize) {
     release(button, at: touch.cursor.point(in: picture), in: picture)
+    if button == Click.primary {
+      haptics.feel(.drop)
+    }
   }
 
   /// The Pencil's squeeze began: whether it clicks is settled now, as a click's is as it is pressed, so one begun
@@ -161,7 +177,7 @@ extension StageInput {
   }
 
   /// A finger on the picture in Trackpad mode, where a pad stands under it, puts the pointer under it and clicks
-  /// nothing: the eye aims, and the pad refines and clicks.
+  /// nothing: the eye aims, and the pad refines and clicks. It is felt once in the stroke, not as the finger moves on.
   ///
   /// - Parameters:
   ///   - point: Where the finger is, in the picture's own points.
@@ -176,6 +192,7 @@ extension StageInput {
     closeTray()
     touch.cursor.put(at: point, in: picture)
     send(pointer.move(to: point, in: picture))
+    haptics.feel(.place)
     return touch.cursor.point(in: picture)
   }
 
@@ -232,7 +249,7 @@ extension StageInput {
   }
 
   /// A finger swiped in from an edge of the picture: the Mac's pointer goes to that edge of its display, with no
-  /// click, so the Mac shows its hidden Dock or menu bar.
+  /// click, so the Mac shows its hidden Dock or menu bar, felt once in the stroke.
   ///
   /// - Parameters:
   ///   - point: The edge's point, in the picture's own points (``EdgeReach``).
@@ -246,6 +263,7 @@ extension StageInput {
     }
     closeTray()
     send(pointer.move(to: point, in: picture))
+    haptics.feel(.edgeReached)
     return point
   }
 
@@ -278,13 +296,14 @@ extension StageInput {
     touch.swipe.began(fingers)
   }
 
-  /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once; while the trackpad's
-  /// lesson is practised it is practice, and none goes.
+  /// The swiping fingers moved: once the swipe's direction is decided, its action goes, once, felt as it goes; while
+  /// the trackpad's lesson is practised it is practice, and none goes.
   ///
   /// - Parameter travel: Their middle's travel since they landed, in the window's points.
   func swipeMoved(by travel: CGPoint) {
     if let action = touch.swipe.moved(by: travel), !practising {
       systemAction(action)
+      haptics.feel(.systemSwipe)
     }
   }
 
