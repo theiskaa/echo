@@ -33,10 +33,17 @@ extension ViewerSession {
   // Every lane of the session, until one ends it or a standby takes over. Each lane throws only a ``LinkError``; the
   // task group's own type can't say so.
   private func lanes(_ link: Link, standby: Standby?) async throws(LinkError) -> Link? {
-    let (frames, decode) = AsyncStream<(Frame, FrameRecord)>.makeStream()
+    let frames = FrameQueue<(Frame, FrameRecord)>()
     let (shown, show) = AsyncStream<(FrameRecord, UInt64, UInt64)>.makeStream()
     let standbysWanted = Newest<Void>()
     let backlog = FrameBacklog()
+    measure.begin()
+    // The run's last moments are logged however the lanes end.
+    defer {
+      if let line = measure.last(at: HostTime.now()) {
+        Log.picture.notice("Measured: \(line, privacy: .public)")
+      }
+    }
     do {
       return try await withThrowingTaskGroup(of: Link?.self) { group in
         // Every task but the standby's ends the session only by throwing.
@@ -64,7 +71,7 @@ extension ViewerSession {
         }
         add { try await Self.probe(link, every: self.clock) }
         add { await self.keepRoutes(for: link) }
-        add { try await self.receive(link, into: decode, counting: backlog) }
+        add { try await self.receive(link, into: frames, counting: backlog) }
         add { try await self.sendInput(on: link) }
         add { try await self.decode(frames, counted: backlog, on: link, shown: show) }
         add { await self.record(shown) }

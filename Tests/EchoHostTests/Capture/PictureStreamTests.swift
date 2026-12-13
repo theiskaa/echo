@@ -1,3 +1,4 @@
+import EchoLink
 import EchoTestSupport
 import EchoWire
 import Testing
@@ -20,7 +21,7 @@ struct PictureStreamTests {
     from stream: Int,
     width: Int = FakeStreams.side.width,
     height: Int = FakeStreams.side.height,
-    on frames: inout AsyncStream<EncodedFrame>.Iterator
+    on frames: inout FrameQueue<EncodedFrame>.Iterator
   ) async -> EncodedFrame? {
     await streams.capture(from: stream, width: width, height: height)
     let frame = await frames.next(isolation: #isolation)

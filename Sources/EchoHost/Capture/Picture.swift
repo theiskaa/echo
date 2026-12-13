@@ -1,4 +1,5 @@
 import Dispatch
+import EchoLink
 import EchoWire
 import Synchronization
 
@@ -16,7 +17,7 @@ actor Picture {
   // session it is handed over to warm.
   private let outputs = Mutex<
     (
-      frames: AsyncStream<EncodedFrame>.Continuation, notices: AsyncStream<Notice>.Continuation,
+      frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>.Continuation,
       restarts: AsyncStream<Void>.Continuation
     )?
   >(nil)
@@ -57,13 +58,13 @@ actor Picture {
   /// - Returns: Encoded frames, in order, problems the viewer is told about, and an element whenever the picture,
   ///   stopped by itself, may run again.
   nonisolated func attach() -> (
-    frames: AsyncStream<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
+    frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>
   ) {
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>()
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (restarts, restart) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let last = outputs.withLock { outputs in
-      defer { outputs = (output, notify, restart) }
+      defer { outputs = (frames, notify, restart) }
       return outputs
     }
     last?.frames.finish()
@@ -400,6 +401,6 @@ actor Picture {
   /// - Parameter frame: The frame.
   func emit(_ frame: EncodedFrame) {
     let output = outputs.withLock { $0?.frames }
-    output?.yield(frame)
+    output?.put(frame)
   }
 }

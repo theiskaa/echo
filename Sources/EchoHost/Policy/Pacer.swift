@@ -71,7 +71,8 @@ struct Pacer {
   /// - Parameter now: Host time.
   /// - Returns: The bytes.
   func inFlight(at now: UInt64) -> Int {
-    out.filter { $0.sentAt + Self.overdue >= now }
+    out.lazy
+      .filter { $0.sentAt + Self.overdue >= now }
       .reduce(0) { $0 + $1.bytes }
   }
 

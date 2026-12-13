@@ -1,0 +1,163 @@
+import EchoLink
+import EchoWire
+import Synchronization
+
+/// What the frames of one session went through on this device, a second at a time, for the log: each frame's transit
+/// from the end of its encode on the shared Mac to its arrival here and its age as it arrived, its wait in the queue to
+/// the decoder and how many waited behind it, the decode, and for those drawn the time to the screen and the whole way
+/// from the shared Mac's screen to this one's; besides, the clock probes' round trips. Each stage is a ``Spread``, so a
+/// script adds the lines of a run up and reads its median and p95 from every frame.
+///
+/// A run is named by the capture time of the session's first frame, which the shared Mac names its own log's run by,
+/// so the two logs of one run are joined without anything more on the wire. Times across the two clocks wait for the
+/// first clock reply; frames before it count as unaligned. A class: the session's tasks share it.
+final class ViewerMeasure: Sendable {
+  private static let every: UInt64 = 1_000_000_000
+  private static let kilobyte = 1_000
+
+  private struct Counts {
+    var run: String?
+    var since: UInt64?
+    var offset: Int64?
+    var frames = 0
+    var keys = 0
+    var repairs = 0
+    var bytes = 0
+    var largest = 0
+    var unaligned = 0
+    var skipped = 0
+    var transit = Spread(.time)
+    var age = Spread(.time)
+    var queued = Spread(.time)
+    var behind = Spread(.whole)
+    var decode = Spread(.time)
+    var present = Spread(.time)
+    var glass = Spread(.time)
+    var roundTrip = Spread(.time)
+  }
+
+  private let counts = Mutex(Counts())
+
+  /// Starts a new run, as a new session's lanes open; the clocks stay aligned until the first reply on the new link.
+  func begin() {
+    counts.withLock { $0 = Counts() }
+  }
+
+  /// A clock reply came back.
+  ///
+  /// - Parameters:
+  ///   - roundTrip: Its round trip, without the time the shared Mac held it.
+  ///   - offset: How far the shared Mac's clock is ahead of this one's, as now best known.
+  func replied(roundTrip: Duration, offset: Int64?) {
+    let nanoseconds = UInt64(max(0, roundTrip / .nanoseconds(1)))
+    counts.withLock { counts in
+      counts.offset = offset
+      counts.roundTrip.add(nanoseconds)
+    }
+  }
+
+  /// A frame arrived.
+  ///
+  /// - Parameters:
+  ///   - frame: The frame.
+  ///   - received: When, on this device's clock.
+  ///   - bytes: Its size on the wire.
+  func arrived(_ frame: Frame, at received: UInt64, bytes: Int) {
+    counts.withLock { counts in
+      counts.run = counts.run ?? String(frame.capturedAt, radix: 16)
+      counts.since = counts.since ?? received
+      counts.frames += 1
+      counts.keys += frame.flags.contains(.keyFrame) ? 1 : 0
+      counts.repairs += frame.flags.contains(.sharpening) ? 1 : 0
+      counts.bytes += bytes
+      counts.largest = max(counts.largest, bytes)
+      guard let offset = counts.offset else {
+        counts.unaligned += 1
+        return
+      }
+      counts.transit.add(Self.span(from: frame.encodedAt, shifted: offset, to: received))
+      counts.age.add(Self.span(from: frame.capturedAt, shifted: offset, to: received))
+    }
+  }
+
+  /// A frame's decode began, after its wait in the queue.
+  ///
+  /// - Parameters:
+  ///   - received: When it arrived.
+  ///   - began: When its decode began.
+  ///   - waiting: How many frames waited behind it.
+  ///   - drawn: Whether it is drawn, not skipped for newer ones waiting.
+  func decoding(received: UInt64, began: UInt64, waiting: Int, drawn: Bool) {
+    counts.withLock { counts in
+      counts.queued.add(began > received ? began - received : 0)
+      counts.behind.add(UInt64(waiting))
+      counts.skipped += drawn ? 0 : 1
+    }
+  }
+
+  /// A frame was decoded, and handed to the screen if it is drawn.
+  ///
+  /// - Parameters:
+  ///   - began: When its decode began.
+  ///   - ended: When it was done.
+  func decoded(began: UInt64, ended: UInt64) {
+    counts.withLock { $0.decode.add(ended > began ? ended - began : 0) }
+  }
+
+  /// A frame reached the screen.
+  ///
+  /// - Parameter timing: Where its time went.
+  func presented(_ timing: FrameTiming) {
+    counts.withLock { counts in
+      counts.present.add(UInt64(max(0, timing.present / .nanoseconds(1))))
+      counts.glass.add(UInt64(max(0, timing.glass / .nanoseconds(1))))
+    }
+  }
+
+  /// The line for the second just ended, once a second has passed since its first frame; nil until then.
+  ///
+  /// - Parameter now: Host time.
+  /// - Returns: The line, after which the counts start over.
+  func line(at now: UInt64) -> String? {
+    counts.withLock { counts in
+      guard let since = counts.since, now >= since + Self.every else {
+        return nil
+      }
+      return Self.take(&counts, at: now)
+    }
+  }
+
+  /// The line for what was counted since the last, however short, as the session ends; nil when nothing was.
+  ///
+  /// - Parameter now: Host time.
+  /// - Returns: The line.
+  func last(at now: UInt64) -> String? {
+    counts.withLock { Self.take(&$0, at: now) }
+  }
+
+  private static func take(_ counts: inout Counts, at now: UInt64) -> String? {
+    guard let run = counts.run, let since = counts.since else {
+      return nil
+    }
+    let span = (now - min(now, since)) / 1_000_000
+    let tally =
+      "frames=\(counts.frames) keys=\(counts.keys) repairs=\(counts.repairs) kb=\(counts.bytes / kilobyte) "
+      + "largest=\(counts.largest / kilobyte) skipped=\(counts.skipped) unaligned=\(counts.unaligned)"
+    let stages =
+      "transit=\(counts.transit.line) age=\(counts.age.line) queued=\(counts.queued.line) "
+      + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
+      + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line)"
+    let offset = counts.offset
+    counts = Counts()
+    counts.run = run
+    counts.offset = offset
+    return "run=\(run) side=viewer span=\(span) \(tally) \(stages)"
+  }
+
+  // From a time on the shared Mac's clock to a later one on this device's; none when the clocks' small error makes it
+  // negative.
+  private static func span(from there: UInt64, shifted offset: Int64, to here: UInt64) -> UInt64 {
+    let from = Int64(bitPattern: there) &- offset
+    return UInt64(max(0, Int64(bitPattern: here) &- from))
+  }
+}

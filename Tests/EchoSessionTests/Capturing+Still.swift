@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 
 @testable import EchoHost
@@ -6,7 +7,7 @@ extension Capturing {
   /// A screen that starts a picture for any viewport and never sends a frame: for a session tested for its control
   /// lane alone.
   static var still: Capturing {
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>()
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     return Capturing(
       displays: { Displays(firstOf: []) },
@@ -18,7 +19,7 @@ extension Capturing {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,

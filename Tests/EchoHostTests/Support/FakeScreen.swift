@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 import Foundation
 import Synchronization
@@ -23,8 +24,7 @@ final class FakeScreen: Sendable {
   let failedListings = Mutex(0)
   /// How many listings find no display, as while the display sleeps, before they find one.
   let emptyListings = Mutex(0)
-  private let output: AsyncStream<EncodedFrame>.Continuation
-  private let frames: AsyncStream<EncodedFrame>
+  private let frames = FrameQueue<EncodedFrame>()
   private let notify: AsyncStream<Notice>.Continuation
   private let notices: AsyncStream<Notice>
   private let ids = Mutex<UInt32>(0)
@@ -36,7 +36,6 @@ final class FakeScreen: Sendable {
   /// A screen, whose picture can be kept for the next session when `keeps`.
   init(keeps: Bool = false) {
     self.keeps = keeps
-    (frames, output) = AsyncStream.makeStream()
     (notices, notify) = AsyncStream.makeStream()
     (changes, change) = AsyncStream.makeStream()
     (restarts, restart) = AsyncStream.makeStream()
@@ -84,7 +83,7 @@ final class FakeScreen: Sendable {
       cap: { cap in self.caps.withLock { $0.append(cap) } },
       finish: {
         self.finished.withLock { $0 = true }
-        self.output.finish()
+        self.frames.finish()
         self.notify.finish()
         self.change.finish()
         self.restart.finish()
@@ -124,7 +123,7 @@ final class FakeScreen: Sendable {
       id += 1
       return id
     }
-    output.yield(
+    frames.put(
       EncodedFrame(
         id: id,
         generation: 1,

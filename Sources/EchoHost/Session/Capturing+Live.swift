@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 
 extension Capturing {
@@ -15,7 +16,7 @@ extension Capturing {
   // The picture as one session uses it: its own streams, and its own watch on the displays.
   private static func live(
     _ picture: Picture,
-    streams: (frames: AsyncStream<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>)
+    streams: (frames: FrameQueue<EncodedFrame>, notices: AsyncStream<Notice>, restarts: AsyncStream<Void>)
   ) -> Capturing {
     let watch = DisplayWatch()
     return Capturing(

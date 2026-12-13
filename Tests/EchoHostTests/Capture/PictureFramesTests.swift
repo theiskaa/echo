@@ -1,3 +1,4 @@
+import EchoLink
 import EchoTestSupport
 import EchoWire
 import Testing
@@ -14,7 +15,7 @@ struct PictureFramesTests {
   }
 
   // The next frame, acknowledged as a viewer would.
-  private func next(of picture: Picture, on frames: inout AsyncStream<EncodedFrame>.Iterator) async -> EncodedFrame? {
+  private func next(of picture: Picture, on frames: inout FrameQueue<EncodedFrame>.Iterator) async -> EncodedFrame? {
     let frame = await frames.next(isolation: #isolation)
     if let frame {
       picture.hear(.acknowledged(FrameAck(id: frame.id, received: 0), at: 0))

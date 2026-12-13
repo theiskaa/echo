@@ -67,6 +67,14 @@ struct FrameSchedule {
     pacer.roundTripUsual
   }
 
+  /// Bytes sent and not yet acknowledged, leaving out frames now overdue.
+  ///
+  /// - Parameter now: Host time.
+  /// - Returns: The bytes.
+  func inFlight(at now: UInt64) -> Int {
+    pacer.inFlight(at: now)
+  }
+
   /// The time between two new pictures the viewer's cap asks for, and how far either side of it one may fall; nil
   /// with no cap.
   var spacing: (gap: UInt64, slack: UInt64)? {

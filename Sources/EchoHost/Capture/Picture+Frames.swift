@@ -80,7 +80,8 @@ extension Picture {
       }
     case .heldBack:
       break
-    case .sent(let frame):
+    case .sent(var frame):
+      frame.notes = line.notes(started: started, at: frame.encodedAt)
       emit(frame)
       let lines = line.tallied(frame, as: request, started: started)
       if let sent = lines.sent {

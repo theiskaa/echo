@@ -8,7 +8,7 @@ extension ViewerSession {
   // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it.
   nonisolated func receive(
     _ link: Link,
-    into decode: AsyncStream<(Frame, FrameRecord)>.Continuation,
+    into decode: FrameQueue<(Frame, FrameRecord)>,
     counting backlog: FrameBacklog
   ) async throws(LinkError) {
     while true {
@@ -17,13 +17,15 @@ extension ViewerSession {
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       arrivals.arrived(at: HostTime.now())
       backlog.arrived()
-      decode.yield((frame, FrameRecord(frame, received: received)))
+      let record = FrameRecord(frame, received: received)
+      measure.arrived(frame, at: received, bytes: record.bytes)
+      decode.put((frame, record))
     }
   }
 
   // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn.
   nonisolated func decode(
-    _ frames: AsyncStream<(Frame, FrameRecord)>,
+    _ frames: FrameQueue<(Frame, FrameRecord)>,
     counted backlog: FrameBacklog,
     on link: Link,
     shown: AsyncStream<(FrameRecord, UInt64, UInt64)>.Continuation
@@ -33,6 +35,7 @@ extension ViewerSession {
       if !newest {
         arrivals.skipped()
       }
+      measure.decoding(received: record.received, began: HostTime.now(), waiting: frames.count, drawn: newest)
       try await show(frame, record, newest: newest, on: link) { decoded, presented in
         shown.yield((record, decoded, presented))
       }
@@ -63,7 +66,10 @@ extension ViewerSession {
     }
     tries.arrived(frame.generation)
     let draws = newest && asks.withLock { $0.pictureVisible } && tries.draws(isKey: isKey)
-    if await playback.present(frame, draws: draws, shown: shown) {
+    let began = HostTime.now()
+    let decoded = await playback.present(frame, draws: draws, shown: shown)
+    measure.decoded(began: began, ended: HostTime.now())
+    if decoded {
       tries.decoded(isKey: isKey)
       if draws {
         pictureDrawn()
@@ -87,7 +93,9 @@ extension ViewerSession {
 
   private func record(_ record: FrameRecord, decoded: UInt64, presented: UInt64) {
     if let offset = clocks.offset {
-      stats.add(FrameTiming(record, decoded: decoded, presented: presented, offset: offset))
+      let timing = FrameTiming(record, decoded: decoded, presented: presented, offset: offset)
+      stats.add(timing)
+      measure.presented(timing)
     }
   }
 
@@ -138,6 +146,9 @@ extension ViewerSession {
     }
     if let line = arrivals.line() {
       Log.picture.notice("Arrived: \(line, privacy: .public)")
+    }
+    if let line = measure.line(at: HostTime.now()) {
+      Log.picture.notice("Measured: \(line, privacy: .public)")
     }
     let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.pictureVisible, $0.screenQuiet) }
     let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: pictureVisible, quietAfter: quiet)

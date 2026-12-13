@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 
 /// This Mac's screen as a session uses it: a seam, live through ScreenCaptureKit and faked in tests.
@@ -24,7 +25,7 @@ struct Capturing: Sendable {
   /// Stops the picture and ends `frames` and `notices`.
   let finish: @Sendable () async -> Void
   /// Encoded frames, in order.
-  let frames: AsyncStream<EncodedFrame>
+  let frames: FrameQueue<EncodedFrame>
   /// Problems with the picture after it started, such as macOS stopping it.
   let notices: AsyncStream<Notice>
   /// One element whenever the displays change, so the viewer is told again.

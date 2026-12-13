@@ -1,3 +1,4 @@
+import EchoLink
 import EchoTestSupport
 import EchoWire
 import Testing
@@ -18,7 +19,7 @@ struct PictureLeftOutTests {
   private func frame(
     of picture: Picture,
     from stream: Int,
-    on frames: inout AsyncStream<EncodedFrame>.Iterator
+    on frames: inout FrameQueue<EncodedFrame>.Iterator
   ) async -> EncodedFrame? {
     await streams.capture(from: stream)
     let frame = await frames.next(isolation: #isolation)

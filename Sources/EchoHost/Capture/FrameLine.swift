@@ -242,6 +242,26 @@ struct FrameLine {
     return true
   }
 
+  /// What the picture knows as a frame goes, for the log of how it fared.
+  ///
+  /// - Parameters:
+  ///   - started: When its encode began.
+  ///   - now: Host time.
+  /// - Returns: The notes.
+  func notes(started: UInt64, at now: UInt64) -> FrameNotes {
+    FrameNotes(
+      encodeStarted: started,
+      width: size?.width ?? 0,
+      height: size?.height ?? 0,
+      rate: schedule.linkRate,
+      delivered: schedule.delivered,
+      cuts: schedule.cuts,
+      roundTrip: schedule.roundTrip,
+      usualRoundTrip: schedule.usualRoundTrip,
+      inFlight: schedule.inFlight(at: now)
+    )
+  }
+
   /// Counts a frame sent, for the log.
   ///
   /// - Parameters:
