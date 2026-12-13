@@ -124,7 +124,7 @@ final class Preferences {
     case .fromFile(let kept):
       Log.preferences.error("The saved choices couldn't be read; they are taken from their file")
       defaults.register(defaults: kept)
-      choicesUnread = true
+      choicesUnread = false
     case .unreadable:
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
       choicesUnread = true
