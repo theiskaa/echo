@@ -215,6 +215,18 @@ struct StageInputLineTests {
     #expect(sent().isEmpty)
   }
 
+  @Test("a hardware keyboard writing a line still hears the Mac's focus, so a password field takes its keys straight")
+  func attachedKeyboardHearsPasswords() throws {
+    let (input, sent) = writing()
+    input.type("ls")
+    #expect(input.began(.test(0x04, 0, "a")))
+    #expect(input.ended(.test(0x04, 0, "a")))
+    #expect(input.focusWanted)
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 0))
+    #expect(!input.began(.test(0x05, 0, "b")))
+    #expect(try sent().contains(.key(KeyCode.b, true)))
+  }
+
   @Test("a hardware key whose up went elsewhere into the line is forgotten, so its next press comes up on the Mac")
   func lineKeysForgottenOnRelease() throws {
     let (input, sent) = writing()

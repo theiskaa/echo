@@ -38,9 +38,10 @@ extension StageInput {
   }
 
   // Tells the visit whether the stage wants the Mac's focus, as that changes: for the on-screen keyboard to follow the
-  // Mac's text fields, or for a zoomed view to follow the caret.
+  // Mac's text fields, for a zoomed view to follow the caret, or, while typing here at all, as with a hardware keyboard
+  // writing a line, to know a password field, where nothing may wait in sight.
   func askForFocus() {
-    let wanted = followsFields || followsCaret
+    let wanted = followsFields || followsCaret || (controlling && takesKeys && typing)
     guard wanted != focusWanted else {
       return
     }

@@ -42,6 +42,7 @@ final class StageInput {
         line = lineKept()
       }
       showTyped()
+      askForFocus()
       for follower in followers.values {
         follower.keysChanged()
       }
