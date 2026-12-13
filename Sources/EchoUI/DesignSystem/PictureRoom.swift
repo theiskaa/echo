@@ -145,6 +145,7 @@ public struct PictureRoom: Equatable, Sendable {
     guard block <= above else {
       return nil
     }
-    return ((above - block) / 2).rounded()
+    let margin = (above - block) / 2
+    return margin.rounded()
   }
 }
