@@ -1,0 +1,37 @@
+import EchoLink
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoViewer
+
+extension ViewerSessionTests {
+  @Test(
+    "a new viewport reaches the Mac while the picture is held up drawing, and the picture is drawn again after",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func viewportBeforeDraw() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let session = try makeSession { _ in }
+    let held = HeldSink()
+    await session.show(with: held.sink)
+    async let run: Link?? = try? session.run(viewer, name: "work")
+    try await host.video.send(.picture())
+    await held.draws.until { held.draws.all.count == 1 }
+    let heard = Told<ControlMessage>()
+    let reader = Task {
+      while let message = try? await host.control.receive() {
+        heard.record(message)
+      }
+    }
+    let viewport = Viewport(display: 1, width: 1180, height: 820)
+    session.resize(viewport)
+    // Counted in turns: a session that waits on its picture before it tells the Mac never tells it while it is held.
+    await eventually { heard.all.contains(.viewport(viewport)) }
+    held.letGo()
+    await held.draws.until { held.draws.all.count == 2 }
+    close()
+    _ = await run
+    reader.cancel()
+  }
+}

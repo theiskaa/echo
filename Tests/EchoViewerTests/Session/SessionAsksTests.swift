@@ -13,8 +13,8 @@ struct SessionAsksTests {
     asks.resize(Self.large)
     asks.wantFocus(true)
     asks.cap(.thirty)
-    #expect(asks.take() == [.frameCap(.thirty), .focusWanted(FocusWanted(true)), .viewport(Self.large)])
-    #expect(asks.take().isEmpty)
+    #expect(Self.told(&asks) == [.frameCap(.thirty), .focusWanted(FocusWanted(true)), .viewport(Self.large)])
+    #expect(Self.told(&asks).isEmpty)
   }
 
   @Test("only the newest viewport is told, once, and the same size asked again is told again")
@@ -22,9 +22,20 @@ struct SessionAsksTests {
     var asks = SessionAsks()
     asks.resize(Self.small)
     asks.resize(Self.large)
-    #expect(asks.take() == [.viewport(Self.large)])
+    #expect(Self.told(&asks) == [.viewport(Self.large)])
     asks.resize(Self.large)
-    #expect(asks.take() == [.viewport(Self.large)])
+    #expect(Self.told(&asks) == [.viewport(Self.large)])
+  }
+
+  @Test("a viewport given while the cap is on its way leaves in place of the one that waited")
+  func newestTakenAtSend() {
+    var asks = SessionAsks()
+    asks.resize(Self.small)
+    asks.cap(.thirty)
+    #expect(asks.next() == .frameCap(.thirty))
+    asks.resize(Self.large)
+    #expect(asks.next() == .viewport(Self.large))
+    #expect(asks.next() == nil)
   }
 
   @Test("a cap or focus the Mac already holds isn't told: 60 and no focus at first, then whatever it was told last")
@@ -32,17 +43,17 @@ struct SessionAsksTests {
     var asks = SessionAsks()
     asks.cap(.sixty)
     asks.wantFocus(false)
-    #expect(asks.take().isEmpty)
+    #expect(Self.told(&asks).isEmpty)
     asks.cap(.fifteen)
     asks.cap(.thirty)
     asks.wantFocus(true)
-    #expect(asks.take() == [.frameCap(.thirty), .focusWanted(FocusWanted(true))])
+    #expect(Self.told(&asks) == [.frameCap(.thirty), .focusWanted(FocusWanted(true))])
     asks.cap(.thirty)
     asks.wantFocus(true)
-    #expect(asks.take().isEmpty)
+    #expect(Self.told(&asks).isEmpty)
     asks.cap(.sixty)
     asks.wantFocus(false)
-    #expect(asks.take() == [.frameCap(.sixty), .focusWanted(FocusWanted(false))])
+    #expect(Self.told(&asks) == [.frameCap(.sixty), .focusWanted(FocusWanted(false))])
   }
 
   @Test("the picture's sight is told on only when it changes")
@@ -54,5 +65,14 @@ struct SessionAsksTests {
     #expect(changed && !asks.pictureVisible)
     changed = asks.picture(visible: false)
     #expect(!changed)
+  }
+
+  // Everything to tell the Mac now, in order, as the session takes it one message at a time.
+  private static func told(_ asks: inout SessionAsks) -> [ControlMessage] {
+    var messages: [ControlMessage] = []
+    while let message = asks.next() {
+      messages.append(message)
+    }
+    return messages
   }
 }

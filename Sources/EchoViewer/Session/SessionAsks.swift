@@ -52,24 +52,23 @@ struct SessionAsks {
     return visible != pictureVisible
   }
 
-  /// What to tell the Mac now, in order: the cap and whether focus is wanted, each when it isn't what the Mac holds,
-  /// then the viewport, if a new one waits. The Mac holds them from now.
+  /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, then whether focus is
+  /// wanted, each when it isn't what the Mac holds, then the viewport, if a new one waits. The Mac holds it from now.
   ///
-  /// - Returns: The messages, none when nothing new waits.
-  mutating func take() -> [ControlMessage] {
-    var messages: [ControlMessage] = []
+  /// - Returns: The message, nil when nothing new waits.
+  mutating func next() -> ControlMessage? {
     if let cap, cap != capTold {
       capTold = cap
-      messages.append(.frameCap(cap))
+      return .frameCap(cap)
     }
     if let focus, focus != focusTold {
       focusTold = focus
-      messages.append(.focusWanted(FocusWanted(focus)))
+      return .focusWanted(FocusWanted(focus))
     }
     if let viewport {
       self.viewport = nil
-      messages.append(.viewport(viewport))
+      return .viewport(viewport)
     }
-    return messages
+    return nil
   }
 }
