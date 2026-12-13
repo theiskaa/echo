@@ -17,7 +17,7 @@ public enum SettingsRowSymbols {
   public static let saveEnergy = "leaf"
   /// Tracking Speed, on Touch.
   public static let trackingSpeed = "cursorarrow.motionlines"
-  /// Left Hand, on Touch: the pad's corner and strip on its left.
+  /// Left Hand, on Touch: the pad's corner on its left.
   public static let leftHand = "hand.raised"
   /// The gestures, on Touch.
   public static let gestures = "hand.tap"

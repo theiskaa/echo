@@ -4,9 +4,8 @@
 
   /// What the trackpad under the picture shows under fingers, inside the pad and clipped to its corner: a soft press
   /// under each finger, in the accent while it drags, which fades as it lifts; a short trail behind a moving finger,
-  /// which fades once the finger rests or lifts, and none with less motion asked for; while a stroke from the strip
-  /// scrolls, its groove lit in the accent and a thumb riding under the finger, which fade a moment after the last
-  /// scroll; and a tap in the corner, which lights the corner inside its arc and opens a ring from the finger.
+  /// which fades once the finger rests or lifts, and none with less motion asked for; and a tap in the corner, which
+  /// lights the corner inside its arc and opens a ring from the finger.
   @MainActor
   final class PadMarks {
     // The middle of a press, in its own unit square, where its light is strongest.
@@ -19,9 +18,6 @@
     private var presses: [ObjectIdentifier: CAGradientLayer] = [:]
     // The trail behind each finger, by its touch, with the points it runs through, last the finger's.
     private var trails: [ObjectIdentifier: (layer: CAShapeLayer, points: [CGPoint])] = [:]
-    // The strip's groove lit, and its thumb.
-    private let groove = CALayer()
-    private let thumb = CALayer()
     private weak var stage: UIView?
 
     /// Marks over `stage`, none showing.
@@ -32,11 +28,6 @@
       room.masksToBounds = true
       room.cornerRadius = MainLayout.screenRadius
       room.cornerCurve = .continuous
-      for layer in [groove, thumb] {
-        layer.opacity = .zero
-        room.addSublayer(layer)
-      }
-      thumb.cornerRadius = TouchLayout.stripThumb.width / 2
       stage.layer.addSublayer(room)
     }
 
@@ -78,50 +69,6 @@
           if !reduceMotion {
             trail(finger, to: here, ink: ink.withAlphaComponent(dark ? Palette.trailDark : Palette.trailLight))
           }
-        }
-      }
-    }
-
-    /// A stroke from the strip scrolls: its groove lights in the accent and the thumb rides under the finger, along
-    /// the groove; with no finger, both fade a moment after the last scroll.
-    ///
-    /// - Parameters:
-    ///   - finger: Where the finger is, on the stage; nil as the scroll ends.
-    ///   - places: The pad's places, on the stage.
-    ///   - pad: The pad, on the stage.
-    func scrolls(at finger: CGPoint?, places: PadPlaces, pad: CGRect) {
-      guard let stage else {
-        return
-      }
-      guard let finger else {
-        fade(groove, after: TouchLayout.placeLinger, keep: true)
-        fade(thumb, after: TouchLayout.placeLinger, keep: true)
-        return
-      }
-      let tint: UIColor = stage.tintColor
-      let (top, foot) = places.groove
-      let size = TouchLayout.stripThumb
-      let y = min(max(finger.y, top.y + size.height / 2), foot.y - size.height / 2)
-      front()
-      at {
-        room.frame = pad
-        groove.backgroundColor = tint.withAlphaComponent(Palette.grooveLit).cgColor
-        groove.frame = CGRect(
-          x: top.x - pad.minX - TouchLayout.padLine / 2,
-          y: top.y - pad.minY,
-          width: TouchLayout.padLine,
-          height: foot.y - top.y
-        )
-        thumb.backgroundColor = tint.cgColor
-        thumb.frame = CGRect(
-          x: places.strip.midX - pad.minX - size.width / 2,
-          y: y - pad.minY - size.height / 2,
-          width: size.width,
-          height: size.height
-        )
-        for layer in [groove, thumb] {
-          layer.removeAllAnimations()
-          layer.opacity = 1
         }
       }
     }

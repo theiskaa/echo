@@ -20,7 +20,7 @@
     @State private var cardInSight = false
     // Whether the sample's visit controls its Mac now, as it opened and as Watch or Control switched it since.
     @State private var controlling: Bool?
-    // The live stage's pad's places: on the side the launch asks, and which were used since.
+    // The live stage's pad's corner: on the side the launch asks, and whether it was used since.
     @State private var places = PadPlacesState()
 
     var body: some View {

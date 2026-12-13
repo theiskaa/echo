@@ -15,7 +15,7 @@ struct PadStand: View {
   let cover: CGFloat?
   /// Counts the taps that clicked on the pad, each of which dips it.
   let presses: Int
-  /// The pad's corner and strip, while they show.
+  /// The pad's corner, while it shows.
   let places: PadPlacesState?
   @Environment(\.livePinch) private var pinch
 

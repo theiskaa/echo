@@ -11,7 +11,7 @@
   /// sample's picture, controlling a Mac that isn't there, fingers pointing so, or only watching it with `-watch YES`;
   /// with `-frames YES` pictures keep landing on it as from a stream, and with `-caret YES` focus goes into a stand-in
   /// text field on it whose caret moves as the person types, with `-lesson YES` the trackpad's lesson runs on it, and
-  /// with `-left YES` its pad's corner and strip stand on the left, with `-switch YES` the Mac it shows has two
+  /// with `-left YES` its pad's corner stands on the left, with `-switch YES` the Mac it shows has two
   /// displays of one size, each kept at 100% about its own middle, and the stage switches between them every few
   /// seconds, and with `-slow YES` its stand-in Mac answers three times slower, as over a slow link. A narrower window
   /// is approximate: the sample is narrowed inside the device's whole window.
@@ -38,7 +38,7 @@
     let caret: Bool
     /// Whether the trackpad's lesson runs on the live stage.
     let lesson: Bool
-    /// Whether the live stage's pad has its corner and strip on the left.
+    /// Whether the live stage's pad has its corner on the left.
     let left: Bool
     /// Whether the live stage switches between two displays of one size every few seconds.
     let switching: Bool

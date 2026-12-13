@@ -9,7 +9,7 @@
         .init(symbol: "hand.draw", words: "In Touch mode, slide one finger to scroll"),
         .init(symbol: "hand.point.up", words: "In Touch mode, touch and hold, then lift, for a right click"),
         .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag"),
-        .init(symbol: "scroll", words: "In Trackpad mode, two fingers to scroll, or one along the pad's edge"),
+        .init(symbol: "scroll", words: "In Trackpad mode, two fingers to scroll"),
         .init(
           symbol: "contextualmenu.and.cursorarrow",
           words: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner"

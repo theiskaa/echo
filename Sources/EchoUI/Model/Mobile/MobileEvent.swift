@@ -64,7 +64,7 @@ public enum MobileEvent: Equatable, Sendable {
   case macPointing(String, Int)
   /// How fast Trackpad mode's pointer goes: the step of Settings' slider.
   case trackingSpeed(Int)
-  /// Whether the pad's corner and strip stand on its left: Left Hand's switch in Settings › Touch.
+  /// Whether the pad's corner stands on its left: Left Hand's switch in Settings › Touch.
   case leftHanded(Bool)
   /// Takes control or gives it back, from the menu bar.
   case toggleControl
