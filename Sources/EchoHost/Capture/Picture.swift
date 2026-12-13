@@ -148,7 +148,7 @@ actor Picture {
     guard !life.isFinished else {
       throw .captureFailed
     }
-    let hiding = hidden.numbers
+    let hiding = read()
     let listing = try await streaming.list(hiding)
     // A window that must reach no viewer and wasn't found: no stream is made that might show it.
     guard hidden.allows(listing.hidden) else {
@@ -359,6 +359,18 @@ actor Picture {
       height: UInt32(size.height),
       region: region
     )
+  }
+
+  /// The windows to leave out, read for a filter this picture takes from them.
+  func read() -> Set<UInt32> {
+    watching.map(hidden.numbers(readBy:)) ?? hidden.numbers
+  }
+
+  /// Says what the picture leaves out again, as after a filter read that changed nothing.
+  func tellLeftOut() {
+    if let watching {
+      hidden.left(out: life.told, by: watching)
+    }
   }
 
   // A window opening or closing that shows another Mac's screen changes what the picture leaves out at once.

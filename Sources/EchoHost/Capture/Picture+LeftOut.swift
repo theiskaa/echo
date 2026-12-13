@@ -48,7 +48,7 @@ extension Picture {
       guard let (id, running) = life.held, halts == life.halts, !life.isChanging else {
         return false
       }
-      let listing = try? await streaming.list(hidden.numbers)
+      let listing = try? await streaming.list(read())
       guard halts == life.halts, life.holds(id) else {
         return false
       }
@@ -66,7 +66,10 @@ extension Picture {
           change { $0.tookFilter(listing.hidden, on: id) }
         }
       }
+      // Said again even when the set is the same as before, as a window let back and hidden again since is left out
+      // only by a filter read after.
       if allowed {
+        tellLeftOut()
         return true
       }
       tries.missed()

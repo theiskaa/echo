@@ -13,6 +13,11 @@ public final class HiddenWindows: Sendable {
     var watchers: [UInt64: @Sendable () -> Void] = [:]
     // What each picture whose stream runs or starts leaves out now, by its watcher's token.
     var leftOut: [UInt64: Set<UInt32>] = [:]
+    // Counts each change of the set; when each window was last hidden, by that count; and when each picture last read
+    // the set for a filter. A picture leaves a window out only by a filter read after the window was last hidden.
+    var revision: UInt64 = 0
+    var hiddenAt: [UInt32: UInt64] = [:]
+    var read: [UInt64: UInt64] = [:]
     var waiting: [UInt64: (number: UInt32, answer: CheckedContinuation<Bool, Never>)] = [:]
     var next: UInt64 = 0
 
@@ -51,12 +56,23 @@ public final class HiddenWindows: Sendable {
   ///
   /// - Parameter number: Its window number.
   public func hide(_ number: Int) {
-    change { $0.numbers.insert(UInt32(truncatingIfNeeded: number)).inserted }
+    let number = UInt32(truncatingIfNeeded: number)
+    change { state in
+      guard state.numbers.insert(number).inserted else {
+        return false
+      }
+      state.revision += 1
+      state.hiddenAt[number] = state.revision
+      for token in state.leftOut.keys {
+        state.leftOut[token]?.remove(number)
+      }
+      return true
+    }
   }
 
   /// Stops leaving a window out, as it closes; it is required no longer, and a wait for it is answered no. No picture
   /// counts as leaving it out from now, as the filter that lets it back is on its way: one hidden again is waited on
-  /// until a filter taken after that leaves it out.
+  /// until a filter read after that leaves it out.
   ///
   /// - Parameter number: Its window number.
   public func unhide(_ number: Int) {
@@ -71,7 +87,14 @@ public final class HiddenWindows: Sendable {
     for answer in waiting {
       answer.resume(returning: false)
     }
-    change { $0.numbers.remove(number) != nil }
+    change { state in
+      guard state.numbers.remove(number) != nil else {
+        return false
+      }
+      state.revision += 1
+      state.hiddenAt[number] = nil
+      return true
+    }
   }
 
   /// Waits until every picture running has left a window out, and says whether what is drawn in it from then on
@@ -156,7 +179,16 @@ public final class HiddenWindows: Sendable {
   ///   - token: What ``watch(_:)`` returned to the picture.
   func left(out numbers: Set<UInt32>?, by token: UInt64) {
     let answers = state.withLock { state in
-      state.leftOut[token] = numbers
+      // A window hidden after the picture read the set its filter came from isn't left out by that filter, as it may
+      // have been let back since. A picture that never said when it read is taken at its word.
+      let read = state.read[token]
+      state.leftOut[token] = numbers?
+        .filter { number in
+          guard let read, let hidden = state.hiddenAt[number] else {
+            return true
+          }
+          return hidden <= read
+        }
       return state.leftOutNow()
     }
     for answer in answers {
@@ -167,6 +199,18 @@ public final class HiddenWindows: Sendable {
   /// The windows left out now.
   var numbers: Set<UInt32> {
     state.withLock { $0.numbers }
+  }
+
+  /// The windows left out now, read by a picture for the filter it takes: what it says it leaves out from then on is
+  /// judged against this read.
+  ///
+  /// - Parameter token: What ``watch(_:)`` returned to the picture.
+  /// - Returns: The windows.
+  func numbers(readBy token: UInt64) -> Set<UInt32> {
+    state.withLock { state in
+      state.read[token] = state.revision
+      return state.numbers
+    }
   }
 
   /// Calls `changed` whenever the set changes, or a window a picture hasn't left out comes to be waited on, until
@@ -186,7 +230,10 @@ public final class HiddenWindows: Sendable {
   ///
   /// - Parameter token: What ``watch(_:)`` returned.
   func unwatch(_ token: UInt64) {
-    state.withLock { $0.watchers[token] = nil }
+    state.withLock { state in
+      state.watchers[token] = nil
+      state.read[token] = nil
+    }
     left(out: nil, by: token)
   }
 

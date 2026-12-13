@@ -44,14 +44,35 @@ struct HiddenWindowsTests {
     let hidden = HiddenWindows(pause: ManualClock.never)
     let picture = hidden.watch {}
     hidden.hide(42)
+    _ = hidden.numbers(readBy: picture)
     hidden.left(out: [42], by: picture)
     hidden.unhide(42)
     hidden.hide(42)
     async let left = hidden.whenLeftOut(42)
     await eventually { hidden.waiting == 1 }
     // The filter that let it back lands first, then the one that leaves it out again.
+    _ = hidden.numbers(readBy: picture)
     hidden.left(out: [], by: picture)
     #expect(hidden.waiting == 1)
+    hidden.left(out: [42], by: picture)
+    #expect(await left)
+  }
+
+  @Test("a filter read before a window was let back and hidden again, landing after, doesn't answer the wait for it")
+  func staleFilterAfterHiddenAgain() async {
+    let hidden = HiddenWindows(pause: ManualClock.never)
+    let picture = hidden.watch {}
+    hidden.left(out: [], by: picture)
+    hidden.hide(42)
+    _ = hidden.numbers(readBy: picture)
+    hidden.unhide(42)
+    hidden.hide(42)
+    async let left = hidden.whenLeftOut(42)
+    await eventually { hidden.waiting == 1 }
+    // The filter read before the window was let back lands now: it may be replaced by the one that lets it back.
+    hidden.left(out: [42], by: picture)
+    #expect(hidden.waiting == 1)
+    _ = hidden.numbers(readBy: picture)
     hidden.left(out: [42], by: picture)
     #expect(await left)
   }

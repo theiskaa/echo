@@ -166,6 +166,18 @@ struct PictureLeftOutTests {
     _ = await leftOut
   }
 
+  @Test("a window let back and hidden again at once, its filter left as it was, is said to be left out again")
+  func hiddenAgainAtOnce() async throws {
+    let picture = picture()
+    hidden.hide(42)
+    _ = try await picture.start(for: viewport)
+    #expect(await hidden.whenLeftOut(42))
+    hidden.unhide(42)
+    hidden.hide(42)
+    #expect(await hidden.whenLeftOut(42))
+    await picture.finish()
+  }
+
   @Test("a listing that misses a window which must reach no viewer never replaces a filter that leaves it out")
   func neverReplacesAFilterThatHides() async throws {
     let picture = picture()
