@@ -114,15 +114,15 @@
         KeyRowCap(key: .left, face: .symbol(KeyRowSymbols.left), name: "Left Arrow"),
         KeyRowCap(key: .right, face: .symbol(KeyRowSymbols.right), name: "Right Arrow"),
       ]
-      let latched = modifiers.map { key, glyph, name in
+      let latched = modifiers.map { key, symbol, name in
         let latch = latches[key] ?? .off
-        return KeyRowCap(key: key, face: .glyph(glyph), name: name, value: latchWords(latch), latch: latch)
+        return KeyRowCap(key: key, face: .symbol(symbol), name: name, value: latchWords(latch), latch: latch)
       }
       let first =
         [
-          KeyRowCap(key: .escape, face: .word("esc"), name: "Escape"),
+          KeyRowCap(key: .escape, face: .symbol(KeyRowSymbols.escape), name: "Escape"),
           KeyRowCap(key: .customize, face: .symbol(KeyRowSymbols.customize), name: "Customize Keys"),
-          KeyRowCap(key: .tab, face: .word("tab"), name: "Tab"),
+          KeyRowCap(key: .tab, face: .symbol(KeyRowSymbols.tab), name: "Tab"),
         ] + latched + [
           KeyRowCap(key: .arrows, face: .arrows, name: "Arrows", parts: arrows),
           KeyRowCap(key: .paste, face: .symbol(KeyRowSymbols.paste), name: "Paste"),
@@ -138,7 +138,7 @@
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
       let more = [
-        KeyRowCap(key: .forwardDelete, face: .glyph(KeyRowSymbols.forwardDelete), name: "Forward Delete"),
+        KeyRowCap(key: .forwardDelete, face: .symbol(KeyRowSymbols.forwardDelete), name: "Forward Delete"),
         KeyRowCap(key: .home, face: .symbol(KeyRowSymbols.home), name: "Home"),
         KeyRowCap(key: .end, face: .symbol(KeyRowSymbols.end), name: "End"),
         KeyRowCap(key: .pageUp, face: .pageArrow(up: true), name: "Page Up"),

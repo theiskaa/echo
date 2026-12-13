@@ -179,6 +179,12 @@ struct KeyRowFitTests {
     #expect(KeyRowFit.trayCell(width: 2000, key: key, lines: lines) == key * KeyRowLayout.trayCellMost)
   }
 
+  @Test("a line of More's tray with names under its symbols is taller than one of words alone, as the F-keys")
+  func trayLineHeights() {
+    #expect(KeyRowFit.trayLine(key: key, named: false) == key)
+    #expect(KeyRowFit.trayLine(key: key, named: true) == key * KeyRowLayout.trayLine)
+  }
+
   @Test("a phone's tray holds four cells across, a wide row's eight at most, and one at least")
   func trayColumns() {
     #expect(KeyRowFit.trayColumns(width: 386, key: key) == 4)

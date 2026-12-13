@@ -63,9 +63,9 @@
           KeyRowEditorState.Group(
             title: "Keys",
             rows: [
-              add(.space, "Space", .word("space")),
-              add(.returnKey, "Return", .word("return")),
-              add(.delete, "Delete", .glyph(KeyRowSymbols.delete)),
+              add(.space, "Space", .symbol(KeyRowSymbols.space)),
+              add(.returnKey, "Return", .symbol(KeyRowSymbols.returnKey)),
+              add(.delete, "Delete", .symbol(KeyRowSymbols.delete)),
             ]
           ),
           KeyRowEditorState.Group(

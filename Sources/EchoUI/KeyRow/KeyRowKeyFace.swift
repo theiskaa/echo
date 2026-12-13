@@ -55,13 +55,13 @@ struct KeyRowKeyFace: View {
       }
   }
 
-  // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word, a glyph or
-  // a symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
+  // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word or a
+  // symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
   @ViewBuilder private var largeContent: some View {
     switch cap.face {
     case .more: Label(cap.name, systemImage: KeyRowSymbols.more)
     case .pageArrow(let up): Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
-    case .word, .glyph, .symbol, .arrows: KeyRowGlyph(face: cap.face)
+    case .word, .symbol, .arrows: KeyRowGlyph(face: cap.face)
     }
   }
 
@@ -134,7 +134,7 @@ struct KeyRowKeyFace: View {
     pressed || waitPressed
   }
 
-  // The glyph with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's
+  // The face with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's
   // room so they stand centred as one.
   private var face: some View {
     let ink = ink
@@ -160,7 +160,6 @@ struct KeyRowKeyFace: View {
   private var ink: KeyInk {
     switch cap.face {
     case .word(let word): keyInk(word, wordSize)
-    case .glyph(let glyph): keyInk(glyph, glyphSize)
     case .symbol, .pageArrow, .arrows, .more: KeyInk(offset: .zero, height: glyphSize)
     }
   }

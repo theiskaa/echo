@@ -67,8 +67,8 @@ struct KeyRow<Strip: View>: View {
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.trayColumns(width: width, key: scaled))
                   let cell = KeyRowFit.trayCell(width: width, key: scaled, lines: lines)
-                  KeyRowTray(lines: lines, cell: cell, line: KeyRowFit.trayLine(key: scaled)) {
-                    key($0, width: cell, marked: false, inTray: true)
+                  KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine)) { each, height in
+                    key(each, width: cell, height: height, marked: false)
                   }
                   .frame(maxWidth: .infinity)
                   .transition(trayMotion)
@@ -123,11 +123,12 @@ struct KeyRow<Strip: View>: View {
     .glassCard(radius: corner)
   }
 
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, marked: Bool, inTray: Bool = false) -> some View {
+  // A key on a card, or, given a line's height, in More's tray.
+  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, height: CGFloat? = nil, marked: Bool) -> some View {
     if let cap = state.caps([key])
       .first
     {
-      face(cap, width: width, inTray: inTray)
+      face(cap, width: width, trayLine: height)
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .overlay(alignment: .topTrailing) {
           if key == .more, marked {
@@ -141,7 +142,7 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, inTray: Bool) -> some View {
+  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(
@@ -152,13 +153,13 @@ struct KeyRow<Strip: View>: View {
         haptics: state.haptics,
         send: send
       )
-    case .word, .glyph, .symbol, .pageArrow, .more:
+    case .word, .symbol, .pageArrow, .more:
       KeyRowKeyFace(
         cap: cap,
         width: width,
-        height: inTray ? KeyRowFit.trayLine(key: scaled) : side,
+        height: trayLine ?? side,
         haptics: state.haptics,
-        inTray: inTray,
+        inTray: trayLine != nil,
         send: send
       )
     }
@@ -189,6 +190,11 @@ struct KeyRow<Strip: View>: View {
       .frame(width: .zero, height: .zero)
       .overlay(alignment: alignment, content: popup)
       .position(point)
+  }
+
+  // A line of More's tray, taller where a key in it has its name under its face.
+  private func trayLine(_ keys: [KeyRowKey]) -> CGFloat {
+    KeyRowFit.trayLine(key: scaled, named: state.caps(keys).contains { $0.calloutName != nil })
   }
 
   private var trayMotion: AnyTransition {

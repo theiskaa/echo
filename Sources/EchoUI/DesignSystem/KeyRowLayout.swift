@@ -63,8 +63,8 @@ public enum KeyRowLayout {
   static let trayCellMost: CGFloat = 2.25
   /// The most cells across a line of More's tray, so on a wide row it stays a tray, not a strip.
   static let trayColumnsMost = 8
-  /// A line of More's tray, down, of a key's height: a symbol over a name of up to two lines.
-  static let trayLine: CGFloat = 1.5
+  /// A line of More's tray with names in it, down, of a key's height: a symbol over a name of up to two lines.
+  static let trayLine: CGFloat = 1.4
   /// Between a symbol in More's tray and its name under it.
   static let trayNameGap: CGFloat = 2
   /// How big More's tray is as it starts to open, and as it has closed, of its size.

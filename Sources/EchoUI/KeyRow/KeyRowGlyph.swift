@@ -21,10 +21,6 @@ struct KeyRowGlyph: View {
         .lineLimit(1)
         .minimumScaleFactor(KeyRowLayout.wordLeastScale)
         .frame(maxWidth: wordWidth)
-    case .glyph(let glyph):
-      Text(glyph)
-        .font(Typography.rowKey(size))
-        .frame(width: box, height: box)
     case .symbol(let name):
       Image(systemName: name)
         .font(Typography.rowKey(size))
@@ -45,9 +41,9 @@ struct KeyRowGlyph: View {
 }
 
 #if DEBUG
-  #Preview("A word, a glyph, a symbol, a page arrow, the arrows and More") {
+  #Preview("Symbols, a word, a page arrow, the arrows and More") {
     HStack(spacing: Spacing.l) {
-      ForEach([KeyRowKey.escape, .option, .paste, .pageUp, .arrows, .more], id: \.self) { key in
+      ForEach([KeyRowKey.escape, .option, .paste, .function(5), .pageUp, .arrows, .more], id: \.self) { key in
         KeyRowGlyph(face: PreviewStates.keyRowCap(key).face)
       }
     }

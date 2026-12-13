@@ -172,12 +172,15 @@ enum KeyRowFit {
     return max(min(shared, Self.key(key) * KeyRowLayout.trayCellMost), cell(key))
   }
 
-  /// A line of More's tray, down: a symbol over a name of up to two lines.
+  /// A line of More's tray, down: a symbol over a name of up to two lines, or, where no key in it has a name under its
+  /// face, as the F-keys, a key's height.
   ///
-  /// - Parameter key: A key's height, as scaled.
+  /// - Parameters:
+  ///   - key: A key's height, as scaled.
+  ///   - named: Whether a key in it has its name under its face.
   /// - Returns: Its height.
-  static func trayLine(key: CGFloat) -> CGFloat {
-    Self.key(key) * KeyRowLayout.trayLine
+  static func trayLine(key: CGFloat, named: Bool) -> CGFloat {
+    Self.key(key) * (named ? KeyRowLayout.trayLine : 1)
   }
 
   // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the
