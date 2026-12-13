@@ -22,9 +22,13 @@ extension StagePane {
   /// - Returns: Whether it was placed, so its pictures may go.
   @discardableResult
   func started(_ started: StreamStarted) async -> Bool {
-    // The Mac shows another display: what lands at a place waits until it shows this one.
+    // The Mac shows another display: what lands at a place waits until it shows this one, and a picture of this one on
+    // its way reveals nothing meanwhile. The wait for its start begins again.
     if let display, started.display != display {
       input.fence.awaitDisplay()
+      placings &+= 1
+      swapTimer?.cancel()
+      awaitStart()
       return false
     }
     moving.started()
@@ -129,6 +133,30 @@ extension StagePane {
       pane.waitedForPicture(tries: tries) {
         pane.awaitStart(tries: $0)
       }
+    }
+  }
+
+  /// The person asked for the picture again, after the visit said none drew: the Mac is asked, and the wait for it
+  /// starts over with every try, for the first picture of the generation placed, or for a start where none is. The
+  /// Mac may go on with the same generation, which places nothing new to wait for.
+  func askAgain() {
+    askForPicture()
+    waitAfresh(forStart: true)
+  }
+
+  /// A wait for a picture under way starts over with every try: for the first picture of the generation awaited, or,
+  /// with none placed, for a start, there only where `forStart` or a display switched to waits for one.
+  ///
+  /// - Parameter forStart: Whether a start is waited for even where no display switched to waits for one.
+  func waitAfresh(forStart: Bool) {
+    if parts.isEmpty {
+      if forStart || input.fence.awaits {
+        swapTimer?.cancel()
+        awaitStart()
+      }
+    } else if let generation = drawn.now().awaited, drawn.awaitsFirst(of: generation) {
+      swapTimer?.cancel()
+      awaitFirstPicture(generation, placed: placings, tries: Self.firstPictureTries)
     }
   }
 

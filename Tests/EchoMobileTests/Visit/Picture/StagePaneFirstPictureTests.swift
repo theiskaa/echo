@@ -44,6 +44,48 @@ struct StagePaneFirstPictureTests {
     #expect(told.all.last == told.all[asked - 1])
   }
 
+  @Test("Try Again after no first picture drew waits for it afresh, and says so again if none draws, or shows it")
+  func tryAgainWaitsAfresh() async throws {
+    let (pane, _, lost) = pane()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    for _ in 0...StagePane.firstPictureTries {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait)
+    }
+    await eventually { lost.all.count == 1 }
+    pane.askAgain()
+    for _ in 0...StagePane.firstPictureTries {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait)
+    }
+    await eventually { lost.all.count == 2 }
+    pane.askAgain()
+    let image = try #require(Self.image())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+  }
+
+  @Test("a new session while the first picture is awaited waits for it with every try again")
+  func newSessionWaitsAfresh() async throws {
+    let (pane, _, lost) = pane()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    for _ in 1...StagePane.firstPictureTries {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait)
+    }
+    pane.newSession()
+    for _ in 1...StagePane.firstPictureTries {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait)
+    }
+    await settle()
+    #expect(lost.all.isEmpty)
+  }
+
   @Test("a wait for the first picture spends no ask while what is told is held, and asks once the hold lets go")
   func heldWaitSpendsNoAsk() async throws {
     let (pane, told, lost) = pane()
@@ -154,6 +196,61 @@ struct StagePaneFirstPictureTests {
     pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
     await eventually { pane.metalLayer.opacity == 1 }
   }
+
+  @Test("a frame drawn again after two new sizes in a row, with none drawn between, brings nothing back")
+  func redrawAfterTwoNewSizes() async throws {
+    let (pane, _, _) = pane()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    let image = try #require(Self.image())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+    pane.show(display: Self.scaled)
+    pane.show(display: Self.wider)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 3, qp: 22))
+    await settle()
+    #expect(pane.metalLayer.opacity == 0)
+    #expect(pane.drawn.now().tag == nil)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 4, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+  }
+
+  @Test("a reveal on its way as the display's size changes reveals nothing, and lets nothing land at a place")
+  func revealOnItsWayAtNewSize() async throws {
+    let (pane, _, _) = pane()
+    pane.input.show(.controlling)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    let image = try #require(Self.image())
+    // The frame lands, and its reveal waits for the main actor while the size changes.
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    pane.show(display: Self.scaled)
+    await settle()
+    #expect(pane.metalLayer.opacity == 0)
+    #expect(pane.input.fence.awaits)
+  }
+
+  // The built-in display at a scaled resolution of the same shape.
+  private static let scaled = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 2016,
+    pixelHeight: 1309,
+    pointWidth: 1008,
+    pointHeight: 655
+  )
+
+  // The built-in display at a wider scaled resolution of the same shape.
+  private static let wider = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 2560,
+    pixelHeight: 1662,
+    pointWidth: 1280,
+    pointHeight: 831
+  )
 
   // A pane over a visit, telling what it asks of the Mac, and each time it says no picture drew.
   private func pane() -> (StagePane, Recorder<Viewport>, Recorder<Bool>) {

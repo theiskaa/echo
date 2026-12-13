@@ -79,8 +79,8 @@ final class StagePane {
   @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for its first picture, then for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
-  // Counts each generation placed and each display switched to, so what a wait for pictures tells, or a timer set for
-  // it, acts only while what it was for is still the latest.
+  // Counts each generation placed and each display switched to or resized, so what a wait for pictures tells, or a
+  // timer set for it, acts only while what it was for is still the latest.
   @ObservationIgnored var placings = 0
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation showed it, and only over its own display.
@@ -328,10 +328,12 @@ final class StagePane {
   }
 
   /// A new session began, which knows no size yet, whose Mac may number its pictures afresh, and whose first focus
-  /// only says where things stand.
+  /// only says where things stand. A wait for a picture under way starts over with every try, so one that ran out
+  /// against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
     drawn.newSession()
+    waitAfresh(forStart: false)
     input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
@@ -406,10 +408,14 @@ final class StagePane {
     } else if let shape, pixels != shape {
       let now = drawn.now()
       let placed = parts.last?.generation ?? now.tag?.generation ?? now.awaited
-      let stale = now.tag.flatMap { $0.generation == placed ? $0.frame : nil }
+      // Every frame of it drawn so far, even through a size before, is of a size gone.
+      let stale = placed.flatMap(drawn.lastFrame(of:))
       forgetPictures()
       stills.blank(over: metalLayer)
       input.fence.awaitDisplay()
+      input.forgetPlaces()
+      // A reveal of a frame drawn before, still on its way to the main actor, no longer counts.
+      placings &+= 1
       if let placed {
         // The Mac may go on with the same generation, which the home's still is made of again.
         still.shows(placed)

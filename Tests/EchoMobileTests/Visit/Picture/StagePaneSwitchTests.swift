@@ -110,6 +110,22 @@ struct StagePaneSwitchTests {
     #expect(sent.all.count == 1)
   }
 
+  @Test("a picture of the display shown, drawn after the Mac started another, opens nothing")
+  func pictureAfterOtherStartOpensNothing() async throws {
+    let sent = Recorder<InputMessage>()
+    let (pane, _, _) = pane(sending: sent)
+    pane.input.show(.controlling)
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
+    let image = try #require(Self.image())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    await settle()
+    pane.input.move(to: CGPoint(x: 10, y: 10), in: CGSize(width: 386, height: 250))
+    #expect(sent.all.isEmpty)
+    #expect(pane.input.fence.awaits)
+  }
+
   @Test("a start of another display than the one shown holds the pointer and presses again until the Mac shows it")
   func otherDisplayStartFencesAgain() async throws {
     let sent = Recorder<InputMessage>()
