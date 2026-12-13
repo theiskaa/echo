@@ -54,7 +54,7 @@ struct Sharpening {
   ///
   /// - Parameters:
   ///   - qp: Its quantizer.
-  ///   - at: When it went.
+  ///   - at: When it was chosen, which says the budget it was chosen within.
   mutating func stepped(to qp: UInt8, at: UInt64) {
     guard let coarse else {
       return

@@ -45,6 +45,19 @@ struct SharpeningTests {
     #expect(coarse.next(still: second, now: second, quality: quality, bytesPerSecond: 100_000) == Sharpening.sharp)
   }
 
+  @Test("a step short of sharp chosen just before a second still never settles the picture, though it ends after")
+  func chosenBeforeTheSecond() {
+    var quality = QualityRule()
+    for _ in 0..<50 {
+      quality.learn(bytes: 50_300, changed: screen, qp: 30)
+    }
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 40, area: screen, of: screen, at: 0)
+    sharpening.stepped(to: Sharpening.sharp + 4, at: second - 1_000_000)
+    let next = sharpening.next(still: second, now: second + 10_000_000, quality: quality, bytesPerSecond: 300_000)
+    #expect(next == Sharpening.sharp)
+  }
+
   @Test("a second after the picture went coarse it goes on to the finest, though a caret blinked since")
   func caretBlinking() {
     var quality = QualityRule()
