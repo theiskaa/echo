@@ -70,6 +70,16 @@ struct VisitTriesTests {
     #expect(stopped.stopped && !stopped.reopening)
   }
 
+  @Test("a connection that lasts ends the reopening even before it draws, so the goodbye after it is a Stop")
+  func lastingUndrawnEndsReopening() {
+    var tries = VisitTries()
+    _ = tries.ended(.closed, inFor: .seconds(30), givenUp: false, showing: Self.reopening, at: .seconds(40))
+    var undrawn = Self.stopped
+    undrawn.pictureShown = false
+    let stopped = tries.ended(.closed, inFor: .seconds(20), givenUp: false, showing: undrawn, at: .seconds(70))
+    #expect(stopped.stopped && !stopped.reopening)
+  }
+
   @Test("a handover at once counts from the first, and the visit stops going on two minutes after it")
   func handoversAtOnce() {
     var tries = VisitTries()

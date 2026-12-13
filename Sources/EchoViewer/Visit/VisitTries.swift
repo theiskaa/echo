@@ -66,7 +66,8 @@ struct VisitTries {
       droppedAt = at
       tries = 0
     }
-    if stayed {
+    // A connection that lasted is past the copy quitting there, whether or not it drew: its goodbye is a Stop.
+    if (inFor ?? .zero) >= Self.settled {
       reopening = false
       goodbyes = 0
     }
