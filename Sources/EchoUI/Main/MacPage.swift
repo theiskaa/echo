@@ -11,6 +11,7 @@ struct MacPage<Above: View, Below: View>: View {
   @ViewBuilder let above: Above
   /// What stands below the note, as iOS's way to add a Mac it can't reach away.
   @ViewBuilder let below: Below
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
@@ -44,6 +45,7 @@ struct MacPage<Above: View, Below: View>: View {
         StateLine(detail: line, dot: page.dot?.color)
           .font(Typography.body)
           .foregroundStyle(.secondary)
+          .contentTransition(.opacity)
       }
       // What is asked above Open, Open and the note under it, which come clear of the keyboard together.
       VStack(spacing: MainLayout.pageGap) {
@@ -65,6 +67,10 @@ struct MacPage<Above: View, Below: View>: View {
     }
     .multilineTextAlignment(.center)
     .opacity(page.isDimmed ? MainLayout.dimmed : 1)
+    // Where the Mac stands changes in place: its line, its badge and the note under Open.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.line)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.note)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.isDimmed)
     .pageFrame()
   }
 }

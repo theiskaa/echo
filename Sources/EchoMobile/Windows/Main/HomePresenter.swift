@@ -11,7 +11,8 @@ import Foundation
 /// Offline, Not the Mac you paired, and after a tap it didn't answer, Didn't answer just now; then, for a Mac ready or
 /// away, when it was last opened here. Away Macs are drawn faded. Until the paired Macs are read the home says nothing:
 /// neither that it is looking nor that there are no Macs. With no paired Mac it says what to do on the Mac, over the
-/// Macs found nearby, and the button at its foot says Scan Code where the device can scan.
+/// Macs found nearby, or while a look finds none yet over that it is looking, and the button at its foot says Scan
+/// Code where the device can scan.
 enum HomePresenter {
   /// The home.
   ///
@@ -59,7 +60,8 @@ enum HomePresenter {
       mac(shown, facts: facts, visiting: card != nil, hasPaired: hasPaired)
     }
     let none = read && card == nil && paired.isEmpty
-    let empty = none && (!looking || !nearby.isEmpty) ? empty(here: facts.here, camera: camera) : nil
+    // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
+    let empty = none ? empty(here: facts.here, camera: camera) : nil
     return HomeState(
       title: HomeWords.title,
       add: read ? add(camera: camera, labelled: empty != nil) : nil,

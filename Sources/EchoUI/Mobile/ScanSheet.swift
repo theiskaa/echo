@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The sheet for adding a Mac on iOS: a bar with its title and Cancel, then, where the device can scan, the camera and
-/// under it how to scan, or for a moment what was wrong with the last read; and under that every other way to add a
+/// under it how to scan, or for a moment what was wrong with the last read, with Type Your Mac's Name, which takes the
+/// sheet to its whole height with the field for a Mac's name ready to type in; and under that every other way to add a
 /// Mac, as the page for adding a Mac has them: why the camera can't scan where it can't, the Macs found nearby, a Mac
 /// by its name, and where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet from the foot that
 /// opens at the height of the camera and its words, with the grabber, and drags up to the whole height; in a regular
@@ -10,7 +11,7 @@ import SwiftUI
 /// where they scanned: the camera gives way to a tick in a green ring where the code was, over the Mac's name, and a
 /// card rises from the foot that says where the visit stands, with the sheet's one Cancel, which leaves the bar for it.
 /// It is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its
-/// bar is the one Help › Gestures' sheet has.
+/// bar is the one Help › Gestures' sheet has. Its words keep one colour at every height and in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   /// Whether it rises from the foot at its heights, as in a window of a compact width; in a regular width the system
@@ -47,7 +48,7 @@ struct ScanSheet<Camera: View>: View {
           if state.camera || state.wait != nil {
             scanner
           }
-          AddMacPage(page: state.page, inSheet: true, send: send)
+          AddMacPage(page: state.page, inSheet: true, typesName: state.typesName, send: send)
             .opacity(state.wait == nil ? 1 : 0)
             .accessibilityHidden(state.wait != nil)
         }
@@ -66,6 +67,9 @@ struct ScanSheet<Camera: View>: View {
       }
     }
     .background(Palette.page)
+    // Its words in colours of their own: the system's quiet styles are drawn vibrant on the sheet's glass at its
+    // first height and plain once it is opaque at its full height, so they changed colour as it was dragged up.
+    .foregroundStyle(Palette.label, Palette.secondaryLabel, Palette.resting)
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
     .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
     .presentationDetents(
@@ -74,6 +78,11 @@ struct ScanSheet<Camera: View>: View {
     )
     .presentationDragIndicator(rises ? .visible : .hidden)
     .presentationSizing(.form)
+    .onChange(of: state.typesName) { _, types in
+      if types {
+        detent = .large
+      }
+    }
   }
 
   // The camera, or after a read the tick where the code was, and under it how to scan or what was wrong with the
@@ -93,13 +102,23 @@ struct ScanSheet<Camera: View>: View {
             .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))
         }
       }
-      under
-        .font(Typography.small)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, Spacing.s)
-        .opacity(state.wait == nil ? 1 : 0)
-        .accessibilityHidden(state.wait != nil)
+      VStack(spacing: Spacing.m) {
+        under
+          .font(Typography.small)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+        if let typeName = state.typeName {
+          Button {
+            send(.scan(.typeName))
+          } label: {
+            Label(typeName, systemImage: "keyboard")
+          }
+          .buttonStyle(.capsule(.secondary, .large))
+        }
+      }
+      .padding(.bottom, Spacing.s)
+      .opacity(state.wait == nil ? 1 : 0)
+      .accessibilityHidden(state.wait != nil)
     }
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: .named(ScanLayout.space))
@@ -129,13 +148,16 @@ struct ScanSheet<Camera: View>: View {
     return reduceMotion ? AnyTransition(.opacity) : AnyTransition(rise.combined(with: .opacity))
   }
 
-  @ViewBuilder private var under: some View {
-    switch state.under {
-    case .aim(let line):
-      Text(line)
-        .foregroundStyle(.secondary)
-    case .note(let note):
-      Text(note)
+  // How to scan, or what was wrong with the last read, in one place, the one giving way to the other there.
+  private var under: some View {
+    StateSlot(value: state.under) { under in
+      switch under {
+      case .aim(let line):
+        Text(line)
+          .foregroundStyle(.secondary)
+      case .note(let note):
+        Text(note)
+      }
     }
   }
 

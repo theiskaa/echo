@@ -45,6 +45,10 @@ enum MobileWords {
     localized: "Or type its Tailscale name",
     comment: "Add a Mac: the heading over the field for a Mac's Tailscale name"
   )
+  static let typeName = String(
+    localized: "Type Your Mac's Name",
+    comment: "The scan sheet: the button under the camera's words; opens the field for a Mac's Tailscale name instead"
+  )
   static let change = String(
     localized: "Change",
     comment: "Add a Mac: beside what the Mac will see this device as; opens Settings where its name is typed"

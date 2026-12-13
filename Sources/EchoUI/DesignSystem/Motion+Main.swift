@@ -46,6 +46,10 @@ extension Motion {
   /// Whether Watch · Control's highlight fades to the choice with Reduce Motion, as everything else the switch moves
   /// does on iOS; on the Mac it moves at once.
   static let modeSegmentFades = Platform.pick(mac: false, mobile: true)
+  /// One state giving way to the next in its place, as connecting to how it ended or a row's spinner to its info
+  /// button: the old fades out as the new fades in, and what changes size settles with them, on one move as long as a
+  /// card's reshape (``cardReshape``).
+  static let stateChange = strong(cardReshape)
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.

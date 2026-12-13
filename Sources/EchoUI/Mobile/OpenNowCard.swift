@@ -11,6 +11,7 @@ struct OpenNowCard<Live: View>: View {
   let live: Live
   let show: () -> Void
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The card's width, which says how large the picture's place is.
   @State private var width: CGFloat = 0
 
@@ -40,6 +41,8 @@ struct OpenNowCard<Live: View>: View {
     }
     .buttonStyle(PillRowStyle(outline: outline))
     .background(Palette.listCard, in: outline)
+    // Where the visit stands changes in place, as watching giving way to reconnecting.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: card)
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
     } action: { made in

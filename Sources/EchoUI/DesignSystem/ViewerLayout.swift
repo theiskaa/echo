@@ -65,6 +65,9 @@ public enum ViewerLayout {
   static let messageWidth: CGFloat = Platform.pick(mac: 380, mobile: 400)
   /// The Mac drawn over a viewer state, and the square it sits in.
   static let messageDevice: CGFloat = 64
+  /// The figure's room in a visit's note on iOS: the connecting mark's with its rings, in whose middle the Mac stands
+  /// once connecting gives way to a message, so the one takes the other's place.
+  static let noteFigure = MainLayout.rings
   /// The badge on the Mac's corner, and its symbol.
   static let messageBadge: CGFloat = 26
   static let messageBadgeIcon: CGFloat = 15

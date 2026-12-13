@@ -19,6 +19,8 @@
     private let savingCard: SavingCardState
     // The editor of a Mac's name and icon, as the sample's row and page open it.
     private let rowEditor: MacEditorState?
+    // Whether its connecting fails a moment after it shows, as by the name ``PreviewStates/connectFails``.
+    private let connectingFails: Bool
 
     /// Finds the sample by its name; nil when no sample has it.
     ///
@@ -48,6 +50,27 @@
       settings = sample.settings ?? device.samples { PreviewStates.mobileSettings }
       savingCard = sample.savingCard ?? device.samples { PreviewStates.savingCard(for: sample.bar?.saving) }
       rowEditor = device.samples { PreviewStates.mobileRowEditing.home.editor }
+      connectingFails = name == PreviewStates.connectFails
+    }
+
+    /// Whether the sample connects now and fails in a moment (``connectingFailed()``).
+    var failsSoon: Bool {
+      guard connectingFails, case .connecting = state.stage else {
+        return false
+      }
+      return true
+    }
+
+    /// The sample's connecting fails, as a Mac that doesn't answer: the page says so in connecting's place, under the
+    /// same bar, with Try Again, which connects again.
+    mutating func connectingFailed() {
+      guard failsSoon, let name = state.bar?.name else {
+        return
+      }
+      state.stage = .message(PreviewStates.cantReach(name, device: MacIcon.laptop.symbol))
+      state.bar?.status = "Can't reach"
+      state.bar?.dot = .resting
+      state.bar?.leave = nil
     }
 
     /// Whether the sample's visit controls the Mac, which the stand-in for its picture then shows.
@@ -133,6 +156,8 @@
         state.scan = device.samples { PreviewStates.scanSheet }
       case .scan(.cancel):
         state.scan = nil
+      case .scan(.typeName):
+        state.scan?.typesName = true
       case .skipLesson:
         state.picture?.lesson = nil
       case .showLesson:
@@ -155,7 +180,7 @@
       switch event {
       case .select:
         state.front = .page
-      case .open:
+      case .open, .viewer(.again):
         opens()
       case .edit(let target, .onRow):
         state.home.editor = rowEditor
