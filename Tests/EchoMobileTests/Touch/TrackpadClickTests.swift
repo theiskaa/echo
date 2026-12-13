@@ -5,30 +5,20 @@ import Testing
 
 @testable import EchoMobile
 
-/// One finger's tap and the strokes after it in Trackpad mode, from what the fingers' gestures read down to what goes
-/// to the Mac, carried out as the stage carries them.
+/// One finger's strokes on Trackpad mode's pad, from the finger's own samples down to what goes to the Mac, carried
+/// out by the input as the stage tells it.
 @MainActor
 struct TrackpadClickTests {
   private let picture = CGSize(width: 1000, height: 500)
-  private let landed = CGPoint(x: 100, y: 100)
+  private let origin = CGPoint(x: 100, y: 100)
 
   @Test("a tap then a finger moving soon after clicks once and only moves the pointer, never dragging what it clicked")
   func tapThenMoveOnlyMoves() throws {
     let (input, sent) = StageInput.controlling()
     input.touchMode = .trackpad
-    var fingers = FingerGestures()
-    tap(&fingers, input, landing: .zero, lifting: .milliseconds(80))
+    tap(input, landing: .zero, lifting: .milliseconds(80))
     let lands = Duration.milliseconds(200)
-    _ = fingers.landed(at: lands)
-    input.fingerLanded(at: lands)
-    for step in 1...6 {
-      let time = lands + .milliseconds(60 + 16 * step)
-      fingers.travelled(by: CGPoint(x: 12, y: 0), at: time)
-      carry(fingers.pointerPanned(by: CGPoint(x: 12, y: 0), at: time), input, at: time)
-    }
-    let lifts = lands + .milliseconds(200)
-    carry(fingers.pointerPanEnded(by: .zero, cancelled: false, at: lifts), input, at: lifts)
-    fingers.lifted(at: lifts)
+    slide(input, landing: lands, steps: 6, by: CGPoint(x: 12, y: 0), every: .milliseconds(16))
     let clicks = sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
     #expect(clicks.map(\.down) == [true, false])
     #expect(clicks.map(\.count) == [1, 1])
@@ -41,16 +31,9 @@ struct TrackpadClickTests {
   func doubleTapThenMoveOnlyMoves() throws {
     let (input, sent) = StageInput.controlling()
     input.touchMode = .trackpad
-    var fingers = FingerGestures()
-    tap(&fingers, input, landing: .zero, lifting: .milliseconds(80))
-    tap(&fingers, input, landing: .milliseconds(160), lifting: .milliseconds(240))
-    let lands = Duration.milliseconds(320)
-    _ = fingers.landed(at: lands)
-    input.fingerLanded(at: lands)
-    let time = lands + .milliseconds(100)
-    fingers.travelled(by: CGPoint(x: 40, y: 0), at: time)
-    carry(fingers.pointerPanned(by: CGPoint(x: 40, y: 0), at: time), input, at: time)
-    carry(fingers.pointerPanEnded(by: .zero, cancelled: false, at: time), input, at: time)
+    tap(input, landing: .zero, lifting: .milliseconds(80))
+    tap(input, landing: .milliseconds(160), lifting: .milliseconds(240))
+    slide(input, landing: .milliseconds(320), steps: 1, by: CGPoint(x: 40, y: 0), every: .milliseconds(100))
     let clicks = sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
     #expect(clicks.map(\.down) == [true, false, true, false])
     #expect(clicks.map(\.count) == [1, 1, 2, 2])
@@ -58,29 +41,112 @@ struct TrackpadClickTests {
     #expect(moves.allSatisfy { $0.buttons.isEmpty })
   }
 
-  // One finger's tap at the drawn pointer, as the stage tells it: landed, lifted, then the tap's click.
-  private func tap(_ fingers: inout FingerGestures, _ input: StageInput, landing: Duration, lifting: Duration) {
-    _ = fingers.landed(at: landing)
-    input.fingerLanded(at: landing)
-    fingers.lifted(at: lifting)
-    if fingers.taps(1) {
-      input.tap(Click.primary, at: landed, in: picture, time: lifting)
-    }
+  @Test("a six-point nudge at 500 points a second moves the pointer and never taps")
+  func nudgeMoves() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    slide(input, landing: .zero, steps: 3, by: CGPoint(x: 2, y: 0), every: .milliseconds(4))
+    let clicks = sent.all.filter { if case .click = $0 { true } else { false } }
+    let moves = sent.all.filter { if case .pointer = $0 { true } else { false } }
+    #expect(clicks.isEmpty)
+    #expect(moves.count == 1)
   }
 
-  // The pointer's steps carried out as the stage's stroke on the pad carries them.
-  private func carry(_ steps: [FingerGestures.Step], _ input: StageInput, at time: Duration) {
-    for step in steps {
-      switch step {
-      case .pointerBegan(let travel), .pointerMoved(let travel):
-        input.pointerMoved(finger(travel, at: time), in: picture)
-      default:
-        break
-      }
-    }
+  @Test("a second finger landing before the stroke is decided takes the preview back, and nothing goes")
+  func lateSecondFingerWithdraws() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    let before = input.pointerPoint(in: picture)
+    land(input, at: .zero)
+    let shown = input.padMoved([sample(CGPoint(x: 3, y: 0), at: .milliseconds(8))], in: travel)
+    let joined = input.padJoined(in: travel, at: .milliseconds(30))
+    #expect(shown.count == 1)
+    #expect(joined == [.pointer(before)])
+    #expect(input.pointerPoint(in: picture) == before)
+    #expect(sent.all.isEmpty)
   }
 
-  private func finger(_ travel: CGPoint, at time: Duration) -> FingerMove {
-    FingerMove(travel: travel, speed: 50, time: time, display: picture, room: picture.width)
+  @Test("a second tap after a move to another target is a fresh single click, however near and soon")
+  func reaimClicksOnce() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    slide(input, landing: .milliseconds(100), steps: 2, by: CGPoint(x: 4, y: 0), every: .milliseconds(30))
+    tap(input, landing: .milliseconds(220), lifting: .milliseconds(280))
+    let counts = sent.all.compactMap { if case .click(let click) = $0 { click.count } else { nil } }
+    #expect(counts == [1, 1, 1, 1])
+  }
+
+  @Test("a held button and a free pointer travel the same for the same samples")
+  func heldTravelsAsFree() {
+    let step = CGPoint(x: 4, y: 0)
+    let (free, _) = StageInput.controlling()
+    free.touchMode = .trackpad
+    let freeFrom = free.pointerPoint(in: picture)
+    slide(free, landing: .zero, steps: 20, by: step, every: .milliseconds(8))
+    let freeTravel = free.pointerPoint(in: picture).x - freeFrom.x
+    let (held, sent) = StageInput.controlling()
+    held.touchMode = .trackpad
+    land(held, at: .zero)
+    let pressed = OneFinger.holdTime
+    _ = held.padWoke(at: pressed, in: travel)
+    let heldFrom = held.pointerPoint(in: picture)
+    var at = CGPoint.zero
+    for index in 1...20 {
+      at.x += step.x
+      _ = held.padMoved([sample(at, at: pressed + .milliseconds(8 * index))], in: travel)
+    }
+    let heldTravel = held.pointerPoint(in: picture).x - heldFrom.x
+    let downs = sent.all.filter { if case .click(let click) = $0 { click.down } else { false } }
+    #expect(downs.count == 1)
+    #expect(abs(heldTravel - freeTravel) <= freeTravel * 0.02)
+  }
+
+  @Test("the same stroke sampled at 60 and at 120 Hz travels the same, within 2 percent")
+  func sampleRateTravelsTheSame() {
+    func travelled(every gap: Duration, steps: Int) -> CGFloat {
+      let (input, _) = StageInput.controlling()
+      input.touchMode = .trackpad
+      let from = input.pointerPoint(in: picture)
+      let seconds = CGFloat(gap / .seconds(1))
+      slide(input, landing: .zero, steps: steps, by: CGPoint(x: 500 * seconds, y: 0), every: gap)
+      return input.pointerPoint(in: picture).x - from.x
+    }
+    let fast = travelled(every: .microseconds(8_333), steps: 24)
+    let slow = travelled(every: .microseconds(16_667), steps: 12)
+    #expect(abs(fast - slow) <= slow * 0.02)
+  }
+
+  private var travel: PadTravel {
+    PadTravel(picture: picture, display: picture, width: picture.width)
+  }
+
+  private func sample(_ moved: CGPoint, at time: Duration) -> FingerSample {
+    FingerSample(point: CGPoint(x: origin.x + moved.x, y: origin.y + moved.y), time: time)
+  }
+
+  // One finger lands on the pad, as the stage tells it.
+  private func land(_ input: StageInput, at time: Duration) {
+    input.fingerLanded(at: time)
+    input.padLanded(sample(.zero, at: time), stroke: .pointer(Click.primary))
+  }
+
+  // One finger's still tap on the pad.
+  private func tap(_ input: StageInput, landing: Duration, lifting: Duration) {
+    land(input, at: landing)
+    _ = input.padLifted(sample(.zero, at: lifting), cancelled: false, in: travel)
+  }
+
+  // One finger slides by a step each gap, then lifts where it last was.
+  private func slide(_ input: StageInput, landing: Duration, steps: Int, by step: CGPoint, every gap: Duration) {
+    land(input, at: landing)
+    var at = CGPoint.zero
+    var time = landing
+    for _ in 0..<steps {
+      at = CGPoint(x: at.x + step.x, y: at.y + step.y)
+      time += gap
+      _ = input.padMoved([sample(at, at: time)], in: travel)
+    }
+    _ = input.padLifted(sample(at, at: time), cancelled: false, in: travel)
   }
 }

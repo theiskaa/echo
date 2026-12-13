@@ -92,6 +92,8 @@
     var fingers = StageFingers()
     /// The watch of every finger on the stage.
     weak var fingerWatch: FingerWatch?
+    /// The one wake the pad's stroke waits on, while it waits on one.
+    var padWake: Task<Void, Never>?
     /// VoiceOver's ways to zoom, made once the visit's words are known.
     var zoomActions: [UIAccessibilityCustomAction] = []
     /// VoiceOver's ways to move the view while zoomed past Fit.
@@ -635,9 +637,11 @@
       map.pushes(.zero)
     }
 
-    // A press, a pinch or a finger's gesture in progress is cut short, a coast or glide ends, and the loupe goes.
+    // A press, a pinch or a finger's gesture in progress is cut short, the pad's stroke with its wake, a coast or glide
+    // ends, and the loupe goes.
     private func cutGestures() {
       gestures.cutShort()
+      cutPad()
       heldButton = nil
       coaster.stop()
       endGlide()

@@ -53,9 +53,9 @@ nonisolated enum GestureOrder {
   }
 
   /// Whether a gesture is on. While watching only what acts here: the tap that shows the hint, the pinch, and one
-  /// finger's pan of the picture at 100%. While controlling, every finger gesture, but one finger's swipe in from an
-  /// edge and its slide are Touch mode's and its moving the pointer Trackpad mode's, so they are never on together,
-  /// and the picture's pan under two fingers is Touch mode's.
+  /// finger's pan of the picture at 100%. While controlling, every gesture of two or three fingers, and in Touch mode
+  /// one finger's tap, hold, swipe in from an edge and slide, and the picture's pan under two fingers. In Trackpad
+  /// mode one finger's stroke is no gesture's: its own samples decide it (``OneFinger``).
   ///
   /// - Parameters:
   ///   - gesture: The gesture.
@@ -64,12 +64,12 @@ nonisolated enum GestureOrder {
   /// - Returns: Whether it is on.
   static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
     switch gesture {
-    case .tap, .pinch, .pointerDevice, .system: true
+    case .pinch, .pointerDevice, .system: true
+    case .tap: !controlling || mode == .touch
     case .doubleTap: !controlling
     case .pictureScroll: !controlling
-    case .edgeSwipe, .slide, .picturePan: controlling && mode == .touch
-    case .pointerMove: controlling && mode == .trackpad
-    case .hold, .twoFingerTap, .twoFingerHold, .twoFingerScroll, .threeFingerTap, .threeFingerSwipe: controlling
+    case .hold, .edgeSwipe, .slide, .picturePan: controlling && mode == .touch
+    case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .threeFingerTap, .threeFingerSwipe: controlling
     }
   }
 

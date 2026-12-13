@@ -190,6 +190,13 @@ final class StageInput {
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
   /// What the trackpad's strokes and coasts did, for a debug build's log.
   @ObservationIgnored var padMeasure = PadMeasure()
+  /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
+  @ObservationIgnored var oneFinger = OneFinger()
+  @ObservationIgnored var padStroke = FingerStroke.pointer(Click.primary)
+  /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
+  @ObservationIgnored var previewFrom: TouchCursor?
+  /// Whether the pad's single hold holds the primary button.
+  @ObservationIgnored var padHolds = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -416,6 +423,7 @@ final class StageInput {
     typedMayMove()
     dropsDictation = hold.dictating
     pointer.letGo()
+    forgetPad()
     practice.letGo()
     picking = []
     pressed = []

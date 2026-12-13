@@ -1,7 +1,8 @@
 import CoreGraphics
 
 /// Which click in a row a press is, as a Mac counts them, for the shared Mac to see a double or triple click: a press
-/// soon after the last and near it, of the same button, counts one more; any other starts again at one. How near is
+/// soon after the last and near the row's first, of the same button, counts one more; any other starts again at one,
+/// so a row never creeps from one target to the next. How near is
 /// the input's own: a pointer's drift is less than a finger's. The count goes with the press itself, so nothing waits
 /// to see whether another follows.
 nonisolated struct ClickCount {
@@ -23,14 +24,16 @@ nonisolated struct ClickCount {
   ///   - button: The button's number for the wire.
   ///   - point: Where the pointer is, in points.
   ///   - time: When it went down.
-  ///   - reach: How far from the last a press of the same row may be, in points: ``pointerReach`` or ``fingerReach``.
+  ///   - reach: How far from the row's first a press of it may be, in points: ``pointerReach`` or ``fingerReach``.
   /// - Returns: The count, 1 for a single click.
   mutating func press(_ button: UInt8, at point: CGPoint, time: Duration, reach: CGFloat) -> UInt8 {
     let soon = time - self.time <= Self.interval
     let near = hypot(point.x - self.point.x, point.y - self.point.y) <= reach
     count = button == self.button && soon && near && count < .max ? count + 1 : 1
     self.button = button
-    self.point = point
+    if count == 1 {
+      self.point = point
+    }
     self.time = time
     return count
   }

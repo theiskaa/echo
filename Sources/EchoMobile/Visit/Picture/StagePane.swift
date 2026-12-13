@@ -19,9 +19,13 @@ final class StagePane {
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
+  /// A new zoom starts the clicks' row over, as what is under a place on the glass changed.
   private(set) var zoom = StageZoom.fit {
     didSet {
       input.zoomed = zoom != .fit
+      if zoom != oldValue {
+        input.pointer.startOver()
+      }
     }
   }
   /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
