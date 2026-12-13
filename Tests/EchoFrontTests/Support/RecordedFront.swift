@@ -54,7 +54,8 @@ final class RecordedFront {
   @ObservationIgnored private(set) var shapes: [PointerShape] = []
   /// How the other Mac repeats a held key, each time a visit said, in order.
   @ObservationIgnored private(set) var paces: [KeyRepeatPace] = []
-  /// Whether the picture stands its layer over each generation's part of the display, set before the front is given.
+  /// Whether the picture stands its layer over each generation's part of the display, set before the front is given:
+  /// only over a generation of the display it shows, as a stage does.
   @ObservationIgnored var placesGenerations = false
   /// The generations the layer was stood over so far, while it stands over each.
   @ObservationIgnored private(set) var placed: [UInt32] = []
@@ -125,8 +126,11 @@ final class RecordedFront {
     }
     var placing: (@MainActor @Sendable (StreamStarted) -> Bool)?
     if placesGenerations {
-      placing = { [self] in
-        placed.append($0.generation)
+      placing = { [self] started in
+        guard shown == nil || shown == started.display else {
+          return false
+        }
+        placed.append(started.generation)
         return true
       }
     }
@@ -188,5 +192,15 @@ final class RecordedFront {
 
   private func record(_ call: Call) {
     calls.append(call)
+  }
+
+  // The display the picture shows, as last told.
+  private var shown: UInt32? {
+    for call in calls.reversed() {
+      if case .display(let id) = call {
+        return id
+      }
+    }
+    return nil
   }
 }

@@ -65,6 +65,29 @@ struct StagePictureShowsTests {
   }
 
   @Test(
+    "going to another display and back before the Mac was told shows the picture it still sends",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func backBeforeTheMacWasTold() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, reveals) = try await makeStage { _, _, _, _, _ throws(LinkError) in link }
+    let mac = StartingMac(host)
+    let other = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+    try await open(stage, at: mac, showing: display, other)
+    await eventually { reveals.all.count == 1 }
+    // The person resizes the window meanwhile, which holds what the Mac is told.
+    stage.pane.resizing(true)
+    stage.visit.send(.showDisplay(1))
+    stage.visit.send(.showDisplay(0))
+    stage.pane.resizing(false)
+    await eventually { reveals.all.count == 2 }
+    #expect(stage.pane.metalLayer.opacity == 1)
+    #expect(mac.viewports.count == 1)
+  }
+
+  @Test(
     "a new size of the display shown, at the same shape, shows the Mac's next picture",
     .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
