@@ -135,6 +135,14 @@ nonisolated struct PadMeasure {
     .joined(separator: " ")
   }
 
+  /// Two fingers' scroll began: its line, which says how far its first step went, in the stage's points.
+  ///
+  /// - Parameter distance: How far.
+  /// - Returns: The line.
+  func scrolled(first distance: CGFloat) -> String {
+    "run=trackpad side=scroll first=\(Self.tenths(distance))"
+  }
+
   /// Something was decided of the stroke.
   ///
   /// - Parameters:

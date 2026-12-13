@@ -57,7 +57,7 @@ nonisolated struct FingerGestures {
     count.down
   }
 
-  /// A finger landed.
+  /// A finger landed: a second beside the first makes a pair, read afresh from its next sample.
   ///
   /// - Parameter time: When, on the touches' clock.
   /// - Returns: The steps: what fewer fingers had under way ends, as this one makes more.
@@ -70,7 +70,31 @@ nonisolated struct FingerGestures {
     if first || fewer != nil {
       travel = .zero
     }
+    if count.down == 2 {
+      pan.paired()
+    }
     return fewer.map { takeOver(from: $0) } ?? []
+  }
+
+  /// Two fingers alone are down here, as they land and move: their samples decide whether they pinch or scroll.
+  ///
+  /// - Parameters:
+  ///   - middle: Their middle, in the stage's points.
+  ///   - spread: The distance between them, in points.
+  ///   - time: When, on the touches' clock.
+  mutating func paired(middle: CGPoint, spread: CGFloat, at time: Duration) {
+    guard count.down == 2, count.standing(of: 2) != .passed else {
+      return
+    }
+    pan.sampled(middle: middle, spread: spread, at: time)
+  }
+
+  /// How fast two fingers went as they lifted, from their own last samples, which their scroll's coast starts from.
+  ///
+  /// - Parameter time: When they lifted, on the touches' clock.
+  /// - Returns: Their speed, in the stage's points a second.
+  func twoSpeed(at time: Duration) -> CGPoint {
+    pan.speed(at: time)
   }
 
   /// A finger lifted, or its touch was cancelled: once every finger has, the next two decide afresh whether they pinch.
@@ -240,7 +264,8 @@ nonisolated struct FingerGestures {
   /// Two fingers moved.
   ///
   /// - Parameter delta: Their middle's travel since the last, in the stage's points.
-  /// - Returns: The steps: their swipe or scroll begins with all they moved, once the count has settled at two.
+  /// - Returns: The steps: their swipe begins with all they moved, or their scroll with a share of it and the rest
+  ///   caught up after, once the count has settled at two.
   mutating func twoMoved(by delta: CGPoint) -> [Step] {
     let standing = count.standing(of: 2)
     guard standing != .passed else {
@@ -262,18 +287,16 @@ nonisolated struct FingerGestures {
   /// Two fingers spread or closed: whether the pinch zooms the picture. While the person watches, two fingers do
   /// nothing else, so it zooms from their first spread, unless a third finger was down. While they control the Mac,
   /// two fingers may scroll it or a third may join them, so it zooms only once the count has settled at two
-  /// (``FingerCount``, 50 ms after the second landed) and the fingers spread before they travelled
+  /// (``FingerCount``, 50 ms after the second landed) and their own samples showed them spread before they travelled
   /// (``TwoFingerPan``); the zoom then counts from their landing, so what they spread meanwhile is not lost.
   ///
-  /// - Parameters:
-  ///   - scale: How far, as a share of their first distance.
-  ///   - controlling: Whether the person controls the Mac.
+  /// - Parameter controlling: Whether the person controls the Mac.
   /// - Returns: Whether it does.
-  mutating func pinched(_ scale: CGFloat, controlling: Bool) -> Bool {
+  func pinches(controlling: Bool) -> Bool {
     guard controlling else {
       return count.standing(of: 2) != .passed
     }
-    return count.standing(of: 2) == .acts && pan.pinched(scale)
+    return count.standing(of: 2) == .acts && pan.pinches == true
   }
 
   /// Two fingers began to pan the picture: they pan it to their lift, and their spread zooms nothing.

@@ -22,6 +22,13 @@ extension StageInput {
     measured { $0.shaped(shape, at: time) }
   }
 
+  /// Two fingers' scroll began with this step.
+  ///
+  /// - Parameter travel: The step, in the stage's points.
+  func scrollBegan(by travel: CGPoint) {
+    measured { $0.scrolled(first: hypot(travel.x, travel.y)) }
+  }
+
   /// Every finger lifted from the stage.
   ///
   /// - Parameter time: When, on the touches' clock.
