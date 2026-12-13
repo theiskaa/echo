@@ -27,6 +27,20 @@ struct SessionAsksTests {
     #expect(Self.told(&asks) == [.viewport(Self.large)])
   }
 
+  @Test("the picture asked for again tells the last viewport again, unless a newer one waits, and none before one")
+  func askAgain() {
+    var asks = SessionAsks()
+    asks.askAgain()
+    #expect(Self.told(&asks).isEmpty)
+    asks.resize(Self.small)
+    #expect(Self.told(&asks) == [.viewport(Self.small)])
+    asks.askAgain()
+    #expect(Self.told(&asks) == [.viewport(Self.small)])
+    asks.resize(Self.large)
+    asks.askAgain()
+    #expect(Self.told(&asks) == [.viewport(Self.large)])
+  }
+
   @Test("a viewport given while the cap is on its way leaves in place of the one that waited")
   func newestTakenAtSend() {
     var asks = SessionAsks()

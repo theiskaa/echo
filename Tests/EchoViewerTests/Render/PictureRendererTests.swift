@@ -1,3 +1,7 @@
+import CoreVideo
+import EchoTestSupport
+import Metal
+import QuartzCore
 import Testing
 
 @testable import EchoViewer
@@ -23,5 +27,49 @@ struct PictureRendererTests {
   @Test("a picture of the same shape fills the drawable")
   func fills() {
     #expect(PictureRenderer.area(of: (1512, 982), in: (3024, 1964), exact: false).fills)
+  }
+
+  @Test(
+    "a picture that reaches the layer once its sink no longer keeps pictures is never kept, and one that reaches it before is",
+    .enabled(if: MTLCreateSystemDefaultDevice() != nil)
+  )
+  func keptOnlyWhileItLands() async throws {
+    let kept = Recorder<Bool>()
+    let keeps = Recorder<Bool>()
+    let layer = CAMetalLayer()
+    layer.device = MTLCreateSystemDefaultDevice()
+    layer.pixelFormat = .bgra8Unorm
+    layer.drawableSize = CGSize(width: 64, height: 40)
+    let renderer = try #require(PictureRenderer(layer: layer) { _, tag in kept.record(tag.generation == 2) })
+    let picture = try #require(Self.picture())
+    let sink = renderer.sink(
+      through: { _, _, present in
+        present()
+        return true
+      },
+      lands: { keep in
+        if keeps.last == true {
+          keep()
+        }
+      }
+    )
+    // Each picture is sent while pictures are kept; the first lands only once they no longer are.
+    for (generation, landsKept) in [(UInt32(1), false), (2, true)] {
+      keeps.record(true)
+      let (shown, show) = AsyncStream<Void>.makeStream()
+      try #require(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _ in show.yield() })
+      keeps.record(landsKept)
+      var landing = shown.makeAsyncIterator()
+      await landing.next()
+    }
+    #expect(kept.all == [true])
+  }
+
+  // A small 4:4:4 picture, as the decoder hands them over.
+  private static func picture() -> CVPixelBuffer? {
+    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
+    var buffer: CVPixelBuffer?
+    let status = CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, attributes, &buffer)
+    return status == kCVReturnSuccess ? buffer : nil
   }
 }

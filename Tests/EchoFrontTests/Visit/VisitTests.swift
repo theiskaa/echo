@@ -509,12 +509,14 @@ struct VisitTests {
     await eventually { visit.shown?.onStage == true }
     try await mac.control.send(.notice(.locked))
     await eventually { visit.shown?.chrome.status == ViewerWords.lockedState }
-    #expect(front.firstPictures.map(\.line) == ["First picture in 30 ms over unknown: dial 30, let in 0, drawn 0"])
+    let firstLine = "First picture in 30 ms over unknown: dial 30, let in 0, started 0, drawn 0"
+    #expect(front.firstPictures.map(\.line) == [firstLine])
     await pause(visit)
     visit.resume()
     try await macAgain.showPicture()
     await eventually { front.firstPictures.count == 2 }
-    #expect(front.firstPictures.last?.line == "First picture in 0 ms over unknown, carried on: let in 0, drawn 0")
+    let carriedOn = "First picture in 0 ms over unknown, carried on: let in 0, started 0, drawn 0"
+    #expect(front.firstPictures.last?.line == carriedOn)
   }
 
   @Test("a resumed visit comes back reconnecting, not connecting, and dials the Mac again")

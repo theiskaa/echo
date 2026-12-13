@@ -173,13 +173,15 @@ struct LiveStillTests {
     let pane = try await paneShowing(clock)
     pane.show(display: Self.display(2))
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
-    await eventually { clock.sleeping == 1 }
+    // The still's beat, and the wait for the Mac to start the display.
+    await eventually { clock.sleeping == 2 }
     clock.advance(by: HomeLive.beat)
-    await eventually { clock.sleeping == 1 }
+    await eventually { clock.sleeping == 2 }
     #expect(pane.still.layer.contents == nil)
     await pane.started(StreamStarted(generation: 2, display: 2, width: 2880, height: 1800))
     clock.advance(by: HomeLive.beat)
-    await eventually { clock.sleeping == 1 }
+    // The still's beat, and the new generation's wait for its first picture.
+    await eventually { clock.sleeping == 2 }
     #expect(pane.still.layer.contents == nil)
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)
@@ -193,9 +195,10 @@ struct LiveStillTests {
     pane.show(display: Self.display(2))
     await pane.started(StreamStarted(generation: 2, display: 1, width: 2880, height: 1800))
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
-    await eventually { clock.sleeping == 1 }
+    // The still's beat, and the wait for the Mac to start the display.
+    await eventually { clock.sleeping == 2 }
     clock.advance(by: HomeLive.beat)
-    await eventually { clock.sleeping == 1 }
+    await eventually { clock.sleeping == 2 }
     #expect(pane.still.layer.contents == nil)
   }
 

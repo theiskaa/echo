@@ -76,6 +76,11 @@ extension HostSession {
         gate.isAllowed && !gate.isLocked && (wanted || shown.part) ? shown.display : nil
       }
       guard now != followed else {
+        // Each new picture of the display followed reads its bounds again, which its mode may have changed, so the
+        // caret is told where the picture shows it.
+        if case .shown = change, now != nil {
+          await posting.follow(now)
+        }
         continue
       }
       if followed == nil {
