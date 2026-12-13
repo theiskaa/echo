@@ -37,16 +37,16 @@
       #expect(gestures.kind(of: pan) == .pictureScroll)
     }
 
-    @Test("one finger's hold waits half a second in Touch mode and a key's hold in Trackpad mode")
+    @Test("one finger's hold waits Touch mode's time, as only Touch mode has it, and two fingers' a key's")
     func holdWaits() {
       let gestures = StageGestures()
       let view = UIView()
       gestures.fingers(.hold, on: view, target: view, action: #selector(UIView.layoutIfNeeded))
-      let hold = view.gestureRecognizers?.first as? UILongPressGestureRecognizer
+      gestures.fingers(.twoFingerHold, on: view, target: view, action: #selector(UIView.layoutIfNeeded))
+      let holds = view.gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer } ?? []
       #expect(gestures.apply(.touch, controlling: true))
-      #expect(hold?.minimumPressDuration == StageGesture.touchHoldTime / .seconds(1))
-      #expect(gestures.apply(.trackpad, controlling: true))
-      #expect(hold?.minimumPressDuration == StageGesture.holdTime / .seconds(1))
+      let waits = [StageGesture.touchHoldTime, StageGesture.holdTime].map { $0 / .seconds(1) }
+      #expect(holds.map(\.minimumPressDuration) == waits)
     }
   }
 #endif
