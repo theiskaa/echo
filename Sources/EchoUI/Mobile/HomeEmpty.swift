@@ -93,7 +93,11 @@ struct HomeEmpty: View {
       Button {
         send(empty.action.event)
       } label: {
-        Label(empty.action.title, systemImage: empty.action.symbol)
+        if let symbol = empty.action.symbol {
+          Label(empty.action.title, systemImage: symbol)
+        } else {
+          Text(empty.action.title)
+        }
       }
       .buttonStyle(.capsule(.primary, .page, fills: true))
       if let other = empty.other {

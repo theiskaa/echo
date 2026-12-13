@@ -10,9 +10,9 @@ public struct HomeEmptyState: Equatable, Sendable {
   /// What to do on the Mac, a step each, with the names of what to choose there in bold.
   public var steps: [AttributedString]
   /// The one thing to do here: Scan Code where the device can scan, Add a Mac where it can't.
-  public var action: HomeEmptyAction
+  public var action: HomeAction
   /// The page for adding a Mac, beside Scan Code; nil where the action already opens it.
-  public var other: HomeEmptyAction?
+  public var other: HomeAction?
   /// Why Echo can't use the camera, over the action; nil while it can, hasn't asked yet, or the device has none.
   public var note: String?
   /// "Open Settings", under ``note``; nil where the person can't turn the camera on for Echo.
@@ -23,8 +23,8 @@ public struct HomeEmptyState: Equatable, Sendable {
     title: String,
     detail: String,
     steps: [AttributedString],
-    action: HomeEmptyAction,
-    other: HomeEmptyAction?,
+    action: HomeAction,
+    other: HomeAction?,
     note: String? = nil,
     openSettings: String? = nil
   ) {

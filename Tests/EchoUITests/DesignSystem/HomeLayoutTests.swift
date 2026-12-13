@@ -13,6 +13,47 @@ struct HomeLayoutTests {
     #expect(HomeLayout.picture(in: HomeLayout.wideCard * 2) == wide)
   }
 
+  @Test("the lockup stands in to where a centred column starts, and not at all where the column starts first")
+  func lockupInset() {
+    #expect(HomeLayout.lockupInset(column: 160, place: 44) == 116)
+    #expect(HomeLayout.lockupInset(column: 16, place: 16) == 0)
+    #expect(HomeLayout.lockupInset(column: 10, place: 16) == 0)
+  }
+
+  @Test("add a Mac stands the list's inset in from the trailing side with nothing reserved near it")
+  func addTrailing() {
+    let room = CGSize(width: 400, height: 800)
+    let side = HomeLayout.addButton
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: []) == HomeLayout.inset)
+    // A camera over the top trailing corner is far from the foot.
+    let camera = CGRect(x: 340, y: 0, width: 60, height: 60)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [camera]) == HomeLayout.inset)
+  }
+
+  @Test("add a Mac steps toward the leading side until it keeps its gap from a fold that would cross or touch it")
+  func addClearsFold() {
+    let room = CGSize(width: 400, height: 800)
+    let side = HomeLayout.addButton
+    let fold = CGRect(x: 380, y: 0, width: 40, height: 800)
+    let trailing = HomeLayout.addTrailing(side: side, in: room, clear: [fold])
+    #expect(trailing == room.width - fold.minX + HomeLayout.reservedGap)
+    let button = CGRect(x: room.width - trailing - side, y: 0, width: side, height: room.height)
+    let reach = button.insetBy(dx: -HomeLayout.reservedGap + 1, dy: 0)
+    #expect(!reach.intersects(fold))
+    // A fold just past the gap's reach leaves it where it was.
+    let clear = HomeLayout.inset + side + HomeLayout.reservedGap * 2
+    let far = CGRect(x: room.width - clear - 41, y: 0, width: 40, height: 800)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [far]) == HomeLayout.inset)
+  }
+
+  @Test("add a Mac never leaves the list's leading inset, however much the display reserves")
+  func addStaysInRoom() {
+    let room = CGSize(width: 200, height: 800)
+    let side = HomeLayout.addButton
+    let wide = CGRect(x: 10, y: 0, width: 190, height: 800)
+    #expect(HomeLayout.addTrailing(side: side, in: room, clear: [wide]) == room.width - side - HomeLayout.inset)
+  }
+
   @Test("the line between two rows starts under their words, as much further in as the tile grew with the text")
   func lineInset() {
     let grown = HomeLayout.lineInset(tileScale: 1.5) - HomeLayout.lineInset(tileScale: 1)

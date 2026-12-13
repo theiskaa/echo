@@ -56,34 +56,47 @@ enum HomePresenter {
         )
       }
     let none = read && card == nil && listed.isEmpty
+    let empty = none && !looking ? empty(here: facts.here, camera: camera) : nil
     return HomeState(
       title: HomeWords.title,
-      add: MacWords.addMacTitle,
+      add: empty == nil ? add(camera: camera) : nil,
       settings: MobileWords.settings,
       openNow: card,
       heading: card != nil && !listed.isEmpty ? HomeWords.all : nil,
       macs: listed,
       looking: none && looking ? MacWords.lookingForMacs : nil,
-      empty: none && !looking ? empty(here: facts.here, camera: camera) : nil,
+      empty: empty,
       hint: hasPaired ? HomeWords.hint : nil,
       menu: menu,
       editor: editor
     )
   }
 
+  // Add a Mac at the list's foot: it scans a Mac's code where the device can scan; where it can't, it opens the page
+  // for adding a Mac, which says why the camera can't and offers the other ways.
+  private static func add(camera: CameraAccess?) -> HomeAction {
+    let event: MobileEvent = scans(camera) ? .scan(.open) : .main(.select(.add))
+    return HomeAction(title: MacWords.addMacTitle, symbol: "qrcode.viewfinder", event: event)
+  }
+
+  // Whether the device can scan a Mac's code: it has a camera Echo may use, or may ask for.
+  private static func scans(_ camera: CameraAccess?) -> Bool {
+    camera == .notAsked || camera == .allowed
+  }
+
   // What the home says with no Mac: what to do on the Mac in two steps, then Scan Code with the page for adding a Mac
   // under it; or, where the device can't scan, that page alone, over it why the camera can't where it has one, with
   // Open Settings where the person said no and can say yes there.
   private static func empty(here: Here, camera: CameraAccess?) -> HomeEmptyState {
-    let scans = camera == .notAsked || camera == .allowed
-    let add = HomeEmptyAction(title: MacWords.addMacTitle, symbol: "plus", event: .main(.select(.add)))
-    let scan = HomeEmptyAction(title: MobileWords.scanCode, symbol: "qrcode.viewfinder", event: .scan(.open))
+    let canScan = scans(camera)
+    let add = HomeAction(title: MacWords.addMacTitle, symbol: nil, event: .main(.select(.add)))
+    let scan = HomeAction(title: MobileWords.scanCode, symbol: "qrcode.viewfinder", event: .scan(.open))
     return HomeEmptyState(
       title: HomeWords.firstMac,
       detail: HomeWords.firstMacDetail(here),
-      steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: scans)],
-      action: scans ? scan : add,
-      other: scans ? HomeEmptyAction(title: HomeWords.otherWays, symbol: "plus", event: add.event) : nil,
+      steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
+      action: canScan ? scan : add,
+      other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: add.event) : nil,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
       openSettings: camera == .denied ? MobileWords.openSettings : nil
     )

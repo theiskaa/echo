@@ -45,7 +45,8 @@
           On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this \(SampleDevice.current.name) at the \
           code.
           """
-        )
+        ),
+        otherWays: "Other ways to add a Mac"
       )
     }
 

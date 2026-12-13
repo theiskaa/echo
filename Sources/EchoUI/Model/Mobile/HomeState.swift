@@ -1,11 +1,13 @@
-/// The home on iOS, the list the window opens on: its title and the two buttons in its bar, the Mac a visit is open
-/// to, the other Macs under a heading only then, what it says while it has none, the hint under them, and each paired
-/// Mac's menu with the editor it opens.
+/// The home on iOS, the list the window opens on: its title and Settings in its bar, the button that adds a Mac at its
+/// foot, the Mac a visit is open to, the other Macs under a heading only then, what it says while it has none, the hint
+/// under them, and each paired Mac's menu with the editor it opens.
 public struct HomeState: Equatable, Sendable {
   /// "Echo".
   public var title: String
-  /// "Add a Mac", the bar's plus.
-  public var add: String
+  /// Add a Mac, the button that floats at the list's foot: it scans a Mac's code where the device can scan, and opens
+  /// the page for adding a Mac where it can't; nil while the home has no Mac, where its own buttons, or the page for
+  /// adding a Mac beside it, offer the same.
+  public var add: HomeAction?
   /// "Settings", the bar's gear.
   public var settings: String
   /// The Mac a visit is open to, once that Mac let this device in and until the visit ends.
@@ -29,7 +31,7 @@ public struct HomeState: Equatable, Sendable {
   /// Creates the home.
   public init(
     title: String,
-    add: String,
+    add: HomeAction?,
     settings: String,
     openNow: OpenNowState?,
     heading: String?,

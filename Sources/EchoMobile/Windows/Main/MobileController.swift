@@ -586,6 +586,9 @@ final class MobileController {
     case .scan(.failed):
       closeScan()
       cameraAccess = .unavailable
+    case .scan(.otherWays):
+      closeScan()
+      showAdd()
     }
   }
 

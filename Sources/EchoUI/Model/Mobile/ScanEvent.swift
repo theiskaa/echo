@@ -6,6 +6,8 @@ public enum ScanEvent: Equatable, Sendable {
   case read(CodeText)
   /// Cancel, or the sheet put away.
   case cancel
+  /// Other ways to add a Mac, under the camera: puts the sheet away and opens the page for adding a Mac.
+  case otherWays
   /// The camera couldn't start, or stopped by itself.
   case failed
 }

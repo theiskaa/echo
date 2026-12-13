@@ -96,7 +96,7 @@
     static func home(_ macs: [HomeMacState]) -> HomeState {
       HomeState(
         title: "Echo",
-        add: "Add a Mac",
+        add: HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)),
         settings: "Settings",
         openNow: nil,
         heading: nil,
@@ -204,8 +204,8 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        action: HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)),
-        other: HomeEmptyAction(title: "Other ways to add a Mac", symbol: "plus", event: .main(.select(.add)))
+        action: HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)),
+        other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .main(.select(.add)))
       )
     }
 
@@ -216,7 +216,7 @@
       empty.steps[1] = AttributedString(
         localized: "Back here, pair it from the Macs Echo finds, or type its Tailscale name."
       )
-      empty.action = HomeEmptyAction(title: "Add a Mac", symbol: "plus", event: .main(.select(.add)))
+      empty.action = HomeAction(title: "Add a Mac", symbol: nil, event: .main(.select(.add)))
       empty.other = nil
       empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
       empty.openSettings = "Open Settings"
@@ -242,7 +242,7 @@
       return state
     }
 
-    /// The home before the Macs this device knows are read: its title and its two buttons.
+    /// The home before the Macs this device knows are read: its title, Settings, and Add a Mac at its foot.
     static var mobileHomeReading: MobileMainState {
       atHome(mobileOpening)
     }
@@ -255,6 +255,7 @@
       var state = atHome(mobileAdd(page))
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
+      state.home.add = looking ? state.home.add : nil
       return state
     }
 
@@ -266,6 +267,7 @@
       page.scan?.line = "Type your Mac's Tailscale name below."
       var state = atHome(mobileAdd(page))
       state.home.empty = homeEmptyCameraDenied
+      state.home.add = nil
       return state
     }
 

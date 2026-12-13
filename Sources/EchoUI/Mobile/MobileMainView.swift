@@ -109,6 +109,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       if let scan = state.scan {
         ScanSheet(state: scan) {
           send(.scan(.cancel))
+        } otherWays: {
+          send(.scan(.otherWays))
         } camera: {
           camera
         }

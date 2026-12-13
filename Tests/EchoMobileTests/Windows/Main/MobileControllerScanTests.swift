@@ -227,6 +227,21 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.wait != nil)
   }
 
+  @Test("other ways to add a Mac, under the camera, puts the sheet away and opens the page for adding a Mac")
+  func otherWays() async throws {
+    let (controller, _) = try await window(paired: [studio])
+    controller.send(.main(.select(.mac("studio.local"))))
+    controller.send(.goBack)
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    #expect(controller.state.scan?.otherWays == "Other ways to add a Mac")
+    controller.send(.scan(.otherWays))
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
+    #expect(controller.state.selected == .add)
+    #expect(controller.state.front == .page)
+  }
+
   @Test("a code read once the sheet is down opens nothing")
   func lateRead() async throws {
     let (controller, _) = try await scanning()

@@ -34,20 +34,26 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
-  /// The text style Echo's name grows with beside its mark, the bar's title, and the mark's height there at the
-  /// default text size: the bar's own title, the headline at 17 pt, and its cap height, 17 pt × 0.705.
-  static let lockupGrowth = Font.TextStyle.headline
-  static let lockupCapHeight: CGFloat = 12
+  /// The text style Echo's name grows with beside its mark, the bar's title at its leading end, and the mark's height
+  /// there at the default text size: a touch larger than the bar's own title, the third title at 20 pt, and its cap
+  /// height, 20 pt × 0.705.
+  static let lockupGrowth = Font.TextStyle.title3
+  static let lockupCapHeight: CGFloat = 14
   /// Between the mark and the name.
   static let lockupGap = Spacing.xs + Spacing.xxs
-  /// The largest text size the lockup grows to, as the bar's own title stops growing: the headline at 23 pt, which
-  /// the bar's row holds with room to spare, so it is never cut.
+  /// The largest text size the lockup and Add a Mac grow to, as the bar's own title stops growing: the third title
+  /// at 26 pt, which the bar's row holds, so it is never cut.
   static let lockupLargest = DynamicTypeSize.xxxLarge
-  /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row also
-  /// holds the window's controls before Settings, so the lockup stands centred clear of both ends. Measured on iPadOS
-  /// 26.5 in a window: the controls and Settings take the row's first 101 points, Add a Mac and the sidebar's button
-  /// its last 112, and the lockup between them is 63 wide.
+  /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row
+  /// holds the window's controls and the lockup at its leading end, and Settings and the sidebar's button at its
+  /// trailing end.
   static let listColumn: CGFloat = 344
+  /// Add a Mac, floating at the foot of the list's room at its trailing side: its side at the default text size, and
+  /// how far it stands up from that foot, which is above the home indicator.
+  static let addButton: CGFloat = 56
+  static let addLift = Spacing.s
+  /// The least gap kept between Add a Mac and a fold or a camera the display reserves.
+  static let reservedGap = Spacing.m
   /// The app's icon over what the home says while it knows no Mac.
   static let emptyIcon: CGFloat = 72
   /// Above and below the home's sections.
@@ -85,6 +91,46 @@ enum HomeLayout {
   /// - Returns: The height, inside the list's padding.
   static func emptyHeight(in room: CGFloat) -> CGFloat {
     max(.zero, room - listPadding * 2)
+  }
+
+  /// How far Echo's lockup stands in from its place in the bar, so it starts where the list's column does: on a phone
+  /// held sideways and in a wide window the column stands centred, far in from the bar's leading side.
+  ///
+  /// - Parameters:
+  ///   - column: Where the list's column starts across the window.
+  ///   - place: Where the bar's place for the lockup starts across the window.
+  /// - Returns: The inset; none where the column starts before the place.
+  static func lockupInset(column: CGFloat, place: CGFloat) -> CGFloat {
+    max(.zero, column - place)
+  }
+
+  /// How far Add a Mac stands in from the trailing side of the list's room: the list's inset, or further, so it keeps
+  /// ``reservedGap`` clear of each place the display reserves, as the fold of a device partly open, that its place at
+  /// the room's foot would come near.
+  ///
+  /// - Parameters:
+  ///   - side: The button's side.
+  ///   - room: The list's room, inside its safe area.
+  ///   - reserved: The places the display reserves, in the room's space, each with its margins, its leading side's
+  ///     distance measured from the room's leading side.
+  /// - Returns: The distance from the room's trailing side to the button's, never so far that the button leaves the
+  ///   room's leading inset.
+  static func addTrailing(side: CGFloat, in room: CGSize, clear reserved: [CGRect]) -> CGFloat {
+    var trailing = inset
+    var moved = true
+    while moved {
+      moved = false
+      let place = CGRect(x: room.width - trailing - side, y: room.height - addLift - side, width: side, height: side)
+        .insetBy(dx: -reservedGap, dy: -reservedGap)
+      for region in reserved where region.intersects(place) {
+        let clear = room.width - region.minX + reservedGap
+        if clear > trailing {
+          trailing = clear
+          moved = true
+        }
+      }
+    }
+    return min(trailing, max(inset, room.width - side - inset))
   }
 
   /// Where the line between two rows that share a card starts: past the tile, under the words.

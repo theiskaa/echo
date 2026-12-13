@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title, the gear that opens
-/// Settings at the bar's leading end and the plus that adds a Mac at its trailing end; the Mac a visit is open to under
-/// "Open now"; the other Macs, under "All" only then; and one line that says what holding a Mac does. One column wide
-/// the rows share a card, a tap on a row does what its end shows, and the home stands on the ground of a page of lists.
-/// With room for the list and the page each row stands alone, a tap chooses it and it is drawn chosen while its page
-/// shows beside. A paired Mac's row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name
-/// and icon by the row, Details shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the
-/// row's actions. Pulling the list down looks for the Macs again. It says whether the open Mac's card is in sight, as
-/// it comes on screen and as it goes: while the list is, and the card is scrolled into it.
+/// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
+/// line with the list, and the gear that opens Settings at its trailing end; the Mac a visit is open to under "Open
+/// now"; the other Macs, under "All" only then; one line that says what holding a Mac does; and Add a Mac floating at
+/// the foot of the list at its trailing side, clear of any fold or camera the display reserves there, the list
+/// scrolling under it and ending above it. One column wide the rows share a card, a tap on a row does what its end
+/// shows, and the home stands on the ground of a page of lists. With room for the list and the page each row stands
+/// alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's row, held, opens a menu
+/// at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details shows its page, and Forget
+/// asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs
+/// again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and
+/// the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -22,10 +24,15 @@ struct HomeList<Live: View>: View {
   let send: (MobileEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
+  // Add a Mac's side, as it grows with text, for keeping it clear of what the display reserves.
+  @ScaledMetric(relativeTo: .title) private var addSide = HomeLayout.addButton
   // The Mac whose Forget was tapped in its menu, while its question is up.
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
+  // Where the list's column and the bar's place for the lockup start across the window.
+  @State private var columnLeading: CGFloat = 0
+  @State private var lockupLeading: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -52,6 +59,11 @@ struct HomeList<Live: View>: View {
           menuHint
         }
         .frame(maxWidth: column(in: room.size), alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.frame(in: .global).minX
+        } action: { leading in
+          columnLeading = leading
+        }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
         .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
@@ -59,6 +71,14 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
       }
       .refreshable { send(.main(.lookAgain)) }
+      .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: .zero) {
+        if let add = home.add {
+          HomeAddButton(add: add, send: send)
+            .dynamicTypeSize(...HomeLayout.lockupLargest)
+            .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: reserved(in: room)))
+            .padding(.bottom, HomeLayout.addLift)
+        }
+      }
     }
     .background {
       if oneColumn {
@@ -73,16 +93,14 @@ struct HomeList<Live: View>: View {
     // The title stays for VoiceOver and the app switcher; the bar shows the lockup in its place.
     .navigationTitle(home.title)
     .toolbarTitleDisplayMode(.inline)
+    // With the editor's role the system's bar keeps the title's place at its leading side, in any room.
+    .toolbarRole(.editor)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        HomeLockup(name: home.title)
-          .dynamicTypeSize(...HomeLayout.lockupLargest)
-      }
-      ToolbarItem(placement: .navigation) {
-        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+        lockup
       }
       ToolbarItem(placement: .primaryAction) {
-        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
+        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
       }
     }
   }
@@ -101,6 +119,42 @@ struct HomeList<Live: View>: View {
           }
       }
       .transition(entrance)
+    }
+  }
+
+  // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
+  private var lockup: some View {
+    HomeLockup(name: home.title)
+      .dynamicTypeSize(...HomeLayout.lockupLargest)
+      .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
+      // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.frame(in: .global).minX
+      } action: { leading in
+        lockupLeading = leading
+      }
+  }
+
+  // The places the display reserves in the list's room, each with its margins, as the fold of a device partly open
+  // or a camera over the screen: only those in force now.
+  private func reserved(in room: GeometryProxy) -> [CGRect] {
+    guard #available(iOS 27.1, macOS 27.1, *) else {
+      return []
+    }
+    let kinds: [ReservedRegion.Kind] = [.division, .occlusion]
+    return kinds.flatMap { kind in
+      room.reservedRegions(kind: kind)
+        .filter(\.isActive)
+        .map { region in
+          let margins = region.margins
+          return CGRect(
+            x: region.frame.minX - margins.leading,
+            y: region.frame.minY - margins.top,
+            width: region.frame.width + margins.leading + margins.trailing,
+            height: region.frame.height + margins.top + margins.bottom
+          )
+        }
     }
   }
 

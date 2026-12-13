@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// The sheet that scans a Mac's code on iOS: a bar with its title and Cancel, the camera, and under it how to scan, or
-/// for a moment what was wrong with the last read. After a read that opens a visit the sheet stays, so the person
-/// keeps looking where they scanned: the camera gives way to a tick in a green ring where the code was, over the
-/// Mac's name, and a card rises from the foot that says where the visit stands, with the sheet's one Cancel, which
-/// leaves the bar for it. It is generic
-/// over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the
-/// one Help › Gestures' sheet has.
+/// for a moment what was wrong with the last read, over the way to the page for adding a Mac by the other ways. After a
+/// read that opens a visit the sheet stays, so the person keeps looking where they scanned: the camera gives way to a
+/// tick in a green ring where the code was, over the Mac's name, and a card rises from the foot that says where the
+/// visit stands, with the sheet's one Cancel, which leaves the bar for it. It is generic over the camera's view, as
+/// ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the one Help › Gestures' sheet
+/// has.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   let cancel: () -> Void
+  /// Other ways to add a Mac: puts the sheet away for the page for adding a Mac.
+  let otherWays: () -> Void
   @ViewBuilder let camera: Camera
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -29,14 +31,20 @@ struct ScanSheet<Camera: View>: View {
         }
       }
       .padding(.horizontal, SettingsLayout.columnInset.leading)
-      under
-        .font(Typography.small)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        .padding(SettingsLayout.columnInset)
-        .opacity(state.wait == nil ? 1 : 0)
-        .accessibilityHidden(state.wait != nil)
+      VStack(spacing: Spacing.xs) {
+        under
+          .font(Typography.small)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+        Button(state.otherWays, action: otherWays)
+          .font(Typography.body)
+          .buttonStyle(.borderless)
+          .frame(minHeight: ControlLayout.pageButton)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(SettingsLayout.columnInset)
+      .opacity(state.wait == nil ? 1 : 0)
+      .accessibilityHidden(state.wait != nil)
     }
     .overlay(alignment: .bottom) {
       if let wait = state.wait {
@@ -91,6 +99,7 @@ struct ScanSheet<Camera: View>: View {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanSheets, id: \.name) { sample in
         ScanSheet(state: sample.state) {
+        } otherWays: {
         } camera: {
           ScanStandIn()
         }
@@ -103,6 +112,7 @@ struct ScanSheet<Camera: View>: View {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanWaits, id: \.name) { sample in
         ScanSheet(state: sample.state) {
+        } otherWays: {
         } camera: {
           ScanStandIn()
         }

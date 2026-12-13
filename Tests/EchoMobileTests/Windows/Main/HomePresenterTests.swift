@@ -162,7 +162,7 @@ struct HomePresenterTests {
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )
-    #expect(empty.action == HomeEmptyAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
+    #expect(empty.action == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
     #expect(empty.other?.title == "Other ways to add a Mac")
     #expect(empty.other?.event == .main(.select(.add)))
     #expect(shown.looking == nil)
@@ -188,6 +188,40 @@ struct HomePresenterTests {
       #expect(empty.other?.title == other)
     }
     #expect(home([], hasPaired: false, camera: nil).empty?.note == nil)
+  }
+
+  @Test("add a Mac floats at the list's foot with the scan symbol and scans where the device can, else opens its page")
+  func addFloats() throws {
+    let cameras: [(CameraAccess?, MobileEvent)] = [
+      (.notAsked, .scan(.open)),
+      (.allowed, .scan(.open)),
+      (.denied, .main(.select(.add))),
+      (.restricted, .main(.select(.add))),
+      (.unavailable, .main(.select(.add))),
+      (nil, .main(.select(.add))),
+    ]
+    for (camera, event) in cameras {
+      let add = try #require(home([studio], camera: camera).add)
+      #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: event))
+    }
+    #expect(home([], looking: true).add != nil)
+    #expect(home([], read: false).add != nil)
+  }
+
+  @Test("with no Macs the home holds its own buttons, or has the page for adding a Mac beside it, and no add a Mac")
+  func noMacsNoFloatingAdd() {
+    #expect(home([], hasPaired: false).add == nil)
+    #expect(home([], hasPaired: false, camera: .denied).add == nil)
+  }
+
+  @Test("no button of the home that adds a Mac shows a plus")
+  func noPlus() throws {
+    for camera: CameraAccess? in [.notAsked, .denied, nil] {
+      let empty = try #require(home([], hasPaired: false, camera: camera).empty)
+      let actions = [home([studio], camera: camera).add, empty.action, empty.other].compactMap(\.self)
+      #expect(!actions.isEmpty)
+      #expect(actions.allSatisfy { $0.symbol != "plus" })
+    }
   }
 
   @Test("with no Macs once the camera can't scan, the home says why, with Open Settings only where the person said no")

@@ -272,7 +272,8 @@ enum MobilePresenter {
     }
   }
 
-  // The scan sheet: under its camera how to scan, or what was wrong with the last read; and, while it waits on the Mac
+  // The scan sheet: under its camera how to scan, or what was wrong with the last read, and the way to the page for
+  // adding a Mac; and, while it waits on the Mac
   // just scanned, what was scanned and where that Mac's visit stands: connecting until the Mac has the code's proof,
   // then waiting for Allow there.
   private static func scanSheet(_ scan: ScanFacts, visit: VisitShown?, here: Here) -> ScanSheetState {
@@ -290,7 +291,13 @@ enum MobilePresenter {
         cancel: MobileWords.cancel
       )
     }
-    return ScanSheetState(title: MobileWords.scanTitle, cancel: MobileWords.cancel, under: under, wait: wait)
+    return ScanSheetState(
+      title: MobileWords.scanTitle,
+      cancel: MobileWords.cancel,
+      under: under,
+      otherWays: HomeWords.otherWays,
+      wait: wait
+    )
   }
 
   // Under the title of the page for adding a Mac where the device can scan: what to do on the Mac and Scan Code; or,
