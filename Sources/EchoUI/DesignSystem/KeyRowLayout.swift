@@ -131,6 +131,10 @@ public enum KeyRowLayout {
   static let tipCorner: CGFloat = 16
   /// Above and below the paste tip's words.
   static let tipPadding: CGFloat = 8
-  /// Inside the strip of typed text, round its words and buttons.
+  /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and
+  /// buttons.
   static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)
+  /// A key's face in Line, of its ink, where the key acts on the Mac and not on the line: quiet, as a key that is off
+  /// reads, so the row says the mode too.
+  static let quiet = ControlLayout.disabled
 }

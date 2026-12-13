@@ -17,6 +17,8 @@ nonisolated struct TypingShown: Equatable {
   var line = false
   /// Whether Echo's keyboard is up while controlling, when Live · Line shows.
   var keyboardUp = false
+  /// Where the keyboard's caret stands in what waits here, in characters, composition included; nil for its end.
+  var caret: Int?
 
   /// What the strip shows of `buffer` and `hold`.
   ///
@@ -33,10 +35,19 @@ nonisolated struct TypingShown: Equatable {
     attempts = hold.attempts
     line = hold.line
     self.keyboardUp = keyboardUp
+    caret = Self.caret(buffer)
   }
 
   /// Nothing typed.
   init() {}
+
+  // The caret in what waits here, in characters: the selection's end, less the tail before it, inside what waits.
+  private static func caret(_ buffer: TypingBuffer) -> Int {
+    let unsent = buffer.unsent
+    let units = min(max(buffer.selection.upperBound - buffer.tail.utf16.count, .zero), unsent.utf16.count)
+    let index = unsent.utf16.index(unsent.utf16.startIndex, offsetBy: units)
+    return unsent[..<index].count
+  }
 
   /// What keeps the waiting text from going as it shows, which the person edits away first.
   var problem: TextSending.Problem? {

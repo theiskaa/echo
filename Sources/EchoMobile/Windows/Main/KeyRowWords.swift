@@ -286,23 +286,6 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is closed"
   )
 
-  static let send = String(localized: "Send", comment: "Typing strip: sends the text waiting there to the Mac")
-  static let sendAndReturn = String(
-    localized: "Send and Return",
-    comment: "Typing strip, VoiceOver: sends the text waiting there to the Mac, then Return"
-  )
-  static let sendHere = String(
-    localized: "Send Here",
-    comment: "Typing strip: sends the text to where the Mac's focus is now, which may have changed since it was typed"
-  )
-  static let sendHereAndReturn = String(
-    localized: "Send Here and Return",
-    comment: "Typing strip, VoiceOver: sends the text to where the Mac's focus is now, then Return"
-  )
-  static let clear = String(
-    localized: "Clear",
-    comment: "Typing strip: empties the text waiting there, sending nothing"
-  )
   static let typingMode = String(localized: "Typing", comment: "Typing strip, VoiceOver: the choice of Live or Line")
   static let live = String(
     localized: "Live",
@@ -314,11 +297,11 @@ nonisolated enum KeyRowWords {
   )
   static let insert = String(
     localized: "Insert",
-    comment: "Typing strip, Line: puts the line in on the Mac, with no Return"
+    comment: "Typing row, VoiceOver: the ↑ circle, which puts the line or spoken words in on the Mac, with no Return"
   )
   static let insertAndReturn = String(
     localized: "Insert and Return",
-    comment: "Typing strip, Line: puts the line in on the Mac, then presses Return"
+    comment: "Typing row, VoiceOver: the ↩ circle, which puts the line or the spoken words in on the Mac, then Return"
   )
   static let insertHere = String(
     localized: "Insert Here",
@@ -335,7 +318,7 @@ nonisolated enum KeyRowWords {
   /// - Returns: The words.
   static func linePlaceholder(_ name: String) -> String {
     String(
-      localized: "Write a line for \(name)",
+      localized: "Line for \(name)",
       comment: "Typing strip, Line: shown while nothing is written yet; the name is the Mac's"
     )
   }
@@ -402,6 +385,6 @@ nonisolated enum KeyRowWords {
   )
   static let discard = String(
     localized: "Discard",
-    comment: "Typing strip: lets text that may not have reached the Mac go, sent nowhere"
+    comment: "Typing row: lets the words waiting there, or text that may not have reached the Mac, go, sent nowhere"
   )
 }

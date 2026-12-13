@@ -1,11 +1,11 @@
 #if DEBUG
   extension PreviewStates {
-    /// The strip of typed text: dictation waiting, an input method composing inside it, text kept through a pause, and
-    /// text with a line break that can't go until it is removed.
+    /// The typing row: dictation waiting, an input method composing inside it, text kept through a pause, text with a
+    /// line break that can't go until it is removed, Live, and Line empty, with a line and with a long one.
     static var typingStrips: [TypingStripState] {
       [
         stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts, stripLive,
-        stripLine, stripLineEmpty,
+        stripLine, stripLineLong, stripLineLonger, stripLineEmpty,
       ]
     }
 
@@ -16,13 +16,29 @@
       return strip
     }
 
-    /// A line written in Line, ready to insert, with or without Return.
+    /// A line written in Line, ready to insert, with or without Return, the caret at its end.
     static var stripLine: TypingStripState {
-      var strip = strip("Thanks, I'll look at it tomorrow morning", composing: "", note: nil, canSend: true)
+      line("Run the tests again")
+    }
+
+    /// A line of three lines on a phone, the field grown upward.
+    static var stripLineLong: TypingStripState {
+      line("Run the tests again and tell me what failed in checkout")
+    }
+
+    /// A line longer than the field's most lines on a phone, scrolled to its end; three lines in an iPad's column.
+    static var stripLineLonger: TypingStripState {
+      line(
+        "Run the tests again and tell me what failed in checkout, then fix the discount rounding, "
+          + "run them once more and push it when they pass"
+      )
+    }
+
+    private static func line(_ words: String) -> TypingStripState {
+      var strip = strip(words, composing: "", note: nil, canSend: true)
       strip.modes = modes(line: true, canSwitch: false)
-      strip.send = "Insert"
-      strip.sendAndReturn = "Insert and Return"
-      strip.placeholder = "Write a line for Studio"
+      strip.placeholder = "Line for Studio"
+      strip.caret = words.count
       return strip
     }
 
@@ -32,6 +48,7 @@
       strip.waiting = ""
       strip.canSend = false
       strip.modes = modes(line: true, canSwitch: true)
+      strip.caret = .zero
       return strip
     }
 
@@ -44,9 +61,12 @@
       strip("Run the tests again and tell me what failed", composing: "", note: nil, canSend: true)
     }
 
-    /// An input method composing a word in the middle of what waits.
+    /// An input method composing a word in the middle of a line, the caret at the composition's end.
     static var stripComposing: TypingStripState {
-      strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
+      var strip = strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
+      strip.modes = modes(line: true, canSwitch: false)
+      strip.caret = "今日はてんき".count
+      return strip
     }
 
     /// Text kept through a pause.
@@ -64,7 +84,7 @@
       )
     }
 
-    /// Text whose place on the Mac may have changed since it was typed: it goes only by Send Here.
+    /// Text whose place on the Mac may have changed since it was typed: it goes only by Insert Here.
     static var stripMoved: TypingStripState {
       var strip = strip(
         "deploy now",
@@ -72,8 +92,8 @@
         note: "Where this goes on Studio may have changed. Check before you send it.",
         canSend: true
       )
-      strip.send = "Send Here"
-      strip.sendAndReturn = "Send Here and Return"
+      strip.send = "Insert Here"
+      strip.sendAndReturn = "Insert Here and Return"
       return strip
     }
 
@@ -98,13 +118,22 @@
         TypingStripAttempt(text: "and push it", detail: "May not have reached Studio."),
       ]
       strip.edit = "Edit"
-      strip.discard = "Discard"
       return strip
     }
 
-    /// Studio's picture while controlling, with the strip over the keys row.
+    /// Studio's picture while controlling, with the typing row over the keys row, whose keys that act on the Mac go
+    /// quiet in Line.
     static func mobileKeysStrip(_ strip: TypingStripState, row: KeyRowState = keyRow) -> MobileMainState {
-      var state = mobileKeys(PreviewStates.keyRowTyping(row))
+      var row = PreviewStates.keyRowTyping(row)
+      if strip.line {
+        let actsOnTheMac = row.left + row.middle
+        row.caps = row.caps.map { cap in
+          var cap = cap
+          cap.quiet = actsOnTheMac.contains(cap.key)
+          return cap
+        }
+      }
+      var state = mobileKeys(row)
       state.strip = strip
       return state
     }
@@ -121,10 +150,10 @@
         composing: composing,
         after: after,
         note: note,
-        send: "Send",
-        sendAndReturn: "Send and Return",
-        clear: "Clear",
-        canSend: canSend
+        send: "Insert",
+        sendAndReturn: "Insert and Return",
+        canSend: canSend,
+        discard: "Discard"
       )
     }
   }

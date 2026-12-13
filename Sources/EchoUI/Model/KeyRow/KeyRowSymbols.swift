@@ -48,8 +48,12 @@ public enum KeyRowSymbols {
   public static let trackpadMode = "rectangle.and.hand.point.up.left"
   /// The soft keyboard.
   public static let keyboard = "keyboard"
-  /// Send and Return, on the strip of typed text.
-  static let sendAndReturn = "return"
+  /// Insert, the typing row's ↑ circle, where Messages sends.
+  static let insert = "arrow.up"
+  /// Insert and Return, the typing row's ↩ circle.
+  static let insertAndReturn = "arrow.turn.down.left"
+  /// Discard, leading the typing row while words wait outside Line.
+  static let discard = "xmark"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps.

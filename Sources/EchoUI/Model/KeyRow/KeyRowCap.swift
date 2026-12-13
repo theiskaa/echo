@@ -21,6 +21,9 @@ public struct KeyRowCap: Equatable, Sendable {
   /// On ⌘, which shows the Mac's commands when held: the name of its action that shows them, "Show Commands", and
   /// its finger is told as it moves; nil on any other key.
   public var commands: String?
+  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line. It still
+  /// presses.
+  public var quiet: Bool
 
   /// Creates a key.
   public init(
@@ -32,7 +35,8 @@ public struct KeyRowCap: Equatable, Sendable {
     latch: Latch? = nil,
     parts: [KeyRowCap] = [],
     isOn: Bool = false,
-    commands: String? = nil
+    commands: String? = nil,
+    quiet: Bool = false
   ) {
     self.key = key
     self.face = face
@@ -43,6 +47,7 @@ public struct KeyRowCap: Equatable, Sendable {
     self.parts = parts
     self.isOn = isOn
     self.commands = commands
+    self.quiet = quiet
   }
 
   /// The name its callout shows beside its face, and More's tray under it: none where the face already says it, as

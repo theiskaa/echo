@@ -8,8 +8,8 @@ import SwiftUI
 /// the tray and the tip. The panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``),
 /// its commands and ⌘'s finger told in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``).
 /// While a finger holds the arrows' joystick its other keys dim. While input doesn't go to the Mac its keys, tray and
-/// tip are dimmed and take no touch; the strip stays as it is. A phone's or a folded Duo's row is this one at their
-/// width.
+/// tip are dimmed and take no touch; the strip stays as it is. In Line the keys that act on the Mac and not on the
+/// line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -74,7 +74,9 @@ struct KeyRow<Strip: View>: View {
               .disabled(!state.isEnabled)
               .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
+                // Centred over the row, as the row's cards are where they fit.
                 strip
+                  .frame(maxWidth: .infinity)
                   .transition(trayMotion)
               }
             }

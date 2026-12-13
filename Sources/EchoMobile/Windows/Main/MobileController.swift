@@ -1238,7 +1238,8 @@ final class MobileController {
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
-      hardwareKeyboard: pane.input.hardwareKeyboard
+      hardwareKeyboard: pane.input.hardwareKeyboard,
+      line: pane.input.typed.line && pane.input.typed.keyboardUp
     )
   }
 
