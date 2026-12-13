@@ -43,6 +43,8 @@ public actor ViewerSession {
   let elapsed: @Sendable () -> Duration
   let playback: Playback
   let arrivals = ArrivalTally()
+  // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
+  let measure = ViewerMeasure()
   let outbox = InputOutbox()
   // What the app asked, set from it without waiting. One task tells the shared Mac what it is to be told, woken by
   // `asked`, so a cap or focus wanted leaves before the viewport given after it and the newest is the last the Mac

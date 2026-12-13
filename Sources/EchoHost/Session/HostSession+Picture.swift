@@ -73,7 +73,15 @@ extension HostSession {
   /// - Throws: ``LinkError`` when the link ends.
   func send() async throws(LinkError) {
     var departures = DepartureTally()
+    var measure = HostMeasure()
+    // The run's last moments are logged however the session ends.
+    defer {
+      if let line = measure.last(at: HostTime.now()) {
+        Log.picture.notice("Measured: \(line, privacy: .public)")
+      }
+    }
     for await encoded in capturing.frames {
+      let waiting = capturing.frames.count
       var flags: FrameFlags = encoded.isKey ? .keyFrame : []
       if encoded.isSharpening {
         flags.insert(.sharpening)
@@ -100,11 +108,17 @@ extension HostSession {
       if LinkEstimate.isBlocked(waited: handed - handing) {
         capturing.blocked(handed)
       }
+      // The link has it: the picture may make the next, told after any cut so the next is sized to it.
+      capturing.frames.passedOn()
       // The second before this frame: after a still spell it may have ended long before this frame began to leave.
       if let line = departures.line(at: handing) {
         Log.picture.notice("Left: \(line, privacy: .public)")
       }
       departures.left(encodedAt: encoded.encodedAt, handing: handing, handed: handed)
+      if let line = measure.line(at: handing) {
+        Log.picture.notice("Measured: \(line, privacy: .public)")
+      }
+      measure.left(encoded, handing: handing, handed: handed, waiting: waiting, dropped: capturing.frames.dropped)
     }
   }
 

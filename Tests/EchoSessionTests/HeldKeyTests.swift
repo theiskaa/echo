@@ -24,7 +24,7 @@ struct HeldKeyTests {
     let heard = Recorder<KeyRepeatPace>()
     // What the shared Mac posted, with its finish, the let go of everything held there, as nil.
     let posted = Recorder<InputMessage?>()
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -36,7 +36,7 @@ struct HeldKeyTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,

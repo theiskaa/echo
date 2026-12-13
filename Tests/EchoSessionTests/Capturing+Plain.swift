@@ -1,3 +1,4 @@
+import EchoLink
 import EchoWire
 
 @testable import EchoHost
@@ -14,7 +15,7 @@ extension Capturing {
     sideSent: @escaping @Sendable (_ bytes: Int, _ at: UInt64) -> Void,
     keyFrame: @escaping @Sendable (_ generation: UInt32) -> Void,
     finish: @escaping @Sendable () async -> Void,
-    frames: AsyncStream<EncodedFrame>,
+    frames: FrameQueue<EncodedFrame>,
     notices: AsyncStream<Notice>,
     displayChanges: AsyncStream<Void>
   ) {

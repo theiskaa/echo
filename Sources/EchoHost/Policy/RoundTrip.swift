@@ -23,14 +23,9 @@ struct RoundTrip {
   private var recent: [(ns: UInt64, at: UInt64)] = []
 
   /// How much the path's round trip swings by itself, as Wi-Fi does: the fifth of the way down from the top of the
-  /// last few seconds of probes, over their least. A delay within this is the path, not a queue.
-  var jitter: UInt64 {
-    guard history.count >= Self.historyCount / 4, let least = history.min() else {
-      return 0
-    }
-    let sorted = history.sorted()
-    return sorted[(sorted.count - 1) * 4 / 5] - least
-  }
+  /// last few seconds of probes, over their least. A delay within this is the path, not a queue. Worked out as each
+  /// probe comes, as every frame's log notes read it.
+  private(set) var jitter: UInt64 = 0
 
   /// The round trip with no queue, once one has been measured.
   var base: UInt64? {
@@ -58,6 +53,7 @@ struct RoundTrip {
     if history.count > Self.historyCount {
       history.removeFirst()
     }
+    jitter = Self.swing(of: history)
     recent.append((ns, at))
     if recent.count > Self.recentCount {
       recent.removeFirst()
@@ -79,5 +75,13 @@ struct RoundTrip {
       self.least = (floor, at)
       leastMeanwhile = nil
     }
+  }
+
+  private static func swing(of history: [UInt64]) -> UInt64 {
+    guard history.count >= historyCount / 4, let least = history.min() else {
+      return 0
+    }
+    let sorted = history.sorted()
+    return sorted[(sorted.count - 1) * 4 / 5] - least
   }
 }

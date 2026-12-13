@@ -13,10 +13,26 @@ extension ModelledLink {
       case probe
       case probed(sent: UInt64, reached: UInt64)
       case wake
+      case handed
+    }
+
+    // A frame encoded and waiting for the link to take it.
+    private struct Waiting {
+      let id: UInt32
+      let capturedAt: UInt64
+      let encodedAt: UInt64
+      let qp: UInt8
+      let sharpening: Bool
+      let bytes: Int
+      let rate: Int
+      let delivered: Int
+      let ahead: Int
     }
 
     private struct Sent {
       let capturedAt: UInt64
+      let encodedAt: UInt64
+      let taken: UInt64
       let arrived: UInt64
       let qp: UInt8
       let sharpening: Bool
@@ -48,6 +64,10 @@ extension ModelledLink {
     private var ids: UInt32 = 0
     private var linkFree: UInt64 = 0
     private var out: Set<UInt32> = []
+    // Frames encoded and not yet taken by the link, and whether one is being handed over now.
+    private var outbox: [Waiting] = []
+    private var handing = false
+    private var deepest = 0
     private var sent: [Sent] = []
     // One wake-up at a time, as the picture keeps one timer: an earlier moment replaces a later one.
     private var wake: UInt64?
@@ -102,6 +122,10 @@ extension ModelledLink {
         proceed(now)
       case .encoded:
         encoded(at: now)
+      case .handed:
+        handing = false
+        hand(at: now)
+        proceed(now)
       case .acknowledged(let id, let received):
         out.remove(id)
         schedule.acknowledged(id, received: received, at: now)
@@ -115,8 +139,7 @@ extension ModelledLink {
       }
     }
 
-    // The frame out of the encoder goes onto the link behind what is still crossing it, and its acknowledgement comes
-    // back once it arrived.
+    // The frame out of the encoder waits for the link to take it, behind any that wait already.
     private mutating func encoded(at now: UInt64) {
       guard let frame = encoding else {
         return
@@ -135,22 +158,75 @@ extension ModelledLink {
         at: now
       )
       out.insert(frame.id)
-      let departs = max(now, linkFree)
-      linkFree = departs + UInt64(Double(bytes) / rate(at: departs) * 1e9)
-      let arrives = Self.across(linkFree + link.oneWay, forth)
-      sent.append(
-        Sent(
+      // A key frame takes the place of frames still waiting for the link, as the picture's queue does.
+      if frame.key {
+        for left in outbox {
+          out.remove(left.id)
+          schedule.superseded(left.id)
+        }
+        outbox = []
+      }
+      outbox.append(
+        Waiting(
+          id: frame.id,
           capturedAt: frame.capturedAt,
-          arrived: arrives,
+          encodedAt: now,
           qp: frame.qp,
           sharpening: frame.sharpening,
+          bytes: bytes,
           rate: schedule.linkRate,
           delivered: schedule.delivered ?? 0,
           ahead: ahead
         )
       )
-      push(Self.across(arrives + link.oneWay, back), .acknowledged(id: frame.id, received: arrives))
+      deepest = max(deepest, outbox.count)
+      if !handing {
+        hand(at: now)
+      }
       proceed(now)
+    }
+
+    // The link takes the next frame waiting once its buffer has room for it, and its bytes go behind what is still
+    // crossing; its acknowledgement comes back once it arrived.
+    private mutating func hand(at now: UInt64) {
+      guard !outbox.isEmpty else {
+        return
+      }
+      let frame = outbox.removeFirst()
+      handing = true
+      let handed = fits(frame.bytes, from: now)
+      if LinkEstimate.isBlocked(waited: handed - now) {
+        schedule.blocked(at: handed)
+      }
+      let departs = max(handed, linkFree)
+      linkFree = departs + UInt64(Double(frame.bytes) / rate(at: departs) * 1e9)
+      let arrives = Self.across(linkFree + link.oneWay, forth)
+      sent.append(
+        Sent(
+          capturedAt: frame.capturedAt,
+          encodedAt: frame.encodedAt,
+          taken: now,
+          arrived: arrives,
+          qp: frame.qp,
+          sharpening: frame.sharpening,
+          rate: frame.rate,
+          delivered: frame.delivered,
+          ahead: frame.ahead
+        )
+      )
+      push(Self.across(arrives + link.oneWay, back), .acknowledged(id: frame.id, received: arrives))
+      push(handed, .handed)
+    }
+
+    // When the link's buffer has room for a frame of `bytes`: at once without a buffer, else once what still waits to
+    // cross it, with the frame, fits.
+    private func fits(_ bytes: Int, from now: UInt64) -> UInt64 {
+      guard let buffer = link.buffer, linkFree > now else {
+        return now
+      }
+      let room = Double(max(0, buffer - bytes)) / rate(at: now) * 1e9
+      let at = linkFree > UInt64(room) ? linkFree - UInt64(room) : 0
+      return max(now, at)
     }
 
     // What the schedule says next, while the encoder is free: a frame to encode, or a moment to wake at.
@@ -158,7 +234,7 @@ extension ModelledLink {
       guard encoding == nil else {
         return
       }
-      switch schedule.next(at: now) {
+      switch schedule.next(at: now, leaving: outbox.count + (handing ? 1 : 0)) {
       case .new(let qp, let key):
         ids &+= 1
         encoding = (ids, newestAt, qp, key, false)
@@ -194,6 +270,7 @@ extension ModelledLink {
       let delays = measured.map { Double($0.arrived - $0.capturedAt) / 1e6 }
       let last = measured.filter { $0.capturedAt + 1_000 * Self.millisecond >= end }
       let sharp = sent.first { $0.sharpening && $0.capturedAt >= end && $0.qp <= Sharpening.sharp }
+      let waits = measured.map { Double($0.taken - $0.encodedAt) / 1e6 }
       return Run(
         framesPerSecond: Double(measured.count) / (Double(end - half) / 1e9),
         delay: Self.median(delays) ?? .infinity,
@@ -203,7 +280,11 @@ extension ModelledLink {
         rate: Self.median(measured.map(\.rate)) ?? 0,
         delivered: Self.median(measured.map(\.delivered)) ?? 0,
         ahead: Self.median(measured.map(\.ahead)) ?? 0,
-        sharpAfter: sharp.map { Double($0.arrived - end) / 1e6 }
+        sharpAfter: sharp.map { Double($0.arrived - end) / 1e6 },
+        slowDelay: Self.percentile(delays, 95) ?? .infinity,
+        wait: Self.median(waits) ?? 0,
+        slowWait: Self.percentile(waits, 95) ?? 0,
+        deepest: deepest
       )
     }
 
@@ -223,8 +304,12 @@ extension ModelledLink {
     }
 
     private static func median<Value: Comparable>(_ values: [Value]) -> Value? {
+      percentile(values, 50)
+    }
+
+    private static func percentile<Value: Comparable>(_ values: [Value], _ percent: Int) -> Value? {
       let sorted = values.sorted()
-      return sorted.isEmpty ? nil : sorted[sorted.count / 2]
+      return sorted.isEmpty ? nil : sorted[min(sorted.count - 1, sorted.count * percent / 100)]
     }
   }
 }

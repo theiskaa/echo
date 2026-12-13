@@ -20,6 +20,8 @@ struct EncodedFrame: Sendable {
   let capturedAt: UInt64
   /// When the encoder finished it.
   let encodedAt: UInt64
+  /// What the picture knew as it went, for the log.
+  var notes = FrameNotes()
 
   /// Its size on the wire, near enough to pace by.
   var bytes: Int {

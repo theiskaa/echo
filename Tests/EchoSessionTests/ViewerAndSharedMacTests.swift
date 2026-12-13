@@ -17,7 +17,7 @@ struct ViewerAndSharedMacTests {
   func acknowledged() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -29,7 +29,7 @@ struct ViewerAndSharedMacTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,
@@ -74,7 +74,7 @@ struct ViewerAndSharedMacTests {
     )
     async let watching: Link?? = try? session.run(viewer, name: "work")
     for count in 1...3 {
-      output.yield(
+      frames.put(
         EncodedFrame(
           id: UInt32(count),
           generation: 1,
@@ -105,7 +105,7 @@ struct ViewerAndSharedMacTests {
     let viewerIdentity = Identity.sample("Home")
     let (viewer, host, close) = Link.memoryPair(viewer: viewerIdentity.keyHash, host: hostIdentity.keyHash)
     let started = Mutex<[Viewport]>([])
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -120,7 +120,7 @@ struct ViewerAndSharedMacTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,
@@ -185,7 +185,7 @@ struct ViewerAndSharedMacTests {
   func droppedFolder() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -197,7 +197,7 @@ struct ViewerAndSharedMacTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,
@@ -267,7 +267,7 @@ struct ViewerAndSharedMacTests {
     var sent = 0
     func frame() {
       sent += 1
-      output.yield(
+      frames.put(
         EncodedFrame(
           id: UInt32(sent),
           generation: 1,
@@ -303,7 +303,7 @@ struct ViewerAndSharedMacTests {
   func copiedThere() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("viewer"), host: KeyHash.sample("host"))
     let acknowledged = Mutex(0)
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let capturing = Capturing(
       displays: { Displays(firstOf: []) },
@@ -315,7 +315,7 @@ struct ViewerAndSharedMacTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,
@@ -382,7 +382,7 @@ struct ViewerAndSharedMacTests {
     var sent = 0
     func frame() {
       sent += 1
-      output.yield(
+      frames.put(
         EncodedFrame(
           id: UInt32(sent),
           generation: 1,
@@ -414,7 +414,7 @@ struct ViewerAndSharedMacTests {
 
   // A screen that shows nothing, and hands that take no input: a session about files alone.
   private static func stillScreen() -> (capturing: Capturing, posting: Posting) {
-    let (frames, output) = AsyncStream<EncodedFrame>.makeStream()
+    let frames = FrameQueue<EncodedFrame>(startsAfresh: { _ in false })
     let (notices, notify) = AsyncStream<Notice>.makeStream()
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let capturing = Capturing(
@@ -427,7 +427,7 @@ struct ViewerAndSharedMacTests {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       finish: {
-        output.finish()
+        frames.finish()
         notify.finish()
       },
       frames: frames,

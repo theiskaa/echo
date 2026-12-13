@@ -123,13 +123,15 @@ struct FrameLine {
 
   /// Decides what to do now. With no encoder there is no picture, halted or between streams, and nothing to do.
   ///
-  /// - Parameter now: Host time.
+  /// - Parameters:
+  ///   - now: Host time.
+  ///   - leaving: How many encoded frames the link hasn't yet taken, waiting or being handed over.
   /// - Returns: The step.
-  mutating func next(at now: UInt64) -> Step {
+  mutating func next(at now: UInt64, leaving: Int = 0) -> Step {
     guard let encoder else {
       return .wait(until: nil)
     }
-    let step = schedule.next(at: now)
+    let step = schedule.next(at: now, leaving: leaving)
     switch step {
     case .new(let qp, let key):
       guard let picture = takeNew() else {
@@ -240,6 +242,28 @@ struct FrameLine {
     }
     self.encoder = encoder
     return true
+  }
+
+  /// What the picture knows as a frame goes, for the log of how it fared.
+  ///
+  /// - Parameters:
+  ///   - started: When its encode began.
+  ///   - now: Host time.
+  /// - Returns: The notes.
+  func notes(started: UInt64, at now: UInt64) -> FrameNotes {
+    FrameNotes(
+      encodeStarted: started,
+      width: size?.width ?? 0,
+      height: size?.height ?? 0,
+      rate: schedule.linkRate,
+      delivered: schedule.delivered,
+      cuts: schedule.cuts,
+      forgotten: schedule.forgotten,
+      resets: schedule.resets,
+      roundTrip: schedule.roundTrip,
+      usualRoundTrip: schedule.usualRoundTrip,
+      inFlight: schedule.inFlight(at: now)
+    )
   }
 
   /// Counts a frame sent, for the log.

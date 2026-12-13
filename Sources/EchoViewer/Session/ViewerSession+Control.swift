@@ -114,6 +114,7 @@ extension ViewerSession {
     watching?.silent = false
     let sample = ClockSample(reply, back: HostTime.now())
     clocks.add(sample)
+    measure.replied(roundTrip: sample.roundTrip, offset: clocks.offset)
     transfers?.heard(sample.roundTrip, at: sample.back)
     // Shown only in the stats: while they are hidden it changes nothing on screen, so it isn't published.
     if asks.withLock({ $0.showsStats }) {

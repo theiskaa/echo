@@ -170,6 +170,22 @@ struct FrameScheduleTests {
     }
   }
 
+  @Test("a picture kept for the next session on a still screen sends that session a key frame, not a sharpening step")
+  func keptStillSendsKey() {
+    var schedule = FrameSchedule(pixels: screen, captureInterval: interval)
+    schedule.captured(changed: screen, at: 0)
+    _ = schedule.next(at: 0)
+    schedule.encoded(id: 1, bytes: 10_000, qp: 24, changed: screen, sharpened: false, key: true, at: 0)
+    schedule.acknowledged(1, received: millisecond, at: millisecond)
+    schedule.linkChanged()
+    schedule.viewerShows()
+    let later = 2 * Sharpening.longStill
+    guard case .new(_, key: true) = schedule.next(at: later) else {
+      Issue.record("the next session's first frame wasn't a key frame")
+      return
+    }
+  }
+
   @Test(
     "a viewer capped at 30 gets new pictures and sharpening steps 33 ms apart, give or take half a capture, and a key frame it asks for at once"
   )
@@ -363,5 +379,18 @@ struct FrameScheduleTests {
     }
     return zip(went.dropFirst(), went)
       .map { $0 - $1 }
+  }
+
+  @Test("the count of cuts never goes back as the link is learned afresh for a kept picture's next session")
+  func cutsOnlyGrow() {
+    var schedule = FrameSchedule(pixels: 1_000, captureInterval: 16_666_667)
+    schedule.blocked(at: 1_000_000_000)
+    schedule.blocked(at: 2_000_000_000)
+    #expect(schedule.cuts == 2)
+    schedule.linkChanged()
+    #expect(schedule.cuts == 2)
+    #expect(schedule.resets == 1)
+    schedule.blocked(at: 3_000_000_000)
+    #expect(schedule.cuts == 3)
   }
 }

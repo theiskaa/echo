@@ -20,7 +20,7 @@ struct SharpeningTests {
       let size = quality.predicted(changed: screen, qp: qp)
       #expect(size <= budget)
       steps.append(qp)
-      sharpening.stepped(to: qp)
+      sharpening.stepped(to: qp, at: second / 2)
     }
     #expect(steps.last == Sharpening.sharp)
     #expect(steps == steps.sorted(by: >))
@@ -34,11 +34,11 @@ struct SharpeningTests {
     }
     var fast = Sharpening()
     fast.sent(qp: 40, area: screen, of: screen, at: 0)
-    fast.stepped(to: Sharpening.sharp)
+    fast.stepped(to: Sharpening.sharp, at: second / 2)
     #expect(fast.next(still: second, now: second, quality: quality, bytesPerSecond: 20_000_000) == QualityRule.finest)
     var slow = Sharpening()
     slow.sent(qp: 40, area: screen, of: screen, at: 0)
-    slow.stepped(to: Sharpening.sharp)
+    slow.stepped(to: Sharpening.sharp, at: second / 2)
     #expect(slow.next(still: second, now: second, quality: quality, bytesPerSecond: 300_000) == nil)
     var coarse = Sharpening()
     coarse.sent(qp: 40, area: screen, of: screen, at: 0)
@@ -53,7 +53,7 @@ struct SharpeningTests {
     }
     var sharpening = Sharpening()
     sharpening.sent(qp: 40, area: screen, of: screen, at: 0)
-    sharpening.stepped(to: Sharpening.sharp)
+    sharpening.stepped(to: Sharpening.sharp, at: second / 2)
     // Still only 400 ms since the caret's last blink, but a second since the picture went coarse.
     let next = sharpening.next(still: 400_000_000, now: second, quality: quality, bytesPerSecond: 20_000_000)
     #expect(next == QualityRule.finest)
@@ -85,5 +85,83 @@ struct SharpeningTests {
     sharpening.sent(qp: 18, area: 20 * 40, of: screen, at: 0)
     #expect(sharpening.coarse?.qp == 40)
     #expect(sharpening.coarse?.area == screen)
+  }
+
+  @Test("a still picture sent anywhere from QP 23 to 51 ends sharp, at 200 KB/s, 800 KB/s and 3 MB/s alike")
+  func everyStartEndsSharp() {
+    let picture = 1920 * 1080
+    let quality = QualityRule()
+    for rate in [200_000, 800_000, 3_000_000] {
+      for start: UInt8 in 23...51 {
+        var sharpening = Sharpening()
+        sharpening.sent(qp: start, area: picture, of: picture, at: 0)
+        var last = start
+        for now in stride(from: second * 3 / 10, to: 5 * second, by: Int(second / 20)) {
+          if let qp = sharpening.next(still: now, now: now, quality: quality, bytesPerSecond: rate) {
+            sharpening.stepped(to: qp, at: now)
+            last = qp
+          }
+        }
+        #expect(last <= Sharpening.sharp, "from QP \(start) at \(rate) B/s")
+      }
+    }
+  }
+
+  @Test("a picture at QP 23 to 25 goes sharp once still, though that step is under four finer")
+  func nearlySharp() {
+    let picture = 1920 * 1080
+    let quality = QualityRule()
+    for start: UInt8 in 23...25 {
+      var sharpening = Sharpening()
+      sharpening.sent(qp: start, area: picture, of: picture, at: 0)
+      let next = sharpening.next(still: second / 2, now: second / 2, quality: quality, bytesPerSecond: 3_000_000)
+      #expect(next == Sharpening.sharp)
+    }
+  }
+
+  @Test("a step that fit only down to QP 24 is followed, a second on, by the one to sharp")
+  func stepLandsShort() {
+    let picture = 1920 * 1080
+    let quality = QualityRule()
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 44, area: picture, of: picture, at: 0)
+    let first = sharpening.next(still: second / 2, now: second / 2, quality: quality, bytesPerSecond: 800_000)
+    #expect(first == 24)
+    sharpening.stepped(to: 24, at: second / 2)
+    let early = second * 3 / 5
+    #expect(sharpening.next(still: early, now: early, quality: quality, bytesPerSecond: 800_000) == nil)
+    #expect(sharpening.next(still: second, now: second, quality: quality, bytesPerSecond: 800_000) == Sharpening.sharp)
+  }
+
+  @Test("a step to sharp that would take over a second of the link goes only to the finest that fits one, once")
+  func restBounded() {
+    let quality = QualityRule()
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 44, area: screen, of: screen, at: 0)
+    let rate = 200_000
+    let step = sharpening.next(still: second, now: second, quality: quality, bytesPerSecond: rate)
+    let budget = Double(rate) * Double(Sharpening.restBudget) / Double(second)
+    #expect(quality.predicted(changed: screen, qp: Sharpening.sharp) > budget)
+    #expect(step.map { quality.predicted(changed: screen, qp: $0) <= budget } == true)
+    #expect(step.map { quality.predicted(changed: screen, qp: $0 - 1) > budget } == true)
+    sharpening.stepped(to: step ?? Sharpening.sharp, at: second)
+    #expect(sharpening.next(still: 2 * second, now: 2 * second, quality: quality, bytesPerSecond: rate) == nil)
+    // What a step costs is learned lower meanwhile: still no second step.
+    var cheaper = quality
+    for _ in 0..<50 {
+      cheaper.learn(bytes: 50_000, changed: screen, qp: 30)
+    }
+    #expect(sharpening.next(still: 3 * second, now: 3 * second, quality: cheaper, bytesPerSecond: rate) == nil)
+    sharpening.sent(qp: 44, area: screen, of: screen, at: 4 * second)
+    #expect(sharpening.next(still: 5 * second, now: 5 * second, quality: cheaper, bytesPerSecond: rate) != nil)
+  }
+
+  @Test("a second still, a step to sharp within a second of the link goes rather than a cheaper one short of it")
+  func restInOneStep() {
+    let picture = 1920 * 1080
+    let quality = QualityRule()
+    var sharpening = Sharpening()
+    sharpening.sent(qp: 44, area: picture, of: picture, at: 0)
+    #expect(sharpening.next(still: second, now: second, quality: quality, bytesPerSecond: 400_000) == Sharpening.sharp)
   }
 }

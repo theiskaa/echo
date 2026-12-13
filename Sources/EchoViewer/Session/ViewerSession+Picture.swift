@@ -2,37 +2,46 @@ import EchoLink
 import EchoWire
 import Foundation
 
-// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats.
+// The picture: each frame acknowledged as it arrives, decoded and drawn by the playback, and timed for the stats. A key
+// frame that arrives while frames wait to be decoded takes their place, so a decoder that fell behind catches up at
+// once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
   // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it.
   nonisolated func receive(
     _ link: Link,
-    into decode: AsyncStream<(Frame, FrameRecord)>.Continuation,
-    counting backlog: FrameBacklog
+    into decode: FrameQueue<(Frame, FrameRecord)>
   ) async throws(LinkError) {
     while true {
       let frame = try await link.video.receive()
       let received = HostTime.now()
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
       arrivals.arrived(at: HostTime.now())
-      backlog.arrived()
-      decode.yield((frame, FrameRecord(frame, received: received)))
+      let record = FrameRecord(frame, received: received)
+      measure.arrived(frame, at: received, bytes: record.bytes)
+      decode.put((frame, record))
     }
   }
 
   // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn.
   nonisolated func decode(
-    _ frames: AsyncStream<(Frame, FrameRecord)>,
-    counted backlog: FrameBacklog,
+    _ frames: FrameQueue<(Frame, FrameRecord)>,
     on link: Link,
     shown: AsyncStream<(FrameRecord, UInt64, UInt64)>.Continuation
   ) async throws(LinkError) {
     for await (frame, record) in frames {
-      let newest = backlog.take()
+      let waiting = frames.count
+      let newest = FrameBacklog.draws(behind: waiting)
       if !newest {
         arrivals.skipped()
       }
+      measure.decoding(
+        received: record.received,
+        began: HostTime.now(),
+        waiting: waiting,
+        drawn: newest,
+        dropped: frames.dropped
+      )
       try await show(frame, record, newest: newest, on: link) { decoded, presented in
         shown.yield((record, decoded, presented))
       }
@@ -63,7 +72,17 @@ extension ViewerSession {
     }
     tries.arrived(frame.generation)
     let draws = newest && asks.withLock { $0.pictureVisible } && tries.draws(isKey: isKey)
-    if await playback.present(frame, draws: draws, shown: shown) {
+    let began = HostTime.now()
+    let measure = measure
+    // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
+    let decoded = await playback.present(frame, draws: draws) { decodedAt, presented in
+      measure.decoded(began: began, ended: decodedAt)
+      shown(decodedAt, presented)
+    }
+    if !draws {
+      measure.decoded(began: began, ended: HostTime.now())
+    }
+    if decoded {
       tries.decoded(isKey: isKey)
       if draws {
         pictureDrawn()
@@ -87,7 +106,9 @@ extension ViewerSession {
 
   private func record(_ record: FrameRecord, decoded: UInt64, presented: UInt64) {
     if let offset = clocks.offset {
-      stats.add(FrameTiming(record, decoded: decoded, presented: presented, offset: offset))
+      let timing = FrameTiming(record, decoded: decoded, presented: presented, offset: offset)
+      stats.add(timing)
+      measure.presented(timing)
     }
   }
 
@@ -138,6 +159,9 @@ extension ViewerSession {
     }
     if let line = arrivals.line() {
       Log.picture.notice("Arrived: \(line, privacy: .public)")
+    }
+    if let line = measure.line(at: HostTime.now()) {
+      Log.picture.notice("Measured: \(line, privacy: .public)")
     }
     let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.pictureVisible, $0.screenQuiet) }
     let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: pictureVisible, quietAfter: quiet)
