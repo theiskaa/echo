@@ -101,4 +101,13 @@ struct ModelledLinkTests {
     #expect(run.slowWait < 20)
     #expect(run.worstDelay < 500)
   }
+
+  @Test("a scrolled picture on a 1.2 MB/s link ends sharp within a second and a half, its first step landing short")
+  func stepLandsShort() throws {
+    let run = ModelledLink(bytesPerSecond: 1_200_000, oneWay: 5 * Self.millisecond)
+      .scroll(changed: 1920 * 1080, seconds: 6)
+    // Its first step went to QP 23 to 25, under four from sharp, and none followed.
+    let sharp = try #require(run.sharpAfter)
+    #expect(sharp < 1_500)
+  }
 }
