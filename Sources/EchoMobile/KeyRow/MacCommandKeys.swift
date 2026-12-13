@@ -2,27 +2,28 @@ import EchoFront
 import EchoUI
 import EchoWire
 
-/// The keys of the Mac's commands on the panel shown while ⌘ is held: each one's key and the modifiers it goes with,
-/// as a Mac's menus give them, and how that key is written. Pure.
+/// The keys of the Mac's commands on the panel shown while ⌘ is held: each one's letter and the modifiers it goes
+/// with, as a Mac's menus give them, and how they are written. A letter is typed as the Mac's layout types it, so the
+/// command is the same on any layout. Pure.
 nonisolated enum MacCommandKeys {
-  /// A command's key and its modifiers.
+  /// A command's letter and its modifiers.
   ///
   /// - Parameter command: The command.
-  /// - Returns: The key's code and the modifiers it goes with.
-  static func chord(_ command: MacCommand) -> (code: UInt16, modifiers: Modifiers) {
+  /// - Returns: The letter; nil for Tab, which Switch App goes with. And the modifiers it goes with.
+  static func chord(_ command: MacCommand) -> (letter: Character?, modifiers: Modifiers) {
     switch command {
-    case .undo: (KeyCode.z, .command)
-    case .redo: (KeyCode.z, [.command, .shift])
-    case .cut: (KeyCode.x, .command)
-    case .copy: (KeyCode.c, .command)
-    case .paste: (KeyCode.v, .command)
-    case .selectAll: (KeyCode.a, .command)
-    case .find: (KeyCode.f, .command)
-    case .save: (KeyCode.s, .command)
-    case .newTab: (KeyCode.t, .command)
-    case .closeWindow: (KeyCode.w, .command)
-    case .quitApp: (KeyCode.q, .command)
-    case .switchApp: (KeyCode.tab, .command)
+    case .undo: ("z", .command)
+    case .redo: ("z", [.command, .shift])
+    case .cut: ("x", .command)
+    case .copy: ("c", .command)
+    case .paste: ("v", .command)
+    case .selectAll: ("a", .command)
+    case .find: ("f", .command)
+    case .save: ("s", .command)
+    case .newTab: ("t", .command)
+    case .closeWindow: ("w", .command)
+    case .quitApp: ("q", .command)
+    case .switchApp: (nil, .command)
     }
   }
 
@@ -32,24 +33,9 @@ nonisolated enum MacCommandKeys {
   /// - Returns: Its keys.
   static func written(_ command: MacCommand) -> String {
     let chord = chord(command)
-    return KeyCharacters.symbols(chord.modifiers) + face(chord.code)
+    return KeyCharacters.symbols(chord.modifiers) + (chord.letter.map { $0.uppercased() } ?? tab)
   }
 
-  // A command's key as written: its letter, or ⇥ for Tab.
-  private static func face(_ code: UInt16) -> String {
-    switch code {
-    case KeyCode.z: "Z"
-    case KeyCode.x: "X"
-    case KeyCode.c: "C"
-    case KeyCode.v: "V"
-    case KeyCode.a: "A"
-    case KeyCode.f: "F"
-    case KeyCode.s: "S"
-    case KeyCode.t: "T"
-    case KeyCode.w: "W"
-    case KeyCode.q: "Q"
-    case KeyCode.tab: "⇥"
-    default: ""
-    }
-  }
+  // Tab as a menu writes it.
+  private static let tab = "⇥"
 }

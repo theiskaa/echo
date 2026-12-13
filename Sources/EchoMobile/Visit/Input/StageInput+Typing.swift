@@ -27,6 +27,10 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
+    // Q while Switch Apps is held quits the app picked in the Mac's switcher, and is never text here.
+    if text.lowercased() == "q", keys.quitPicked() {
+      return
+    }
     // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
     if hold.line, !buffer.secret, text.count == 1, let character = text.first,
       TextSending.key(character) == KeyCode.returnKey
@@ -249,12 +253,8 @@ extension StageInput {
   }
 
   // One character: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the
-  // Mac or logs out of it, it goes, and a once is used up. Q while Switch Apps is held quits the app picked in the
-  // Mac's switcher instead, which stays.
+  // Mac or logs out of it, it goes, and a once is used up.
   private func go(_ text: TypedText) {
-    if text.text.lowercased() == "q", keys.quitPicked() {
-      return
-    }
     keys.row { $0.interrupt(held: $1) }
     let down = pressing()
     if let cut = TextSending.cutsOff(typing: text.text, with: down) {

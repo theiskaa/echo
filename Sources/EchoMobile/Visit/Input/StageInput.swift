@@ -246,8 +246,12 @@ final class StageInput {
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
-    note(.keyOrClick)
-    if line, typing, !secret, LinePress.edits(press) {
+    // While Switch Apps is held the row stays as it is, so the switcher keeps its ⌘, and a key goes to the Mac.
+    let switching = keys.holdsSwitcher
+    if !switching {
+      note(.keyOrClick)
+    }
+    if !switching, line, typing, !secret, LinePress.edits(press) {
       lineKeys.insert(press.usage)
       return true
     }

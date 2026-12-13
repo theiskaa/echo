@@ -65,7 +65,7 @@ nonisolated enum KeyRowPresenter {
     let modifiers = RowShortcutRules.modifiers.filter { chord.modifiers.contains($0.modifier) }
       .map { look($0.key).1 }
     let written = MacCommandKeys.written(command)
-    let key = chord.code == KeyCode.tab ? KeyRowWords.tab : String(written.suffix(1))
+    let key = chord.letter.map { $0.uppercased() } ?? KeyRowWords.tab
     let spoken = modifiers + [key]
     return CommandPanelState.Item(
       command: command,

@@ -52,9 +52,10 @@ extension StageInput {
         return []
       }
     case .command(let command):
-      forgetTail()
-      typedMayMove()
-      toggles(keys.row { $0.choose(command, held: $1) })
+      keys.row { row, _ in
+        row.choose(command)
+        return []
+      }
     case .showCommands:
       keys.row { row, _ in
         row.showPanel()
@@ -74,6 +75,13 @@ extension StageInput {
       // The window's own: nothing goes to the Mac.
       break
     }
+    // A command chosen on the panel, tapped or lifted on, goes, and may move the Mac's focus from where waiting text
+    // was typed for.
+    if let command = keys.takeCommand() {
+      forgetTail()
+      typedMayMove()
+      toggles(keys.run(command))
+    }
     keys.armPanel(now: time)
   }
 
@@ -83,8 +91,9 @@ extension StageInput {
   /// - Parameter across: How far it slid across since it was last told, in points: right is positive.
   func slideSwitcher(by across: CGFloat) {
     note(.touch)
-    let steps = keys.slideSwitcher(by: across)
-    for _ in 0..<steps {
+    let slid = keys.slideSwitcher(by: across)
+    toggles(slid.outcome)
+    for _ in 0..<slid.steps {
       haptics.feel(.appStep)
     }
   }

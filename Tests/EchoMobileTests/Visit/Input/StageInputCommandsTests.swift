@@ -60,19 +60,49 @@ struct StageInputCommandsTests {
     #expect(input.keys.rowModifiers == .command)
   }
 
-  @Test("a command tapped on the panel goes as its keys, and the panel closes")
+  @Test("a command tapped on the panel goes as ⌘ with its letter typed, which the Mac's layout makes its key")
   func tapped() throws {
     let (input, sent) = StageInput.controlling()
     input.row(.showCommands, at: .zero)
     #expect(input.row.commands != nil)
     input.row(.command(.undo), at: .seconds(1))
+    let z = try #require(TypedText("z"))
     #expect(
-      try Array(sent.all.suffix(4)) == [
-        .key(KeyCode.leftCommand, true, .command), .key(KeyCode.z, true, .command),
-        .key(KeyCode.z, false, .command), .key(KeyCode.leftCommand, false),
+      try Array(sent.all.suffix(3)) == [
+        .key(KeyCode.leftCommand, true, .command), .text(z), .key(KeyCode.leftCommand, false),
       ]
     )
     #expect(input.row.commands == nil)
+  }
+
+  @Test("⌘ held still and slid onto a command goes as it lifts")
+  func slidAndLifted() async throws {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.row(.press(.command), at: .zero)
+    input.row(.moved(.command, CGPoint(x: 10, y: 10)), at: .zero)
+    await eventually { clock.sleeping > 0 }
+    clock.advance(by: CommandPanel.hold)
+    await eventually { input.row.commands != nil }
+    input.row(.commandsLaidOut([.copy: CGRect(x: 0, y: -100, width: 90, height: 70)]), at: .seconds(1))
+    input.row(.moved(.command, CGPoint(x: 40, y: -60)), at: .seconds(1))
+    input.row(.lift(.command), at: .seconds(1))
+    input.row(.cancel(.command), at: .seconds(1))
+    let c = try #require(TypedText("c"))
+    #expect(sent.all.contains(.text(c)))
+    #expect(try sent.all.last == .key(KeyCode.leftCommand, false))
+    #expect(input.row.commands == nil)
+  }
+
+  @Test("q typed on the on-screen keyboard while Switch Apps is held goes as ⌘Q, never as text here")
+  func onScreenQuits() throws {
+    let (input, sent) = StageInput.controlling()
+    input.row(.press(.switchApps), at: .zero)
+    input.type("q")
+    let q = try #require(TypedText("q"))
+    #expect(sent.all.last == .text(q))
+    #expect(input.keys.isSwitching)
+    #expect(input.keys.rowModifiers == .command)
   }
 
   @Test("each step of a slide while Switch Apps is held is felt as a picker's tick")

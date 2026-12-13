@@ -25,13 +25,13 @@ struct SwitcherSlideTests {
     #expect(slide.slid(by: 30) == 0)
   }
 
-  @Test("a tap leaves the switcher showing, and a hold or a step switches at the lift")
+  @Test("a tap leaves the switcher showing, and a hold or any slide on the pad, even short of a step, switches")
   func switches() {
     let tap = SwitcherSlide(landed: .seconds(1))
     #expect(!tap.switches(at: .seconds(1) + .milliseconds(100)))
     #expect(tap.switches(at: .seconds(1) + .milliseconds(500)))
-    var stepped = SwitcherSlide(landed: .seconds(1))
-    _ = stepped.slid(by: 40)
-    #expect(stepped.switches(at: .seconds(1) + .milliseconds(100)))
+    var short = SwitcherSlide(landed: .seconds(1))
+    #expect(short.slid(by: 35) == 0)
+    #expect(short.switches(at: .seconds(1) + .milliseconds(100)))
   }
 }

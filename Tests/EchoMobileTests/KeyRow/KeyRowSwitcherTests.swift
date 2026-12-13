@@ -1,4 +1,3 @@
-import EchoFront
 import EchoUI
 import EchoWire
 import Testing
@@ -91,13 +90,46 @@ struct KeyRowSwitcherTests {
     #expect(row.switcher != nil)
   }
 
-  @Test("Q while Switch Apps is held goes with ⌘ alone, which quits the app picked, and the switcher stays")
-  func quits() throws {
-    var row = holding()
-    #expect(try row.quitPicked(held: .shift) == [key(KeyCode.q, true, .command), key(KeyCode.q, false, .command)])
-    #expect(row.isSwitching)
-    var idle = KeyRowPresses()
-    #expect(idle.quitPicked(held: []).isEmpty)
+  @Test("the switcher shows for a slide or Q only while Switch Apps is held with ⌘ down")
+  func shows() {
+    let row = holding()
+    #expect(row.switcherShows(held: []))
+    #expect(!KeyRowPresses().switcherShows(held: .command))
+  }
+
+  @Test("Switch Apps held over a ⌘ held once lets ⌘ go with its Tab, so a slide after it sends nothing")
+  func commandOnce() throws {
+    var row = KeyRowPresses()
+    _ = row.press(.command, at: .zero, held: [])
+    _ = row.lift(.command, at: .milliseconds(100), held: [])
+    #expect(
+      try row.press(.switchApps, at: .milliseconds(200), held: []) == [
+        key(48, true, .command), key(48, false, .command), key(55, false),
+      ]
+    )
+    #expect(!row.switcherShows(held: []))
+    #expect(row.slideSwitcher(by: 80, held: []).isEmpty)
+  }
+
+  @Test("with ⇧ locked a slide right still steps on, ⇧ up around its Tab and down again")
+  func shiftLocked() throws {
+    var row = KeyRowPresses()
+    _ = row.press(.shift, at: .zero, held: [])
+    _ = row.lift(.shift, at: .milliseconds(100), held: [])
+    _ = row.press(.shift, at: .milliseconds(200), held: [])
+    _ = row.lift(.shift, at: .milliseconds(300), held: [])
+    _ = row.press(.switchApps, at: .seconds(1), held: [])
+    #expect(
+      try row.slideSwitcher(by: 40, held: []) == [
+        key(56, false, .command), key(48, true, .command), key(48, false, .command),
+        key(56, true, [.command, .shift]),
+      ]
+    )
+    #expect(
+      try row.slideSwitcher(by: -40, held: []) == [
+        key(48, true, [.command, .shift]), key(48, false, [.command, .shift]),
+      ]
+    )
   }
 
   @Test("another key ends the switcher, ⌘ first, and the finger's lift after it sends nothing")

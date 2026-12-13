@@ -2,15 +2,15 @@ import CoreGraphics
 
 /// The keys row's Switch Apps held, the Mac's switcher showing: a finger sliding across the pad steps it, one app for
 /// each ``step`` across, right on and left back, and the key's lift switches to the app picked once it was a hold, a
-/// touch longer than a tap or one that stepped. A tap leaves the switcher showing, as before. Pure.
+/// touch longer than a tap or one a finger slid on the pad during. A tap leaves the switcher showing, as before. Pure.
 nonisolated struct SwitcherSlide: Equatable {
   /// How far a finger slides across for one step.
   static let step: CGFloat = 40
 
   /// When the finger landed on Switch Apps.
   let landed: Duration
-  /// Whether a slide has stepped the switcher yet.
-  private(set) var stepped = false
+  /// Whether a finger has slid on the pad yet, stepping the switcher or not.
+  private(set) var slid = false
   // How far the stroke under way has slid across since its last step, in points: right is positive.
   private var travel: CGFloat = .zero
 
@@ -27,12 +27,10 @@ nonisolated struct SwitcherSlide: Equatable {
   /// - Returns: The steps, positive on, negative back.
   mutating func slid(by across: CGFloat) -> Int {
     travel += across
+    slid = slid || across != .zero
     let share = travel / Self.step
     let steps = Int(share.rounded(.towardZero))
     travel -= CGFloat(steps) * Self.step
-    if steps != .zero {
-      stepped = true
-    }
     return steps
   }
 
@@ -41,11 +39,11 @@ nonisolated struct SwitcherSlide: Equatable {
     travel = .zero
   }
 
-  /// Whether the key's lift now switches to the app picked: once it stepped, or was held past a tap.
+  /// Whether the key's lift now switches to the app picked: once a finger slid on the pad, or it was held past a tap.
   ///
   /// - Parameter time: When it lifts.
   /// - Returns: Whether it switches.
   func switches(at time: Duration) -> Bool {
-    stepped || time - landed > StageGesture.holdTime
+    slid || time - landed > StageGesture.holdTime
   }
 }

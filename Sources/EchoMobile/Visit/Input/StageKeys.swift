@@ -191,7 +191,7 @@ final class StageKeys {
     // Q while Switch Apps is held quits the app picked in the Mac's switcher, ⌘ still held: the switcher stays, and Q
     // goes once with ⌘ alone, so a ⇧ down never makes it log out. After a tap of Switch Apps, Q is a key like any
     // other, and types q.
-    let quits = read.code == KeyCode.q && row.switcher != nil
+    let quits = read.code == KeyCode.q && row.switcherShows(held: reader.held)
     if read.isModifier {
       row.holdTouches()
     } else if !quits {
@@ -440,6 +440,10 @@ final class StageKeys {
       }
       panelArmed = nil
       panelOpens = nil
+      // Input that isn't the row's, as a held Delete, may have ended the hold meanwhile: then nothing changes.
+      guard row.panelDue == due else {
+        return
+      }
       self.row { $0.openPanel(at: due, held: $1) }
     }
   }
@@ -449,30 +453,58 @@ final class StageKeys {
     row.stageTouched()
   }
 
-  /// Whether Switch Apps is held, so a finger sliding on the pad steps the Mac's switcher.
+  /// Whether Switch Apps is held with the Mac's switcher showing, so a finger sliding on the pad steps it.
   var holdsSwitcher: Bool {
-    row.switcher != nil
+    row.switcherShows(held: reader.held)
   }
 
   /// A finger slid on the pad while Switch Apps is held: the Mac's switcher steps (``KeyRowPresses/slideSwitcher``).
   ///
   /// - Parameter across: How far it slid across since it was last told, in points: right is positive.
-  /// - Returns: How many steps it made.
-  func slideSwitcher(by across: CGFloat) -> Int {
+  /// - Returns: How many steps it made, and what its keys did: ``Outcome/toggle`` when they were the control shortcut.
+  func slideSwitcher(by across: CGFloat) -> (steps: Int, outcome: Outcome) {
     let before = row.switcherSteps
-    row { $0.slideSwitcher(by: across, held: $1) }
-    return row.switcherSteps - before
+    let outcome = row { $0.slideSwitcher(by: across, held: $1) }
+    return (row.switcherSteps - before, outcome)
   }
 
-  /// Q typed on the on-screen keyboard while Switch Apps is held: it quits the app picked in the Mac's switcher.
+  /// Q typed on the on-screen keyboard while Switch Apps is held: q goes as typed with ⌘ down, so the Mac's layout
+  /// makes it its Q, which quits the app picked in the switcher.
   ///
   /// - Returns: Whether it went as that Q.
   func quitPicked() -> Bool {
-    guard isControlling, row.switcher != nil else {
+    guard isControlling, row.switcherShows(held: reader.held), let q = TypedText("q") else {
       return false
     }
-    row { $0.quitPicked(held: $1) }
+    endDelete()
+    repeater.stop()
+    type(q)
     return true
+  }
+
+  /// The command chosen on the panel since this was last asked, to go next (``run(_:)``).
+  ///
+  /// - Returns: The command; nil for none.
+  func takeCommand() -> MacCommand? {
+    row.takeCommand()
+  }
+
+  /// One of the Mac's commands goes (``KeyRowPresses/run(_:held:)``): the modifiers into its chord, its letter typed,
+  /// then the modifiers back.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: What its keys did: ``Outcome/toggle`` when they were the control shortcut.
+  @discardableResult
+  func run(_ command: MacCommand) -> Outcome {
+    endDelete()
+    repeater.stop()
+    let press = row.run(command, held: reader.held)
+    let outcome = sendRow(press.before)
+    if outcome != .toggle, isControlling, let letter = press.letter.flatMap(TypedText.init) {
+      type(letter)
+    }
+    let after = sendRow(press.after)
+    return outcome == .toggle ? outcome : after
   }
 
   /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
@@ -705,6 +737,12 @@ final class StageKeys {
   private func go(_ key: Key) {
     input?.input(.key(key))
     sent(.key(key))
+  }
+
+  // Text typed on the Mac with the modifiers down there.
+  private func type(_ text: TypedText) {
+    input?.input(.text(text))
+    sent(.text(text))
   }
 
   // A held key's repeat goes as one, so a stall never replays a burst of them.
