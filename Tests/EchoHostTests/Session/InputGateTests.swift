@@ -30,14 +30,14 @@ struct InputGateTests {
       gate.admit {
         held.withLock { $0.append(gate.isBusy) }
         return true
-      }
+      } == 0
     )
     gate.set(false) {
       held.withLock { $0.append(gate.isBusy) }
     }
     #expect(held.withLock { $0 } == [true, true])
     #expect(!gate.isBusy)
-    #expect(!gate.admit { true })
+    #expect(gate.admit { true } == nil)
   }
 }
 

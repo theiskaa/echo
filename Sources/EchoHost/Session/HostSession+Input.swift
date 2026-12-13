@@ -53,7 +53,7 @@ extension HostSession {
         post(message, wires)
         return true
       }
-      guard posted else {
+      guard let stops = posted else {
         continue
       }
       if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
@@ -62,9 +62,9 @@ extension HostSession {
       // Each with the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       switch message {
       case .letGo:
-        wires.copy.yield(wires.gate.stops)
+        wires.copy.yield(stops)
       case .click(let click) where click.button == Click.primary && click.down:
-        wires.press.yield(.down(stops: wires.gate.stops))
+        wires.press.yield(.down(stops: stops))
       case .draggedOut:
         wires.press.yield(.draggedOut)
       default:

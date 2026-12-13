@@ -75,13 +75,14 @@ final class InputGate: Sendable {
   /// Posts input only while it is posted, under the gate's lock, so it never lands after the let go that shut it.
   ///
   /// - Parameter post: Posts it, and says whether it did.
-  /// - Returns: Whether it went: false while shut, or when `post` held it back.
-  func admit(_ post: () -> Bool) -> Bool {
+  /// - Returns: The ``stops`` as it went, so what it asks for stops at any stop after; nil while shut, or when `post`
+  ///   held it back.
+  func admit(_ post: () -> Bool) -> Int? {
     state.withLock { state in
-      guard state.allowed, !state.withdrawn, !state.waiting else {
-        return false
+      guard state.allowed, !state.withdrawn, !state.waiting, post() else {
+        return nil
       }
-      return post()
+      return state.stops
     }
   }
 

@@ -25,11 +25,14 @@ struct FileQuietTests {
     )
   }
 
-  // Moves `clock` on by the quiet limit each time something sleeps on it, until `done` says so.
-  private static func passQuiet(on clock: ManualClock, until done: () -> Bool) async {
-    while !done() {
+  // One look of the watch on the receiver.
+  private static let look = FileSending.quietLimit / QuietWatch.looks
+
+  // Moves `clock` on a look at a time, each once the watch sleeps again, `looks` times or until `done` says so.
+  private static func pass(_ looks: Int, on clock: ManualClock, until done: () -> Bool = { false }) async {
+    for _ in 0..<looks where !done() {
       await eventually { clock.sleeping > 0 || done() }
-      clock.advance(by: FileSending.quietLimit)
+      clock.advance(by: look)
     }
   }
 
@@ -57,6 +60,38 @@ struct FileQuietTests {
     await eventually { clock.sleeping == 1 }
     clock.advance(by: FileSending.quietLimit)
     #expect(await sent == .dropped)
+    await host.end()
+    await viewer.end()
+  }
+
+  @Test("a resume waits past the quiet limit for as long as a large transfer's bytes take to read, then is dropped")
+  func largeResumeWaitsToBeRead() async throws {
+    let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
+    let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
+    let large = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 120_000_000_000, name: "a"))
+    let (viewer, host, _) = SideStream<FileMessage>.memoryPair()
+    let clock = ManualClock()
+    let ended = Mutex<FileEnd?>(nil)
+    let resuming = Task {
+      let end = await FileSending.resume(
+        walk,
+        as: FileResume(offer: large),
+        on: viewer,
+        source: source.source,
+        pace: Self.pace(on: clock),
+        cancelling: { _ in },
+        lingering: {},
+        progress: { _ in }
+      )
+      ended.withLock { $0 = end }
+    }
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: FileSending.quietLimit)
+    await eventually { clock.sleeping == 1 }
+    #expect(ended.withLock { $0 } == nil)
+    clock.advance(by: FileSending.quietLimit(for: large.bytes) - FileSending.quietLimit)
+    await resuming.value
+    #expect(ended.withLock { $0 } == .dropped)
     await host.end()
     await viewer.end()
   }
@@ -91,14 +126,18 @@ struct FileQuietTests {
       }
       read += SideCredit.cost(of: .data(data))
     }
-    await Self.passQuiet(on: clock) { ended.withLock { $0 } != nil }
+    // Silent for the whole limit is not yet quiet; a few looks after, it is, never a second limit later.
+    await Self.pass(QuietWatch.looks, on: clock)
+    #expect(ended.withLock { $0 } == nil)
+    await Self.pass(QuietWatch.looks / 2, on: clock) { ended.withLock { $0 } != nil }
+    await eventually { ended.withLock { $0 } != nil }
     await sending.value
     #expect(ended.withLock { $0 } == .cut)
     await host.end()
     await viewer.end()
   }
 
-  @Test("a receiver that never says what became of a transfer sent whole cuts it once the quiet limit passes")
+  @Test("a receiver that never says what became of a transfer sent whole cuts it once its time to place it passes")
   func lastWordNeverComes() async throws {
     let source = FileTree(["/d": .folder, "/d/a": .file(Data("a".utf8), runs: false)])
     let walk = FileWalk([URL(filePath: "/d/a")], source: source.source)
@@ -122,31 +161,39 @@ struct FileQuietTests {
     _ = try await host.next()
     try await host.send(.accept)
     while let message = try await host.next(), message != .done {}
-    await Self.passQuiet(on: clock) { ended.withLock { $0 } != nil }
+    // The limit and the time to place the file's byte are not yet quiet; a few looks after, it is.
+    await Self.pass(QuietWatch.looks, on: clock)
+    #expect(ended.withLock { $0 } == nil)
+    await Self.pass(QuietWatch.looks / 2, on: clock) { ended.withLock { $0 } != nil }
+    await eventually { ended.withLock { $0 } != nil }
     await sending.value
     #expect(ended.withLock { $0 } == .cut)
     await host.end()
     await viewer.end()
   }
 
-  @Test("a wait is told quiet only once a whole limit passed with nothing heard and no new wait begun")
+  @Test("a wait is told quiet only once a whole limit passed with nothing heard, a look at a time")
   func quietOnlyAfterAWholeLimit() async {
-    let watch = QuietWatch()
+    let watch = QuietWatch(limit: .seconds(30))
     let clock = ManualClock()
     let told = Mutex<[Int]>([])
-    watch.begin()
     let watching = Task {
-      await watch.watch(every: .seconds(30), pause: { try await clock.sleep(for: $0) }) { count in
+      await watch.watch(pause: { try await clock.sleep(for: $0) }) { count in
         told.withLock { $0.append(count) }
       }
     }
     await eventually { clock.sleeping == 1 }
-    watch.heard()
-    clock.advance(by: .seconds(30))
-    // Woken, the watch looked and sleeps again.
-    await eventually { clock.sleeping == 1 }
+    watch.begin()
+    // Each look moves the clock five seconds; something heard at fifteen seconds puts the wait's thirty after it.
+    for look in 1...9 {
+      clock.advance(by: .seconds(5))
+      await eventually { clock.sleeping == 1 }
+      if look == 3 {
+        watch.heard()
+      }
+    }
     #expect(told.withLock { $0 }.isEmpty)
-    clock.advance(by: .seconds(30))
+    clock.advance(by: .seconds(5))
     await eventually { !told.withLock { $0 }.isEmpty }
     #expect(told.withLock { $0 } == [2])
     #expect(watch.isQuiet(2))

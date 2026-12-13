@@ -7,6 +7,8 @@ extension FileSending {
     let stream: SideStream<FileMessage>
     var heard: AsyncStream<Heard>.Iterator
     let watch: QuietWatch
+    // How long the receiver may say nothing once every byte is sent, as it places them.
+    let placing: Duration
     let pace: Pace
     let progress: @Sendable (UInt64) -> Void
     let unreadable: @Sendable (String) -> Void
@@ -19,6 +21,7 @@ extension FileSending {
       stream: SideStream<FileMessage>,
       heard: AsyncStream<Heard>.Iterator,
       watch: QuietWatch,
+      placing: Duration,
       pace: Pace,
       progress: @escaping @Sendable (UInt64) -> Void,
       unreadable: @escaping @Sendable (String) -> Void
@@ -26,6 +29,7 @@ extension FileSending {
       self.stream = stream
       self.heard = heard
       self.watch = watch
+      self.placing = placing
       self.pace = pace
       self.progress = progress
       self.unreadable = unreadable
@@ -120,11 +124,13 @@ extension FileSending {
     private mutating func put(_ message: FileMessage, handing total: UInt64? = nil) async -> FileEnd? {
       let cost = SideCredit.cost(of: message)
       let waited = pace.now()
-      if !credit.allows(cost, within: pace.unread()) {
-        watch.begin()
-      }
+      var waiting = false
       defer { watch.end() }
       while !credit.allows(cost, within: pace.unread()) {
+        if !waiting {
+          watch.begin()
+          waiting = true
+        }
         switch await heard.next(isolation: #isolation) {
         case .message(.credit(let more)) where credit.given(more):
           times.given(Int(more.bytes))
@@ -188,7 +194,7 @@ extension FileSending {
     // After done: the receiver's word, past any credit still on its way. A cancel now comes too late to change it; a
     // receiver that says nothing for the quiet limit cuts the transfer, to be taken up as one the link cut.
     private mutating func last() async -> FileEnd {
-      watch.begin()
+      watch.begin(lasting: placing)
       defer { watch.end() }
       while let reply = await heard.next(isolation: #isolation) {
         switch reply {

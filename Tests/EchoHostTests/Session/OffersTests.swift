@@ -302,19 +302,25 @@ struct OffersTests {
     let offered = try await Self.offered(viewer)
     let stream = try await viewer.openFileStream()
     try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
-    guard case .offer(let offer) = try await stream.next() else {
+    guard case .offer = try await stream.next() else {
       Issue.record("no offer came")
       return
     }
     try await stream.send(.accept)
-    // Held at the credit window while nothing is read; locked and unlocked meanwhile, so the pace sees no lock.
+    // Never given credit back, so the sender comes to wait for it; locked and unlocked meanwhile, so no piece after it
+    // would see a lock.
     hands.lock(true)
     while try await viewer.control.receive() != .notice(.locked) {}
     hands.lock(false)
     while try await viewer.control.receive() != .notice(.unlocked) {}
-    let target = FileTree()
-    let arrival = await FileReceiving.receive(offer, on: stream, into: target.store(at: "/in"))
-    #expect(arrival == .failed(.cancelled))
+    var last: FileMessage?
+    while let message = try await stream.next() {
+      last = message
+      if message == .failed(.cancelled) {
+        break
+      }
+    }
+    #expect(last == .failed(.cancelled))
     await stream.end()
     await eventually { hands.handedBack.withLock { $0 } == 1 }
     close()

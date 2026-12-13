@@ -7,10 +7,19 @@ import Synchronization
 /// receiver says became of it. Credit and the pace count bytes on the wire; progress counts the files' own bytes. A
 /// transfer the link cut is taken up by ``resume(_:as:on:source:pace:cancelling:lingering:progress:)``.
 public enum FileSending {
-  /// The longest a sender waits on a receiver that says nothing: for its answer to the offer or the resume, for credit,
-  /// or for its last word. A receiver answers each at once, and gives credit as it writes, which at the slowest pace
-  /// takes 4 s for the whole window.
+  /// The longest a sender waits on a receiver that says nothing: for its answer to the offer, for credit, and, with
+  /// the time the files' bytes take at a slow disk's pace on top, for its answer to a resume or its last word. A
+  /// receiver answers the offer at once, and gives credit as it writes, which at the slowest pace takes 4 s for the
+  /// whole window.
   public static let quietLimit = Duration.seconds(30)
+  // The slowest a receiver reads or places files, in bytes a second, a spinning disk's: it reads what it holds before
+  // it answers a resume, and places what came before its last word.
+  private static let slowestDisk = 100_000_000
+
+  // How long a receiver may say nothing while it reads or places `bytes` of files.
+  static func quietLimit(for bytes: UInt64) -> Duration {
+    quietLimit + .seconds(Double(bytes) / Double(slowestDisk))
+  }
 
   /// How the sender keeps to the side pace.
   public struct Pace: Sendable {
@@ -124,7 +133,7 @@ public enum FileSending {
     } catch {
       return .dropped
     }
-    switch await answer(on: stream, cancel: cancel, quiet: pace.quiet) {
+    switch await answer(on: stream, cancel: cancel, within: quietLimit, quiet: pace.quiet) {
     case .message(.accept):
       break
     // No longer offered answers only a fetch.
@@ -181,7 +190,7 @@ public enum FileSending {
     let cancel = Cancel()
     cancelling { cancel.cancel() }
     let start: FileMaking.Start
-    switch await answer(on: stream, cancel: cancel, quiet: pace.quiet) {
+    switch await answer(on: stream, cancel: cancel, within: quietLimit(for: resume.offer.bytes), quiet: pace.quiet) {
     case .message(.held(let held)):
       guard walk.items.count == resume.offer.items, let place = FileMaking.Start(held, in: walk) else {
         return await fail(.badEntry, on: stream)
@@ -211,12 +220,13 @@ public enum FileSending {
     return await run(walk, from: start, with: parts, cancel: cancel)
   }
 
-  // The receiver's answer to the offer, the person's cancel, or the quiet limit passing with no answer, whichever comes
-  // first: a cancel never waits for an answer that may not come. A cancel is told to the other Mac before the read is
-  // cut, as a cut read ends the stream.
+  // The receiver's answer to the offer, the person's cancel, or `limit` passing with no answer, whichever comes first:
+  // a cancel never waits for an answer that may not come. A cancel is told to the other Mac before the read is cut, as
+  // a cut read ends the stream.
   private static func answer(
     on stream: SideStream<FileMessage>,
     cancel: Cancel,
+    within limit: Duration,
     quiet: @escaping @Sendable (Duration) async throws -> Void
   ) async -> Heard {
     let (cancels, cancelled) = AsyncStream<Void>.makeStream()
@@ -233,7 +243,7 @@ public enum FileSending {
         return nil
       }
       group.addTask {
-        guard (try? await quiet(quietLimit)) != nil else {
+        guard (try? await quiet(limit)) != nil else {
           return nil
         }
         return .quiet(0)
@@ -309,7 +319,7 @@ public enum FileSending {
         return .read
       }
       group.addTask {
-        await watch.watch(every: quietLimit, pause: parts.pace.quiet) { hear.yield(.quiet($0)) }
+        await watch.watch(pause: parts.pace.quiet) { hear.yield(.quiet($0)) }
         return .watched
       }
       // The maker packs beside the sender at utility priority: under the picture's and the input's queues, never at
@@ -327,6 +337,7 @@ public enum FileSending {
           stream: parts.stream,
           heard: heard.makeAsyncIterator(),
           watch: watch,
+          placing: quietLimit(for: walk.bytes),
           pace: parts.pace,
           progress: parts.progress,
           unreadable: parts.unreadable
