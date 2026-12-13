@@ -6,6 +6,19 @@ import EchoWire
 /// right card, More's tray ending in Customize, each key's face, its VoiceOver words and, for a modifier, its latch;
 /// its tips, and the strip of typed text over it. Pure.
 nonisolated enum KeyRowPresenter {
+  /// The row's keys card by card: the person's left and middle keys where they placed them, and More, the arrows
+  /// unless hidden, and the Keyboard key in the right card.
+  ///
+  /// - Parameters:
+  ///   - choice: Where the person's keys stand.
+  ///   - hardwareKeyboard: Whether a hardware keyboard is attached, which leaves the Keyboard key out.
+  /// - Returns: The cards.
+  static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
+    let row = choice.row
+    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    return KeyRowCards(left: row.left, middle: row.middle, right: right)
+  }
+
   /// The row's state.
   ///
   /// - Parameters:
@@ -30,14 +43,14 @@ nonisolated enum KeyRowPresenter {
     hardwareKeyboard: Bool = false
   ) -> KeyRowState {
     let row = choice.row
-    let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
     let tray = row.more + [.customize]
     return KeyRowState(
-      caps: (row.left + row.middle + right + tray)
+      caps: (cards.left + cards.middle + cards.right + tray)
         .map { cap($0, shown, shortcuts: choice.shortcuts, typing: typing) },
-      left: row.left,
-      middle: row.middle,
-      right: right,
+      left: cards.left,
+      middle: cards.middle,
+      right: cards.right,
       tray: tray,
       trayOpen: shown.trayOpen,
       tip: tip,

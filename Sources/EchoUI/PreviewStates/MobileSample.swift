@@ -167,7 +167,8 @@
       case .editor(.save), .editor(.cancel):
         pageEditor(nil)
       case .viewer(.control):
-        switchMode { PreviewStates.mobileControlling }
+        // Control taken by touch shows the keys row, as a visit's does with Show Keys at Automatically.
+        switchMode { PreviewStates.mobileKeys(PreviewStates.keyRow) }
       case .viewer(.watch):
         switchMode { PreviewStates.mobileWatching }
       default:

@@ -63,6 +63,7 @@ struct MobilePresenterTests {
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
+    rowCards: KeyRowCards = KeyRowPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -100,6 +101,7 @@ struct MobilePresenterTests {
       shownHeight: shownHeight,
       zoomedPad: zoomedPad,
       zoomMoves: zoomMoves,
+      rowCards: rowCards,
       picks: picks
     )
   }
@@ -749,7 +751,7 @@ struct MobilePresenterTests {
     #expect(actual.picture?.shape == nil)
   }
 
-  @Test("zoomed past Fit the card knows how tall the picture shows, so the watching pill stands at its foot")
+  @Test("zoomed past Fit the card knows how tall the picture shows")
   func zoomedPictureHeight() throws {
     let zoomed = visit(.connected(watching), scale: .actual)
     #expect(try #require(state([studio], chosen: chosen, visit: zoomed, shownHeight: 300).picture).shownHeight == 300)
@@ -767,14 +769,17 @@ struct MobilePresenterTests {
     #expect(try #require(state([studio], chosen: chosen, visit: fit, zoomedPad: pad).picture).zoomedPad == nil)
   }
 
-  @Test("while a zoom past Fit moves the picture from Fit, the card is told, so nothing stands in the room it covers")
+  @Test("while a zoom past Fit moves the picture from Fit, the card is told, and the watching bar stays as it is")
   func zoomMovingFromFit() throws {
     let shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     let fit = visit(.connected(watching))
     let moving = try #require(state([studio], chosen: chosen, visit: fit, shape: shape, zoomMoves: true).picture)
     #expect(moving.zoomMoves)
     #expect(moving.shape == shape)
-    #expect(try #require(state([studio], chosen: chosen, visit: fit, shape: shape).picture).zoomMoves == false)
+    let resting = try #require(state([studio], chosen: chosen, visit: fit, shape: shape).picture)
+    #expect(resting.zoomMoves == false)
+    #expect(moving.watching != nil)
+    #expect(moving.watching == resting.watching)
   }
 
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")
@@ -983,19 +988,28 @@ struct MobilePresenterTests {
     #expect(picture.chrome.controlNote == ControlNote(lead: MobileWords.gestureTip, keys: nil, tail: nil))
   }
 
-  @Test("while watching a Mac that lets this device control it, Take Control stands under the picture")
-  func watchingCard() throws {
-    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"))
-    let card = WatchingCardState(
-      title: MobileWords.watchingMac("Studio"),
-      detail: MobileWords.touchesStay,
-      take: MobileWords.takeControl
-    )
-    #expect(try #require(shown.picture).watching == card)
+  @Test("while watching a Mac that lets this device control it, Take Control stands where the keys row's cards will")
+  func watchingBar() throws {
+    let cards = KeyRowCards(left: [.escape], middle: [.command, .shift], right: [.more, .keyboard])
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching), keys: "⌘ /"), rowCards: cards)
+    let bar = WatchingBarState(note: MobileWords.touchesStay, take: MobileWords.takeControl, cards: cards)
+    #expect(try #require(shown.picture).watching == bar)
   }
 
-  @Test("the watching card goes as control begins, and never shows for a Mac that lets this device only watch")
-  func noWatchingCard() throws {
+  @Test("the watching bar stands where the row will, with the person's keys and no Keyboard key with a keyboard")
+  func watchingBarCards() throws {
+    var choice = KeyRowChoice()
+    choice.arrangement = KeyRowArrangement(left: [], middle: [.tab, .escape], more: [], arrows: false)
+    let typed = KeyRowPresenter.cards(choice, hardwareKeyboard: true)
+    #expect(typed == KeyRowCards(left: [], middle: [.tab, .escape], right: [.more]))
+    let row = KeyRowPresenter.state(KeyRowPresses.Shown(), choice: choice, isEnabled: true, hardwareKeyboard: true)
+    #expect(KeyRowCards(left: row.left, middle: row.middle, right: row.right) == typed)
+    let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), rowCards: typed)
+    #expect(try #require(shown.picture).watching?.cards == typed)
+  }
+
+  @Test("the watching bar goes as control begins, and never shows for a Mac that lets this device only watch")
+  func noWatchingBar() throws {
     let controlling = state([studio], chosen: chosen, visit: visit(.connected(watching), mode: .controlling))
     #expect(try #require(controlling.picture).watching == nil)
     var watchOnly = watching
@@ -1005,7 +1019,7 @@ struct MobilePresenterTests {
   }
 
   @Test("Take Control shows the control shortcut once a hardware keyboard or pointer was used, and not after a touch")
-  func watchingCardKeys() throws {
+  func watchingBarKeys() throws {
     let visit = visit(.connected(watching), keys: "⌘ /")
     let clicked = state([studio], chosen: chosen, visit: visit, last: .keyOrClick)
     #expect(try #require(clicked.picture).watching?.keys == "⌘ /")

@@ -28,9 +28,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// The trackpad's lesson while it runs and the room is a trackpad, the first time the person controls a Mac in
   /// Trackpad mode and again when they ask; nil otherwise.
   public var lesson: TrackpadLessonState?
-  /// What stands under the picture while the person watches a Mac that lets this device control it, with Take
+  /// What stands in the keys row's place while the person watches a Mac that lets this device control it, with Take
   /// Control; nil while controlling, and for a Mac that only lets this device watch.
-  public var watching: WatchingCardState?
+  public var watching: WatchingBarState?
   /// Counts the taps that clicked on the trackpad: each new one dips the pad under the picture.
   public var padPresses = 0
   /// The pad's corner as the person has it: on which side, and whether it was used.
@@ -42,9 +42,9 @@ public struct MobilePictureState: Equatable, Sendable {
   /// picture shrinks and the picture's room above it grows (``PadRoom``); nil otherwise, when a zoom past Fit gives the
   /// picture the whole room.
   public var zoomedPad: ZoomedPad?
-  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it in the whole
-  /// room, ahead of the zoom the window lays out, so the room under the picture at Fit is no deck (``DeckRule``) and
-  /// the watching card stands as its pill.
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage then shows it ahead of the
+  /// zoom the window lays out, so beside the rail the picture's room waits for the zoom to rest before it runs to the
+  /// page's edge.
   public var zoomMoves = false
 
   /// Creates the state.

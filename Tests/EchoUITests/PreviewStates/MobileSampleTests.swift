@@ -281,8 +281,10 @@ struct MobileSampleTests {
     var watching = try sample("watching")
     watching.answer(.main(.viewer(.control)))
     #expect(watching.state.picture?.chrome.mode == .controlling)
-    #expect(watching.state.keys == PreviewStates.mobileControlling.keys)
-    #expect(watching.state.bar == PreviewStates.mobileControlling.bar)
+    let controlled = PreviewStates.mobileKeys(PreviewStates.keyRow)
+    #expect(watching.state.keys == controlled.keys)
+    #expect(watching.state.keys != nil)
+    #expect(watching.state.bar == controlled.bar)
     #expect(watching.controlling)
     var page = try sample("mac")
     let before = page.state

@@ -37,6 +37,10 @@ extension Motion {
   /// over from wherever the last one stood, so a switch back halfway turns round without a jump. Nothing the person
   /// waits on waits for it: control starts or stops at once.
   public static let modeChange = Animation.spring(duration: 0.4, bounce: 0.22)
+  /// The watching bar turning into the keys row as the switch begins control, and back as it ends: the mode's spring's
+  /// time with no give, so the glass never swings past the row's edges it shares, and a switch back halfway turns
+  /// round from wherever it stands.
+  static let rowMorph = Animation.spring(duration: 0.4, bounce: 0)
   /// Watch · Control's highlight gliding to the choice: on the Mac a segment's glide of its own; on iOS none, as it
   /// moves in the switch's own transaction (``modeSwitch``), with the card, the bar's words and the ring as one.
   static let modeSegment: Animation? = Platform.pick(mac: segmentSlide, mobile: nil)

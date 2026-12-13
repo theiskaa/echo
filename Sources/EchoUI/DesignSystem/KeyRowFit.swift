@@ -36,6 +36,30 @@ enum KeyRowFit {
       left + middle + right
     }
 
+    /// The card the watching bar's glass turns into as the person takes control: the middle, where the row has one,
+    /// else the right card (``KeyRowGlassID``).
+    var widest: KeyRowGlassID {
+      middle.isEmpty ? .right : .middle
+    }
+
+    /// How wide the row's cards stand together, from the first's leading edge to the last's trailing edge, in a row
+    /// `width` wide: every card and the gaps between them, centred, where they fit; the whole width where the middle
+    /// scrolls, its side cards at the row's ends.
+    ///
+    /// - Parameter width: The row's width.
+    /// - Returns: The width.
+    func span(in width: CGFloat) -> CGFloat {
+      guard !scrolls else {
+        return width
+      }
+      let cards = [left, middle, right]
+        .filter { !$0.isEmpty }
+      let gaps = CGFloat(max(cards.count - 1, .zero)) * KeyRowLayout.cardGap
+      return
+        cards.map { KeyRowFit.card($0.count, cell: cell) }
+        .reduce(gaps, +)
+    }
+
     /// The middle's card across, its padding included: its keys in view.
     var middleCard: CGFloat {
       let shown = scrolls ? CGFloat(whole) + cut : CGFloat(middle.count)
@@ -121,6 +145,17 @@ enum KeyRowFit {
     two.left = []
     two.middle = left + middle
     return scrolling(two, width: width)
+  }
+
+  /// The row's layout for its keys card by card (``layout(width:key:left:middle:right:)``).
+  ///
+  /// - Parameters:
+  ///   - width: The row's width.
+  ///   - scaled: A key's height, as scaled.
+  ///   - cards: The row's keys, card by card.
+  /// - Returns: The layout.
+  static func layout(width: CGFloat, key scaled: CGFloat, cards: KeyRowCards) -> Layout {
+    layout(width: width, key: scaled, left: cards.left, middle: cards.middle, right: cards.right)
   }
 
   /// How many cells across a line of More's tray holds at the row's width: as many of the least as fit, one at least

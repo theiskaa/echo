@@ -39,12 +39,16 @@
       return chrome
     }
 
-    /// What stands under Studio's picture while the person watches it.
-    static let watchingCard = WatchingCardState(
-      title: "Watching Studio",
-      detail: "Your touches stay here until you take control.",
-      take: "Take Control"
-    )
+    /// What stands in the keys row's place under Studio's picture while the person watches it, where the sample's row
+    /// stands while controlling.
+    static var watchingBar: WatchingBarState {
+      let row = keyRow
+      return WatchingBarState(
+        note: "Your touches stay here",
+        take: "Take Control",
+        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right)
+      )
+    }
 
     /// Each step of the trackpad's lesson, in the words iOS shows in English.
     static let trackpadLessons: [TrackpadLessonState] = zip(
@@ -82,7 +86,7 @@
     ]
 
     /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
-    /// controls, with the list of Macs away, and while the person watches, the watching card under it.
+    /// controls, with the list of Macs away, and while the person watches, the watching bar at its room's foot.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       let controls = picture.chrome
       var state = mobileHome
@@ -100,7 +104,7 @@
       state.picture = picture
       state.picture?.trackpadRoom = picture.chrome.mode == .controlling && SampleDevice.current.trackpad
       if picture.chrome.chosen == .watching, picture.chrome.canControl, picture.chrome.hasPicture {
-        state.picture?.watching = watchingCard
+        state.picture?.watching = watchingBar
       }
       state.windowItems = windowItems(keys: showKeys, sends: picture.chrome.mode == .controlling)
       let steady = picture.chrome.reconnecting == nil && !picture.chrome.dimmed
@@ -146,7 +150,7 @@
       )
     }
 
-    /// Studio's picture while the person watches it, the watching card under it.
+    /// Studio's picture while the person watches it, the watching bar at its room's foot.
     static var mobileWatching: MobileMainState {
       mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
     }

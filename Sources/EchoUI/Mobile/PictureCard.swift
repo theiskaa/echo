@@ -12,43 +12,33 @@ import SwiftUI
 /// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
 /// foot. While the room is a trackpad, the room under the picture is drawn as the pad (``DeckRule``,
 /// ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks and ends above
-/// what a keyboard brings to the room's foot. Watching, the deck is gone while a zoom gives the picture the whole room,
-/// from the moment one moves it past Fit till it rests at Fit again, as the stage then shows it over the deck; a
-/// trackpad room past Fit keeps its pad, shrinking as the picture grows over it, with the fingers as they pinch
-/// (``PadRoom``, ``PadStand``). The trackpad's
-/// lesson stands on the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and
-/// each step passed is felt. While the
-/// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
-/// deck, the card's pill stands at the picture's foot in the line's place: one card in one place at a time, which
-/// changes its look in place, never animated, as a zoom takes the deck away or gives it back. Watching and controlling
-/// switch as one springy move, felt once for each switch the person makes. iOS's own, as the Mac's window places its
-/// picture with an AppKit pane inside the window's card; the rule that fits it and what is over it are the Mac's.
+/// what a keyboard brings to the room's foot. A trackpad room past Fit keeps its pad, shrinking as the picture grows
+/// over it, with the fingers as they pinch (``PadRoom``, ``PadStand``). The trackpad's lesson stands on the pad where
+/// it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and each step passed is felt. While
+/// the person watches, nothing stands in the room under the picture: Take Control is in the keys row's place, outside
+/// the picture's room (``WatchingBar``), so a zoom moves only the picture. Watching and controlling switch as one
+/// springy move, felt once for each switch the person makes. iOS's own, as the Mac's window places its picture with an
+/// AppKit pane inside the window's card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
   /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
   var cover: CGFloat?
-  /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
-  /// Trackpad mode the picture is the pad, its corner on its outer edge.
+  /// Whether the picture stands beside the rail (``StageStand``): in Trackpad mode the picture is the pad, its corner
+  /// on its outer edge.
   var besideRail = false
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
-  /// Starts controlling the Mac, as Take Control on the watching card asks.
-  var take: () -> Void = {}
   @ViewBuilder let picture: Picture
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     GeometryReader { room in
       let split = zoomedSplit(in: room.size)
       let frame = split?.picture ?? fitted(in: room.size)
-      let deck =
-        split == nil
-        ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover, zoomMoves: zoomMovesDeck)
-        : split?.pad
+      let deck = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
-          if let deck, state?.trackpadRoom == true || state?.watching != nil {
+          if let deck, state?.trackpadRoom == true {
             PadStand(
               deck: deck,
               room: room.size,
@@ -69,9 +59,6 @@ struct PictureCard<Picture: View>: View {
               room: room.size
             )
             .transition(lessonFade)
-          } else if let watching = state?.watching, !besideRail {
-            watchingCard(watching, picture: shown(lifted(frame)), deck: deck)
-              .transition(switching)
           }
         }
         .overlay(alignment: .topLeading) {
@@ -84,23 +71,9 @@ struct PictureCard<Picture: View>: View {
           }
         }
     }
-    // Watching and controlling switch as one move: the card under the picture, the trackpad it gives way to, the bar's
-    // words and the control ring all on one spring, which takes over from wherever the last switch stood.
+    // Watching and controlling switch as one move: the trackpad that comes or goes under the picture, the bar's words
+    // and the control ring all on one spring, which takes over from wherever the last switch stood.
     .modifier(ModeSwitchMotion(value: state?.chrome.chosen))
-  }
-
-  // The watching card: in the deck where there is one, else its pill at the picture's foot. As a zoom takes the deck
-  // away or gives it back, one look goes and the other stands in its place at once, never both at a time, whatever
-  // animation the zoom brings.
-  private func watchingCard(_ watching: WatchingCardState, picture: CGRect, deck: CGRect?) -> some View {
-    let place = deck ?? picture
-    return WatchingCard(card: watching, look: deck == nil ? .pill : .room, take: take)
-      .padding(.bottom, deck == nil ? MainLayout.hintBottom + footCover : .zero)
-      .frame(width: place.width, height: place.height, alignment: deck == nil ? .bottom : .center)
-      .offset(x: place.minX, y: place.minY)
-      .id(deck == nil)
-      .transition(.identity)
-      .transaction(value: deck == nil) { $0.animation = nil }
   }
 
   // The trackpad's lesson: on the pad where it has room, else in a card over the foot of the picture as it shows, risen
@@ -177,25 +150,12 @@ struct PictureCard<Picture: View>: View {
       .animation(Motion.strong(Motion.crossFade))
   }
 
-  // The watching card coming in as watching begins and going as control does: its words and Take Control grow from a
-  // little under their size as they fade in, and shrink back as they fade out; with Reduce Motion they only fade.
-  private var switching: some Transition {
-    ScaleTransition(reduceMotion ? 1 : WatchingCardLayout.from)
-      .combined(with: OpacityTransition())
-  }
-
   // Zoomed past Fit with the room a trackpad that keeps its pad, the picture's room and the pad under it.
   private func zoomedSplit(in room: CGSize) -> (picture: CGRect, pad: CGRect?)? {
     guard let zoomed = state?.zoomedPad else {
       return nil
     }
     return PadRoom.split(in: room, display: zoomed.display, zoom: zoomed.zoom, cover: cover)
-  }
-
-  // Whether a zoom past Fit moving the picture takes the deck away: under a watching picture, never under a trackpad,
-  // whose pad stays and follows the pinch instead.
-  private var zoomMovesDeck: Bool {
-    state?.zoomMoves == true && state?.trackpadRoom != true
   }
 
   // The display's shape a pinch fits the picture by, which the pad follows while the room is a trackpad.

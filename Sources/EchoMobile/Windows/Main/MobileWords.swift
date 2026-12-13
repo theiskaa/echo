@@ -407,21 +407,14 @@ enum MobileWords {
     )
   }
 
-  static func watchingMac(_ name: String) -> String {
-    String(
-      localized: "Watching \(name)",
-      comment: "Picture: the card's title under it while watching a Mac that may be controlled; the name is the Mac's"
-    )
-  }
-
   static let touchesStay = String(
-    localized: "Your touches stay here until you take control.",
-    comment: "Picture: the line on the card under it while watching, over Take Control"
+    localized: "Your touches stay here",
+    comment: "Picture: the words on the bar at its foot while watching a Mac that can be controlled, by Take Control"
   )
 
   static let takeControl = String(
     localized: "Take Control",
-    comment: "Picture: the button on the card under it while watching, which starts controlling the Mac"
+    comment: "Picture: the button on the bar at its foot while watching, which starts controlling the Mac"
   )
 
   static func tapsGo(_ name: String) -> String {
