@@ -3,7 +3,8 @@ import SwiftUI
 /// Customize Keys, where the person arranges the keys row: the row as it lays out now, with one line saying whether its
 /// middle scrolls at that width; the left card's keys, the middle's and More's, each to remove, move to another part or
 /// drag into a new order; the right card's keys, which stay, and the switch for the arrows; the keys in no part, in the
-/// catalog's groups, to add; and Reset to Default with its question.
+/// catalog's groups, to add; the Mac's commands the panel shows while ⌘ is held, each on it or not; and Reset to
+/// Default with its question.
 public struct KeyRowEditorState: Equatable, Sendable {
   /// One part the person places keys in, with its keys.
   public struct Part: Equatable, Sendable {
@@ -80,6 +81,25 @@ public struct KeyRowEditorState: Equatable, Sendable {
     }
   }
 
+  /// One of the Mac's commands, on the panel shown while ⌘ is held or not.
+  public struct Command: Equatable, Sendable, Identifiable {
+    /// Its words, keys and symbol, as the panel shows them.
+    public var item: CommandPanelState.Item
+    /// Whether the panel shows it.
+    public var isOn: Bool
+
+    /// The command's identity: its command.
+    public var id: MacCommand {
+      item.command
+    }
+
+    /// Creates a command.
+    public init(item: CommandPanelState.Item, isOn: Bool) {
+      self.item = item
+      self.isOn = isOn
+    }
+  }
+
   /// A group of keys to add.
   public struct Group: Equatable, Sendable {
     /// "Keys", "Modifiers", "Your Shortcuts".
@@ -117,6 +137,12 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var arrows: SwitchRowState
   /// "Always in view."
   public var rightFootnote: String
+  /// "Hold ⌘ for Commands".
+  public var commandsTitle: String
+  /// Each of the Mac's commands, in the panel's order, on it or not.
+  public var commands: [Command]
+  /// Under the commands: how the panel opens.
+  public var commandsFootnote: String
   /// "Add Keys".
   public var addTitle: String
   /// The keys in no part, by group.
@@ -167,7 +193,10 @@ public struct KeyRowEditorState: Equatable, Sendable {
     groups: [Group],
     words: Words,
     reset: String,
-    resetQuestion: QuestionState
+    resetQuestion: QuestionState,
+    commandsTitle: String = "",
+    commands: [Command] = [],
+    commandsFootnote: String = ""
   ) {
     self.title = title
     self.preview = preview
@@ -184,5 +213,8 @@ public struct KeyRowEditorState: Equatable, Sendable {
     self.words = words
     self.reset = reset
     self.resetQuestion = resetQuestion
+    self.commandsTitle = commandsTitle
+    self.commands = commands
+    self.commandsFootnote = commandsFootnote
   }
 }

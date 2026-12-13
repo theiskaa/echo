@@ -82,4 +82,27 @@ public enum KeyRowSymbols {
   static let moreAfter = "chevron.compact.right"
   /// The mark at its leading edge.
   static let moreBefore = "chevron.compact.left"
+  /// The panel of the Mac's commands' Close.
+  static let closeCommands = "xmark"
+
+  /// Each of the Mac's commands on the panel over the pad.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its symbol's name.
+  public static func command(_ command: MacCommand) -> String {
+    switch command {
+    case .undo: "arrow.uturn.backward"
+    case .redo: "arrow.uturn.forward"
+    case .cut: "scissors"
+    case .copy: "doc.on.doc"
+    case .paste: paste
+    case .selectAll: "selection.pin.in.out"
+    case .find: "text.magnifyingglass"
+    case .save: "square.and.arrow.down"
+    case .newTab: "plus.square.on.square"
+    case .closeWindow: "xmark.square"
+    case .quitApp: "power"
+    case .switchApp: switchApps
+    }
+  }
 }

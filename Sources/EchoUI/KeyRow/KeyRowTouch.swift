@@ -37,12 +37,13 @@ struct KeyRowTouch: Equatable {
     return phase == .waiting ? [.landed(key)] : []
   }
 
-  /// The finger on a key stayed still for ``KeyRowLayout/hold``: a waiting modifier, or key that repeats, goes down;
-  /// any other key goes on waiting for its lift, so a scroll that takes the touch after the rest types nothing.
+  /// The finger on a key stayed still for ``KeyRowLayout/hold``: a waiting key that holds (``KeyRowKey/holds``), as a
+  /// modifier or a key that repeats, goes down; any other key goes on waiting for its lift, so a scroll that takes the
+  /// touch after the rest types nothing.
   ///
   /// - Returns: What the row sends.
   mutating func stayed(_ key: KeyRowKey) -> [KeyRowEvent] {
-    guard phases[key] == .waiting, key.isModifier || key.repeats else {
+    guard phases[key] == .waiting, key.holds else {
       return []
     }
     phases[key] = .held

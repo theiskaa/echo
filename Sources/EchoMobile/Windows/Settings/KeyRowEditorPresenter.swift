@@ -3,8 +3,8 @@ import EchoUI
 
 /// Customize Keys as it shows: the row as it lays out, the left card's keys, the middle's and More's, each with the
 /// parts it can move to, the left card's only while it has room; More, which stays, and the arrows' switch; and the
-/// keys in no part, in the catalog's groups, the person's shortcuts last with New Shortcut. Pointing has no Remove.
-/// Pure.
+/// keys in no part, in the catalog's groups, the person's shortcuts last with New Shortcut; and the Mac's commands,
+/// each on the panel shown while ⌘ is held or not. Pointing has no Remove. Pure.
 nonisolated enum KeyRowEditorPresenter {
   /// Customize Keys' state.
   ///
@@ -55,7 +55,15 @@ nonisolated enum KeyRowEditorPresenter {
         message: KeyRowEditorWords.resetMessage,
         confirm: KeyRowEditorWords.resetConfirm,
         cancel: KeyRowEditorWords.cancel
-      )
+      ),
+      commandsTitle: KeyRowEditorWords.commands,
+      commands: CommandPanel.catalog.map { command in
+        KeyRowEditorState.Command(
+          item: KeyRowPresenter.commandItem(command),
+          isOn: choice.panelCommands.contains(command)
+        )
+      },
+      commandsFootnote: KeyRowEditorWords.commandsFootnote
     )
   }
 

@@ -24,7 +24,8 @@ extension StageInput {
   }
 
   /// A finger landed on the picture, once for each touch: a coast under way ends, as a finger on a Mac's trackpad ends
-  /// one, and Trackpad mode's pointer takes the finger's speed from rest.
+  /// one, and Trackpad mode's pointer takes the finger's speed from rest. ⌘ held on the keys row is a hold from now,
+  /// for a ⌘-click, so it opens no panel of the Mac's commands, and one open closes.
   ///
   /// - Parameter time: When it landed.
   func fingerLanded(at time: Duration) {
@@ -32,6 +33,7 @@ extension StageInput {
       send(pointer.endCoast())
     }
     touch.landed(at: time)
+    keys.stageTouched()
   }
 
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts

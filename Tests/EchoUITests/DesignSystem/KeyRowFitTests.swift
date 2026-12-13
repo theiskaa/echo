@@ -196,7 +196,7 @@ struct KeyRowFitTests {
 
   @Test("a tray of one key is one line")
   func oneKeyTray() {
-    #expect(KeyRowFit.tray([.customize], cells: 8) == [[.customize]])
+    #expect(KeyRowFit.tray([KeyRowKey.customize], cells: 8) == [[.customize]])
   }
 
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")

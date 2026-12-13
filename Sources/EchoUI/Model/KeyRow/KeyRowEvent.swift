@@ -17,6 +17,17 @@ public enum KeyRowEvent: Equatable, Sendable {
   case slide(CGSize)
   /// VoiceOver, Full Keyboard Access or Switch Control pressed a key: it goes down and up together.
   case activate(KeyRowKey)
+  /// The finger on ⌘, which shows the Mac's commands when held, is at this point of the row's room
+  /// (``KeyRowLayout/rowSpace``).
+  case moved(KeyRowKey, CGPoint)
+  /// The panel of the Mac's commands laid out: where each of its commands stands in the row's room.
+  case commandsLaidOut([MacCommand: CGRect])
+  /// A command on the panel was tapped, or chosen with VoiceOver.
+  case command(MacCommand)
+  /// ⌘'s action shows the panel of the Mac's commands, as holding ⌘ does.
+  case showCommands
+  /// The panel's Close, or VoiceOver's escape on it.
+  case closeCommands
   /// The middle came to rest with this key first in view; nil at its start.
   case middleStart(KeyRowKey?)
   /// The row laid out anew at a width: every key fitting, or a middle that scrolls.

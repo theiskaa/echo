@@ -12,6 +12,12 @@ nonisolated enum HapticMoment: Hashable {
   case arrowStep
   /// The joystick's knob reached its rim leaning to this arrow.
   case joystickRim(KeyRowKey)
+  /// ⌘ held still opened the panel of the Mac's commands.
+  case commandsShown
+  /// The finger that opened that panel came over another of its commands.
+  case commandUnder
+  /// A slide on the pad stepped the Mac's switcher while Switch Apps is held.
+  case appStep
   /// A tap clicked at Trackpad mode's pointer.
   case click
   /// A finger on the picture put Trackpad mode's pointer under it.
@@ -48,9 +54,9 @@ nonisolated enum HapticMoment: Hashable {
   /// What it plays.
   var haptic: Haptic {
     switch self {
-    case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent: .light
+    case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent, .commandsShown: .light
     case .latchLocked, .tookControl: .medium
-    case .arrowStep: .selection
+    case .arrowStep, .commandUnder, .appStep: .selection
     case .joystickRim, .grab: .rigid
     case .place, .drop, .gaveBack: .soft
     case .pasteRefused: .warning

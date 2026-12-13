@@ -28,12 +28,18 @@ package enum KeyCode {
   package static let grave: UInt16 = 50
   /// ., which iPadOS turns into Escape with ⌘.
   package static let period: UInt16 = 47
+  package static let a: UInt16 = 0
+  package static let s: UInt16 = 1
   package static let b: UInt16 = 11
   package static let c: UInt16 = 8
   package static let d: UInt16 = 2
   package static let f: UInt16 = 3
   package static let h: UInt16 = 4
   package static let q: UInt16 = 12
+  package static let w: UInt16 = 13
+  package static let t: UInt16 = 17
+  package static let z: UInt16 = 6
+  package static let x: UInt16 = 7
   /// V, which pastes with ⌘.
   package static let v: UInt16 = 9
   package static let slash: UInt16 = 44

@@ -340,8 +340,13 @@ final class StageController {
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize):
       // The window's own: it opens where the row's keys are arranged.
       break
-    case .press, .lift, .cancel, .activate, .slide, .landed:
+    case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
+      .closeCommands:
       pane.input.row(event, at: elapsed())
+      // The panel's Paste pastes what was copied here, as the row's Paste does.
+      if pane.input.keys.takePanelPaste() {
+        pasteFromRow()
+      }
     }
     pane.input.feel(event)
   }

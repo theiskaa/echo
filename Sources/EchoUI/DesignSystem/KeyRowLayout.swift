@@ -111,6 +111,18 @@ public enum KeyRowLayout {
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.
   public static let hold = Duration.milliseconds(400)
+  /// The row's own room, where ⌘'s finger and the panel of the Mac's commands are both told, so the command under the
+  /// finger can be found.
+  public static var rowSpace: NamedCoordinateSpace {
+    .named("KeyRowLayout.rowSpace")
+  }
+  /// The most cells across a line of the panel of the Mac's commands: on a phone four, as More's tray, and on a wide
+  /// row two lines of six, so the panel stays a panel over the pad, never a strip.
+  static let panelColumnsMost = 6
+  /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
+  static let panelLine: CGFloat = 1.6
+  /// Around the panel's title and its Close, inside the panel.
+  static let panelTitlePadding = EdgeInsets(top: 8, leading: 12, bottom: 2, trailing: 4)
   /// A key's face beside its name in Customize Keys.
   static let mark: CGFloat = 36
   /// The widest the paste tip over the row's end grows, so its words wrap to lines easy to read.

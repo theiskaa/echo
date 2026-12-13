@@ -249,8 +249,12 @@ extension StageInput {
   }
 
   // One character: Switch Apps' ⌘ goes up first; then, unless the modifiers down would make it a chord that locks the
-  // Mac or logs out of it, it goes, and a once is used up.
+  // Mac or logs out of it, it goes, and a once is used up. Q while Switch Apps is held quits the app picked in the
+  // Mac's switcher instead, which stays.
   private func go(_ text: TypedText) {
+    if text.text.lowercased() == "q", keys.quitPicked() {
+      return
+    }
     keys.row { $0.interrupt(held: $1) }
     let down = pressing()
     if let cut = TextSending.cutsOff(typing: text.text, with: down) {

@@ -105,4 +105,19 @@ struct KeyRowChoiceTests {
     let kept = try data(["shortcuts": [["id": "a", "name": "", "modifiers": ["command"], "key": ["named": "paste"]]]])
     #expect(KeyRowChoice(data: kept).shortcuts.isEmpty)
   }
+
+  @Test("the commands the person chose read back in the panel's order, unknown ones dropped")
+  func commandsKept() throws {
+    let chosen = KeyRowChoice(commands: [.undo, .quitApp])
+    #expect(KeyRowChoice(data: chosen.data).panelCommands == [.undo, .quitApp])
+    let kept = try data(["commands": ["quitApp", "teleport", "copy"]])
+    #expect(KeyRowChoice(data: kept).panelCommands == [.copy, .quitApp])
+    #expect(KeyRowChoice(data: kept).row == KeyRowCatalog.standard)
+  }
+
+  @Test("commands never chosen are the standard ones, Quit App left off")
+  func commandsStandard() {
+    #expect(KeyRowChoice().panelCommands == CommandPanel.standard)
+    #expect(KeyRowChoice(data: KeyRowChoice().data).commands == nil)
+  }
 }

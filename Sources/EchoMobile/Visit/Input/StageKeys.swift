@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoUI
 import EchoWire
@@ -39,6 +40,9 @@ final class StageKeys {
   private(set) var deleteRun = DeleteRun()
   // Ends the Delete run once no call came for its wait.
   private var deleteEnds: Task<Void, Never>?
+  // Opens the panel of the Mac's commands once ⌘'s still hold has lasted, and when it was set to.
+  private var panelOpens: Task<Void, Never>?
+  private var panelArmed: Duration?
   // The keys row's keys, its latches, Switch Apps, More's tray and Paste.
   private var row = KeyRowPresses() {
     didSet {
@@ -85,6 +89,7 @@ final class StageKeys {
 
   isolated deinit {
     deleteEnds?.cancel()
+    panelOpens?.cancel()
   }
 
   /// The modifiers of the modifier keys held, as their own presses showed them.
@@ -129,6 +134,9 @@ final class StageKeys {
   /// what is held there is the caller's.
   func stop() {
     input = nil
+    panelOpens?.cancel()
+    panelOpens = nil
+    panelArmed = nil
     held = HeldKeys()
     repeater.stop()
     _ = deleteRun.end()
@@ -180,12 +188,16 @@ final class StageKeys {
     }
     // Another input. A modifier only makes a finger's touch on the row's a hold, so a hardware ⇧ steps Switch Apps
     // back; any other key lets Switch Apps' ⌘ go first, which picks the app there.
+    // Q while Switch Apps is held quits the app picked in the Mac's switcher, ⌘ still held: the switcher stays, and Q
+    // goes once with ⌘ alone, so a ⇧ down never makes it log out. After a tap of Switch Apps, Q is a key like any
+    // other, and types q.
+    let quits = read.code == KeyCode.q && row.switcher != nil
     if read.isModifier {
       row.holdTouches()
-    } else {
+    } else if !quits {
       sendRow(row.interrupt(held: reader.held))
     }
-    let modifiers = read.modifiers.union(row.modifiers)
+    let modifiers = quits ? .command : read.modifiers.union(row.modifiers)
     if read.isModifier {
       noteCommand(read.code, down: true, at: press.time)
       send(Key(code: read.code, down: true, modifiers: modifiers), from: .keyboard)
@@ -212,7 +224,7 @@ final class StageKeys {
     }
     // A ⌘V made with the row's ⌘ goes once, as a ⌘V held pastes once: it never repeats as raw ⌘Vs.
     let down = Key(code: read.code, down: true, modifiers: modifiers)
-    send(down, from: .keyboard, repeats: !MenuKeys.isPaste(read.character, modifiers))
+    send(down, from: .keyboard, repeats: !quits && !MenuKeys.isPaste(read.character, modifiers))
     return .handled
   }
 
@@ -400,7 +412,74 @@ final class StageKeys {
   func row(_ change: (inout KeyRowPresses, Modifiers) -> [Key]) -> Outcome {
     endDelete()
     row.shortcuts = choice().shortcuts
+    row.commands = choice().commands
     return sendRow(change(&row, reader.held))
+  }
+
+  /// The hold on ⌘ opens the panel of the Mac's commands once it has lasted (``KeyRowPresses/panelDue``): a wait is
+  /// set, from the time of the row's last event, for what is left of it, and at its end the panel opens unless the
+  /// hold changed meanwhile.
+  ///
+  /// - Parameter now: The time of the row's last event, on the clock its presses are timed by.
+  func armPanel(now: Duration) {
+    let due = row.panelDue
+    guard due != panelArmed else {
+      return
+    }
+    panelArmed = due
+    panelOpens?.cancel()
+    guard let due else {
+      panelOpens = nil
+      return
+    }
+    let wait = clock.wait(max(due - now, .zero))
+    // Unstructured: waits out ⌘'s hold; cancelled as the hold changes or the keys go.
+    panelOpens = Task { [weak self] in
+      guard (try? await wait()) != nil, !Task.isCancelled, let self else {
+        return
+      }
+      panelArmed = nil
+      panelOpens = nil
+      self.row { $0.openPanel(at: due, held: $1) }
+    }
+  }
+
+  /// A finger landed on the pad or the picture (``KeyRowPresses/stageTouched()``).
+  func stageTouched() {
+    row.stageTouched()
+  }
+
+  /// Whether Switch Apps is held, so a finger sliding on the pad steps the Mac's switcher.
+  var holdsSwitcher: Bool {
+    row.switcher != nil
+  }
+
+  /// A finger slid on the pad while Switch Apps is held: the Mac's switcher steps (``KeyRowPresses/slideSwitcher``).
+  ///
+  /// - Parameter across: How far it slid across since it was last told, in points: right is positive.
+  /// - Returns: How many steps it made.
+  func slideSwitcher(by across: CGFloat) -> Int {
+    let before = row.switcherSteps
+    row { $0.slideSwitcher(by: across, held: $1) }
+    return row.switcherSteps - before
+  }
+
+  /// Q typed on the on-screen keyboard while Switch Apps is held: it quits the app picked in the Mac's switcher.
+  ///
+  /// - Returns: Whether it went as that Q.
+  func quitPicked() -> Bool {
+    guard isControlling, row.switcher != nil else {
+      return false
+    }
+    row { $0.quitPicked(held: $1) }
+    return true
+  }
+
+  /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
+  ///
+  /// - Returns: Whether it was.
+  func takePanelPaste() -> Bool {
+    row.takePanelPaste()
   }
 
   /// Whether Switch Apps from the keys row holds ⌘ while the Mac's switcher shows.
