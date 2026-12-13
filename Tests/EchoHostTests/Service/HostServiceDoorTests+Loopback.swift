@@ -74,7 +74,10 @@
         )
       }
       // Dialled, so the copy quitting is known to hold the port as sharing starts.
-      let quitting = Task { try await listener { _ in true }.run { _ in } }
+      let quitting = Task {
+        try await listener { _ in true }
+          .run { _ in }
+      }
       _ = try await LinkDialer.dial(
         "127.0.0.1",
         port: port,
@@ -83,12 +86,18 @@
         expecting: nil,
         within: .seconds(10)
       )
+      let (tries, tried) = AsyncStream.makeStream(of: Void.self)
       let service = Self.service(on: store, clock: ContinuousClock()) { paired, session throws(LinkError) in
-        try await listener(paired).run(session)
+        tried.yield()
+        try await listener(paired)
+          .run(session)
       }
       let running = Task { try await service.run() }
       defer { running.cancel() }
-      try await Task.sleep(for: HostService.listenRetry * 2)
+      // A second try means the first found the port held.
+      var each = tries.makeAsyncIterator()
+      await each.next()
+      await each.next()
       quitting.cancel()
       _ = await quitting.result
       #expect(try await Self.enter(as: home, port: port) == "work")
