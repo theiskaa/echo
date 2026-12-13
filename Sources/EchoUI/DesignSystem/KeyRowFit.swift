@@ -86,8 +86,10 @@ enum KeyRowFit {
     CGFloat(count) * cell + KeyRowLayout.padding * 2
   }
 
-  /// The row's layout. Where its cards fit side by side, every key shows; where they don't, the middle takes the room
-  /// the side cards leave it and scrolls, whole keys and the cut of the next. Where the middle would show fewer than
+  /// The row's layout. Where its cards fit side by side, every key shows, and where the room has little to spare, as an
+  /// upright phone's, the cells share it, so the row reaches the room's edges as the picture and the typing row do;
+  /// where they don't fit, the middle takes the room the side cards leave it and scrolls, whole keys and the cut of
+  /// the next. Where the middle would show fewer than
   /// two keys whole, the left card's keys join it in the person's order.
   ///
   /// - Parameters:
@@ -111,7 +113,7 @@ enum KeyRowFit {
       cards.map { card($0.count, cell: row.cell) }
       .reduce(gaps, +)
     if needed <= width {
-      return row
+      return spread(row, spare: width - needed)
     }
     let three = scrolling(row, width: width)
     if !left.isEmpty, three.whole >= 2 {
@@ -181,6 +183,18 @@ enum KeyRowFit {
   /// - Returns: Its height.
   static func trayLine(key: CGFloat, named: Bool) -> CGFloat {
     Self.key(key) * (named ? KeyRowLayout.trayLine : 1)
+  }
+
+  // The row whose cards fit with `spare` left: each cell takes its share where none grows past a key's height, which a
+  // square cell reaches; with more to spare the cells keep their width and the cards stand centred.
+  private static func spread(_ row: Layout, spare: CGFloat) -> Layout {
+    let count = CGFloat(row.keys.count)
+    guard count > .zero, spare <= (row.key - row.cell) * count else {
+      return row
+    }
+    var row = row
+    row.cell += spare / count
+    return row
   }
 
   // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the
