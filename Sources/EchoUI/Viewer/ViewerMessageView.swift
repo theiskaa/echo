@@ -8,7 +8,6 @@ struct ViewerMessageView: View {
   /// What it stands on, which the badge's ring is drawn in too.
   let ground: Color
   let send: (ViewerEvent) -> Void
-  @FocusState private var focused: Bool
 
   var body: some View {
     VStack(spacing: 0) {
@@ -22,77 +21,14 @@ struct ViewerMessageView: View {
         .foregroundStyle(.secondary)
         .contentTransition(.opacity)
         .padding(.top, ViewerLayout.bodyGap)
-      if let code = message.code {
-        codeBox(code)
-      }
-      waitOrActions
-      if let help = message.help {
-        helpLine(help, path: message.helpPath)
-          .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
-          .frame(maxWidth: ViewerLayout.helpWidth)
-          .padding(.top, ViewerLayout.helpGap)
-      }
+      MessageTail(message: message, send: send)
     }
     .multilineTextAlignment(.center)
     .animation(Motion.strong(Motion.crossFade), value: message)
     .frame(maxWidth: ViewerLayout.messageWidth)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(ground)
-    // Esc closes an ended visit from anywhere on the stage; no button takes it, as Close is sometimes the default.
-    .focusable(message.escape != nil)
-    .focused($focused)
-    .focusEffectDisabled()
-    .onKeyPress(.escape) {
-      guard let escape = message.escape else {
-        return .ignored
-      }
-      send(escape)
-      return .handled
-    }
-    .onChange(of: message.escape, initial: true) {
-      focused = message.escape != nil
-    }
-  }
-
-  // Under the words: a wait's spinner and words, or the message's buttons.
-  @ViewBuilder private var waitOrActions: some View {
-    if let waiting = message.waiting {
-      fitted {
-        HStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-      } column: {
-        VStack(spacing: Spacing.s) {
-          wait(waiting)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-      }
-      .font(Typography.small)
-      .foregroundStyle(.secondary)
-      .accessibilityElement(children: .combine)
-      .padding(.top, ViewerLayout.waitingGap)
-    } else if message.secondary != nil || message.action != nil {
-      fitted {
-        HStack(spacing: ViewerLayout.actionGap) {
-          if let secondary = message.secondary {
-            button(secondary)
-          }
-          if let action = message.action {
-            button(action)
-          }
-        }
-      } column: {
-        VStack(spacing: ViewerLayout.actionGap) {
-          if let action = message.action {
-            button(action, fills: true)
-          }
-          if let secondary = message.secondary {
-            button(secondary, fills: true)
-          }
-        }
-      }
-      .padding(.top, ViewerLayout.actionsGap)
-    }
+    .modifier(MessageEscape(escape: message.escape, send: send))
   }
 
   @ViewBuilder private var figure: some View {
@@ -100,71 +36,6 @@ struct ViewerMessageView: View {
       DeviceBadge(device: device, badge: message.badge, figure: .message, ground: ground)
         .padding(.bottom, ViewerLayout.deviceGap)
     }
-  }
-
-  private func codeBox(_ code: String) -> some View {
-    VStack(spacing: Spacing.xxs) {
-      if let label = message.codeLabel {
-        Text(label)
-          .font(Typography.caption)
-          .foregroundStyle(.secondary)
-      }
-      Text(code)
-        .font(Typography.viewerCode)
-        .tracking(Typography.viewerCodeSize * Typography.codeSpacing)
-        .lineLimit(ViewerLayout.codeShrinks ? 1 : nil)
-        .minimumScaleFactor(ViewerLayout.codeShrinks ? Typography.oneLineLeastScale : 1)
-        .padding(.leading, Typography.viewerCodeSize * Typography.codeSpacing)
-        .textSelection(.enabled)
-    }
-    .padding(ViewerLayout.codeBoxPadding)
-    .background(Palette.codeBox, in: RoundedRectangle(cornerRadius: Radius.group))
-    .accessibilityElement(children: .combine)
-    .padding(.top, ViewerLayout.codeGap)
-  }
-
-  // A line as it stands where it fits on one, and otherwise, where text grows, its parts one over the other: the
-  // buttons as wide as the message, the default first, and a wait's words under its spinner, on as many lines as they
-  // take, so a word never breaks and none is cut.
-  @ViewBuilder private func fitted(
-    @ViewBuilder _ line: () -> some View,
-    @ViewBuilder column: () -> some View
-  ) -> some View {
-    if ControlLayout.growsWithText {
-      ViewThatFits(in: .horizontal) {
-        line()
-        column()
-      }
-    } else {
-      line()
-    }
-  }
-
-  @ViewBuilder private func wait(_ words: String) -> some View {
-    ProgressView()
-      .controlSize(.small)
-    Text(words)
-  }
-
-  private func button(_ action: ViewerAction, fills: Bool = false) -> some View {
-    // The whole capsule takes the click and darkens while pressed.
-    Button(action.title) { send(action.event) }
-      .buttonStyle(.capsule(action.isDefault ? .primary : .secondary, .large, fills: fills))
-      .keyboardShortcut(action.isDefault ? .defaultAction : nil)
-  }
-
-  private func helpLine(_ lead: String, path: String?) -> Text {
-    // Secondary, not tertiary: tertiary is under 2.3:1 on the stage in either appearance.
-    let lead = Text(lead)
-      .font(Typography.help)
-      .foregroundStyle(.secondary)
-    guard let path else {
-      return lead
-    }
-    let strong = Text(path)
-      .font(Typography.helpStrong)
-      .foregroundStyle(.secondary)
-    return Text("\(lead) \(strong)")
   }
 }
 

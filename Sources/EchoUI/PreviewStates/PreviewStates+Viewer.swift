@@ -65,6 +65,15 @@
       escape: .close
     )
 
+    /// A Mac by `name` that didn't answer, drawn as `device`, with Close and Try Again.
+    static func cantReach(_ name: String, device: String) -> ViewerMessage {
+      var message = cantReach
+      message.device = device
+      message.title = "Can't reach \(name)"
+      message.body = "Make sure \(name) is awake, with Echo open and Share this Mac on."
+      return message
+    }
+
     static let lost = ViewerMessage(
       device: "macstudio",
       badge: ViewerBadge(symbol: "wifi.slash", tone: .ended),

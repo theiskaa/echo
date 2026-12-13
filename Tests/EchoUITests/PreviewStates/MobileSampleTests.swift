@@ -12,6 +12,30 @@ struct MobileSampleTests {
     try #require(MobileSample(name: name, device: .iPad, shape: nil, typing: true))
   }
 
+  @Test("the sample whose connecting fails says so in connecting's place, and Try Again connects again")
+  func connectingFails() throws {
+    var fails = try sample(PreviewStates.connectFails)
+    let connecting = try #require(fails.state.stage.note)
+    #expect(connecting.isBusy)
+    #expect(fails.failsSoon)
+    fails.connectingFailed()
+    let failed = try #require(fails.state.stage.note)
+    #expect(!failed.isBusy)
+    #expect(failed.action?.event == .again)
+    #expect(!fails.failsSoon)
+    fails.answer(.main(.viewer(.again)))
+    #expect(fails.state.stage.note?.isBusy == true)
+    #expect(fails.failsSoon)
+  }
+
+  @Test("another sample's connecting never fails by itself")
+  func connectingStays() throws {
+    var connecting = try sample("connecting")
+    #expect(!connecting.failsSoon)
+    connecting.connectingFailed()
+    #expect(connecting.state.stage.note?.isBusy == true)
+  }
+
   @Test("the open Mac's card on the home goes back to the visit: the page in front, and the page alone")
   func showVisit() throws {
     var home = try sample("home-open")

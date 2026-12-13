@@ -278,7 +278,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
   }
 
+  // The stage's page. A visit's note, connecting or a message, is one page whatever it says, so connecting giving way
+  // to how it ended, and Try Again, change what it says in place (``VisitNotePage``).
   @ViewBuilder private var stage: some View {
+    if let note = state.stage.note {
+      VisitNotePage(note: note, ground: Palette.page) { send(.main(.viewer($0))) }
+        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+    }
     switch state.stage {
     case .mac(let page):
       PageScroll {
@@ -292,16 +298,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       // Pulling the page down looks for the Macs again, as on the home.
       .refreshable { send(.main(.lookAgain)) }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .connecting(let message):
-      PageScroll {
-        ConnectingPage(message: message) { send(.main(.viewer($0))) }
-      }
-      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .message(let message):
-      PageScroll {
-        ViewerMessageView(message: message, ground: Palette.page) { send(.main(.viewer($0))) }
-      }
-    case .picture, .ground:
+    case .connecting, .message, .picture, .ground:
       EmptyView()
     }
   }
