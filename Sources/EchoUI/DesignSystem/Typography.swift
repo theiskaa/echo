@@ -57,18 +57,18 @@ enum Typography {
     .monospacedDigit()
   /// The key caps in notes.
   static let keyCap = Font.system(size: 11)
-  /// A glyph or symbol on a key of the keys row, as ⌘ or an arrow. Only iOS draws the row: the text style a key grows
-  /// with from its 44 pt, so the two grow together.
-  static let rowKey = Font.system(KeyRowLayout.keyGrowth)
-  /// The arrows' joystick and More's ellipsis beside it on the keys row, so the two read as a pair: a glyph's size,
-  /// light, so the joystick's ring's stroke is 1.25 pt at 20 pt, near ⌘'s 1.35 and ⇧'s 1.45, where regular draws it
-  /// 1.65 pt.
-  static let rowKeyLight = Font.system(KeyRowLayout.keyGrowth, weight: .light)
-  /// A word on a key of the keys row, as "esc" or "F5": smaller than a glyph, as a Mac's keyboard prints its
-  /// words. Its style is the one the key reads the word's ink at (``KeyRowLayout/wordSize``).
-  static let rowKeyWord = Font.footnote.weight(.medium)
-  /// The text style a key's word grows with.
-  static let rowKeyWordStyle = Font.TextStyle.footnote
+  /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
+  /// key, medium, so symbols and words read as one row. Only iOS draws the row.
+  ///
+  /// - Parameter size: Its size, in points.
+  /// - Returns: The font.
+  static func rowKey(_ size: CGFloat) -> Font {
+    Font.system(size: size, weight: .medium)
+  }
+  /// A key's name under its symbol in More's tray, on up to two lines.
+  static let rowTrayName = Font.caption2.weight(.medium)
+  /// The marks at a scrolling middle's edges under Increase Contrast.
+  static let rowEdgeMark = Font.footnote.weight(.medium)
   /// The name in a pressed key's callout on the keys row.
   static let rowCallout = Font.subheadline.weight(.medium)
 

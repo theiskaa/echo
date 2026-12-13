@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// More's tray above the keys row: More's keys in the person's order, then Customize, in balanced lines of equal cells
-/// spread across glass as wide as the row (``KeyRowFit/tray(_:cells:)``). Its keys press as the row's do.
+/// More's tray above the keys row: More's keys in the person's order, then Customize, each with its name under its
+/// symbol, in balanced lines of equal cells on glass (``KeyRowFit/tray(_:cells:)``): across a phone's whole row, and no
+/// wider than its cells on a wide one. Its keys press as the row's do.
 struct KeyRowTray<Key: View>: View {
   /// Its lines.
   let lines: [[KeyRowKey]]
   /// A cell's width (``KeyRowFit/trayCell(width:key:lines:)``).
   let cell: CGFloat
+  /// A line's height (``KeyRowFit/trayLine(key:)``).
+  let line: CGFloat
   @ViewBuilder let key: (KeyRowKey) -> Key
 
   var body: some View {
@@ -15,13 +18,12 @@ struct KeyRowTray<Key: View>: View {
         HStack(spacing: .zero) {
           ForEach(lines[index], id: \.self) { item in
             key(item)
-              .frame(width: cell)
+              .frame(width: cell, height: line)
           }
         }
       }
     }
     .padding(KeyRowLayout.padding)
-    .frame(maxWidth: .infinity, alignment: .leading)
     .glassCard(radius: KeyRowLayout.trayCorner)
   }
 }
@@ -29,11 +31,19 @@ struct KeyRowTray<Key: View>: View {
 #if DEBUG
   #Preview("More's keys at a phone's width") {
     let width = PreviewStates.phoneWidth
-    let cells = KeyRowFit.slots(width: width, key: KeyRowLayout.key)
-    let lines = KeyRowFit.tray(PreviewStates.keyRowMore.tray, cells: cells)
-    KeyRowTray(lines: lines, cell: KeyRowFit.trayCell(width: width, key: KeyRowLayout.key, lines: lines)) { key in
-      KeyRowGlyph(face: PreviewStates.keyRowCap(key).face)
-        .frame(height: KeyRowFit.key(KeyRowLayout.key))
+    let lines = KeyRowFit.tray(
+      PreviewStates.keyRowMore.tray,
+      cells: KeyRowFit.trayColumns(width: width, key: KeyRowLayout.key)
+    )
+    let cell = KeyRowFit.trayCell(width: width, key: KeyRowLayout.key, lines: lines)
+    KeyRowTray(lines: lines, cell: cell, line: KeyRowFit.trayLine(key: KeyRowLayout.key)) { key in
+      KeyRowKeyFace(
+        cap: PreviewStates.keyRowCap(key),
+        width: cell,
+        height: KeyRowFit.trayLine(key: KeyRowLayout.key),
+        haptics: false,
+        inTray: true
+      ) { _ in }
     }
     .frame(width: width)
     .padding(Spacing.l)

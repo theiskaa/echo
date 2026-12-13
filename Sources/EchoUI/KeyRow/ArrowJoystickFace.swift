@@ -8,8 +8,10 @@ import SwiftUI
 struct ArrowJoystickFace: View {
   /// The joystick, with its four arrows as its parts.
   let cap: KeyRowCap
-  /// Its width and height.
-  let side: CGFloat
+  /// Its cell across, as every key's.
+  let width: CGFloat
+  /// Its height, as every key's.
+  let height: CGFloat
   /// The arrow going to the Mac; nil while none is.
   let lit: KeyRowKey?
   /// Whether a touch landing plays a haptic.
@@ -23,8 +25,8 @@ struct ArrowJoystickFace: View {
 
   var body: some View {
     ArrowJoystick(lit: lit, held: held)
-      .padding(KeyRowLayout.fillInset)
-      .frame(width: side, height: side)
+      .frame(width: KeyRowFit.highlight(key: height), height: KeyRowFit.highlight(key: height))
+      .frame(width: width, height: height)
       // The whole cell takes the finger, its corners too; the well alone is round.
       .contentShape(Rectangle())
       .gesture(sliding)
@@ -83,7 +85,8 @@ struct ArrowJoystickFace: View {
       ForEach([nil, PreviewStates.keyRowLitBeat.lit], id: \.self) { lit in
         ArrowJoystickFace(
           cap: PreviewStates.keyRowCap(.arrows),
-          side: KeyRowFit.key(KeyRowLayout.key),
+          width: KeyRowFit.cell(KeyRowLayout.key),
+          height: KeyRowFit.key(KeyRowLayout.key),
           lit: lit,
           haptics: false
         ) { _ in }

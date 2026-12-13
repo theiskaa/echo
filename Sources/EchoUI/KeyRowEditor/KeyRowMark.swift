@@ -7,7 +7,7 @@ struct KeyRowMark: View {
   var body: some View {
     KeyRowGlyph(face: cap.face)
       .frame(width: KeyRowLayout.mark, height: KeyRowLayout.mark)
-      .keyRowFill(latch: nil, pressed: false)
+      .keyRowFill(latch: nil, pressed: false, circle: nil)
       .dynamicTypeSize(...KeyRowLayout.largestText)
       .accessibilityHidden(true)
   }

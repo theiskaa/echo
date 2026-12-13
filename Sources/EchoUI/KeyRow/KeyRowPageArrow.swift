@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Page Up's ⇞ or Page Down's ⇟ on a key of the keys row, as a Mac prints them: the system's arrow with two bars across
-/// its shaft (``KeyRowPageBars``), drawn, as the system's font has neither glyph. Page Down's is Page Up's turned over.
+/// its shaft (``KeyRowPageBars``), drawn, as the system's font has neither glyph, in the font it is given. Page Down's
+/// is Page Up's turned over.
 struct KeyRowPageArrow: View {
   /// Whether it points up, as Page Up's does.
   let up: Bool
@@ -14,7 +15,6 @@ struct KeyRowPageArrow: View {
           .resizable()
           .mask { KeyRowPageBars() }
       }
-      .font(Typography.rowKey)
       .rotationEffect(up ? .zero : .radians(.pi))
   }
 }
