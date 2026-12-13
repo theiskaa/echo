@@ -135,6 +135,7 @@ struct KeyRowKeyFace: View {
     return ZStack {
       KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
+        .opacity(cap.quiet ? KeyRowLayout.quiet : 1)
       Capsule()
         .fill(Palette.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)

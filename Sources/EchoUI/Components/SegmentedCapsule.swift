@@ -33,6 +33,10 @@ struct SegmentedCapsule<Value: Hashable>: View {
   var glide: Animation? = Motion.segmentSlide
   /// Whether the highlight fades to the chosen segment with Reduce Motion, rather than moving there at once.
   var fades = false
+  /// The segments' words.
+  var font = Typography.callout
+  /// Whether it stands on its own glass, as over the Mac's picture, wherever header controls stand.
+  var onGlass = false
   let choose: (Value) -> Void
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
@@ -48,6 +52,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     pulse: Int = 0,
     glide: Animation? = Motion.segmentSlide,
     fades: Bool = false,
+    font: Font = Typography.callout,
+    onGlass: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
     self.label = label
@@ -57,16 +63,30 @@ struct SegmentedCapsule<Value: Hashable>: View {
     self.pulse = pulse
     self.glide = glide
     self.fades = fades
+    self.font = font
+    self.onGlass = onGlass
     self.choose = choose
     _shown = State(initialValue: selected)
   }
 
   var body: some View {
-    segments
-      .padding(Spacing.xxs)
-      .controlFace(in: .capsule)
+    faced
       .accessibilityElement(children: .contain)
       .accessibilityLabel(label)
+  }
+
+  // The segments on a header control's face, or on glass of their own.
+  @ViewBuilder private var faced: some View {
+    let inset =
+      segments
+      .padding(Spacing.xxs)
+    if onGlass {
+      inset
+        .glassEffect(.regular.interactive(), in: .capsule)
+    } else {
+      inset
+        .controlFace(in: .capsule)
+    }
   }
 
   private var segments: some View {
@@ -142,7 +162,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
             .fixedSize()
         }
       }
-      .font(Typography.callout)
+      .font(font)
       .lineLimit(1)
       .foregroundStyle(chosen ? (item.accent ? Palette.onAccent : .primary) : .secondary)
       .padding(.horizontal, Spacing.m)

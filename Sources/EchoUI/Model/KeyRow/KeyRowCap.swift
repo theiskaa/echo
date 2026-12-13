@@ -18,6 +18,9 @@ public struct KeyRowCap: Equatable, Sendable {
   public var parts: [KeyRowCap]
   /// Whether it is drawn filled, as a pressed key is, while what it opens is open: More while its tray is.
   public var isOn: Bool
+  /// Whether its face is drawn quiet, as a key that acts on the Mac and not on the line written in Line. It still
+  /// presses.
+  public var quiet: Bool
 
   /// Creates a key.
   public init(
@@ -28,7 +31,8 @@ public struct KeyRowCap: Equatable, Sendable {
     hint: String? = nil,
     latch: Latch? = nil,
     parts: [KeyRowCap] = [],
-    isOn: Bool = false
+    isOn: Bool = false,
+    quiet: Bool = false
   ) {
     self.key = key
     self.face = face
@@ -38,6 +42,7 @@ public struct KeyRowCap: Equatable, Sendable {
     self.latch = latch
     self.parts = parts
     self.isOn = isOn
+    self.quiet = quiet
   }
 
   /// The name its callout shows beside its face, and More's tray under it: none where the face already says it, as

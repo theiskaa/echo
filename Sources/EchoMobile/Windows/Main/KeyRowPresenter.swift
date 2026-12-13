@@ -18,6 +18,8 @@ nonisolated enum KeyRowPresenter {
   ///   - typing: Whether the on-screen keyboard shows, which the Keyboard key puts away.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached, when iPadOS shows no on-screen keyboard, so the
   ///     Keyboard key, which would do nothing, isn't in the row.
+  ///   - line: Whether Line is on with the keyboard up, when the left card's and the middle's keys, which act on the
+  ///     Mac and not on the line, go quiet; More, the arrows and the Keyboard key stay as they are.
   /// - Returns: What the row draws.
   static func state(
     _ shown: KeyRowPresses.Shown,
@@ -27,14 +29,20 @@ nonisolated enum KeyRowPresenter {
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
     typing: Bool = false,
-    hardwareKeyboard: Bool = false
+    hardwareKeyboard: Bool = false,
+    line: Bool = false
   ) -> KeyRowState {
     let row = choice.row
     let right: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let tray = row.more + [.customize]
+    let actsOnTheMac = row.left + row.middle
     return KeyRowState(
       caps: (row.left + row.middle + right + tray)
-        .map { cap($0, shown, shortcuts: choice.shortcuts, typing: typing) },
+        .map { key in
+          var cap = cap(key, shown, shortcuts: choice.shortcuts, typing: typing)
+          cap.quiet = line && actsOnTheMac.contains(key)
+          return cap
+        },
       left: row.left,
       middle: row.middle,
       right: right,
@@ -100,31 +108,36 @@ nonisolated enum KeyRowPresenter {
     return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
   }
 
-  /// The strip of typed text over the row: what waits, a line break or tab in it shown by its symbol, an input
-  /// method's composition, and the note, in the Mac's name, or what to remove before it can go; only while text is
-  /// held, and not while More's tray stands in its place unless a send may not have reached the Mac, which stays in
-  /// reach, apart, to edit again or discard. Send sends only while input goes to the Mac. While the Mac's field is a
-  /// password field, all of it is hidden and nothing sends.
+  /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
+  /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
+  /// it can go; only while text is held or the keyboard is up, and not while More's tray stands in its place unless a
+  /// send may not have reached the Mac, which stays in reach, apart, to edit again or discard. Its two circles are
+  /// Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
+  /// they send only while input goes to the Mac. While the Mac's field is a password field, all of it is hidden and
+  /// nothing sends.
   ///
   /// - Parameters:
-  ///   - typed: What the strip shows of what is typed.
+  ///   - typed: What the row shows of what is typed.
   ///   - mac: The Mac's name.
   ///   - trayOpen: Whether More's tray is open.
   ///   - sending: Whether input goes to the Mac now.
-  /// - Returns: The strip; nil while it doesn't show.
+  /// - Returns: The row; nil while it doesn't show.
   static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool, sending: Bool) -> TypingStripState? {
     guard typed.shows, !trayOpen || !typed.attempts.isEmpty else {
       return nil
     }
+    let moved = typed.note == .moved
+    let send = moved ? KeyRowWords.insertHere : KeyRowWords.insert
+    let sendAndReturn = moved ? KeyRowWords.insertHereAndReturn : KeyRowWords.insertAndReturn
     guard !typed.secret else {
       return TypingStripState(
         waiting: "",
         composing: "",
         note: KeyRowWords.typedHidden(mac),
-        send: KeyRowWords.send,
-        sendAndReturn: KeyRowWords.sendAndReturn,
-        clear: KeyRowWords.clear,
-        canSend: false
+        send: send,
+        sendAndReturn: sendAndReturn,
+        canSend: false,
+        discard: KeyRowWords.discard
       )
     }
     let note: String? =
@@ -135,7 +148,6 @@ nonisolated enum KeyRowPresenter {
       case (nil, nil): nil
       }
     let line = typed.line && typed.keyboardUp
-    let moved = typed.note == .moved
     let modes = TypingStripModes(
       label: KeyRowWords.typingMode,
       live: KeyRowWords.live,
@@ -143,14 +155,14 @@ nonisolated enum KeyRowPresenter {
       lineOn: typed.line,
       canSwitch: !typed.drafts
     )
+    let waiting = typed.beforeComposing + typed.composing + typed.afterComposing
     return TypingStripState(
       waiting: shown(typed.beforeComposing),
       composing: typed.composing,
       after: shown(typed.afterComposing),
       note: note,
-      send: sendWords(line: line, moved: moved).send,
-      sendAndReturn: sendWords(line: line, moved: moved).andReturn,
-      clear: KeyRowWords.clear,
+      send: send,
+      sendAndReturn: sendAndReturn,
       canSend: typed.sends && sending,
       attempts: typed.attempts.map { attempt in
         TypingStripAttempt(
@@ -162,18 +174,9 @@ nonisolated enum KeyRowPresenter {
       discard: KeyRowWords.discard,
       canEdit: typed.edits,
       modes: typed.keyboardUp ? modes : nil,
-      placeholder: line ? KeyRowWords.linePlaceholder(mac) : ""
+      placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
+      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
     )
-  }
-
-  // What the strip's two sends say: Send or Insert, Here once where the text goes may have changed.
-  private static func sendWords(line: Bool, moved: Bool) -> (send: String, andReturn: String) {
-    switch (line, moved) {
-    case (true, true): (KeyRowWords.insertHere, KeyRowWords.insertHereAndReturn)
-    case (true, false): (KeyRowWords.insert, KeyRowWords.insertAndReturn)
-    case (false, true): (KeyRowWords.sendHere, KeyRowWords.sendHereAndReturn)
-    case (false, false): (KeyRowWords.send, KeyRowWords.sendAndReturn)
-    }
   }
 
   // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.

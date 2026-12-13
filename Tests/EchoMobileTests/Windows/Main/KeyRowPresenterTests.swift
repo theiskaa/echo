@@ -274,4 +274,76 @@ struct KeyRowPresenterTests {
     #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true) == nil)
     #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: true)?.modes == nil)
   }
+
+  @Test("spoken words waiting outside Line take the field with Discard leading, named as Line's two circles are")
+  func spokenWordsShareLineWords() throws {
+    let words = try #require(KeyRowPresenter.strip(shown("and push it"), mac: "Studio", trayOpen: false, sending: true))
+    #expect(words.leadsWithDiscard)
+    #expect(!words.leadsWithSwitch)
+    #expect(words.showsField)
+    #expect(words.discard == KeyRowWords.discard)
+    #expect(words.send == KeyRowWords.insert)
+    #expect(words.sendAndReturn == KeyRowWords.insertAndReturn)
+    #expect(words.caret == nil)
+    var typed = shown("and push it")
+    typed.line = true
+    typed.keyboardUp = true
+    let line = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(line.send == words.send)
+    #expect(line.sendAndReturn == words.sendAndReturn)
+    #expect(line.leadsWithSwitch)
+    #expect(!line.leadsWithDiscard)
+  }
+
+  @Test("in Live with the keyboard up and nothing waiting only the switch shows, with no field")
+  func liveShowsOnlyTheSwitch() throws {
+    var typed = shown("")
+    typed.keyboardUp = true
+    let live = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(live.leadsWithSwitch)
+    #expect(!live.showsField)
+    #expect(live.showsRow)
+    #expect(live.placeholder.isEmpty)
+  }
+
+  @Test("Line's placeholder names the Mac as the field's label")
+  func linePlaceholder() {
+    #expect(KeyRowWords.linePlaceholder("Studio") == "Line for Studio")
+  }
+
+  @Test("with the keyboard up the caret stands where it is in what waits, at its end when unknown, and never past it")
+  func caret() throws {
+    var typed = shown("hello")
+    typed.keyboardUp = true
+    typed.line = true
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 5)
+    typed.caret = 2
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 2)
+    typed.caret = 9
+    #expect(try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true)).caret == 5)
+  }
+
+  @Test("a password field hides the field and the switch, leaving its note")
+  func passwordFieldLeavesTheNote() throws {
+    var typed = shown("")
+    typed.secret = true
+    typed.keyboardUp = true
+    let hidden = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(!hidden.showsRow)
+    #expect(hidden.note != nil)
+  }
+
+  @Test("in Line the left card's and the middle's keys go quiet; More, the arrows and the Keyboard key stay")
+  func quietKeysInLine() throws {
+    let live = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, typing: true)
+    #expect(live.caps.allSatisfy { !$0.quiet })
+    let line = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, typing: true, line: true)
+    for key in line.left + line.middle {
+      #expect(try cap(key, in: line).quiet)
+    }
+    for key in line.right {
+      #expect(try !cap(key, in: line).quiet)
+    }
+    #expect(!line.middle.isEmpty)
+  }
 }

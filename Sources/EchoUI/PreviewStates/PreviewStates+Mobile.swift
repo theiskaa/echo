@@ -80,6 +80,8 @@
         PreviewSample(name: "keys-strip-attempts-more", state: mobileKeysStrip(stripAttempts, row: keyRowMore)),
         PreviewSample(name: "keys-strip-live", state: mobileKeysStrip(stripLive)),
         PreviewSample(name: "keys-strip-line", state: mobileKeysStrip(stripLine)),
+        PreviewSample(name: "keys-strip-line-long", state: mobileKeysStrip(stripLineLong)),
+        PreviewSample(name: "keys-strip-line-longer", state: mobileKeysStrip(stripLineLonger)),
         PreviewSample(name: "keys-strip-line-empty", state: mobileKeysStrip(stripLineEmpty)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
