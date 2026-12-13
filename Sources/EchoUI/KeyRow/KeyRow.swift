@@ -5,9 +5,11 @@ import SwiftUI
 /// tools'. Every key takes one cell, its face in one box, with room round its circle. Where every card fits they stand
 /// together, centred; where they don't, the side cards stand at the ends and the middle between them scrolls, never
 /// squeezed (``KeyRowMiddle``). More's tray opens above the row, and `strip`, while there is one, right over it, under
-/// the tray and the tip. Its keys are pressed as real keys (``KeyRowKeyFace``). While a finger holds the arrows'
-/// joystick its other keys dim. While input doesn't go to the Mac its keys, tray and tip are dimmed and take no touch;
-/// the strip stays as it is. A phone's or a folded Duo's row is this one at their width.
+/// the tray and the tip. The panel of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``),
+/// its commands and ⌘'s finger told in the row's own room. Its keys are pressed as real keys (``KeyRowKeyFace``).
+/// While a finger holds the arrows' joystick its other keys dim. While input doesn't go to the Mac its keys, tray and
+/// tip are dimmed and take no touch; the strip stays as it is. A phone's or a folded Duo's row is this one at their
+/// width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -21,6 +23,7 @@ struct KeyRow<Strip: View>: View {
   var body: some View {
     GeometryReader { room in
       row(layout(room.size.width), width: room.size.width)
+        .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: KeyRowFit.height(key: scaled))
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
@@ -28,6 +31,7 @@ struct KeyRow<Strip: View>: View {
     .modifier(KeyRowPopupLayer())
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
+    .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: strip == nil)
   }
@@ -51,6 +55,11 @@ struct KeyRow<Strip: View>: View {
                 if let tip = state.tip {
                   KeyRowTipView(tip: tip) { send(tip.action) }
                     .transition(AnyTransition(OpacityTransition()))
+                }
+                if let panel = state.panel {
+                  CommandPanelView(state: panel, width: width, key: scaled, send: send)
+                    .frame(maxWidth: .infinity)
+                    .transition(trayMotion)
                 }
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.trayColumns(width: width, key: scaled))

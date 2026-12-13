@@ -27,6 +27,10 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
+    // Q while Switch Apps is held quits the app picked in the Mac's switcher, and is never text here.
+    if text.lowercased() == "q", keys.quitPicked() {
+      return
+    }
     // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
     if hold.line, !buffer.secret, text.count == 1, let character = text.first,
       TextSending.key(character) == KeyCode.returnKey

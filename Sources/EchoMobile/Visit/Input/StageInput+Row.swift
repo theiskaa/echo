@@ -6,7 +6,8 @@ extension StageInput {
   /// Access or Switch Control pressed it; or, in a middle that scrolls, a finger landed on it and its press waits. Its
   /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
   /// opens or closes its tray, the Keyboard key closes it and shows or hides the on-screen keyboard, and a system
-  /// action's key asks the Mac for it as the finger lands.
+  /// action's key asks the Mac for it as the finger lands. ⌘ held still opens the panel of the Mac's commands, whose
+  /// command under its finger, or tapped, goes as its keys.
   ///
   /// - Parameters:
   ///   - event: What happened.
@@ -40,6 +41,31 @@ extension StageInput {
       toggles(keys.row { $0.cancel(key, held: $1) })
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
+    case .moved(let key, let point):
+      keys.row { row, _ in
+        row.moved(key, to: point)
+        return []
+      }
+    case .commandsLaidOut(let frames):
+      keys.row { row, _ in
+        row.panelLaidOut(frames)
+        return []
+      }
+    case .command(let command):
+      keys.row { row, _ in
+        row.choose(command)
+        return []
+      }
+    case .showCommands:
+      keys.row { row, _ in
+        row.showPanel()
+        return []
+      }
+    case .closeCommands:
+      keys.row { row, _ in
+        row.closePanel()
+        return []
+      }
     case .landed(let key):
       keys.row { row, _ in
         row.landed(key, at: time)
@@ -48,6 +74,35 @@ extension StageInput {
     case .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
       // The window's own: nothing goes to the Mac.
       break
+    }
+    // A command chosen on the panel, tapped or lifted on, goes, and may move the Mac's focus from where waiting text
+    // was typed for.
+    if let command = keys.takeCommand() {
+      forgetTail()
+      typedMayMove()
+      toggles(keys.run(command))
+    }
+    keys.armPanel(now: time)
+  }
+
+  /// A finger on the pad slid while the keys row's Switch Apps is held: the Mac's switcher steps, an app for each
+  /// ``SwitcherSlide/step`` across, each step felt as a picker's.
+  ///
+  /// - Parameter across: How far it slid across since it was last told, in points: right is positive.
+  func slideSwitcher(by across: CGFloat) {
+    note(.touch)
+    let slid = keys.slideSwitcher(by: across)
+    toggles(slid.outcome)
+    for _ in 0..<slid.steps {
+      haptics.feel(.appStep)
+    }
+  }
+
+  /// The stroke on the pad that stepped the Mac's switcher ended: the next counts afresh.
+  func switcherStrokeEnded() {
+    keys.row { row, _ in
+      row.switcherStrokeEnded()
+      return []
     }
   }
 

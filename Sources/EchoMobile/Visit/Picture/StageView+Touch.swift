@@ -92,12 +92,18 @@
         pane?.usedPlace(.corner)
       case .pointer, .scroll:
         click(Click.primary, at: point, ring: here)
+      case .switcher:
+        break
       }
     }
 
-    // What one finger that landed at `point` of the stage does: in Trackpad mode as its spot in the room says, with
-    // the pad as it shows then, and otherwise the slide's scroll, which as a tap clicks.
+    // What one finger that landed at `point` of the stage does: while Switch Apps is held, it steps the Mac's
+    // switcher; in Trackpad mode as its spot in the room says, with the pad as it shows then, and otherwise the slide's
+    // scroll, which as a tap clicks.
     private func stroke(landedAt point: CGPoint) -> FingerStroke {
+      if pane?.input.keys.holdsSwitcher == true {
+        return .switcher
+      }
       guard pane?.input.roomIsTrackpad == true else {
         return .scroll
       }
@@ -165,6 +171,10 @@
       let here = one && hold.numberOfTouches > .zero ? hold.location(ofTouch: .zero, in: self) : hold.location(in: self)
       let point = convert(here, to: canvas)
       let now = Duration.seconds(CACurrentMediaTime())
+      if one, fingers.landing.stroke == .switcher {
+        // A finger stepping the Mac's switcher presses nothing, however long it rests.
+        return
+      }
       if one, input.touchMode == .touch {
         touchHeld(hold.state, at: here)
         return
@@ -443,8 +453,8 @@
       }
     }
 
-    // One finger's stroke moved, as it does: Trackpad mode's pointer by its travel, the Mac's scroll by it, or the
-    // pointer under the finger on the picture, felt as it begins.
+    // One finger's stroke moved, as it does: Trackpad mode's pointer by its travel, the Mac's scroll by it, the
+    // pointer under the finger on the picture, felt as it begins, or the Mac's switcher by its travel across.
     private func stroked(
       by travel: CGPoint,
       began: Bool,
@@ -468,6 +478,8 @@
         input.touchScroll(travel, at: at, picture: size, display: display, phase: began ? .began : .changed)
       case .place:
         place(at: pan?.location(in: canvas) ?? .zero)
+      case .switcher:
+        input.slideSwitcher(by: travel.x)
       }
     }
 
@@ -490,6 +502,8 @@
         }
       case .place:
         followFinger(nil)
+      case .switcher:
+        input.switcherStrokeEnded()
       }
     }
 
@@ -586,7 +600,7 @@
       input.fingerLanded(at: .seconds(touch.timestamp))
       let here = touch.location(in: self)
       fingers.landing.landed(stroke(landedAt: here))
-      if input.controlling, input.touchMode == .touch, onPicture(here) {
+      if input.controlling, input.touchMode == .touch, onPicture(here), fingers.landing.stroke != .switcher {
         holdMark.filling(at: here, over: StageGesture.touchHoldTime)
       }
     }

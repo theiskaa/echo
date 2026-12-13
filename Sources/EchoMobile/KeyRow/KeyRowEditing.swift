@@ -35,6 +35,17 @@ nonisolated enum KeyRowEditing {
       row.arrows = isOn
     case .reset:
       return KeyRowChoice(shortcuts: choice.shortcuts)
+    case .command(let command, let isOn):
+      var shown = Set(choice.panelCommands)
+      if isOn {
+        shown.insert(command)
+      } else {
+        shown.remove(command)
+      }
+      let commands = CommandPanel.catalog.filter(shown.contains)
+      var choice = choice
+      choice.commands = commands == CommandPanel.standard ? nil : commands
+      return choice
     case .newShortcut, .editShortcut:
       return choice
     }

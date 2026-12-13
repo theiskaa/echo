@@ -12,6 +12,8 @@ public enum KeyRowEditorEvent: Equatable, Sendable {
   case remove(KeyRowKey)
   /// Shows or hides the arrows.
   case arrows(Bool)
+  /// Puts one of the Mac's commands on the panel shown while ⌘ is held, or takes it off.
+  case command(MacCommand, Bool)
   /// Puts the row back as it was by default, the person's shortcuts kept under Add Keys.
   case reset
   /// Opens the form for a new shortcut of the person's own.

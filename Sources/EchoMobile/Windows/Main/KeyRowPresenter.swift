@@ -4,7 +4,7 @@ import EchoWire
 
 /// The keys row as it shows: the person's keys where they placed them, More, the arrows and the Keyboard key in the
 /// right card, More's tray ending in Customize, each key's face, its VoiceOver words and, for a modifier, its latch;
-/// its tips, and the strip of typed text over it. Pure.
+/// the panel of the Mac's commands while ⌘ held opened it; its tips, and the strip of typed text over it. Pure.
 nonisolated enum KeyRowPresenter {
   /// The row's state.
   ///
@@ -43,7 +43,36 @@ nonisolated enum KeyRowPresenter {
       tip: tip,
       isEnabled: isEnabled,
       middleStart: middleStart,
-      nudges: nudges
+      nudges: nudges,
+      panel: shown.commands.map { commands in
+        CommandPanelState(
+          title: KeyRowWords.commands,
+          items: commands.map(commandItem),
+          under: shown.under,
+          close: KeyRowWords.closeCommands
+        )
+      }
+    )
+  }
+
+  /// One of the Mac's commands as the panel over the pad and Customize Keys show it: its name, its keys as a Mac's menu
+  /// writes them and as VoiceOver reads them, and its symbol.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its item.
+  static func commandItem(_ command: MacCommand) -> CommandPanelState.Item {
+    let chord = MacCommandKeys.chord(command)
+    let modifiers = RowShortcutRules.modifiers.filter { chord.modifiers.contains($0.modifier) }
+      .map { look($0.key).1 }
+    let written = MacCommandKeys.written(command)
+    let key = chord.letter.map { $0.uppercased() } ?? KeyRowWords.tab
+    let spoken = modifiers + [key]
+    return CommandPanelState.Item(
+      command: command,
+      name: KeyRowWords.command(command),
+      keys: written,
+      spoken: spoken.joined(separator: " "),
+      symbol: KeyRowSymbols.command(command)
     )
   }
 
@@ -212,6 +241,9 @@ nonisolated enum KeyRowPresenter {
       let latch = shown.latches[key] ?? .off
       cap.latch = latch
       cap.value = value(latch)
+    }
+    if key == .command {
+      cap.commands = KeyRowWords.showCommands
     }
     if key == .keyboard, typing {
       cap.face = .symbol(KeyRowSymbols.hideKeyboard)

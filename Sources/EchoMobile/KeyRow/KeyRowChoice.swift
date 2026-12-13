@@ -2,8 +2,8 @@ import EchoUI
 import EchoWire
 import Foundation
 
-/// The keys row as the person arranged it and their own shortcuts, kept as one JSON value whose fields each read on
-/// their own; the standard row until the person changes it. Pure.
+/// The keys row as the person arranged it, their own shortcuts and the Mac's commands they show while ⌘ is held, kept
+/// as one JSON value whose fields each read on their own; the standard row until the person changes it. Pure.
 nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   static let version = 1
@@ -12,6 +12,13 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
   var arrangement: KeyRowArrangement?
   /// The person's own shortcuts, in the order they made them.
   var shortcuts: [RowShortcut] = []
+  /// The Mac's commands the panel shows while ⌘ is held, as the person chose them; nil while they never changed them.
+  var commands: [MacCommand]?
+
+  /// The Mac's commands the panel shows: theirs, or the standard ones.
+  var panelCommands: [MacCommand] {
+    commands ?? CommandPanel.standard
+  }
 
   /// The row as it stands: theirs, or the standard one.
   var row: KeyRowArrangement {
@@ -36,6 +43,12 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     shortcuts = (kept[Field.shortcuts] as? [[String: Any]] ?? [])
       .compactMap(Self.shortcut)
       .filter { ids.insert($0.id).inserted }
+    // Commands this Echo doesn't know are dropped; the rest show in the panel's own order.
+    commands = (kept[Field.commands] as? [Any])
+      .map { listed in
+        let names = Set(listed.compactMap { $0 as? String })
+        return CommandPanel.catalog.filter { names.contains($0.rawValue) }
+      }
     // A list with no names in it is another shape, which reads as no list.
     let names = { (field: String) -> [String]? in
       let listed = kept[field] as? [Any]
@@ -64,9 +77,11 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
   /// - Parameters:
   ///   - arrangement: The row as the person arranged it; nil for the standard row.
   ///   - shortcuts: Their own shortcuts.
-  init(arrangement: KeyRowArrangement? = nil, shortcuts: [RowShortcut] = []) {
+  ///   - commands: The Mac's commands the panel shows; nil for the standard ones.
+  init(arrangement: KeyRowArrangement? = nil, shortcuts: [RowShortcut] = [], commands: [MacCommand]? = nil) {
     self.arrangement = arrangement
     self.shortcuts = shortcuts
+    self.commands = commands
   }
 
   /// The value kept: the version, the row's fields where the person changed it, and the shortcuts where there are any.
@@ -80,6 +95,9 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     }
     if !shortcuts.isEmpty {
       kept[Field.shortcuts] = shortcuts.map(Self.kept)
+    }
+    if let commands {
+      kept[Field.commands] = commands.map(\.rawValue)
     }
     return try? JSONSerialization.data(withJSONObject: kept, options: .sortedKeys)
   }
@@ -115,6 +133,7 @@ nonisolated struct KeyRowChoice: Equatable, Sendable {
     static let more = "more"
     static let arrows = "arrows"
     static let shortcuts = "shortcuts"
+    static let commands = "commands"
     static let id = "id"
     static let name = "name"
     static let modifiers = "modifiers"

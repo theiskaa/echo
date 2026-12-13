@@ -67,6 +67,12 @@ enum Typography {
   }
   /// A key's name under its symbol in More's tray, on up to two lines.
   static let rowTrayName = Font.caption2.weight(.medium)
+  /// The title over the panel of the Mac's commands.
+  static let rowCommandsTitle = Font.footnote.weight(.semibold)
+  /// A command's name on the panel of the Mac's commands.
+  static let rowCommandName = Font.caption.weight(.medium)
+  /// A command's keys under its name, as a Mac's menu writes them.
+  static let rowCommandKeys = Font.caption2
   /// The marks at a scrolling middle's edges under Increase Contrast.
   static let rowEdgeMark = Font.footnote.weight(.medium)
   /// The name in a pressed key's callout on the keys row.

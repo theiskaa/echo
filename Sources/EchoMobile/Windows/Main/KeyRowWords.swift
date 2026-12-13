@@ -27,6 +27,41 @@ nonisolated enum KeyRowWords {
     localized: "Swipe these keys for more.",
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
+  static let commands = String(
+    localized: "Commands",
+    comment: "Keys row: the title of the panel of the Mac's commands that opens over the trackpad while ⌘ is held"
+  )
+  static let closeCommands = String(
+    localized: "Close",
+    comment: "Keys row: closes the panel of the Mac's commands without choosing one"
+  )
+  static let showCommands = String(
+    localized: "Show Commands",
+    comment: "Keys row, VoiceOver: ⌘'s action that opens the panel of the Mac's commands, as holding ⌘ does"
+  )
+
+  /// A command's name on the panel of the Mac's commands, as a Mac's menus name it.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its name.
+  static func command(_ command: MacCommand) -> String {
+    switch command {
+    case .undo: String(localized: "Undo", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Z")
+    case .redo: String(localized: "Redo", comment: "Keys row: the Mac's command on ⌘'s panel, ⇧⌘Z")
+    case .cut: String(localized: "Cut", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘X")
+    case .copy: String(localized: "Copy", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘C")
+    case .paste: String(localized: "Paste", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘V")
+    case .selectAll: String(localized: "Select All", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘A")
+    case .find: String(localized: "Find", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘F")
+    case .save: String(localized: "Save", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘S")
+    case .newTab: String(localized: "New Tab", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘T")
+    case .closeWindow: String(localized: "Close Window", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘W")
+    case .quitApp: String(localized: "Quit App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Q")
+    case .switchApp:
+      String(localized: "Switch App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Tab once")
+    }
+  }
+
   static let escape = String(localized: "Escape", comment: "Keys row, VoiceOver: the Escape key")
   static let tab = String(localized: "Tab", comment: "Keys row, VoiceOver: the Tab key")
   static let control = String(localized: "Control", comment: "Keys row, VoiceOver: the Control key")
@@ -221,6 +256,16 @@ nonisolated enum KeyRowWords {
       String(
         localized: "Or swipe in from the right edge with two fingers",
         comment: "Keys row, VoiceOver: the hint of Notification Center, the gesture that does the same"
+      )
+    case .command:
+      String(
+        localized: "Hold to show the Mac's commands",
+        comment: "Keys row, VoiceOver: the hint of Command, which shows the Mac's commands while held"
+      )
+    case .switchApps:
+      String(
+        localized: "Hold, then slide on the trackpad to pick an app, and let go to switch",
+        comment: "Keys row, VoiceOver: the hint of Switch Apps, held while a slide steps the Mac's app switcher"
       )
     case .paste:
       String(

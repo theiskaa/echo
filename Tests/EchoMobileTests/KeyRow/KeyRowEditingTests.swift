@@ -82,4 +82,21 @@ struct KeyRowEditingTests {
     #expect(deleted.shortcuts.isEmpty)
     #expect(deleted.arrangement == nil)
   }
+
+  @Test("a command switched on joins the panel in its order, and switched off leaves it")
+  func commands() {
+    let quit = KeyRowEditing.apply(.command(.quitApp, true), to: standard)
+    #expect(quit.panelCommands == CommandPanel.standard + [.quitApp])
+    let noUndo = KeyRowEditing.apply(.command(.undo, false), to: quit)
+    #expect(noUndo.panelCommands.first == .redo)
+    let noQuit = KeyRowEditing.apply(.command(.quitApp, false), to: noUndo)
+    let back = KeyRowEditing.apply(.command(.undo, true), to: noQuit)
+    #expect(back.commands == nil)
+  }
+
+  @Test("Reset to Default puts the standard commands back")
+  func resetCommands() {
+    let quit = KeyRowEditing.apply(.command(.quitApp, true), to: standard)
+    #expect(KeyRowEditing.apply(.reset, to: quit).panelCommands == CommandPanel.standard)
+  }
 }

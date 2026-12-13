@@ -275,6 +275,7 @@ final class MobilePreferences {
       remaps: remaps,
       periodEscapes: periodEscapes,
       shortcuts: keyRow.shortcuts,
+      commands: keyRow.panelCommands,
       swipeKey: swipeKey
     )
   }
