@@ -61,6 +61,11 @@ extension EchoController {
 
   /// What the menu bar glyph shows.
   var glyph: GlyphState {
-    PanelPresenter.glyph(sharing: sharing, host: host, connection: viewer?.visit.connection ?? .idle)
+    PanelPresenter.glyph(
+      sharing: sharing,
+      wanted: shareWanted && !isClosed,
+      host: host,
+      connection: viewer?.visit.connection ?? .idle
+    )
   }
 }

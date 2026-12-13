@@ -34,6 +34,8 @@ public enum Motion {
   public static let breatheLow = 0.35
   /// The glyph and the viewer's connecting mark, held still with Reduce Motion on.
   public static let breatheStill = 0.6
+  /// The glyph while sharing is on but this Mac isn't shared: dim and still, as an item that can't do its work.
+  public static let glyphNotShared = 0.35
   /// A segmented choice's highlight gliding to the chosen segment, as Watch to Control or Fit to 100%: a spring with a
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)

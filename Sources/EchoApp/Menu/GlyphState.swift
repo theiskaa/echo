@@ -8,4 +8,6 @@ enum GlyphState: Equatable {
   case inUse
   /// Opening another Mac, or a Mac is asking: the ring breathes.
   case connecting
+  /// The person chose to share this Mac but it isn't shared, as sharing couldn't start: the sharing mark, dim.
+  case notShared
 }

@@ -31,6 +31,9 @@ final class EchoController {
   }
   /// What went wrong last, until the person acts again.
   private(set) var failure: Problem?
+  /// Whether the person chose to share this Mac, as their preferences say: it may not be shared, as when sharing
+  /// couldn't start.
+  private(set) var shareWanted = false
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): it does until
   /// Echo quits, as what it keeps is never let go, so this stays once sharing has stopped for it.
   private(set) var isFull = false
@@ -38,7 +41,7 @@ final class EchoController {
   /// again.
   var problem: Problem? {
     failure ?? (isFull ? .link(.overfull) : nil) ?? (preferences.pairAgain ? .pairAgain : nil)
-      ?? (preferences.listLost ? .listLost : nil)
+      ?? (preferences.listLost ? .listLost : nil) ?? (preferences.choicesUnread ? .choicesUnread : nil)
   }
   /// The choices the prompt for the Mac asking now shows.
   private(set) var prompt = PromptChoice()
@@ -79,6 +82,12 @@ final class EchoController {
   @ObservationIgnored private(set) var service: HostService?
   // The task the service runs in, which turning sharing off cancels.
   @ObservationIgnored private var sharingTask: Task<Void, Never>?
+  /// Waits; the clock's sleep outside tests.
+  @ObservationIgnored let pause: @Sendable (Duration) async throws -> Void
+  // Sharing that couldn't listen is started again later while the person's choice is on: how many times so far, and
+  // the wait for the next.
+  @ObservationIgnored private var shareAgainTries = 0
+  @ObservationIgnored private var shareAgain: Task<Void, Never>?
   @ObservationIgnored private(set) var viewer: ViewerController?
 
   /// Creates the model, and starts sharing when the person left it on.
@@ -94,6 +103,7 @@ final class EchoController {
   ///   - folders: Where files another Mac drops arrive and stay: what a session left arriving goes now, and so do
   ///     those kept past their time.
   ///   - now: The time now; the real clock unless given.
+  ///   - pause: Waits; the clock's sleep unless given.
   init(
     thisMac: Result<ThisMac, LinkError>,
     tailnet: Tailnet,
@@ -102,10 +112,13 @@ final class EchoController {
     hidden: HiddenWindows,
     makeViewer: (ThisMac, _ onChange: @escaping () -> Void) -> ViewerController,
     folders: DropFolders,
-    now: @escaping () -> Date = { .now }
+    now: @escaping () -> Date = { .now },
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) {
     self.folders = folders
     self.now = now
+    self.pause = pause
+    shareWanted = preferences.shareThisMac
     HostService.clearArrivals(folders.arrivals, kept: folders.kept)
     search = MacSearch(nearby: nearby, tailnet: tailnet)
     self.tailnet = tailnet
@@ -152,6 +165,9 @@ final class EchoController {
         failure = nil
       }
       preferences.shareThisMac = on
+      shareWanted = on
+      shareAgain?.cancel()
+      shareAgainTries = 0
       if !on {
         stopSharing()
       } else if isClosed {
@@ -240,6 +256,7 @@ final class EchoController {
             report.yield(HostState())
             report.finish()
             if error != .closed {
+              Log.sharing.error("Sharing stopped: \(String(describing: error), privacy: .public)")
               await MainActor.run {
                 self.failure = .link(error)
                 self.isFull = self.isFull || error == .overfull
@@ -258,8 +275,28 @@ final class EchoController {
           host = HostState()
         } else {
           stopSharing()
+          if failure == .link(.cantListen), shareWanted {
+            startSharingLater()
+          }
         }
       }
+    }
+  }
+
+  // Sharing that couldn't listen is started again while the person's choice is on: soon, then less often, so a port
+  // held a while or a network that came back is shared again without a click.
+  private func startSharingLater() {
+    let wait = ShareAgain.wait(after: shareAgainTries)
+    shareAgainTries += 1
+    let pause = pause
+    shareAgain?.cancel()
+    // Unstructured: the wait runs on its own; turning sharing off or on cancels it.
+    shareAgain = Task { [weak self] in
+      guard (try? await pause(wait)) != nil, let self, self.shareWanted, !self.isClosed, self.service == nil else {
+        return
+      }
+      self.failure = nil
+      self.startSharing()
     }
   }
 

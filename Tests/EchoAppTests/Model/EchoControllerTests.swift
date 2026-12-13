@@ -86,6 +86,16 @@ struct EchoControllerTests {
     #expect(echo.problem == .link(.overfull))
   }
 
+  @Test("sharing left on that can't start, as with no key for this Mac, shows the dim glyph until it is turned off")
+  func wantedButOff() throws {
+    let preferences = Preferences(suite.defaults)
+    preferences.shareThisMac = true
+    let echo = try keyless(preferences)
+    #expect(echo.glyph == .notShared)
+    echo.send(.share(false))
+    #expect(echo.glyph == .idle)
+  }
+
   @Test("a paired list lost before launch is said as Echo opens")
   func listLost() async throws {
     let echo = try keyed(.unsaved(), seal: try await sealAfterSave())
