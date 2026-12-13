@@ -151,7 +151,8 @@ final class LiveStill {
       return
     }
     let image = await Self.scaled(last.picture, sample: last.image, to: pixels)
-    guard !Task.isCancelled else {
+    // One that couldn't be made leaves the last in its tile, and the next beat tries again.
+    guard !Task.isCancelled, let image else {
       return
     }
     seen = last.count
@@ -159,8 +160,8 @@ final class LiveStill {
   }
 
   // The still takes the last one's place at once; the first fades in over the Mac's icon.
-  private func show(_ image: CGImage?) {
-    let first = layer.contents == nil && image != nil
+  private func show(_ image: CGImage) {
+    let first = layer.contents == nil
     CALayer.atOnce {
       layer.contents = image
     }

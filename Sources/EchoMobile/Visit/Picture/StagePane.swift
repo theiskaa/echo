@@ -309,7 +309,7 @@ final class StagePane {
     region = nil
     pictures = nil
     forgetPictures()
-    stage.stillsGone()
+    stills.forget(over: metalLayer)
     ask.forget()
     moving = MoveAsk()
     place = nil
@@ -320,9 +320,11 @@ final class StagePane {
     restand()
   }
 
-  /// A new session began, which knows no size yet, and whose first focus only says where things stand.
+  /// A new session began, which knows no size yet, whose Mac may number its pictures afresh, and whose first focus
+  /// only says where things stand.
   func newSession() {
     report.newSession()
+    drawn.newSession()
     input.forgetClick()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
@@ -391,7 +393,7 @@ final class StagePane {
         input.fence.awaitDisplay()
         awaitStart()
       } else {
-        stage.stillsGone()
+        stills.forget(over: metalLayer)
       }
     } else if let shape, pixels != shape {
       let now = drawn.now()
@@ -400,6 +402,8 @@ final class StagePane {
       forgetPictures()
       stills.blank(over: metalLayer)
       if let placed {
+        // The Mac may go on with the same generation, which the home's still is made of again.
+        still.shows(placed)
         awaitPictures(of: placed, after: stale)
       }
       report.ask()

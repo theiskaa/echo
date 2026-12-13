@@ -17,6 +17,7 @@ nonisolated final class DrawnPicture: Sendable {
     var picture: CVPixelBuffer?
     var image: CGImage?
     var tag: PictureTag?
+    var newest: PictureTag?
     var awaited: UInt32?
     var stale: UInt32?
     var overSharp = false
@@ -56,17 +57,19 @@ nonisolated final class DrawnPicture: Sendable {
 
   // Keeps a picture of the frame `tag` says as `change` says, and tells what a new frame of the generation awaited
   // brings: its first, and the one that may take the still's place. A frame that lands after a newer one of its
-  // generation, as one the screen never said it showed lands late, is not kept.
+  // generation in the same session, as one the screen never said it showed lands late, is not kept.
   private func keep(_ tag: PictureTag, _ change: (inout Kept) -> Void) {
     let told: (@MainActor @Sendable () -> Void)? = kept.withLock { kept in
-      if let newest = kept.tag, newest.generation == tag.generation, tag.frame < newest.frame {
+      if let newest = kept.newest, newest.generation == tag.generation, tag.frame < newest.frame {
         return nil
       }
       let again = kept.tag.map { $0.generation == tag.generation && $0.frame == tag.frame } ?? false
       change(&kept)
       kept.tag = tag
+      kept.newest = tag
       kept.count += 1
-      guard kept.awaited == tag.generation, tag.frame != kept.stale, !again || kept.counted == 0 else {
+      guard kept.awaited == tag.generation, kept.stale.map({ tag.frame > $0 }) ?? true, !again || kept.counted == 0
+      else {
         return nil
       }
       kept.counted += 1
@@ -92,8 +95,8 @@ nonisolated final class DrawnPicture: Sendable {
   /// - Parameters:
   ///   - generation: The generation.
   ///   - overSharp: Whether the still is about as sharp as the screen.
-  ///   - stale: A frame of it that doesn't count, as the one drawn before the display's size changed, which a redraw
-  ///     brings again; nil for none.
+  ///   - stale: The last frame of it that doesn't count, as the one drawn before the display's size changed, which a
+  ///     redraw brings again, and every frame before it, which may land late; nil for none.
   ///   - first: Told as the first is drawn, if it may not take the still's place.
   ///   - drawn: Told once one may.
   func await(
@@ -185,6 +188,12 @@ nonisolated final class DrawnPicture: Sendable {
   /// - Returns: The frame, and the generation.
   func now() -> (tag: PictureTag?, awaited: UInt32?) {
     kept.withLock { ($0.tag, $0.awaited) }
+  }
+
+  /// A new session began, whose Mac may number its generations and frames afresh: its frames are kept whatever the
+  /// session before drew, and the picture kept stays for the still that stands until its first one shows.
+  func newSession() {
+    kept.withLock { $0.newest = nil }
   }
 
   /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows. The count

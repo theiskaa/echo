@@ -208,24 +208,7 @@
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.stage = ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
-        standStill: { [weak self] image, region in
-          guard let self, let pane = self.pane else {
-            return .zero
-          }
-          pane.stills.stand(image, region: region, over: pane.metalLayer)
-          placeLayer()
-          return spans(region)
-        },
-        firstDrawn: { [weak self] in
-          if let pane = self?.pane {
-            pane.stills.firstDrawn(in: pane.metalLayer)
-          }
-        },
-        stillsGone: { [weak self] in
-          if let pane = self?.pane {
-            pane.stills.forget(over: pane.metalLayer)
-          }
-        },
+        spans: { [weak self] in self?.spans($0) ?? .zero },
         switched: { [weak self] in
           self?.switched() ?? false
         },

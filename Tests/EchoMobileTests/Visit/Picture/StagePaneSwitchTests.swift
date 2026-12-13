@@ -47,8 +47,6 @@ struct StagePaneSwitchTests {
   @Test("a first picture told late for a generation of the display before never shows the picture after a switch")
   func lateFirstPictureNeverShows() async throws {
     let (pane, _, _) = pane()
-    let shown = Recorder<Bool>()
-    pane.stage.firstDrawn = { shown.record(true) }
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     // Drawn on the render queue just before the switch: what it tells reaches the main actor only after.
@@ -57,7 +55,7 @@ struct StagePaneSwitchTests {
     for _ in 0..<8 {
       await Task.yield()
     }
-    #expect(shown.all.isEmpty)
+    #expect(pane.metalLayer.opacity == 0)
     #expect(pane.stills.cover.live == .hidden)
   }
 

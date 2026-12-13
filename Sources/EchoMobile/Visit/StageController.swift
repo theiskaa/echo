@@ -187,7 +187,8 @@ final class StageController {
         let mac = visit?.shown?.chrome.name ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
-      focusWanted: { [weak visit] in visit?.wantFocus($0) }
+      focusWanted: { [weak visit] in visit?.wantFocus($0) },
+      noPicture: { [weak visit] in visit?.pictureNeverDrew() }
     )
     follow { [weak self] in
       self?.visit.shown

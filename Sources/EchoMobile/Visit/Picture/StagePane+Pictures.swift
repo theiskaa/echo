@@ -48,7 +48,9 @@ extension StagePane {
       parts.last { $0.generation == still.generation && $0.display == started.display }
     }
     let still = part == nil ? nil : fetched
-    let spans = stage.standStill(still?.image, part?.region)
+    stills.stand(still?.image, region: part?.region, over: metalLayer)
+    stage.placed()
+    let spans = stage.spans(part?.region)
     parts.append((started.generation, started.display, started.region))
     parts.removeFirst(max(.zero, parts.count - Self.partsKept))
     region = started.region
@@ -74,7 +76,8 @@ extension StagePane {
   ///   - generation: The generation.
   ///   - overSharp: Whether the still that stands is about as sharp as the screen, so the first picture may wait for
   ///     sharper ones.
-  ///   - stale: A frame of it drawn before, which doesn't count when drawn again; nil for none.
+  ///   - stale: A frame of it drawn before, which doesn't count when drawn again, nor does any before it; nil for
+  ///     none.
   func awaitPictures(of generation: UInt32, overSharp: Bool = false, after stale: UInt32? = nil) {
     let placed = placings
     swapTimer?.cancel()
@@ -88,7 +91,7 @@ extension StagePane {
         return
       }
       swapTimer?.cancel()
-      stage.firstDrawn()
+      stills.firstDrawn(in: metalLayer)
     }
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }
@@ -100,39 +103,49 @@ extension StagePane {
 
   // A generation placed waits at most ``Motion/firstPictureWait`` for its first picture: with none drawn by then the
   // Mac is asked for the picture again, which it starts with a key frame, and the wait starts over, a few times at
-  // most. The wait goes as the first picture is drawn, as another generation is placed, or as the display or the visit
-  // changes.
+  // most, after which the visit says no picture drew. The wait goes as the first picture is drawn, as another
+  // generation is placed, or as the display or the visit changes.
   private func awaitFirstPicture(_ generation: UInt32, placed: Int, tries: Int) {
-    guard tries > 0 else {
-      return
-    }
     swapTimer = after(Motion.firstPictureWait) { pane in
       guard pane.placings == placed, pane.drawn.awaitsFirst(of: generation) else {
         return
       }
-      Log.stage.notice("No picture of generation \(generation) drew in time: asked for the picture again")
-      pane.askForPicture()
-      pane.awaitFirstPicture(generation, placed: placed, tries: tries - 1)
+      pane.waitedForPicture(tries: tries) {
+        pane.awaitFirstPicture(generation, placed: placed, tries: $0)
+      }
     }
   }
 
   /// A display switched to waits at most ``Motion/firstPictureWait`` for the Mac to start its picture: with none placed
-  /// by then the Mac is asked for the picture again, a few times at most. The wait goes as a generation is placed, or
-  /// as the display or the visit changes.
+  /// by then the Mac is asked for the picture again, a few times at most, after which the visit says no picture drew.
+  /// The wait goes as a generation is placed, or as the display or the visit changes.
   ///
   /// - Parameter tries: How many times the Mac is asked again at most.
   func awaitStart(tries: Int = StagePane.firstPictureTries) {
-    guard tries > 0 else {
-      return
-    }
     let placed = placings
     swapTimer = after(Motion.firstPictureWait) { pane in
       guard pane.placings == placed else {
         return
       }
-      Log.stage.notice("The Mac started no picture of the display in time: asked for the picture again")
-      pane.askForPicture()
-      pane.awaitStart(tries: tries - 1)
+      pane.waitedForPicture(tries: tries) {
+        pane.awaitStart(tries: $0)
+      }
+    }
+  }
+
+  // A wait for a picture ended with none: while what is told is held, an ask would only wait for the hold, so the
+  // wait starts over with no try spent; else the Mac is asked again and the wait starts over with one fewer, and with
+  // none left the visit says no picture drew.
+  private func waitedForPicture(tries: Int, again: (Int) -> Void) {
+    if report.isHeld {
+      again(tries)
+    } else if tries > 0 {
+      Log.stage.notice("No picture drew in time: asked for the picture again")
+      askForPicture()
+      again(tries - 1)
+    } else {
+      Log.stage.notice("No picture drew after asking again: the visit says so")
+      events.noPicture()
     }
   }
 
