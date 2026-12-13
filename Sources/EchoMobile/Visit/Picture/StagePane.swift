@@ -106,6 +106,9 @@ final class StagePane {
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
   /// How many taps clicked at Trackpad mode's pointer in the visits on this stage, each of which dips the pad.
   private(set) var padPresses = 0
+  /// Whether a zoom past Fit moves the picture now, by fingers or as it settles: the stage shows it in the whole room
+  /// then, ahead of the zoom the window lays out, so the window stands nothing in the room under it at Fit.
+  private(set) var zoomMoves = false
   /// The layer the picture is drawn into.
   @ObservationIgnored let metalLayer = CAMetalLayer()
   /// The stills of pictures no longer drawn: the one before a new generation, and the last of the whole display.
@@ -399,6 +402,15 @@ final class StagePane {
   /// A tap clicked at Trackpad mode's pointer: the pad under the picture dips.
   func padPressed() {
     padPresses += 1
+  }
+
+  /// A zoom past Fit begins to move the picture, or its move ends.
+  ///
+  /// - Parameter moves: Whether one moves it now.
+  func zoom(moves: Bool) {
+    if moves != zoomMoves {
+      zoomMoves = moves
+    }
   }
 
   /// The visit as its window draws it now, which routes its input. The control note shows as control first begins in

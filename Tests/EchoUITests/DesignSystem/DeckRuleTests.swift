@@ -49,6 +49,16 @@ struct DeckRuleTests {
     #expect(DeckRule.frame(in: room, picture: CGRect(origin: .zero, size: room)) == nil)
   }
 
+  @Test("while a zoom past Fit moves the picture laid out at Fit, which then covers the room under it, there is none")
+  func zoomMoving() throws {
+    for room in [CGSize(width: 386, height: 700), CGSize(width: 818, height: 1080)] {
+      let picture = PictureFit.frame(display: display, in: room, top: true)
+      #expect(DeckRule.frame(in: room, picture: picture) != nil)
+      #expect(DeckRule.frame(in: room, picture: picture, zoomMoves: true) == nil)
+      #expect(DeckRule.frame(in: room, picture: picture, cover: room.height, zoomMoves: true) == nil)
+    }
+  }
+
   @Test("with a keyboard up the deck ends above what stands on it, and is gone where too little of it shows")
   func keyboardUp() throws {
     let room = CGSize(width: 386, height: 700)

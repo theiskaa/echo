@@ -39,6 +39,7 @@
         scale: pane?.scale ?? .fit,
         presses: pane?.padPresses ?? 0,
         shownHeight: pane?.shownHeight,
+        zoomMoves: pane?.zoomMoves ?? false,
         pad: pane.map { pane in
           let input = pane.input
           let lesson = input.lesson?.step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
