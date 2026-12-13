@@ -8,11 +8,9 @@
     /// and swipe, a swipe in from an edge and one finger's slide in Touch mode, and one finger moving the drawn pointer
     /// in Trackpad mode. Each takes a finger's touches alone, so a trackpad's, a mouse's and the Pencil's never reach
     /// them, and a let go cuts short whichever is under way. A finger landing ends a coast, readies the taps the
-    /// fingers' gestures give, and in Touch mode begins to fill the hold's ring; one finger's hold begins only where
-    /// its stroke may press (``LandedStroke``). Every
-    /// finger is watched from landing to lift (``FingerWatch``), and which gesture acts, and what it sends, is the
-    /// fingers' count's to say (``FingerGestures``): the stage only tells it what its gestures see and carries out its
-    /// steps.
+    /// fingers' gestures give, and in Touch mode begins to fill the hold's ring. Every finger is watched from landing
+    /// to lift (``FingerWatch``), and which gesture acts, and what it sends, is the fingers' count's to say
+    /// (``FingerGestures``): the stage only tells it what its gestures see and carries out its steps.
     func addFingers() {
       let made: [(StageGesture, Selector)] = [
         (.tap, #selector(fingersTapped(_:))),
@@ -35,12 +33,6 @@
       gestures.edge = { [weak self] in self?.edgePoint($0) }
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
       gestures.landed = { [weak self] in self?.fingerLanded($0) }
-      gestures.holds = { [weak self] in
-        guard let self else {
-          return true
-        }
-        return fingers.landing.holds(trackpad: pane?.input.roomIsTrackpad == true)
-      }
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
@@ -113,7 +105,7 @@
     }
 
     // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad, in the pad's
-    // corner or strip, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it over one.
+    // corner, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it over one.
     private func spot(of point: CGPoint) -> TrackpadSpot {
       TrackpadSpot.of(point, picture: besideRail ? .null : scroller.frame, places: pad.map(padPlaces))
     }
@@ -319,9 +311,8 @@
     }
 
     // One finger's stroke: in Trackpad mode it moves the drawn pointer, farther when fast, its button up whatever came
-    // before it; from the pad's strip it scrolls, and on the picture over a pad it places the pointer under it. In
-    // Touch mode it is the slide, which scrolls the Mac under it. What it does was decided as it landed
-    // (``LandedStroke``).
+    // before it, and on the picture over a pad it places the pointer under it. In Touch mode it is the slide, which
+    // scrolls the Mac under it. What it does was decided as it landed (``LandedStroke``).
     @objc private func pointerPanned(_ pan: UIPanGestureRecognizer) {
       let reading = PanReading(pan, in: self, travel: &fingers.pointerTravel)
       switch pan.state {
@@ -490,9 +481,6 @@
         if began {
           holdMark.cancel()
         }
-        if input.roomIsTrackpad, let pad, let finger = pan?.location(in: self) {
-          marks.pad.scrolls(at: finger, places: padPlaces(pad), pad: pad)
-        }
         let at = pan?.location(in: canvas) ?? .zero
         input.touchScroll(travel, at: at, picture: size, display: display, phase: began ? .began : .changed)
       case .place:
@@ -501,8 +489,7 @@
     }
 
     // One finger's stroke ended, by its lift or by another finger: the pointer's move ends, or the scroll, which coasts
-    // after a flick its finger lifted from and not when another finger ended it. A scroll from the pad's strip has
-    // been used.
+    // after a flick its finger lifted from and not when another finger ended it.
     private func strokeEnded(_ pan: UIPanGestureRecognizer?, velocity: CGPoint) {
       guard let input = pane?.input else {
         return
@@ -517,12 +504,6 @@
         let now = Duration.seconds(CACurrentMediaTime())
         if pan != nil, input.touchLift(velocity, picture: size, display: display, at: now) {
           coaster.start(in: window?.windowScene)
-        }
-        if input.roomIsTrackpad {
-          if let pad {
-            marks.pad.scrolls(at: nil, places: padPlaces(pad), pad: pad)
-          }
-          pane?.usedPlace(.strip)
         }
       case .place:
         followFinger(nil)

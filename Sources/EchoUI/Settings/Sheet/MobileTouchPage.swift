@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, Trackpad, Touch or Automatically,
 /// as tiles, with what each does under them; how fast Trackpad mode's pointer goes, as a slider, and Left Hand, which
-/// stands the pad's corner and strip on its left; the row that opens the gestures on the Mac's picture; and the way to
-/// the trackpad's lesson again.
+/// stands the pad's corner on its left; the row that opens the gestures on the Mac's picture; and the way to the
+/// trackpad's lesson again.
 struct MobileTouchPage: View {
   let state: MobileTouchSettingsState
   let title: String

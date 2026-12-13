@@ -109,7 +109,7 @@ final class StagePane {
   @ObservationIgnored var haptics: () -> Bool = { true }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
-  /// Reads the pad's places as the person has them: on which side, and which were used.
+  /// Reads the pad's corner as the person has it: on which side, and whether it was used.
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
   @ObservationIgnored var usedPlace: (PadPlaces.Place) -> Void = { _ in }

@@ -157,7 +157,7 @@
           ),
           leftHanded: SwitchRowState(
             title: "Left Hand",
-            detail: "The pad's right-click corner and scroll strip are on its left.",
+            detail: "The pad's right-click corner is on its left.",
             isOn: false,
             symbol: SettingsRowSymbols.leftHand
           ),
