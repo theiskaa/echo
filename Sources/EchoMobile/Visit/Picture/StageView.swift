@@ -82,6 +82,9 @@
     private(set) var cover: CGFloat = 0
     /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
     private(set) var coverTop: CGFloat = 0
+    // Where the pane last said the picture stands, and at which zoom (``StagePane/standing``).
+    private var standing: CGRect?
+    private var standingZoom = StageZoom.fit
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
@@ -269,7 +272,10 @@
         setNeedsLayout()
       }
       let covered = pane.covered
-      if covered.bottom != cover || covered.top != coverTop {
+      let moved = pane.zoom != standingZoom || pane.standing != standing
+      if covered.bottom != cover || covered.top != coverTop || moved {
+        standing = pane.standing
+        standingZoom = pane.zoom
         cover = covered.bottom
         coverTop = covered.top
         coverChanged = true

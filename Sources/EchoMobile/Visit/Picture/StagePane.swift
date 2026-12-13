@@ -105,6 +105,10 @@ final class StagePane {
   /// its foot; at Fit the stage is the picture, standing above the row as it fits and risen by the lift, so only a
   /// keyboard that reaches it covers its foot, and the bar its top once it has risen under it.
   private(set) var covered: (top: CGFloat, bottom: CGFloat) = (0, 0)
+  /// Where the picture stands on the stage at its zoom (``stands(at:)``), as the room is now; nil until the room and
+  /// the display's shape are known. Told as it changes, so a room that moves the picture without covering more of it,
+  /// as a keyboard coming over the trackpad's room past Fit, still lands a zoom under way where the picture now rests.
+  private(set) var standing: CGRect?
   /// The shown display's size in the Mac's points, which a finger's scroll is scaled to; nil until the Mac says.
   private(set) var points: CGSize?
   /// The Mac's pointer's shape, which Trackpad mode draws: handed to the stage as it changes, outside what the window
@@ -583,7 +587,8 @@ final class StagePane {
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear
-  // of a keyboard, and how much of the stage is covered then. Each is said only as it changes.
+  // of a keyboard, how much of the stage is covered then, and where the picture stands. Each is said only as it
+  // changes.
   func restand() {
     var lift: CGFloat = 0
     var covered = (top: CGFloat.zero, bottom: padCovered ?? room?.foot ?? .zero)
@@ -599,6 +604,10 @@ final class StagePane {
     }
     if covered != self.covered {
       self.covered = covered
+    }
+    let standing = stands(at: zoom)?.frame
+    if standing != self.standing {
+      self.standing = standing
     }
   }
 
