@@ -158,12 +158,10 @@ public struct PictureRenderer: @unchecked Sendable {
     drawable: CAMetalDrawable,
     presented: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
   ) {
-    // One landing for a device and the simulator alike. The simulator's drawables can't say they reached the screen, so
-    // there a picture lands as the GPU finishes it.
-    #if targetEnvironment(simulator)
-      let landing = PictureLanding(waits: .milliseconds(0), presented)
-    #else
-      let landing = PictureLanding(presented)
+    // One landing for a device and the simulator alike. The simulator's drawables can't say they reached the screen,
+    // so there a picture lands a while after the GPU finished it, as on a device whose screen never says.
+    let landing = PictureLanding(presented)
+    #if !targetEnvironment(simulator)
       // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
       drawable.addPresentedHandler { drawable in
         let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
