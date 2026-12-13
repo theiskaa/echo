@@ -14,11 +14,7 @@ final class UpdateControllerTests {
   private let release = UpdateRelease.fixture()
   // A fixed moment: the controller reads the time only through its clock.
   private let morning = Date(timeIntervalSinceReferenceDate: 1_000_000)
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   private func staged() throws -> StagedUpdate {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -58,7 +54,7 @@ final class UpdateControllerTests {
   }
 
   private func preferences() throws -> Preferences {
-    Preferences(suite.defaults)
+    Preferences(choices)
   }
 
   // Checks, and clicks Update on the newer version offered.

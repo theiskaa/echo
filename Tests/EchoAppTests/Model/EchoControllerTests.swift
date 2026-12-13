@@ -10,11 +10,7 @@ import Testing
 // wrote reach the next.
 @MainActor
 struct EchoControllerTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   // Echo without this Mac's key: nothing is shared or opened, so only its own state moves.
   private func keyless(_ preferences: Preferences? = nil) throws -> EchoController {
@@ -23,7 +19,7 @@ struct EchoControllerTests {
       thisMac: .failure(.identityUnavailable),
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
-      preferences: preferences ?? Preferences(suite.defaults),
+      preferences: preferences ?? Preferences(choices),
       hidden: HiddenWindows(),
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
       folders: DropFolders(
@@ -38,7 +34,7 @@ struct EchoControllerTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: keeping, seal: seal)
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     return EchoController(
       thisMac: .success(ThisMac(name: "home", identity: identity, store: store, keyMoved: keyMoved)),
       tailnet: Tailnet { [] },
@@ -88,7 +84,7 @@ struct EchoControllerTests {
 
   @Test("sharing left on that can't start, as with no key for this Mac, shows the dim glyph until it is turned off")
   func wantedButOff() throws {
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     preferences.shareThisMac = true
     let echo = try keyless(preferences)
     #expect(echo.glyph == .notShared)
@@ -192,7 +188,7 @@ struct EchoControllerTests {
 
   @Test("sharing switched off while Echo is closed for an update stays off when Echo opens again")
   func shareOffWhileClosed() async throws {
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     preferences.shareThisMac = true
     let echo = try keyless(preferences)
     #expect(await echo.closeIfIdle() == .closed)

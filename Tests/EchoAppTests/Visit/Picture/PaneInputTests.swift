@@ -14,9 +14,9 @@ struct PaneInputTests {
 
   @Test("a key the tap caught goes nowhere while control doesn't reach the other Mac")
   func caughtNotControlling() throws {
-    let suite = try TestDefaults()
+    let choices = PreferenceStore.inMemory()
     let recorder = Recorder<InputMessage>()
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
     let routing = PaneInput(
       picture: picture,
@@ -35,8 +35,8 @@ struct PaneInputTests {
 
   @Test("a mouse's wheel says where it is before it scrolls, so the other Mac scrolls what is under this pointer")
   func wheelSaysWhere() throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
     let side: CGFloat = 4_000
     picture.frame = CGRect(x: 0, y: 0, width: side, height: side)
@@ -70,8 +70,8 @@ struct PaneInputTests {
 
   @Test("a key this Mac marked as a repeat never leaves the picture; the other Mac's pace makes the repeats")
   func ownRepeatStays() throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
     let keys = Recorder<Key>()
     picture.onKey = { key, _ in keys.record(key) }
@@ -84,8 +84,8 @@ struct PaneInputTests {
 
   @Test("a held key on a Mac viewer repeats at the other Mac's pace, and the window losing key stops it")
   func repeatsAtTheOtherMacsPace() async throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let clock = ManualClock()
     let window = KeyWindow()
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
@@ -121,8 +121,8 @@ struct PaneInputTests {
 
   @Test("a shortcut held on a Mac viewer, as ⌘Z, never sends this Mac's own repeats either")
   func ownShortcutRepeatStays() throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
     let keys = Recorder<Key>()
     picture.onKey = { key, _ in keys.record(key) }
@@ -135,8 +135,8 @@ struct PaneInputTests {
 
   @Test("Esc held, then ⌘: its repeats never switch control, and its up, held back by AppKit, still goes and stops it")
   func keyBeforeShortcutModifiers() async throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let clock = ManualClock()
     let window = KeyWindow()
     let toggles = Recorder<ViewerEvent>()
@@ -172,8 +172,8 @@ struct PaneInputTests {
 
   @Test("a ⌃⌘V control shortcut whose up was missed never swallows the up of an ordinary ⌘V pressed after it")
   func pasteAfterMissedShortcutUp() async throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     preferences.controlShortcut = ControlShortcut(keyCode: KeyCode.v, character: "v", modifiers: [.control, .command])
     let window = KeyWindow()
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
@@ -200,8 +200,8 @@ struct PaneInputTests {
 
   @Test("of the keys meant for another app's panel only the up of a key whose down went reaches the other Mac, once")
   func foreignOnlyForKeysSent() async throws {
-    let suite = try TestDefaults()
-    let preferences = Preferences(suite.defaults)
+    let choices = PreferenceStore.inMemory()
+    let preferences = Preferences(choices)
     let window = KeyWindow()
     let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { window })
     let routing = PaneInput(

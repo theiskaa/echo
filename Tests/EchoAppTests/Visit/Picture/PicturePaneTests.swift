@@ -10,7 +10,7 @@ import Testing
 
 @MainActor
 struct PicturePaneTests {
-  private let suite: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   private let wide = DisplayInfo(
     id: 1,
@@ -29,14 +29,10 @@ struct PicturePaneTests {
     pointHeight: 982
   )
 
-  init() throws {
-    suite = try TestDefaults()
-  }
-
   private func pane(_ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
     var events = PaneEvents.none
     events.resized = told
-    let pane = PicturePane.bare(Preferences(suite.defaults), events: events)
+    let pane = PicturePane.bare(Preferences(choices), events: events)
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     return pane
   }
@@ -115,7 +111,7 @@ struct PicturePaneTests {
     let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     var shown = PaneWindow.none
     shown.window = { window }
-    let pane = PicturePane(preferences: Preferences(suite.defaults), leftOut: hidden, events: .none, window: shown)
+    let pane = PicturePane(preferences: Preferences(choices), leftOut: hidden, events: .none, window: shown)
     pane.begin(input())
     await eventually { hidden.waiting == 1 }
     #expect(pane.metalLayer.opacity == 0)

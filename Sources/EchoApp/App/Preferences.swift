@@ -23,7 +23,7 @@ final class Preferences {
     static let looks = "macLooks"
   }
 
-  @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let defaults: PreferenceStore
 
   /// Whether the saved choices couldn't be read as kept at launch, so some may read as a first launch's.
   let choicesUnread: Bool
@@ -114,16 +114,16 @@ final class Preferences {
   ///   - saved: The file macOS keeps them in, named for their domain, read only when `defaults` reads that domain as
   ///     empty.
   ///   - macOSKeeps: The shortcuts macOS has on now, which the control shortcut kept can't be.
-  init(_ defaults: UserDefaults = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
+  init(_ defaults: PreferenceStore = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
     self.defaults = defaults
     let read = Self.read(defaults, saved: saved)
-    defaults.register(defaults: [Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
+    defaults.register([Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
     switch read {
     case .read:
       choicesUnread = false
     case .fromFile(let kept):
       Log.preferences.error("The saved choices couldn't be read; they are taken from their file")
-      defaults.register(defaults: kept)
+      defaults.register(kept)
       choicesUnread = false
     case .unreadable:
       Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
@@ -164,10 +164,10 @@ final class Preferences {
   // macOS's preferences service can turn an app away, as it did one launch when it had run out of open files, and
   // every choice then read as a first launch's, sharing off among them. No file is a first launch. Internal, so tests
   // can read it.
-  static func read(_ defaults: UserDefaults, saved: URL?) -> ChoicesRead {
+  static func read(_ defaults: PreferenceStore, saved: URL?) -> ChoicesRead {
     guard
       let saved,
-      defaults.persistentDomain(forName: saved.deletingPathExtension().lastPathComponent)?.isEmpty ?? true,
+      defaults.domain(saved.deletingPathExtension().lastPathComponent)?.isEmpty ?? true,
       FileManager.default.fileExists(atPath: saved.path(percentEncoded: false))
     else {
       return .read

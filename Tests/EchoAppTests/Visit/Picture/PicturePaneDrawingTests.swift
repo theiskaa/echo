@@ -22,8 +22,8 @@ final class PicturePaneDrawingTests {
   // every picture; contents set by hand, as clearing them, take the queue's place and nothing presented shows after.
   @Test("a visit's end leaves the layer's image queue in place, so the next visit's pictures reach the screen")
   func secondVisitDraws() async throws {
-    let suite = try TestDefaults()
-    let pane = PicturePane.bare(Preferences(suite.defaults))
+    let choices = PreferenceStore.inMemory()
+    let pane = PicturePane.bare(Preferences(choices))
     pane.frame = NSRect(x: 0, y: 0, width: 320, height: 200)
     pane.layoutSubtreeIfNeeded()
     try draw(on: pane)

@@ -10,15 +10,11 @@ import Testing
 @MainActor
 @Suite(.serialized)
 final class ViewerControllerTests {
-  private let suite: TestDefaults
-
-  init() throws {
-    suite = try TestDefaults()
-  }
+  private let choices = PreferenceStore.inMemory()
 
   @Test("the main window follows a visit through the controller, from its start to how it ended")
   func follows() async throws {
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     let controller = unreachable(preferences)
     var ended: [Bool?] = []
     let following = follow {
@@ -36,7 +32,7 @@ final class ViewerControllerTests {
 
   @Test("the main window's card draws a name or control shortcut chosen meanwhile at once, and stats as chosen")
   func followsChoices() async throws {
-    let preferences = Preferences(suite.defaults)
+    let preferences = Preferences(choices)
     preferences.showStats = true
     let controller = unreachable(preferences)
     controller.visit.connect(to: "work", called: "work", expecting: nil)

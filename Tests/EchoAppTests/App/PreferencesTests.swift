@@ -10,8 +10,7 @@ import Testing
 struct PreferencesTests {
   @Test("choices and names are kept, and a first launch starts with control, shortcuts and update checks on, stats off")
   func preferencesKept() throws {
-    let suite = try TestDefaults()
-    let defaults = suite.defaults
+    let defaults = PreferenceStore.inMemory()
     let first = Preferences(defaults)
     #expect(first.newMacsControl)
     #expect(first.systemShortcuts)
@@ -36,8 +35,7 @@ struct PreferencesTests {
 
   @Test("the guide's mark is kept across launches until cleared")
   func guideMarkKept() throws {
-    let suite = try TestDefaults()
-    let defaults = suite.defaults
+    let defaults = PreferenceStore.inMemory()
     let mark = GuideMark(
       permission: .screenRecording,
       origin: .setup,
@@ -54,8 +52,7 @@ struct PreferencesTests {
 
   @Test("the control shortcut is ⌘Esc at first, kept once chosen, and ⌘Esc again when the one kept is refused")
   func controlShortcutKept() throws {
-    let suite = try TestDefaults()
-    let defaults = suite.defaults
+    let defaults = PreferenceStore.inMemory()
     let first = Preferences(defaults)
     #expect(first.controlShortcut == .standard)
     let chosen = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
@@ -67,60 +64,49 @@ struct PreferencesTests {
 
   @Test("names and icons kept by another version that no longer read are dropped, and each Mac shows its own")
   func unreadableLooks() throws {
-    let suite = try TestDefaults()
-    let defaults = suite.defaults
+    let defaults = PreferenceStore.inMemory()
     defaults.set(Data("[1, 2]".utf8), forKey: "macLooks")
     #expect(Preferences(defaults).looks == MacLooks())
   }
 
-  // Read through what is taken from the file, not a Preferences made on it: what it registers is read by every
-  // suite in the process, so it would reach other tests.
   @Test("choices the user defaults can't give back, as when macOS turns Echo away at launch, are read from their file")
   func unreadableDefaults() throws {
-    let suite = try TestDefaults()
-    let saved = try Self.saved(["shareThisMac": true, "setupDone": true], for: suite)
-    guard case .fromFile(let unread) = Preferences.read(suite.defaults, saved: saved) else {
-      Issue.record("not taken from the file")
-      return
-    }
-    #expect(unread["shareThisMac"] as? Bool == true)
-    #expect(unread["setupDone"] as? Bool == true)
+    let defaults = PreferenceStore.inMemory()
+    let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
+    let preferences = Preferences(defaults, saved: saved)
+    #expect(preferences.shareThisMac)
+    #expect(preferences.setupDone)
+    #expect(!preferences.choicesUnread)
   }
 
   @Test("the file is left alone while the user defaults give back what it holds")
   func readableDefaults() throws {
-    let suite = try TestDefaults()
-    suite.defaults.set(false, forKey: "shareThisMac")
-    let saved = try Self.saved(["shareThisMac": true, "setupDone": true], for: suite)
-    guard case .read = Preferences.read(suite.defaults, saved: saved) else {
-      Issue.record("the file was read")
-      return
-    }
+    let defaults = PreferenceStore.inMemory()
+    defaults.set(false, forKey: "shareThisMac")
+    let saved = try Self.saved(["shareThisMac": true, "setupDone": true])
+    let preferences = Preferences(defaults, saved: saved)
+    #expect(!preferences.shareThisMac)
+    #expect(!preferences.setupDone)
   }
 
   @Test("a file that can't be read, while the user defaults give back nothing, is said, and no file is a first launch")
   func unreadableFile() throws {
-    let suite = try TestDefaults()
-    let saved = try Self.saved(["shareThisMac": true], for: suite)
+    let saved = try Self.saved(["shareThisMac": true])
     try Data("not a list".utf8)
       .write(to: saved)
-    guard case .unreadable = Preferences.read(suite.defaults, saved: saved) else {
-      Issue.record("an unreadable file wasn't said")
-      return
-    }
+    #expect(Preferences(PreferenceStore.inMemory(), saved: saved).choicesUnread)
     try FileManager.default.removeItem(at: saved)
-    guard case .read = Preferences.read(suite.defaults, saved: saved) else {
-      Issue.record("no file wasn't a first launch")
-      return
-    }
+    let first = Preferences(PreferenceStore.inMemory(), saved: saved)
+    #expect(!first.choicesUnread)
+    #expect(!first.shareThisMac)
   }
 
-  // The file macOS would keep `suite` in, holding `values`, in a folder of the test's own.
-  private static func saved(_ values: [String: Any], for suite: TestDefaults) throws -> URL {
+  // The file macOS would keep the choices in, holding `values`, in a folder of the test's own.
+  private static func saved(_ values: [String: Any]) throws -> URL {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let file = folder.appending(path: suite.name)
+    let file = folder.appending(path: "choices")
       .appendingPathExtension("plist")
     try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
       .write(to: file)

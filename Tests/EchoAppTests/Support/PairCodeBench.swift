@@ -55,7 +55,7 @@ final class PairCodeBench {
   private let waitedOn: AsyncStream<Void>
   private var picture: UInt64?
   private let echo: EchoController
-  private let defaults: TestDefaults
+  private let choices = PreferenceStore.inMemory()
   private(set) lazy var controller: PairCodeController = PairCodeController(
     sharing: PairCodeSharing(
       isOn: { [sharing] in sharing.isOn },
@@ -93,14 +93,13 @@ final class PairCodeBench {
     (inviteAsked, tellInviteAsked) = AsyncStream.makeStream()
     let (waitedOn, tell) = AsyncStream<Void>.makeStream()
     self.waitedOn = waitedOn
-    defaults = try TestDefaults()
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     // Echo without this Mac's key shares nothing: it only stands behind the press on Allow.
     echo = EchoController(
       thisMac: .failure(.identityUnavailable),
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
-      preferences: Preferences(defaults.defaults),
+      preferences: Preferences(choices),
       hidden: hidden,
       makeViewer: { _, _ in preconditionFailure("No viewer is made without this Mac's key") },
       folders: DropFolders(
