@@ -117,7 +117,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         }
       }
     }
-    .sensoryFeedback(.success, trigger: state.scanReads)
   }
 
   // The page beside the list: the picture's room, the stage's page over it, and the visit's bar, or beside a picture

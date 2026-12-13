@@ -58,6 +58,9 @@ struct StageInputTouchTests {
   func practiceKeepsClicksHere() {
     let clock = ManualClock()
     let (input, sent) = StageInput.kept(clock: clock)
+    let heard = HapticsHeard()
+    input.haptics.player = heard.player
+    input.haptics.allowed = { true }
     input.show(.controlling)
     input.touchMode = .trackpad
     input.startLesson()
@@ -67,7 +70,7 @@ struct StageInputTouchTests {
     clock.advance(by: TrackpadLesson.seen)
     input.tap(Click.primary, at: landed, in: picture, time: .seconds(2))
     #expect(input.lesson?.step == .scroll)
-    #expect(input.lessonSteps == 2)
+    #expect(heard.played.filter { $0 == .success }.count == 2)
     let moves = sent.all.compactMap { if case .pointer(let pointer) = $0 { pointer } else { nil } }
     #expect(!moves.isEmpty)
     #expect(moves.count == sent.all.count)

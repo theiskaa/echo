@@ -58,4 +58,10 @@ struct ArrowSlideTests {
     #expect(joystick.slide(CGSize(width: 4, height: -4)) == (nil, nil))
     #expect(joystick.lift() == nil)
   }
+
+  @Test("the rim is reached at the knob's reach, after the slide that presses an arrow")
+  func rim() {
+    #expect(!ArrowSlide.atRim(CGSize(width: KeyRowLayout.knobReach - 0.1, height: 0)))
+    #expect(ArrowSlide.atRim(CGSize(width: 0, height: KeyRowLayout.knobReach)))
+  }
 }

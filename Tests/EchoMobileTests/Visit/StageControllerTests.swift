@@ -290,6 +290,62 @@ struct StageControllerTests {
     #expect(preferences.pasteTips == 0)
   }
 
+  @Test("the row's Paste with nothing to send plays its key's tap, then a warning")
+  func pasteMissedWarns() async throws {
+    let heard = HapticsHeard()
+    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    _ = controlling(stage)
+    stage.keys(.press(.paste))
+    stage.keys(.lift(.paste))
+    #expect(heard.played == [.light, .warning])
+  }
+
+  @Test("a key of the row plays one tap for its touch, also where its press waits for the lift, and none for VoiceOver")
+  func rowKeyTaps() async throws {
+    let heard = HapticsHeard()
+    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in throw .closed }
+    _ = controlling(stage)
+    stage.keys(.landed(.tab))
+    clock.advance(by: .milliseconds(300))
+    stage.keys(.press(.tab))
+    stage.keys(.lift(.tab))
+    stage.keys(.activate(.escape))
+    #expect(heard.played == [.light])
+  }
+
+  @Test("a Mac that never answers the open is felt once as failed")
+  func unansweredFails() async throws {
+    let heard = HapticsHeard()
+    let (stage, _) = try await makeStage(heard: heard) { _, _, _, _, _ throws(LinkError) in
+      throw .unreachable("Studio")
+    }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    await eventually { stage.visit.shown?.ended == true }
+    await eventually { heard.played == [.error] }
+  }
+
+  @Test(
+    "taking control is felt firmly and giving it back softly",
+    .enabled(if: Frame.pictureDecodes),
+    .timeLimit(.minutes(1))
+  )
+  func switchesFelt() async throws {
+    let heard = HapticsHeard()
+    let (link, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], heard: heard) { _, _, _, _, _ throws(LinkError) in link }
+    stage.enter(.active)
+    stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)
+    try await host.showPicture()
+    await eventually { stage.visit.shown?.chrome.hasPicture == true }
+    #expect(heard.played.isEmpty)
+    stage.visit.send(.control)
+    await eventually { heard.played == [.medium] }
+    stage.visit.send(.watch)
+    await eventually { heard.played == [.medium, .soft] }
+  }
+
   @Test("the missed paste tip's button pastes what the Mac holds with a plain ⌘V, and goes")
   func pasteMacCopyFromTip() async throws {
     let (stage, _) = try await makeStage { _, _, _, _, _ throws(LinkError) in throw .closed }
@@ -591,12 +647,14 @@ struct StageControllerTests {
     return sent
   }
 
-  // A stage paired with `paired`, whose dials find what `dial` gives, timed on the test's clock.
+  // A stage paired with `paired`, whose dials find what `dial` gives, timed on the test's clock, on a device that plays
+  // haptics to `heard` where one is given.
   private func makeStage(
     paired: [PairedMac] = [],
     system: SystemLog = SystemLog(),
     signals: DeviceSignals = .cool,
     kind: DeviceKind = .iPad,
+    heard: HapticsHeard? = nil,
     dial: @escaping ViewerSession.Dial
   ) async throws -> (StageController, MobilePreferences) {
     let identity = Identity.sample("iPad")
@@ -609,7 +667,14 @@ struct StageControllerTests {
       device: ThisDevice(identity: identity, store: store),
       kind: kind,
       preferences: preferences,
-      seams: .test(system: system.system, clock: clock, dial: dial, signals: signals),
+      seams: .test(
+        system: system.system,
+        clock: clock,
+        dial: dial,
+        signals: signals,
+        playsHaptics: heard != nil,
+        haptics: heard?.player ?? .none
+      ),
       uncover: {},
       onChange: {}
     )

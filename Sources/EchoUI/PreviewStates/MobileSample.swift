@@ -65,8 +65,8 @@
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - zoomMoves: Whether a zoom past Fit moves the live stage's picture now, by fingers or as it settles.
-    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its
-    ///     places; nil for the sample's own.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and its places; nil for the
+    ///     sample's own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -74,7 +74,7 @@
       shownHeight: CGFloat? = nil,
       zoomedPad: ZoomedPad? = nil,
       zoomMoves: Bool = false,
-      pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)? = nil
+      pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState)? = nil
     ) -> MobileMainState {
       var scaled = state
       scaled.picture?.chrome.scale = scale
@@ -85,7 +85,6 @@
       if let pad {
         scaled.picture?.trackpadRoom = pad.room
         scaled.picture?.lesson = pad.room ? pad.lesson : nil
-        scaled.picture?.lessonSteps = pad.steps
         scaled.picture?.padPlaces = pad.places
       }
       scaled.picture?.shape = scale == .fit ? fitShape : nil
@@ -207,7 +206,6 @@
       state.picture?.showsControlNote = picture.showsControlNote
       state.picture?.trackpadRoom = picture.trackpadRoom
       state.picture?.watching = picture.watching
-      state.picture?.switches += 1
       state.keys = made.keys
     }
 

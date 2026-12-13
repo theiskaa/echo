@@ -25,8 +25,6 @@ final class StageInput {
   /// The trackpad's lesson while it runs; nil otherwise. Its steps pass only while the room is a trackpad, where it
   /// shows.
   private(set) var lesson: TrackpadLesson?
-  /// Counts the lesson's steps passed, each of which is felt.
-  private(set) var lessonSteps = 0
   /// Whether the lesson ran to its end or was skipped since it last began, so it needn't show again.
   private(set) var lessonEnded = false
   // What of the fingers' input reaches the Mac while the lesson is practised.
@@ -117,6 +115,8 @@ final class StageInput {
   }
   /// Time since the input was made, which text sent from the strip is timed by.
   @ObservationIgnored let elapsed: () -> Duration
+  /// What the person feels of the keys row and the stage's touches.
+  @ObservationIgnored let haptics: Haptics
   /// How fingers point on the picture: where they tap, or moving Trackpad mode's pointer.
   var touchMode: TouchMode {
     get {
@@ -201,13 +201,22 @@ final class StageInput {
     self.choice = choice
     self.hardwareKeyboard = hardwareKeyboard
     elapsed = clock.elapsed()
+    haptics = Haptics(now: elapsed)
     keys = StageKeys(choice: choice, clock: clock)
     keys.rowShown = { [weak self] in
+      self?.feel($0)
       self?.row = $0
     }
-    keys.rowBeat = { [weak self] in
-      self?.beat.lit = $0.lit
-      self?.beat.count = $0.count
+    // Each arrow sent ticks, a repeat too.
+    keys.rowBeat = { [weak self] next in
+      guard let self else {
+        return
+      }
+      if next.count > beat.count {
+        haptics.feel(.arrowStep)
+      }
+      beat.lit = next.lit
+      beat.count = next.count
     }
     keys.sent = { [weak self] in
       self?.noted($0)
@@ -568,7 +577,7 @@ final class StageInput {
       self.lesson = lesson
       return
     }
-    lessonSteps += 1
+    haptics.feel(.lessonStep)
     self.lesson = lesson.isDone ? nil : lesson
     if lesson.isDone {
       lessonOver()

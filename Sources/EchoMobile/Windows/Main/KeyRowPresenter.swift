@@ -12,7 +12,6 @@ nonisolated enum KeyRowPresenter {
   ///   - shown: The modifiers' latches, whether the tray is open, and the arrow going.
   ///   - choice: Where the person's keys stand, and their own shortcuts.
   ///   - isEnabled: Whether its keys send.
-  ///   - haptics: Whether its keys play haptics.
   ///   - tip: The tip over it, if one shows.
   ///   - middleStart: The key first in view where the middle rests.
   ///   - nudges: Whether the middle slides once and back as it first scrolls.
@@ -24,7 +23,6 @@ nonisolated enum KeyRowPresenter {
     _ shown: KeyRowPresses.Shown,
     choice: KeyRowChoice = KeyRowChoice(),
     isEnabled: Bool,
-    haptics: Bool = false,
     tip: KeyRowTip? = nil,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
@@ -42,7 +40,6 @@ nonisolated enum KeyRowPresenter {
       right: right,
       tray: tray,
       trayOpen: shown.trayOpen,
-      haptics: haptics,
       tip: tip,
       isEnabled: isEnabled,
       middleStart: middleStart,

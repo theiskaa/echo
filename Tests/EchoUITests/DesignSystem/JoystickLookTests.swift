@@ -48,12 +48,6 @@ struct JoystickLookTests {
     }
   }
 
-  @Test("the rim is reached at the knob's reach, after the slide that presses an arrow")
-  func edge() {
-    #expect(!JoystickLook.atEdge(CGSize(width: KeyRowLayout.knobReach - 0.1, height: 0)))
-    #expect(JoystickLook.atEdge(CGSize(width: 0, height: KeyRowLayout.knobReach)))
-  }
-
   @Test("the dot follows the knob along its travel, and stays at the middle under Reduce Motion")
   func following() {
     let look = JoystickLook.key

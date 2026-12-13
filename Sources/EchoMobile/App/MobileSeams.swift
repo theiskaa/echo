@@ -3,9 +3,9 @@ import EchoViewer
 /// What the window and its stage ask of the world outside them, as seams: the system's idle timer and background time,
 /// its clipboard, the clock waits and repeats are timed on, the time since the device started, which key presses are
 /// timed on, how a visit's link is reached, what the device says of its heat, power and network, whether the device
-/// plays haptics, how Echo's page in the system's Settings opens, whether a hardware keyboard is attached, the camera
-/// that scans a Mac's code, the app's version, and whether the device's path goes through a tunnel. The app passes the
-/// live ones (``live``); tests pass their own.
+/// plays haptics and what plays them, how Echo's page in the system's Settings opens, whether a hardware keyboard is
+/// attached, the camera that scans a Mac's code, the app's version, and whether the device's path goes through a
+/// tunnel. The app passes the live ones (``live``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -21,6 +21,8 @@ struct MobileSeams {
   var signals: DeviceSignals
   /// Whether this device plays haptics, as a phone does and an iPad doesn't.
   var playsHaptics: @MainActor @Sendable () -> Bool
+  /// What plays haptics.
+  var haptics: HapticPlayer
   /// Opens Echo's page in the system's Settings.
   var openSettings: @MainActor @Sendable () -> Void
   /// Whether a hardware keyboard is attached now.

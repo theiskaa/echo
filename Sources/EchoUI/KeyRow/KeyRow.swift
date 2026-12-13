@@ -26,9 +26,6 @@ struct KeyRow<Strip: View>: View {
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
     .modifier(KeyRowPopupLayer())
-    .sensoryFeedback(.selection, trigger: beat?.count ?? .zero) { _, _ in
-      state.haptics
-    }
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
@@ -141,7 +138,6 @@ struct KeyRow<Strip: View>: View {
         width: width,
         height: side,
         lit: beat?.lit,
-        haptics: state.haptics,
         send: send
       )
     case .word, .symbol, .pageArrow, .more:
@@ -149,7 +145,6 @@ struct KeyRow<Strip: View>: View {
         cap: cap,
         width: width,
         height: trayLine ?? side,
-        haptics: state.haptics,
         inTray: trayLine != nil,
         send: send
       )

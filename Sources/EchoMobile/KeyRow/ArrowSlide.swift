@@ -34,6 +34,14 @@ nonisolated struct ArrowSlide {
     return (arrow, next)
   }
 
+  /// Whether a finger `translation` from where it landed has taken the knob to its rim, where it stops.
+  ///
+  /// - Parameter translation: How far the finger is from where it landed.
+  /// - Returns: Whether it has.
+  static func atRim(_ translation: CGSize) -> Bool {
+    hypot(translation.width, translation.height) >= KeyRowLayout.knobReach
+  }
+
   /// The finger lifted, or its touch ended.
   ///
   /// - Returns: The arrow that comes up, if one was held.

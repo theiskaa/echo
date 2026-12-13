@@ -23,6 +23,8 @@ struct MobileControllerScanTests {
   private let clock = ManualClock()
   private let studioKey = KeyHash.sample("Studio")
   private let dials = Recorder<Dialled>()
+  // The haptics the window plays, on a device that plays them.
+  private let heard = HapticsHeard()
 
   private var studio: PairedMac {
     PairedMac(name: "Studio", address: "studio.local", key: studioKey, mayConnectHere: false)
@@ -54,6 +56,8 @@ struct MobileControllerScanTests {
         }
         return link
       },
+      playsHaptics: true,
+      haptics: heard.player,
       camera: camera
     )
     seams.scanHold = hold
@@ -325,7 +329,7 @@ struct MobileControllerScanTests {
     defer { close() }
     let (controller, _) = try await scanning(link: viewer)
     controller.send(read(Invite.sample(for: studioKey).text))
-    #expect(controller.state.scanReads == 1)
+    #expect(heard.played == [.success])
     try #require(await host.saysHello())
     try await host.control.send(.welcome(Welcome(name: "Studio", paired: false)))
     guard case .pairInvite = try await host.control.receive() else {

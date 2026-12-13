@@ -8,8 +8,6 @@ nonisolated struct StageFingers {
   var gestures = FingerGestures()
   /// The button a hold pressed, while one does.
   var held: UInt8?
-  /// Whether the hold's drag is one finger's, which is felt as it drops.
-  var drops = false
   /// The holding finger's way across the glass.
   var track = FingerTrack()
   /// Touch mode's hold of one finger: a right click while it rests, a drag once it moves.

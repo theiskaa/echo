@@ -65,8 +65,6 @@ final class MobileController {
   private var scanned: String?
   // Whether the sheet opened at its full height, the other ways in sight.
   private var opensLarge = false
-  // How many codes were read and taken.
-  private var reads = 0
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
@@ -80,6 +78,8 @@ final class MobileController {
   @ObservationIgnored private let preferences: MobilePreferences
   // Whether the device plays haptics, as its hardware tells once.
   @ObservationIgnored private let playsHaptics: Bool
+  // What the person feels of the window: a code read.
+  @ObservationIgnored private let haptics: Haptics
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored private let openSettings: @MainActor @Sendable () -> Void
   // The app's version and build, which Settings › About shows.
@@ -133,6 +133,9 @@ final class MobileController {
     version = seams.version
     camera = seams.camera
     clock = seams.clock
+    haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics()] in
+      playsHaptics
+    }
     #if DEBUG
       scanHold = seams.scanHold
     #endif
@@ -284,7 +287,6 @@ final class MobileController {
         showsCamera: scanSheet.showsCamera,
         opensLarge: opensLarge,
         refused: refused,
-        reads: reads,
         waitsFor: scanSheet.waits ? scanned : nil
       ),
       front: front,
@@ -320,7 +322,6 @@ final class MobileController {
       between: stage?.pane.between ?? false,
       trackpadRoom: stage?.pane.input.roomIsTrackpad ?? false,
       lesson: stage?.pane.input.lesson?.step,
-      lessonSteps: stage?.pane.input.lessonSteps ?? 0,
       padPresses: stage?.pane.padPresses ?? 0,
       padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
@@ -692,7 +693,7 @@ final class MobileController {
 
   // A code was read and taken: it is felt and said, and its Mac opens.
   private func take(_ invite: Invite, of mac: PairedMac?) {
-    reads += 1
+    haptics.feel(.scanRead)
     let name = name(invite, of: mac)
     scanned = name
     AccessibilityNotification.Announcement(MobileWords.scanned(name))
@@ -1223,7 +1224,6 @@ final class MobileController {
       pane.input.row,
       choice: preferences.keyRow,
       isEnabled: shown == .live,
-      haptics: playsHaptics && preferences.haptics,
       tip: pane.rowTip,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,

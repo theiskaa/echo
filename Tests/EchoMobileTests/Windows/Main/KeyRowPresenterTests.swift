@@ -80,13 +80,6 @@ struct KeyRowPresenterTests {
     #expect(tip?.open == "Open Settings")
   }
 
-  @Test("the row plays haptics as asked")
-  func litAndHaptics() {
-    let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true, haptics: true)
-    #expect(state.haptics)
-    #expect(!KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true).haptics)
-  }
-
   @Test("each modifier reads its latch, and is drawn with it")
   func latchValues() throws {
     let latches: [KeyRowKey: Latch] = [.control: .off, .option: .once, .command: .locked, .shift: .held]

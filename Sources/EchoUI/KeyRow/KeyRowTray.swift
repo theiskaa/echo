@@ -45,8 +45,7 @@ struct KeyRowTray<Key: View>: View {
       return KeyRowFit.trayLine(key: KeyRowLayout.key, named: named)
     }
     KeyRowTray(lines: lines, cell: cell, heights: heights) { key, height in
-      KeyRowKeyFace(cap: PreviewStates.keyRowCap(key), width: cell, height: height, haptics: false, inTray: true) { _ in
-      }
+      KeyRowKeyFace(cap: PreviewStates.keyRowCap(key), width: cell, height: height, inTray: true) { _ in }
     }
     .frame(width: width)
     .padding(Spacing.l)
