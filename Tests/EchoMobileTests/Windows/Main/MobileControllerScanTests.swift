@@ -356,6 +356,16 @@ struct MobileControllerScanTests {
     #expect(dials.all.isEmpty)
   }
 
+  @Test("a code read as the person chooses to type the Mac's name opens nothing")
+  func readAfterTypeName() async throws {
+    let (controller, _) = try await scanning()
+    controller.send(.scan(.typeName))
+    controller.send(read(Invite.sample(for: studioKey).text))
+    await settle()
+    #expect(controller.stage?.visit.shown == nil)
+    #expect(dials.all.isEmpty)
+  }
+
   @Test("a code read while the scene isn't active opens nothing, and the sheet stays for when it is again")
   func readWhileInactive() async throws {
     let (controller, _) = try await scanning()

@@ -70,9 +70,14 @@ struct ScanSheet<Camera: View>: View {
     .foregroundStyle(Palette.label, Palette.secondaryLabel, Palette.resting)
     .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
     .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
-    .presentationDetents(showsPage ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: $height)
+    .presentationDetents(showsPage ? [.large] : Set([height] + (left.map { [$0] } ?? [])), selection: detent)
     .presentationDragIndicator(.hidden)
     .presentationSizing(.form.fitted(horizontal: false, vertical: !showsPage))
+  }
+
+  // The height it stands at: the whole height where that is its only one.
+  private var detent: Binding<PresentationDetent> {
+    showsPage ? .constant(.large) : $height
   }
 
   // Whether it shows every way to add a Mac, at the whole height: where the camera can't scan, or where the person
@@ -94,6 +99,7 @@ struct ScanSheet<Camera: View>: View {
   }
 
   // The bar and the camera and its words, or the field for a Mac's name, as tall as they are: the sheet fits them.
+  // Where the window is too short for them, as a phone turned sideways, what stands under the bar scrolls.
   private var fitted: some View {
     VStack(spacing: .zero) {
       sheetBar
@@ -103,31 +109,34 @@ struct ScanSheet<Camera: View>: View {
           bar = measured
           fit()
         }
-      ZStack(alignment: .top) {
-        if typesName {
-          AddMacPage(page: state.page, inSheet: true, nameAsks: nameAsked, nameOnly: true, send: send)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-              proxy.size.height
-            } action: { measured in
-              name = measured
-              fit()
-            }
-            .transition(arriving)
-        } else {
-          scannerPart
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-              proxy.size.height
-            } action: { measured in
-              scanner = measured
-              fit()
-            }
-            .transition(leaving)
+      ScrollView(.vertical) {
+        ZStack(alignment: .top) {
+          if typesName {
+            AddMacPage(page: state.page, inSheet: true, nameAsks: nameAsked, nameOnly: true, send: send)
+              .fixedSize(horizontal: false, vertical: true)
+              .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+              } action: { measured in
+                name = measured
+                fit()
+              }
+              .transition(arriving)
+          } else {
+            scannerPart
+              .fixedSize(horizontal: false, vertical: true)
+              .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+              } action: { measured in
+                scanner = measured
+                fit()
+              }
+              .transition(leaving)
+          }
         }
+        .padding(.horizontal, SettingsLayout.columnInset.leading)
+        .frame(maxWidth: .infinity)
       }
-      .padding(.horizontal, SettingsLayout.columnInset.leading)
-      .frame(maxWidth: .infinity)
+      .scrollBounceBehavior(.basedOnSize)
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .onGeometryChange(for: CGFloat.self) { proxy in
@@ -142,15 +151,16 @@ struct ScanSheet<Camera: View>: View {
     }
     // Once the move is over the height it left goes, so there is one height to stand at.
     .task(id: height) {
-      try? await Task.sleep(for: .seconds(Motion.slideDuration))
+      guard (try? await Task.sleep(for: .seconds(Motion.slideDuration))) != nil else {
+        return
+      }
       left = nil
     }
     // The field for a Mac's name takes the keyboard once the sheet has moved to fit it.
     .task(id: state.nameAsks) {
-      guard typesName else {
+      guard typesName, (try? await Task.sleep(for: .seconds(Motion.slideDuration))) != nil else {
         return
       }
-      try? await Task.sleep(for: .seconds(Motion.slideDuration))
       nameAsked = state.nameAsks
     }
   }
