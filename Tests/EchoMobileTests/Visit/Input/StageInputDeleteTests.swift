@@ -244,6 +244,86 @@ struct StageInputDeleteTests {
     #expect(try sent.all == [text("hello world"), down, up, down])
   }
 
+  @Test("held 2 s past all typed here, the keyboard's Delete goes one press a call and one up after the last")
+  func heldTwoSecondsPastTheTail() async throws {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.controlling(clock: clock)
+    input.type("hi")
+    let before = sent.all.count
+    // The keyboard's own pace, as measured: the first call as the finger lands, the next after 500 ms, then one every
+    // 100 ms until it lifts at 2 s.
+    input.typeDelete()
+    clock.advance(by: .milliseconds(500))
+    for call in 0..<15 {
+      if call > 0 {
+        clock.advance(by: .milliseconds(100))
+      }
+      input.typeDelete()
+    }
+    #expect(input.keyboardStart < input.buffer.length)
+    let held = Array(sent.all.dropFirst(before))
+    let presses = Array(repeating: [try up, try down], count: 15)
+      .flatMap(\.self)
+    #expect(try held == [down] + presses)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: DeleteRun.wait)
+    await eventually { sent.all.count == before + held.count + 1 }
+    // Nothing waits to go after it.
+    await eventually { clock.sleeping == 0 }
+    #expect(try Array(sent.all.dropFirst(before + held.count)) == [up])
+  }
+
+  @Test("the row's Delete held 2 s goes down once, repeats at the Mac's pace, and comes up once at the lift")
+  func rowDeleteHeldTwoSeconds() async throws {
+    let clock = ManualClock()
+    let (input, sent) = StageInput.controlling(clock: clock)
+    let pace = KeyRepeatPace.standard
+    input.row(.press(.delete), at: .zero)
+    var repeats = 0
+    var held = pace.delay
+    while held <= .seconds(2) {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: repeats == 0 ? pace.delay : pace.interval)
+      repeats += 1
+      await eventually { sent.all.count == 1 + repeats }
+      held += pace.interval
+    }
+    input.row(.lift(.delete), at: .seconds(2))
+    // Nothing waits to repeat after the lift.
+    await eventually { clock.sleeping == 0 }
+    #expect(try sent.all == [down] + Array(repeating: try down, count: repeats) + [up])
+  }
+
+  @Test("a Delete that takes the last of the text waiting here stops a held Delete there; a new press goes on")
+  func heldDeleteStopsAtTheDraftsStart() throws {
+    let (input, sent) = StageInput.controlling()
+    input.dictating(true)
+    input.type("ab")
+    input.dictating(false)
+    input.typeDelete()
+    #expect(input.keyboardStart == -1)
+    input.typeDelete()
+    #expect(input.keyboardStart == .zero)
+    #expect(sent.all.isEmpty)
+    input.typeDelete()
+    #expect(input.keyboardStart == -1)
+    #expect(try sent.all == [down])
+  }
+
+  @Test("the keyboard's text starts before the text here only while its Delete goes to the Mac")
+  func keyboardStartsBeforeOnlyForTheMac() {
+    let (input, _) = StageInput.controlling()
+    #expect(input.keyboardStart == -1)
+    input.secret = true
+    input.line = true
+    #expect(input.keyboardStart == -1)
+    input.secret = false
+    #expect(input.keyboardStart == .zero)
+    input.line = false
+    input.show(.watching)
+    #expect(input.keyboardStart == .zero)
+  }
+
   private func deletes(in sent: Recorder<InputMessage>) -> [Bool] {
     sent.all.compactMap { message -> Bool? in
       guard case .key(let key) = message, key.code == KeyCode.delete else {
