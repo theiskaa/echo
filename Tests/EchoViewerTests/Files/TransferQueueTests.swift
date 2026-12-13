@@ -155,4 +155,24 @@ struct TransferQueueTests {
     #expect(queue.next()?.drop.purpose == .dropped)
     #expect(queue.next() == nil)
   }
+
+  @Test("a cancel the link cut short ends the run, and the other Mac is told next session to throw its part away")
+  func cancelCutShort() throws {
+    var (queue, _) = Self.sending()
+    let tree = FileTree(["/d": .folder, "/d/a.txt": .file(Data("a".utf8), runs: false)])
+    let walk = FileWalk([URL(filePath: "/d/a.txt")], source: tree.source)
+    let offer = try #require(FileOffer(purpose: .dropped, items: 1, bytes: 1, name: "a.txt"))
+    let cut = TransferJob.Cut(walk: walk, offer: offer, source: tree.source)
+    let before = queue.cancelledRun(cut: cut)
+    #expect(!before)
+    guard case .underWay = queue.cancelled() else {
+      Issue.record("the cancel didn't reach the run under way")
+      return
+    }
+    let cancelled = queue.cancelledRun(cut: cut)
+    #expect(cancelled)
+    _ = queue.stopServing()
+    let told = queue.serve(wake: {})
+    #expect(told == offer)
+  }
 }

@@ -216,12 +216,16 @@ public actor Transfers {
       shown.stage = latest
     }
     let linkEnded = await Self.ended(link, after: end, pause: pause)
-    let next = CutRule.next(
+    var next = CutRule.next(
       after: end,
       resumable: job.drop.purpose == .dropped,
       resuming: resuming,
       sessionEnding: Task.isCancelled || linkEnded
     )
+    // A cancel the link cut short still ends it: nothing cancelled goes again.
+    if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
+      next = .end(.failed(.cancelled))
+    }
     job.shown = shown
     switch next {
     case .end(let end):

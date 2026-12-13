@@ -221,6 +221,21 @@ struct TransferQueue {
     return current
   }
 
+  /// Whether a run the person cancelled, that ended without the other Mac hearing so, as the link went first, ends
+  /// there: it is never kept nor sent again, and the other Mac, when it holds part of it, is told on the next session.
+  ///
+  /// - Parameter cut: Where the run was cut, if the other Mac took it.
+  /// - Returns: Whether the person cancelled it.
+  mutating func cancelledRun(cut: TransferJob.Cut?) -> Bool {
+    guard isCancelled else {
+      return false
+    }
+    if let offer = cut?.offer {
+      cancelledOffer = offer
+    }
+    return true
+  }
+
   /// The transfer under way can now be told of a cancel.
   ///
   /// - Parameter cancel: Tells it.
