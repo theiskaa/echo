@@ -24,7 +24,7 @@ extension StageInput {
   }
 
   /// A finger landed on the picture, once for each touch: a coast under way ends, as a finger on a Mac's trackpad ends
-  /// one, and in Trackpad mode a finger landing soon after a tap is to drag.
+  /// one, and Trackpad mode's pointer takes the finger's speed from rest.
   ///
   /// - Parameter time: When it landed.
   func fingerLanded(at time: Duration) {
@@ -36,9 +36,9 @@ extension StageInput {
 
   /// Fingers tapped: the pointer goes where it clicks and the button goes down and up at once, counted as a Mac counts
   /// clicks: in Touch mode where they landed, a counted tap where its row began, and in Trackpad mode at the pointer,
-  /// whose tap of one finger arms a drag for a finger landing soon after. While watching or covered, nothing clicks.
-  /// While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no click, arms no
-  /// drag and leaves the keys row as it is, and fingers' tap may pass its step.
+  /// a click and nothing after it, so a finger moving soon after only moves the pointer. While watching or covered,
+  /// nothing clicks. While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no
+  /// click and leaves the keys row as it is, and fingers' tap may pass its step.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -70,7 +70,6 @@ extension StageInput {
       for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
         send(message)
       }
-      touch.tapped(button, at: time)
       keys.row { $0.use(held: $1) }
       return place
     }
@@ -121,50 +120,6 @@ extension StageInput {
     release(button, at: touch.cursor.point(in: picture), in: picture)
   }
 
-  /// One finger began to move Trackpad mode's pointer: landing soon after a tap, its button goes down at the pointer
-  /// first, as a single click, not as the tap's second, which a Mac would drag as a double click.
-  ///
-  /// - Parameters:
-  ///   - finger: How it moved since it landed.
-  ///   - picture: The picture's size on the glass.
-  /// - Returns: Where the pointer is now, in the picture's own points.
-  @discardableResult
-  func pointerPanBegan(_ finger: FingerMove, in picture: CGSize) -> CGPoint {
-    if touch.pointerPanBegan() {
-      pointer.startOver()
-      press(
-        Click.primary,
-        at: touch.cursor.point(in: picture),
-        in: picture,
-        time: finger.time,
-        by: .touch,
-        reach: ClickCount.pointerReach
-      )
-    }
-    return pointerMoved(finger, in: picture)
-  }
-
-  /// The finger moving Trackpad mode's pointer lifted, or its pan ended: a drag lets its button up where the pointer
-  /// is, however fingers point by then.
-  ///
-  /// - Parameter picture: The picture's size.
-  func pointerPanEnded(in picture: CGSize) {
-    if touch.pointerPanEnded() {
-      release(Click.primary, at: touch.cursor.point(in: picture), in: picture)
-    }
-  }
-
-  /// Every finger lifted from the stage: a drag still under way lets its button up where the pointer is, so no button
-  /// stays down on the Mac whatever order the fingers' gestures ended in. A drag only armed stays armed, as the pan of
-  /// a short one may begin only once its finger lifted.
-  ///
-  /// - Parameter picture: The picture's size.
-  func fingersLifted(in picture: CGSize) {
-    if touch.drags {
-      pointerPanEnded(in: picture)
-    }
-  }
-
   /// The Pencil's squeeze began: whether it clicks is settled now, as a click's is as it is pressed, so one begun
   /// while watching never clicks once control begins.
   func squeezeBegan() {
@@ -181,14 +136,13 @@ extension StageInput {
   }
 
   /// A touch landed on a control over the picture, the zoom hint or the map: a coast under way ends, as a finger
-  /// landing ends one, and the taps and clicks before it count with none after, so the next finger moves the pointer
-  /// rather than dragging, or clicking twice, from wherever the control moved the view.
+  /// landing ends one, and the taps and clicks before it count with none after, so the next tap never clicks twice
+  /// from wherever the control moved the view.
   func controlTouched() {
     if pointer.isCoasting {
       send(pointer.endCoast())
     }
     pointer.startOver()
-    touch.forgetTap()
   }
 
   /// The picture glided under Trackpad mode's pointer, which stays where it is on the glass: it is over another point
@@ -203,7 +157,7 @@ extension StageInput {
   }
 
   /// A finger on the picture in Trackpad mode, where a pad stands under it, puts the pointer under it and clicks
-  /// nothing: the eye aims, and the pad refines and clicks. A tap before it arms no drag.
+  /// nothing: the eye aims, and the pad refines and clicks.
   ///
   /// - Parameters:
   ///   - point: Where the finger is, in the picture's own points.
@@ -216,7 +170,6 @@ extension StageInput {
       return nil
     }
     closeTray()
-    touch.forgetTap()
     touch.cursor.put(at: point, in: picture)
     send(pointer.move(to: point, in: picture))
     return touch.cursor.point(in: picture)

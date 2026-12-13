@@ -106,10 +106,6 @@ final class StageInput {
   var roomIsTrackpad: Bool {
     controlling && touchMode == .trackpad
   }
-  /// Whether a finger drags in Trackpad mode now, its button down.
-  var fingerDrags: Bool {
-    touch.drags
-  }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
   /// When the on-screen keyboard follows the Mac's focus.
@@ -328,7 +324,6 @@ final class StageInput {
     picking = []
     pressed = []
     squeezeGoes = squeezeGoes.map { _ in false }
-    touch.forgetTap()
     for follower in followers.values {
       follower.letGo()
     }
@@ -482,12 +477,11 @@ final class StageInput {
     }
   }
 
-  // The lesson ended, done or skipped: no press or tap it practised counts with the next click or arms a drag. A
+  // The lesson ended, done or skipped: no press or tap it practised counts with the next click. A
   // practised press still held sends the Mac's pointer where the pointer is drawn as it comes up.
   private func lessonOver() {
     lessonEnded = true
     pointer.startOver()
-    touch.forgetTap()
   }
 
   // The room became a trackpad, or stopped being one, as control or the way to point changed: a lesson coming back

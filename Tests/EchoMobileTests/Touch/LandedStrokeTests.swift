@@ -37,4 +37,18 @@ struct LandedStrokeTests {
     landed.landed(.scroll)
     #expect(landed.stroke == .scroll)
   }
+
+  @Test("a finger resting in the pad's strip never holds, so it scrolls and grabs nothing; elsewhere it holds")
+  func stripNeverHolds() {
+    var landed = LandedStroke()
+    landed.landed(.scroll)
+    #expect(!landed.holds(trackpad: true))
+    #expect(landed.holds(trackpad: false))
+    landed.lifted()
+    for stroke in [FingerStroke.pointer(Click.primary), .pointer(Click.secondary), .place] {
+      landed.landed(stroke)
+      #expect(landed.holds(trackpad: true))
+      landed.lifted()
+    }
+  }
 }

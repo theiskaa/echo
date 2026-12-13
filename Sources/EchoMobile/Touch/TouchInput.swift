@@ -3,8 +3,9 @@ import EchoWire
 
 /// Fingers on the picture as the stage keeps them between gestures: how they point; Trackpad mode's pointer, which
 /// stays where the Mac's pointer was last sent, by a finger or by a trackpad or mouse alike, so the two never part;
-/// whether a tap armed a drag for a finger landing soon after; and what the Mac trackpad's system swipes left open
-/// there, which anything else sent there closes. Where a finger's gesture acts follows from how fingers point. Pure.
+/// and what the Mac trackpad's system swipes left open there, which anything else sent there closes. Where a finger's
+/// gesture acts follows from how fingers point. A tap in Trackpad mode is a click and nothing after it: a finger
+/// moving soon after only moves the pointer, and only a touch and hold drags. Pure.
 nonisolated struct TouchInput {
   /// Where a finger's gesture acts.
   enum Place: Equatable {
@@ -21,22 +22,10 @@ nonisolated struct TouchInput {
     }
   }
 
-  /// Trackpad mode's drag after a tap.
-  enum Drag: Equatable {
-    /// None.
-    case none
-    /// A tap armed one for a finger landing soon after.
-    case armed
-    /// The finger drags, its button down.
-    case dragging
-  }
-
   /// How fingers point.
   var mode = TouchMode.touch
   /// Trackpad mode's pointer, which a finger moves and the picture's glide puts over another point.
   var cursor = TouchCursor()
-  /// Trackpad mode's drag after a tap.
-  private var drag = Drag.none
   /// The Mac trackpad's system swipes, and what the last left open.
   var swipe = SystemSwipe()
 
@@ -70,62 +59,10 @@ nonisolated struct TouchInput {
     }
   }
 
-  /// Fingers tapped: in Trackpad mode one finger's tap arms a drag for a finger landing soon after; two fingers' tap,
-  /// a right click, arms none.
-  ///
-  /// - Parameters:
-  ///   - button: The tap's button.
-  ///   - time: When.
-  mutating func tapped(_ button: UInt8, at time: Duration) {
-    if mode == .trackpad, button == Click.primary {
-      cursor.tapped(at: time)
-    }
-  }
-
-  /// Something but a finger on the picture came between, as a touch on the zoom's controls or control changing: the
-  /// tap before it arms no drag, and a drag it armed is disarmed. A drag under way goes on, so its button still comes
-  /// up as it ends.
-  mutating func forgetTap() {
-    cursor.forgetTap()
-    if drag == .armed {
-      drag = .none
-    }
-  }
-
-  /// Whether a finger drags in Trackpad mode, its button down.
-  var drags: Bool {
-    drag == .dragging
-  }
-
-  /// A finger landed: in Trackpad mode it drags if it lands soon after a tap. One that joins a drag under way leaves
-  /// it dragging, so the drag's button still comes up as the drag ends.
+  /// A finger landed: Trackpad mode's pointer takes its speed from rest.
   ///
   /// - Parameter time: When.
   mutating func landed(at time: Duration) {
-    let soon = cursor.lands(at: time)
-    guard drag != .dragging else {
-      return
-    }
-    drag = mode == .trackpad && soon ? .armed : .none
-  }
-
-  /// One finger began to move Trackpad mode's pointer: whether it drags, as a tap armed it.
-  ///
-  /// - Returns: Whether its button goes down.
-  mutating func pointerPanBegan() -> Bool {
-    guard drag == .armed else {
-      drag = .none
-      return false
-    }
-    drag = .dragging
-    return true
-  }
-
-  /// The finger moving Trackpad mode's pointer lifted: whether a drag ends with it.
-  ///
-  /// - Returns: Whether its button comes up.
-  mutating func pointerPanEnded() -> Bool {
-    defer { drag = .none }
-    return drag == .dragging
+    cursor.landed(at: time)
   }
 }

@@ -64,8 +64,8 @@ nonisolated enum GestureWords {
   )
   static let trackpad = String(
     localized: """
-      In Trackpad mode, a finger on the pad moves the pointer and a touch on the picture puts it there; \
-      tap, then touch and move, to drag
+      In Trackpad mode, a finger on the pad moves the pointer, a touch on the picture puts it there, and a tap \
+      only clicks
       """,
     comment: "Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks"
   )

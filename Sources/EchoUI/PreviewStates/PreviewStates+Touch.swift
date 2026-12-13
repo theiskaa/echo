@@ -29,8 +29,8 @@
         .init(
           symbol: "rectangle.and.hand.point.up.left",
           words: """
-            In Trackpad mode, a finger on the pad moves the pointer and a touch on the picture puts it there; \
-            tap, then touch and move, to drag
+            In Trackpad mode, a finger on the pad moves the pointer, a touch on the picture puts it there, and a tap \
+            only clicks
             """
         ),
       ],

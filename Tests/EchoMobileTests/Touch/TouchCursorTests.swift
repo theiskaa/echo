@@ -44,7 +44,7 @@ struct TouchCursorTests {
   @Test("a fast finger moves it farther, at most as far as the gain's most, once its speed has held a moment")
   func fastFinger() {
     var cursor = TouchCursor()
-    _ = cursor.lands(at: now)
+    cursor.landed(at: now)
     let fastest = 10 * PointerAcceleration.most / PointerAcceleration.least
     let first = cursor.move(step(CGPoint(x: 10, y: 0), speed: 5_000, at: now + .milliseconds(8)), in: display)
     #expect(first.x - 756 < fastest)
@@ -84,18 +84,6 @@ struct TouchCursorTests {
     var cursor = TouchCursor()
     cursor.put(at: CGPoint(x: 250, y: 150), in: iPad)
     #expect(abs(cursor.point(in: CGSize(width: 2600, height: 1688)).x - 500) < 0.001)
-  }
-
-  @Test("a touch within half a second of a tap's lift drags; one later, or a second after it, only moves")
-  func armedDrag() {
-    var cursor = TouchCursor()
-    let untapped = cursor.lands(at: .seconds(1))
-    cursor.tapped(at: .seconds(2))
-    let soon = cursor.lands(at: .seconds(2) + .milliseconds(450))
-    let again = cursor.lands(at: .seconds(2) + .milliseconds(500))
-    cursor.tapped(at: .seconds(3))
-    let late = cursor.lands(at: .seconds(3) + .milliseconds(501))
-    #expect([untapped, soon, again, late] == [false, true, false, false])
   }
 
   // A finger's step by `travel`, slow unless it says, in the room unless it says.

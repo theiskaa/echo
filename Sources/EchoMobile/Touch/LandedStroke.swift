@@ -20,6 +20,16 @@ nonisolated struct LandedStroke {
     stroke = decided()
   }
 
+  /// Whether one finger's touch and hold may begin, which presses and drags: in a trackpad room everywhere but the
+  /// pad's strip, whose stroke scrolls, so a finger resting there before it scrolls never grabs what is under the
+  /// pointer; and everywhere where the room is no trackpad.
+  ///
+  /// - Parameter trackpad: Whether the room is a trackpad.
+  /// - Returns: Whether it may.
+  func holds(trackpad: Bool) -> Bool {
+    !trackpad || stroke != .scroll
+  }
+
   /// Every finger lifted: the next to land decides afresh.
   mutating func lifted() {
     down = false

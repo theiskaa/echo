@@ -5,15 +5,13 @@ import EchoWire
 /// across its room whatever the picture's size or zoom, farther when the finger is fast (``PointerAcceleration``), by
 /// its speed smoothed (``PointerSpeed``), and it stops at the display's edges, where pushing on holds it so the Mac
 /// shows its hidden Dock and menu bar. It is kept as a finer share of the display than the wire's steps, so a slow
-/// finger's moves too small for a step add up. A finger that lands soon after a tap's lift drags, as on a Mac's
-/// trackpad with tap to click. Pure.
+/// finger's moves too small for a step add up. Pure.
 nonisolated struct TouchCursor {
   // Where it starts, as a share of the display: its middle.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
 
   /// Where it is, as a share of the display across and down, 0 to 1 from the top left.
   private(set) var place = Self.middle
-  private var tapLifted: Duration?
   private var pace = PointerSpeed()
 
   /// Where it is on the picture.
@@ -71,28 +69,11 @@ nonisolated struct TouchCursor {
     return point(in: picture)
   }
 
-  /// A tap lifted: a finger that lands within a double click's interval drags.
-  ///
-  /// - Parameter time: When it lifted.
-  mutating func tapped(at time: Duration) {
-    tapLifted = time
-  }
-
-  /// Something but a finger on the picture came between, as a touch on the zoom's controls or control changing: the
-  /// tap before it arms no drag.
-  mutating func forgetTap() {
-    tapLifted = nil
-  }
-
-  /// A finger landed: whether it drags, landing soon after a tap's lift. A tap arms one landing only. Its speed starts
-  /// from rest.
+  /// A finger landed: its speed starts from rest.
   ///
   /// - Parameter time: When it landed.
-  /// - Returns: Whether it drags.
-  mutating func lands(at time: Duration) -> Bool {
+  mutating func landed(at time: Duration) {
     pace.landed(at: time)
-    defer { tapLifted = nil }
-    return tapLifted.map { time - $0 <= ClickCount.interval } ?? false
   }
 
   private static func kept(_ place: CGPoint) -> CGPoint {
