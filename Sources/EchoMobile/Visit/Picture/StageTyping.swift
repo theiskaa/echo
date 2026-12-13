@@ -6,7 +6,8 @@
   /// the keyboard comes; it hands them back as the keyboard goes, by that key, its own, or focus leaving the field. It
   /// answers the keyboard from ``TypingBuffer``, the input's, and keeps nothing of its own. Its settings keep the
   /// keyboard from changing what is typed: no corrections, no capitals, no smart quotes or dashes, no predictions or
-  /// Writing Tools; for a password field, the keyboard's own secure entry. It draws nothing and takes no touch; it
+  /// Writing Tools, except in Line, where corrections, predictions and capitals help write the line; for a password
+  /// field, the keyboard's own secure entry. It draws nothing and takes no touch; it
   /// stands at the place the person works on the picture, where the keyboard's own marks show. A hardware keyboard's
   /// presses go to the Mac as keys, as on the stage, never as text.
   final class StageTyping: StageResponder {
@@ -14,13 +15,28 @@
     var markedTextStyle: [NSAttributedString.Key: Any]?
     private(set) lazy var tokenizer: any UITextInputTokenizer = UITextInputStringTokenizer(textInput: self)
 
-    var autocorrectionType = UITextAutocorrectionType.no
-    var spellCheckingType = UITextSpellCheckingType.no
-    var autocapitalizationType = UITextAutocapitalizationType.none
+    /// Whether the person writes a line in Line, where the keyboard corrects, predicts and starts sentences with
+    /// capitals; it still changes no quote, dash or space.
+    var line = false
+    var autocorrectionType: UITextAutocorrectionType {
+      get { line ? .yes : .no }
+      set {}
+    }
+    var spellCheckingType: UITextSpellCheckingType {
+      get { line ? .yes : .no }
+      set {}
+    }
+    var autocapitalizationType: UITextAutocapitalizationType {
+      get { line ? .sentences : .none }
+      set {}
+    }
     var smartQuotesType = UITextSmartQuotesType.no
     var smartDashesType = UITextSmartDashesType.no
     var smartInsertDeleteType = UITextSmartInsertDeleteType.no
-    var inlinePredictionType = UITextInlinePredictionType.no
+    var inlinePredictionType: UITextInlinePredictionType {
+      get { line ? .yes : .no }
+      set {}
+    }
     var mathExpressionCompletionType = UITextMathExpressionCompletionType.no
     var writingToolsBehavior = UIWritingToolsBehavior.none
     /// For a password field on the Mac: no dictation, predictions or key previews, and the keyboard learns nothing.

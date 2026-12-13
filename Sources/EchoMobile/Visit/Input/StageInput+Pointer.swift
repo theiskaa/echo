@@ -48,6 +48,7 @@ extension StageInput {
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
         pressed.insert(button)
+        clicked(button, at: point, in: picture)
       }
       for message in messages {
         send(message)
@@ -68,6 +69,24 @@ extension StageInput {
     case picksApp
     /// It went nowhere: the person only watches and Control bounced, or the list of Macs covered the picture and went.
     case watching
+  }
+
+  /// The last click is forgotten, as the display or the session changed, so nothing goes back to a place of another.
+  func forgetClick() {
+    lastClick = nil
+  }
+
+  /// A press of `button` went at `point`: a primary one, not practice, is the last click.
+  ///
+  /// - Parameters:
+  ///   - button: The button's number for the wire.
+  ///   - point: Where, in the picture's own points.
+  ///   - picture: The picture's size.
+  func clicked(_ button: UInt8, at point: CGPoint, in picture: CGSize) {
+    guard button == Click.primary, !practising, picture.width > 0, picture.height > 0 else {
+      return
+    }
+    lastClick = CGPoint(x: point.x / picture.width, y: point.y / picture.height)
   }
 
   /// A click begins, which closes More's tray over the picture. While the list of Macs covers the picture, the click
@@ -96,6 +115,7 @@ extension StageInput {
       return .goes
     }
     forgetTail()
+    typedMayMove()
     closeTray()
     if keys.isSwitching {
       send(pointer.move(to: point, in: picture))

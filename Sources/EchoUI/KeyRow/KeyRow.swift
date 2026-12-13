@@ -61,7 +61,7 @@ struct KeyRow<Strip: View>: View {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
               Group {
                 if let tip = state.tip {
-                  KeyRowTipView(tip: tip) { send(.openSystemSettings) }
+                  KeyRowTipView(tip: tip) { send(tip.action) }
                     .transition(AnyTransition(OpacityTransition()))
                 }
                 if state.trayOpen {

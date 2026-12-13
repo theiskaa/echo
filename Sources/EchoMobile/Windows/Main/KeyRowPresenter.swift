@@ -72,6 +72,22 @@ nonisolated enum KeyRowPresenter {
 
   /// The tip about pasting without being asked.
   static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
+  /// The tip when the row's Paste sent nothing: why, and, unless the person can allow the read in Settings, the button
+  /// that pastes what the Mac's own clipboard holds instead.
+  ///
+  /// - Parameters:
+  ///   - miss: Why nothing went.
+  ///   - here: This device.
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip.
+  static func pasteMissedTip(_ miss: PasteMiss, here: Here, mac: String) -> KeyRowTip {
+    let words = KeyRowWords.pasteMissed(miss, here: here)
+    guard miss != .unreadable else {
+      return KeyRowTip(words: words, open: KeyRowWords.openSettings)
+    }
+    return KeyRowTip(words: words, open: KeyRowWords.pasteFrom(mac), action: .pasteMacCopy)
+  }
+
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
 
@@ -87,9 +103,11 @@ nonisolated enum KeyRowPresenter {
     return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
   }
 
-  /// The strip of typed text over the row: what waits, an input method's composition, and the note, in the Mac's
-  /// name; only while text is held, and not while More's tray stands in its place. Send sends only while input goes to
-  /// the Mac.
+  /// The strip of typed text over the row: what waits, a line break or tab in it shown by its symbol, an input
+  /// method's composition, and the note, in the Mac's name, or what to remove before it can go; only while text is
+  /// held, and not while More's tray stands in its place unless a send may not have reached the Mac, which stays in
+  /// reach, apart, to edit again or discard. Send sends only while input goes to the Mac. While the Mac's field is a
+  /// password field, all of it is hidden and nothing sends.
   ///
   /// - Parameters:
   ///   - typed: What the strip shows of what is typed.
@@ -98,23 +116,79 @@ nonisolated enum KeyRowPresenter {
   ///   - sending: Whether input goes to the Mac now.
   /// - Returns: The strip; nil while it doesn't show.
   static func strip(_ typed: TypingShown, mac: String, trayOpen: Bool, sending: Bool) -> TypingStripState? {
-    guard typed.shows, !trayOpen else {
+    guard typed.shows, !trayOpen || !typed.attempts.isEmpty else {
       return nil
     }
+    guard !typed.secret else {
+      return TypingStripState(
+        waiting: "",
+        composing: "",
+        note: KeyRowWords.typedHidden(mac),
+        send: KeyRowWords.send,
+        sendAndReturn: KeyRowWords.sendAndReturn,
+        clear: KeyRowWords.clear,
+        canSend: false
+      )
+    }
     let note: String? =
-      switch typed.note {
-      case .paused: KeyRowWords.typingPaused
-      case .mayNotHaveReached: KeyRowWords.mayNotHaveReached(mac)
-      case nil: nil
+      switch (typed.note, typed.problem) {
+      case (.paused, _): KeyRowWords.typingPaused
+      case (_, let problem?): KeyRowWords.draftProblem(problem)
+      case (.moved, nil): KeyRowWords.typedMoved(mac)
+      case (nil, nil): nil
       }
+    let line = typed.line && typed.keyboardUp
+    let moved = typed.note == .moved
+    let modes = TypingStripModes(
+      label: KeyRowWords.typingMode,
+      live: KeyRowWords.live,
+      line: KeyRowWords.line,
+      lineOn: typed.line,
+      canSwitch: !typed.drafts
+    )
     return TypingStripState(
-      waiting: typed.waiting,
+      waiting: shown(typed.beforeComposing),
       composing: typed.composing,
+      after: shown(typed.afterComposing),
       note: note,
-      send: KeyRowWords.send,
-      sendAndReturn: KeyRowWords.sendAndReturn,
+      send: sendWords(line: line, moved: moved).send,
+      sendAndReturn: sendWords(line: line, moved: moved).andReturn,
       clear: KeyRowWords.clear,
-      canSend: typed.sends && sending
+      canSend: typed.sends && sending,
+      attempts: typed.attempts.map { attempt in
+        TypingStripAttempt(
+          text: shown(attempt.text),
+          detail: KeyRowWords.mayNotHaveReached(mac, returned: attempt.returned)
+        )
+      },
+      edit: KeyRowWords.edit,
+      discard: KeyRowWords.discard,
+      canEdit: typed.edits,
+      modes: typed.keyboardUp ? modes : nil,
+      placeholder: line ? KeyRowWords.linePlaceholder(mac) : ""
+    )
+  }
+
+  // What the strip's two sends say: Send or Insert, Here once where the text goes may have changed.
+  private static func sendWords(line: Bool, moved: Bool) -> (send: String, andReturn: String) {
+    switch (line, moved) {
+    case (true, true): (KeyRowWords.insertHere, KeyRowWords.insertHereAndReturn)
+    case (true, false): (KeyRowWords.insert, KeyRowWords.insertAndReturn)
+    case (false, true): (KeyRowWords.sendHere, KeyRowWords.sendHereAndReturn)
+    case (false, false): (KeyRowWords.send, KeyRowWords.sendAndReturn)
+    }
+  }
+
+  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.
+  private static func shown(_ waiting: String) -> String {
+    String(
+      waiting.map { character -> Character in
+        switch TextSending.key(character) {
+        case KeyCode.returnKey: "↵"
+        case KeyCode.tab: "⇥"
+        default: character
+        }
+      }
     )
   }
 

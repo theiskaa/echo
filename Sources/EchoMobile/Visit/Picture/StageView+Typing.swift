@@ -3,9 +3,9 @@
   import UIKit
 
   extension StageView {
-    /// Moves the view the least that keeps the caret in sight above what covers the picture's foot
-    /// (``CaretMove``), on the follow spring, which a new caret redirects from its own speed; at once with Reduce
-    /// Motion. The Mac is asked once for where it comes to rest.
+    /// Moves the view the least that keeps the caret in sight above what covers the picture's foot, and clear of Echo's
+    /// keyboard floating over it (``CaretMove``), on the follow spring, which a new caret redirects from its own speed;
+    /// at once with Reduce Motion. The Mac is asked once for where it comes to rest.
     ///
     /// - Parameter caret: The caret, as shares of the display.
     func follow(caret: CGRect) {
@@ -21,7 +21,11 @@
       )
       let from = following?.spring.target ?? scroller.contentOffset
       let shown = CGRect(origin: CGPoint(x: from.x, y: from.y + coverTop), size: uncovered.size)
-      guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size) else {
+      let floating = pane?.floating.map { frame in
+        let here = convert(frame, from: nil)
+        return here.offsetBy(dx: -uncovered.minX, dy: -uncovered.minY)
+      }
+      guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
         return
       }
       let target = layout.offset(CGPoint(x: moved.x, y: moved.y - coverTop), room: uncovered.size)

@@ -45,6 +45,8 @@ struct MobileRoot: View {
             }
           } hardwareKeyboard: {
             controller?.keyboard(attached: $0)
+          } floating: {
+            controller?.keyboard(floatsOver: $0)
           }
         }
       #endif

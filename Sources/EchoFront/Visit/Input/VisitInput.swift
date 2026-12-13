@@ -26,6 +26,12 @@ package final class VisitInput {
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
   private var holds = 0
   private var late = LatePaste()
+  // This device's clipboard's change count as control was last let go, after which the other Mac's copy comes; nil
+  // before the first let go.
+  private var released: Int?
+  // Whether anything went since the last let go: another let go with nothing between keeps the count of the first, so
+  // a copy made here between them is still newer than what the other Mac sends back.
+  private var sentSinceLetGo = true
 
   /// Creates the input.
   ///
@@ -55,6 +61,7 @@ package final class VisitInput {
   /// a later session.
   package func input(_ message: InputMessage) {
     guard case .letGo = message else {
+      sentSinceLetGo = true
       if waiting == nil {
         send(message)
       } else {
@@ -66,6 +73,10 @@ package final class VisitInput {
     if waiting != nil {
       waiting = nil
       holds += 1
+    }
+    if sentSinceLetGo {
+      released = clipboard.count()
+      sentSinceLetGo = false
     }
     send(message)
   }
@@ -117,6 +128,20 @@ package final class VisitInput {
         }
       }
     }
+  }
+
+  /// Sends text read on this device for one paste, then that paste's V going down with ⌘, in order behind whatever
+  /// waits: the copy is the paste's own, read as the person pasted, so no later paste changes what this one sends.
+  ///
+  /// - Parameters:
+  ///   - copy: The text to paste; nil for the ⌘V alone, which pastes what the other Mac holds.
+  ///   - key: The V key going down, with ⌘.
+  package func paste(_ copy: ClipboardText?, with key: Key) {
+    if let copy {
+      late.drop()
+      input(.clipboard(copy))
+    }
+    input(.key(key))
   }
 
   /// A paste that ran past its hold ended: the ⌘V pressed while it went goes now, if it put what was copied on the
@@ -176,9 +201,19 @@ package final class VisitInput {
     }
   }
 
-  /// Puts text copied on the shared Mac on this device's clipboard.
-  func write(_ text: ClipboardText) {
+  /// Puts text copied on the shared Mac on this device's clipboard, which it sends as control is let go: only when
+  /// nothing was copied here since that let go, so a newer copy here is never replaced.
+  ///
+  /// - Parameter text: The text.
+  /// - Returns: Whether it went on.
+  @discardableResult
+  func write(_ text: ClipboardText) -> Bool {
+    guard let released, released == clipboard.count() else {
+      return false
+    }
     clipboard.writeText(text)
+    self.released = clipboard.count()
+    return true
   }
 
   /// Puts files or a picture brought from the shared Mac on this device's clipboard; never sent back with a ⌘V.

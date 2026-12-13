@@ -13,7 +13,7 @@ struct TypingBufferTests {
     #expect(buffer.selection == 5..<5)
   }
 
-  @Test("a password field keeps no tail, so Delete is a plain Delete, and nothing typed while it holds waits")
+  @Test("a password field keeps no tail, so Delete is a plain Delete, and nothing typed while nothing goes waits")
   func secret() {
     var buffer = TypingBuffer()
     buffer.secret = true
@@ -22,6 +22,8 @@ struct TypingBufferTests {
     #expect(buffer.deleteBackward() == [.delete])
     #expect(buffer.replace(0..<0, with: "x") == [.typed("x")])
     buffer.holds = true
+    #expect(buffer.insert("p") == [.typed("p")])
+    buffer.dropsSecret = true
     #expect(buffer.insert("secret").isEmpty)
     #expect(buffer.text.isEmpty)
   }
@@ -206,11 +208,25 @@ struct TypingBufferTests {
     #expect(buffer.text.isEmpty)
     let forgotAgain = buffer.forgetTail()
     #expect(!forgotAgain)
-    _ = buffer.insert("cd docs\n")
+    _ = buffer.insert("cd docs")
+    _ = buffer.insert("\n")
     #expect(buffer.tail.isEmpty)
     #expect(buffer.changedItself)
-    _ = buffer.insert("a\tb")
+    _ = buffer.insert("a")
+    _ = buffer.insert("\t")
+    _ = buffer.insert("b")
     #expect(buffer.tail == "b")
+  }
+
+  @Test("text of several characters with a line break or tab inside waits here instead of pressing keys partway")
+  func keysInsideWait() {
+    var buffer = TypingBuffer()
+    #expect(buffer.insert("a\tb").isEmpty)
+    #expect(buffer.waiting == "a\tb")
+    var other = TypingBuffer()
+    other.mark("x", selected: 1..<1)
+    #expect(other.insert("cd docs\nls").isEmpty)
+    #expect(other.waiting == "cd docs\nls")
   }
 
   @Test("with an empty tail Delete is a plain Delete")

@@ -1,3 +1,4 @@
+import EchoFront
 import EchoUI
 import Foundation
 
@@ -49,7 +50,10 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: the key that puts the soft keyboard away while it shows"
   )
   static let more = String(localized: "More Keys", comment: "Keys row, VoiceOver: opens the tray of more keys")
-  static let paste = String(localized: "Paste", comment: "Keys row, VoiceOver: pastes what was copied here on the Mac")
+  static let paste = String(
+    localized: "Paste",
+    comment: "Keys row, VoiceOver: pastes what was copied on this device on the Mac"
+  )
   static let pasteTip = String(
     localized: "To paste without being asked, set Paste from Other Apps to Allow in Settings › Echo.",
     comment: "Keys row: the tip the first time Paste is used; Settings › Echo is Echo's page in the system's Settings"
@@ -58,6 +62,75 @@ nonisolated enum KeyRowWords {
     localized: "Open Settings",
     comment: "Keys row: the paste tip's button, which opens Echo's page in the system's Settings"
   )
+
+  static func pasteFrom(_ mac: String) -> String {
+    String(
+      localized: "Paste from \(mac)",
+      comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
+    )
+  }
+
+  /// Why the row's Paste sent nothing, saying the device whose copy it is.
+  static func pasteMissed(_ miss: PasteMiss, here: Here) -> String {
+    let phone = here == .iPhone
+    switch miss {
+    case .nothing:
+      return phone
+        ? String(
+          localized: "Nothing copied on this iPhone to paste.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as no text is copied on the iPhone"
+        )
+        : String(
+          localized: "Nothing copied on this iPad to paste.",
+          comment: "Keys row: the tip when Paste sent nothing, as no text is copied on the iPad"
+        )
+    case .marked:
+      return phone
+        ? String(
+          localized: "Its app marked the copy on this iPhone private, so Echo doesn't send it.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as the copy is a password or marked private"
+        )
+        : String(
+          localized: "Its app marked the copy on this iPad private, so Echo doesn't send it.",
+          comment: "Keys row: the tip when Paste sent nothing, as the copy is a password or marked private"
+        )
+    case .several:
+      return phone
+        ? String(
+          localized: "The copy on this iPhone holds several things. Copy one at a time.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as several items are copied at once"
+        )
+        : String(
+          localized: "The copy on this iPad holds several things. Copy one at a time.",
+          comment: "Keys row: the tip when Paste sent nothing, as several items are copied at once"
+        )
+    case .unreadable:
+      return String(
+        localized: "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo.",
+        comment: "Keys row: the tip when Paste sent nothing, as reading the copy wasn't allowed"
+      )
+    case .tooLong:
+      return phone
+        ? String(
+          localized: "The copy on this iPhone is too long to send. Copy a smaller part.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as the copied text is over the limit"
+        )
+        : String(
+          localized: "The copy on this iPad is too long to send. Copy a smaller part.",
+          comment: "Keys row: the tip when Paste sent nothing, as the copied text is over the limit"
+        )
+    case .changed:
+      return phone
+        ? String(
+          localized: "The copy on this iPhone changed while Echo read it. Paste again.",
+          comment: "Keys row on an iPhone: the tip when Paste sent nothing, as something new was copied during the read"
+        )
+        : String(
+          localized: "The copy on this iPad changed while Echo read it. Paste again.",
+          comment: "Keys row: the tip when Paste sent nothing, as something new was copied during the read"
+        )
+    }
+  }
   static let forwardDelete = String(localized: "Forward Delete", comment: "Keys row, VoiceOver: the ⌦ key")
   static let home = String(localized: "Home", comment: "Keys row, VoiceOver: the Home key")
   static let end = String(localized: "End", comment: "Keys row, VoiceOver: the End key")
@@ -149,6 +222,11 @@ nonisolated enum KeyRowWords {
         localized: "Or swipe in from the right edge with two fingers",
         comment: "Keys row, VoiceOver: the hint of Notification Center, the gesture that does the same"
       )
+    case .paste:
+      String(
+        localized: "Pastes what you copied on this device, never the Mac's own copy",
+        comment: "Keys row, VoiceOver: the hint of Paste, which sends this device's copy and pastes it on the Mac"
+      )
     default:
       nil
     }
@@ -168,19 +246,117 @@ nonisolated enum KeyRowWords {
     localized: "Send and Return",
     comment: "Typing strip, VoiceOver: sends the text waiting there to the Mac, then Return"
   )
+  static let sendHere = String(
+    localized: "Send Here",
+    comment: "Typing strip: sends the text to where the Mac's focus is now, which may have changed since it was typed"
+  )
+  static let sendHereAndReturn = String(
+    localized: "Send Here and Return",
+    comment: "Typing strip, VoiceOver: sends the text to where the Mac's focus is now, then Return"
+  )
   static let clear = String(
     localized: "Clear",
     comment: "Typing strip: empties the text waiting there, sending nothing"
   )
+  static let typingMode = String(localized: "Typing", comment: "Typing strip, VoiceOver: the choice of Live or Line")
+  static let live = String(
+    localized: "Live",
+    comment: "Typing strip: each key goes to the Mac as it is typed"
+  )
+  static let line = String(
+    localized: "Line",
+    comment: "Typing strip: a line is written on this device, with corrections, and inserted on the Mac when asked"
+  )
+  static let insert = String(
+    localized: "Insert",
+    comment: "Typing strip, Line: puts the line in on the Mac, with no Return"
+  )
+  static let insertAndReturn = String(
+    localized: "Insert and Return",
+    comment: "Typing strip, Line: puts the line in on the Mac, then presses Return"
+  )
+  static let insertHere = String(
+    localized: "Insert Here",
+    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, which may have changed"
+  )
+  static let insertHereAndReturn = String(
+    localized: "Insert Here and Return",
+    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, then presses Return"
+  )
+
+  /// What the line says while nothing is written in it.
+  ///
+  /// - Parameter name: The Mac's name.
+  /// - Returns: The words.
+  static func linePlaceholder(_ name: String) -> String {
+    String(
+      localized: "Write a line for \(name)",
+      comment: "Typing strip, Line: shown while nothing is written yet; the name is the Mac's"
+    )
+  }
   static let typingPaused = String(
     localized: "The picture is paused. What you type waits here.",
     comment: "Typing strip: the note while the picture is paused, so typed text waits there rather than being lost"
   )
 
-  static func mayNotHaveReached(_ name: String) -> String {
+  /// Why the strip's text can't be sent as it is, and what to do.
+  static func draftProblem(_ problem: TextSending.Problem) -> String {
+    switch problem {
+    case .lineBreak:
+      String(
+        localized: "Remove the line break ↵ to send. It would press Return partway.",
+        comment: "Typing strip: the note when the text holds a line break, shown as ↵ in the text"
+      )
+    case .tab:
+      String(
+        localized: "Remove the tab ⇥ to send. It would press Tab partway.",
+        comment: "Typing strip: the note when the text holds a tab, shown as ⇥ in the text"
+      )
+    case .picture:
+      String(
+        localized: "Remove the picture to send this as text.",
+        comment: "Typing strip: the note when the text holds an image, which can't go as text"
+      )
+    case .unsendable:
+      String(
+        localized: "Remove the character that can't be sent to send the rest.",
+        comment: "Typing strip: the note when the text holds a control character or one too long to send"
+      )
+    }
+  }
+
+  static func typedMoved(_ name: String) -> String {
     String(
-      localized: "This may not have reached \(name).",
-      comment: "Typing strip: the note on text sent just before the picture paused; the name is the Mac's"
+      localized: "Where this goes on \(name) may have changed. Check before you send it.",
+      comment: "Typing strip: the note when the Mac's focus moved since the text was typed; the name is the Mac's"
     )
   }
+
+  static func typedHidden(_ name: String) -> String {
+    String(
+      localized: "Your typing is hidden while \(name) asks for a password, and won't go there.",
+      comment: "Typing strip: the note while the Mac's field is a password field; the name is the Mac's"
+    )
+  }
+
+  static func mayNotHaveReached(_ name: String, returned: Bool) -> String {
+    returned
+      ? String(
+        localized: "May not have reached \(name). Return was asked for too.",
+        comment: "Typing strip: under text sent just before the picture paused, with Return; the name is the Mac's"
+      )
+      : String(
+        localized: "May not have reached \(name).",
+        comment: "Typing strip: under text sent just before the picture paused; the name is the Mac's"
+      )
+  }
+
+  static let edit = String(
+    localized: "Edit",
+    comment: "Typing strip: brings text that may not have reached the Mac back to send again, without its Return"
+  )
+  static let discard = String(
+    localized: "Discard",
+    comment: "Typing strip: lets text that may not have reached the Mac go, sent nowhere"
+  )
 }

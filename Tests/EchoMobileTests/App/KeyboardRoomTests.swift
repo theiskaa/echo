@@ -50,4 +50,27 @@ struct KeyboardRoomTests {
     #expect(KeyboardRoom.height(keyboard: bar, isLocal: true, window: window, screen: window) == 50)
     #expect(KeyboardRoom.height(keyboard: bar, isLocal: true, window: beside, screen: window) == .zero)
   }
+
+  @Test("Echo's own floating keyboard is told where it covers the window, wherever it moves; a docked one isn't")
+  func floating() {
+    let floating = CGRect(x: 400, y: 300, width: 320, height: 260)
+    let moved = floating.offsetBy(dx: 300, dy: -200)
+    #expect(KeyboardRoom.floating(keyboard: floating, isLocal: true, window: window, screen: window) == floating)
+    #expect(KeyboardRoom.floating(keyboard: moved, isLocal: true, window: window, screen: window) == moved)
+    #expect(KeyboardRoom.floating(keyboard: docked, isLocal: true, window: window, screen: window) == nil)
+    #expect(KeyboardRoom.floating(keyboard: floating, isLocal: false, window: window, screen: window) == nil)
+    #expect(KeyboardRoom.floating(keyboard: .zero, isLocal: true, window: window, screen: window) == nil)
+  }
+
+  @Test("a floating keyboard over a window beside Echo's covers none of it, and over part of it only that part")
+  func floatingBeside() {
+    let narrow = CGRect(x: 0, y: 0, width: 590, height: 820)
+    let over = CGRect(x: 700, y: 300, width: 320, height: 260)
+    let edge = CGRect(x: 450, y: 300, width: 320, height: 260)
+    #expect(KeyboardRoom.floating(keyboard: over, isLocal: true, window: narrow, screen: window) == nil)
+    #expect(
+      KeyboardRoom.floating(keyboard: edge, isLocal: true, window: narrow, screen: window)
+        == CGRect(x: 450, y: 300, width: 140, height: 260)
+    )
+  }
 }

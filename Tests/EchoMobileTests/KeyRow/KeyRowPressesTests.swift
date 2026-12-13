@@ -116,17 +116,18 @@ struct KeyRowPressesTests {
     #expect(!row.shown.trayOpen)
   }
 
-  @Test("Paste sends ⌘V with the latched modifiers, and V's up with them alone")
+  @Test("Paste sends a plain ⌘V whatever is latched or held, V's up with what stays down, and keeps the latches")
   func paste() throws {
     var row = KeyRowPresses()
     _ = tap(&row, .option)
     _ = tap(&row, .shift)
-    let pasted = row.paste(held: [])
+    let pasted = row.paste(held: .control)
     let paste = try #require(pasted)
     #expect(paste.before.isEmpty)
-    #expect(try paste.down == key(KeyCode.v, true, [.command, .option, .shift]))
-    #expect(try paste.up == key(KeyCode.v, false, [.option, .shift]))
-    #expect(try row.use(held: []) == [key(58, false, .shift), key(56, false)])
+    #expect(try paste.down == key(KeyCode.v, true, .command))
+    #expect(try paste.up == key(KeyCode.v, false, [.option, .shift, .control]))
+    #expect(row.shown.latches[.option] == .once)
+    #expect(row.shown.latches[.shift] == .once)
   }
 
   @Test("Switch Apps holds ⌘ while Tab is tapped again, and the next other input lets ⌘ go first")

@@ -15,6 +15,9 @@
     let keyboard: (CGFloat, Double) -> Void
     /// Receives whether a hardware keyboard is attached, each time Echo's own keyboard tells.
     let hardwareKeyboard: (Bool) -> Void
+    /// Receives where Echo's own keyboard floats over the window, in its coordinates, each time it moves; nil while it
+    /// is docked or down.
+    let floating: (CGRect?) -> Void
 
     func makeUIView(context: Context) -> SceneBridgeView {
       SceneBridgeView(
@@ -22,7 +25,8 @@
         fills: fills,
         phase: phase,
         keyboard: keyboard,
-        hardwareKeyboard: hardwareKeyboard
+        hardwareKeyboard: hardwareKeyboard,
+        floating: floating
       )
     }
 

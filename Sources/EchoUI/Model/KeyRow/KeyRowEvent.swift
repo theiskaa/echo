@@ -26,4 +26,6 @@ public enum KeyRowEvent: Equatable, Sendable {
   case nudged(slid: Bool)
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.
   case openSystemSettings
+  /// The button of the tip when Paste sent nothing: a plain ⌘V pastes what the Mac's own clipboard holds.
+  case pasteMacCopy
 }

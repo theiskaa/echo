@@ -1,0 +1,168 @@
+import EchoFront
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+/// Line: a line written here, with the keyboard's corrections, that reaches the Mac only by Insert or Insert and
+/// Return.
+@MainActor
+struct StageInputLineTests {
+  private func text(_ text: String) throws -> InputMessage {
+    .text(try #require(TypedText(text)))
+  }
+
+  // Input controlling Studio with the keyboard up in Line, `copied` on the clipboard here, and what it sent after.
+  private func writing(copied: String? = nil) -> (StageInput, () -> [InputMessage]) {
+    let pasteboard = Pasteboard(
+      changeCount: { 1 },
+      isPrivate: { false },
+      hasText: { copied != nil },
+      items: { copied == nil ? 0 : 1 },
+      text: { copied },
+      put: { _ in }
+    )
+    let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard))
+    input.show(.controlling)
+    input.lineKept = { true }
+    input.toggleKeyboard()
+    let before = sent.all.count
+    return (input, { Array(sent.all.dropFirst(before)) })
+  }
+
+  @Test("in Line what is typed and corrected waits; Insert sends it with no Return, Insert and Return adds one")
+  func insert() throws {
+    let (input, sent) = writing()
+    #expect(input.line)
+    input.type("teh")
+    input.typeReplacing(0..<3, with: "the")
+    input.type(" cat")
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "the cat")
+    input.sendTyped(returning: false)
+    #expect(try sent() == [text("the cat")])
+    input.type("ok")
+    input.sendTyped(returning: true)
+    #expect(try sent() == [text("the cat"), text("ok"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
+  }
+
+  @Test("the keyboard's Return in Line inserts the line with no Return, and Delete never reaches the Mac")
+  func returnInserts() throws {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.type("\n")
+    #expect(try sent() == [text("ls")])
+    input.typeDelete()
+    input.typeDelete()
+    input.type("\n")
+    #expect(try sent() == [text("ls")])
+  }
+
+  @Test("after Insert a correction of the inserted word deletes nothing on the Mac")
+  func insertedNotFixed() throws {
+    let (input, sent) = writing()
+    input.type("cat")
+    input.sendTyped(returning: false)
+    input.typeReplacing(0..<3, with: "cart")
+    #expect(try sent() == [text("cat")])
+    #expect(input.typed.waiting == "cart")
+  }
+
+  @Test("hardware keys that type or edit write the line; a shortcut with ⌘ or ⌃ still goes to the Mac")
+  func hardwareKeys() {
+    let (input, sent) = writing()
+    input.hardwareKeyboard = true
+    input.toggleKeyboard()
+    #expect(input.typing)
+    #expect(input.began(.test(0x04, 0, "a")))
+    #expect(input.ended(.test(0x04, 0, "a")))
+    #expect(input.began(.test(0x19, 0x10_0000, "v")))
+    #expect(input.ended(.test(0x19, 0x10_0000, "v")))
+    #expect(input.began(.test(0x2A)))
+    #expect(input.ended(.test(0x2A)))
+    #expect(sent().isEmpty)
+    _ = input.began(.test(0x2B, 0x10_0000))
+    _ = input.ended(.test(0x2B, 0x10_0000))
+    #expect(!sent().isEmpty)
+  }
+
+  @Test("a paste in Line writes what was copied here into the line and sends nothing")
+  func pasteWrites() {
+    let (input, sent) = writing(copied: "hello")
+    input.paste()
+    #expect(input.typed.waiting == "hello")
+    #expect(sent().isEmpty)
+  }
+
+  @Test("a paste in Line counts as no paste on the Mac, so ⌘V in Live after still sends what was copied here")
+  func pasteLeavesCopyUnread() throws {
+    let (input, sent) = writing(copied: "hello")
+    input.paste()
+    input.sendTyped(returning: false)
+    input.line = false
+    input.paste()
+    let messages = sent()
+    #expect(messages.contains(.clipboard(try #require(ClipboardText("hello")))))
+  }
+
+  @Test("the row's Delete, Space and Return write a waiting line, and none of them reaches the Mac")
+  func rowKeysWriteTheLine() throws {
+    let (input, sent) = writing()
+    input.type("lss")
+    input.row(.press(.delete), at: .zero)
+    input.row(.lift(.delete), at: .zero)
+    input.row(.press(.space), at: .zero)
+    input.row(.lift(.space), at: .zero)
+    #expect(input.typed.waiting == "ls ")
+    #expect(sent().isEmpty)
+    input.row(.press(.returnKey), at: .zero)
+    input.row(.lift(.returnKey), at: .zero)
+    #expect(try sent() == [text("ls ")])
+  }
+
+  @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
+  func returnWaitsAfterAMove() throws {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.typedMayMove()
+    input.type("\n")
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+    input.sendTyped(returning: false)
+    #expect(try sent() == [text("ls")])
+  }
+
+  @Test("the line waits through a pause and the picture coming back, and Live is chosen again only once it is empty")
+  func pauseAndModes() throws {
+    let (input, sent) = writing()
+    input.type("deploy")
+    var paused = ViewerChromeState.studio(.controlling)
+    paused.mode = .watching
+    paused.canControl = false
+    paused.controlReturns = true
+    input.draw(paused)
+    input.draw(.studio(.controlling))
+    let messages = sent()
+    #expect(messages.allSatisfy { $0 == .letGo(LetGo()) })
+    #expect(input.typed.waiting == "deploy")
+    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(strip.modes?.canSwitch == false)
+    input.clearTyped()
+    let empty = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(empty.modes?.canSwitch == true)
+  }
+
+  @Test("Live is as before: each key goes as it is typed, and the strip offers Line while the keyboard is up")
+  func live() throws {
+    let (input, sent) = StageInput.controlling()
+    input.toggleKeyboard()
+    #expect(!input.line)
+    input.type("a")
+    #expect(try sent.all.last == text("a"))
+    let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(strip.modes?.lineOn == false)
+    #expect(!strip.showsTyped)
+  }
+}
