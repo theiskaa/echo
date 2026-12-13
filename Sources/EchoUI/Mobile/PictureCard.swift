@@ -31,6 +31,9 @@ struct PictureCard<Picture: View>: View {
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
+  /// While the person watches, whether Take Control stands on the pad under the picture: the one answer the keys row's
+  /// place takes too, which shows the watching bar only where this is false (``DeckRule/drawn(_:picture:in:takes:)``).
+  var deckTakes = false
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the pad asks.
@@ -41,7 +44,8 @@ struct PictureCard<Picture: View>: View {
     GeometryReader { room in
       let split = zoomedSplit(in: room.size)
       let frame = split?.picture ?? fitted(in: room.size)
-      let deck = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
+      let stands = split == nil ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover) : split?.pad
+      let deck = DeckRule.drawn(stands, picture: lifted(frame), in: room.size, takes: watchingTakes)
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true {
@@ -170,6 +174,11 @@ struct PictureCard<Picture: View>: View {
       return nil
     }
     return PadRoom.split(in: room, display: zoomed.display, zoom: zoomed.zoom, cover: cover)
+  }
+
+  // While the person watches, whether Take Control stands on the pad; nil while they control.
+  private var watchingTakes: Bool? {
+    state?.watching == nil ? nil : deckTakes
   }
 
   // The display's shape a pinch fits the picture by, which the pad follows while the room is a trackpad.

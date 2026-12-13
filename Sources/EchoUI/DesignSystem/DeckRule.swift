@@ -24,4 +24,27 @@ public enum DeckRule {
     }
     return CGRect(x: picture.minX, y: top, width: picture.width, height: foot - top)
   }
+
+  /// The pad as the picture's card draws it: where it stands, but while the person watches, only where Take Control
+  /// stands on it, which the room decides once for the card and the keys row's place alike, so exactly one of the two
+  /// holds Take Control. Where the decision has a pad that the card's room doesn't yet, it stands ``PictureRoom/gap``
+  /// under the picture down to the room's foot.
+  ///
+  /// - Parameters:
+  ///   - stands: Where the pad stands in the room (``frame(in:picture:cover:)``, ``PadRoom``); nil for nowhere.
+  ///   - picture: Where the picture stands in the room.
+  ///   - room: The picture's room.
+  ///   - takes: While the person watches, whether Take Control stands on the pad, as ``PictureRoom/hasDeck(display:)``
+  ///     says; nil while they control.
+  /// - Returns: The frame; nil while no pad is drawn.
+  public static func drawn(_ stands: CGRect?, picture: CGRect, in room: CGSize, takes: Bool?) -> CGRect? {
+    guard let takes else {
+      return stands
+    }
+    guard takes else {
+      return nil
+    }
+    let top = picture.maxY + PictureRoom.gap
+    return stands ?? CGRect(x: picture.minX, y: top, width: picture.width, height: max(.zero, room.height - top))
+  }
 }

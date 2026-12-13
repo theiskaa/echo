@@ -197,6 +197,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         fits: fitsRoom,
         besideRail: stand != nil,
+        deckTakes: deckTakes,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) }
       ) {
@@ -447,8 +448,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // Whether the trackpad under the picture holds Take Control while the person watches, the keys row standing dimmed
-  // in its place, so taking control moves nothing (``PictureRoom/hasDeck(display:)``).
-  // The room is asked with the row's place in it, as the deck stands the same with the row or the bar in it.
+  // in its place, so taking control moves nothing (``PictureRoom/hasDeck(display:)``). The picture's card takes this
+  // same answer for the pad it draws while watching, so Take Control stands in exactly one of the two places. The room
+  // is asked with the row's place in it, as the deck stands the same with the row or the bar in it, and by the shape
+  // the room is laid out by, zoomed past Fit as at it.
   private var deckTakes: Bool {
     guard watchingBar != nil else {
       return false
@@ -459,7 +462,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       rail: stand?.side,
       deck: state.picture?.trackpadRoom ?? false
     )
-    return room.hasDeck(display: state.picture?.shape ?? .zero)
+    return room.hasDeck(display: state.picture?.roomShape ?? .zero)
   }
 
   // Whether the picture's card has risen, its top under the bar.
