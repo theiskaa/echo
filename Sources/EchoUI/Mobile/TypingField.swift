@@ -11,9 +11,8 @@ struct TypingField: View {
   /// A line of the words' height, as measured at the person's text size.
   let text: CGFloat
   let send: (TypingStripEvent) -> Void
-  // The words' height as they last laid out, at the field's width.
+  // The words' height and the most lines' height as they last laid out, which say whether the top line fades.
   @State private var wordsHeight: CGFloat = 0
-  // The most lines' height, as the type sets that many lines, which is more than that many single lines.
   @State private var mostHeight: CGFloat = 0
 
   var body: some View {
@@ -30,47 +29,45 @@ struct TypingField: View {
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: TypingRowLayout.line(text: text) / 2))
   }
 
-  // The words, as tall as their lines up to the most; past it, their last lines, so the end that goes with the caret
-  // after it is in sight and the start stands above, never cut at a line's start.
+  // The words, as tall as their lines up to the most, as the type sets that many lines, which is more than that many
+  // single lines; past it, their last lines, so the end that goes with the caret after it is in sight and the start
+  // stands above, never cut at a line's start (``TypingWordsLayout``).
   private var words: some View {
-    label
-      .font(Typography.body)
-      .textRenderer(CaretRenderer(tint: Color.accentColor, width: TypingRowLayout.caret))
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.size.height
-      } action: { height in
-        wordsHeight = height
-      }
-      .frame(height: min(wordsHeight, mostHeight), alignment: .bottom)
-      .clipped()
-      .background {
-        Text(verbatim: String(repeating: "\n", count: TypingRowLayout.mostLines - 1))
-          .font(Typography.body)
-          .fixedSize()
-          .hidden()
-          .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-          } action: { height in
-            mostHeight = height
-          }
-      }
-      .mask {
-        // Past the most lines, the top line fades out, as words go on above it.
-        VStack(spacing: .zero) {
-          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-            .frame(height: overflows ? text / 2 : .zero)
-          Color.black
+    TypingWordsLayout {
+      label
+        .font(Typography.body)
+        .textRenderer(CaretRenderer(tint: Color.accentColor, width: TypingRowLayout.caret))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { height in
+          wordsHeight = height
         }
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(state.hasText ? String(typed.characters) : state.placeholder)
-      .accessibilityActions {
-        if state.line, state.hasText {
-          Button(state.discard) { send(.discard) }
+      Text(verbatim: String(repeating: "\n", count: TypingRowLayout.mostLines - 1))
+        .font(Typography.body)
+        .hidden()
+        .onGeometryChange(for: CGFloat.self) { proxy in
+          proxy.size.height
+        } action: { height in
+          mostHeight = height
         }
+    }
+    .clipped()
+    .mask {
+      // Past the most lines, the top line fades out, as words go on above it.
+      VStack(spacing: .zero) {
+        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+          .frame(height: overflows ? text / 2 : .zero)
+        Color.black
       }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(state.hasText ? String(typed.characters) : state.placeholder)
+    .accessibilityActions {
+      if state.line, state.hasText {
+        Button(state.discard) { send(.discard) }
+      }
+    }
   }
 
   // Whether the words are taller than the field grows, their start above its top.

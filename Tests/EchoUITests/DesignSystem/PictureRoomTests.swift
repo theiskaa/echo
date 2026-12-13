@@ -73,14 +73,15 @@ struct PictureRoomTests {
     #expect(PictureRoom(whole: whole, row: row, keyboard: 300).foot == 348)
   }
 
-  @Test("the strip of typed text takes none of the picture's room, but the lift and 100% keep clear of it")
+  @Test("the strip of typed text takes none of the picture's room, but the lift, the pad and 100% keep clear of it")
   func strip() {
     let whole = CGSize(width: 1164, height: 736)
     let room = PictureRoom(whole: whole, row: row, keyboard: 300, strip: 60)
     #expect(room.fitting == PictureRoom(whole: whole, row: row).fitting)
     #expect(room.cover == 328)
     #expect(room.foot == 408)
-    #expect(PictureRoom(whole: whole, row: row, strip: 60).cover == nil)
+    #expect(PictureRoom(whole: whole, row: row, strip: 60).cover == 628)
+    #expect(PictureRoom(whole: whole, strip: 60).cover == 676)
   }
 
   @Test("a room no taller than the row leaves the picture no room, never less")
@@ -93,6 +94,8 @@ struct PictureRoomTests {
   // A Mac's screen at 16:10, and the picture's room on an upright iPad.
   private let wide = CGSize(width: 2560, height: 1600)
   private let upright = CGSize(width: 804, height: 1096)
+  // The strip of typed text over the row, a line of it and the lift under it.
+  private let stripRoom: CGFloat = 50
 
   // Where the keys row's top stands in the room, risen as the room says.
   private func rowTop(_ room: PictureRoom, display: CGSize) -> CGFloat {
@@ -117,6 +120,48 @@ struct PictureRoomTests {
     #expect(top - frame.maxY == PictureRoom.gap)
     #expect(abs(frame.minY - (upright.height - top - row)) <= 1)
     #expect(frame.minY > .zero)
+  }
+
+  @Test(
+    "the strip of typed text over the row joins the block, the picture a gap above it as above the row",
+    arguments: rooms.dropFirst()
+  )
+  func stripInTheBlock(whole: CGSize) {
+    let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
+    let alone = PictureRoom(whole: whole, row: row)
+    let roomy = Self.displays.filter { room.fitted(display: $0).minY > .zero }
+    #expect(!roomy.isEmpty)
+    for display in roomy {
+      let frame = room.fitted(display: display)
+      let top = rowTop(room, display: display)
+      #expect(frame.size == alone.fitted(display: display).size)
+      #expect(top - stripRoom - frame.maxY == PictureRoom.gap)
+      #expect(abs(frame.minY - (whole.height - top - row)) <= 1)
+    }
+  }
+
+  @Test("where the room has no height for the strip, the block stands at its top and the strip over the picture's foot")
+  func stripWithoutRoom() {
+    let whole = CGSize(width: 1164, height: 736)
+    let display = CGSize(width: 2560, height: 1440)
+    let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
+    let alone = PictureRoom(whole: whole, row: row)
+    #expect(!room.standsAtTop(display: display))
+    #expect(alone.fitted(display: display).minY > .zero)
+    #expect(room.fitted(display: display).minY == .zero)
+    #expect(room.fitted(display: display).size == alone.fitted(display: display).size)
+    #expect(room.rowRise(display: display) == .zero)
+    #expect(room.cover == whole.height - row - stripRoom)
+  }
+
+  @Test("the pad under the picture ends a gap above the strip of typed text over the row")
+  func deckAboveTheStrip() throws {
+    let room = PictureRoom(whole: upright, row: row, strip: stripRoom, deck: true)
+    let picture = room.fitted(display: wide)
+    let deck = try #require(DeckRule.frame(in: room.fitting, picture: picture, cover: room.cover))
+    #expect(room.standsAtTop(display: wide))
+    #expect(deck.minY - picture.maxY == PictureRoom.gap)
+    #expect(rowTop(room, display: wide) - stripRoom - deck.maxY == PictureRoom.gap)
   }
 
   @Test("with the row hidden a picture with nothing under it centres alone")

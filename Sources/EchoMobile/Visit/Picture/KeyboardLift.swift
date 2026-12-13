@@ -1,14 +1,15 @@
 import CoreGraphics
 
 /// How far the picture's card rises at Fit to stay clear of what the picture's room can't make way for
-/// (``PictureRoom``): Echo's own keyboard, with the keys row on it. A picture that fits whole between the room's top
-/// and the cover, as in a narrow window, rises to stand centred there. A taller one rises at least until it meets the
-/// room's top, so no room above it stands empty while the cover hides its foot, and further only for the place the
-/// person works at: a place the cover would hide raises the card just enough to show it ``margin`` above the cover; a
-/// place the bar would hide lowers it again, as far; anywhere else the card stays where it is, so it doesn't jump with
-/// every tap. Where the place can't be clear of both, the cover wins, the same on every call, so the card never swings
-/// between the two. It never rises further than the picture's own bottom edge needs. With nothing covering, as with the
-/// keys row alone, nothing lifts. Always in whole points, so the picture's pixels stay on the screen's. Pure.
+/// (``PictureRoom``): Echo's own keyboard, with the keys row on it, and the strip of typed text over the row. A picture
+/// that fits whole between the room's top and the cover, as in a narrow window, rises to stand centred there. A taller
+/// one rises at least until it meets the room's top, so no room above it stands empty while the cover hides its foot,
+/// and further only for the place the person works at: a place the cover would hide raises the card just enough to show
+/// it ``margin`` above the cover; a place the bar would hide lowers it again, as far; anywhere else the card stays
+/// where it is, so it doesn't jump with every tap. Where the place can't be clear of both, the cover wins, the same on
+/// every call, so the card never swings between the two. It never rises further than the picture's own bottom edge
+/// needs. With nothing covering, as with the keys row alone, nothing lifts. Always in whole points, so the picture's
+/// pixels stay on the screen's. Pure.
 nonisolated enum KeyboardLift {
   /// How far above what covers the room, or below the bar, the place the person works at shows once the card moves it
   /// clear.
