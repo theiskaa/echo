@@ -556,12 +556,14 @@
       return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
     }
 
-    // The input's changes the stage follows: control starting or stopping, the keys taken or not, the on-screen
-    // keyboard asked for or not, and a let go, which cuts short what the stage has under way.
+    // The input's changes the stage follows: control starting or stopping, which also stands the card again as a
+    // zoomed picture keeps the trackpad under it or not, the keys taken or not, the on-screen keyboard asked for or
+    // not, and a let go, which cuts short what the stage has under way.
     private func follow(_ input: StageInput?) {
       let follower = StageFollower(
         controlChanged: { [weak self] _ in
           self?.apply(self?.pane?.input.touchMode ?? .touch)
+          self?.pane?.restand()
         },
         keysChanged: { [weak self] in self?.askForKeys() },
         letGo: { [weak self] in self?.stopAll() },

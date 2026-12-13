@@ -17,8 +17,8 @@ extension StagePane {
   }
 
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, the
-  /// whole room less what covers its foot; at Fit, the picture fitted at the room's top. Nil until the room and the
-  /// display's shape are known.
+  /// whole room less what covers its foot, or the room above the trackpad where it stays (``padSplit(at:)``); at Fit,
+  /// the picture fitted at the room's top. Nil until the room and the display's shape are known.
   ///
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
@@ -29,6 +29,9 @@ extension StagePane {
     guard zoom != .fit else {
       let frame = PictureFit.frame(display: shape, in: room.fitting, top: true)
       return (frame, frame.size)
+    }
+    if case .zoomed(let value) = zoom, let stands = padStands(at: value) {
+      return stands
     }
     let whole = room.whole
     let shown = CGSize(width: whole.width, height: max(.zero, whole.height - room.foot))

@@ -116,6 +116,8 @@ final class StagePane {
   @ObservationIgnored let stills = StageStills()
   /// Where the person's keys, clicks and scrolls on the stage go.
   @ObservationIgnored let input: StageInput
+  /// The pinch moving the picture, which the pad under it follows at each refresh, ahead of the zoom it settles at.
+  @ObservationIgnored let livePinch = LivePinch()
   /// What the stage tells whoever runs its visits, set once they attach.
   @ObservationIgnored var events = StageEvents.none {
     didSet { input.events = events }
@@ -225,6 +227,7 @@ final class StagePane {
   func pick(_ mode: TouchMode) {
     if input.touchMode != mode {
       input.touchMode = mode
+      restand()
     }
   }
 
@@ -415,6 +418,7 @@ final class StagePane {
     }
     input.draw(chrome)
     settlePointing()
+    restand()
     if noteRule.drawn(chrome, hasScreen: false) {
       showNote()
     } else if !ControlNoteRule.shows(chrome) {
@@ -486,7 +490,7 @@ final class StagePane {
   // of a keyboard, and how much of the stage is covered then. Each is said only as it changes.
   func restand() {
     var lift: CGFloat = 0
-    var covered = (top: CGFloat.zero, bottom: room?.foot ?? .zero)
+    var covered = (top: CGFloat.zero, bottom: padCovered ?? room?.foot ?? .zero)
     if zoom == .fit, let room {
       let frame = PictureFit.frame(display: shape ?? .zero, in: room.fitting, top: true)
       let place = place.map { frame.minY + $0.y * frame.height }

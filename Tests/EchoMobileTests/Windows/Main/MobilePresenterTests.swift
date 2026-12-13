@@ -61,6 +61,7 @@ struct MobilePresenterTests {
     trackpadRoom: Bool = false,
     lesson: PadGesture? = nil,
     shownHeight: CGFloat? = nil,
+    zoomedPad: ZoomedPad? = nil,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     MobilePresenter.state(
@@ -96,6 +97,7 @@ struct MobilePresenterTests {
       trackpadRoom: trackpadRoom,
       lesson: lesson,
       shownHeight: shownHeight,
+      zoomedPad: zoomedPad,
       picks: picks
     )
   }
@@ -741,6 +743,16 @@ struct MobilePresenterTests {
     #expect(try #require(state([studio], chosen: chosen, visit: zoomed, shownHeight: 300).picture).shownHeight == 300)
     let fit = visit(.connected(watching))
     #expect(try #require(state([studio], chosen: chosen, visit: fit, shownHeight: 300).picture).shownHeight == nil)
+  }
+
+  @Test("zoomed past Fit the card knows how far while the trackpad stays under the picture, and at Fit it doesn't")
+  func zoomedPad() throws {
+    let pad = ZoomedPad(display: CGSize(width: 1512, height: 982), zoom: 2)
+    let zoomed = visit(.connected(watching), scale: .actual, mode: .controlling)
+    let past = try #require(state([studio], chosen: chosen, visit: zoomed, trackpadRoom: true, zoomedPad: pad).picture)
+    #expect(past.zoomedPad == pad)
+    let fit = visit(.connected(watching), mode: .controlling)
+    #expect(try #require(state([studio], chosen: chosen, visit: fit, zoomedPad: pad).picture).zoomedPad == nil)
   }
 
   @Test("a paused picture's overlay is dimmed, and says Reconnecting once the pause has lasted")

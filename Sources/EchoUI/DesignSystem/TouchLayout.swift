@@ -39,6 +39,12 @@ public enum TouchLayout {
   public static let padPlacesWide: CGFloat = 1.25
   /// How wide a pad is from which its places are larger: past any phone's pad, short of any iPad's.
   public static let padWide: CGFloat = 560
+  /// The least height a zoom past Fit shrinks the pad to, as the picture grows over it: a phone's corner and a thumb's
+  /// stroke up the strip above it, so every place on the pad still works. Unmeasured.
+  public static let padLeast: CGFloat = 120
+  /// The least height on a pad at least ``padWide`` across, as an iPad's: its corner and strip are a quarter larger,
+  /// and a pad as wide as an iPad's at a phone's least would be a thin band no hand rests a palm beside.
+  public static let padLeastWide: CGFloat = 200
   /// The width of the pad's engraved lines: the groove's two sides, the corner's arc, and its picture's line.
   public static let padLine: CGFloat = 1
   /// How far the strip's groove stands in from the pad's top, and from the corner under it.

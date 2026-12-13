@@ -42,6 +42,10 @@ public struct MobilePictureState: Equatable, Sendable {
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage
   /// keeps a short zoomed picture at the room's top; nil at Fit.
   public var shownHeight: CGFloat?
+  /// While zoomed past Fit with the room a trackpad that has a pad at Fit, how far, by which the pad under the
+  /// picture shrinks and the picture's room above it grows (``PadRoom``); nil otherwise, when a zoom past Fit gives the
+  /// picture the whole room.
+  public var zoomedPad: ZoomedPad?
 
   /// Creates the state.
   public init(

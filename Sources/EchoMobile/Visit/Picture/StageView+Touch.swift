@@ -57,7 +57,7 @@
     }
 
     /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
-    /// zoomed, held sideways or covered so no pad shows, or off the trackpad, nothing is worked out for them as they
+    /// held sideways or covered so no pad shows, or off the trackpad, nothing is worked out for them as they
     /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes, and as a
     /// finger lands.
     func watchFingers() {
@@ -582,10 +582,14 @@
       marks.pad.light(fingers.filter { pad.contains($0.value) }, on: pad, dragging: self.fingers.held != nil)
     }
 
-    // The pad as the room under the picture draws it, on the stage; nil where none shows.
+    // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past
+    // Fit keeps it; nil where none shows.
     private var pad: CGRect? {
       guard let picture = pictureFrame else {
         return nil
+      }
+      if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
+        return split.pad
       }
       return DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
     }

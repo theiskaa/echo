@@ -47,6 +47,8 @@
     private let presses: Int
     // How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     private let shownHeight: CGFloat?
+    // How far past Fit the live stage zooms while its trackpad stays under the picture.
+    private let zoomedPad: ZoomedPad?
     // What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its places; nil
     // for the sample's own.
     private let pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)?
@@ -88,6 +90,7 @@
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
+    ///   - zoomedPad: How far past Fit the live stage zooms while its trackpad stays under the picture; nil otherwise.
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its
     ///     places; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
@@ -108,6 +111,7 @@
       scale: ViewerScale = .fit,
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
+      zoomedPad: ZoomedPad? = nil,
       pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
@@ -121,6 +125,7 @@
       self.scale = scale
       self.presses = presses
       self.shownHeight = shownHeight
+      self.zoomedPad = zoomedPad
       self.pad = pad
       self.skip = skip
       self.ask = ask
@@ -153,7 +158,13 @@
     @ViewBuilder private var window: some View {
       if let sample {
         MobileMainView(
-          state: sample.drawn(at: scale, presses: presses, shownHeight: shownHeight, pad: pad),
+          state: sample.drawn(
+            at: scale,
+            presses: presses,
+            shownHeight: shownHeight,
+            zoomedPad: zoomedPad,
+            pad: pad
+          ),
           send: answer
         ) {
           ZStack {

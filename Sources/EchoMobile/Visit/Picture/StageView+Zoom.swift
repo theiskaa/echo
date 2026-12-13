@@ -375,6 +375,7 @@
       endZoomMark()
       zooming = .idle
       zoomFrames.stop()
+      pane?.livePinch.zoom = nil
       marks.keepSize(under: 1)
       setNeedsLayout()
     }
@@ -446,6 +447,7 @@
       }
       let shown = StageZoom.shown(pinch.asked(at: spread), fit: fit, gives: !marks.reduceMotion)
       pinch.shown = shown
+      pane.livePinch.zoom = shown / fit
       pinch.at = trackpadPointer == nil ? point : pinch.at
       zooming = .following(pinch)
       if tick.shows(shown, least: fit, most: StageZoom.top(fit: fit)), pane.haptics() {
@@ -531,7 +533,9 @@
       zooming = .settling(landed, motion, began: CACurrentMediaTime(), by: mover)
       let part = landed.part
       pane.shows(landing == .fit ? nil : part.rect, pixels: laid.viewport, zoom: landing == .fit ? nil : target)
+      // The pad under the picture leaves the fingers' zoom for the one it settles at, on the same spring.
       withAnimation(fades ? nil : .spring(duration: Motion.zoomSettle, bounce: .zero)) {
+        pane.livePinch.zoom = nil
         pane.zoomed(to: landing, middle: part.middle)
       }
       if mover == .hand {

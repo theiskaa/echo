@@ -314,9 +314,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     )
   }
 
-  // Whether the picture fits its room, which then ends above the keys row; at 100% it scrolls in the whole room.
+  // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
+  // picture; otherwise at 100% it scrolls in the whole room.
   private var fitsRoom: Bool {
-    state.picture?.chrome.scale != .actual
+    state.picture?.chrome.scale != .actual || state.picture?.zoomedPad != nil
   }
 
   private var showsRow: Bool {

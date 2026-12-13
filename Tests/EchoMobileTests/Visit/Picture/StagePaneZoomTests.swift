@@ -244,6 +244,27 @@ struct StagePaneZoomTests {
     #expect(zoomed.shown.height < 700)
   }
 
+  @Test("in Trackpad mode past Fit the picture stands above the pad, which stays, and the foot covers none of it")
+  func standsOverPad() throws {
+    let (pane, _, _) = pane()
+    let room = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48)
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.input.show(.controlling)
+    pane.pick(.trackpad)
+    #expect(pane.input.roomIsTrackpad)
+    let fit = try #require(pane.fit)
+    let split = try #require(PadRoom.split(in: room.fitting, display: pane.shape ?? .zero, zoom: 3))
+    let zoomed = try #require(pane.stands(at: .zoomed(fit * 3)))
+    #expect(zoomed.frame == split.picture)
+    #expect(zoomed.shown == split.picture.size)
+    pane.take(.zoomed(fit * 3), middle: nil)
+    #expect(pane.covered.bottom == 0)
+    pane.pick(.touch)
+    #expect(pane.stands(at: .zoomed(fit * 3))?.frame.size == room.whole)
+    #expect(pane.covered.bottom == room.foot)
+  }
+
   @Test("a finger resting a moment in a pan is told, and one that moves on is not until it rests")
   func fingerRests() async {
     let clock = ManualClock()
