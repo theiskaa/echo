@@ -14,6 +14,11 @@ nonisolated struct ZoomLanding: Equatable {
   let offset: CGPoint
   /// What of the display shows at rest.
   let part: ShownPart
+  /// The middle it was asked to rest about, as shares of the display, which it keeps as the room under it changes;
+  /// nil for one that rests about the zoom's anchor.
+  let middle: CGPoint?
+  /// How much of the scroll view shows uncovered at rest, in points.
+  let room: CGSize
 
   /// Where a zoom comes to rest.
   ///
@@ -34,13 +39,65 @@ nonisolated struct ZoomLanding: Equatable {
     coverTop: CGFloat,
     middle: CGPoint?
   ) {
-    scale = pinch.scale(for: target)
+    let scale = pinch.scale(for: target)
     let anchored =
       middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: layout.size) }
       ?? pinch.offset(scale: scale, picture: picture, in: stands.frame, shown: stands.shown, coverTop: coverTop)
-    frame = stands.frame
-    offset = layout.offset(anchored, room: stands.shown)
-    part = ShownPart(offset: offset, room: stands.shown, picture: layout.size)
+    self.init(scale: scale, frame: stands.frame, offset: anchored, middle: middle, room: stands.shown, layout: layout)
+  }
+
+  // A landing at `scale`, scrolled as near `offset` as the picture as laid out there lets it.
+  private init(scale: CGFloat, frame: CGRect, offset: CGPoint, middle: CGPoint?, room: CGSize, layout: StageLayout) {
+    self.scale = scale
+    self.frame = frame
+    self.offset = layout.offset(offset, room: room)
+    part = ShownPart(offset: self.offset, room: room, picture: layout.size)
+    self.middle = middle
+    self.room = room
+  }
+
+  /// The same landing in the room the picture has there now, as Echo's keyboard, the keys row or the strip of typed
+  /// text over it came or went while it settles: about the middle it was asked for, else scrolled where it was, kept
+  /// inside the picture.
+  ///
+  /// - Parameters:
+  ///   - stands: Where the scroll view stands on the stage at its zoom now, and how much of it shows uncovered.
+  ///   - layout: The picture as laid out at its zoom in that room.
+  /// - Returns: The landing.
+  func moved(to stands: (frame: CGRect, shown: CGSize), layout: StageLayout) -> ZoomLanding {
+    let wanted = middle.map { ShownPart.offset(middle: $0, room: stands.shown, picture: layout.size) } ?? offset
+    return ZoomLanding(
+      scale: scale,
+      frame: stands.frame,
+      offset: wanted,
+      middle: middle,
+      room: stands.shown,
+      layout: layout
+    )
+  }
+
+  /// The landing moved the least that keeps `caret` in sight there, clear of Echo's keyboard floating over it, as the
+  /// caret kept in sight moves a view at rest (``CaretMove``); as it is where the caret shows there already. The middle
+  /// it was asked for stays, so a room that changes after starts from it again.
+  ///
+  /// - Parameters:
+  ///   - caret: The caret, as shares of the display.
+  ///   - layout: The picture as laid out at its zoom in its room.
+  ///   - floating: Where Echo's keyboard floats over what shows there, from its top left, in points; nil for none.
+  /// - Returns: The landing.
+  func keeping(_ caret: CGRect, layout: StageLayout, clearOf floating: CGRect? = nil) -> ZoomLanding {
+    let size = layout.size
+    let caret = CGRect(
+      x: caret.minX * size.width,
+      y: caret.minY * size.height,
+      width: caret.width * size.width,
+      height: caret.height * size.height
+    )
+    let shown = CGRect(origin: offset, size: room)
+    guard let moved = CaretMove.shown(keeping: caret, in: shown, picture: size, clearOf: floating) else {
+      return self
+    }
+    return ZoomLanding(scale: scale, frame: frame, offset: moved, middle: middle, room: room, layout: layout)
   }
 
   /// The way there from where the picture shows now.

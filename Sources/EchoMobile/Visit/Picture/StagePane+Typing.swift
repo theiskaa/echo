@@ -61,10 +61,30 @@ extension StagePane {
         height: Pointer.share($0.height)
       )
     }
+    lookAgainAtCaret()
+  }
+
+  /// The caret the view keeps in sight now: the last the Mac told, while zoomed and the person types without their
+  /// hand pausing it (``CaretFollow``); nil otherwise, as for an app that tells none or a caret off its field's window.
+  var followedCaret: CGRect? {
     guard let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp) else {
-      return
+      return nil
     }
-    stage.followCaret(caret)
+    return caret
+  }
+
+  /// Whether the room Echo's keyboard takes at the picture's foot is still to change as it comes or goes
+  /// (``TypingZoom/roomComing(keyboardUp:keyboard:floating:)``).
+  var keyboardRoomComing: Bool {
+    TypingZoom.roomComing(keyboardUp: keyboardUp, keyboard: room?.keyboard ?? .zero, floating: floating != nil)
+  }
+
+  /// The caret followed is looked at again, as the room it shows in changed or a zoom to type came to rest: the view
+  /// moves the least that keeps it in sight, and nothing where it shows already.
+  func lookAgainAtCaret() {
+    if let caret = followedCaret {
+      stage.followCaret(caret)
+    }
   }
 
   /// Echo's keyboard floats over the window there, or no longer does: a caret followed is looked at again, so a
@@ -76,10 +96,9 @@ extension StagePane {
       return
     }
     floating = frame
-    guard frame != nil, let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp) else {
-      return
+    if frame != nil {
+      lookAgainAtCaret()
     }
-    stage.followCaret(caret)
   }
 
   /// Echo's keyboard goes from over the picture: put away by the person, or as they took Watch or left, the zoom to

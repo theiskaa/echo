@@ -86,6 +86,25 @@ nonisolated struct TypingZoom: Equatable {
     return moved ? nil : before
   }
 
+  /// How long the zoom to type waits into its settle, at most, for the room Echo's keyboard takes before it asks the
+  /// Mac for what will show, in seconds: the keyboard tells its room a refresh or two after it is asked for, and one
+  /// that never does, as with a hardware keyboard, still has its picture asked for long before the settle rests.
+  static let roomWait: Double = 0.15
+
+  /// Whether the room Echo's keyboard takes at the foot of the picture's room is still to change: coming up with none
+  /// of the room taken yet and not floating, or gone with room still taken. A zoom to type asks the Mac for what will
+  /// show only once it has, so it never asks for a room about to change.
+  ///
+  /// - Parameters:
+  ///   - keyboardUp: Whether Echo's keyboard is up over the picture, as last seen.
+  ///   - keyboard: How far up the room's foot Echo's keyboard reaches, as the window last measured it.
+  ///   - floating: Whether Echo's keyboard floats over the window, which takes none of the room.
+  /// - Returns: Whether it is.
+  static func roomComing(keyboardUp: Bool, keyboard: CGFloat, floating: Bool) -> Bool {
+    let taken = keyboard > .zero || floating
+    return keyboardUp != taken
+  }
+
   /// What the zoom to type zooms about, as shares of the display: the caret; else the place the person last clicked;
   /// else the pointer.
   ///

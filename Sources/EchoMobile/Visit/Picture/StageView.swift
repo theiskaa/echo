@@ -45,6 +45,12 @@
     /// The zoom under way: one that fingers or a trackpad move, or its settle once let go or asked for, stepped each
     /// refresh, which a finger landing stops where it is.
     var zooming = ZoomPhase.idle
+    /// When the Mac is asked for where a zoom to type rests, on the refreshes' clock, while it waits for the room
+    /// Echo's keyboard takes (``TypingZoom/roomWait``); nil once asked, and for any other zoom.
+    var askWaits: CFTimeInterval?
+    /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
+    /// once the stage has laid out in it.
+    var roomMoved = false
     /// Where a double tap's second touch landed, and whether it has moved past the tap's slack, while it is down.
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
@@ -265,6 +271,12 @@
         coverTop = covered.top
         coverChanged = true
         setNeedsLayout()
+        // A zoom to type under way lands in the room as it is now; at rest, the caret is looked at again in it.
+        if zooming.isIdle {
+          roomMoved = true
+        } else {
+          reaim()
+        }
       }
       apply(pane.input.touchMode)
       watchFingers()
@@ -445,6 +457,12 @@
       placePointer()
       keepPointerInSight()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
+      if roomMoved {
+        roomMoved = false
+        if !layout.fits {
+          pane.lookAgainAtCaret()
+        }
+      }
     }
 
     /// Stands the ring and the card round what shows of the picture as it rests or scrolls.

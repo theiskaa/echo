@@ -609,7 +609,7 @@
       // The pad is asked for as the finger lands, as the stage may have been laid out since it last was.
       watchFingers()
       catchZoom()
-      stopFollowing()
+      followCut()
       pressFeel.prepare()
       tapFeel.prepare()
       dropFeel.prepare()
