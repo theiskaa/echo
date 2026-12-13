@@ -12,8 +12,9 @@ import Observation
 /// with no pick, whether the tip about the Mac trackpad's gestures has shown, whether Echo saves energy in Low Power
 /// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
 /// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
-/// zoom the picture zooms to as the keyboard comes over text too small to type into, how fast Trackpad mode's pointer
-/// goes, the places on Trackpad mode's pad as the person has them, and the Macs each paired Mac said its tailnet has.
+/// zoom the picture zooms to as the keyboard comes over text too small to type into and whether it does, how fast
+/// Trackpad mode's pointer goes, the places on Trackpad mode's pad as the person has them, and the Macs each paired Mac
+/// said its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -39,6 +40,7 @@ final class MobilePreferences {
     static let keyRowNudged = "keyRowNudged"
     static let zooms = "zooms"
     static let typingZoom = "typingZoom"
+    static let zoomsToType = "zoomsToType"
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
     static let trackpadLesson = "trackpadLessonDone"
@@ -181,6 +183,12 @@ final class MobilePreferences {
     didSet { defaults.set(typingZoom, forKey: Key.typingZoom) }
   }
 
+  /// Whether the picture zooms in as Echo's keyboard comes over text too small to type into and keeps the caret in
+  /// sight, as Settings' Zoom to Type says: on unless the person turned it off.
+  var zoomsToType: Bool {
+    didSet { defaults.set(zoomsToType, forKey: Key.zoomsToType) }
+  }
+
   /// How fast Trackpad mode's pointer goes, as the person set it in Settings › Touch: the standard until they move it.
   var trackingSpeed: TrackingSpeed {
     didSet { defaults.set(trackingSpeed.rawValue, forKey: Key.trackingSpeed) }
@@ -212,7 +220,8 @@ final class MobilePreferences {
     defaults.register(
       defaults: [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.saveEnergy: true,
-        Key.typingZoom: Self.firstTypingZoom, Key.trackingSpeed: TrackingSpeed.standard.rawValue,
+        Key.typingZoom: Self.firstTypingZoom, Key.zoomsToType: true,
+        Key.trackingSpeed: TrackingSpeed.standard.rawValue,
       ]
     )
     name = defaults.string(forKey: Key.name)
@@ -246,6 +255,7 @@ final class MobilePreferences {
     keyRow = KeyRowChoice(data: defaults.data(forKey: Key.keyRow))
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     typingZoom = defaults.double(forKey: Key.typingZoom)
+    zoomsToType = defaults.bool(forKey: Key.zoomsToType)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
     padPlaces = PadPlacesState(
       leftHanded: defaults.bool(forKey: Key.leftHanded),

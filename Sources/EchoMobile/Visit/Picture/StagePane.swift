@@ -52,6 +52,15 @@ final class StagePane {
   @ObservationIgnored var typingZoom = TypingZoom()
   /// Keeps the zoom to type for the device as the person pinches another while typing.
   @ObservationIgnored var keepTypingZoom: (CGFloat) -> Void = { _ in }
+  /// Whether the picture zooms to type and keeps the caret in sight, as Settings' Zoom to Type says: turned off, a zoom
+  /// to type that holds ends (``zoomToTypeOff()``).
+  @ObservationIgnored var zoomsToType = true {
+    didSet {
+      if oldValue, !zoomsToType {
+        zoomToTypeOff()
+      }
+    }
+  }
   /// When the view follows the caret.
   @ObservationIgnored var caretFollow = CaretFollow()
   /// The caret, as shares of the display, as the Mac last told it; nil where the app won't say.

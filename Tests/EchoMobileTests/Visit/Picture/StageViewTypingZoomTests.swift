@@ -160,6 +160,65 @@
       }
     }
 
+    @Test("with Zoom to Type off, Echo's keyboard coming up leaves the picture at Fit")
+    func offStaysAtFit() throws {
+      try controlled { stage, pane in
+        pane.zoomsToType = false
+        pane.caret = caret
+        pane.input.typing = true
+        #expect(pane.keyboardUp)
+        #expect(stage.zooming.isIdle)
+        keyboardCame(pane, stage)
+        stage.layoutIfNeeded()
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == .fit)
+        pane.keyboardWent(byPerson: true)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == .fit)
+      }
+    }
+
+    @Test("with Zoom to Type off, a picture zoomed by hand keeps its zoom as the keyboard comes and follows no caret")
+    func offFollowsNoCaret() throws {
+      try controlled { stage, pane in
+        pane.zoomsToType = false
+        let fit = try #require(pane.fit)
+        pane.take(StageZoom(1, fit: fit), middle: StagePane.centre)
+        stage.update()
+        stage.layoutIfNeeded()
+        let zoom = pane.zoom
+        pane.input.typing = true
+        keyboardCame(pane, stage)
+        stage.layoutIfNeeded()
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == zoom)
+        pane.caretHeard(region(CGRect(x: 0.9, y: 0.9, width: 0.001, height: 0.02)))
+        #expect(pane.followedCaret == nil)
+        #expect(stage.following == nil)
+        pane.zoomsToType = true
+        #expect(pane.followedCaret != nil)
+      }
+    }
+
+    @Test("Zoom to Type turned off while the zoom to type holds goes back to Fit, the keyboard still up")
+    func turnedOffWhileTyping() throws {
+      try typing { stage, pane in
+        keyboardCame(pane, stage)
+        stage.stepSettle(at: CACurrentMediaTime() + 10)
+        #expect(pane.zoom != .fit)
+        pane.zoomsToType = false
+        stage.stepSettle(at: CACurrentMediaTime() + 20)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == .fit)
+        #expect(pane.keyboardUp)
+        pane.caretHeard(region(CGRect(x: 0.9, y: 0.9, width: 0.001, height: 0.02)))
+        #expect(stage.following == nil)
+        pane.keyboardWent(byPerson: true)
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == .fit)
+      }
+    }
+
     // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up, `at` told as the
     // caret, and Echo's keyboard just asked for, so the zoom to type has begun to settle; `told` records what the Mac
     // is told from then on.
@@ -168,6 +227,21 @@
       told: Recorder<Viewport> = Recorder(),
       _ body: (StageView, StagePane) throws -> Void
     ) throws {
+      try controlled { stage, pane in
+        pane.events.resized = { told.record($0) }
+        pane.caret = caret ?? self.caret
+        pane.input.typing = true
+        #expect(pane.keyboardUp)
+        guard case .settling = stage.zooming else {
+          Issue.record("the zoom to type didn't settle")
+          return
+        }
+        try body(stage, pane)
+      }
+    }
+
+    // Runs `body` with Studio controlled at Fit on a stage an upright phone's size, the keys row up.
+    private func controlled(_ body: (StageView, StagePane) throws -> Void) throws {
       try UIWindow.test { window in
         let pane = StageSample.pane(pointing: .touch, shape: nil, device: .iPhone, clock: ManualClock())
         pane.room(PictureRoom(whole: whole, row: row))
@@ -178,14 +252,6 @@
         defer { window.isHidden = true }
         stage.update()
         stage.layoutIfNeeded()
-        pane.events.resized = { told.record($0) }
-        pane.caret = caret ?? self.caret
-        pane.input.typing = true
-        #expect(pane.keyboardUp)
-        guard case .settling = stage.zooming else {
-          Issue.record("the zoom to type didn't settle")
-          return
-        }
         try body(stage, pane)
       }
     }

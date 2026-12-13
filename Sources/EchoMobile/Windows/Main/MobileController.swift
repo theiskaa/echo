@@ -517,6 +517,8 @@ final class MobileController {
       preferences.showKeys = MobileSettingsPresenter.showKeys(place)
     case .haptics(let on):
       preferences.haptics = on
+    case .zoomToType(let on):
+      preferences.zoomsToType = on
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .swipeKey(let place):
@@ -1149,6 +1151,7 @@ final class MobileController {
       rowHelps: rowHelps,
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
+      zoomsToType: preferences.zoomsToType,
       keyRow: preferences.keyRow,
       rowWidth: stage?.pane.rowWidth,
       shortcut: settings.shortcut,

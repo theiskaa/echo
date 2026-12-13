@@ -348,6 +348,17 @@ struct MobileSettingsPresenterTests {
     #expect(haptics?.isOn == false)
   }
 
+  @Test("Keyboard has Zoom to Type, on unless the person turned it off, on every device")
+  func zoomToTypeSwitch() {
+    let on = settings().keyboard.zoomToType
+    #expect(on.title == "Zoom to Type")
+    #expect(on.detail == "As the keyboard comes up, the picture zooms in on where you type and follows it.")
+    #expect(on.isOn)
+    #expect(on.symbol == SettingsRowSymbols.zoomToType)
+    #expect(!settings(MobileKeysChoice(zoomsToType: false)).keyboard.zoomToType.isOn)
+    #expect(settings(here: .iPhone).keyboard.zoomToType.isOn)
+  }
+
   @Test("the iPad's Picture page has Save Energy, Automatically while on and Off once turned off, and no stats switch")
   func picture() {
     let on = settings().picture

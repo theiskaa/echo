@@ -47,6 +47,14 @@ enum MobileSettingsWords {
     localized: "A light tap as you press a key",
     comment: "Settings › Keyboard: under the switch for the keys row's haptics"
   )
+  static let zoomToType = String(
+    localized: "Zoom to Type",
+    comment: "Settings › Keyboard: the switch for zooming the Mac's picture in as the keyboard comes up"
+  )
+  static let zoomToTypeDetail = String(
+    localized: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
+    comment: "Settings › Keyboard: under Zoom to Type, what it does"
+  )
   static let keysFootnote = String(
     localized: """
       Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides them \

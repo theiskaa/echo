@@ -4,11 +4,12 @@ import Foundation
 
 /// Keyboard in Settings on iOS, one page for every device: the control shortcut first, as on the Mac; the way to
 /// Customize Keys, and Customize Keys itself with the form for a shortcut of the person's own while one is open; Show
-/// Keys, Always, Automatically or Never, and the switch for the keys' haptics where the device plays them; and the
-/// hardware keyboard's switches, ⌥Tab and ⌥Space and ⌘. as Esc, and Trackpad Swipes, the key that makes a trackpad's
-/// two-finger swipe the Mac's. Each row has its symbol, as the Mac's rows do. Held keys repeat at the Mac's own pace,
-/// so there is no choice of it here. Its words name the device's own system. With Never, where the device has no menu
-/// bar, it says where the keyboard comes from, as the keys row's Keyboard key no longer shows.
+/// Keys, Always, Automatically or Never, and the switch for the keys' haptics where the device plays them; Zoom to
+/// Type, on unless the person turned it off; and the hardware keyboard's switches, ⌥Tab and ⌥Space and ⌘. as Esc, and
+/// Trackpad Swipes, the key that makes a trackpad's two-finger swipe the Mac's. Each row has its symbol, as the Mac's
+/// rows do. Held keys repeat at the Mac's own pace, so there is no choice of it here. Its words name the device's own
+/// system. With Never, where the device has no menu bar, it says where the keyboard comes from, as the keys row's
+/// Keyboard key no longer shows.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -37,6 +38,12 @@ extension MobileSettingsPresenter {
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: keysFootnote(never: keys.showKeys == .never, menuBar: menuBar),
+      zoomToType: SwitchRowState(
+        title: MobileSettingsWords.zoomToType,
+        detail: MobileSettingsWords.zoomToTypeDetail,
+        isOn: keys.zoomsToType,
+        symbol: SettingsRowSymbols.zoomToType
+      ),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
       shortcut: shortcut,
       remaps: SwitchRowState(
