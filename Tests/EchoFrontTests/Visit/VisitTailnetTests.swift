@@ -7,6 +7,7 @@ import Testing
 @testable import EchoFront
 
 /// Whether a visit asks a Mac that welcomed it again for its tailnet's Macs, as its front end says.
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitTailnetTests {
   // The visits' waits, which pass only as a test moves it.

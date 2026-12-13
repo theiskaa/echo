@@ -7,6 +7,7 @@ import Testing
 
 @testable import EchoHost
 
+@Suite(.timeLimit(.minutes(1)))
 struct HostSessionFocusTests {
   private let keys = SessionFixture.keys
 

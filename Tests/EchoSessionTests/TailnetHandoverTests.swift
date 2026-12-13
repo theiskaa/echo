@@ -9,6 +9,7 @@ import Testing
 @testable import EchoViewer
 
 /// A viewer once let in, against the shared Mac's own session or its side of the link read by hand.
+@Suite(.timeLimit(.minutes(1)))
 struct TailnetHandoverTests {
   private let seal = TestSeal.make()
   private let hostKey = KeyHash.sample("work")

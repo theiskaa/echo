@@ -8,6 +8,7 @@ import Testing
 @testable import EchoHost
 
 // Files and pictures copied on the shared Mac, offered as the viewer lets go and fetched by it, against a session.
+@Suite(.timeLimit(.minutes(1)))
 struct OffersTests {
   // How a fetch was answered: refused, or offered and received whole into the viewer's tree, by the names at its top.
   enum Fetched: Equatable {

@@ -8,6 +8,7 @@ import Testing
 @testable import EchoFront
 
 /// What a visit left, switched from or closed may still do, and what it never does to the one after it.
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitLeftBehindTests {
   // The visits' waits, which pass only as a test moves it.

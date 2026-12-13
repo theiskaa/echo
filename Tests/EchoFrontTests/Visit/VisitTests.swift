@@ -8,6 +8,7 @@ import Testing
 
 @testable import EchoFront
 
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitTests {
   private typealias Drawn = RecordedFront.Drawn

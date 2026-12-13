@@ -9,6 +9,7 @@ import Testing
 
 /// The shared Mac's session handing its tailnet over as it ends, against a viewer's side read by hand to the link's
 /// end, so nothing sent is missed.
+@Suite(.timeLimit(.minutes(1)))
 struct HostSessionTailnetTests {
   // Everything the viewer's control lane still holds, read until the link ends.
   private static func rest(of viewer: Link) async -> [ControlMessage] {

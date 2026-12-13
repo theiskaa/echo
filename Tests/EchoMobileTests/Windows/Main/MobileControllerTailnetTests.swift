@@ -10,6 +10,7 @@ import Testing
 @testable import EchoMobile
 
 /// The Macs paired Macs handed over from their tailnets, as this device keeps and asks them.
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct MobileControllerTailnetTests {
   private let suite: TestDefaults
@@ -146,6 +147,7 @@ struct MobileControllerTailnetTests {
     controller.send(.main(.viewer(.codesMatch)))
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     try await host.welcomeAgain()
+    // An ask that never comes holds the test until the suite's time limit cancels the read, which fails it here.
     while true {
       if case .tailnetWanted = try await host.control.receive() {
         break
@@ -197,6 +199,7 @@ struct MobileControllerTailnetTests {
     controller.send(.main(.open(id: "Work.local")))
     try await host.welcome(as: "Work")
     try await host.welcomeAgain(as: "Work")
+    // An ask that never comes holds the test until the suite's time limit cancels the read, which fails it here.
     while true {
       if case .tailnetWanted = try await host.control.receive() {
         break

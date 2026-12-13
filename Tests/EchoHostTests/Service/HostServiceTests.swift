@@ -7,6 +7,7 @@ import Testing
 
 @testable import EchoHost
 
+@Suite(.timeLimit(.minutes(1)))
 struct HostServiceTests {
   let viewerKey = KeyHash.sample("viewer")
   let hostKey = KeyHash.sample("host")

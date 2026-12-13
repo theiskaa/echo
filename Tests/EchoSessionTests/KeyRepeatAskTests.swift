@@ -9,6 +9,7 @@ import Testing
 
 /// How a held key repeats on the shared Mac goes only to a viewer that asked, and a viewer asks only a shared Mac that
 /// welcomed it again: so neither ever sends the other a kind a build from before would end the session on.
+@Suite(.timeLimit(.minutes(1)))
 struct KeyRepeatAskTests {
   private let seal = TestSeal.make()
   private let hostKey = KeyHash.sample("work")
