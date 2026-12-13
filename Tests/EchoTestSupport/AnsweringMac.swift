@@ -37,14 +37,13 @@ public final class AnsweringMac: Sendable {
     answerUntilClosed()
   }
 
-  /// Lets the paired viewer in as Studio, tells its one display and sends the sample picture, which draws where
-  /// ``EchoWire/Frame/pictureDecodes`` says it does, then answers from then on.
+  /// Lets the paired viewer in as Studio, tells its one display, starts its picture as a Mac does and sends the sample
+  /// picture, which draws where ``EchoWire/Frame/pictureDecodes`` says it does, then answers from then on.
   ///
   /// - Throws: When the link fails.
   public func showPicture() async throws {
     try await link.welcome()
-    let display = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
-    try await link.control.send(.displays(Displays(firstOf: [display])))
+    try await link.startPicture()
     try await link.video.send(.picture())
     answerUntilClosed()
   }
