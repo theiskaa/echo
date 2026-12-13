@@ -67,6 +67,21 @@ extension StagePane {
     stage.followCaret(caret)
   }
 
+  /// Echo's keyboard floats over the window there, or no longer does: a caret followed is looked at again, so a
+  /// keyboard moved over it moves the view, and one moved beside it moves nothing.
+  ///
+  /// - Parameter frame: Where, in the window's coordinates; nil while it is docked or down.
+  func keyboard(floatsOver frame: CGRect?) {
+    guard frame != floating else {
+      return
+    }
+    floating = frame
+    guard frame != nil, let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp) else {
+      return
+    }
+    stage.followCaret(caret)
+  }
+
   /// Echo's keyboard goes from over the picture: put away by the person, or as they took Watch or left, the zoom to
   /// type ends; as focus left a field, which says so here before it puts the keyboard away, it holds.
   ///

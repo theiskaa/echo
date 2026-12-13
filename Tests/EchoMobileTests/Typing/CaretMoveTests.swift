@@ -46,4 +46,27 @@ struct CaretMoveTests {
     #expect(corner.x == picture.width - shown.width)
     #expect(corner.y == picture.height - shown.height)
   }
+
+  @Test("a floating keyboard moved over a still caret moves the view the least that clears it; beside it, nothing")
+  func floatingKeyboard() throws {
+    let still = caret(600, 450)
+    let seen = still.offsetBy(dx: -shown.minX, dy: -shown.minY)
+    #expect(CaretMove.shown(keeping: still, in: shown, picture: picture) == nil)
+    let beside = CGRect(x: 250, y: 0, width: 150, height: 120)
+    #expect(CaretMove.shown(keeping: still, in: shown, picture: picture, clearOf: beside) == nil)
+    let over = CGRect(x: 120, y: seen.minY - 20, width: 200, height: 120)
+    let moved = try #require(CaretMove.shown(keeping: still, in: shown, picture: picture, clearOf: over))
+    let after = still.offsetBy(dx: -moved.x, dy: -moved.y)
+    #expect(!after.intersects(over.insetBy(dx: -CaretMove.clearance, dy: -CaretMove.clearance)))
+    #expect(moved.x == shown.minX)
+    #expect(moved.y - shown.minY == seen.maxY - (over.minY - CaretMove.clearance))
+  }
+
+  @Test("a floating keyboard over a caret the picture's edge keeps from clearing moves nothing")
+  func floatingKeyboardNoRoom() {
+    let whole = CGRect(origin: .zero, size: CGSize(width: 402, height: 400))
+    let small = CGSize(width: 402, height: 400)
+    let over = CGRect(x: 0, y: 150, width: 402, height: 100)
+    #expect(CaretMove.shown(keeping: caret(200, 190), in: whole, picture: small, clearOf: over) == nil)
+  }
 }

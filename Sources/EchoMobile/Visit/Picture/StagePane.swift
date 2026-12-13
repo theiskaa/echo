@@ -58,6 +58,8 @@ final class StagePane {
   @ObservationIgnored var caret: CGRect?
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
+  /// Where Echo's keyboard floats over the window, in its coordinates; nil while it is docked or down.
+  @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
   // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where

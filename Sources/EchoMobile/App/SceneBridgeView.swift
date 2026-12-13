@@ -10,8 +10,8 @@
   /// folds. It says the scene's phase in the system's own notifications, before they return, so what must happen
   /// before the system takes the app's snapshot has. And it says how far up the window's foot Echo's own keyboard
   /// reaches (``KeyboardRoom``), from the keyboard's own notifications, which iPadOS sends every app in sight of a
-  /// keyboard: another app's leaves it at zero. From the same, it says whether Echo's own keyboard tells of a hardware
-  /// keyboard (``KeyboardShown``).
+  /// keyboard: another app's leaves it at zero; and where Echo's own floats over the window, as it moves. From the same,
+  /// it says whether Echo's own keyboard tells of a hardware keyboard (``KeyboardShown``).
   final class SceneBridgeView: UIView {
     /// The scene's title; nil for the app's name.
     var title: String? {
@@ -26,10 +26,12 @@
     private let phase: (ScenePhase) -> Void
     private let keyboard: (CGFloat, Double) -> Void
     private let hardwareKeyboard: (Bool) -> Void
+    private let floating: (CGRect?) -> Void
     // What it last said of each, so the same answer is said once.
     private var saidFills: Bool?
     private var saidPhase: ScenePhase?
     private var saidKeyboard: CGFloat = .zero
+    private var saidFloating: CGRect?
     // The keyboard as it last ended, on the screen, and whether it was Echo's, so the room is worked out again as the
     // window's room changes.
     private var lastKeyboard: (frame: CGRect, isLocal: Bool)?
@@ -43,18 +45,22 @@
     ///   - keyboard: Receives how far up the window's foot Echo's own keyboard reaches, and how long the keyboard takes
     ///     to get there, in seconds.
     ///   - hardwareKeyboard: Receives whether a hardware keyboard is attached, as Echo's own keyboard tells.
+    ///   - floating: Receives where Echo's own keyboard floats over the window, in its coordinates; nil while it is
+    ///     docked or down.
     init(
       title: String?,
       fills: @escaping (Bool) -> Void,
       phase: @escaping (ScenePhase) -> Void,
       keyboard: @escaping (CGFloat, Double) -> Void,
-      hardwareKeyboard: @escaping (Bool) -> Void
+      hardwareKeyboard: @escaping (Bool) -> Void,
+      floating: @escaping (CGRect?) -> Void
     ) {
       self.title = title
       self.fills = fills
       self.phase = phase
       self.keyboard = keyboard
       self.hardwareKeyboard = hardwareKeyboard
+      self.floating = floating
       super.init(frame: .zero)
       isUserInteractionEnabled = false
     }
@@ -140,16 +146,30 @@
       tellKeyboard(duration: info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? .zero)
     }
 
-    // How far up the window's foot Echo's own keyboard reaches now, said when it changed.
+    // How far up the window's foot Echo's own keyboard reaches now, and where it floats over the window, each said when
+    // it changed: a floating keyboard moved keeps its height, so where it stands is said apart.
     private func tellKeyboard(duration: Double) {
       var room = CGFloat.zero
+      var floats: CGRect?
       if let lastKeyboard, let window, let screen = window.windowScene?.screen {
+        let frame = window.convert(lastKeyboard.frame, from: screen.coordinateSpace)
+        let bounds = window.convert(screen.bounds, from: screen.coordinateSpace)
         room = KeyboardRoom.height(
-          keyboard: window.convert(lastKeyboard.frame, from: screen.coordinateSpace),
+          keyboard: frame,
           isLocal: lastKeyboard.isLocal,
           window: window.bounds,
-          screen: window.convert(screen.bounds, from: screen.coordinateSpace)
+          screen: bounds
         )
+        floats = KeyboardRoom.floating(
+          keyboard: frame,
+          isLocal: lastKeyboard.isLocal,
+          window: window.bounds,
+          screen: bounds
+        )
+      }
+      if floats != saidFloating {
+        saidFloating = floats
+        floating(floats)
       }
       guard room != saidKeyboard else {
         return

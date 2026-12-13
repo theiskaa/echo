@@ -17,6 +17,7 @@
     private let phases = Recorder<ScenePhase>()
     private let rooms = Recorder<Room>()
     private let keyboards = Recorder<Bool>()
+    private let floats = Recorder<CGRect?>()
     // How tall a letters keyboard is here, and how long it takes to come up or go.
     private let letters: CGFloat = 300
     private let seconds = 0.25
@@ -33,7 +34,8 @@
           fills: fills.record,
           phase: phases.record,
           keyboard: { [rooms] in rooms.record(Room(height: $0, seconds: $1)) },
-          hardwareKeyboard: keyboards.record
+          hardwareKeyboard: keyboards.record,
+          floating: floats.record
         )
         window.addSubview(view)
         try body(view, window, try #require(window.windowScene))
@@ -127,6 +129,31 @@
         #expect(rooms.all.isEmpty)
         #expect(keyboards.all.isEmpty)
       }
+    }
+
+    @Test("Echo's keyboard floating is told where it stands each time it moves, at the same height, and gone docked")
+    func floatingKeyboard() throws {
+      try joined { _, window, scene in
+        let first = CGRect(x: 100, y: 200, width: 320, height: 260)
+        let moved = first.offsetBy(dx: 200, dy: 40)
+        floating(first, on: scene.screen)
+        floating(moved, on: scene.screen)
+        keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
+        let expected = [first, moved].map { window.convert($0, from: scene.screen.coordinateSpace) }
+        #expect(floats.all == expected + [nil])
+        #expect(rooms.all == [Room(height: letters, seconds: seconds)])
+      }
+    }
+
+    // The system says Echo's keyboard floats at `frame` on the screen.
+    private func floating(_ frame: CGRect, on screen: UIScreen) {
+      let info: [AnyHashable: Any] = [
+        UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame),
+        UIResponder.keyboardIsLocalUserInfoKey: true,
+        UIResponder.keyboardAnimationDurationUserInfoKey: seconds,
+      ]
+      let name = UIResponder.keyboardWillChangeFrameNotification
+      NotificationCenter.default.post(name: name, object: screen, userInfo: info)
     }
 
     @Test("as the window's room changes the keyboard's room is worked out again, at once")

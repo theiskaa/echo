@@ -149,6 +149,25 @@ struct StagePaneFocusTests {
     #expect(followed.all == [caret(at: 200)].compactMap(Self.followed))
   }
 
+  @Test("a floating keyboard moving while the caret is followed has it looked at again, and not after a move by hand")
+  func floatingKeyboardRechecks() {
+    let pane = typingOnHardware(on: ManualClock())
+    let followed = Recorder<CGRect>()
+    pane.stage.followCaret = { followed.record($0) }
+    _ = pane.input.began(.test(0x04, 0, "a"))
+    pane.heard(caret(at: 100))
+    let floating = CGRect(x: 100, y: 200, width: 320, height: 260)
+    pane.keyboard(floatsOver: floating)
+    pane.keyboard(floatsOver: floating)
+    pane.keyboard(floatsOver: floating.offsetBy(dx: 0, dy: 40))
+    #expect(followed.all == Array(repeating: Self.followed(caret(at: 100)), count: 3).compactMap { $0 })
+    pane.movedByHand(to: nil)
+    pane.keyboard(floatsOver: floating)
+    pane.keyboard(floatsOver: nil)
+    #expect(followed.all.count == 3)
+    #expect(pane.floating == nil)
+  }
+
   @Test("focus never brings the on-screen keyboard while a hardware keyboard is attached, nor a show it waited for")
   func hardwareKeyboardKeepsTheKeyboard() async {
     let clock = ManualClock()

@@ -248,6 +248,13 @@ final class MobileController {
     stage?.pane.input.hardwareKeyboard = attached
   }
 
+  /// Echo's keyboard floats over the window there, or no longer does: the caret is kept clear of it.
+  ///
+  /// - Parameter frame: Where, in the window's coordinates; nil while it is docked or down.
+  func keyboard(floatsOver frame: CGRect?) {
+    stage?.pane.keyboard(floatsOver: frame)
+  }
+
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
