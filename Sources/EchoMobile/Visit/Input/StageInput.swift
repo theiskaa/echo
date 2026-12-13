@@ -106,6 +106,9 @@ final class StageInput {
   var typed = TypingShown()
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
+  /// Whether the keyboard's last Delete took the last of the text waiting here, so a held Delete stops there and goes
+  /// on into the Mac's field, which that text may not have been typed for, only as a new press.
+  @ObservationIgnored var emptiedWaiting = false
   /// When typed text waits rather than going, which the text follows.
   @ObservationIgnored var hold = HeldText() {
     didSet {
