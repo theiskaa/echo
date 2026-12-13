@@ -25,10 +25,13 @@ nonisolated enum GestureListPresenter {
   // Each gesture, with the symbol for its motion.
   private static let lines: [GestureListState.Line] = [
     .init(symbol: "hand.tap", words: GestureWords.tap),
+    .init(symbol: "hand.draw", words: GestureWords.slide),
+    .init(symbol: "hand.point.up", words: GestureWords.holdStill),
     .init(symbol: "hand.point.up.left", words: GestureWords.hold),
-    .init(symbol: "hand.draw", words: GestureWords.scroll),
+    .init(symbol: "scroll", words: GestureWords.scroll),
     .init(symbol: "contextualmenu.and.cursorarrow", words: GestureWords.rightClick),
     .init(symbol: "hand.pinch", words: GestureWords.pinch),
+    .init(symbol: "arrow.up.and.down.and.arrow.left.and.right", words: GestureWords.pan),
     .init(symbol: "character.book.closed", words: GestureWords.lookUp),
     .init(symbol: "rectangle.on.rectangle", words: GestureWords.desktops),
     .init(symbol: KeyRowSymbols.missionControl, words: GestureWords.missionControl),

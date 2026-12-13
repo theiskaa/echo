@@ -123,6 +123,11 @@
             """,
           trackingSpeedTitle: "Tracking Speed",
           trackingSpeed: SliderRowState(title: "Tracking Speed", steps: 5, step: 2, spoken: "3 of 5"),
+          leftHanded: SwitchRowState(
+            title: "Left Hand",
+            detail: "The pad's right-click corner and scroll strip are on its left.",
+            isOn: false
+          ),
           gestures: "Gestures",
           lesson: lessonAgain
         ),

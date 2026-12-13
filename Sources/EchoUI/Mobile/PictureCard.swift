@@ -39,7 +39,7 @@ struct PictureCard<Picture: View>: View {
       card(in: frame, room: room.size)
         .background(alignment: .topLeading) {
           if let deck, state?.trackpadRoom == true || state?.watching != nil {
-            TrackpadSurface(presses: state?.padPresses ?? .zero)
+            TrackpadSurface(presses: state?.padPresses ?? .zero, places: padPlaces)
               .frame(width: deck.width, height: deck.height)
               .offset(x: deck.minX, y: deck.minY)
               .transition(.opacity)
@@ -173,6 +173,14 @@ struct PictureCard<Picture: View>: View {
   private var switching: some Transition {
     ScaleTransition(reduceMotion ? 1 : WatchingCardLayout.from)
       .combined(with: OpacityTransition())
+  }
+
+  // The pad's corner and strip while it is the trackpad and its lesson isn't on it.
+  private var padPlaces: PadPlacesState? {
+    guard let state, state.trackpadRoom, state.lesson == nil else {
+      return nil
+    }
+    return state.padPlaces
   }
 
   private var lift: CGFloat {

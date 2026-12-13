@@ -6,10 +6,19 @@
       done: "Done",
       lines: [
         .init(symbol: "hand.tap", words: "Tap to click"),
+        .init(symbol: "hand.draw", words: "In Touch mode, slide one finger to scroll"),
+        .init(symbol: "hand.point.up", words: "In Touch mode, touch and hold, then lift, for a right click"),
         .init(symbol: "hand.point.up.left", words: "Touch and hold, then move, to drag"),
-        .init(symbol: "hand.draw", words: "Two fingers to scroll"),
-        .init(symbol: "contextualmenu.and.cursorarrow", words: "Two-finger tap for a right click"),
+        .init(symbol: "scroll", words: "In Trackpad mode, two fingers to scroll, or one along the pad's edge"),
+        .init(
+          symbol: "contextualmenu.and.cursorarrow",
+          words: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner"
+        ),
         .init(symbol: "hand.pinch", words: "Pinch to zoom the picture"),
+        .init(
+          symbol: "arrow.up.and.down.and.arrow.left.and.right",
+          words: "In Touch mode, two fingers move a zoomed picture"
+        ),
         .init(symbol: "character.book.closed", words: "Three-finger tap to look up a word"),
         .init(symbol: "rectangle.on.rectangle", words: "Three fingers sideways on the screen to switch desktops"),
         .init(
@@ -20,7 +29,7 @@
         .init(
           symbol: "rectangle.and.hand.point.up.left",
           words: """
-            In Trackpad mode, a finger on or around the picture moves the pointer; \
+            In Trackpad mode, a finger on the pad moves the pointer and a touch on the picture puts it there; \
             tap, then touch and move, to drag
             """
         ),

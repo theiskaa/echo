@@ -92,6 +92,13 @@ nonisolated struct TwoFingerPan {
     return pinches == true
   }
 
+  /// The fingers began to pan the picture before they spread: they never pinch while they stay down.
+  mutating func panned() {
+    if pinches == nil {
+      pinches = false
+    }
+  }
+
   /// The pinch ended.
   mutating func pinchEnded() {
     pinches = nil

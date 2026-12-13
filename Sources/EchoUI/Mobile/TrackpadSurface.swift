@@ -3,10 +3,13 @@ import SwiftUI
 /// The trackpad under the picture: one surface as wide as the picture, with its corner, set a little into the page,
 /// darkening a touch to its foot, its top edge lit and a hairline round it. It is the trackpad while the person
 /// controls in Trackpad mode, and what the watching card stands on before. A tap to click dips it for a moment, as a
-/// trackpad gives under a press; with Reduce Motion it only dims for that moment.
+/// trackpad gives under a press; with Reduce Motion it only dims for that moment. While it is the trackpad its own
+/// places show on it (``PadPlacesView``).
 struct TrackpadSurface: View {
   /// Counts the taps that clicked on it: each new one dips it.
   let presses: Int
+  /// Its corner and strip; nil while it shows none, as under the watching card.
+  var places: PadPlacesState?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -18,6 +21,13 @@ struct TrackpadSurface: View {
       .overlay {
         shape
           .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
+      }
+      .overlay {
+        if let places {
+          PadPlacesView(state: places)
+            .clipShape(shape)
+            .transition(.opacity)
+        }
       }
       .overlay(alignment: .top) {
         // The lit top edge, inside the corner's curve.

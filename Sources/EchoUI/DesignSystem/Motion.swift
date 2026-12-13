@@ -26,6 +26,8 @@ public enum Motion {
   public static let glyphSettle = 0.2
   /// A change of state on the card: a message giving way to the picture.
   public static let crossFade = 0.15
+  /// The pad's corner or strip fading to nearly nothing once first used: slow, so it is seen to go.
+  static let placeFade = 0.6
   /// One breath of the glyph while connecting, in seconds.
   public static let breath = 1.2
   /// The glyph's dimmest while breathing.

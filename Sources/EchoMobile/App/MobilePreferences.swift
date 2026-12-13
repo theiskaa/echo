@@ -13,7 +13,7 @@ import Observation
 /// Mode and Low Data Mode, the names and icons chosen for the Macs, the keys row as the person arranged it with their
 /// own shortcuts, whether its middle has shown that it scrolls, the zoom each Mac's displays were last left at, the
 /// zoom the picture zooms to as the keyboard comes over text too small to type into, how fast Trackpad mode's pointer
-/// goes, and the Macs each paired Mac said its tailnet has.
+/// goes, the places on Trackpad mode's pad as the person has them, and the Macs each paired Mac said its tailnet has.
 @Observable
 final class MobilePreferences {
   nonisolated private enum Key {
@@ -41,6 +41,9 @@ final class MobilePreferences {
     static let tailnets = "tailnets"
     static let trackingSpeed = "trackingSpeed"
     static let trackpadLesson = "trackpadLessonDone"
+    static let leftHanded = "leftHanded"
+    static let padCornerUsed = "padCornerUsed"
+    static let padStripUsed = "padStripUsed"
   }
 
   // The zoom to type at first: 100%.
@@ -177,6 +180,16 @@ final class MobilePreferences {
     didSet { defaults.set(trackingSpeed.rawValue, forKey: Key.trackingSpeed) }
   }
 
+  /// The places on Trackpad mode's pad as the person has them: on its left with Left Hand on in Settings › Touch, and
+  /// whether its corner and its strip were ever used, as each shows faintly until it first is.
+  var padPlaces: PadPlacesState {
+    didSet {
+      defaults.set(padPlaces.leftHanded, forKey: Key.leftHanded)
+      defaults.set(padPlaces.cornerUsed, forKey: Key.padCornerUsed)
+      defaults.set(padPlaces.stripUsed, forKey: Key.padStripUsed)
+    }
+  }
+
   /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
   var tailnets: KeptTailnets {
     // Lists that can't be written leave the ones last kept for the next launch.
@@ -228,6 +241,11 @@ final class MobilePreferences {
     keyRowNudged = defaults.bool(forKey: Key.keyRowNudged)
     typingZoom = defaults.double(forKey: Key.typingZoom)
     trackingSpeed = TrackingSpeed(step: defaults.integer(forKey: Key.trackingSpeed))
+    padPlaces = PadPlacesState(
+      leftHanded: defaults.bool(forKey: Key.leftHanded),
+      cornerUsed: defaults.bool(forKey: Key.padCornerUsed),
+      stripUsed: defaults.bool(forKey: Key.padStripUsed)
+    )
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = defaults.kept(forKey: Key.zooms) ?? [:]
     macLooks = macs.looks

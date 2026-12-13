@@ -67,6 +67,7 @@ enum MobilePresenter {
   ///   - lesson: The trackpad lesson's step under way, while it runs; it shows only while the room is a trackpad.
   ///   - lessonSteps: How many of the lesson's steps were passed, each of which is felt.
   ///   - padPresses: How many taps clicked on the trackpad, each of which dips its pad.
+  ///   - padPlaces: The pad's corner and strip as the person has them.
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
@@ -105,6 +106,7 @@ enum MobilePresenter {
     lesson: PadGesture? = nil,
     lessonSteps: Int = 0,
     padPresses: Int = 0,
+    padPlaces: PadPlacesState = PadPlacesState(),
     shownHeight: CGFloat? = nil,
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
@@ -239,6 +241,7 @@ enum MobilePresenter {
           lesson: lesson,
           lessonSteps: lessonSteps,
           padPresses: padPresses,
+          padPlaces: padPlaces,
           shownHeight: shown.chrome.scale == .fit ? nil : shownHeight
         )
       },
@@ -383,6 +386,7 @@ enum MobilePresenter {
     lesson: PadGesture?,
     lessonSteps: Int,
     padPresses: Int,
+    padPlaces: PadPlacesState,
     shownHeight: CGFloat?
   ) -> MobilePictureState {
     var chrome = visit.chrome
@@ -407,6 +411,7 @@ enum MobilePresenter {
     picture.lesson = practising ? lesson.map { TrackpadLessonPresenter.state($0, mac: chrome.name) } : nil
     picture.lessonSteps = lessonSteps
     picture.padPresses = padPresses
+    picture.padPlaces = padPlaces
     picture.shownHeight = shownHeight
     picture.switches = visit.switches
     picture.watching = watching

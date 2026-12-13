@@ -1,5 +1,5 @@
 /// Touch in Settings on iOS: how fingers point on a Mac the person picked no way for, how fast Trackpad mode's pointer
-/// goes, and the way to the gestures on the Mac's picture.
+/// goes, on which side the pad's corner and strip stand, and the way to the gestures on the Mac's picture.
 public struct MobileTouchSettingsState: Equatable, Sendable {
   /// "Pointing", over the choice.
   public var pointingTitle: String
@@ -11,6 +11,8 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
   public var trackingSpeedTitle: String
   /// How fast Trackpad mode's pointer goes.
   public var trackingSpeed: SliderRowState
+  /// Left Hand: the switch that stands the pad's corner and strip on its left.
+  public var leftHanded: SwitchRowState
   /// "Gestures", the row that opens the list of gestures.
   public var gestures: String
   /// The way to the trackpad's lesson again.
@@ -23,6 +25,7 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     pointingFootnote: String,
     trackingSpeedTitle: String,
     trackingSpeed: SliderRowState,
+    leftHanded: SwitchRowState,
     gestures: String,
     lesson: LessonAgainState
   ) {
@@ -31,6 +34,7 @@ public struct MobileTouchSettingsState: Equatable, Sendable {
     self.pointingFootnote = pointingFootnote
     self.trackingSpeedTitle = trackingSpeedTitle
     self.trackingSpeed = trackingSpeed
+    self.leftHanded = leftHanded
     self.gestures = gestures
     self.lesson = lesson
   }

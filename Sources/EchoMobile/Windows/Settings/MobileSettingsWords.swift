@@ -168,6 +168,14 @@ enum MobileSettingsWords {
       comment: "Settings › Touch: Tracking Speed's step as VoiceOver reads it, counted from the slowest"
     )
   }
+  static let leftHanded = String(
+    localized: "Left Hand",
+    comment: "Settings › Touch: the switch that puts the trackpad's right-click corner and scroll strip on its left"
+  )
+  static let leftHandedDetail = String(
+    localized: "The pad's right-click corner and scroll strip are on its left.",
+    comment: "Settings › Touch: under Left Hand, what it does"
+  )
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"

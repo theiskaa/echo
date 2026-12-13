@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoUI
+  import EchoWire
   import SwiftUI
   import UIKit
   import os
@@ -250,15 +251,30 @@
       }
     }
 
-    /// VoiceOver's actions on the stage: its ways to zoom, and while zoomed past Fit, its ways to move the view.
+    /// VoiceOver's actions on the stage: while the person controls the Mac, Right Click at the pointer, as the pad's
+    /// corner and a hold do; its ways to zoom; and while zoomed past Fit, its ways to move the view.
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
       get {
         let zoomed = layout.map { !$0.fits } ?? false
-        return zoomActions + (zoomed ? moveActions : [])
+        let controlling = pane?.input.controlling == true
+        return (controlling ? [rightClickAction] : []) + zoomActions + (zoomed ? moveActions : [])
       }
       set {
         super.accessibilityCustomActions = newValue
       }
+    }
+
+    /// Right Click, as VoiceOver asks: a right click where the Mac's pointer was last sent.
+    ///
+    /// - Returns: Whether it clicked; not while watching.
+    @discardableResult
+    func rightClickAtPointer() -> Bool {
+      guard let input = pane?.input else {
+        return false
+      }
+      let size = canvas.bounds.size
+      let time = Duration.seconds(CACurrentMediaTime())
+      return input.tap(Click.secondary, at: input.pointerPoint(in: size), in: size, time: time, fingers: false) != nil
     }
 
     /// VoiceOver's ways to move the view while zoomed: up, down, left and right, each by most of what shows.

@@ -202,9 +202,29 @@ extension StageInput {
     send(pointer.move(to: point, in: picture))
   }
 
-  /// Two fingers on the glass scrolled, as far on the Mac as they moved over the picture. In Touch mode the pointer
-  /// goes to their middle as they begin, so the Mac scrolls what is under them; in Trackpad mode it scrolls where the
-  /// pointer is.
+  /// A finger on the picture in Trackpad mode, where a pad stands under it, puts the pointer under it and clicks
+  /// nothing: the eye aims, and the pad refines and clicks. A tap before it arms no drag.
+  ///
+  /// - Parameters:
+  ///   - point: Where the finger is, in the picture's own points.
+  ///   - picture: The picture's size.
+  /// - Returns: Where the pointer is now; nil while watching.
+  @discardableResult
+  func pointerPlaced(at point: CGPoint, in picture: CGSize) -> CGPoint? {
+    note(.touch)
+    guard controlling else {
+      return nil
+    }
+    closeTray()
+    touch.forgetTap()
+    touch.cursor.put(at: point, in: picture)
+    send(pointer.move(to: point, in: picture))
+    return touch.cursor.point(in: picture)
+  }
+
+  /// Fingers on the glass scrolled, as far on the Mac as they moved over the picture: Touch mode's one finger, and
+  /// Trackpad mode's two or one from the pad's strip. In Touch mode the pointer goes to their middle as they begin, so
+  /// the Mac scrolls what is under them; in Trackpad mode it scrolls where the pointer is.
   ///
   /// - Parameters:
   ///   - translation: Their movement since the last, in the stage's points.
@@ -241,7 +261,7 @@ extension StageInput {
     }
   }
 
-  /// Two fingers lifted from a scroll: whether it coasts, at the speed they had over the picture, as the stage's
+  /// Fingers lifted from a scroll: whether it coasts, at the speed they had over the picture, as the stage's
   /// refreshes then step it.
   ///
   /// - Parameters:
