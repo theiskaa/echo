@@ -30,10 +30,12 @@ final class InputPosterScrollTests {
   func displaySwitch() async throws {
     let poster = try scrolling()
     async let working: Void = poster.work()
+    await settle(poster)
     poster.show(Self.other)
     poster.post(.scroll(Self.scroll(.ended)))
     poster.show(Self.display)
     poster.post(.scroll(Self.scroll(.began)))
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
@@ -43,9 +45,11 @@ final class InputPosterScrollTests {
   func letGo() async throws {
     let poster = try scrolling()
     async let working: Void = poster.work()
+    await settle(poster)
     poster.post(.letGo(LetGo()))
     poster.post(.scroll(Self.scroll(.ended)))
     poster.post(.scroll(Self.coast(.ended)))
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
@@ -55,9 +59,11 @@ final class InputPosterScrollTests {
   func lock() async throws {
     let poster = try scrolling()
     async let working: Void = poster.work()
+    await settle(poster)
     poster.lock(true)
     poster.lock(false)
     poster.post(.scroll(Self.scroll(.ended)))
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
@@ -67,6 +73,8 @@ final class InputPosterScrollTests {
   func end() async throws {
     let poster = try scrolling()
     async let working: Void = poster.work()
+    await settle(poster)
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
@@ -76,9 +84,12 @@ final class InputPosterScrollTests {
   func endedOnce() async throws {
     let poster = try scrolling()
     async let working: Void = poster.work()
+    await settle(poster)
     poster.post(.scroll(Self.scroll(.ended)))
     poster.post(.scroll(Self.coast(.ended)))
+    await settle(poster)
     poster.post(.letGo(LetGo()))
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all == ["began", "momentum began", "ended", "momentum ended"])
@@ -93,6 +104,7 @@ final class InputPosterScrollTests {
     poster.post(.scroll(Self.scroll(.changed)))
     poster.post(.scroll(Self.scroll(.ended)))
     poster.post(.scroll(Self.coast(.ended)))
+    await settle(poster)
     poster.finish()
     await working
     #expect(events.all.isEmpty)
@@ -107,9 +119,11 @@ final class InputPosterScrollTests {
     async let working: Void = poster.work()
     poster.show(Self.display)
     poster.post(.click(try #require(Click(button: Click.primary, down: true, count: 1, x: 100, y: 100))))
+    await settle(poster)
     poster.show(Self.other)
     poster.post(.pointer(try #require(Pointer(x: 900, y: 900, buttons: [.left]))))
     poster.post(.click(try #require(Click(button: Click.primary, down: false, count: 1, x: 900, y: 900))))
+    await settle(poster)
     poster.finish()
     await working
     let presses = events.all
@@ -125,6 +139,12 @@ final class InputPosterScrollTests {
     poster.post(.scroll(Self.scroll(.began)))
     poster.post(.scroll(Self.coast(.began)))
     return poster
+  }
+
+  // Waits until everything posted so far has had its turn, as an empty drop goes after it: the end and a let go cut
+  // whatever still waits in the queue.
+  private func settle(_ poster: InputPoster) async {
+    _ = await poster.drop([], at: .zero)
   }
 
   private func makePoster() throws -> InputPoster {
