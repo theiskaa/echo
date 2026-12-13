@@ -193,6 +193,85 @@ struct PictureStreamTests {
     for await _ in ends.frames {}
   }
 
+  @Test("a stream runs from its first picture, as macOS may deliver pictures long before its start returns")
+  func runsFromItsFirstPicture() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var frames = ends.frames.makeAsyncIterator()
+    streams.hold(.start)
+    async let started = picture.start(for: viewport)
+    let start = await streams.waiting(.start)
+    await streams.capture(from: 1)
+    #expect(try await started == StreamStarted(generation: 1, display: 1, width: 64, height: 48))
+    #expect(await frames.next()?.isKey == true)
+    start?.open()
+    await picture.finish()
+  }
+
+  @Test(
+    "a start given up as its session ends returns at once, though its stream's start never does, and that stream stops without being waited for"
+  )
+  func givenUpWhileStarting() async throws {
+    let picture = picture()
+    streams.hold(.start)
+    streams.hold(.stop)
+    let starting = Task { try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    starting.cancel()
+    await #expect(throws: HostError.captureFailed) {
+      try await starting.value
+    }
+    await streams.waiting(.stop)?
+      .open()
+    #expect(await streams.stopped() == 1)
+    await streams.capture(from: 1)
+    #expect(streams.encodes == 0)
+    start?.open()
+    await picture.finish()
+  }
+
+  @Test("a picture finished while its stream runs and that stream's start is still out doesn't wait on its stop")
+  func finishedWhileTheStartIsOut() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    streams.hold(.start)
+    async let started = picture.start(for: viewport)
+    let start = await streams.waiting(.start)
+    await streams.capture(from: 1)
+    _ = try await started
+    streams.hold(.stop)
+    await picture.finish()
+    for await _ in ends.frames {}
+    await streams.waiting(.stop)?
+      .open()
+    #expect(await streams.stopped() == 1)
+    start?.open()
+  }
+
+  @Test(
+    "a start replaced while its stream's start never returns fails at once, and that start failing late leaves the newer one to run from its first picture"
+  )
+  func replacedWhileStarting() async throws {
+    let picture = picture()
+    streams.hold(.start)
+    streams.hold(.stop)
+    async let first = Result { () async throws(HostError) in try await picture.start(for: viewport) }
+    let start = await streams.waiting(.start)
+    async let second = picture.start(for: Viewport(display: 2, width: 64, height: 48))
+    let next = await streams.waiting(.start)
+    #expect(await first == .failure(.captureFailed))
+    streams.starts.withLock { $0 = .captureFailed }
+    start?.open()
+    await streams.waiting(.stop)?
+      .open()
+    #expect(await streams.stopped() == 1)
+    await streams.capture(from: 2)
+    #expect(try await second.display == 2)
+    streams.letThrough(.stop)
+    next?.open()
+    await picture.finish()
+  }
+
   @Test("once finished, a viewport starts nothing")
   func finished() async throws {
     let picture = picture()

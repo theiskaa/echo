@@ -35,6 +35,10 @@ actor Picture {
   private(set) var life = StreamLife<Running>()
   var line = FrameLine()
   var wake: (at: UInt64, task: Task<Void, Never>)?
+  // The stream whose start is waited on, by its number, and the wait.
+  var starting: (id: UInt64, answer: CheckedContinuation<Result<Void, HostError>, Never>)?
+  // The streams whose start hasn't returned.
+  private var unanswered: Set<UInt64> = []
 
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -126,9 +130,10 @@ actor Picture {
     }
     watchHidden()
     // Everything of the old stream goes before the first wait, so nothing that arrives meanwhile acts on it.
-    let old = change { $0.startBegan() }
+    let old = life.held
+    change { $0.startBegan() }
     defer { change { $0.startEnded() } }
-    await old?.stream.stop()
+    await letGo(old)
     guard !life.isFinished else {
       throw .captureFailed
     }
@@ -149,13 +154,14 @@ actor Picture {
       throw .captureFailed
     }
     line.prepare(size, converter: converter)
-    let id = change { $0.opened(Running(stream: stream, display: display)) }
-    let ran = await Result { () async throws(HostError) in try await stream.start() }
+    let running = Running(stream: stream, display: display)
+    let id = change { $0.opened(running) }
+    let ran = await began(stream, id)
     // Failed, finished meanwhile, or given up by a filter that couldn't be set: this start's own stream stops and
     // goes, as the picture may no longer hold it, and no picture is reported.
     let succeeded = if case .success = ran { true } else { false }
     guard change({ $0.startReturned(id, succeeded: succeeded) }) else {
-      await stream.stop()
+      await letGo((id, running))
       try ran.get()
       throw .captureFailed
     }
@@ -194,6 +200,55 @@ actor Picture {
       { [weak self] picture, at, changed in self?.deliver(picture, at, changed, under: halts) },
       { [weak self] reason in await self?.streamStopped(reason, under: halts) }
     )
+  }
+
+  // Waits until the stream runs: its start returns, or its first picture arrives first, as ScreenCaptureKit at times
+  // delivers pictures long before its start returns (2 min 44 s once on macOS 27.0.1, where a start returns in about
+  // 30 ms). Cancelled, as the session ends, or halted, it gives up at once, as that start may never return.
+  private func began(_ stream: Streaming.Stream, _ id: UInt64) async -> Result<Void, HostError> {
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { answer in
+        starting = (id, answer)
+        unanswered.insert(id)
+        // Unstructured: ScreenCaptureKit's start can't be cancelled, and nothing waits on it once the stream runs or
+        // the start is given up.
+        Task {
+          let ran = await Result { () async throws(HostError) in try await stream.start() }
+          self.unanswered.remove(id)
+          self.began(id, ran)
+        }
+      }
+    } onCancel: {
+      // Unstructured: a hop to this actor from the cancellation, which can't wait.
+      Task { await self.began(id, .failure(.captureFailed)) }
+    }
+  }
+
+  /// The wait for a stream's start ends, if it still waits.
+  ///
+  /// - Parameters:
+  ///   - id: The stream.
+  ///   - outcome: Whether it runs.
+  func began(_ id: UInt64, _ outcome: Result<Void, HostError>) {
+    guard let starting, starting.id == id else {
+      return
+    }
+    self.starting = nil
+    starting.answer.resume(returning: outcome)
+  }
+
+  // Stops a stream the picture let go. One whose start hasn't returned isn't waited for: macOS answers its stop only
+  // after that start, which may never come, and a session ending waits on this.
+  private func letGo(_ held: (id: UInt64, stream: Running)?) async {
+    guard let (id, running) = held else {
+      return
+    }
+    guard !unanswered.contains(id) else {
+      // Unstructured: the stop runs to its end on its own.
+      Task { await self.stop(running) }
+      return
+    }
+    await running.stream.stop()
   }
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
@@ -274,8 +329,9 @@ actor Picture {
       hidden.unwatch(watching)
     }
     watching = nil
-    let running = change { $0.finish() }
-    await running?.stream.stop()
+    let held = life.held
+    change { $0.finish() }
+    await letGo(held)
     send.finish()
     detach()
   }
@@ -297,9 +353,10 @@ actor Picture {
   ///   - notice: What the viewer is told.
   ///   - ending: The change that halts the picture and gives the stream to stop.
   func stop(telling notice: Notice, by ending: (inout StreamLife<Running>) -> Running?) async {
+    let held = life.held
     let running = change(ending)
     notify(notice)
-    await running?.stream.stop()
+    await letGo(running.flatMap { _ in held })
   }
 
   /// Every change to where the capture stands goes through here: a halt forgets the frames of the stream before, and
@@ -313,6 +370,10 @@ actor Picture {
     let result = transition(&life)
     if life.halts != before.halts {
       forgetFrames()
+      // A halt ends a start still waited on: its stream doesn't run.
+      if let starting {
+        began(starting.id, .failure(.captureFailed))
+      }
     }
     if life.told != before.told, let watching {
       hidden.left(out: life.told, by: watching)
