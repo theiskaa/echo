@@ -49,6 +49,51 @@ struct VisitDisplayInputTests {
     #expect(try await Self.next(on: mac) == "click")
   }
 
+  @Test(
+    "a picture drawn before the start of its own generation lets a press land once that start comes",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func drawnBeforeItsStart() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
+    try await mac.video.send(.picture())
+    await eventually { visit.state.watched?.drawnGeneration == 1 }
+    #expect(!visit.state.placesInput)
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    await eventually { visit.state.placesInput }
+  }
+
+  @Test(
+    "a display asked for again, A to B and back to A, waits for the picture of A's new start, never A's old one",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func backToTheFirstWaitsForItsNewPicture() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.state.placesInput }
+    visit.send(.showDisplay(1))
+    visit.send(.showDisplay(0))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 3, display: 1, width: 64, height: 64)))
+    await eventually { visit.state.watched?.stream?.generation == 3 }
+    #expect(!visit.state.placesInput)
+    try await mac.video.send(.picture(id: 2, generation: 3))
+    await eventually { visit.state.placesInput }
+  }
+
   // The kind of the next key or click the Mac gets, past the acknowledgements of frames and anything else.
   private static func next(on mac: Link) async throws -> String {
     while true {

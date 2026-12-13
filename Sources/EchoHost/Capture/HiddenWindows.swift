@@ -54,13 +54,18 @@ public final class HiddenWindows: Sendable {
     change { $0.numbers.insert(UInt32(truncatingIfNeeded: number)).inserted }
   }
 
-  /// Stops leaving a window out, as it closes; it is required no longer, and a wait for it is answered no.
+  /// Stops leaving a window out, as it closes; it is required no longer, and a wait for it is answered no. No picture
+  /// counts as leaving it out from now, as the filter that lets it back is on its way: one hidden again is waited on
+  /// until a filter taken after that leaves it out.
   ///
   /// - Parameter number: Its window number.
   public func unhide(_ number: Int) {
     let number = UInt32(truncatingIfNeeded: number)
     let waiting = state.withLock { state in
       state.required.remove(number)
+      for token in state.leftOut.keys {
+        state.leftOut[token]?.remove(number)
+      }
       return state.take { $0 == number }
     }
     for answer in waiting {

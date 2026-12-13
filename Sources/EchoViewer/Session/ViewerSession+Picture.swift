@@ -172,14 +172,18 @@ extension ViewerSession {
   }
 
   // A frame of this session reached the window: from now on it shows the picture rather than Connecting, and input
-  // that lands at a place goes to the display it is of.
+  // that lands at a place goes to the display it is of, once the start of its generation says which that is.
   func pictureDrawn(_ tag: PictureTag) {
     let stream = watching?.stream
-    let display = stream?.generation == tag.generation ? stream?.display : watching?.drawnDisplay
-    guard watching?.pictureShown == false || watching?.drawnDisplay != display else {
+    let display = stream?.generation == tag.generation ? stream?.display : nil
+    guard
+      watching?.pictureShown == false || watching?.drawnGeneration != tag.generation
+        || watching?.drawnDisplay != display
+    else {
       return
     }
     watching?.pictureShown = true
+    watching?.drawnGeneration = tag.generation
     watching?.drawnDisplay = display
     publish()
   }

@@ -31,6 +31,8 @@ public struct Watching: Equatable, Sendable {
   /// The display the picture last drawn is of, once one of a picture the Mac started has drawn: input that lands at a
   /// place goes only while it is the display asked for.
   public var drawnDisplay: UInt32?
+  /// The generation of the picture drawn last, whose start may come after it: the display it is of is known from then.
+  public var drawnGeneration: UInt32?
   /// Whether the picture was asked for again, until it starts or fails again.
   public var retrying = false
   /// Whether something was copied there that macOS there wouldn't let Echo read.
@@ -95,17 +97,16 @@ public struct Watching: Equatable, Sendable {
     display = displays.list.first { $0.id == display?.id } ?? displays.list.first
   }
 
-  /// A picture started, of the display it names, so any earlier problem with it is over. One of another display than
-  /// the picture drawn last means the Mac's input goes there now, so none lands at a place until its picture draws.
+  /// A picture started, of the display it names, so any earlier problem with it is over. The Mac's input goes to that
+  /// display now, so none lands at a place until a picture of this start's own generation draws, as one may have
+  /// before its start came; never by a picture of an earlier start, even of the same display.
   ///
   /// - Parameter started: The stream that started.
   public mutating func pictureStarted(_ started: StreamStarted) {
     pictureProblem = nil
     retrying = false
     stream = started
-    if drawnDisplay != started.display {
-      drawnDisplay = nil
-    }
+    drawnDisplay = drawnGeneration == started.generation ? started.display : nil
     display = displays.first { $0.id == started.display } ?? display
   }
 

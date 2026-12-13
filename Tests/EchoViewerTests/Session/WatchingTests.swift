@@ -48,13 +48,15 @@ struct WatchingTests {
     #expect(watching.pictureProblem == nil)
   }
 
-  @Test("a picture of another display started forgets the display drawn, and one of the same keeps it")
+  @Test("a picture started is the display drawn only once a picture of its own generation drew, before it or after")
   func drawnDisplayForgotten() {
     var watching = Watching(name: "work")
-    watching.drawnDisplay = 1
+    watching.drawnGeneration = 2
     watching.pictureStarted(StreamStarted(generation: 2, display: 1, width: 10, height: 10))
     #expect(watching.drawnDisplay == 1)
     watching.pictureStarted(StreamStarted(generation: 3, display: 2, width: 10, height: 10))
+    #expect(watching.drawnDisplay == nil)
+    watching.pictureStarted(StreamStarted(generation: 4, display: 1, width: 10, height: 10))
     #expect(watching.drawnDisplay == nil)
   }
 
