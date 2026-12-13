@@ -47,6 +47,22 @@ struct HostSessionEndTests {
     _ = await session
   }
 
+  @Test("a Mac turned away whose link never takes the goodbye is let go once the goodbye's time passes")
+  func turnedAwayGoodbyeBounded() async {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let fault = LinkFault()
+    let clock = ManualClock()
+    fault.hold()
+    async let said: Void = HostSession.sayGoodbye(on: host.held(by: fault)) { try await clock.sleep(for: $0) }
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HostSession.goodbye)
+    await eventually { clock.sleeping == 1 }
+    clock.advance(by: HostSession.goodbye)
+    await said
+    close()
+    fault.release()
+  }
+
   @Test("handed over to the same viewer's next session, the picture is left running for it, the goodbye still told")
   func handedOver() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

@@ -34,4 +34,42 @@ extension ViewerSessionTests {
     _ = await run
     reader.cancel()
   }
+
+  @Test("frames past a full queue for a decoder that stopped are left out until a key frame, asked for once")
+  func stoppedDecoderBounded() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let session = try makeSession { _ in }
+    let decode = FrameQueue<(Frame, FrameRecord)>(startsAfresh: { $0.0.flags.contains(.keyFrame) })
+    let receiving = Task { try await session.receive(viewer, into: decode) }
+    let key = Frame.picture(id: 1)
+    try await host.video.send(key)
+    let following = try #require(
+      Frame(
+        id: 2,
+        generation: key.generation,
+        flags: [],
+        qp: key.qp,
+        capturedAt: key.capturedAt,
+        encodedAt: key.encodedAt,
+        parameterSets: [],
+        units: key.units
+      )
+    )
+    for _ in 0..<200 {
+      try await host.video.send(following)
+    }
+    var asked = 0
+    while asked == 0 {
+      if case .keyFrameRequest = try await host.control.receive() {
+        asked += 1
+      }
+    }
+    #expect(decode.count <= 120)
+    try await host.video.send(key)
+    await eventually { decode.count == 1 }
+    #expect(decode.count == 1)
+    close()
+    receiving.cancel()
+    _ = try? await receiving.value
+  }
 }

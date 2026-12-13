@@ -77,7 +77,10 @@ extension HostSession {
   ///   - link: The viewer's link.
   ///   - pause: The clock's sleep.
   static func sayGoodbye(on link: Link, pause: @escaping @Sendable (Duration) async throws -> Void) async {
-    try? await link.control.send(.notice(.ended))
+    // A send the viewer never takes is given up too, so a Mac turned away can't hold up the end of sharing.
+    await within(goodbye, pause: pause) {
+      try? await link.control.send(.notice(.ended))
+    }
     await awaitClose(of: link, within: goodbye, pause: pause)
   }
 

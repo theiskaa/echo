@@ -41,6 +41,12 @@ actor Picture {
   // The streams whose start hasn't returned.
   private var unanswered: Set<UInt64> = []
 
+  /// How long a stream's start is waited for before the picture fails and the viewer can try again: well past the
+  /// 30 ms a start takes, and a start that delivers pictures first counts as begun at its first.
+  static let startLasts = Duration.seconds(10)
+  /// How long a stream's resize or stop is waited for before the picture goes on without its answer.
+  static let answerLasts = Duration.seconds(2)
+
   // Unsafe: the queue lives as long as this actor, which holds it.
   nonisolated var unownedExecutor: UnownedSerialExecutor {
     unsafe queue.asUnownedSerialExecutor()
@@ -209,9 +215,20 @@ actor Picture {
 
   // Waits until the stream runs: its start returns, or its first picture arrives first, as ScreenCaptureKit at times
   // delivers pictures long before its start returns (2 min 44 s once on macOS 27.0.1, where a start returns in about
-  // 30 ms). Cancelled, as the session ends, or halted, it gives up at once, as that start may never return.
+  // 30 ms). Cancelled, as the session ends, or halted, it gives up at once, as that start may never return, and so it
+  // does once its time is up with neither.
   private func began(_ stream: Streaming.Stream, _ id: UInt64) async -> Result<Void, HostError> {
-    await withTaskCancellationHandler {
+    let pause = streaming.pause
+    // Unstructured: the start's deadline, cancelled once the start is answered.
+    let deadline = Task {
+      guard (try? await pause(Self.startLasts)) != nil else {
+        return
+      }
+      Log.picture.error("A capture start went unanswered for \(Self.startLasts); the picture fails")
+      self.began(id, .failure(.captureFailed))
+    }
+    defer { deadline.cancel() }
+    return await withTaskCancellationHandler {
       await withCheckedContinuation { answer in
         starting = (id, answer)
         unanswered.insert(id)
@@ -253,7 +270,30 @@ actor Picture {
       Task { await self.stop(running) }
       return
     }
-    await running.stream.stop()
+    guard await answered({ await running.stream.stop() }) != nil else {
+      Log.picture.error("A capture stop went unanswered for \(Self.answerLasts); it runs on by itself")
+      return
+    }
+  }
+
+  // What `work` answers within ``answerLasts``; nil when it hasn't, as ScreenCaptureKit's calls can't be cancelled and
+  // one that never answers must hold up neither the picture nor the end of a session. Past it, the work runs on.
+  private func answered<Value: Sendable>(_ work: sending @escaping () async -> Value) async -> Value? {
+    let (answers, answer) = AsyncStream<Value?>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    // Unstructured: the work runs to its end on its own, waited for only until the deadline.
+    Task { answer.yield(await work()) }
+    let pause = streaming.pause
+    // Unstructured: the deadline, cancelled once the work answers.
+    let deadline = Task {
+      if (try? await pause(Self.answerLasts)) != nil {
+        answer.yield(nil)
+      }
+    }
+    defer { deadline.cancel() }
+    for await first in answers {
+      return first
+    }
+    return nil
   }
 
   // The same display at another size: the running stream changes size in place, so the picture doesn't stop while a
@@ -282,7 +322,7 @@ actor Picture {
     forgetFrames()
     line.prepare(size, converter: converter)
     change { $0.resizeBegan(id) }
-    let resized = await running.stream.resize(size, viewport.region)
+    let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
     guard change({ $0.resizeReturned(id, succeeded: resized) }) else {
       return nil
     }

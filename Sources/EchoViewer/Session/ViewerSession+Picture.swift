@@ -7,11 +7,14 @@ import Foundation
 // once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
-  // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it.
+  // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it. Once the
+  // decoder has stopped and the frames waiting fill up, those that follow are left out until a key frame, which is
+  // asked for once, takes their place.
   nonisolated func receive(
     _ link: Link,
     into decode: FrameQueue<(Frame, FrameRecord)>
   ) async throws(LinkError) {
+    var skipping = false
     while true {
       let frame = try await link.video.receive()
       let received = HostTime.now()
@@ -19,6 +22,16 @@ extension ViewerSession {
       arrivals.arrived(at: HostTime.now())
       let record = FrameRecord(frame, received: received)
       measure.arrived(frame, at: received, bytes: record.bytes)
+      if frame.flags.contains(.keyFrame) {
+        skipping = false
+      } else if skipping || FrameBacklog.full(decode.count) {
+        if !skipping, asks.withLock({ $0.decodes }) {
+          Log.picture.error("The decoder stopped with \(decode.count) frames waiting: asked for a key frame")
+          try await link.control.send(.keyFrameRequest(KeyFrameRequest(generation: frame.generation)))
+        }
+        skipping = true
+        continue
+      }
       decode.put((frame, record))
     }
   }

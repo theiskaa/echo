@@ -262,11 +262,18 @@ public actor HostService {
   ) async throws(LinkError) {
     var tries = 1
     while true {
+      let began = elapsed()
       do throws(LinkError) {
         try await listen(paired, session)
         return
-      } catch .cantListen where tries < Self.listenTries {
-        tries += 1
+      } catch .cantListen {
+        // A listener that ran a while before it failed starts its tries again: they are for one outage, not for the
+        // service's whole life.
+        let ranAWhile = elapsed() - began > Self.listenRetry * Self.listenTries
+        guard ranAWhile || tries < Self.listenTries else {
+          throw .cantListen
+        }
+        tries = ranAWhile ? 2 : tries + 1
         Log.sharing.notice("Listening again in a moment, in case a copy of Echo quitting still holds the port")
         do {
           try await pause(Self.listenRetry)
