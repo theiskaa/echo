@@ -19,6 +19,18 @@ struct PictureGateTests {
     #expect(drawn == ["next"])
   }
 
+  @Test("a session's gate is open only while it and its visit's gate are, so nothing it sent lands after either shut")
+  func openWithItsVisit() {
+    let visit = PictureGate()
+    let ended = PictureGate(within: visit)
+    let next = PictureGate(within: visit)
+    ended.shut()
+    #expect(!ended.isOpen)
+    #expect(next.isOpen)
+    visit.shut()
+    #expect(!next.isOpen)
+  }
+
   @Test("a gate that lets every generation through passes every frame, as a Mac's does")
   func everyGeneration() {
     let gate = PictureGate(within: PictureGate())

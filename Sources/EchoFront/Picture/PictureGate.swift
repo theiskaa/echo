@@ -28,12 +28,21 @@ package final class PictureGate: Sendable {
     self.byGeneration = byGeneration
   }
 
-  /// `renderer`, drawing only while the gate is open.
+  /// `renderer`, drawing only while the gate is open, and keeping a picture that reaches the layer only while it is
+  /// still open: one sent just before it shut lands after, and is of a session or a visit that ended.
   ///
   /// - Parameter renderer: What draws the pictures.
   /// - Returns: The gated sink.
   package func sink(_ renderer: PictureRenderer) -> PictureSink {
-    renderer.sink { [self] generation, drawable, present in passes(generation, drawable: drawable, present) }
+    renderer.sink(
+      through: { [self] generation, drawable, present in passes(generation, drawable: drawable, present) },
+      lands: { [self] in isOpen }
+    )
+  }
+
+  /// Whether the gate, and every gate it opens within, is open.
+  package var isOpen: Bool {
+    open.withLock { $0 } && outer?.isOpen != false
   }
 
   /// Sends a picture to the screen if the gate, and every gate it opens within, is open, and it is of a generation
