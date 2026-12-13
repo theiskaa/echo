@@ -1,49 +1,97 @@
 import CoreGraphics
+import EchoUI
 import Testing
 
 @testable import EchoMobile
 
 struct TouchModeDefaultTests {
-  @Test("a window whose shorter side is 954 points opens in Touch, either way up")
-  func roomy() {
-    var landscape = TouchModeDefault()
-    var portrait = TouchModeDefault()
-    #expect(landscape.mode(room: CGSize(width: 1373, height: 954), picked: nil, preferred: nil) == .touch)
-    #expect(portrait.mode(room: CGSize(width: 954, height: 1373), picked: nil, preferred: nil) == .touch)
-  }
+  // A 14-inch MacBook Pro's display, in pixels.
+  private let display = CGSize(width: 3024, height: 1964)
+  // An iPad Air 13-inch's full window, sideways and upright, in points.
+  private let sideways = PictureRoom(whole: CGSize(width: 1366, height: 954))
+  private let upright = PictureRoom(whole: CGSize(width: 1024, height: 1296))
+  // An iPad mini's full window upright, with the keys row under the picture.
+  private let miniUpright = PictureRoom(whole: CGSize(width: 728, height: 1050), row: 52)
+  // An upright phone's window, and the same phone held sideways.
+  private let phone = PictureRoom(whole: CGSize(width: 386, height: 700))
+  private let phoneSideways = PictureRoom(whole: CGSize(width: 830, height: 330))
 
-  @Test("a window whose shorter side is 402 points opens in Trackpad")
-  func narrow() {
+  @Test("an iPad window held sideways opens in Touch")
+  func iPadSideways() {
     var rule = TouchModeDefault()
-    #expect(rule.mode(room: CGSize(width: 402, height: 874), picked: nil, preferred: nil) == .trackpad)
+    #expect(rule.mode(room: sideways, display: display, picked: nil, preferred: nil) == .touch)
   }
 
-  @Test("a Mac the person set to Trackpad opens in Trackpad in any window, and one set to Touch in Touch")
+  @Test("an iPad window held upright opens in Trackpad, the pad under the picture, on every iPad")
+  func iPadUpright() {
+    var large = TouchModeDefault()
+    var mini = TouchModeDefault()
+    #expect(large.mode(room: upright, display: display, picked: nil, preferred: nil) == .trackpad)
+    #expect(mini.mode(room: miniUpright, display: display, picked: nil, preferred: nil) == .trackpad)
+  }
+
+  @Test("an upright window with no room for the pad under the picture points as its size says")
+  func uprightWithoutRoom() {
+    var rule = TouchModeDefault()
+    let tall = CGSize(width: 1000, height: 1600)
+    #expect(rule.mode(room: upright, display: tall, picked: nil, preferred: nil) == .touch)
+  }
+
+  @Test("a roomy upright window waits for the display's shape before it says, and a narrow or sideways one doesn't")
+  func uprightWaitsForTheDisplay() {
+    var rule = TouchModeDefault()
+    var narrow = TouchModeDefault()
+    #expect(rule.mode(room: upright, display: nil, picked: nil, preferred: nil) == nil)
+    #expect(rule.mode(room: sideways, display: nil, picked: nil, preferred: nil) == .touch)
+    #expect(rule.mode(room: upright, display: display, picked: nil, preferred: nil) == .trackpad)
+    #expect(narrow.mode(room: phone, display: nil, picked: nil, preferred: nil) == .trackpad)
+  }
+
+  @Test("a phone opens in Trackpad either way up")
+  func phoneEitherWay() {
+    var rule = TouchModeDefault()
+    #expect(rule.mode(room: phone, display: display, picked: nil, preferred: nil) == .trackpad)
+    #expect(rule.mode(room: phoneSideways, display: display, picked: nil, preferred: nil) == .trackpad)
+  }
+
+  @Test("turning the iPad switches the way, and turning it back brings the first back")
+  func turnSwitches() {
+    var rule = TouchModeDefault()
+    #expect(rule.mode(room: sideways, display: display, picked: nil, preferred: nil) == .touch)
+    #expect(rule.mode(room: upright, display: display, picked: nil, preferred: nil) == .trackpad)
+    #expect(rule.mode(room: sideways, display: display, picked: nil, preferred: nil) == .touch)
+  }
+
+  @Test("what a way up said stays for the visit as the window's size or the keys row changes, until the device turns")
+  func keptWhileTheSameWayUp() {
+    var rule = TouchModeDefault()
+    #expect(rule.mode(room: sideways, display: display, picked: nil, preferred: nil) == .touch)
+    let small = PictureRoom(whole: CGSize(width: 500, height: 320))
+    #expect(rule.mode(room: small, display: display, picked: nil, preferred: nil) == .touch)
+    #expect(rule.mode(room: upright, display: display, picked: nil, preferred: nil) == .trackpad)
+    let crowded = PictureRoom(whole: CGSize(width: 1024, height: 1100), row: 400)
+    #expect(rule.mode(room: crowded, display: display, picked: nil, preferred: nil) == .trackpad)
+  }
+
+  @Test("a Mac the person set to Trackpad or Touch points that way whichever way up")
   func picked() {
     var rule = TouchModeDefault()
-    #expect(rule.mode(room: CGSize(width: 1373, height: 954), picked: .trackpad, preferred: nil) == .trackpad)
-    #expect(rule.mode(room: CGSize(width: 402, height: 874), picked: .touch, preferred: nil) == .touch)
+    #expect(rule.mode(room: sideways, display: display, picked: .trackpad, preferred: nil) == .trackpad)
+    #expect(rule.mode(room: upright, display: display, picked: .touch, preferred: nil) == .touch)
+    #expect(rule.mode(room: upright, display: nil, picked: .touch, preferred: nil) == .touch)
   }
 
-  @Test("a Mac with no pick points as Settings says, in any room")
+  @Test("a Mac with no pick points as Settings says, whichever way up")
   func preferred() {
-    var trackpad = TouchModeDefault()
-    var touch = TouchModeDefault()
-    #expect(trackpad.mode(room: CGSize(width: 1373, height: 954), picked: nil, preferred: .trackpad) == .trackpad)
-    #expect(touch.mode(room: CGSize(width: 402, height: 874), picked: nil, preferred: .touch) == .touch)
+    var rule = TouchModeDefault()
+    #expect(rule.mode(room: upright, display: display, picked: nil, preferred: .touch) == .touch)
+    #expect(rule.mode(room: sideways, display: display, picked: nil, preferred: .trackpad) == .trackpad)
+    #expect(rule.mode(room: phone, display: display, picked: nil, preferred: .touch) == .touch)
   }
 
   @Test("the person's pick for a Mac wins over the way Settings says for every Mac")
   func pickWins() {
     var rule = TouchModeDefault()
-    #expect(rule.mode(room: CGSize(width: 1373, height: 954), picked: .touch, preferred: .trackpad) == .touch)
-  }
-
-  @Test("the mode worked out stays for the visit when the window's size changes, until the person picks")
-  func keptForTheVisit() {
-    var rule = TouchModeDefault()
-    #expect(rule.mode(room: CGSize(width: 1373, height: 954), picked: nil, preferred: nil) == .touch)
-    #expect(rule.mode(room: CGSize(width: 320, height: 500), picked: nil, preferred: nil) == .touch)
-    #expect(rule.mode(room: CGSize(width: 320, height: 500), picked: .trackpad, preferred: nil) == .trackpad)
+    #expect(rule.mode(room: upright, display: display, picked: .touch, preferred: .trackpad) == .touch)
   }
 }

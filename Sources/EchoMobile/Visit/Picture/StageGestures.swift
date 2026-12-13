@@ -12,9 +12,10 @@
   /// each touch, and a let go cuts every one short. What lands in the room around the picture reaches none of them, but
   /// a finger's as ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of
   /// them takes. The watch of every finger runs beside them all, as the system's do. A finger on a control over the
-  /// picture, and control starting or stopping with fingers down, hold every finger's gesture off until all lift
-  /// (``FingerHold``), and control starting or stopping cuts short what the fingers had under way, a tap waiting on a
-  /// double tap included, and a click of the secondary or middle button pressed before. A Pencil's or a pointer's touch
+  /// picture, and control starting or stopping or the way fingers point changing with fingers down, hold every
+  /// finger's gesture off until all lift (``FingerHold``), and either cuts short what the fingers had under way, a tap
+  /// waiting on a double tap or a drag included, and a click of the secondary or middle button pressed before, so
+  /// nothing one way began carries on the other way. A Pencil's or a pointer's touch
   /// on a control over the picture reaches none of them.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
@@ -200,10 +201,10 @@
       guard applied?.mode != mode || applied?.controlling != controlling else {
         return false
       }
-      let controlChanged = applied.map { $0.controlling != controlling } ?? false
+      let switched = applied != nil
       applied = (mode, controlling)
-      if controlChanged {
-        hold.controlChanged(fingersDown: watcher?.isEmpty == false)
+      if switched {
+        hold.switched(fingersDown: watcher?.isEmpty == false)
         cutFingers()
         Self.cut(clicks)
       }

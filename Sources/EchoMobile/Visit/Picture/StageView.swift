@@ -640,13 +640,14 @@
       map.pushes(.zero)
     }
 
-    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;
-    // the drawn pointer goes in Touch mode and while watching.
+    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes,
+    // with a hold's button let up; the drawn pointer goes in Touch mode and while watching.
     private func apply(_ mode: TouchMode) {
       let controlling = pane?.input.controlling == true
       guard gestures.apply(mode, controlling: controlling) else {
         return
       }
+      letGoOfHold()
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
       } else if let input = pane?.input {

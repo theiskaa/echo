@@ -31,7 +31,7 @@
     /// The pane, controlling Studio.
     ///
     /// - Parameters:
-    ///   - pointing: How fingers point on it.
+    ///   - pointing: How fingers point on it; nil for as its room says.
     ///   - shape: The size in pixels of Studio's display; nil for the samples' own.
     ///   - device: The kind of device it runs on.
     ///   - watching: Whether it only watches Studio rather than controls it.
@@ -41,7 +41,7 @@
     ///   - clock: What its timing runs on: the real clock on a device, a test's own clock in a test.
     /// - Returns: The pane.
     static func pane(
-      pointing: TouchMode,
+      pointing: TouchMode?,
       shape: CGSize?,
       device: DeviceKind,
       watching: Bool = false,
@@ -93,8 +93,11 @@
       pane.show(display: display)
       pane.input.activeChanged(true)
       pane.draw(chrome(showing: display, device: device, mode: watching ? .watching : .controlling))
-      // The way fingers point is the launch's, set here rather than worked out from the room.
-      pane.pick(pointing)
+      // The way fingers point is the launch's, set here rather than worked out from the room, unless it leaves it to
+      // the room.
+      if let pointing {
+        pane.pick(pointing)
+      }
       if caret, !watching {
         typing.begin()
       }
