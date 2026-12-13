@@ -12,19 +12,32 @@ extension StagePane {
   /// display, and the layer waits behind them, so it never shows the picture before at the new place: its first
   /// picture takes the place of a still magnified past its pixels, and the pictures that sharpen its key frame that of
   /// a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). The home's still is made of this
-  /// generation's pictures from now on, where it is of the display shown.
+  /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
+  /// shown isn't placed, nor one whose display or visit changed while the still was made; the first of the display
+  /// shown lets what lands at a place go to the Mac again. What the wait for its pictures tells acts only while it is
+  /// still the latest generation placed.
   ///
   /// - Parameter started: The generation.
-  func started(_ started: StreamStarted) async {
+  /// - Returns: Whether it was placed, so its pictures may go.
+  @discardableResult
+  func started(_ started: StreamStarted) async -> Bool {
+    if let display, started.display != display {
+      return false
+    }
     moving.started()
     if started.display == display {
       still.shows(started.generation)
     }
     let visit = visits
+    let placing = placings
     let fetched = await drawn.still()
-    // The visit ended, or another began, while the still was fetched: its generation stands on nothing.
-    guard visit == visits else {
-      return
+    // The visit ended, or another began, or another display was switched to, while the still was fetched: its
+    // generation stands on nothing.
+    guard visit == visits, placing == placings else {
+      return false
+    }
+    if started.display == display {
+      input.fence.displayShown()
     }
     // Only a still whose generation's part is known stands, where that generation showed it, and only over its own
     // display: a picture of the display before, drawn late, never covers the new one.
@@ -39,14 +52,23 @@ extension StagePane {
     pictures = CGSize(width: Int(started.width), height: Int(started.height))
     let generation = started.generation
     let wanted = still.map { StillSwap.pictures(still: CGFloat($0.image.width), spans: spans) } ?? 1
+    placings &+= 1
+    let placed = placings
     swapTimer?.cancel()
     drawn.await(generation, pictures: wanted) { [weak self] in
-      self?.waitForSharpening(generation)
+      guard let self, placings == placed else {
+        return
+      }
+      waitForSharpening(generation, placed: placed)
     } drawn: { [weak self] in
-      self?.swapTimer?.cancel()
-      self?.stage.firstDrawn()
+      guard let self, placings == placed else {
+        return
+      }
+      swapTimer?.cancel()
+      stage.firstDrawn()
     }
     stage.placed()
+    return true
   }
 
   // How many generations' parts are kept.
@@ -54,9 +76,12 @@ extension StagePane {
 
   // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
   // ``Motion/sharpenWait`` more.
-  private func waitForSharpening(_ generation: UInt32) {
+  private func waitForSharpening(_ generation: UInt32, placed: Int) {
     swapTimer?.cancel()
     swapTimer = after(Motion.sharpenWait) { pane in
+      guard pane.placings == placed else {
+        return
+      }
       pane.drawn.enough(generation)?()
     }
   }

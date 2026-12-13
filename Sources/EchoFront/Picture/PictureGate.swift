@@ -63,6 +63,13 @@ package final class PictureGate: Sendable {
     through.withLock { $0 = generation }
   }
 
+  /// Lets no generation through, the one let through until now included, until the next is let through, for a gate
+  /// that goes by generation: as another display is asked for, so no picture of the one before draws while the layer
+  /// waits for the first of the one asked for.
+  package func hold() {
+    through.withLock { $0 = nil }
+  }
+
   /// Shuts the gate: nothing more reaches the screen through it.
   package func shut() {
     open.withLock { $0 = false }

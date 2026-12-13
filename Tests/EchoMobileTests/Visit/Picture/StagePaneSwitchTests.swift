@@ -1,0 +1,162 @@
+import CoreGraphics
+import EchoFront
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StagePaneSwitchTests {
+  private let builtIn = DisplayInfo(
+    id: 1,
+    name: "",
+    pixelWidth: 3024,
+    pixelHeight: 1964,
+    pointWidth: 1512,
+    pointHeight: 982
+  )
+  // Another display of the built-in one's size.
+  private let twin = DisplayInfo(
+    id: 2,
+    name: "",
+    pixelWidth: 3024,
+    pixelHeight: 1964,
+    pointWidth: 1512,
+    pointHeight: 982
+  )
+  private let room = PictureRoom(whole: CGSize(width: 386, height: 700))
+
+  @Test("a switch to another display hides the picture of the one before until the new one's first picture draws")
+  func switchHidesTheDisplayBefore() async throws {
+    let (pane, _, _) = pane()
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    pane.stills.firstDrawn(in: pane.metalLayer)
+    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.show(display: twin)
+    #expect(pane.stills.cover.live == .hidden)
+    #expect(pane.stills.cover.whole == nil)
+    #expect(pane.stills.cover.before == nil)
+    await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
+    #expect(pane.stills.cover.live == .hidden)
+  }
+
+  @Test("a first picture told late for a generation of the display before never shows the picture after a switch")
+  func lateFirstPictureNeverShows() async throws {
+    let (pane, _, _) = pane()
+    let shown = Recorder<Bool>()
+    pane.stage.firstDrawn = { shown.record(true) }
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    // Drawn on the render queue just before the switch: what it tells reaches the main actor only after.
+    pane.drawn.drew(try #require(Self.image()), of: 8)
+    pane.show(display: twin)
+    for _ in 0..<8 {
+      await Task.yield()
+    }
+    #expect(shown.all.isEmpty)
+    #expect(pane.stills.cover.live == .hidden)
+  }
+
+  @Test("a start of a display other than the one shown is not placed, so its pictures never go")
+  func otherDisplayNotPlaced() async {
+    let (pane, _, _) = pane()
+    pane.show(display: builtIn)
+    pane.show(display: twin)
+    #expect(await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752)) == false)
+    #expect(await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752)))
+  }
+
+  @Test("the pointer and presses wait from a display switch until the Mac starts the display switched to")
+  func positionsWaitForTheDisplay() async throws {
+    let sent = Recorder<InputMessage>()
+    let (pane, _, _) = pane(sending: sent)
+    pane.input.show(.controlling)
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    let picture = CGSize(width: 386, height: 250)
+    pane.input.move(to: CGPoint(x: 10, y: 10), in: picture)
+    #expect(sent.all.count == 1)
+    pane.show(display: twin)
+    pane.input.move(to: CGPoint(x: 20, y: 20), in: picture)
+    #expect(sent.all.count == 1)
+    await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
+    pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
+    #expect(sent.all.count == 2)
+  }
+
+  @Test("a switch tells the Mac one viewport, once the stage has laid out at the display switched to")
+  func switchTellsOnce() async throws {
+    let (pane, told, _) = pane()
+    pane.stage.switched = { true }
+    pane.keptZoom = { $0 == 2 ? KeptZoom(zoom: 1, middle: CGPoint(x: 0.8, y: 0.8)) : nil }
+    pane.room(room)
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 402, height: 874))
+    let before = told.all.count
+    pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.2, y: 0.2))
+    pane.show(display: twin)
+    #expect(told.all.count == before)
+    let part = CGRect(x: 0.66, y: 0.5, width: 0.26, height: 0.7)
+    pane.resize(CGSize(width: 4536, height: 2946), window: CGSize(width: 402, height: 874), shown: part)
+    #expect(told.all.count == before + 1)
+    let asked = try #require(told.all.last)
+    #expect(asked.display == 2)
+    #expect(asked.region != nil)
+  }
+
+  @Test("a new size of the display shown lets go of its stills, which never stretch over the new size")
+  func resizedDisplayDropsItsStills() async throws {
+    let (pane, _, _) = pane()
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    pane.stills.firstDrawn(in: pane.metalLayer)
+    pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
+    pane.stills.firstDrawn(in: pane.metalLayer)
+    pane.drawn.drew(try #require(Self.image()), of: 8)
+    let wider = DisplayInfo(
+      id: 1,
+      name: "",
+      pixelWidth: 3456,
+      pixelHeight: 2234,
+      pointWidth: 1728,
+      pointHeight: 1117
+    )
+    pane.show(display: wider)
+    #expect(pane.stills.cover.whole == nil)
+    #expect(pane.stills.cover.before == nil)
+    #expect(pane.drawn.last().generation == nil)
+  }
+
+  // A pane over a visit, telling what it asks of the Mac, the scales it shows at, and the input it sends.
+  private func pane(
+    sending sent: Recorder<InputMessage> = Recorder()
+  ) -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
+    let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+    let told = Recorder<Viewport>()
+    let scales = Recorder<ViewerScale>()
+    var events = StageEvents.none
+    events.resized = { told.record($0) }
+    events.scale = { scales.record($0) }
+    pane.events = events
+    pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
+    pane.newSession()
+    return (pane, told, scales)
+  }
+
+  // A picture of one pixel.
+  private static func image() -> CGImage? {
+    CGContext(
+      data: nil,
+      width: 1,
+      height: 1,
+      bitsPerComponent: 8,
+      bytesPerRow: 4,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )?
+    .makeImage()
+  }
+}

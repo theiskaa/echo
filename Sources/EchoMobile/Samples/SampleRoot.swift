@@ -75,7 +75,9 @@
             shape: sample.shape,
             device: kind,
             watching: !controls,
-            caret: sample.caret
+            caret: sample.caret,
+            switching: sample.switching,
+            slow: sample.slow
           )
           pane = made
           let side = PadPlacesState(leftHanded: sample.left)
