@@ -24,14 +24,23 @@ extension StageInput {
   }
 
   /// A finger landed on the picture, once for each touch: a coast under way ends, as a finger on a Mac's trackpad ends
-  /// one, and Trackpad mode's pointer takes the finger's speed from rest. ⌘ held on the keys row is a hold from now,
-  /// for a ⌘-click, so it opens no panel of the Mac's commands, and one open closes.
+  /// one, and the stroke it lands in is a brake, whose tap clicks nothing; Trackpad mode's pointer takes the finger's
+  /// speed from rest. ⌘ held on the keys row is a hold from now, for a ⌘-click, so it opens no panel of the Mac's
+  /// commands, and one open closes.
   ///
-  /// - Parameter time: When it landed.
-  func fingerLanded(at time: Duration) {
+  /// - Parameters:
+  ///   - time: When it landed.
+  ///   - stroke: What the stroke it lands in does.
+  ///   - first: Whether it is the stroke's first finger.
+  func fingerLanded(at time: Duration, stroke: FingerStroke = .pointer(Click.primary), first: Bool = true) {
     if pointer.isCoasting {
       send(pointer.endCoast())
+      measured { $0.coastEnded(.brake, at: time) }
+      braked = true
+    } else if first {
+      braked = false
     }
+    measure { $0.landed(stroke, at: time) }
     touch.landed(at: time)
     keys.stageTouched()
   }
@@ -41,7 +50,8 @@ extension StageInput {
   /// a click and nothing after it, so a finger moving soon after only moves the pointer. While watching or covered,
   /// nothing clicks. While the trackpad's lesson is practised a tap is practice: nothing goes, it is counted with no
   /// click and leaves the keys row as it is, and fingers' tap may pass its step. Fingers' tap at Trackpad mode's
-  /// pointer is felt as a trackpad's click.
+  /// pointer is felt as a trackpad's click. Fingers' tap in a stroke that stopped a coast is only its brake, and clicks
+  /// nothing.
   ///
   /// - Parameters:
   ///   - button: The button's number for the wire: 0 for one finger, 1 for two.
@@ -49,6 +59,7 @@ extension StageInput {
   ///   - picture: The picture's size.
   ///   - time: When.
   ///   - fingers: Whether fingers tapped, rather than the Pencil's squeeze, which passes no step of the lesson.
+  ///   - corner: Whether one finger tapped in the pad's corner, which the lesson counts as itself.
   /// - Returns: Where it clicked; nil while watching or covered.
   @discardableResult
   func tap(
@@ -56,8 +67,12 @@ extension StageInput {
     at point: CGPoint,
     in picture: CGSize,
     time: Duration,
-    fingers: Bool = true
+    fingers: Bool = true,
+    corner: Bool = false
   ) -> TouchInput.Place? {
+    guard !(fingers && braked) else {
+      return nil
+    }
     let place = touch.place(point, in: picture)
     let start = clickBegins(at: place.point, in: picture, by: .touch)
     if fingers, start != .watching, case .pointer = place {
@@ -70,10 +85,12 @@ extension StageInput {
       return place
     case .goes where practising:
       if fingers {
-        practised { $0.tapped(fingers: button == Click.primary ? 1 : 2, at: $1) }
+        let tap: TrackpadLesson.Tap = corner ? .corner : button == Click.primary ? .one : .two
+        practised { $0.tapped(tap, at: $1) }
       }
       return place
     case .goes:
+      decided(.tap, at: time)
       let messages = pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach)
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
         clicked(button, at: place.point, in: picture)
@@ -104,6 +121,7 @@ extension StageInput {
     }
     if button == Click.primary {
       haptics.feel(.grab)
+      decided(.press, at: time)
     }
     return place
   }
@@ -179,7 +197,8 @@ extension StageInput {
   }
 
   /// A finger on the picture in Trackpad mode, where a pad stands under it, puts the pointer under it and clicks
-  /// nothing: the eye aims, and the pad refines and clicks. It is felt once in the stroke, not as the finger moves on.
+  /// nothing: the eye aims, and the pad refines and clicks; the clicks' row starts over. It is felt once in the stroke,
+  /// not as the finger moves on.
   ///
   /// - Parameters:
   ///   - point: Where the finger is, in the picture's own points.
@@ -193,6 +212,7 @@ extension StageInput {
     }
     closeTray()
     touch.cursor.put(at: point, in: picture)
+    pointer.startOver()
     send(pointer.move(to: point, in: picture))
     haptics.feel(.place)
     return touch.cursor.point(in: picture)
@@ -224,9 +244,7 @@ extension StageInput {
       if !practisesScroll() {
         keys.row { $0.interrupt(held: $1) }
       }
-      if case .finger(let middle) = touch.place(middle, in: picture) {
-        send(pointer.move(to: middle, in: picture))
-      }
+      tellPointer(at: middle, in: picture)
     }
     for message in pointer.touchScroll(translation, picture: picture, display: display, phase: phase) {
       send(message)
@@ -284,10 +302,22 @@ extension StageInput {
     guard !practising else {
       return
     }
-    if case .finger(let middle) = touch.place(middle, in: picture) {
-      send(pointer.move(to: middle, in: picture))
-    }
+    tellPointer(at: middle, in: picture)
     systemAction(.lookUp)
+  }
+
+  // Where fingers' gesture acts, the Mac's pointer goes first: in Touch mode to their middle; in Trackpad mode to the
+  // drawn pointer, never to the fingers, and only when the Mac wasn't told yet where it is, as at a session's start or
+  // on a display switched to. While the lesson is practised nothing goes.
+  private func tellPointer(at middle: CGPoint, in picture: CGSize) {
+    switch touch.place(middle, in: picture) {
+    case .finger(let middle):
+      send(pointer.move(to: middle, in: picture))
+    case .pointer(let drawn) where !touch.pointerTold && !practising:
+      send(pointer.move(to: drawn, in: picture))
+    case .pointer:
+      break
+    }
   }
 
   /// Fingers began a system swipe.
@@ -325,6 +355,10 @@ extension StageInput {
     note(.touch)
     let point = touch.cursor.move(finger, in: picture)
     send(pointer.move(to: point, in: picture))
+    measure {
+      $0.moved(by: hypot(finger.travel.x, finger.travel.y), at: finger.time)
+      $0.sent(at: finger.time)
+    }
     let holding: TrackpadLesson.Holding =
       if !pointer.holds {
         .nothing

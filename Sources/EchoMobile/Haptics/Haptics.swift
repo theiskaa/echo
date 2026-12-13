@@ -1,5 +1,6 @@
 /// Where Echo's haptics are played, and the one rule they keep: only where allowed, a moment of a stroke once in it,
-/// and the same moment never twice within ``least``, so a held arrow, a resting pinch or quick taps never buzz.
+/// and the same moment never twice within ``least``, so a held arrow or a resting pinch never buzz; but a click, each
+/// of which the Mac counts, is felt every time.
 final class Haptics {
   /// The least time between two of the same moment.
   static let least = Duration.milliseconds(100)
@@ -52,7 +53,7 @@ final class Haptics {
       }
     }
     let time = now()
-    if let last = played[moment], time - last < Self.least {
+    if !moment.everyTime, let last = played[moment], time - last < Self.least {
       return
     }
     played[moment] = time

@@ -4,23 +4,23 @@ import CoreGraphics
 /// has a recognizer of its own, and those of different counts recognize beside one another, so none fails another;
 /// which of them acts is decided here, by how many fingers are down (``FingerCount``). Until the count has settled a
 /// gesture holds what it would send: one more finger drops it, and the gesture is the larger count's; none, and it goes
-/// at once, a scroll and Trackpad mode's pointer starting with all their fingers moved meanwhile. A finger landing
-/// later takes over the same way, ending cleanly what fewer fingers had under way: a scroll with no coast, the
-/// pointer's move, a hold's drag where its finger last was, two fingers' pan of the picture. Fewer fingers never take
+/// at once, a scroll and Touch mode's slide starting with all their fingers moved meanwhile. A finger landing later
+/// takes over the same way, ending cleanly what fewer fingers had under way: a scroll with no coast, the slide, a
+/// hold's drag where its finger last was, two fingers' pan of the picture. Fewer fingers never take
 /// it back: nothing of a smaller count goes until every finger has lifted, so a finger lifting early from three
 /// scrolls, coasts and pinches nothing, and no tap is read as a smaller count's. Three fingers' swipe is measured from
 /// where they were as the third landed. Pure.
 nonisolated struct FingerGestures {
   /// What goes, for the stage to carry out.
   enum Step: Equatable {
-    /// Trackpad mode's pointer begins to move, by this travel on the glass.
-    case pointerBegan(CGPoint)
+    /// Touch mode's slide begins, by this travel on the glass.
+    case slideBegan(CGPoint)
     /// It moves on, by this travel.
-    case pointerMoved(CGPoint)
-    /// The finger lifted soon, never having gone past a tap's slack: a tap, at the pointer.
-    case pointerTapped
-    /// The finger moving it lifted, or another joined it.
-    case pointerEnded
+    case slideMoved(CGPoint)
+    /// The finger lifted soon, never having gone past a tap's slack: a tap.
+    case slideTapped
+    /// The sliding finger lifted, or another joined it.
+    case slideEnded
     /// The Mac's pointer goes to the edge a finger swiped in from: the edge's point, in the picture's own points.
     case edge(CGPoint)
     /// Two fingers' step: Notification Center's swipe, or the Mac's scroll.
@@ -39,10 +39,9 @@ nonisolated struct FingerGestures {
 
   private var count = FingerCount()
   private var pan = TwoFingerPan()
-  // One finger's travel kept while the count settles or within a tap's slack, and whether Trackpad mode's pointer moves
-  // by it yet.
-  private var pointerHeld = CGPoint.zero
-  private var pointerMoves = false
+  // One finger's travel kept while the count settles or within a tap's slack, and whether the slide moves by it yet.
+  private var slideHeld = CGPoint.zero
+  private var slides = false
   // The edge a finger swiped in from, kept while the count settles.
   private var edge: CGPoint?
   // Whether three fingers swipe, and how far the fingers' middle has travelled since the count last grew.
@@ -120,65 +119,67 @@ nonisolated struct FingerGestures {
     holding = nil
   }
 
-  /// One finger moved in Trackpad mode.
+  /// One finger slid in Touch mode.
   ///
   /// - Parameters:
   ///   - delta: Its travel since the last, in points on the glass.
   ///   - time: When, on the touches' clock.
-  /// - Returns: The steps: once the count has settled at one, the pointer begins to move as the finger goes past a
-  ///   tap's slack, by all it travelled past it, so a quick slide doesn't jump; or, once the touch has lasted longer
-  ///   than a tap, by all it travelled, so a slow nudge moves it as far as the finger went. It moves on after.
-  mutating func pointerPanned(by delta: CGPoint, at time: Duration) -> [Step] {
+  /// - Returns: The steps: once the count has settled at one, the slide begins as the finger goes past a tap's slack,
+  ///   by all it travelled past it, so a quick slide doesn't jump; or, once the touch has lasted longer than a tap, by
+  ///   all it travelled. It moves on after.
+  mutating func slid(by delta: CGPoint, at time: Duration) -> [Step] {
     switch count.standing(of: 1) {
     case .passed:
       return []
     case .settling:
-      pointerHeld = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
+      slideHeld = CGPoint(x: slideHeld.x + delta.x, y: slideHeld.y + delta.y)
       return []
     case .acts:
-      guard !pointerMoves else {
-        return [.pointerMoved(delta)]
+      guard !slides else {
+        return [.slideMoved(delta)]
       }
-      let whole = CGPoint(x: pointerHeld.x + delta.x, y: pointerHeld.y + delta.y)
+      let whole = CGPoint(x: slideHeld.x + delta.x, y: slideHeld.y + delta.y)
       guard let moved = begins(whole, at: time) else {
-        pointerHeld = whole
+        slideHeld = whole
         return []
       }
-      pointerHeld = .zero
-      pointerMoves = true
-      return [.pointerBegan(moved)]
+      slideHeld = .zero
+      slides = true
+      return [.slideBegan(moved)]
     }
   }
 
-  /// The finger moving Trackpad mode's pointer lifted, or its pan was cancelled.
+  /// The sliding finger lifted, or its pan was cancelled.
   ///
   /// - Parameters:
+  ///   - travel: Its travel since the last, which a lift's own reading may carry, in points on the glass.
   ///   - cancelled: Whether it was cancelled rather than lifted.
   ///   - time: When, on the touches' clock.
-  /// - Returns: The steps: the move ends; a finger that moved past a tap's slack and lifted before the count settled
-  ///   moves the pointer by all it travelled past the slack as it lifts; one that never went past it is a tap, which
-  ///   the pan took from the tap's own gesture, if it lifted within a tap's time, and otherwise moves the pointer by
-  ///   all it travelled.
-  mutating func pointerPanEnded(cancelled: Bool, at time: Duration) -> [Step] {
+  /// - Returns: The steps: the slide ends where the finger lifted, its last travel moved first; a finger that moved
+  ///   past a tap's slack and lifted before the count settled slides by all it travelled past the slack as it lifts;
+  ///   one that never went past it is a tap, which the pan took from the tap's own gesture, if it lifted within a
+  ///   tap's time, and otherwise slides by all it travelled.
+  mutating func slideEnded(by travel: CGPoint, cancelled: Bool, at time: Duration) -> [Step] {
     defer {
-      pointerHeld = .zero
-      pointerMoves = false
+      slideHeld = .zero
+      slides = false
     }
-    if pointerMoves {
-      return [.pointerEnded]
+    if slides {
+      return travel == .zero || cancelled ? [.slideEnded] : [.slideMoved(travel), .slideEnded]
     }
     guard !cancelled, count.standing(of: 1) == .acts else {
       return []
     }
-    guard let moved = begins(pointerHeld, at: time) else {
-      return [.pointerTapped]
+    slideHeld = CGPoint(x: slideHeld.x + travel.x, y: slideHeld.y + travel.y)
+    guard let moved = begins(slideHeld, at: time) else {
+      return [.slideTapped]
     }
-    return [.pointerBegan(moved), .pointerEnded]
+    return [.slideBegan(moved), .slideEnded]
   }
 
-  // How far the pointer begins to move for one finger that has travelled `travel` by `time`: while the touch may still
+  // How far the slide begins for one finger that has travelled `travel` by `time`: while the touch may still
   // be a tap, by what it travelled past a tap's slack, and not at all within it; once it has lasted longer than a tap,
-  // by all it travelled, so a longer first move never moves the pointer less than a shorter one.
+  // by all it travelled, so a longer first move never slides less than a shorter one.
   private func begins(_ travel: CGPoint, at time: Duration) -> CGPoint? {
     taps(at: time) ? Self.pastSlack(travel) : travel
   }
@@ -324,11 +325,11 @@ nonisolated struct FingerGestures {
     }
     switch fewer {
     case 1:
-      if pointerMoves {
-        pointerMoves = false
-        steps.append(.pointerEnded)
+      if slides {
+        slides = false
+        steps.append(.slideEnded)
       }
-      pointerHeld = .zero
+      slideHeld = .zero
       edge = nil
     case 2:
       steps += pan.thirdFinger()

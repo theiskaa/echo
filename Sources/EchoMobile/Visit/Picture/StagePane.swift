@@ -19,9 +19,14 @@ final class StagePane {
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
+  /// A new zoom starts the clicks' row over and disarms a tap's drag, as what is under a place on the glass changed.
   private(set) var zoom = StageZoom.fit {
     didSet {
       input.zoomed = zoom != .fit
+      if zoom != oldValue {
+        input.pointer.startOver()
+        input.padDrag.disarm()
+      }
     }
   }
   /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
@@ -118,6 +123,8 @@ final class StagePane {
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
+  /// Reads whether a drag on Trackpad mode's pad holds after its lift until a tap, as the person chose in Settings.
+  @ObservationIgnored var dragLock: () -> Bool = { false }
   /// Reads the pad's corner as the person has it: on which side, and whether it was used.
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
@@ -169,7 +176,7 @@ final class StagePane {
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
   /// the on-screen keyboard's marks stand by.
   @ObservationIgnored private(set) var place: CGPoint?
-  // How fingers point on a Mac the person never picked a way for, worked out once a visit.
+  // How fingers point on a Mac the person never picked a way for, worked out once a visit for each way up.
   @ObservationIgnored private var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
   // shows.
@@ -325,7 +332,7 @@ final class StagePane {
   func newSession() {
     report.newSession()
     drawn.newSession()
-    input.forgetClick()
+    input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
     input.focusStartsOver()
@@ -377,7 +384,7 @@ final class StagePane {
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     if other {
       mapAsked = false
-      input.forgetClick()
+      input.forgetPlaces()
       endTypingZoom()
       keep()
       ask.forget()
@@ -390,6 +397,7 @@ final class StagePane {
       // Switched from a display shown, the layer holds its picture, and the Mac may still post there.
       if switches {
         stills.blank(over: metalLayer)
+        input.displaySwitched()
         input.fence.awaitDisplay()
         awaitStart()
       } else {
@@ -420,6 +428,7 @@ final class StagePane {
         report.hold(.fitting)
       }
       restand()
+      settlePointing()
     }
     self.display = display.id
     if other {
@@ -576,12 +585,14 @@ final class StagePane {
   }
 
   // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else the way
-  // they chose in Settings, else what the room said as control first started in the visit.
+  // they chose in Settings, else what the room said as control first started in the visit with the room that way up.
   private func settlePointing() {
-    guard input.controlling, let room = room?.whole, room.width > 0, room.height > 0 else {
+    guard input.controlling, let room, room.whole.width > 0, room.whole.height > 0 else {
       return
     }
-    pick(pointing.mode(room: room, picked: picked(), preferred: preferred()))
+    if let mode = pointing.mode(room: room, display: shape, picked: picked(), preferred: preferred()) {
+      pick(mode)
+    }
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear

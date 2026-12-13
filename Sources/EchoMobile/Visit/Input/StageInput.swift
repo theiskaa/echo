@@ -186,11 +186,23 @@ final class StageInput {
   // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
   // settled as it is pressed, so one pressed while watching never lets a button up there once control begins.
   @ObservationIgnored var pressed: Set<UInt8> = []
+  // Whether the fingers' stroke under way, or the last, stopped a coast as it landed, so its tap clicks nothing.
+  @ObservationIgnored var braked = false
   // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
   @ObservationIgnored var squeezeGoes: Bool?
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
   /// after the remaps.
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
+  /// What the trackpad's strokes and coasts did, for a debug build's log.
+  @ObservationIgnored var padMeasure = PadMeasure()
+  /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
+  @ObservationIgnored var oneFinger = OneFinger()
+  @ObservationIgnored var padStroke = FingerStroke.pointer(Click.primary)
+  /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
+  @ObservationIgnored var previewFrom: TouchCursor?
+  /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
+  @ObservationIgnored var padDrag = PadDrag()
+  @ObservationIgnored var padLocks = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -340,12 +352,37 @@ final class StageInput {
   }
 
   /// The stage's own window stopped being the key window, though control may go on, as a menu's or a sheet's window of
-  /// its own scene took the key: the hardware keys' ups go to that window now, so everything held comes up on the Mac.
-  func windowResignedKey() {
+  /// its own scene took the key: the hardware keys' ups and the pointer's releases go to that window now, so every
+  /// button held comes up on the Mac where the pointer is, a coast ends, the stage's gestures under way are cut short,
+  /// and everything held on the keys comes up.
+  ///
+  /// - Parameter picture: The picture's size.
+  func windowResignedKey(in picture: CGSize) {
+    letGoOfPointer(in: picture)
     guard takesKeys else {
       return
     }
     releaseHeld()
+  }
+
+  /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag, the tap that
+  /// armed one and a press that only picked an app in the switcher are forgotten, and the views following the input
+  /// cut short what their gestures have under way, though control goes on.
+  ///
+  /// - Parameter picture: The picture's size, or any: the pointer is kept as a share of it.
+  func letGoOfPointer(in picture: CGSize = CGSize(width: 1, height: 1)) {
+    for button in pressed.sorted() {
+      release(button, at: pointerPoint(in: picture), in: picture)
+    }
+    picking = []
+    if pointer.isCoasting {
+      send(pointer.endCoast())
+      measured { $0.coastEnded(.cut, at: elapsed()) }
+    }
+    forgetPad()
+    for follower in followers.values {
+      follower.cut()
+    }
   }
 
   /// The on-screen keyboard went, as typing stopped: while controlling, everything held comes up on the Mac, a held
@@ -387,11 +424,15 @@ final class StageInput {
   func letGo() {
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
+    if pointer.isCoasting {
+      measured { $0.coastEnded(.cut, at: elapsed()) }
+    }
     typing = typing && chrome?.controlReturns == true
     forgetTail()
     typedMayMove()
     dropsDictation = hold.dictating
     pointer.letGo()
+    forgetPad()
     practice.letGo()
     picking = []
     pressed = []
@@ -658,7 +699,16 @@ final class StageInput {
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
   /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
+    // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
+    padDrag.disarm()
     touch.noted(message)
+    // The Mac's pointer went somewhere while the pad's finger previews a move: a withdraw goes back to there.
+    if previewFrom != nil {
+      switch message {
+      case .pointer, .click: previewFrom = touch.cursor
+      default: break
+      }
+    }
     if CaretFollow.isTyping(message, held: macModifiers) {
       tellKeyTyped()
     }

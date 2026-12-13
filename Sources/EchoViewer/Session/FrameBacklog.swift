@@ -24,6 +24,18 @@ enum FrameBacklog {
     waiting < backlog || undrawn.map { $0 >= longestUndrawn } ?? true
   }
 
+  // Frames waiting that say the decoder stopped: two seconds of the Mac's. What arrives then, until a key frame, isn't
+  // kept, so a decoder held up can't make the frames waiting for it grow without end.
+  private static let most = 120
+
+  /// Whether so many frames wait that the decoder has stopped, and what arrives until a key frame is left out.
+  ///
+  /// - Parameter waiting: How many frames wait.
+  /// - Returns: Whether they do.
+  static func full(_ waiting: Int) -> Bool {
+    waiting >= most
+  }
+
   /// Whether so many frames wait that the decoder can't keep up, and a key frame is to be asked for in their place.
   ///
   /// - Parameter waiting: How many frames wait.

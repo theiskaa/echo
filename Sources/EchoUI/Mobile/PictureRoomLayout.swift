@@ -9,8 +9,8 @@ import SwiftUI
 struct PictureRoomLayout: Layout {
   /// Whether the picture fits its room, which then ends above the row; at 100% it scrolls in the whole room.
   let fits: Bool
-  /// Whether the picture rests at Fit, where the row stands under it rather than at the room's foot: never while a
-  /// zoom past Fit has the whole room, or moves the picture.
+  /// Whether the picture rests at Fit, where the row stands under it rather than at the room's foot: never once a zoom
+  /// past Fit has the whole room. Fingers that zoom leave it as it was, so the row stays put under them.
   let rests: Bool
   /// The room as the window tells it, but for its size and the row's height, which are worked out here.
   let room: PictureRoom

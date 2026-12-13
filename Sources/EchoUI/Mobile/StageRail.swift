@@ -4,9 +4,10 @@ import SwiftUI
 /// the two ways out, back to the list and Disconnect, round on glass a gap apart; the Mac's name and where it stands as
 /// a menu of the bar's controls and the window's items; Watch · Control and the way to point side by side in one
 /// capsule; and the keys (``KeyRail``), the joystick and the keyboard's key at the foot under the thumb. While the
-/// person watches a Mac they may control it goes quiet: the ways out, the name, and at the thumb that touches stay
-/// here and Take Control, so nothing stands over the Mac's picture. While Echo's keyboard is up, the keys leave it for
-/// the row on the keyboard, and it keeps its top.
+/// person watches a Mac they may control it goes quiet: the ways out, the name, and at the thumb, where the keys will
+/// stand, Take Control, round, with its words under it, as the watching bar is in the keys row's place under a picture
+/// held upright (``WatchingBar``), so nothing stands over the Mac's picture. While Echo's keyboard is up, the keys
+/// leave it for the row on the keyboard, and it keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the name's menu and the way to point.
@@ -14,7 +15,7 @@ struct StageRail: View {
   /// The keys row; nil while it doesn't show.
   let keys: KeyRowState?
   /// What stands at the thumb while the person watches a Mac they may control; nil otherwise.
-  let watching: WatchingCardState?
+  let watching: WatchingBarState?
   /// Which side of the page it stands on.
   let side: StageStand.Side
   /// How wide More's tray is, over the picture's room.
@@ -123,25 +124,25 @@ struct StageRail: View {
     .glassEffect(.regular, in: .capsule)
   }
 
-  // That touches stay here, and Take Control under the thumb.
-  private func watchingFoot(_ watching: WatchingCardState) -> some View {
-    VStack(alignment: .leading, spacing: RailLayout.spacing) {
-      Text(watching.detail)
-        .font(Typography.small)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+  // Take Control under the thumb, round, with its words under it.
+  private func watchingFoot(_ watching: WatchingBarState) -> some View {
+    VStack(spacing: WatchingBarLayout.railGap) {
       Button {
         send(.main(.viewer(.control)))
       } label: {
-        VStack(spacing: Spacing.xxs) {
-          Image(systemName: Self.takeSymbol)
-          Text(watching.take)
-            .multilineTextAlignment(.center)
-        }
-        .padding(.vertical, Spacing.s)
+        Image(systemName: Self.takeSymbol)
+          .font(Typography.pageButton)
       }
-      .buttonStyle(.capsule(.primary, .small, fills: true))
+      .buttonStyle(.circle(.primary, WatchingBarLayout.railButton))
+      .accessibilityLabel(watching.take)
+      Text(watching.take)
+        .font(Typography.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(WatchingBarLayout.leastScale)
+        .accessibilityHidden(true)
     }
+    .frame(maxWidth: .infinity)
+    .padding(.bottom, RailLayout.inset)
   }
 
   private static let backSymbol = "chevron.backward"

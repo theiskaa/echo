@@ -96,7 +96,7 @@ extension OffersTests {
       "/d": .folder, "/d/report.pdf": .file(Data("%PDF".utf8), runs: false), "/d/notes": .folder,
       "/d/notes/a.txt": .file(Data("hello".utf8), runs: false),
     ])
-    try await session(copies: [], hands: hands, files: files) { viewer in
+    try await session(copies: [], hands: hands, files: files.source) { viewer in
       let drag = try await Self.dragged([URL(filePath: "/d/report.pdf")], from: viewer, hands: hands)
       #expect(files.move("/d/report.pdf", to: "/d/moved.pdf"))
       let stream = try await viewer.openFileStream()

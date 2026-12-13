@@ -35,7 +35,7 @@ struct OffersTests {
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
     landing: Landing = .refusing,
     sent: @escaping @Sendable (String, Int) async -> Void = { _, _ in },
-    files: FileTree = Self.files,
+    files: FileSource = Self.files.source,
     _ body: (Link) async throws -> Value
   ) async throws -> Value {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
@@ -50,7 +50,7 @@ struct OffersTests {
       told: { _ in },
       landing: landing,
       sent: sent,
-      files: files.source,
+      files: files,
       paceWait: { _ in },
       dragWait: { _ in }
     )
@@ -150,6 +150,34 @@ struct OffersTests {
       #expect(picture.items == 1)
       #expect(picture.bytes == UInt64(png.count))
       #expect(picture.id > files.id)
+    }
+  }
+
+  @Test("files whose walk outlasts control here are never offered, so nothing of their names leaves")
+  func controlEndsDuringTheWalk() async throws {
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("after"))
+    var walking = Self.files.source
+    let look = walking.look
+    walking.look = { url in
+      // Control goes as the walk reads the copy: the next ask of Accessibility says so.
+      hands.answers.withLock { $0 = [false] }
+      return look(url)
+    }
+    try await session(copies: [Self.report, .text(text)], hands: hands, files: walking) { viewer in
+      try await viewer.input.send(.letGo(LetGo()))
+      await eventually { hands.copies.withLock { $0.count } == 1 }
+      try await viewer.input.send(.letGo(LetGo()))
+      // Copies are taken one at a time, so the text comes only once the files were dealt with.
+      while true {
+        let message = try await viewer.control.receive()
+        if case .filesOffered = message {
+          Issue.record("files were offered after control ended")
+        }
+        if message == .clipboard(text) {
+          break
+        }
+      }
     }
   }
 

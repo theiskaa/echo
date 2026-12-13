@@ -179,6 +179,29 @@ struct TransfersTests {
     await serving.value
   }
 
+  @Test("a cancel while the offer waits for its answer ends the transfer at once, whether or not an answer comes")
+  func cancelledBeforeAnswer() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: Self.tree().source, pause: { _ in }, report: { reports.record($0) })
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    let first = try #require(await streams.next())
+    guard case .offer = try await first.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    transfers.cancel()
+    await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
+    await first.end()
+    close()
+    serving.cancel()
+    await serving.value
+    #expect(Self.ended(reports) == ["a.txt": .failed(.cancelled)])
+  }
+
   // How each transfer that ended ended, by its name.
   static func ended(_ reports: Told<TransferReport>) -> [String: FileEnd] {
     var ended: [String: FileEnd] = [:]

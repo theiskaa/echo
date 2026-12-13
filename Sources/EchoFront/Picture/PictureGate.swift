@@ -67,15 +67,27 @@ package final class PictureGate: Sendable {
   /// - Returns: Whether it went.
   package nonisolated func passes(_ generation: UInt32, drawable: PictureSize? = nil, _ present: () -> Void) -> Bool {
     open.withLock { isOpen in
-      guard isOpen, !byGeneration || through.withLock({ Self.lets($0, generation, drawable) }) else {
+      guard isOpen else {
         return false
       }
-      guard let outer else {
-        present()
-        return true
+      guard byGeneration else {
+        return goes(generation, drawable: drawable, present)
       }
-      return outer.passes(generation, drawable: drawable, present)
+      // Held through the send, so a hold as another display is asked for waits for a picture already going, and none
+      // of the generation before goes after it.
+      return through.withLock { through in
+        Self.lets(through, generation, drawable) && goes(generation, drawable: drawable, present)
+      }
     }
+  }
+
+  // Sends the picture through the gate this one opens within, if any.
+  private func goes(_ generation: UInt32, drawable: PictureSize?, _ present: () -> Void) -> Bool {
+    guard let outer else {
+      present()
+      return true
+    }
+    return outer.passes(generation, drawable: drawable, present)
   }
 
   // Whether what is let through lets a picture of `generation` go, drawn at `drawable`.

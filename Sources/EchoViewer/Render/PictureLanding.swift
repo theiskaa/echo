@@ -5,26 +5,35 @@ import Synchronization
 /// never says, a while after the GPU finished drawing it. A drawable the system lets go of without showing it may
 /// never say, and a reveal or a pace that waits for the word would then wait for good.
 final class PictureLanding: Sendable {
+  /// Runs work once the wait is over.
+  typealias Later = @Sendable (_ work: @escaping @Sendable () -> Void) -> Void
+
   /// How long after the GPU finished a picture its landing waits for the screen to say: several refreshes at 60 Hz,
   /// where a picture shown is told within one or two.
   static let wait = DispatchTimeInterval.milliseconds(100)
 
+  /// Runs work ``wait`` from now, on a global queue.
+  static let afterWait: Later = { work in
+    DispatchQueue.global(qos: .userInteractive)
+      .asyncAfter(deadline: .now() + wait, execute: work)
+  }
+
   // Whether the landing was told, and whether the GPU failed the picture.
   private let state = Mutex((told: false, failed: false))
   private let landed: @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
-  private let waits: DispatchTimeInterval
+  private let later: Later
 
   /// A landing that tells `landed` once, with the host time it counts from and whether the picture was drawn: not
   /// when the GPU failed it, whose drawable holds no picture of it.
   ///
   /// - Parameters:
-  ///   - waits: How long after the GPU finished the picture it lands; ``wait`` unless said.
+  ///   - later: Runs the landing once the wait after the GPU finished the picture is over; ``afterWait`` unless said.
   ///   - landed: Told once, on no particular thread.
   init(
-    waits: DispatchTimeInterval = PictureLanding.wait,
+    later: @escaping Later = PictureLanding.afterWait,
     _ landed: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
   ) {
-    self.waits = waits
+    self.later = later
     self.landed = landed
   }
 
@@ -51,8 +60,7 @@ final class PictureLanding: Sendable {
     if !drew {
       state.withLock { $0.failed = true }
     }
-    let queue = DispatchQueue.global(qos: .userInteractive)
-    queue.asyncAfter(deadline: .now() + waits) { [self] in
+    later { [self] in
       land(at: now())
     }
   }

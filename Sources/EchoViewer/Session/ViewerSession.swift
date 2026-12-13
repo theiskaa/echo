@@ -46,7 +46,8 @@ public actor ViewerSession {
   // Time since the session was made, on its clock: when the last clock reply came, and so silence, are told by it.
   let elapsed: @Sendable () -> Duration
   let playback: Playback
-  let arrivals = ArrivalTally()
+  // Every frame that arrived since the session was made, which the silence watch reads.
+  let framesArrived = Atomic<Int>(0)
   // What each run's frames went through here, logged a second at a time beside the shared Mac's of the same run.
   let measure = ViewerMeasure()
   let outbox = InputOutbox()
@@ -139,46 +140,6 @@ public actor ViewerSession {
     dial: @escaping Dial = dialDirectly,
     awake: AwakeRule,
     report: @escaping @Sendable (ViewerState) -> Void
-  ) {
-    self.init(
-      identity: identity,
-      name: name,
-      store: store,
-      clock: clock,
-      copied: copied,
-      offered: offered,
-      dragged: dragged,
-      pointerShape: pointerShape,
-      focus: focus,
-      keyRepeat: keyRepeat,
-      refused: refused,
-      tailnetMacs: tailnetMacs,
-      transfers: transfers,
-      fetches: fetches,
-      awake: awake,
-      report: report,
-      dial: dial
-    )
-  }
-
-  init(
-    identity: Identity,
-    name: String,
-    store: PairedMacsStore,
-    clock: any Clock<Duration>,
-    copied: @escaping @Sendable (ClipboardText) -> Void,
-    offered: @escaping @Sendable (FilesOffered, Fetches.Session) -> Void = { _, _ in },
-    dragged: @escaping @Sendable (DragOffered, Fetches.Session) -> Void = { _, _ in },
-    pointerShape: (@Sendable (PointerShape) -> Void)? = nil,
-    focus: (@Sendable (Focus) -> Void)? = nil,
-    keyRepeat: (@Sendable (KeyRepeatPace) -> Void)? = nil,
-    refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
-    tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
-    transfers: Transfers? = nil,
-    fetches: Fetches? = nil,
-    awake: AwakeRule,
-    report: @escaping @Sendable (ViewerState) -> Void,
-    dial: @escaping Dial
   ) {
     self.identity = identity
     self.name = name

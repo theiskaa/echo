@@ -106,7 +106,7 @@ struct KeyRow<Strip: View>: View {
     let marked = state.marksMore
     return HStack(spacing: KeyRowLayout.cardGap) {
       if !layout.left.isEmpty {
-        card(layout.left, layout: layout, marked: marked)
+        card(layout.left, layout: layout, marked: marked, id: .left)
       }
       if layout.scrolls {
         KeyRowMiddle(layout: layout, state: state, corner: corner, send: send)
@@ -114,14 +114,14 @@ struct KeyRow<Strip: View>: View {
           .opacity(arrowsHeld ? KeyRowLayout.dimmedWhileHeld : 1)
         Spacer(minLength: .zero)
       } else if !layout.middle.isEmpty {
-        card(layout.middle, layout: layout, marked: marked)
+        card(layout.middle, layout: layout, marked: marked, id: .middle)
       }
-      card(layout.right, layout: layout, marked: marked)
+      card(layout.right, layout: layout, marked: marked, id: .right)
     }
     .frame(maxWidth: .infinity)
   }
 
-  private func card(_ keys: [KeyRowKey], layout: KeyRowFit.Layout, marked: Bool) -> some View {
+  private func card(_ keys: [KeyRowKey], layout: KeyRowFit.Layout, marked: Bool, id: KeyRowGlassID) -> some View {
     HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
         key(each, width: layout.cell, marked: marked)
@@ -129,6 +129,7 @@ struct KeyRow<Strip: View>: View {
     }
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
+    .modifier(KeyRowGlassMark(id: id))
   }
 
   // A key on a card, or, given a line's height, in More's tray.

@@ -310,6 +310,7 @@ final class MobileController {
           pointing: preferences.pointingDefault,
           tracking: preferences.trackingSpeed,
           leftHanded: preferences.padPlaces.leftHanded,
+          dragLock: preferences.dragLock,
           picks: preferences.pointing,
           saveEnergy: preferences.saveEnergy,
           sleepsSooner: kind.sleepsSoonerInLowPowerMode,
@@ -335,6 +336,10 @@ final class MobileController {
       shownHeight: stage?.pane.shownHeight,
       zoomedPad: stage?.pane.zoomedPad,
       zoomMoves: stage?.pane.zoomMoves ?? false,
+      rowCards: KeyRowPresenter.cards(
+        preferences.keyRow,
+        hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
+      ),
       picks: preferences.pointing
     )
   }
@@ -540,6 +545,8 @@ final class MobileController {
       preferences.trackingSpeed = TrackingSpeed(step: step)
     case .leftHanded(let on):
       preferences.padPlaces.leftHanded = on
+    case .dragging(let place):
+      preferences.dragLock = MobileSettingsPresenter.dragLock(place)
     case .toggleControl:
       uncoverToControl()
       stage?.pane.input.toggleFromMenu()

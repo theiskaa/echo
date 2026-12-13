@@ -45,9 +45,9 @@ struct ViewerAndSharedMacTests {
       store: PairedMacsStore(keeping: .unsaved(), seal: seal),
       clock: ManualClock(),
       copied: { copied.record($0) },
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let posting = Posting(
@@ -161,9 +161,9 @@ struct ViewerAndSharedMacTests {
       store: viewerStore,
       clock: ManualClock(),
       copied: { _ in },
+      dial: { _, _, _, _, _ async throws(LinkError) in viewer },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in viewer }
+      report: { _ in }
     )
     async let visit: SessionEnd = session.connect(to: "work", called: "work", expecting: nil) { _ in true }
     await eventually { states.last?.request != nil }
@@ -234,9 +234,9 @@ struct ViewerAndSharedMacTests {
       clock: ManualClock(),
       copied: { _ in },
       transfers: transfers,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let posting = Posting(
@@ -349,9 +349,9 @@ struct ViewerAndSharedMacTests {
       copied: { _ in },
       offered: { fetches.offer($0, from: $1, writes: true) },
       fetches: fetches,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     let (locks, report) = AsyncStream<Bool>.makeStream()
     let posting = Posting(
@@ -536,9 +536,9 @@ struct ViewerAndSharedMacTests {
         clock: ManualClock(),
         copied: { _ in },
         transfers: transfers,
+        dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
         awake: .activities,
-        report: { _ in },
-        dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+        report: { _ in }
       )
       async let shared: Void? = try? HostSession.run(
         host,
@@ -614,9 +614,9 @@ struct ViewerAndSharedMacTests {
       clock: clock,
       copied: { _ in },
       transfers: transfers,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { reports.record($0) },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { reports.record($0) }
     )
     first.showStats(true)
     let screen = Self.stillScreen()
@@ -660,9 +660,9 @@ struct ViewerAndSharedMacTests {
       clock: ManualClock(),
       copied: { _ in },
       transfers: transfers,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     let screenAgain = Self.stillScreen()
     async let sharedSecond: Void? = try? HostSession.run(

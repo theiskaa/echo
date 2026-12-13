@@ -36,10 +36,14 @@ extension ViewerSession {
   /// The person asked for the picture again after it stopped: the window says it is connecting until the picture
   /// starts or stops again, so the button never looks dead, and at most ``retryLasts``, after which what kept it away
   /// shows again, as a Mac with no display to show has nothing to answer. The window then sends its size, which
-  /// restarts it there.
+  /// restarts it there. An ask while one waits, or with nothing to try again, is the same ask: it changes nothing, so
+  /// the problem the first set aside still comes back.
   public func retryPicture() {
     let problem = watching?.pictureProblem
     let cantDecode = watching?.cantDecode == true
+    guard watching?.retrying == false, problem != nil || cantDecode else {
+      return
+    }
     watching?.retry()
     publish()
     retries &+= 1

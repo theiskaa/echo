@@ -70,6 +70,7 @@ enum MobilePresenter {
   ///   - shownHeight: How tall the stage shows the picture while zoomed past Fit; nil at Fit.
   ///   - zoomedPad: How far past Fit the zoom is while the trackpad stays under the picture; nil otherwise.
   ///   - zoomMoves: Whether a zoom past Fit moves the picture now, by fingers or as it settles.
+  ///   - rowCards: The keys row's cards as taking control would show them, where the watching bar stands meanwhile.
   ///   - picks: How fingers point on each paired Mac the person picked a way for, by the Mac's id in Settings.
   /// - Returns: What the window draws.
   static func state(
@@ -110,6 +111,7 @@ enum MobilePresenter {
     shownHeight: CGFloat? = nil,
     zoomedPad: ZoomedPad? = nil,
     zoomMoves: Bool = false,
+    rowCards: KeyRowCards = KeyRowPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
     picks: [String: TouchMode] = [:]
   ) -> MobileMainState {
     let naming = paired.isEmpty ? name ?? "" : nil
@@ -247,7 +249,8 @@ enum MobilePresenter {
           padPlaces: padPlaces,
           shownHeight: shown.chrome.scale == .fit ? nil : shownHeight,
           zoomedPad: shown.chrome.scale == .fit ? nil : zoomedPad,
-          zoomMoves: zoomMoves
+          zoomMoves: zoomMoves,
+          rowCards: rowCards
         )
       },
       isOnStage: isOnStage,
@@ -408,7 +411,8 @@ enum MobilePresenter {
     padPlaces: PadPlacesState,
     shownHeight: CGFloat?,
     zoomedPad: ZoomedPad?,
-    zoomMoves: Bool
+    zoomMoves: Bool,
+    rowCards: KeyRowCards
   ) -> MobilePictureState {
     var chrome = visit.chrome
     let practising = trackpadRoom && lesson != nil
@@ -419,7 +423,7 @@ enum MobilePresenter {
     } else if last != .keyOrClick {
       chrome.controlNote = ControlNote(lead: MobileWords.tapsGo(chrome.name), keys: nil, tail: nil)
     }
-    let watching = watchingCard(visit, last: last)
+    let watching = watchingBar(visit, last: last, cards: rowCards)
     var picture = MobilePictureState(
       shape: shape,
       chrome: chrome,
@@ -439,24 +443,25 @@ enum MobilePresenter {
     return picture
   }
 
-  // The card under the picture while the person watches a Mac that lets this device control it, once its picture
-  // shows: Take Control at the thumb, with the control shortcut beside it once a hardware keyboard or pointer was used.
-  private static func watchingCard(_ visit: VisitShown, last: LastInput?) -> WatchingCardState? {
+  // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
+  // shows: that touches stay here, and Take Control at the thumb, with the control shortcut beside it once a hardware
+  // keyboard or pointer was used, standing where the row's cards will.
+  private static func watchingBar(_ visit: VisitShown, last: LastInput?, cards: KeyRowCards) -> WatchingBarState? {
     let chrome = visit.chrome
     guard visit.onStage, chrome.hasPicture, chrome.canControl, chrome.chosen == .watching else {
       return nil
     }
-    return WatchingCardState(
-      title: MobileWords.watchingMac(chrome.name),
-      detail: MobileWords.touchesStay,
+    return WatchingBarState(
+      note: MobileWords.touchesStay,
       take: MobileWords.takeControl,
-      keys: last == .keyOrClick ? chrome.controlNote.keys : nil
+      keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
+      cards: cards
     )
   }
 
   // The line at the picture's foot while it has the stage: the keys that send the Mac what went to this device in its
-  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching card takes the
-  // hint's place while it shows, and once control began no line says how to take it.
+  // place while that line plays, and otherwise, while watching, the Mac's control hint. The watching bar says it in
+  // the hint's place while it shows, and once control began no line says how to take it.
   private static func hint(_ visit: VisitShown, lines: StageLines, card: Bool) -> ControlHintState? {
     guard visit.onStage, var hint = visit.controlHint(plays: lines.plays) else {
       return nil

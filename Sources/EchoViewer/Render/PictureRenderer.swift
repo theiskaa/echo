@@ -86,7 +86,7 @@ public struct PictureRenderer: @unchecked Sendable {
     _ picture: CVPixelBuffer,
     through gate: (_ drawable: PictureSize, _ present: () -> Void) -> Bool,
     landed: (@Sendable (CVPixelBuffer) -> Void)? = nil,
-    presented: @escaping @Sendable (UInt64) -> Void
+    presented: @escaping @Sendable (UInt64, Bool) -> Void
   ) -> Bool {
     guard let luma = texture(picture, plane: 0, format: .r8Unorm),
       let chroma = texture(picture, plane: 1, format: .rg8Unorm),
@@ -108,7 +108,7 @@ public struct PictureRenderer: @unchecked Sendable {
       if drawn {
         landed?(inUse.picture)
       }
-      presented(time)
+      presented(time, drawn)
     }
     let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
     let drawn = gate(size) {

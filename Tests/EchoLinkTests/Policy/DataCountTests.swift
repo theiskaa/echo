@@ -6,7 +6,7 @@ struct DataCountTests {
   @Test("a link's bytes come to full packets and one more a message, each with its headers, and half as many acks back")
   func ipv4() {
     // 1,437 bytes a packet; 63 bytes of headers on each, 62 bytes an ack.
-    let carried = DataCount(Self.count(over: .lan))
+    let carried = DataCount(Self.count(over: DataCount.Route(ipv6: false, tailnet: false)))
     #expect(carried == DataCount(sentBytes: 10_565, sentPackets: 9, receivedBytes: 558, receivedPackets: 7))
   }
 
@@ -38,7 +38,7 @@ struct DataCountTests {
   @Test("the link's line counts what it carried each way, its bytes as they are and its packets")
   func logLine() {
     let line = "sent about 10565 B in 9 packets, received about 558 B in 7 packets"
-    #expect(DataCount(Self.count(over: .lan)).logLine == line)
+    #expect(DataCount(Self.count(over: DataCount.Route(ipv6: false, tailnet: false))).logLine == line)
   }
 
   // A frame of 10,000 bytes sent, and four replies of 30 bytes received, on `route`.

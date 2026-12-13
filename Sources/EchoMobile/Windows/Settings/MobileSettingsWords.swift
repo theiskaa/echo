@@ -136,13 +136,14 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: under Pointing's choices, where the way to point is set for the Mac being controlled"
   )
 
-  /// What Automatically picks on this device, from the size of its window: Trackpad on a phone, Touch on an iPad.
+  /// What Automatically picks on this device, from the shape of its window: Trackpad on a phone, and on an iPad
+  /// Trackpad upright and Touch sideways.
   static func pointingAutomaticallyLine(_ here: Here) -> String {
     switch here {
     case .mac, .iPad:
       String(
-        localized: "Automatically: Touch on this iPad.",
-        comment: "Settings › Touch: under Pointing's choices, what Automatically picks on this iPad"
+        localized: "Automatically: Trackpad when this iPad is upright, Touch when it's sideways.",
+        comment: "Settings › Touch: under Pointing's choices, what Automatically picks on this iPad, held each way"
       )
     case .iPhone:
       String(
@@ -178,6 +179,18 @@ enum MobileSettingsWords {
   static let leftHandedDetail = String(
     localized: "The pad's right-click corner is on its left.",
     comment: "Settings › Touch: under Left Hand, what it does"
+  )
+  static let dragging = String(
+    localized: "Dragging",
+    comment: "Settings › Touch: the menu of when a drag on the trackpad drops"
+  )
+  static let dragDropsAfterLift = String(
+    localized: "Drops after you lift",
+    comment: "Settings › Touch › Dragging: a drag drops a moment after the finger lifts"
+  )
+  static let dragDropsOnTap = String(
+    localized: "Drops when you tap",
+    comment: "Settings › Touch › Dragging: a drag holds after the finger lifts until a tap"
   )
   static let gestures = String(
     localized: "Gestures",

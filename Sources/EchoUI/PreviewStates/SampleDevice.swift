@@ -14,6 +14,8 @@
     let menuBar: Bool
     /// Whether fingers point on it as a trackpad's while it controls a Mac, as its room's size says they do.
     let trackpad: Bool
+    /// What Settings › Touch says Automatically picks on it.
+    let automatically: String
 
     /// An iPad.
     public static let iPad = SampleDevice(
@@ -21,7 +23,8 @@
       system: "iPadOS",
       symbol: MacIcon.iPad.symbol,
       menuBar: true,
-      trackpad: false
+      trackpad: false,
+      automatically: "Trackpad when this iPad is upright, Touch when it's sideways"
     )
     /// An iPhone.
     public static let iPhone = SampleDevice(
@@ -29,7 +32,8 @@
       system: "iOS",
       symbol: MacIcon.iPhone.symbol,
       menuBar: false,
-      trackpad: true
+      trackpad: true,
+      automatically: "Trackpad on this iPhone"
     )
 
     /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.
@@ -37,7 +41,14 @@
     /// - Parameter trackpad: Whether fingers point as a trackpad's.
     /// - Returns: The device.
     public func pointing(trackpad: Bool) -> SampleDevice {
-      SampleDevice(name: name, system: system, symbol: symbol, menuBar: menuBar, trackpad: trackpad)
+      SampleDevice(
+        name: name,
+        system: system,
+        symbol: symbol,
+        menuBar: menuBar,
+        trackpad: trackpad,
+        automatically: automatically
+      )
     }
 
     /// The device the samples being made are for.

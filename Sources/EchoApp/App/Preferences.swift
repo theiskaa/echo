@@ -25,6 +25,9 @@ final class Preferences {
 
   @ObservationIgnored private let defaults: UserDefaults
 
+  /// Whether the saved choices couldn't be read as kept at launch, so some may read as a first launch's.
+  let choicesUnread: Bool
+
   /// When Echo last checked its update feed.
   var lastUpdateCheck: Date? {
     get { defaults.object(forKey: Key.updateCheck) as? Date }
@@ -113,11 +116,18 @@ final class Preferences {
   ///   - macOSKeeps: The shortcuts macOS has on now, which the control shortcut kept can't be.
   init(_ defaults: UserDefaults = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
     self.defaults = defaults
-    let unread = Self.unread(defaults, saved: saved)
+    let read = Self.read(defaults, saved: saved)
     defaults.register(defaults: [Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
-    if let unread {
+    switch read {
+    case .read:
+      choicesUnread = false
+    case .fromFile(let kept):
       Log.preferences.error("The saved choices couldn't be read; they are taken from their file")
-      defaults.register(defaults: unread)
+      defaults.register(defaults: kept)
+      choicesUnread = true
+    case .unreadable:
+      Log.preferences.error("The saved choices and their file couldn't be read; each reads as a first launch's")
+      choicesUnread = true
     }
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
@@ -150,19 +160,22 @@ final class Preferences {
       .appendingPathExtension("plist")
   }
 
-  // What `saved` holds when `defaults` reads its domain, which the file is named for, as empty: macOS's preferences
-  // service can turn an app away, as it did one launch when it had run out of open files, and every choice then read
-  // as a first launch's, sharing off among them. Internal, so tests can read it.
-  static func unread(_ defaults: UserDefaults, saved: URL?) -> [String: Any]? {
+  // How the choices read: when `defaults` reads its domain, which the file is named for, as empty, what `saved` holds.
+  // macOS's preferences service can turn an app away, as it did one launch when it had run out of open files, and
+  // every choice then read as a first launch's, sharing off among them. No file is a first launch. Internal, so tests
+  // can read it.
+  static func read(_ defaults: UserDefaults, saved: URL?) -> ChoicesRead {
     guard
       let saved,
       defaults.persistentDomain(forName: saved.deletingPathExtension().lastPathComponent)?.isEmpty ?? true,
-      let kept = NSDictionary(contentsOf: saved) as? [String: Any],
-      !kept.isEmpty
+      FileManager.default.fileExists(atPath: saved.path(percentEncoded: false))
     else {
-      return nil
+      return .read
     }
-    return kept
+    guard let kept = NSDictionary(contentsOf: saved) as? [String: Any] else {
+      return .unreadable
+    }
+    return kept.isEmpty ? .read : .fromFile(kept)
   }
 
   /// The choices now, for a presenter.

@@ -13,7 +13,8 @@ struct HostMeasureTests {
     encodedAt: UInt64,
     key: Bool = false,
     bytes: Int = 2_000,
-    cuts: Int = 0
+    cuts: Int = 0,
+    captures: Int = 0
   ) -> EncodedFrame {
     var frame = EncodedFrame(
       id: id,
@@ -35,25 +36,34 @@ struct HostMeasureTests {
       cuts: cuts,
       roundTrip: 6 * millisecond,
       usualRoundTrip: 23 * millisecond,
-      inFlight: 4_000
+      inFlight: 4_000,
+      captures: captures
     )
     return frame
   }
 
-  @Test("a second's line names the run by its first frame and spreads each stage a frame went through")
+  @Test("a second's line names the run by its first frame, spreads each stage, and counts captures and clumps")
   func line() {
     var measure = HostMeasure()
     let ms = Self.millisecond
-    let first = Self.frame(id: 1, capturedAt: 0x10 * ms, started: 20 * ms, encodedAt: 30 * ms, key: true, cuts: 1)
+    let first = Self.frame(
+      id: 1,
+      capturedAt: 0x10 * ms,
+      started: 20 * ms,
+      encodedAt: 30 * ms,
+      key: true,
+      cuts: 1,
+      captures: 2
+    )
     measure.left(first, handing: 30 * ms, handed: 31 * ms, waiting: 0)
-    let second = Self.frame(id: 2, capturedAt: 40 * ms, started: 41 * ms, encodedAt: 49 * ms, cuts: 3)
+    let second = Self.frame(id: 2, capturedAt: 40 * ms, started: 41 * ms, encodedAt: 49 * ms, cuts: 3, captures: 5)
     measure.left(second, handing: 65 * ms, handed: 65 * ms, waiting: 1)
     #expect(measure.line(at: 500 * ms) == nil)
     let line = measure.line(at: 1_030 * ms)
     let run = "\(String(0x10 * ms, radix: 16))-\(String(30 * ms, radix: 16))"
     #expect(measure.run == run)
     #expect(line?.hasPrefix("run=\(run) side=mac span=1000 size=1600x1000") == true)
-    #expect(line?.contains("frames=2 keys=1 repairs=0 kb=4 largest=2") == true)
+    #expect(line?.contains("frames=2 keys=1 repairs=0 kb=4 largest=2 dropped=0 captures=3 clumps=1/0/0/0") == true)
     #expect(line?.contains("wait=2/16/0:1,17:1") == true)
     #expect(line?.contains("behind=2/1/0:1,1:1") == true)
     #expect(line?.contains("qp=2/30/22:1,30:1") == true)

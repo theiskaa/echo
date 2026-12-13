@@ -172,16 +172,25 @@ struct PanelPresenterTests {
     #expect(person()?.fix == nil)
   }
 
-  @Test("the glyph is in use while a Mac is on this one, breathing while one asks or opens, else sharing or idle")
+  @Test("the glyph is in use while a Mac is on this one, breathing while one asks or opens, dim when wanted but off")
   func glyph() {
     var host = HostState()
     #expect(PanelPresenter.glyph(sharing: false, host: host, connection: .idle) == .idle)
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .sharing)
+    #expect(PanelPresenter.glyph(sharing: false, wanted: true, host: host, connection: .idle) == .notShared)
+    #expect(PanelPresenter.glyph(sharing: true, wanted: true, host: host, connection: .idle) == .sharing)
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .opening("a")) == .connecting)
     host.request = PairingRequest(name: "work", code: SampleCode.code)
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .connecting)
     host.viewer = "work"
     #expect(PanelPresenter.glyph(sharing: true, host: host, connection: .idle) == .inUse)
+  }
+
+  @Test("choices that couldn't be read at launch are a line with no button, as Settings is where they are checked")
+  func choicesUnread() {
+    let state = panel(problem: .choicesUnread)
+    #expect(state.problemLine == MenuWords.choicesUnread)
+    #expect(state.callout == nil)
   }
 
   @Test("sharing that couldn't start is a callout with Try Again")

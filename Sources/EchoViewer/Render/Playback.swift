@@ -12,13 +12,14 @@ actor Playback {
     let tag: PictureTag
   }
 
-  // A picture to draw, of its frame, what to tell once the sink takes it, and what once it reaches the screen.
-  // Unchecked as `Decoded` is.
+  // A picture to draw, of its frame, what to tell once the GPU drew it, and what once it reaches the screen, and
+  // whether it is drawn again after the GPU failed it. Unchecked as `Decoded` is.
   private struct Drawing: @unchecked Sendable {
     let picture: CVPixelBuffer
     let tag: PictureTag
-    let drawn: @Sendable () -> Void
+    let drawn: @Sendable (PictureTag) -> Void
     let shown: @Sendable (UInt64) -> Void
+    var again = false
   }
 
   private let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.render", qos: .userInteractive)
@@ -48,18 +49,19 @@ actor Playback {
   ///
   /// - Parameters:
   ///   - renderer: Where pictures are drawn.
-  ///   - drawn: Told once the sink takes the newest picture, as ``redraw(drawn:)`` tells.
-  func use(_ renderer: PictureSink, drawn: @escaping @Sendable () -> Void = {}) {
+  ///   - drawn: Told once the newest picture is drawn, as ``redraw(drawn:)`` tells.
+  func use(_ renderer: PictureSink, drawn: @escaping @Sendable (PictureTag) -> Void = { _ in }) {
     self.renderer = renderer
     redraw(drawn: drawn)
   }
 
   /// Draws the newest picture again, as after the window changed size or came back into view.
   ///
-  /// - Parameter drawn: Told once the sink takes it, which one whose gate is shut, or with no drawable, never does.
+  /// - Parameter drawn: Told once the GPU drew it, which one whose gate is shut, with no drawable, or failed by the
+  ///   GPU, never is.
   /// - Returns: Whether there was a picture to draw.
   @discardableResult
-  func redraw(drawn: @escaping @Sendable () -> Void = {}) -> Bool {
+  func redraw(drawn: @escaping @Sendable (PictureTag) -> Void = { _ in }) -> Bool {
     guard let last, renderer != nil else {
       return false
     }
@@ -73,13 +75,14 @@ actor Playback {
   /// - Parameters:
   ///   - frame: The frame.
   ///   - draws: Whether it is drawn: not while newer frames wait, or a key frame is awaited.
-  ///   - drawn: Told once the sink takes it, which one whose gate is shut, or with no drawable, never does.
+  ///   - drawn: Told once the GPU drew it, which one whose gate is shut, with no drawable, or failed by the GPU, never
+  ///     is.
   ///   - shown: Receives the decode and presentation times, on no particular thread.
   /// - Returns: Whether it decoded; one that didn't needs a key frame.
   func present(
     _ frame: Frame,
     draws: Bool,
-    drawn: @escaping @Sendable () -> Void = {},
+    drawn: @escaping @Sendable (PictureTag) -> Void = { _ in },
     shown: @escaping @Sendable (_ decoded: UInt64, _ presented: UInt64) -> Void
   ) -> Bool {
     let interval = Log.signposter.beginInterval("Decode", id: Log.signposter.makeSignpostID())
@@ -133,22 +136,28 @@ actor Playback {
     defer {
       Log.signposter.endInterval("Draw", interval)
     }
-    let drawn = renderer?.draw(drawing.picture, drawing.tag) { [weak self] presented in
+    // Told drawn only once the GPU drew it: a picture it failed leaves the screen as it was.
+    let drawn = renderer?.draw(drawing.picture, drawing.tag) { [weak self] presented, drew in
       drawing.shown(presented)
+      if drew {
+        drawing.drawn(drawing.tag)
+      }
       // Unstructured: Metal says the picture reached the screen on its own thread; the newest that waited is drawn
       // on this actor.
-      Task { await self?.reachedScreen(presented) }
+      Task { await self?.reachedScreen(presented, drawing: drew ? nil : drawing) }
     }
-    if drawn == true {
-      drawing.drawn()
-    } else {
+    if drawn != true {
       pacing.notDrawn()
     }
   }
 
-  private func reachedScreen(_ landed: UInt64) {
+  // A picture the GPU failed is drawn once more while it is still the newest, as a still screen sends no other.
+  private func reachedScreen(_ landed: UInt64, drawing failed: Drawing?) {
     if let next = pacing.presented(at: now(), landed: landed) {
       draw(next)
+    } else if var failed, !failed.again, last?.tag == failed.tag {
+      failed.again = true
+      show(failed)
     }
   }
 }

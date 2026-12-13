@@ -100,6 +100,10 @@ public enum KeyRowLayout {
   static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
   /// Between the row's three cards: the left key's, the keys', and the tools'.
   static let cardGap: CGFloat = 6
+  /// How near the row's glass comes to another pane in its container before the two flow together: under the gap
+  /// between its cards, so at rest each card stands alone, while the watching bar's glass parting into the cards flows
+  /// as one.
+  static let glassReach: CGFloat = 4
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
   static let fade: CGFloat = 28
   /// The least of a key a scrolling card shows cut at its edge, of a key's width: most of its symbol, fading to the

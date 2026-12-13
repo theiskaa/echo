@@ -35,6 +35,26 @@ struct PadPlacesTests {
     #expect(places.place(of: CGPoint(x: pad.minX + 10, y: pad.maxY - 10)) == .pad)
   }
 
+  @Test("a touch in the corner's rectangle but outside its arc is the pad's, and one just inside the arc the corner's")
+  func cornerIsItsArc() {
+    for leftHanded in [false, true] {
+      let places = PadPlaces(pad: pad, leftHanded: leftHanded)
+      let corner = places.corner
+      let far = CGPoint(x: leftHanded ? corner.maxX - 2 : corner.minX + 2, y: corner.minY + 2)
+      let inside = CGPoint(
+        x: leftHanded ? corner.minX + corner.width * 0.6 : corner.maxX - corner.width * 0.6,
+        y: corner.maxY - corner.height * 0.6
+      )
+      let outside = CGPoint(
+        x: leftHanded ? corner.minX + corner.width * 0.8 : corner.maxX - corner.width * 0.8,
+        y: corner.maxY - corner.height * 0.8
+      )
+      #expect(places.place(of: far) == .pad)
+      #expect(places.place(of: inside) == .corner)
+      #expect(places.place(of: outside) == .pad)
+    }
+  }
+
   @Test("on a pad smaller than its corner, the corner is no larger than the pad")
   func small() {
     let tiny = CGRect(x: 0, y: 0, width: 30, height: 40)

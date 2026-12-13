@@ -43,5 +43,4 @@ struct RepeatCheck: Equatable {
     }
     return false
   }
-
 }

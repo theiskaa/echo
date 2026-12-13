@@ -7,6 +7,16 @@ import EchoUI
 /// to be seen doesn't count, so a gesture already under way as the lesson begins, or as a step comes, never passes a
 /// step the person didn't see. Pure.
 nonisolated struct TrackpadLesson: Equatable {
+  /// What tapped.
+  enum Tap: Equatable {
+    /// One finger, a click.
+    case one
+    /// Two fingers, a right click.
+    case two
+    /// One finger in the pad's corner, a right click, as on a Mac's trackpad.
+    case corner
+  }
+
   /// What the finger moving the pointer holds down.
   enum Holding: Equatable {
     /// No button: it only moves the pointer.
@@ -74,14 +84,14 @@ nonisolated struct TrackpadLesson: Equatable {
     }
   }
 
-  /// Fingers tapped.
+  /// Fingers tapped: one finger's tap passes the click's step, and two fingers' or the corner's the right click's.
   ///
   /// - Parameters:
-  ///   - fingers: How many.
+  ///   - tap: What tapped.
   ///   - time: When.
   /// - Returns: Whether that passed the step.
-  mutating func tapped(fingers: Int, at time: Duration) -> Bool {
-    let wanted: PadGesture = fingers == 1 ? .click : .rightClick
+  mutating func tapped(_ tap: Tap, at time: Duration) -> Bool {
+    let wanted: PadGesture = tap == .one ? .click : .rightClick
     guard step == wanted, seen(at: time) else {
       return false
     }

@@ -72,7 +72,6 @@ extension HostSession {
   ///
   /// - Throws: ``LinkError`` when the link ends.
   func send() async throws(LinkError) {
-    var departures = DepartureTally()
     var measure = HostMeasure()
     // The run's last moments are logged however the session ends.
     defer {
@@ -111,10 +110,6 @@ extension HostSession {
       // The link has it: the picture may make the next, told after any cut so the next is sized to it.
       capturing.frames.passedOn()
       // The second before this frame: after a still spell it may have ended long before this frame began to leave.
-      if let line = departures.line(at: handing) {
-        Log.picture.notice("Left: \(line, privacy: .public)")
-      }
-      departures.left(encodedAt: encoded.encodedAt, handing: handing, handed: handed)
       if let line = measure.line(at: handing) {
         Log.picture.notice("Measured: \(line, privacy: .public)")
       }

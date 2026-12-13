@@ -47,12 +47,22 @@ enum PanelPresenter {
   }
 
   /// The glyph.
-  static func glyph(sharing: Bool, host: HostState, connection: Connection) -> GlyphState {
+  ///
+  /// - Parameters:
+  ///   - sharing: Whether this Mac is shared.
+  ///   - wanted: Whether the person chose to share it, while Echo is open to sessions.
+  ///   - host: What the service says.
+  ///   - connection: What this Mac opens.
+  /// - Returns: What the glyph says.
+  static func glyph(sharing: Bool, wanted: Bool = false, host: HostState, connection: Connection) -> GlyphState {
     if host.viewer != nil {
       return .inUse
     }
     if host.request != nil || connection.opening != nil {
       return .connecting
+    }
+    if wanted, !sharing {
+      return .notShared
     }
     return sharing ? .sharing : .idle
   }
@@ -100,7 +110,7 @@ enum PanelPresenter {
         detail: MenuWords.quitAndOpen,
         actions: [.init(title: MenuWords.quit, event: .quit)]
       )
-    case .link:
+    case .link, .choicesUnread:
       nil
     }
   }

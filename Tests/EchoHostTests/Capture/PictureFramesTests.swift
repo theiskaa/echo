@@ -128,6 +128,20 @@ struct PictureFramesTests {
     await picture.finish()
   }
 
+  @Test("new encoders that encode nothing are made only so often before the picture stops and the viewer is told")
+  func encoderNeverWorks() async throws {
+    let picture = picture()
+    let ends = picture.attach()
+    var notices = ends.notices.makeAsyncIterator()
+    _ = try await picture.start(for: viewport)
+    streams.failedEncodes.withLock { $0 = .max }
+    await streams.capture(from: 1)
+    #expect(await notices.next() == .pictureFailed)
+    #expect(await streams.stopped() == 1)
+    #expect(streams.encodersMade.withLock { $0 } == 1 + FrameLine.remakesBeforeStop)
+    await picture.finish()
+  }
+
   @Test("while a frame waits for the link to take it none is encoded, and once it is passed on the newest capture goes")
   func waitsForTheLink() async throws {
     let picture = picture()

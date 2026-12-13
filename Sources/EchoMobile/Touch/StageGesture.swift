@@ -3,18 +3,16 @@ import EchoUI
 
 /// Each of the stage's gestures by what it does, as ``GestureOrder`` orders them and the stage sets them up.
 nonisolated enum StageGesture: CaseIterable {
-  /// One finger's tap: a click where it lands, or at the pointer in Trackpad mode; while watching, the hint.
+  /// One finger's tap in Touch mode: a click where it lands; while watching, the hint.
   case tap
   /// One finger's double tap while watching: the picture zooms to 100% about it, and from any zoom past Fit back to
   /// Fit; held after the tap and dragged, up zooms in and down zooms out, about the tap.
   case doubleTap
-  /// One finger's touch and hold. In Trackpad mode the button goes down, a drag follows the finger, and the lift lets
-  /// it up; in Touch mode a still lift right-clicks where it is, and a move drags from there (``TouchHold``).
+  /// One finger's touch and hold in Touch mode: a still lift right-clicks where it is, and a move drags from there
+  /// (``TouchHold``).
   case hold
   /// One finger's swipe in from an edge of the picture, in Touch mode.
   case edgeSwipe
-  /// One finger moving Trackpad mode's pointer.
-  case pointerMove
   /// One finger sliding in Touch mode: the Mac scrolls under it, and coasts after a flick.
   case slide
   /// The 100% scroll view's own pan while watching, one finger panning the picture here.
@@ -46,27 +44,19 @@ nonisolated enum StageGesture: CaseIterable {
   static let touchHoldTime = Duration.milliseconds(500)
   /// How far a finger may drift before a hold presses, in points: one that slips farther was a swipe. Unmeasured.
   static let holdSlack: CGFloat = 10
-  /// How far a finger may drift and still tap, in points, as far as a hold's: Trackpad mode's pointer moves only for
-  /// the travel past it, so a tap that slid never nudges it.
+  /// How far a finger may drift and still tap, in points, as far as a hold's: Touch mode's slide goes only for the
+  /// travel past it, so a tap that slid never scrolls.
   static let tapSlack = holdSlack
-  /// How long a touch may last and still tap in Trackpad mode: a tap on a Mac's trackpad is shorter, and a finger
-  /// that rests longer, short of the slack, nudges the pointer instead. Unmeasured.
+  /// How long a touch may last and still tap: a tap on a Mac's trackpad is shorter, and a finger that rests longer,
+  /// short of the slack, moves instead. Unmeasured.
   static let tapTime = Duration.milliseconds(250)
   /// The fingers of the Mac trackpad's system gestures: three, as four can't be had on an iPad, which cancels them.
   static let systemFingers = 3
 
-  /// How long a hold of one finger waits before it presses or arms its right click, as fingers point.
-  ///
-  /// - Parameter mode: How fingers point.
-  /// - Returns: The wait.
-  static func holdTime(_ mode: TouchMode) -> Duration {
-    mode == .touch ? touchHoldTime : holdTime
-  }
-
   /// How many fingers it takes; none for a trackpad's or mouse's.
   var fingers: Int? {
     switch self {
-    case .tap, .doubleTap, .hold, .edgeSwipe, .pointerMove, .slide, .pictureScroll: 1
+    case .tap, .doubleTap, .hold, .edgeSwipe, .slide, .pictureScroll: 1
     case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .picturePan, .pinch: 2
     case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
     case .pointerDevice, .system: nil

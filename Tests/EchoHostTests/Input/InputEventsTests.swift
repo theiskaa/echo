@@ -76,6 +76,28 @@ struct InputEventsTests {
     #expect(third.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 1)
   }
 
+  @Test("three steps of 0.4 point move 1.2 points in the whole fields and the fixed-point fields alike, never twice")
+  func fractionsCountOnce() throws {
+    var remainder = (x: 0.0, y: 0.0)
+    let small = Scroll(dx: 40, dy: 40, lines: false, phase: .changed, momentum: .none)
+    var whole = (x: Int64.zero, y: Int64.zero)
+    var fixed = (x: 0.0, y: 0.0)
+    for _ in 1...3 {
+      let event = try #require(
+        InputEvents.scroll(small, at: point, modifiers: [], remainder: &remainder, source: try source())
+      )
+      whole.y += event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
+      whole.x += event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)
+      fixed.y += event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
+      fixed.x += event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2)
+    }
+    #expect(whole.y == 1)
+    #expect(whole.x == 1)
+    // Ten points to a line, as macOS's own trackpad sends them.
+    #expect(abs(fixed.y - 0.12) < 0.001)
+    #expect(abs(fixed.x - 0.12) < 0.001)
+  }
+
   @Test("a mouse wheel notch goes as one line")
   func wheel() throws {
     var remainder = (x: 0.0, y: 0.0)

@@ -47,9 +47,10 @@ public actor HostService {
   // keep a prompt in the person's face.
   static let triesPerMinute = 3
   static let minute = Duration.seconds(60)
-  // Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
-  // turned away rather than let back in.
-  static let stopHolds = Duration.seconds(120)
+  /// Stop holds through a viewer's whole retry window even if its notice was lost on a stalled link, so the Mac is
+  /// turned away rather than let back in: a viewer gives a silent link up within 5 s, starts no try past 120 s from
+  /// then, and a try is let in within its 5 s dial; the rest is room for a slow hello.
+  public static let stopHolds = Duration.seconds(150)
   // Tailscale's answer asked for this recently is used again for a pairing code and by sessions waiting together, so
   // making codes doesn't start Tailscale each time; a session's routes and list come from an ask made after it began.
   static let routesHold = Duration.seconds(60)
@@ -261,11 +262,18 @@ public actor HostService {
   ) async throws(LinkError) {
     var tries = 1
     while true {
+      let began = elapsed()
       do throws(LinkError) {
         try await listen(paired, session)
         return
-      } catch .cantListen where tries < Self.listenTries {
-        tries += 1
+      } catch .cantListen {
+        // A listener that ran a while before it failed starts its tries again: they are for one outage, not for the
+        // service's whole life.
+        let ranAWhile = elapsed() - began > Self.listenRetry * Self.listenTries
+        guard ranAWhile || tries < Self.listenTries else {
+          throw .cantListen
+        }
+        tries = ranAWhile ? 2 : tries + 1
         Log.sharing.notice("Listening again in a moment, in case a copy of Echo quitting still holds the port")
         do {
           try await pause(Self.listenRetry)

@@ -33,6 +33,41 @@ struct PaneInputTests {
     #expect(recorder.all.isEmpty)
   }
 
+  @Test("a mouse's wheel says where it is before it scrolls, so the other Mac scrolls what is under this pointer")
+  func wheelSaysWhere() throws {
+    let suite = try TestDefaults()
+    let preferences = Preferences(suite.defaults)
+    let picture = PictureView(events: .none, shortcut: { preferences.controlShortcut }, window: { nil })
+    let side: CGFloat = 4_000
+    picture.frame = CGRect(x: 0, y: 0, width: side, height: side)
+    picture.shape = CGSize(width: side, height: side)
+    let routing = PaneInput(
+      picture: picture,
+      preferences: preferences,
+      window: { nil },
+      onToggle: {},
+      controlChanged: {}
+    )
+    let recorder = Recorder<InputMessage>()
+    routing.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { recorder.record($0) })
+    routing.route(PreviewStates.controlling, covered: false)
+    picture.isTakingInput = true
+    let wheel = try #require(
+      CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
+    )
+    wheel.location = CGPoint(x: 10, y: 10)
+    picture.scrollWheel(with: try #require(NSEvent(cgEvent: wheel)))
+    let kinds = recorder.all.map { message -> String in
+      switch message {
+      case .pointer: "pointer"
+      case .scroll: "scroll"
+      default: "other"
+      }
+    }
+    #expect(kinds.suffix(2) == ["pointer", "scroll"])
+    routing.end()
+  }
+
   @Test("a key this Mac marked as a repeat never leaves the picture; the other Mac's pace makes the repeats")
   func ownRepeatStays() throws {
     let suite = try TestDefaults()

@@ -189,7 +189,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // The picture's room reaches the window's sides and bottom whatever stands over them there, so no system bar that
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
-  // which the window's own safe area holds. The keys row is in the room, after the picture to VoiceOver.
+  // which the window's own safe area holds. The keys row's place is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
     PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
@@ -197,12 +197,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         room: room,
         fits: fitsRoom,
         besideRail: stand != nil,
-        skipLesson: { send(.skipLesson) },
-        take: { send(.main(.viewer(.control))) }
+        skipLesson: { send(.skipLesson) }
       ) {
         picture
       }
-      .animation(reduceMotion ? nil : Motion.slide, value: showsRow)
+      .animation(reduceMotion ? nil : Motion.slide, value: showsSlot)
       .opacity(showsPicture ? 1 : 0)
       .accessibilityHidden(!showsPicture)
       keyRow
@@ -314,18 +313,32 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // The keys row, as wide as the picture's room, whose layout stands it across the room's foot, with the strip of typed
-  // text above it, under the row's tip and More's tray. Its height is its own, measured as it lays out.
+  // The keys row's place, as wide as the picture's room, whose layout stands it across the room's foot: the keys row,
+  // with the strip of typed text above it, under the row's tip and More's tray, or while the person watches a Mac they
+  // may control, the watching bar in the row's place, which Take Control turns into the row. Its height is its own,
+  // measured as it lays out, and the bar's is the row's, so the picture's room is the same for both.
   @ViewBuilder private var keyRow: some View {
-    if showsRow, let keys = state.keys {
-      KeyRow(state: keys, send: { send(.keys($0)) }, strip: strip)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-          proxy.size.height
-        } action: { height in
-          rowHeight = height
-        }
-        .transition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
+    if showsSlot {
+      KeyRowSlot(
+        keys: showsRow ? state.keys : nil,
+        watching: watchingBar,
+        strip: strip,
+        send: { send(.keys($0)) },
+        take: { send(.main(.viewer(.control))) }
+      )
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.size.height
+      } action: { height in
+        rowHeight = height
+      }
+      .transition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
     }
+  }
+
+  // The watching bar while it stands in the keys row's place: under the bar, not beside the rail, which holds Take
+  // Control at its own foot.
+  private var watchingBar: WatchingBarState? {
+    stand == nil ? state.picture?.watching : nil
   }
 
   // The strip of typed text while it shows, measured for the picture's room.
@@ -381,25 +394,26 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // How far up from the foot of the picture's room Echo's own keyboard reaches, while it is up, with the gap the keys
   // row keeps over a full one.
   private var keyboardReach: CGFloat {
-    max(.zero, keyboardRoom - cardInsets.bottom) + MainLayout.rowGap(over: keyboardRoom, row: showsRow)
+    max(.zero, keyboardRoom - cardInsets.bottom) + MainLayout.rowGap(over: keyboardRoom, row: showsSlot)
   }
 
   // The picture's room and what stands at its foot, as they lay out: what the window tells of them.
   private var room: PictureRoom {
     PictureRoom(
       whole: wholeRoom,
-      row: showsRow ? rowHeight : nil,
+      row: showsSlot ? rowHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
       rail: stand?.side,
-      deck: state.picture.map { $0.trackpadRoom || $0.watching != nil } ?? false
+      deck: state.picture?.trackpadRoom ?? false
     )
   }
 
-  // Whether the picture rests at Fit, where the keys row stands under it: not while a zoom past Fit has the whole room
-  // or moves the picture.
+  // Whether the picture rests at Fit, where the keys row's place stands under it: not once a zoom past Fit has the
+  // whole room. Fingers that zoom move only the picture, so the row's place stays where it stands till the zoom comes
+  // to rest, and goes to the room's foot, or back under the picture, on the settle's own spring.
   private var restsAtFit: Bool {
-    state.picture?.shownHeight == nil && state.picture?.zoomMoves != true
+    state.picture?.shownHeight == nil
   }
 
   // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
@@ -412,6 +426,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // keyboard is up, which the keys move onto from the rail.
   private var showsRow: Bool {
     state.keys != nil && (stand == nil || keyboardRoom > .zero)
+  }
+
+  // Whether the keys row's place shows at the picture's foot: with the row, or with the watching bar in its place.
+  private var showsSlot: Bool {
+    showsRow || watchingBar != nil
   }
 
   // Whether the picture's card has risen, its top under the bar.

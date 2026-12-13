@@ -9,6 +9,8 @@ struct StageFollower {
   var keysChanged: () -> Void = {}
   /// Everything held on the Mac was let go.
   var letGo: () -> Void = {}
+  /// The pointer's buttons came up while control goes on: the gestures under way are cut short.
+  var cut: () -> Void = {}
   /// The text the on-screen keyboard reads changed by itself, as the tail was cut or emptied.
   var typedChanged: () -> Void = {}
   /// A key other than a modifier went down on the Mac, or text went.

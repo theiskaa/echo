@@ -55,6 +55,8 @@ final class FakeHands: Sendable {
   let lockState = Mutex((locked: false, locks: 0))
   /// How many times letting go began.
   let finishing = Mutex(0)
+  /// How many times the input queued was cut, and how many times letting go had begun at the first.
+  let cuts = Mutex((count: 0, finishingAtFirst: Int?.none))
   // Letting go waits until `letFinish()` while held, as a poster with orders still queued does.
   private let held: Mutex<(on: Bool, waiting: [CheckedContinuation<Void, Never>])>
 
@@ -138,6 +140,13 @@ final class FakeHands: Sendable {
       focuses: focuses,
       refusals: refusals,
       lockState: { self.lockState.withLock { $0 } },
+      cut: {
+        let finishing = self.finishing.withLock { $0 }
+        self.cuts.withLock { cuts in
+          cuts.count += 1
+          cuts.finishingAtFirst = cuts.finishingAtFirst ?? finishing
+        }
+      },
       finish: {
         self.finishing.withLock { $0 += 1 }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

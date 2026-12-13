@@ -44,6 +44,10 @@ extension StageInput {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
     case .goes:
+      // A button the pad's drag holds comes up before a mouse or the Pencil presses it again, so one owner lets it go.
+      if button == Click.primary, padDrag.letGo() {
+        release(button, at: point, in: picture)
+      }
       let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
@@ -67,13 +71,25 @@ extension StageInput {
     case goes
     /// It only picked the app under the pointer in the Mac's switcher.
     case picksApp
-    /// It went nowhere: the person only watches and Control bounced, or the list of Macs covered the picture and went.
+    /// It went nowhere: the person only watches and Control bounced, the list of Macs covered the picture and went, or
+    /// a display switched to isn't shown yet, so it counts toward no double click either.
     case watching
   }
 
-  /// The last click is forgotten, as the display or the session changed, so nothing goes back to a place of another.
-  func forgetClick() {
+  /// The display or the session changed: the last click is forgotten, so nothing goes back to a place of another, the
+  /// next click counts one, and the Mac is told where the pointer is again before anything acts at it.
+  func forgetPlaces() {
     lastClick = nil
+    pointer.startOver()
+    touch.pointerTold = false
+  }
+
+  /// Another display is switched to: before what lands at a place waits for the new one, a coast under way ends where
+  /// it went, so it never carries on over another display, every button held comes up, and the pad's drag and the
+  /// gestures under way end; then the places are forgotten, as the buttons' ups told the Mac of the old display's.
+  func displaySwitched() {
+    letGoOfPointer()
+    forgetPlaces()
   }
 
   /// A press of `button` went at `point`: a primary one, not practice, is the last click.
@@ -114,6 +130,9 @@ extension StageInput {
       closeTray()
       return .goes
     }
+    guard !fence.awaits else {
+      return .watching
+    }
     forgetTail()
     typedMayMove()
     closeTray()
@@ -134,6 +153,7 @@ extension StageInput {
     for button in pressed.sorted() {
       release(button, at: pointerPoint(in: picture), in: picture)
     }
+    forgetPad()
   }
 
   /// A button came up: it comes up on the Mac only if its press went down there. One pressed as practice for the
@@ -276,6 +296,10 @@ extension StageInput {
   /// - Returns: Whether it still coasts.
   func coast(at now: Duration) -> Bool {
     send(pointer.coast(at: now))
+    measure { $0.coasted(at: now) }
+    if !pointer.isCoasting {
+      measured { $0.coastEnded(.stop, at: now) }
+    }
     return pointer.isCoasting
   }
 }

@@ -245,6 +245,15 @@ struct VisitState {
     inputs == input
   }
 
+  /// Whether input that lands at a place goes: only once a picture of the display asked for has drawn, so a click aimed
+  /// at the picture of the display before never lands on the one after.
+  var placesInput: Bool {
+    guard case .connected(let watching) = phase, let drawn = watching.drawnDisplay else {
+      return false
+    }
+    return drawn == (requested ?? watching.display?.id)
+  }
+
   /// The Mac is paired from here on, so the code scanned is let go and a reconnect goes by its key. A visit opened
   /// with no key to expect is from here on the paired Mac's whose key let this device in, under the name that Mac
   /// gives itself.

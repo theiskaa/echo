@@ -36,18 +36,41 @@ struct DisplayFenceTests {
     #expect(went == [true, false, true, false, true, true])
   }
 
-  @Test("a scroll waits while a display is awaited, but its end goes, so one begun before never stays open")
+  @Test("a scroll waits while a display is awaited, but the end of one begun before goes, so it never stays open")
   func scrollEndsGo() {
     var fence = DisplayFence()
+    let began = [
+      Scroll(dx: 0, dy: 100, lines: false, phase: .began, momentum: .none),
+      Scroll(dx: 0, dy: 100, lines: false, phase: .none, momentum: .began),
+    ]
+    let opened = began.map { fence.admit(.scroll($0)) != nil }
     fence.awaitDisplay()
     let scrolls = [
       Scroll(dx: 0, dy: 100, lines: false, phase: .changed, momentum: .none),
+      Scroll(dx: 0, dy: 100, lines: false, phase: .none, momentum: .changed),
       Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none),
       Scroll(dx: 0, dy: 0, lines: false, phase: .cancelled, momentum: .none),
       Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended),
     ]
     let went = scrolls.map { fence.admit(.scroll($0)) != nil }
-    #expect(went == [false, true, true, true])
+    #expect(opened == [true, true])
+    #expect(went == [false, false, true, false, true])
+  }
+
+  @Test("a scroll whose beginning waited for a display never steps or ends, even once the display shows")
+  func heldBackScrollNeverEnds() {
+    var fence = DisplayFence()
+    fence.awaitDisplay()
+    let began = fence.admit(.scroll(Scroll(dx: 0, dy: 100, lines: false, phase: .began, momentum: .none))) != nil
+    fence.displayShown()
+    let scrolls = [
+      Scroll(dx: 0, dy: 100, lines: false, phase: .changed, momentum: .none),
+      Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none),
+      Scroll(dx: 0, dy: 0, lines: false, phase: .none, momentum: .ended),
+    ]
+    let went = scrolls.map { fence.admit(.scroll($0)) != nil }
+    #expect(!began)
+    #expect(went == [false, false, false])
   }
 
   @Test("a press held back is no longer held in the pointer's moves once the display shows")

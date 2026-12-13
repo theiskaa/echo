@@ -57,8 +57,31 @@ struct VisitLoopTests {
       pausing: { _ in }
     )
     #expect(ending == .cantReach(afterDrop: true))
-    // The first try at once, then one every two seconds.
-    #expect(attempts == 62)
+    // The first try at once, then one every two seconds, the last starting at 118 s.
+    #expect(attempts == 61)
+  }
+
+  @Test("a wait to try again that wakes past the two minutes, as after sleep, starts no try")
+  func lateWakeTriesNoMore() async {
+    var time = Duration.zero
+    var attempts = 0
+    // The second wait wakes three minutes late, as a Mac asleep meanwhile would.
+    let loop = VisitLoop(
+      rule: ReconnectRule(),
+      pause: { time += attempts == 2 ? $0 + .seconds(180) : $0 },
+      now: { time }
+    )
+    let ending = await loop.run(
+      isCurrent: { true },
+      attempt: { _ in
+        attempts += 1
+        return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
+      },
+      watched: { Watching(name: "work") },
+      pausing: { _ in }
+    )
+    #expect(ending == .cantReach(afterDrop: true))
+    #expect(attempts == 2)
   }
 
   @Test("a visit whose every connection gets in and drops at once still ends two minutes after the first drop")
@@ -78,7 +101,7 @@ struct VisitLoopTests {
     )
     #expect(ending == .cantReach(afterDrop: true))
     // The first try at once, then one every two seconds, as for any drop: the two minutes never start again.
-    #expect(attempts == 62)
+    #expect(attempts == 61)
   }
 
   @Test("a connection that lasted once in starts a new two minutes when it drops")
@@ -101,8 +124,8 @@ struct VisitLoopTests {
       pausing: { _ in }
     )
     #expect(ending == .cantReach(afterDrop: true))
-    // Four, then the one that lasted, then a fresh two minutes: one at once and sixty more.
-    #expect(attempts == 5 + 1 + 60)
+    // Four, then the one that lasted, then a fresh two minutes: one at once and fifty-nine more.
+    #expect(attempts == 5 + 1 + 59)
   }
 
   @Test("an end that follows Screen Recording off there is taken as a reopen, and the copy quitting there can't end it")

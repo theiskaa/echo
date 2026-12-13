@@ -343,7 +343,7 @@
       let from = scroller.contentOffset
       stopFollowing()
       pane?.movedByHand(to: nil)
-      pane?.input.viewMoved(in: canvas.bounds.size)
+      padViewMoved()
       scroll(to: offset, by: .hand)
       if resting {
         rests(at: offset)

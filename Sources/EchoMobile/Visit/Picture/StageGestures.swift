@@ -8,13 +8,14 @@
   /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
   /// is the system's. The scrolls begin only while the person controls the Mac, or with ⌘ held to zoom, the pinch only
   /// as two fingers, the edge swipe only from its band, and in Touch mode two fingers' pan of the Mac only from
-  /// Notification Center's band. One finger's hold waits as long as the mode says. A finger's landing is told once for
+  /// Notification Center's band. A finger's landing is told once for
   /// each touch, and a let go cuts every one short. What lands in the room around the picture reaches none of them, but
   /// a finger's as ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of
   /// them takes. The watch of every finger runs beside them all, as the system's do. A finger on a control over the
-  /// picture, and control starting or stopping with fingers down, hold every finger's gesture off until all lift
-  /// (``FingerHold``), and control starting or stopping cuts short what the fingers had under way, a tap waiting on a
-  /// double tap included, and a click of the secondary or middle button pressed before. A Pencil's or a pointer's touch
+  /// picture, and control starting or stopping or the way fingers point changing with fingers down, hold every
+  /// finger's gesture off until all lift (``FingerHold``), and either cuts short what the fingers had under way, a tap
+  /// waiting on a double tap or a drag included, and a click of the secondary or middle button pressed before, so
+  /// nothing one way began carries on the other way. A Pencil's or a pointer's touch
   /// on a control over the picture reaches none of them.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
@@ -34,6 +35,8 @@
     var fromRightEdge: (UIPanGestureRecognizer) -> Bool = { _ in false }
     /// A finger landed: told once for each touch.
     var landed: (UITouch) -> Void = { _ in }
+    /// The fingers' gestures under way were cut short, as a finger landed on a control or control or the mode changed.
+    var fingersCut: () -> Void = {}
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
     var pencilDown = false
 
@@ -43,8 +46,6 @@
     private var cut: [UIGestureRecognizer] = []
     // The fingers' gestures, on only as control and the mode say.
     private var fingers: [UIGestureRecognizer] = []
-    // One finger's hold, whose wait is the mode's.
-    private weak var oneHold: UILongPressGestureRecognizer?
     // The scroll view's own pan, one finger's while watching and two fingers' while controlling.
     private weak var picturePan: UIGestureRecognizer?
     // The trackpad's and wheel's scrolls, which are the Mac's while the person controls it.
@@ -62,6 +63,11 @@
     // How fingers point and whether the person controls the Mac, as the gestures were last set for them; nil until
     // they first are, when the person only watches.
     private var applied: (mode: TouchMode, controlling: Bool)?
+
+    /// How fingers point, as the gestures were last set; nil until they first are.
+    var mode: TouchMode? {
+      applied?.mode
+    }
 
     /// What a gesture does: one the stage made or knows, else the system's. The scroll view's own pan is two fingers'
     /// pan of the picture while the person controls the Mac in Touch mode, and one finger's otherwise.
@@ -105,15 +111,12 @@
       case .hold, .twoFingerHold:
         let hold = UILongPressGestureRecognizer(target: target, action: action)
         hold.numberOfTouchesRequired = count
-        hold.minimumPressDuration = StageGesture.holdTime / .seconds(1)
         hold.allowableMovement = StageGesture.holdSlack
+        hold.minimumPressDuration = (kind == .hold ? StageGesture.touchHoldTime : StageGesture.holdTime) / .seconds(1)
         gesture = hold
-        if kind == .hold {
-          oneHold = hold
-        }
       case .pinch:
         gesture = UIPinchGestureRecognizer(target: target, action: action)
-      case .edgeSwipe, .pointerMove, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
+      case .edgeSwipe, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
         .pointerDevice, .system:
         let pan = UIPanGestureRecognizer(target: target, action: action)
         pan.minimumNumberOfTouches = count
@@ -153,6 +156,14 @@
       watcher = watch
     }
 
+    /// Another finger let go of a press one held on the pad: the fingers' gestures under way are cut short, and none
+    /// takes a touch until every finger lifts.
+    func holdOff() {
+      if hold.holdOff() {
+        cutFingers()
+      }
+    }
+
     /// Every finger lifted from the stage: the fingers' gestures take touches again.
     func fingersLifted() {
       hold.lifted()
@@ -190,7 +201,7 @@
     }
 
     /// Turns the fingers' gestures on and off as control and how fingers point say, when either changed since they
-    /// were last set.
+    /// were last set. Either changing cuts short what the fingers have under way, and holds them off until all lift.
     ///
     /// - Parameters:
     ///   - mode: How fingers point.
@@ -200,10 +211,10 @@
       guard applied?.mode != mode || applied?.controlling != controlling else {
         return false
       }
-      let controlChanged = applied.map { $0.controlling != controlling } ?? false
+      let switched = applied != nil
       applied = (mode, controlling)
-      if controlChanged {
-        hold.controlChanged(fingersDown: watcher?.isEmpty == false)
+      if switched {
+        hold.switched(fingersDown: watcher?.isEmpty == false)
         cutFingers()
         Self.cut(clicks)
       }
@@ -213,7 +224,6 @@
           gesture.isEnabled = on
         }
       }
-      oneHold?.minimumPressDuration = StageGesture.holdTime(mode) / .seconds(1)
       return true
     }
 
@@ -249,7 +259,7 @@
       let at = Duration.seconds(touch.timestamp)
       if aside(touch) {
         let direct = touch.type == .direct
-        if direct, hold.landedAside() {
+        if direct, hold.holdOff() {
           cutFingers()
         }
         if landing != at {
@@ -314,9 +324,10 @@
       }
     }
 
-    // Every finger's gesture under way is cut short; each that was on stays on.
+    // Every finger's gesture under way is cut short, the pad's stroke told; each that was on stays on.
     private func cutFingers() {
       Self.cut(fingers)
+      fingersCut()
     }
 
     // Each gesture under way is cut short; each that was on stays on.

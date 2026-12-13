@@ -81,6 +81,10 @@ public struct VisitLoop {
         guard (try? await pause(after)) != nil, isCurrent() else {
           return nil
         }
+        // A wait that woke late starts no try past the time tries last, as a Stop on the Mac holds only that long.
+        guard ended.since + (now() - at) < rule.lasting else {
+          return .cantReach(afterDrop: true)
+        }
       }
     }
     standby?.discard()
