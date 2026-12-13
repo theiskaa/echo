@@ -1297,6 +1297,28 @@ struct MobileControllerTests {
     #expect(MobilePreferences(defaults, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
+  @Test(
+    "forgetting the Mac being visited, zoomed in and typing in Line, keeps neither its zoom nor its Line",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func forgetVisitedKeepsNoZoom() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let pane = try #require(controller.stage?.pane)
+    let shown = try #require(controller.stage?.visit.shown)
+    pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.3, y: 0.3))
+    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
+    preferences.lines.insert(shown.choiceID)
+    controller.send(.settings(.forgetOpened(shown.choiceID)))
+    await eventually { controller.state.home.everyMac.isEmpty }
+    await eventually { controller.stage?.visit.shown == nil }
+    await settle()
+    let kept = MobilePreferences(suite.defaults, kind: .iPad)
+    #expect(kept.zooms[shown.choiceID] == nil)
+    #expect(kept.zooms["Studio.local"] == nil)
+    #expect(!kept.lines.contains(shown.choiceID))
+  }
+
   @Test("forgetting the Mac being visited ends the visit, and forgetting another leaves it")
   func forgetEndsItsVisit() async throws {
     let (controller, _, close) = try await pairFound()

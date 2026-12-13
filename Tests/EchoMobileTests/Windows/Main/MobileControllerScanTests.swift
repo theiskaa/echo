@@ -349,7 +349,7 @@ struct MobileControllerScanTests {
 
   @Test(
     "Settings and Help's gestures, asked for while the scan sheet is up, put it away first: one sheet at a time",
-    arguments: [MobileEvent.openSettings, .showGestures, .customizeKeys]
+    arguments: [MobileEvent.openSettings, .deviceName, .showGestures, .customizeKeys]
   )
   func givesWay(to event: MobileEvent) async throws {
     let (controller, _) = try await scanning()
