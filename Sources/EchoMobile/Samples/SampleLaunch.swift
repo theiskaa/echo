@@ -14,7 +14,8 @@
   /// or follow it, as with Zoom to Type off; with `-lesson YES` the trackpad's lesson runs on it, and with `-left YES`
   /// its pad's corner stands on the left, with `-switch YES` the Mac it shows has two displays of one size, each kept
   /// at 100% about its own middle, and the stage switches between them every few seconds, and with `-slow YES` its
-  /// stand-in Mac answers three times slower, as over a slow link. A narrower window is approximate: the sample is
+  /// stand-in Mac answers three times slower, as over a slow link. `-pointing trackpad` or `-pointing touch` draws the
+  /// sample as fingers point so on the device, whatever its own way. A narrower window is approximate: the sample is
   /// narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
@@ -47,6 +48,8 @@
     let switching: Bool
     /// Whether the live stage's stand-in Mac answers three times slower.
     let slow: Bool
+    /// How fingers point in the sample, "trackpad" or "touch"; nil for the device's own way.
+    let pointing: String?
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -74,7 +77,8 @@
         lesson: arguments["lesson"] as? String == "YES",
         left: arguments["left"] as? String == "YES",
         switching: arguments["switch"] as? String == "YES",
-        slow: arguments["slow"] as? String == "YES"
+        slow: arguments["slow"] as? String == "YES",
+        pointing: arguments["pointing"] as? String
       )
     }()
 

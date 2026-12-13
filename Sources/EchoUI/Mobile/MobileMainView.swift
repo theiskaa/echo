@@ -90,10 +90,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .ignoresSafeArea(.keyboard)
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
-    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay.
+    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
+    // status bar hides only where the window's top keeps its room anyway, so the bar never takes its place.
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(visitHasScreen)
+      .statusBarHidden(
+        StatusBarRule.hides(visit: visitHasScreen, fillsScreen: fillsScreen, top: windowInsets.top)
+      )
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
       // trackpad down to its foot, a thumb low on it stays on it too, and going home takes a second swipe.
@@ -185,10 +188,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
   // which the window's own safe area holds. The keys row is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
-    PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
+    PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
         state: state.picture,
-        cover: room.cover,
+        room: room,
+        fits: fitsRoom,
         besideRail: stand != nil,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) }
@@ -200,6 +204,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .accessibilityHidden(!showsPicture)
       keyRow
     }
+    // The picture and the row under it go between the room's top and its middle as one move where the person changes
+    // the way they point; watching and controlling move them on that switch's own spring.
+    .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -383,8 +390,15 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       row: showsRow ? rowHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
-      rail: stand?.side
+      rail: stand?.side,
+      deck: state.picture.map { $0.trackpadRoom || $0.watching != nil } ?? false
     )
+  }
+
+  // Whether the picture rests at Fit, where the keys row stands under it: not while a zoom past Fit has the whole room
+  // or moves the picture.
+  private var restsAtFit: Bool {
+    state.picture?.shownHeight == nil && state.picture?.zoomMoves != true
   }
 
   // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
@@ -408,8 +422,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.stage == .picture
   }
 
-  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator give
-  // way to it then, and only then, and the system's gestures from the top edge too while the person controls the Mac.
+  // Whether a visit's picture is in sight in a window that fills its screen: the home indicator gives way to it then,
+  // and only then, with the status bar where the window's top keeps its room anyway (``StatusBarRule``), and the
+  // system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }

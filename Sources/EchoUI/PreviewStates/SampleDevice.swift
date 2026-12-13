@@ -32,6 +32,14 @@
       trackpad: true
     )
 
+    /// The device with fingers pointing as asked, as a sample launched to show one way of pointing has it.
+    ///
+    /// - Parameter trackpad: Whether fingers point as a trackpad's.
+    /// - Returns: The device.
+    public func pointing(trackpad: Bool) -> SampleDevice {
+      SampleDevice(name: name, system: system, symbol: symbol, menuBar: menuBar, trackpad: trackpad)
+    }
+
     /// The device the samples being made are for.
     @TaskLocal static var current = SampleDevice.iPad
 
