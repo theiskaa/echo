@@ -4,14 +4,20 @@ import Foundation
 /// One change to the saved list of paired Macs at a time across every copy of Echo running as this person, as during
 /// Reopen, so each reads the list the last saved before changing it and no change is written over. Held only for a
 /// read and a save of the list, and let go by the system if Echo ends while holding it. Older builds of Echo don't
-/// take it.
+/// take it. A copy's own changes take their turns first, so only one of them at a time waits for another copy, and
+/// the wait a change is allowed is never spent on changes of its own copy queued before it, however many and however
+/// slow a busy Mac makes them.
 public struct ListLock: Sendable {
   /// How long a change waits for another copy to let go before it is refused, as one stopped in a debugger or behind
   /// a Keychain prompt may not for a while.
   public static let patience = Duration.seconds(2)
   private static let between = Duration.milliseconds(10)
+  // How long the lock lies free after this copy let it go before this copy takes it again, so another copy polling
+  // for it, every ``between``, gets its turn rather than waiting out its patience behind a queue here.
+  private static let handover = between * 3
 
   private let url: URL?
+  private let turns = ListTurns()
   private let patience: Duration
   private let pause: @Sendable (Duration) async throws -> Void
   private let elapsed: @Sendable () -> Duration
@@ -38,7 +44,8 @@ public struct ListLock: Sendable {
     elapsed = clock.elapsed()
   }
 
-  /// Runs `body` holding the lock, waiting while another copy holds it, for `patience` at most.
+  /// Runs `body` holding the lock, once this copy's changes before it are done, waiting while another copy holds it,
+  /// for `patience` at most.
   ///
   /// - Parameter body: The read and save, told whether it may save: false once the wait ran out, or when the lock file
   ///   can't be opened or taken for any reason but another copy holding it, so it only reads: two copies saving
@@ -50,10 +57,18 @@ public struct ListLock: Sendable {
     guard url != nil else {
       return try body(true)
     }
+    let left = await turns.take()
     guard let descriptor = open() else {
+      turns.leave(at: elapsed())
       return try body(false)
     }
-    defer { close(descriptor) }
+    defer {
+      close(descriptor)
+      turns.leave(at: elapsed())
+    }
+    if let left, elapsed() - left < Self.handover {
+      try? await pause(Self.handover - (elapsed() - left))
+    }
     let deadline = elapsed() + patience
     var held = take(descriptor)
     // A cancelled task stops waiting at once: its sleep would no longer pause.

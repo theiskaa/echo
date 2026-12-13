@@ -222,6 +222,40 @@ struct PairedMacsStoreTests {
     #expect(await PairedMacsStore(keeping: keeping, seal: seal).macs.count == count)
   }
 
+  @Test(
+    "on a Mac so busy that every save is slow, a change waits its turn behind its own copy's and is never refused",
+    .timeLimit(.minutes(1))
+  )
+  func slowSaves() async throws {
+    let lock = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: lock) }
+    // Time passes only as a save is made: each as slow as a Keychain on a Mac under load, so the changes queued take
+    // far longer than a change may wait, though each waits for the other copy's one save at most.
+    let clock = StillClock()
+    let save = Duration.milliseconds(50)
+    let kept = ListKeeping.unsaved()
+    let keeping = ListKeeping(read: kept.read) { data throws(LinkError) in
+      clock.advance(by: save)
+      try kept.write(data)
+    }
+    let patience = Duration.seconds(1)
+    let copies = [
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, patience: patience, clock: clock)),
+      PairedMacsStore(keeping: keeping, seal: seal, lock: ListLock(lock, patience: patience, clock: clock)),
+    ]
+    let count = 30
+    #expect(save * count > patience)
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for index in 0..<count {
+        group.addTask {
+          try await copies[index % copies.count].remember(Self.mac(index))
+        }
+      }
+      try await group.waitForAll()
+    }
+    #expect(await PairedMacsStore(keeping: kept, seal: seal).macs.count == count)
+  }
+
   @Test("a file copy that couldn't be written while the Keychain kept the list gets it at the next launch")
   func fileHeals() async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
