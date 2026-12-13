@@ -70,6 +70,12 @@ nonisolated enum HapticMoment: Hashable {
     self == .click ? TouchLayout.tapFeel : 1
   }
 
+  /// Whether it plays each time it comes, however soon after the last: a click, so each click of a double click is
+  /// felt.
+  var everyTime: Bool {
+    self == .click
+  }
+
   /// The stroke it plays once in; nil where each time it comes plays.
   var stroke: HapticStroke? {
     switch self {

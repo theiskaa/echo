@@ -85,7 +85,7 @@
       case .place:
         place(at: point)
       case .pointer(let button) where button != Click.primary:
-        click(button, at: point, ring: nil)
+        click(button, at: point, ring: nil, corner: true)
         if let pad, pane?.input.controlling == true {
           marks.pad.cornerTapped(at: here, places: padPlaces(pad), pad: pad)
         }
@@ -139,10 +139,10 @@
 
     // A click of a tap: where it landed in Touch mode, with a ring there where one is asked for, or at the drawn
     // pointer in Trackpad mode, where the pad dips and the tap is felt as a trackpad's click is.
-    private func click(_ button: UInt8, at point: CGPoint, ring: CGPoint?) {
+    private func click(_ button: UInt8, at point: CGPoint, ring: CGPoint?, corner: Bool = false) {
       let size = canvas.bounds.size
       let time = Duration.seconds(CACurrentMediaTime())
-      guard let place = pane?.input.tap(button, at: point, in: size, time: time) else {
+      guard let place = pane?.input.tap(button, at: point, in: size, time: time, corner: corner) else {
         return
       }
       switch place {
@@ -215,8 +215,9 @@
         case .finger:
           followFinger(here)
         case .pointer(let at):
-          marks.showPointer(at: at)
-          followFinger(convert(at, from: canvas))
+          // A held button's travel goes the pointer's own way, so a zoomed view moves only as far as the pointer
+          // pushes it, and never glides the Mac's point under a still finger.
+          showPointer(at: at)
         }
       case .ended, .cancelled, .failed:
         fingers.gestures.holdLifted()
@@ -312,9 +313,17 @@
       case .began, .changed:
         carry(fingers.gestures.pointerPanned(by: reading.travel, at: .seconds(CACurrentMediaTime())), pan, reading)
       case .ended:
-        carry(fingers.gestures.pointerPanEnded(cancelled: false, at: .seconds(CACurrentMediaTime())), pan, reading)
+        carry(
+          fingers.gestures.pointerPanEnded(by: reading.travel, cancelled: false, at: .seconds(CACurrentMediaTime())),
+          pan,
+          reading
+        )
       case .cancelled, .failed:
-        carry(fingers.gestures.pointerPanEnded(cancelled: true, at: .seconds(CACurrentMediaTime())), pan, reading)
+        carry(
+          fingers.gestures.pointerPanEnded(by: .zero, cancelled: true, at: .seconds(CACurrentMediaTime())),
+          pan,
+          reading
+        )
       default:
         break
       }
@@ -528,6 +537,7 @@
       marks.hideLoupe()
       holdMark.fade()
       followFinger(nil)
+      pushEnded()
     }
 
     // A third finger joined two that pan the picture at 100% while the person controls the Mac: the picture's own pan
@@ -600,8 +610,9 @@
         return
       }
       let here = touch.location(in: self)
+      let first = fingerWatch?.isEmpty != false
       fingers.landing.landed(stroke(landedAt: here))
-      input.fingerLanded(at: .seconds(touch.timestamp), stroke: fingers.landing.stroke)
+      input.fingerLanded(at: .seconds(touch.timestamp), stroke: fingers.landing.stroke, first: first)
       if input.controlling, input.touchMode == .touch, onPicture(here), fingers.landing.stroke != .switcher {
         holdMark.filling(at: here, over: StageGesture.touchHoldTime)
       }

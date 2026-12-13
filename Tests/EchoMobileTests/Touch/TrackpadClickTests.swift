@@ -27,7 +27,7 @@ struct TrackpadClickTests {
       carry(fingers.pointerPanned(by: CGPoint(x: 12, y: 0), at: time), input, at: time)
     }
     let lifts = lands + .milliseconds(200)
-    carry(fingers.pointerPanEnded(cancelled: false, at: lifts), input, at: lifts)
+    carry(fingers.pointerPanEnded(by: .zero, cancelled: false, at: lifts), input, at: lifts)
     fingers.lifted(at: lifts)
     let clicks = sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
     #expect(clicks.map(\.down) == [true, false])
@@ -50,7 +50,7 @@ struct TrackpadClickTests {
     let time = lands + .milliseconds(100)
     fingers.travelled(by: CGPoint(x: 40, y: 0), at: time)
     carry(fingers.pointerPanned(by: CGPoint(x: 40, y: 0), at: time), input, at: time)
-    carry(fingers.pointerPanEnded(cancelled: false, at: time), input, at: time)
+    carry(fingers.pointerPanEnded(by: .zero, cancelled: false, at: time), input, at: time)
     let clicks = sent.all.compactMap { if case .click(let click) = $0 { click } else { nil } }
     #expect(clicks.map(\.down) == [true, false, true, false])
     #expect(clicks.map(\.count) == [1, 1, 2, 2])

@@ -181,6 +181,8 @@ final class StageInput {
   // The buttons whose press went to the Mac, the only ones whose release goes: whether a click reaches the Mac is
   // settled as it is pressed, so one pressed while watching never lets a button up there once control begins.
   @ObservationIgnored var pressed: Set<UInt8> = []
+  // Whether the fingers' stroke under way, or the last, stopped a coast as it landed, so its tap clicks nothing.
+  @ObservationIgnored var braked = false
   // Whether the Pencil's squeeze under way may click, settled as it began; nil with none, or one told only as it ends.
   @ObservationIgnored var squeezeGoes: Bool?
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,

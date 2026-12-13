@@ -141,7 +141,8 @@ enum InputEvents {
   }
 
   /// A scroll at `point`: lines for a mouse wheel; points for a trackpad, with the whole points in the wheel fields and
-  /// what is left over carried to the next scroll in `remainder`, so slow scrolling isn't rounded away.
+  /// what is left over carried to the next scroll in `remainder`, so slow scrolling isn't rounded away, and the
+  /// scroll's own distance, fractions and all, in the fixed-point fields, so neither counts any distance twice.
   static func scroll(
     _ scroll: Scroll,
     at point: CGPoint,
@@ -179,8 +180,8 @@ enum InputEvents {
       )
       event?.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(wholeY))
       event?.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(wholeX))
-      event?.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: y / pointsPerLine)
-      event?.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: x / pointsPerLine)
+      event?.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: dy / pointsPerLine)
+      event?.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: dx / pointsPerLine)
     }
     event?.location = point
     event?.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase(scroll.phase))

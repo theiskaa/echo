@@ -198,7 +198,7 @@ struct FingerGesturesTests {
     #expect(gestures.twoLifted(cancelled: false).isEmpty)
     #expect(gestures.pointerPanned(by: left, at: after(136)).isEmpty)
     gestures.lifted(at: after(170))
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(170)).isEmpty)
+    #expect(gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(170)).isEmpty)
     #expect(!gestures.taps(1))
     #expect(!gestures.taps(2))
   }
@@ -222,7 +222,24 @@ struct FingerGesturesTests {
     #expect(gestures.twoMoved(by: down).isEmpty)
     gestures.travelled(by: down, at: after(350))
     #expect(gestures.twoMoved(by: down) == [.two(.scroll(CGPoint(x: 0, y: 24), .began))])
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(360)).isEmpty)
+    #expect(gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(360)).isEmpty)
+  }
+
+  @Test("a stroke whose last callback carries movement ends where the finger lifted")
+  func liftCarriesMovement() {
+    var gestures = FingerGestures()
+    let far = CGPoint(x: 30, y: 0)
+    let last = CGPoint(x: 7, y: -2)
+    _ = gestures.landed(at: after(0))
+    gestures.travelled(by: far, at: after(60))
+    #expect(
+      gestures.pointerPanned(by: far, at: after(60)) == [.pointerBegan(CGPoint(x: 30 - StageGesture.tapSlack, y: 0))]
+    )
+    gestures.travelled(by: last, at: after(80))
+    gestures.lifted(at: after(80))
+    #expect(
+      gestures.pointerPanEnded(by: last, cancelled: false, at: after(80)) == [.pointerMoved(last), .pointerEnded]
+    )
   }
 
   @Test("a second finger landing inside the settle time drops what the first moved, so the pointer never moves")
@@ -236,7 +253,7 @@ struct FingerGesturesTests {
     #expect(gestures.pointerPanned(by: left, at: after(100)).isEmpty)
     gestures.lifted(at: after(200))
     gestures.lifted(at: after(200))
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(200)).isEmpty)
+    #expect(gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(200)).isEmpty)
   }
 
   @Test("one finger that moved the pointer and lifted before the count settled moves it by all it went past the slack")
@@ -247,7 +264,9 @@ struct FingerGesturesTests {
     #expect(gestures.pointerPanned(by: left, at: after(16)).isEmpty)
     gestures.lifted(at: after(30))
     let past = CGPoint(x: left.x + StageGesture.tapSlack, y: 0)
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(30)) == [.pointerBegan(past), .pointerEnded])
+    #expect(
+      gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(30)) == [.pointerBegan(past), .pointerEnded]
+    )
   }
 
   @Test("in Trackpad mode a finger that slid less than a tap's slack never moves the pointer, and lifting soon taps")
@@ -259,7 +278,7 @@ struct FingerGesturesTests {
     #expect(gestures.pointerPanned(by: nudge, at: after(60)).isEmpty)
     #expect(gestures.pointerPanned(by: nudge, at: after(60)).isEmpty)
     gestures.lifted(at: after(120))
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(120)) == [.pointerTapped])
+    #expect(gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(120)) == [.pointerTapped])
   }
 
   @Test("a short nudge slower than a tap moves the pointer by all it travelled as it lifts, and clicks nothing")
@@ -270,7 +289,9 @@ struct FingerGesturesTests {
     gestures.travelled(by: nudge, at: after(60))
     #expect(gestures.pointerPanned(by: nudge, at: after(60)).isEmpty)
     gestures.lifted(at: after(300))
-    #expect(gestures.pointerPanEnded(cancelled: false, at: after(300)) == [.pointerBegan(nudge), .pointerEnded])
+    #expect(
+      gestures.pointerPanEnded(by: .zero, cancelled: false, at: after(300)) == [.pointerBegan(nudge), .pointerEnded]
+    )
   }
 
   @Test("a finger still short of the slack once a tap's time has passed moves the pointer by all it travelled")

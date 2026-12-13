@@ -71,9 +71,21 @@ extension StageInput {
     case watching
   }
 
-  /// The last click is forgotten, as the display or the session changed, so nothing goes back to a place of another.
-  func forgetClick() {
+  /// The display or the session changed: the last click is forgotten, so nothing goes back to a place of another, and
+  /// the Mac is told where the pointer is again before anything acts at it.
+  func forgetPlaces() {
     lastClick = nil
+    touch.pointerTold = false
+  }
+
+  /// Another display is switched to: a coast under way ends where it went, before what lands at a place waits for
+  /// the new one, so it never carries on over another display.
+  func displaySwitched() {
+    guard pointer.isCoasting else {
+      return
+    }
+    send(pointer.endCoast())
+    measured { $0.coastEnded(.cut, at: elapsed()) }
   }
 
   /// A press of `button` went at `point`: a primary one, not practice, is the last click.

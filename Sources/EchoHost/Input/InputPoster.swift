@@ -186,6 +186,11 @@ actor InputPoster {
     case .pace(let pace):
       spacing.pace = pace
     case .show(let display):
+      // Another display: what scrolled the one before ends there, and nothing is posted at its last point again.
+      if display != self.display {
+        closeScrolls()
+        at = nil
+      }
       self.display = display
     case .layout(let table):
       self.table = table
@@ -287,6 +292,13 @@ actor InputPoster {
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
     case .scroll(let scroll):
+      guard scrolls.admits(scroll) else {
+        return
+      }
+      // A new sequence keeps nothing of what the last left short of a whole point.
+      if scroll.phase == .began || scroll.phase == .mayBegin {
+        remainder = (0, 0)
+      }
       event = at.flatMap {
         InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
       }
@@ -319,7 +331,22 @@ actor InputPoster {
     #endif
   }
 
+  // Every scroll sequence still open closes where it was posted, once, with nothing left over for the next.
+  private func closeScrolls() {
+    if let point = at {
+      for scroll in scrolls.closing {
+        if let event = InputEvents.scroll(scroll, at: point, modifiers: [], remainder: &remainder, source: source) {
+          send(event)
+          measured(scrolls.posted(scroll, at: elapsed()))
+        }
+      }
+    }
+    scrolls = ScrollSequences()
+    remainder = (0, 0)
+  }
+
   private func release() {
+    closeScrolls()
     spacing.letGo()
     let held = state.held
     for code in held.keys {

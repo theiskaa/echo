@@ -153,23 +153,25 @@ nonisolated struct FingerGestures {
   /// The finger moving Trackpad mode's pointer lifted, or its pan was cancelled.
   ///
   /// - Parameters:
+  ///   - travel: Its travel since the last, which a lift's own reading may carry, in points on the glass.
   ///   - cancelled: Whether it was cancelled rather than lifted.
   ///   - time: When, on the touches' clock.
-  /// - Returns: The steps: the move ends; a finger that moved past a tap's slack and lifted before the count settled
-  ///   moves the pointer by all it travelled past the slack as it lifts; one that never went past it is a tap, which
-  ///   the pan took from the tap's own gesture, if it lifted within a tap's time, and otherwise moves the pointer by
-  ///   all it travelled.
-  mutating func pointerPanEnded(cancelled: Bool, at time: Duration) -> [Step] {
+  /// - Returns: The steps: the move ends where the finger lifted, its last travel moved first; a finger that moved
+  ///   past a tap's slack and lifted before the count settled moves the pointer by all it travelled past the slack as
+  ///   it lifts; one that never went past it is a tap, which the pan took from the tap's own gesture, if it lifted
+  ///   within a tap's time, and otherwise moves the pointer by all it travelled.
+  mutating func pointerPanEnded(by travel: CGPoint, cancelled: Bool, at time: Duration) -> [Step] {
     defer {
       pointerHeld = .zero
       pointerMoves = false
     }
     if pointerMoves {
-      return [.pointerEnded]
+      return travel == .zero || cancelled ? [.pointerEnded] : [.pointerMoved(travel), .pointerEnded]
     }
     guard !cancelled, count.standing(of: 1) == .acts else {
       return []
     }
+    pointerHeld = CGPoint(x: pointerHeld.x + travel.x, y: pointerHeld.y + travel.y)
     guard let moved = begins(pointerHeld, at: time) else {
       return [.pointerTapped]
     }

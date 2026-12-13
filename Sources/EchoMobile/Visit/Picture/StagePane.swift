@@ -323,7 +323,7 @@ final class StagePane {
   /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
-    input.forgetClick()
+    input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
     input.focusStartsOver()
@@ -375,7 +375,7 @@ final class StagePane {
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     if other {
       mapAsked = false
-      input.forgetClick()
+      input.forgetPlaces()
       endTypingZoom()
       keep()
       ask.forget()
@@ -388,6 +388,7 @@ final class StagePane {
       // Switched from a display shown, the layer holds its picture, and the Mac may still post there.
       if switches {
         stills.blank(over: metalLayer)
+        input.displaySwitched()
         input.fence.awaitDisplay()
         awaitStart()
       } else {

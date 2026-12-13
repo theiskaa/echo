@@ -37,12 +37,18 @@ public struct PadPlaces: Equatable, Sendable {
     )
   }
 
-  /// What a touch that starts at a point is for: the corner's, or the pad's, as for any point outside it.
+  /// What a touch that starts at a point is for: the corner's inside its arc, as drawn, or the pad's, as for any point
+  /// outside it, its rectangle's far side from the pad's corner too.
   ///
   /// - Parameter point: Where it starts, in the pad's room.
   /// - Returns: Its place.
   public func place(of point: CGPoint) -> Place {
-    corner.contains(point) ? .corner : .pad
+    guard corner.contains(point), corner.width > 0, corner.height > 0 else {
+      return .pad
+    }
+    let across = (point.x - (leftHanded ? corner.minX : corner.maxX)) / corner.width
+    let up = (point.y - corner.maxY) / corner.height
+    return across * across + up * up <= 1 ? .corner : .pad
   }
 
   /// The corner's arc: a quarter of an ellipse about the pad's own corner, across the corner from the pad's foot to

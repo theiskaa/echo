@@ -1,0 +1,148 @@
+import AppKit
+import EchoTestSupport
+import EchoWire
+import Testing
+
+@testable import EchoHost
+@testable import EchoLink
+
+/// The poster's scrolls as the events it posts, caught before they reach the session's event tap: every sequence it
+/// began ends there once, whatever cuts it short, and none ends or steps that it never began.
+@MainActor
+final class InputPosterScrollTests {
+  private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
+  private let events = Recorder<String>()
+
+  // Each test runs on its own instance: the pasteboard goes with it, even when a check fails partway.
+  isolated deinit {
+    pasteboard.releaseGlobally()
+  }
+
+  private nonisolated static let display = CGMainDisplayID()
+  private nonisolated static let hasDisplay = !CGDisplayBounds(display).isEmpty
+  // A display no Mac has, which a switch goes to.
+  private nonisolated static let other = display &+ 1
+
+  @Test(
+    "a scroll cut by a display switch is ended once, and nothing scrolls at the last display's point after it",
+    .enabled(if: hasDisplay)
+  )
+  func displaySwitch() async throws {
+    let poster = try scrolling()
+    async let working: Void = poster.work()
+    poster.show(Self.other)
+    poster.post(.scroll(Self.scroll(.ended)))
+    poster.show(Self.display)
+    poster.post(.scroll(Self.scroll(.began)))
+    poster.finish()
+    await working
+    #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
+  }
+
+  @Test("a scroll cut by a let go is ended once, its own end coming after it going nowhere", .enabled(if: hasDisplay))
+  func letGo() async throws {
+    let poster = try scrolling()
+    async let working: Void = poster.work()
+    poster.post(.letGo(LetGo()))
+    poster.post(.scroll(Self.scroll(.ended)))
+    poster.post(.scroll(Self.coast(.ended)))
+    poster.finish()
+    await working
+    #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
+  }
+
+  @Test("a scroll cut by the screen locking is ended once", .enabled(if: hasDisplay))
+  func lock() async throws {
+    let poster = try scrolling()
+    async let working: Void = poster.work()
+    poster.lock(true)
+    poster.lock(false)
+    poster.post(.scroll(Self.scroll(.ended)))
+    poster.finish()
+    await working
+    #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
+  }
+
+  @Test("a scroll cut by the link's loss or the visit's end is ended once", .enabled(if: hasDisplay))
+  func end() async throws {
+    let poster = try scrolling()
+    async let working: Void = poster.work()
+    poster.finish()
+    await working
+    #expect(events.all == ["began", "momentum began", "cancelled", "momentum ended"])
+  }
+
+  @Test("a scroll ended by the viewer closes there, and nothing is closed again after", .enabled(if: hasDisplay))
+  func endedOnce() async throws {
+    let poster = try scrolling()
+    async let working: Void = poster.work()
+    poster.post(.scroll(Self.scroll(.ended)))
+    poster.post(.scroll(Self.coast(.ended)))
+    poster.post(.letGo(LetGo()))
+    poster.finish()
+    await working
+    #expect(events.all == ["began", "momentum began", "ended", "momentum ended"])
+  }
+
+  @Test("a step or an end whose beginning was never posted goes nowhere", .enabled(if: hasDisplay))
+  func orphans() async throws {
+    let poster = try makePoster()
+    async let working: Void = poster.work()
+    poster.show(Self.display)
+    poster.post(.pointer(try #require(Pointer(x: 100, y: 100, buttons: []))))
+    poster.post(.scroll(Self.scroll(.changed)))
+    poster.post(.scroll(Self.scroll(.ended)))
+    poster.post(.scroll(Self.coast(.ended)))
+    poster.finish()
+    await working
+    #expect(events.all.isEmpty)
+  }
+
+  // A poster over the main display, its pointer placed, a scroll begun and a coast under way.
+  private func scrolling() throws -> InputPoster {
+    let poster = try makePoster()
+    poster.show(Self.display)
+    poster.post(.pointer(try #require(Pointer(x: 100, y: 100, buttons: []))))
+    poster.post(.scroll(Self.scroll(.began)))
+    poster.post(.scroll(Self.coast(.began)))
+    return poster
+  }
+
+  private func makePoster() throws -> InputPoster {
+    let events = events
+    let poster = InputPoster(
+      clipboard: Clipboard(pasteboard) { .ask },
+      opening: SystemOpening { _ in false },
+      shortcuts: ShortcutList { nil },
+      refused: { _ in },
+      dropping: { _, _ in false },
+      clock: ManualClock(),
+      send: { event in
+        if let said = Self.described(event) {
+          events.record(said)
+        }
+      }
+    )
+    return try #require(poster)
+  }
+
+  private static func scroll(_ phase: ScrollPhase) -> Scroll {
+    Scroll(dx: 0, dy: 100, lines: false, phase: phase, momentum: .none)
+  }
+
+  private static func coast(_ momentum: ScrollMomentum) -> Scroll {
+    Scroll(dx: 0, dy: 100, lines: false, phase: .none, momentum: momentum)
+  }
+
+  // A scroll event as its phases, the fingers' or the coast's; nil for any other event.
+  private nonisolated static func described(_ event: CGEvent) -> String? {
+    guard event.type == .scrollWheel else {
+      return nil
+    }
+    let phases: [Int64: String] = [1: "began", 2: "changed", 4: "ended", 8: "cancelled"]
+    let momenta: [Int64: String] = [1: "momentum began", 2: "momentum changed", 3: "momentum ended"]
+    let phase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
+    let momentum = event.getIntegerValueField(.scrollWheelEventMomentumPhase)
+    return phases[phase] ?? momenta[momentum] ?? "phase \(phase) momentum \(momentum)"
+  }
+}

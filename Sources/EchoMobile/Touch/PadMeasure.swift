@@ -159,12 +159,13 @@ nonisolated struct PadMeasure {
   ///
   /// - Parameters:
   ///   - end: Why.
-  ///   - time: When, on the refreshes' clock.
+  ///   - time: When, on the refreshes' clock; a cut, told on another clock, counts as ending at the last step.
   /// - Returns: Its line; nil with none under way.
   mutating func coastEnded(_ end: CoastEnd, at time: Duration) -> String? {
     guard let began = coastBegan else {
       return nil
     }
+    let time = end == .cut ? lastStep ?? time : time
     defer {
       coastBegan = nil
       coastSteps = 0
