@@ -298,17 +298,17 @@ final class StageController {
 
   /// Switches the Mac's apps, as ⌘Tab does there.
   func switchApps() {
-    pane.input.keys.sendCommand(KeyCode.tab)
+    pane.input.sendCommand(KeyCode.tab)
   }
 
   /// Opens the Mac's Spotlight, as ⌘Space does there.
   func spotlight() {
-    pane.input.keys.sendCommand(KeyCode.space)
+    pane.input.sendCommand(KeyCode.space)
   }
 
   /// Quits the app in front on the Mac, as ⌘Q does there.
   func quitApp() {
-    pane.input.keys.sendCommand(KeyCode.q)
+    pane.input.sendCommand(KeyCode.q)
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was

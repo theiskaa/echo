@@ -175,6 +175,18 @@ struct StageKeysTests {
     #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
   }
 
+  @Test("⌥ held on a hardware keyboard with the row's Tab switches apps, and letting go of ⌥ lets ⌘ and ⌥ up")
+  func heldOptionWithRowTab() throws {
+    let (keys, sent) = stage()
+    keys.start(input(sent))
+    _ = keys.began(.test(leftOption, option))
+    keys.row { $0.press(.tab, at: .zero, held: $1) }
+    keys.row { $0.lift(.tab, at: .milliseconds(100), held: $1) }
+    _ = keys.ended(.test(leftOption))
+    #expect(try sent.all.contains(key(KeyCode.leftOption, down: false)))
+    #expect(try sent.all.last == key(KeyCode.leftCommand, down: false))
+  }
+
   @Test("control stopping sends nothing more and stops the repeat")
   func stopSendsNothing() async throws {
     let clock = ManualClock()

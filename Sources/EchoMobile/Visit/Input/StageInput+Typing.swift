@@ -111,6 +111,7 @@ extension StageInput {
     logged("select", range: range) {
       buffer.select(range)
     }
+    showTyped()
   }
 
   /// Whether the person dictates, whose words wait in the strip until Send and never fix what was sent.

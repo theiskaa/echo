@@ -314,4 +314,40 @@ struct TypingBufferTests {
     buffer.clear()
     #expect(buffer.waiting.isEmpty)
   }
+
+  @Test("a replacement of what was sent with a line break inside deletes there and waits, pressing no Return")
+  func replaceTailWithBreakWaits() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("xx")
+    #expect(buffer.replace(0..<2, with: "a\nb") == [.fix(deletes: 2, text: "")])
+    #expect(buffer.tail.isEmpty)
+    #expect(buffer.waiting == "a\nb")
+  }
+
+  @Test("Delete in a password field goes to the Mac and leaves a line waiting here as it is")
+  func secretDeleteKeepsWaiting() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("draft")
+    buffer.holds = false
+    buffer.secret = true
+    #expect(buffer.insert("p") == [.typed("p")])
+    #expect(buffer.deleteBackward() == [.delete])
+    #expect(buffer.waiting == "draft")
+  }
+
+  @Test("typing over a selection in what waits replaces it, as does a composition begun there")
+  func typingReplacesSelection() {
+    var buffer = TypingBuffer()
+    buffer.holds = true
+    _ = buffer.insert("abc")
+    buffer.select(1..<2)
+    #expect(buffer.insert("x").isEmpty)
+    #expect(buffer.waiting == "axc")
+    #expect(buffer.selection == 2..<2)
+    buffer.select(0..<1)
+    buffer.mark("か", selected: 1..<1)
+    #expect(buffer.unsent == "かxc")
+    #expect(buffer.marked == 0..<1)
+  }
 }

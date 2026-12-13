@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -164,5 +165,76 @@ struct StageInputLineTests {
     let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
     #expect(strip.modes?.lineOn == false)
     #expect(!strip.showsTyped)
+  }
+
+  @Test("the arrows' joystick dragged while a line waits sends no arrow to the Mac, and leaves none down")
+  func joystickStaysWithTheLine() {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.row(.press(.arrows), at: .zero)
+    input.row(.slide(CGSize(width: 80, height: 0)), at: .milliseconds(50))
+    input.row(.slide(CGSize(width: 0, height: 80)), at: .milliseconds(100))
+    input.row(.lift(.arrows), at: .milliseconds(150))
+    input.row(.cancel(.arrows), at: .milliseconds(150))
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+  }
+
+  @Test("a key activated while a line waits leaves nothing behind, so its next press once the line is gone goes whole")
+  func activateLeavesNoPress() throws {
+    let (input, sent) = writing()
+    input.type("ab")
+    input.row(.activate(.delete), at: .zero)
+    #expect(input.typed.waiting == "a")
+    input.clearTyped()
+    input.tapRow(.delete)
+    #expect(try sent() == [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
+  }
+
+  @Test("a hardware keyboard attached while a line waits keeps writing the line, its first key too")
+  func attachedKeyboardWritesTheLine() {
+    let (input, sent) = writing()
+    input.type("ls")
+    #expect(input.began(.test(0x04, 0, "a")))
+    #expect(input.typing)
+    #expect(input.ended(.test(0x04, 0, "a")))
+    #expect(input.began(.test(0x28)))
+    #expect(input.ended(.test(0x28)))
+    #expect(sent().isEmpty)
+  }
+
+  @Test("a hardware key whose up went elsewhere into the line is forgotten, so its next press comes up on the Mac")
+  func lineKeysForgottenOnRelease() throws {
+    let (input, sent) = writing()
+    input.type("ls")
+    #expect(input.began(.test(0x2A)))
+    input.windowResignedKey()
+    input.keyboardHidden()
+    let before = sent()
+    _ = input.began(.test(0x2A))
+    _ = input.ended(.test(0x2A))
+    #expect(try sent() == before + [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
+  }
+
+  @Test("Spotlight from the menu marks a waiting line as maybe moved, so Return no longer inserts it")
+  func spotlightMovesTheLine() {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.sendCommand(KeyCode.space)
+    let before = sent().count
+    input.type("\n")
+    #expect(sent().count == before)
+    #expect(input.typed.waiting == "ls")
+  }
+
+  @Test("a system action marks a waiting line as maybe moved, so Return no longer inserts it")
+  func systemActionMovesTheLine() {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.systemAction(.missionControl)
+    let before = sent().count
+    input.type("\n")
+    #expect(sent().count == before)
+    #expect(input.typed.waiting == "ls")
   }
 }

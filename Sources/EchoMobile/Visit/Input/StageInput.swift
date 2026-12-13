@@ -88,15 +88,16 @@ final class StageInput {
   }
   /// Whether a hardware keyboard is attached, which the person types on, so the on-screen keyboard follows no focus:
   /// as GameController or Echo's own keyboard tells, or as a key comes from one.
-  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, and the keys row gives way
-  /// at once, as after a key typed on it. With none attached, the row shows by itself.
+  /// One newly attached is what the person is about to type on: the on-screen keyboard goes, unless a line waits in
+  /// Line, which the keyboard's keys go on writing, and the keys row gives way at once, as after a key typed on it.
+  /// With none attached, the row shows by itself.
   var hardwareKeyboard: Bool {
     didSet {
       guard hardwareKeyboard != oldValue else {
         return
       }
       if hardwareKeyboard {
-        typing = false
+        typing = typing && lineWaits
         note(.keyOrClick)
       }
       askForFocus()
@@ -104,6 +105,10 @@ final class StageInput {
   }
   /// What the strip shows of what is typed: text waiting, an input method's composition, and its note.
   var typed = TypingShown()
+  /// Whether a line waits in Line: text, or a word being chosen, written here for a field that isn't a password field.
+  var lineWaits: Bool {
+    line && !secret && (!buffer.unsent.isEmpty || buffer.marked != nil)
+  }
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
   /// Whether the keyboard's last Delete took the last of the text waiting here, so a held Delete stops there and goes
@@ -340,7 +345,7 @@ final class StageInput {
     guard takesKeys else {
       return
     }
-    releaseHeld("Stage window resigned key while taking keys: held keys come up")
+    releaseHeld()
   }
 
   /// The on-screen keyboard went, as typing stopped: while controlling, everything held comes up on the Mac, a held
@@ -350,7 +355,7 @@ final class StageInput {
     guard controlling else {
       return
     }
-    releaseHeld("Keyboard went while controlling: held keys come up")
+    releaseHeld()
   }
 
   /// A keyboard of this app is going. Only while this stage types with its own on-screen keyboard, still up as far as
@@ -365,7 +370,7 @@ final class StageInput {
 
   /// The stage's scene disconnected: everything held comes up on the Mac, as nothing here follows it any more.
   func sceneDisconnected() {
-    releaseHeld("Scene disconnected: held keys come up")
+    releaseHeld()
   }
 
   /// Whether the stage's scene is active, in front and taking events.
@@ -390,6 +395,8 @@ final class StageInput {
     practice.letGo()
     picking = []
     pressed = []
+    lineKeys = []
+    lineRowKeys = []
     squeezeGoes = squeezeGoes.map { _ in false }
     for follower in followers.values {
       follower.letGo()
@@ -502,7 +509,7 @@ final class StageInput {
     }
     // Once no view on the stage takes the keys, their ups go elsewhere: which keys are held is no longer known.
     if !taking, wasTaking {
-      releaseHeld("Stage stopped taking keys: held keys come up")
+      releaseHeld()
     }
     if taking != takesKeys {
       takesKeys = taking
@@ -515,22 +522,37 @@ final class StageInput {
 
   // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
   // controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
-  // only forgotten, as control stopping let it go there already. A debug build logs why.
-  private func releaseHeld(_ why: StaticString) {
-    #if DEBUG
-      Log.stage.notice("\(String(describing: why), privacy: .public)")
-    #endif
+  // only forgotten, as control stopping let it go there already. The hardware keys that went into the line are
+  // forgotten too, so a later press of one goes to the Mac whole.
+  private func releaseHeld() {
+    lineKeys = []
     keys.forgetHeld()
   }
 
   /// A system action, from a gesture or More's key for it: it goes for the Mac to carry out its own way, after Switch
-  /// Apps' ⌘ comes up; no latch goes with it, and none is used up.
+  /// Apps' ⌘ comes up; no latch goes with it, and none is used up. It may move the Mac's focus from where waiting text
+  /// was typed for.
   func systemAction(_ action: SystemAction) {
     guard controlling else {
       return
     }
+    forgetTail()
+    typedMayMove()
     keys.row { $0.interrupt(held: $1) }
     send(.systemAction(SystemActionRequest(action)))
+  }
+
+  /// A menu item that sends the Mac a key with ⌘, as Switch Apps, Spotlight and Quit App
+  /// (``StageKeys/sendCommand(_:)``), which may move the Mac's focus from where waiting text was typed for.
+  ///
+  /// - Parameter code: The key.
+  func sendCommand(_ code: UInt16) {
+    guard controlling else {
+      return
+    }
+    forgetTail()
+    typedMayMove()
+    keys.sendCommand(code)
   }
 
   /// The trackpad's lesson begins at its first step, unless it runs already.
