@@ -66,11 +66,17 @@
       }
     }
 
-    // How many lights the stage shows, the ones fading out not counted.
+    // How many presses the stage shows under fingers, wherever on it they are drawn, the ones fading out not counted.
     private func lights(on stage: StageView) -> Int {
-      let layers = stage.layer.sublayers ?? []
-      return layers.filter { $0 is CAGradientLayer && $0.opacity > 0 }
-        .count
+      presses(in: stage.layer)
+    }
+
+    // The presses showing in `layer` and the layers in it.
+    private func presses(in layer: CALayer) -> Int {
+      let own = layer is CAGradientLayer && layer.opacity > 0 ? 1 : 0
+      let sublayers = layer.sublayers ?? []
+      let inside = sublayers.map(presses(in:))
+      return own + inside.reduce(0, +)
     }
   }
 #endif
