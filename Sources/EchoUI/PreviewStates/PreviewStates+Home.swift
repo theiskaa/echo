@@ -98,8 +98,6 @@
         title: "Echo",
         add: "Add a Mac",
         settings: "Settings",
-        hideSidebar: "Hide Sidebar",
-        showSidebar: "Show Sidebar",
         openNow: nil,
         heading: nil,
         macs: macs,

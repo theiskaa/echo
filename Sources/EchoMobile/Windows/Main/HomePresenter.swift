@@ -60,8 +60,6 @@ enum HomePresenter {
       title: HomeWords.title,
       add: MacWords.addMacTitle,
       settings: MobileWords.settings,
-      hideSidebar: MobileWords.hideSidebar,
-      showSidebar: MobileWords.showSidebar,
       openNow: card,
       heading: card != nil && !listed.isEmpty ? HomeWords.all : nil,
       macs: listed,
