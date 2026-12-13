@@ -178,8 +178,17 @@ struct KeyRowPresenterTests {
     let strip = KeyRowPresenter.strip(shown("hi", composing: "かな"), mac: "Studio", trayOpen: false, sending: true)
     #expect(strip?.waiting == "hi")
     #expect(strip?.composing == "かな")
-    #expect(strip?.canSend == true)
+    #expect(strip?.canSend == false)
     #expect(strip?.note == nil)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: true)?.canSend == true)
+  }
+
+  @Test("a line break or tab in the strip's text shows by its symbol, and the note says to remove it")
+  func stripShowsKeys() {
+    let strip = KeyRowPresenter.strip(shown("ls\ncd\tx"), mac: "Studio", trayOpen: false, sending: true)
+    #expect(strip?.waiting == "ls↵cd⇥x")
+    #expect(strip?.note == "Remove the line break ↵ to send. It would press Return partway.")
+    #expect(strip?.canSend == false)
   }
 
   @Test("while paused what is typed waits and Send waits; after, the strip says it may not have reached the Mac")

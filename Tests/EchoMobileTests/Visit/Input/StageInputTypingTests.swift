@@ -22,10 +22,11 @@ struct StageInputTypingTests {
     return chrome
   }
 
-  @Test("text typed on the on-screen keyboard goes as text, with a line break as Return and a tab as Tab")
+  @Test("text typed on the on-screen keyboard goes as text, its own Return and Tab keys as Return and Tab")
   func typesText() throws {
     let (input, sent) = StageInput.controlling()
-    input.type("hi\n")
+    input.type("hi")
+    input.type("\n")
     input.type("\t")
     #expect(
       try sent.all == [
@@ -33,6 +34,16 @@ struct StageInputTypingTests {
         .key(KeyCode.tab, false),
       ]
     )
+  }
+
+  @Test("text of several characters with a line break inside waits in the strip, pressing no key")
+  func lineBreakInsideWaits() {
+    let (input, sent) = StageInput.controlling()
+    input.type("rm -rf build\nls")
+    #expect(sent.all.isEmpty)
+    #expect(input.typed.waiting == "rm -rf build\nls")
+    #expect(input.typed.problem == .lineBreak)
+    #expect(!input.typed.sends)
   }
 
   @Test("a modifier on for the next key goes with the next character typed, then up with nothing held")
@@ -154,13 +165,13 @@ struct StageInputTypingTests {
     )
   }
 
-  @Test("longer text never becomes shortcuts: ⌘ locked comes up around it, so the q in \"ok\", Return, \"q\" types q")
+  @Test("longer text never becomes shortcuts: ⌘ locked comes up around it, so the q in \"okq\" types q")
   func longerTextWithLockedCommand() throws {
     let (input, sent) = StageInput.controlling()
     input.tapRow(.command)
     input.tapRow(.command, at: .milliseconds(200))
     let before = sent.all.count
-    input.type("ok\nq")
+    input.type("okq")
     #expect(try Array(sent.all.dropFirst(before)) == plainOkQ())
     #expect(input.row.latches[.command] == .locked)
   }
@@ -170,7 +181,7 @@ struct StageInputTypingTests {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(0xE3, 1 << 20))
     let before = sent.all.count
-    input.type("ok\nq")
+    input.type("okq")
     #expect(try Array(sent.all.dropFirst(before)) == plainOkQ())
   }
 
@@ -213,8 +224,7 @@ struct StageInputTypingTests {
   // "ok", Return and "q" as typed with ⌘ held on the Mac: ⌘ comes up first and goes down again after.
   private func plainOkQ() throws -> [InputMessage] {
     try [
-      .key(KeyCode.leftCommand, false), text("ok"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false),
-      text("q"), .key(KeyCode.leftCommand, true, .command),
+      .key(KeyCode.leftCommand, false), text("okq"), .key(KeyCode.leftCommand, true, .command),
     ]
   }
 
@@ -331,21 +341,78 @@ struct StageInputTypingTests {
     #expect(input.row.latches[.command] == .once)
   }
 
-  @Test("Send while an input method composes sends what waits, keeps the composition, and tells the keyboard")
+  @Test("Send while an input method composes sends nothing, and the whole draft goes once the word is chosen")
   func sendWhileComposing() throws {
     let (input, sent) = StageInput.controlling()
-    let told = Recorder<Bool>()
-    input.follow(for: input, StageFollower(typedChanged: { told.record(true) }))
     input.dictating(true)
     input.type("hello ")
     input.dictating(false)
     input.compose("にほん", selected: 3..<3)
-    input.sendTyped(returning: false)
-    #expect(!told.all.isEmpty)
-    #expect(input.typed.composing == "にほん")
+    #expect(!input.typed.sends)
+    input.sendTyped(returning: true)
+    #expect(sent.all.isEmpty)
     input.compose("にほんご", selected: 4..<4)
     input.commitComposing()
-    #expect(try sent.all == [text("hello "), text("にほんご")])
+    #expect(sent.all.isEmpty)
+    input.sendTyped(returning: false)
+    #expect(try sent.all == [text("hello にほんご")])
+  }
+
+  @Test("the strip shows a word being chosen in the middle of the draft where it stands")
+  func composingInReadingOrder() {
+    let (input, _) = StageInput.controlling()
+    input.dictating(true)
+    input.type("ab")
+    input.dictating(false)
+    input.selectTyped(1..<1)
+    input.compose("かな", selected: 2..<2)
+    #expect(input.typed.beforeComposing == "a")
+    #expect(input.typed.composing == "かな")
+    #expect(input.typed.afterComposing == "b")
+  }
+
+  @Test("a draft that would press a key partway or lose a character is refused whole, kept, and sends nothing")
+  func refusedDrafts() {
+    for draft in ["A\nB", "A\tB", "A\n", "A\r", "A\r\n", "\u{7}", "A\u{FFFC}"] {
+      for returning in [false, true] {
+        let (input, sent) = StageInput.controlling()
+        input.dictating(true)
+        input.type(draft)
+        input.dictating(false)
+        input.sendTyped(returning: returning)
+        #expect(sent.all.isEmpty)
+        #expect(input.typed.waiting == draft)
+      }
+    }
+  }
+
+  @Test("a clean draft goes with no Return on Send, and exactly one on Send and Return")
+  func cleanDraftReturns() throws {
+    for returning in [false, true] {
+      let (input, sent) = StageInput.controlling()
+      input.dictating(true)
+      input.type("make test")
+      input.dictating(false)
+      input.sendTyped(returning: returning)
+      let enter = try [InputMessage.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
+      #expect(try sent.all == [text("make test")] + (returning ? enter : []))
+    }
+  }
+
+  @Test("a one-letter draft sent with ⌘ held on a hardware keyboard types the letter, then ⌘ goes down again")
+  func heldCommandDraftLetter() throws {
+    let (input, sent) = StageInput.controlling()
+    input.dictating(true)
+    input.type("q")
+    input.dictating(false)
+    _ = input.began(.test(0xE3, 1 << 20, ""))
+    let before = sent.all.count
+    input.sendTyped(returning: false)
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .key(KeyCode.leftCommand, false), text("q"), .key(KeyCode.leftCommand, true, .command),
+      ]
+    )
   }
 
   @Test("dictation never fixes text already sent, so Clear after its fix deletes nothing on the Mac")

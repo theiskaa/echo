@@ -42,11 +42,11 @@ struct TypingStrip: View {
     .glassCard(radius: KeyRowLayout.tipCorner)
   }
 
-  // What waits, then what an input method composes, underlined as the system marks it.
+  // What waits, with what an input method composes in its place, underlined as the system marks it.
   private var text: AttributedString {
     var composing = AttributedString(state.composing)
     composing.underlineStyle = .single
-    return AttributedString(state.waiting) + composing
+    return AttributedString(state.waiting) + composing + AttributedString(state.after)
   }
 }
 

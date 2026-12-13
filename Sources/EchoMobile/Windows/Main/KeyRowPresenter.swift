@@ -103,9 +103,9 @@ nonisolated enum KeyRowPresenter {
     return KeyRowTip(words: KeyRowWords.cutOff(cut, keys: keys, mac: mac), open: nil)
   }
 
-  /// The strip of typed text over the row: what waits, an input method's composition, and the note, in the Mac's
-  /// name; only while text is held, and not while More's tray stands in its place. Send sends only while input goes to
-  /// the Mac.
+  /// The strip of typed text over the row: what waits, a line break or tab in it shown by its symbol, an input
+  /// method's composition, and the note, in the Mac's name, or what to remove before it can go; only while text is
+  /// held, and not while More's tray stands in its place. Send sends only while input goes to the Mac.
   ///
   /// - Parameters:
   ///   - typed: What the strip shows of what is typed.
@@ -118,19 +118,34 @@ nonisolated enum KeyRowPresenter {
       return nil
     }
     let note: String? =
-      switch typed.note {
-      case .paused: KeyRowWords.typingPaused
-      case .mayNotHaveReached: KeyRowWords.mayNotHaveReached(mac)
-      case nil: nil
+      switch (typed.note, typed.problem) {
+      case (.paused, _): KeyRowWords.typingPaused
+      case (_, let problem?): KeyRowWords.draftProblem(problem)
+      case (.mayNotHaveReached, nil): KeyRowWords.mayNotHaveReached(mac)
+      case (nil, nil): nil
       }
     return TypingStripState(
-      waiting: typed.waiting,
+      waiting: shown(typed.beforeComposing),
       composing: typed.composing,
+      after: shown(typed.afterComposing),
       note: note,
       send: KeyRowWords.send,
       sendAndReturn: KeyRowWords.sendAndReturn,
       clear: KeyRowWords.clear,
       canSend: typed.sends && sending
+    )
+  }
+
+  // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.
+  private static func shown(_ waiting: String) -> String {
+    String(
+      waiting.map { character -> Character in
+        switch TextSending.key(character) {
+        case KeyCode.returnKey: "↵"
+        case KeyCode.tab: "⇥"
+        default: character
+        }
+      }
     )
   }
 

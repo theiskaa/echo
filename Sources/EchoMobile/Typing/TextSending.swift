@@ -15,6 +15,19 @@ nonisolated enum TextSending {
     case key(UInt16)
   }
 
+  /// What keeps a draft from going as text alone: a key it would press that the person didn't choose, or a character
+  /// that would be lost on the way.
+  enum Problem: Equatable {
+    /// A line break, which would press Return partway.
+    case lineBreak
+    /// A tab, which would press Tab partway, moving to another field.
+    case tab
+    /// A picture inside the text, which no text carries.
+    case picture
+    /// Another character that can't go as text.
+    case unsendable
+  }
+
   /// What a chord does that cuts the person off from the Mac.
   enum CutOff: Equatable, Sendable {
     /// ⌃⌘Q: the Mac's screen locks, and Echo can't unlock it from here.
@@ -46,6 +59,31 @@ nonisolated enum TextSending {
     }
     return cutOffs.first { $0.modifiers == chord.intersection(.chord) }?.cut
   }
+
+  /// What keeps a draft from going as the text it shows, the first found; nil for text that goes whole, with no key
+  /// pressed partway and nothing lost.
+  ///
+  /// - Parameter draft: The text the strip would send.
+  /// - Returns: The problem, if any.
+  static func problem(_ draft: String) -> Problem? {
+    for character in draft {
+      switch key(character) {
+      case KeyCode.returnKey: return .lineBreak
+      case KeyCode.tab: return .tab
+      default: break
+      }
+      if character == objectReplacement {
+        return .picture
+      }
+      if TypedText(String(character)) == nil {
+        return .unsendable
+      }
+    }
+    return nil
+  }
+
+  // What text holds in place of a picture or another object inside it.
+  private static let objectReplacement: Character = "\u{FFFC}"
 
   /// The parts, in order.
   ///

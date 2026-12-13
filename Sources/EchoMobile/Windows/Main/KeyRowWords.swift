@@ -265,6 +265,32 @@ nonisolated enum KeyRowWords {
     comment: "Typing strip: the note while the picture is paused, so typed text waits there rather than being lost"
   )
 
+  /// Why the strip's text can't be sent as it is, and what to do.
+  static func draftProblem(_ problem: TextSending.Problem) -> String {
+    switch problem {
+    case .lineBreak:
+      String(
+        localized: "Remove the line break ↵ to send. It would press Return partway.",
+        comment: "Typing strip: the note when the text holds a line break, shown as ↵ in the text"
+      )
+    case .tab:
+      String(
+        localized: "Remove the tab ⇥ to send. It would press Tab partway.",
+        comment: "Typing strip: the note when the text holds a tab, shown as ⇥ in the text"
+      )
+    case .picture:
+      String(
+        localized: "Remove the picture to send this as text.",
+        comment: "Typing strip: the note when the text holds an image, which can't go as text"
+      )
+    case .unsendable:
+      String(
+        localized: "Remove the character that can't be sent to send the rest.",
+        comment: "Typing strip: the note when the text holds a control character or one too long to send"
+      )
+    }
+  }
+
   static func mayNotHaveReached(_ name: String) -> String {
     String(
       localized: "This may not have reached \(name).",

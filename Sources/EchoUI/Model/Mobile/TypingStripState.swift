@@ -1,10 +1,12 @@
 /// The strip over the keys row while this device holds typed text: what waits to be sent, an input method's
 /// composition after it, the note under them, and the strip's buttons.
 public struct TypingStripState: Equatable, Sendable {
-  /// The text waiting to be sent.
+  /// The text waiting to be sent, or of it, the part before an input method's composition.
   public var waiting: String
   /// What an input method composes, not yet text, after it.
   public var composing: String
+  /// The part of the waiting text after the composition, which reads after it; empty with none.
+  public var after: String
   /// "The picture is paused. What you type waits here.", or that text may not have reached the Mac; nil for none.
   public var note: String?
   /// "Send".
@@ -20,6 +22,7 @@ public struct TypingStripState: Equatable, Sendable {
   public init(
     waiting: String,
     composing: String,
+    after: String = "",
     note: String?,
     send: String,
     sendAndReturn: String,
@@ -28,6 +31,7 @@ public struct TypingStripState: Equatable, Sendable {
   ) {
     self.waiting = waiting
     self.composing = composing
+    self.after = after
     self.note = note
     self.send = send
     self.sendAndReturn = sendAndReturn

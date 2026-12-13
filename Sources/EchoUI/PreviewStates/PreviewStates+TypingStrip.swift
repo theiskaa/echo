@@ -1,18 +1,54 @@
 #if DEBUG
   extension PreviewStates {
-    /// The strip of typed text: dictation waiting, an input method composing after it, and text kept through a pause.
+    /// The strip of typed text: dictation waiting, an input method composing inside it, text kept through a pause, and
+    /// text with a line break that can't go until it is removed.
     static var typingStrips: [TypingStripState] {
-      [
-        strip("Run the tests again and tell me what failed", composing: "", note: nil, canSend: true),
-        strip("今日は", composing: "てんき", note: nil, canSend: true),
-        strip("git push", composing: "", note: "The picture is paused. What you type waits here.", canSend: false),
-      ]
+      [stripWaiting, stripComposing, stripPaused, stripLineBreak]
     }
 
-    private static func strip(_ waiting: String, composing: String, note: String?, canSend: Bool) -> TypingStripState {
+    /// Dictation waiting.
+    static var stripWaiting: TypingStripState {
+      strip("Run the tests again and tell me what failed", composing: "", note: nil, canSend: true)
+    }
+
+    /// An input method composing a word in the middle of what waits.
+    static var stripComposing: TypingStripState {
+      strip("今日は", composing: "てんき", after: "です", note: nil, canSend: false)
+    }
+
+    /// Text kept through a pause.
+    static var stripPaused: TypingStripState {
+      strip("git push", composing: "", note: "The picture is paused. What you type waits here.", canSend: false)
+    }
+
+    /// Text with a line break inside, shown by its symbol, which can't go until it is removed.
+    static var stripLineBreak: TypingStripState {
+      strip(
+        "rm -rf build↵make test",
+        composing: "",
+        note: "Remove the line break ↵ to send. It would press Return partway.",
+        canSend: false
+      )
+    }
+
+    /// Studio's picture while controlling, with the strip over the keys row.
+    static func mobileKeysStrip(_ strip: TypingStripState) -> MobileMainState {
+      var state = mobileKeys(PreviewStates.keyRowTyping(keyRow))
+      state.strip = strip
+      return state
+    }
+
+    private static func strip(
+      _ waiting: String,
+      composing: String,
+      after: String = "",
+      note: String?,
+      canSend: Bool
+    ) -> TypingStripState {
       TypingStripState(
         waiting: waiting,
         composing: composing,
+        after: after,
         note: note,
         send: "Send",
         sendAndReturn: "Send and Return",

@@ -80,12 +80,13 @@ extension StageInput {
     }
   }
 
-  /// The strip's Send: what waits goes with nothing held, Return too with `returning`, unless the picture is paused,
-  /// when it waits. An input method's composition stays, and the keyboard is told.
+  /// The strip's Send: what waits goes with nothing held, then one Return with `returning`. Nothing goes, and the text
+  /// stays as it is, while the picture is paused, a word is still being chosen in it, or it holds a line break, a tab
+  /// or anything else that wouldn't go as the text it shows; the keyboard is told otherwise.
   ///
   /// - Parameter returning: Whether Return follows it.
   func sendTyped(returning: Bool) {
-    guard controlling, typed.sends else {
+    guard controlling, TypingShown(buffer, hold).sends else {
       return
     }
     let text = buffer.take()
