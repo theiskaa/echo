@@ -3,8 +3,8 @@ import SwiftUI
 extension Palette {
   /// A group of rows on the card, a step off the card's white in light; the window's group, in dark.
   static let groupOnCard = adaptive(light: PlatformColor(hex: 0xF7F7F9), dark: .white.withAlphaComponent(0.05))
-  /// A code's modules: black in light and in dark, as a scanner reads them.
-  static let codeDark = Color.black
+  /// A code's modules and the mark in its middle: the app icon's ink, in light and in dark, as a scanner reads them.
+  static let codeDark = AppIconLayout.ink
   /// The tile under a code's modules: white in light and in dark.
   static let codeLight = Color.white
   /// The icons of Settings' sections, in the Mac's sidebar and on iOS's first page: each section a system colour of its
