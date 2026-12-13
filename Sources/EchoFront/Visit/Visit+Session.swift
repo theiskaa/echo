@@ -259,7 +259,8 @@ extension Visit {
       }
       return
     }
-    hearing.gate.letThrough(stream.generation)
+    let size = PictureSize(width: Int(stream.width), height: Int(stream.height))
+    hearing.gate.letThrough(stream.generation, size: size)
     hearing.redraws.yield()
   }
 

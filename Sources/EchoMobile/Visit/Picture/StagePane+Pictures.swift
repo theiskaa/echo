@@ -10,8 +10,9 @@ extension StagePane {
   /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
   /// take its place, a still of the last picture before stands where that showed, over the last picture of the whole
   /// display, and the layer waits behind them, so it never shows the picture before at the new place: its first
-  /// picture takes the place of a still magnified past its pixels, and the pictures that sharpen its key frame that of
-  /// a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). The home's still is made of this
+  /// picture takes the place of a still magnified past its pixels, and one as fine as a sharp one, or one that changes
+  /// what shows, that of a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). Each frame
+  /// counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
   /// shown isn't placed, nor one whose display or visit changed while the still was made; the first of the display
   /// shown lets what lands at a place go to the Mac again. What the wait for its pictures tells acts only while it is
@@ -49,13 +50,18 @@ extension StagePane {
     parts.append((started.generation, started.display, started.region))
     parts.removeFirst(max(.zero, parts.count - Self.partsKept))
     region = started.region
-    pictures = CGSize(width: Int(started.width), height: Int(started.height))
+    let size = CGSize(width: Int(started.width), height: Int(started.height))
+    pictures = size
+    // The layer's drawables are of the generation's size before any of its pictures may go, with a stage or without.
+    CALayer.atOnce {
+      metalLayer.drawableSize = size
+    }
     let generation = started.generation
-    let wanted = still.map { StillSwap.pictures(still: CGFloat($0.image.width), spans: spans) } ?? 1
+    let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
     placings &+= 1
     let placed = placings
     swapTimer?.cancel()
-    drawn.await(generation, pictures: wanted) { [weak self] in
+    drawn.await(generation, overSharp: overSharp) { [weak self] in
       guard let self, placings == placed else {
         return
       }

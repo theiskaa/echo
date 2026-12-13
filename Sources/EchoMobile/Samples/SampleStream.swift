@@ -1,6 +1,7 @@
 #if DEBUG && os(iOS)
   import CoreGraphics
   import EchoFront
+  import EchoViewer
   import EchoWire
   import Foundation
   import QuartzCore
@@ -23,6 +24,8 @@
     // Whether a picture of the generation before lands a moment after each ask.
     private let late: Bool
     private var generation: UInt32 = 0
+    // Numbers each picture shown, as a stream numbers its frames.
+    private var frames: UInt32 = 0
     private var serving: Task<Void, Never>?
     private var landing: Task<Void, Never>?
     // The last generation's size, part and display, once its pictures have sharpened.
@@ -33,7 +36,7 @@
     var mark: CGRect? {
       didSet {
         if let sharp {
-          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation)
+          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation, qp: Self.finest)
         }
       }
     }
@@ -44,9 +47,11 @@
     private static let sharpen = Duration.milliseconds(120)
     // How long after an ask a picture of the generation before lands, where one does.
     private static let lateBy = Duration.milliseconds(120)
-    // How many times fewer pixels across and down each picture of a generation has than its last: a coarse key frame,
-    // then pictures that sharpen it.
-    private static let coarseness: [CGFloat] = [2, 1.5, 1]
+    // How many times fewer pixels across and down each picture of a generation has than its last, and how finely it
+    // stands for being encoded: a coarse key frame, then pictures that sharpen it.
+    private static let steps: [(coarse: CGFloat, qp: UInt8)] = [(2, 44), (1.5, 32), (1, finest)]
+    // How finely a sharp picture stands for being encoded.
+    private static let finest: UInt8 = 22
 
     /// Creates the stream for a sample's pane.
     ///
@@ -87,7 +92,7 @@
           guard (try? await clock.sleep(for: Self.lateBy * slowness)) != nil, !Task.isCancelled, let self else {
             return
           }
-          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation)
+          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation, qp: Self.finest)
         }
       }
       // Unstructured: the answer comes later, as over a network; a newer viewport cancels it.
@@ -128,22 +133,32 @@
       gate.letThrough(generation)
       sharp = nil
       var wait = Self.firstPicture * slowness
-      for coarse in Self.coarseness {
+      for (index, step) in Self.steps.enumerated() {
         guard (try? await clock.sleep(for: wait)) != nil, !Task.isCancelled else {
           return
         }
-        let scaled = CGSize(width: size.width / coarse, height: size.height / coarse)
-        show(draw(scaled, part, mark, viewport.display), of: generation)
+        let scaled = CGSize(width: size.width / step.coarse, height: size.height / step.coarse)
+        let image = draw(scaled, part, mark, viewport.display)
+        show(image, of: generation, qp: step.qp, key: index == 0, sharpening: index > 0)
         wait = Self.sharpen * slowness
       }
       sharp = (size, part, viewport.display, generation)
     }
 
-    // A picture of `generation` lands in the layer, and is kept as a stream's is.
-    private func show(_ image: CGImage?, of generation: UInt32) {
+    // A picture of `generation` lands in the layer, and is kept as a stream's is: a key frame, one that sharpens, or a
+    // change of what shows, encoded as finely as `qp` says.
+    private func show(
+      _ image: CGImage?,
+      of generation: UInt32,
+      qp: UInt8,
+      key: Bool = false,
+      sharpening: Bool = false
+    ) {
       guard let pane, let image else {
         return
       }
+      frames += 1
+      let tag = PictureTag(generation: generation, frame: frames, qp: qp, isKey: key, isSharpening: sharpening)
       // At once, as a stream's picture lands, never with a layer's implicit fade from the picture before.
       let went = gate.passes(generation) {
         CATransaction.begin()
@@ -152,7 +167,7 @@
         CATransaction.commit()
       }
       if went {
-        pane.drawn.drew(image, of: generation)
+        pane.drawn.drew(image, tag)
       }
     }
   }

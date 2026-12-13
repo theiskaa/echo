@@ -1,22 +1,24 @@
 import CoreGraphics
 import CoreVideo
+import EchoViewer
 import Synchronization
 import VideoToolbox
 
-/// The picture last drawn on the stage's layer and its generation, kept as each is sent to the screen, on the render
-/// queue: a new generation stands a still of it where it showed while its own first picture is on the way, so the
-/// layer never shows the picture before at the new generation's place. And the pictures of the generation awaited,
-/// told on the main actor once as many as wanted are drawn. It holds one picture at a time, never writes one anywhere,
-/// and lets it go as the visit ends. A still is made of the picture outside the lock the render queue takes, as a
-/// decoded picture is never written after the decoder hands it over. It counts the pictures drawn, so whoever makes a
-/// small still of the one held makes none while nothing new was drawn.
+/// The picture last drawn on the stage's layer and the frame it is, kept as each reaches the layer: a new generation
+/// stands a still of it where it showed while its own first picture is on the way, so the layer never shows the
+/// picture before at the new generation's place. And the pictures of the generation awaited, each frame counted once
+/// however often it is drawn again: told on the main actor as the first is drawn, and once one may take the still's
+/// place (``StillSwap``). It holds one picture at a time, never writes one anywhere, and lets it go as the visit ends.
+/// A still is made of the picture outside the lock the render queue takes, as a decoded picture is never written
+/// after the decoder hands it over. It counts the pictures drawn, so whoever makes a small still of the one held makes
+/// none while nothing new was drawn.
 nonisolated final class DrawnPicture: Sendable {
   private nonisolated struct Kept {
     var picture: CVPixelBuffer?
     var image: CGImage?
-    var generation: UInt32?
+    var tag: PictureTag?
     var awaited: UInt32?
-    var wanted = 1
+    var overSharp = false
     var counted = 0
     var count = 0
     var drawn: (@MainActor @Sendable () -> Void)?
@@ -25,44 +27,45 @@ nonisolated final class DrawnPicture: Sendable {
 
   private let kept = Mutex(Kept())
 
-  /// A picture of `generation` was sent to the screen: it is the one kept now, and the first of a generation awaited is
-  /// told.
+  /// A picture reached the layer: it is the one kept now, and a new frame of the generation awaited is counted.
   ///
   /// - Parameters:
   ///   - picture: The picture.
-  ///   - generation: Its generation.
-  func drew(_ picture: CVPixelBuffer, of generation: UInt32) {
-    keep(generation) { kept in
+  ///   - tag: The frame it is.
+  func drew(_ picture: CVPixelBuffer, _ tag: PictureTag) {
+    keep(tag) { kept in
       kept.picture = picture
       kept.image = nil
     }
   }
 
   #if DEBUG
-    /// A sample's stand-in picture of `generation` was shown: it is the one kept now, as a stream's would be.
+    /// A sample's stand-in picture was shown: it is the one kept now, as a stream's would be.
     ///
     /// - Parameters:
     ///   - image: The picture.
-    ///   - generation: Its generation.
-    func drew(_ image: CGImage, of generation: UInt32) {
-      keep(generation) { kept in
+    ///   - tag: The frame it stands for.
+    func drew(_ image: CGImage, _ tag: PictureTag) {
+      keep(tag) { kept in
         kept.image = image
         kept.picture = nil
       }
     }
   #endif
 
-  // Keeps a picture of `generation` as `change` says, and tells the first of a generation awaited.
-  private func keep(_ generation: UInt32, _ change: (inout Kept) -> Void) {
-    let first: (@MainActor @Sendable () -> Void)? = kept.withLock { kept in
+  // Keeps a picture of the frame `tag` says as `change` says, and tells what a new frame of the generation awaited
+  // brings: its first, and the one that may take the still's place.
+  private func keep(_ tag: PictureTag, _ change: (inout Kept) -> Void) {
+    let told: (@MainActor @Sendable () -> Void)? = kept.withLock { kept in
+      let again = kept.tag.map { $0.generation == tag.generation && $0.frame == tag.frame } ?? false
       change(&kept)
-      kept.generation = generation
+      kept.tag = tag
       kept.count += 1
-      guard kept.awaited == generation else {
+      guard kept.awaited == tag.generation, !again || kept.counted == 0 else {
         return nil
       }
       kept.counted += 1
-      if kept.counted >= kept.wanted {
+      if StillSwap.reveals(tag, overSharp: kept.overSharp) {
         return Self.told(&kept)
       }
       defer {
@@ -70,38 +73,39 @@ nonisolated final class DrawnPicture: Sendable {
       }
       return kept.first
     }
-    if let first {
+    if let told {
       // Unstructured: the render queue only tells the main actor, never waits for it.
       Task { @MainActor in
-        first()
+        told()
       }
     }
   }
 
-  /// Waits for pictures of `generation`: `drawn` is told on the main actor once as many as `pictures` are sent to the
-  /// screen, and `first` as the first is, if more are wanted.
+  /// Waits for pictures of `generation`: `drawn` is told on the main actor once one may take the place of the still
+  /// that stands for the picture before (``StillSwap``), and `first` as the first is drawn, if that one may not.
   ///
   /// - Parameters:
   ///   - generation: The generation.
-  ///   - pictures: How many.
-  ///   - first: Told as the first is drawn, if more are wanted.
-  ///   - drawn: Told once as many are.
+  ///   - overSharp: Whether the still is about as sharp as the screen.
+  ///   - first: Told as the first is drawn, if it may not take the still's place.
+  ///   - drawn: Told once one may.
   func await(
     _ generation: UInt32,
-    pictures: Int,
+    overSharp: Bool,
     first: @escaping @MainActor @Sendable () -> Void,
     drawn: @escaping @MainActor @Sendable () -> Void
   ) {
     kept.withLock { kept in
       kept.awaited = generation
-      kept.wanted = pictures
+      kept.overSharp = overSharp
       kept.counted = 0
       kept.first = first
       kept.drawn = drawn
     }
   }
 
-  /// Waits no longer for more pictures of `generation` than are drawn: told now if one is, else at the first.
+  /// Waits no longer for a picture of `generation` that may take the still's place: told now if one is drawn, else at
+  /// the first.
   ///
   /// - Parameter generation: The generation.
   /// - Returns: What to tell now, if it is due.
@@ -110,7 +114,7 @@ nonisolated final class DrawnPicture: Sendable {
       guard kept.awaited == generation else {
         return nil
       }
-      kept.wanted = 1
+      kept.overSharp = false
       return kept.counted >= 1 ? Self.told(&kept) : nil
     }
   }
@@ -130,7 +134,7 @@ nonisolated final class DrawnPicture: Sendable {
   /// - Returns: The still, and the generation it is of.
   @concurrent
   func still() async -> (image: CGImage, generation: UInt32)? {
-    let (picture, image, kept) = kept.withLock { ($0.picture, $0.image, $0.generation) }
+    let (picture, image, kept) = kept.withLock { ($0.picture, $0.image, $0.tag?.generation) }
     guard let generation = kept else {
       return nil
     }
@@ -156,7 +160,7 @@ nonisolated final class DrawnPicture: Sendable {
   /// - Returns: The decoded picture, or a sample's stand-in for one, if either is held, its generation, and the
   ///   count.
   func last() -> (picture: CVPixelBuffer?, image: CGImage?, generation: UInt32?, count: Int) {
-    kept.withLock { ($0.picture, $0.image, $0.generation, $0.count) }
+    kept.withLock { ($0.picture, $0.image, $0.tag?.generation, $0.count) }
   }
 
   /// Lets go of the picture kept and of any generation awaited, as the visit ends or another display shows. The count

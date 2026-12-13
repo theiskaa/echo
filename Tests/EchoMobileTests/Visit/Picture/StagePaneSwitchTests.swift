@@ -2,6 +2,7 @@ import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
+import EchoViewer
 import EchoWire
 import Testing
 
@@ -51,7 +52,7 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
     // Drawn on the render queue just before the switch: what it tells reaches the main actor only after.
-    pane.drawn.drew(try #require(Self.image()), of: 8)
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
     pane.show(display: twin)
     for _ in 0..<8 {
       await Task.yield()
@@ -115,7 +116,7 @@ struct StagePaneSwitchTests {
     pane.stills.firstDrawn(in: pane.metalLayer)
     pane.stills.stand(Self.image(), region: nil, over: pane.metalLayer)
     pane.stills.firstDrawn(in: pane.metalLayer)
-    pane.drawn.drew(try #require(Self.image()), of: 8)
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
     let wider = DisplayInfo(
       id: 1,
       name: "",

@@ -9,13 +9,13 @@ actor Playback {
   // Unchecked: a decoded picture is never written after the decoder hands it over, and it stays on this actor.
   private struct Decoded: @unchecked Sendable {
     let picture: CVPixelBuffer
-    let generation: UInt32
+    let tag: PictureTag
   }
 
-  // A picture to draw, of its generation, and what to tell once it reaches the screen. Unchecked as `Decoded` is.
+  // A picture to draw, of its frame, and what to tell once it reaches the screen. Unchecked as `Decoded` is.
   private struct Drawing: @unchecked Sendable {
     let picture: CVPixelBuffer
-    let generation: UInt32
+    let tag: PictureTag
     let shown: @Sendable (UInt64) -> Void
   }
 
@@ -58,7 +58,7 @@ actor Playback {
     guard let last, renderer != nil else {
       return false
     }
-    show(Drawing(picture: last.picture, generation: last.generation) { _ in })
+    show(Drawing(picture: last.picture, tag: last.tag) { _ in })
     return true
   }
 
@@ -82,9 +82,10 @@ actor Playback {
       return false
     }
     let decoded = now()
-    last = Decoded(picture: picture, generation: frame.generation)
+    let tag = PictureTag(frame)
+    last = Decoded(picture: picture, tag: tag)
     if draws {
-      show(Drawing(picture: picture, generation: frame.generation) { presented in shown(decoded, presented) })
+      show(Drawing(picture: picture, tag: tag) { presented in shown(decoded, presented) })
     }
     return true
   }
@@ -125,7 +126,7 @@ actor Playback {
     defer {
       Log.signposter.endInterval("Draw", interval)
     }
-    let drawn = renderer?.draw(drawing.picture, drawing.generation) { [weak self] presented in
+    let drawn = renderer?.draw(drawing.picture, drawing.tag) { [weak self] presented in
       drawing.shown(presented)
       // Unstructured: Metal says the picture reached the screen on its own thread; the newest that waited is drawn
       // on this actor.
