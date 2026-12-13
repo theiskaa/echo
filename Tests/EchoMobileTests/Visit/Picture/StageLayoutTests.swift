@@ -156,22 +156,4 @@ struct StageLayoutTests {
     #expect(layer.frame == CGRect(x: 756, y: 0, width: 378, height: 491))
     #expect(layout.layer(for: nil).frame == CGRect(origin: .zero, size: layout.size))
   }
-
-  @Test("two fingers' travel on the trackpad scrolls the Mac as far zoomed as at Fit")
-  func padTravelMatchesFit() throws {
-    let room = CGSize(width: 1180, height: 820)
-    let display = CGSize(width: 3024, height: 1964)
-    let points = CGSize(width: 1512, height: 982)
-    let fit = StageLayout(room: room, zoom: nil, display: display, points: points, nativeScale: 2)
-    let zoomed = StageLayout(room: room, zoom: 2, display: display, points: points, nativeScale: 2)
-    let stroke = CGPoint(x: 30, y: -40)
-    #expect(fit.padTravel(stroke) == stroke)
-    #expect(zoomed.fitted == fit.size)
-    let fitScroll = ScrollMapping.onMac(fit.padTravel(stroke), picture: fit.size, display: points)
-    let zoomedScroll = ScrollMapping.onMac(zoomed.padTravel(stroke), picture: zoomed.size, display: points)
-    let atFit = try #require(fitScroll)
-    let whenZoomed = try #require(zoomedScroll)
-    #expect(abs(atFit.x - whenZoomed.x) < 0.000_001)
-    #expect(abs(atFit.y - whenZoomed.y) < 0.000_001)
-  }
 }

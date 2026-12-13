@@ -51,6 +51,8 @@ nonisolated struct FingerGestures {
   private var holding: Int?
   // When the first finger landed, which a tap that slid a little is timed from.
   private var firstLanded = Duration.zero
+  // When a finger last lifted, on the touches' clock.
+  private var lastLifted = Duration.zero
 
   /// How many fingers are down.
   var fingersDown: Int {
@@ -82,29 +84,28 @@ nonisolated struct FingerGestures {
   ///   - middle: Their middle, in the stage's points.
   ///   - spread: The distance between them, in points.
   ///   - time: When, on the touches' clock.
-  mutating func paired(middle: CGPoint, spread: CGFloat, at time: Duration) {
+  ///   - scrolls: Whether two fingers may scroll the Mac here: where they can't, only their spread decides.
+  mutating func paired(middle: CGPoint, spread: CGFloat, at time: Duration, scrolls: Bool) {
     guard count.down == 2, count.standing(of: 2) != .passed else {
       return
     }
-    pan.sampled(middle: middle, spread: spread, at: time)
+    pan.sampled(middle: middle, spread: spread, at: time, scrolls: scrolls)
   }
 
-  /// How fast two fingers went as they lifted, from their own last samples, which their scroll's coast starts from.
+  /// How fast two fingers went as they lifted, from their own last samples and the time a finger last lifted, which
+  /// their scroll's coast starts from.
   ///
-  /// - Parameter time: When they lifted, on the touches' clock.
   /// - Returns: Their speed, in the stage's points a second.
-  func twoSpeed(at time: Duration) -> CGPoint {
-    pan.speed(at: time)
+  func twoSpeed() -> CGPoint {
+    pan.speed(at: lastLifted)
   }
 
-  /// A finger lifted, or its touch was cancelled: once every finger has, the next two decide afresh whether they pinch.
+  /// A finger lifted, or its touch was cancelled.
   ///
   /// - Parameter time: When, on the touches' clock.
   mutating func lifted(at time: Duration) {
     count.lifted(at: time)
-    if count.down == .zero {
-      pan.pinchEnded()
-    }
+    lastLifted = time
   }
 
   /// The fingers moved.
@@ -302,11 +303,6 @@ nonisolated struct FingerGestures {
   /// Two fingers began to pan the picture: they pan it to their lift, and their spread zooms nothing.
   mutating func picturePanned() {
     pan.panned()
-  }
-
-  /// The pinch ended.
-  mutating func pinchEnded() {
-    pan.pinchEnded()
   }
 
   /// Three fingers moved.

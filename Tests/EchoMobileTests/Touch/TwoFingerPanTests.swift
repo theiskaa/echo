@@ -149,10 +149,19 @@ struct TwoFingerPanTests {
     var pan = travelled()
     _ = pan.moved(by: along, acts: true)
     _ = pan.lifted(cancelled: false, acts: true)
-    #expect(pan.pinches == nil)
     pan.paired()
+    #expect(pan.pinches == nil)
     pan.sampled(middle: .zero, spread: 100, at: .seconds(1))
     pan.sampled(middle: .zero, spread: 85, at: .seconds(1) + .milliseconds(16))
+    #expect(pan.pinches == true)
+  }
+
+  @Test("where two fingers scroll nothing, only their spread decides")
+  func spreadAloneWhereNothingScrolls() {
+    var pan = landed()
+    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 105, at: .milliseconds(16), scrolls: false)
+    #expect(pan.pinches == nil)
+    pan.sampled(middle: CGPoint(x: 0, y: 40), spread: 130, at: .milliseconds(32), scrolls: false)
     #expect(pan.pinches == true)
   }
 

@@ -109,6 +109,8 @@ struct OneFingerTests {
     }
     #expect(onward.count == 1)
     #expect(abs(motion.travel.x - 3) < 0.0001 && abs(motion.travel.y) < 0.0001)
+    // Its speed is read over the rest, far below its last step's 150 points a second.
+    #expect(motion.speed < 50)
     #expect(finger.lifted(sample(23.2, 0, at: 260), cancelled: false) == [.ended])
   }
 

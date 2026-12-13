@@ -13,7 +13,7 @@ struct FingerRestTests {
     var moved = CGPoint.zero
     for step in 1...10 {
       let kept = rest.moved(by: CGPoint(x: 0.2, y: 0), to: sample(0.2 * CGFloat(step), 0, at: step * 8))
-      moved.x += kept?.x ?? 0
+      moved.x += kept?.travel.x ?? 0
     }
     #expect(abs(moved.x - 2) < 0.0001)
   }
@@ -28,14 +28,15 @@ struct FingerRestTests {
     #expect(abs(rest.wobble - 0.4) < 0.0001)
   }
 
-  @Test("a resting finger going past the margin moves by all it went since the pointer last moved, at once")
+  @Test("a resting finger going past the margin moves by all it went since the pointer last moved, over all that time")
   func breakoutWhole() {
     var rest = began()
     _ = rest.moved(by: .zero, to: sample(0, 0, at: 60))
     _ = rest.moved(by: CGPoint(x: 0.3, y: 0), to: sample(0.3, 0, at: 70))
     _ = rest.moved(by: CGPoint(x: 0.1, y: 0), to: sample(0.4, 0, at: 80))
     let out = rest.moved(by: CGPoint(x: 0.3, y: 0.1), to: sample(0.7, 0.1, at: 90))
-    #expect(out.map { abs($0.x - 0.7) < 0.0001 && abs($0.y - 0.1) < 0.0001 } == true)
+    #expect(out.map { abs($0.travel.x - 0.7) < 0.0001 && abs($0.travel.y - 0.1) < 0.0001 } == true)
+    #expect(out?.span == .milliseconds(90))
   }
 
   @Test("slow motion builds up past the margin and all of it gets through")
@@ -45,7 +46,7 @@ struct FingerRestTests {
     // Five points a second, a twentieth of a point every ten milliseconds, for two seconds.
     for step in 1...200 {
       let x = 0.05 * CGFloat(step)
-      moved += rest.moved(by: CGPoint(x: 0.05, y: 0), to: sample(x, 0, at: step * 10))?.x ?? 0
+      moved += rest.moved(by: CGPoint(x: 0.05, y: 0), to: sample(x, 0, at: step * 10))?.travel.x ?? 0
     }
     #expect(moved > 10 - FingerRest.margin - 0.0001)
     #expect(moved <= 10 + 0.0001)

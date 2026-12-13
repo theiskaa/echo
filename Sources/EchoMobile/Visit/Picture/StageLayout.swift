@@ -22,8 +22,6 @@ nonisolated struct StageLayout: Equatable {
   let margin: CGSize
   /// Whether the picture fits the stage, at Fit; zoomed it scrolls in it.
   let fits: Bool
-  /// The picture's size at Fit, in points, zoomed or not.
-  let fitted: CGSize
   // The screen's pixels per point as the panel draws them.
   private let nativeScale: CGFloat
 
@@ -42,33 +40,17 @@ nonisolated struct StageLayout: Equatable {
     fits = actual == nil
     self.nativeScale = nativeScale
     guard nativeScale > 0 else {
-      (size, pixels, viewport, margin, fitted) = (.zero, .zero, .zero, .zero, .zero)
+      (size, pixels, viewport, margin) = (.zero, .zero, .zero, .zero)
       return
     }
-    let fit = StagePixels.of(
-      known.map { PictureFit.frame(display: $0, in: room, top: true).size } ?? room,
-      nativeScale: nativeScale
-    )
-    fitted = CGSize(width: fit.width / nativeScale, height: fit.height / nativeScale)
-    let drawn = actual.map { StagePixels.of($0.picture, nativeScale: nativeScale) } ?? fit
+    let fitted = known.map { PictureFit.frame(display: $0, in: room, top: true).size } ?? room
+    let drawn = StagePixels.of(actual?.picture ?? fitted, nativeScale: nativeScale)
     pixels = drawn
     let larger = actual.flatMap { drawn.width > $0.display.width || drawn.height > $0.display.height ? $0 : nil }
     viewport = larger?.display ?? drawn
     size = CGSize(width: drawn.width / nativeScale, height: drawn.height / nativeScale)
     let across = Self.wholePixels(max(.zero, (room.width - size.width) / 2), nativeScale: nativeScale)
     margin = CGSize(width: across, height: .zero)
-  }
-
-  /// Two fingers' travel on the trackpad, or their speed, as it would be over the picture at its size now: what they
-  /// move scrolls the Mac as far zoomed as at Fit, as a Mac's own trackpad scrolls its pages as far whatever the zoom.
-  ///
-  /// - Parameter travel: The travel or speed, in the stage's points.
-  /// - Returns: It over the picture now; unchanged while the picture has no size at Fit.
-  func padTravel(_ travel: CGPoint) -> CGPoint {
-    guard fitted.width > 0, fitted.height > 0 else {
-      return travel
-    }
-    return CGPoint(x: travel.x * size.width / fitted.width, y: travel.y * size.height / fitted.height)
   }
 
   /// The scroll view's offset nearest to `wanted` that keeps the picture in the stage: zoomed no farther than its

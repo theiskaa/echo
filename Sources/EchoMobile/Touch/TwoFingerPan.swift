@@ -62,20 +62,23 @@ nonisolated struct TwoFingerPan {
   private var landing: (middle: CGPoint, spread: CGFloat)?
   private var lift = LiftSpeed()
 
-  /// A second finger landed beside the first: the two are read afresh from their next sample.
+  /// A second finger landed beside the first: the two are read afresh from their next sample, and decide afresh.
   mutating func paired() {
     landing = nil
     lift = LiftSpeed()
+    pinches = nil
   }
 
   /// The two fingers are here: the first sample after they paired is where they landed, and each after it may decide
-  /// whether they pinch or scroll, by whichever of their spread and their middle's travel went further past its mark.
+  /// whether they pinch or scroll, by whichever of their spread and their middle's travel went further past its mark;
+  /// where two fingers scroll nothing, as in Touch mode, only their spread decides.
   ///
   /// - Parameters:
   ///   - middle: Their middle, in the stage's points.
   ///   - spread: The distance between them, in points.
   ///   - time: When, on the touches' clock.
-  mutating func sampled(middle: CGPoint, spread: CGFloat, at time: Duration) {
+  ///   - scrolls: Whether two fingers may scroll the Mac.
+  mutating func sampled(middle: CGPoint, spread: CGFloat, at time: Duration, scrolls: Bool = true) {
     lift.add(FingerSample(point: middle, time: time))
     guard let landing else {
       self.landing = (middle, spread)
@@ -84,7 +87,7 @@ nonisolated struct TwoFingerPan {
     guard pinches == nil, landing.spread > 0 else {
       return
     }
-    let moved = hypot(middle.x - landing.middle.x, middle.y - landing.middle.y) / Self.travel
+    let moved = scrolls ? hypot(middle.x - landing.middle.x, middle.y - landing.middle.y) / Self.travel : .zero
     let spreads = abs(spread / landing.spread - 1) / Self.spread
     if max(moved, spreads) >= 1 {
       pinches = spreads > moved
@@ -141,11 +144,6 @@ nonisolated struct TwoFingerPan {
     }
   }
 
-  /// The pinch ended.
-  mutating func pinchEnded() {
-    pinches = nil
-  }
-
   /// A third finger landed: nothing more of these two goes.
   ///
   /// - Returns: The steps: the swipe or the scroll under way ends, the scroll where it is, to coast nowhere.
@@ -168,7 +166,6 @@ nonisolated struct TwoFingerPan {
       travel = .zero
       held = .zero
       fromRightEdge = false
-      pinches = nil
     }
     let late = state == .idle && acts && !cancelled ? begun() : []
     if cancelled {

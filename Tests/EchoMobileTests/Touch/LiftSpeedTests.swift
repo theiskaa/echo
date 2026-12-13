@@ -43,4 +43,20 @@ struct LiftSpeedTests {
     let none = LiftSpeed()
     #expect(none.speed(at: .seconds(1)) == .zero)
   }
+
+  @Test("a flick after a long pause is measured over the window, not the pause")
+  func flickAfterPause() {
+    var speed = LiftSpeed()
+    speed.add(FingerSample(point: .zero, time: .zero))
+    speed.add(FingerSample(point: CGPoint(x: 0, y: 10), time: .milliseconds(2_010)))
+    speed.add(FingerSample(point: CGPoint(x: 0, y: 20), time: .milliseconds(2_020)))
+    #expect(abs(speed.speed(at: .milliseconds(2_020)).y - 400) < 1)
+  }
+
+  @Test("a lift told before the fingers' last sample counts from that sample")
+  func lateSample() {
+    let moved = moving(by: 8, frames: 12)
+    let early = moved.speed(at: .milliseconds(60))
+    #expect(abs(early.y - 800) < 1)
+  }
 }

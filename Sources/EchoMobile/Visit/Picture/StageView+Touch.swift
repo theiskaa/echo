@@ -40,7 +40,10 @@
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
       watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
-      watch.paired = { [weak self] in self?.fingers.gestures.paired(middle: $0, spread: $1, at: $2) }
+      watch.paired = { [weak self] middle, spread, time in
+        let scrolls = GestureOrder.twoFingersScroll(self?.pane?.input.touchMode ?? .touch)
+        self?.fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
+      }
       watch.lifted = { [weak self, weak watch] time in
         self?.fingers.gestures.lifted(at: time)
         if watch?.isEmpty == true {
@@ -336,7 +339,6 @@
           zoom(pinch, about: pinch.location(in: self))
         }
       case .ended, .cancelled, .failed:
-        fingers.gestures.pinchEnded()
         zoom(pinch, about: pinch.location(in: self))
       default:
         break
@@ -578,8 +580,7 @@
         return
       }
       let size = canvas.bounds.size
-      let onPad = input.touchMode == .trackpad
-      let pad = { (travel: CGPoint) in onPad ? self.layout?.padTravel(travel) ?? travel : travel }
+      let reach = input.touchMode == .trackpad ? fitSize : size
       switch step {
       case .swipeBegan:
         input.swipeBegan(.twoFromRightEdge)
@@ -592,10 +593,10 @@
         if phase == .began {
           input.scrollBegan(by: travel)
         }
-        input.touchScroll(pad(travel), at: middle, picture: size, display: display, phase: phase)
+        input.touchScroll(travel, at: middle, picture: size, reach: reach, display: display, phase: phase)
         let now = Duration.seconds(CACurrentMediaTime())
-        let speed = pad(fingers.gestures.twoSpeed(at: now))
-        if phase == .ended, pan != nil, input.touchLift(speed, picture: size, display: display, at: now) {
+        let speed = fingers.gestures.twoSpeed()
+        if phase == .ended, pan != nil, input.touchLift(speed, picture: reach, display: display, at: now) {
           coaster.start(in: window?.windowScene)
         }
       }

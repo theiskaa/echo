@@ -229,8 +229,12 @@ nonisolated struct OneFinger {
       previewed = true
       return [.preview(motion)] + decide(after: step, at: sample.time)
     case .moving, .pressing:
-      return rest.moved(by: step, to: sample)
-        .map { [.moved(Motion(travel: $0, speed: speed, time: sample.time))] } ?? []
+      guard let release = rest.moved(by: step, to: sample) else {
+        return []
+      }
+      let seconds = release.span / .seconds(1)
+      let pace = seconds > 0 ? Self.length(release.travel) / seconds : speed
+      return [.moved(Motion(travel: release.travel, speed: pace, time: sample.time))]
     case .prepared(let rested):
       let since = CGPoint(x: travel.x - rested.x, y: travel.y - rested.y)
       guard Self.length(since) > Self.commitDistance else {

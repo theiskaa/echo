@@ -65,4 +65,10 @@ struct PadMeasureTests {
     let again = measure.coastEnded(.cut, at: landed + .milliseconds(30))
     #expect(again == nil)
   }
+
+  @Test("two fingers' scroll says how far its first step went")
+  func firstScrollLine() {
+    let measure = PadMeasure()
+    #expect(measure.scrolled(first: 12.34) == "run=trackpad side=scroll first=12.3")
+  }
 }
