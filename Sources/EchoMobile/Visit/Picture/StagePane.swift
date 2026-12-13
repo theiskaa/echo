@@ -306,7 +306,7 @@ final class StagePane {
     guard input.focusWanted else {
       return
     }
-    caretHeard(focus.caret)
+    caretHeard(focus.placedCaret)
     if focus.field != .unknown {
       input.secret = focus.field == .secret
     }
@@ -318,7 +318,7 @@ final class StagePane {
       return
     }
     focusTimer?.cancel()
-    focusTimer = after(wait) { $0.settleFocus(caret: focus.caret) }
+    focusTimer = after(wait) { $0.settleFocus(caret: focus.placedCaret) }
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
