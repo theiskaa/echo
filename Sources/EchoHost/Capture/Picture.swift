@@ -135,8 +135,8 @@ actor Picture {
     if let resized = await resize(for: viewport) {
       return resized
     }
-    // Finished while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
-    guard !life.isFinished else {
+    // Finished or cancelled while resizing, as at any later wait: nothing starts, and no watcher outlives the picture.
+    guard !life.isFinished, !Task.isCancelled else {
       throw .captureFailed
     }
     watchHidden()
@@ -230,6 +230,11 @@ actor Picture {
     defer { deadline.cancel() }
     return await withTaskCancellationHandler {
       await withCheckedContinuation { answer in
+        // A start still waiting, which a later one takes the place of, fails rather than waiting for good.
+        if let displaced = starting {
+          starting = nil
+          displaced.answer.resume(returning: .failure(.captureFailed))
+        }
         starting = (id, answer)
         unanswered.insert(id)
         // Unstructured: ScreenCaptureKit's start can't be cancelled, and nothing waits on it once the stream runs or

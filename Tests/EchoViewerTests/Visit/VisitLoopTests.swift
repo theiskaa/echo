@@ -61,6 +61,29 @@ struct VisitLoopTests {
     #expect(attempts == 61)
   }
 
+  @Test("a wait to try again that wakes past the two minutes, as after sleep, starts no try")
+  func lateWakeTriesNoMore() async {
+    var time = Duration.zero
+    var attempts = 0
+    // The second wait wakes three minutes late, as a Mac asleep meanwhile would.
+    let loop = VisitLoop(
+      rule: ReconnectRule(),
+      pause: { time += attempts == 2 ? $0 + .seconds(180) : $0 },
+      now: { time }
+    )
+    let ending = await loop.run(
+      isCurrent: { true },
+      attempt: { _ in
+        attempts += 1
+        return .ended(.unreachable("work"), inFor: attempts == 1 ? .seconds(30) : nil)
+      },
+      watched: { Watching(name: "work") },
+      pausing: { _ in }
+    )
+    #expect(ending == .cantReach(afterDrop: true))
+    #expect(attempts == 2)
+  }
+
   @Test("a visit whose every connection gets in and drops at once still ends two minutes after the first drop")
   func flapping() async {
     var time = Duration.zero

@@ -190,11 +190,14 @@ struct TransferQueue {
     return (holding.hold, { [told = holding.told] in told(step) })
   }
 
-  /// A new run of a transfer: nothing cancelled yet, and the paste it is, if it is one.
+  /// A new run of a transfer: nothing cancelled yet, unless it is the same transfer again, which keeps a cancel that
+  /// came meanwhile; and the paste it is, if it is one.
   ///
-  /// - Parameter holding: The number of the paste it is; nil for a drop.
-  mutating func start(holding: Int?) {
-    isCancelled = false
+  /// - Parameters:
+  ///   - holding: The number of the paste it is; nil for a drop.
+  ///   - again: Whether it is the run before taken up or sent again at once.
+  mutating func start(holding: Int?, again: Bool = false) {
+    isCancelled = again && isCancelled
     cancel = nil
     handed = 0
     over = nil
@@ -276,16 +279,20 @@ struct TransferQueue {
   /// - Parameters:
   ///   - job: The job, as it is taken up.
   ///   - shown: Its card.
-  /// - Returns: Whether it is kept: not once the visit is over, when it ends instead.
-  mutating func keep(_ job: TransferJob, shown: TransferReport) -> Bool {
+  /// - Returns: How it ends instead of being kept: once the visit is over, or when the person cancelled it meanwhile,
+  ///   as the other Mac is then told on the next session; nil when it is kept.
+  mutating func keep(_ job: TransferJob, shown: TransferReport) -> FileEnd? {
     guard !visitOver else {
-      return false
+      return .dropped
+    }
+    guard !cancelledRun(cut: job.cut) else {
+      return .failed(.cancelled)
     }
     var current = shown
     current.waiting = waiting.count
     paused = job
     self.current = current
-    return true
+    return nil
   }
 
   /// A job that never runs again ended: no card is under way.

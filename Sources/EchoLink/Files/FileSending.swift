@@ -120,7 +120,7 @@ public enum FileSending {
     case .ended:
       return .dropped
     case .cancelled:
-      return await fail(.cancelled, on: stream)
+      return .failed(.cancelled)
     case .message:
       return await fail(.badEntry, on: stream)
     }
@@ -181,7 +181,7 @@ public enum FileSending {
     case .ended:
       return .dropped
     case .cancelled:
-      return await fail(.cancelled, on: stream)
+      return .failed(.cancelled)
     case .message:
       return await fail(.badEntry, on: stream)
     }
@@ -197,7 +197,7 @@ public enum FileSending {
   }
 
   // The receiver's answer to the offer, or the person's cancel, whichever comes first: a cancel never waits for an
-  // answer that may not come. The stream is over once cancelled, so its read may be cut.
+  // answer that may not come. A cancel is told to the other Mac before the read is cut, as a cut read ends the stream.
   private static func answer(on stream: SideStream<FileMessage>, cancel: Cancel) async -> Heard {
     let (cancels, cancelled) = AsyncStream<Void>.makeStream()
     cancel.listen { cancelled.yield() }
@@ -213,6 +213,10 @@ public enum FileSending {
         return nil
       }
       let first = await group.next() ?? nil
+      if case .cancelled? = first {
+        try? await stream.send(.failed(.cancelled))
+        try? await stream.finish()
+      }
       group.cancelAll()
       return first ?? .ended
     }

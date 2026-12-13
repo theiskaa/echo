@@ -88,11 +88,11 @@ struct TransferQueueTests {
     job.cut = TransferJob.Cut(walk: FileWalk([URL(filePath: "/d/a.txt")], source: source), offer: offer, source: source)
     shown.stage = .paused(sent: 10, of: 1_000)
     job.shown = shown
-    var kept = queue.keep(job, shown: shown)
-    #expect(kept && queue.stage == .paused(sent: 10, of: 1_000))
+    var ended = queue.keep(job, shown: shown)
+    #expect(ended == nil && queue.stage == .paused(sent: 10, of: 1_000))
     #expect(queue.next()?.drop.files == [URL(filePath: "/d/a.txt")])
-    kept = queue.keep(job, shown: shown)
-    #expect(kept)
+    ended = queue.keep(job, shown: shown)
+    #expect(ended == nil)
     guard case .waiting(let waited) = queue.cancelled() else {
       Issue.record("the drop waiting for the connection wasn't cancelled")
       return
@@ -109,16 +109,16 @@ struct TransferQueueTests {
     shown.stage = .paused(sent: 0, of: 1_000)
     var job = TransferJob(drop: Self.drop("a.txt"))
     job.shown = shown
-    var kept = queue.keep(job, shown: shown)
-    #expect(kept)
+    var ended = queue.keep(job, shown: shown)
+    #expect(ended == nil)
     _ = queue.add(Self.drop("b.txt"))
     #expect(queue.ended() == 1)
     #expect(queue.stage == nil)
     #expect(queue.showPaused()?.waiting == 1)
     #expect(queue.stage == .paused(sent: 0, of: 1_000))
     _ = queue.closed()
-    kept = queue.keep(job, shown: shown)
-    #expect(!kept)
+    ended = queue.keep(job, shown: shown)
+    #expect(ended == .dropped)
   }
 
   @Test("a paste's card says how its ⌘V waits, and its hold ends once, by its transfer or its patience")
@@ -154,6 +154,22 @@ struct TransferQueueTests {
     #expect(failed.map(\.drop.purpose) == [.pastedPicture])
     #expect(queue.next()?.drop.purpose == .dropped)
     #expect(queue.next() == nil)
+  }
+
+  @Test("a cancel that comes as a cut run is kept ends it instead, and a run of it again keeps that cancel")
+  func cancelWhileKept() throws {
+    var (queue, shown) = Self.sending()
+    guard case .underWay = queue.cancelled() else {
+      Issue.record("the cancel didn't reach the run under way")
+      return
+    }
+    queue.start(holding: nil, again: true)
+    #expect(queue.isCancelled)
+    shown.stage = .paused(sent: 10, of: 1_000)
+    let ended = queue.keep(TransferJob(drop: Self.drop("a.txt")), shown: shown)
+    #expect(ended == .failed(.cancelled))
+    queue.start(holding: nil)
+    #expect(!queue.isCancelled)
   }
 
   @Test("a cancel the link cut short ends the run, and the other Mac is told next session to throw its part away")
