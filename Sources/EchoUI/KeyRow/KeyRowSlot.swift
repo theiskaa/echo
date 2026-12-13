@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// The keys row's place at the foot of the picture's room, as one container of glass: while the person watches a Mac
+/// they may control, the watching bar (``WatchingBar``), which stands where the row's cards will; while they control
+/// it, the row. Taking control turns the bar's glass into the row's cards in place, on one spring of the switch's time
+/// with no give (``Motion/rowMorph``), so the glass never swings past the edges the two share, as its words fade into
+/// the keys; giving control back turns the cards into the bar again. A spring takes over from wherever the last switch
+/// stood, so a switch back halfway turns round without a jump. Both are the row's height, so the picture's room above
+/// them never changes with the switch. With Reduce Motion the two only fade.
+struct KeyRowSlot<Strip: View>: View {
+  /// The keys row, while it shows.
+  let keys: KeyRowState?
+  /// The watching bar, while the person watches a Mac they may control.
+  let watching: WatchingBarState?
+  /// The strip of typed text over the row, while there is one.
+  let strip: Strip?
+  let send: (KeyRowEvent) -> Void
+  /// Starts controlling the Mac, as Take Control on the bar asks.
+  let take: () -> Void
+  @Namespace private var glass
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    GlassEffectContainer(spacing: KeyRowLayout.glassReach) {
+      if let watching {
+        WatchingBar(bar: watching, take: take)
+          .transition(swap)
+      } else if let keys {
+        KeyRow(state: keys, send: send, strip: strip)
+          .transition(swap)
+      }
+    }
+    .environment(\.keyRowGlass, reduceMotion ? nil : glass)
+    .transaction(value: watching == nil) { change in
+      change.animation = reduceMotion ? Motion.reduced : Motion.rowMorph
+    }
+  }
+
+  // What goes fades at once, so nothing of it shows past the glass as the glass parts or joins under it; what comes
+  // fades in with the glass.
+  private var swap: AnyTransition {
+    .asymmetric(
+      insertion: AnyTransition(.opacity),
+      removal: AnyTransition(.opacity)
+        .animation(Motion.strong(Motion.crossFade))
+    )
+  }
+}
+
+#if DEBUG
+  #Preview("Watching, and controlling, at a phone's width") {
+    VStack(spacing: Spacing.l) {
+      KeyRowSlot<EmptyView>(keys: nil, watching: PreviewStates.watchingBar, strip: nil, send: { _ in }) {}
+      KeyRowSlot<EmptyView>(keys: PreviewStates.keyRow, watching: nil, strip: nil, send: { _ in }) {}
+    }
+    .frame(width: 377)
+    .padding(Spacing.l)
+    .background(PreviewStates.wallpaper)
+  }
+#endif

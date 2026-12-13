@@ -331,6 +331,10 @@ final class MobileController {
       shownHeight: stage?.pane.shownHeight,
       zoomedPad: stage?.pane.zoomedPad,
       zoomMoves: stage?.pane.zoomMoves ?? false,
+      rowCards: KeyRowPresenter.cards(
+        preferences.keyRow,
+        hardwareKeyboard: stage?.pane.input.hardwareKeyboard ?? false
+      ),
       picks: preferences.pointing
     )
   }

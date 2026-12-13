@@ -150,7 +150,7 @@
           pointingFootnote: """
             Trackpad: slide to move a pointer, tap to click.
             Touch: tap what you want to click.
-            Automatically: \(SampleDevice.current.trackpad ? "Trackpad" : "Touch") on this \(SampleDevice.current.name).
+            Automatically: \(SampleDevice.current.automatically).
             Use Trackpad or Use Touch in the View menu sets it for one Mac.
             """,
           trackingSpeedTitle: "Tracking Speed",

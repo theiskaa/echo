@@ -27,7 +27,7 @@ public struct PictureRoom: Equatable, Sendable {
   /// is the picture itself.
   public var rail: StageStand.Side?
   /// Whether the room draws a deck under the picture where it has room for one: the trackpad while the person
-  /// controls in Trackpad mode, or the watching card's room while they watch.
+  /// controls in Trackpad mode.
   public var deck: Bool
 
   /// Creates the room.

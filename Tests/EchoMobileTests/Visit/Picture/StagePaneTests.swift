@@ -452,12 +452,36 @@ struct StagePaneTests {
     pane.room(PictureRoom(whole: CGSize(width: 1000, height: 700)))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .touch)
-    pane.room(PictureRoom(whole: CGSize(width: 400, height: 700)))
+    pane.room(PictureRoom(whole: CGSize(width: 560, height: 400)))
     #expect(pane.input.touchMode == .touch)
     pane.end()
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.draw(.studio(.controlling))
     #expect(pane.input.touchMode == .trackpad)
+  }
+
+  @Test("a roomy window points as a trackpad upright and by touch sideways, switching as the device turns")
+  func pointingByTurn() {
+    let pane = controllablePane()
+    pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
+    pane.draw(.studio(.controlling))
+    pane.show(display: studio)
+    #expect(pane.input.touchMode == .trackpad)
+    pane.room(PictureRoom(whole: CGSize(width: 1180, height: 820)))
+    #expect(pane.input.touchMode == .touch)
+    pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
+    #expect(pane.input.touchMode == .trackpad)
+  }
+
+  @Test("the person's pick for the Mac holds as the device turns")
+  func pointingPickedTurns() {
+    let pane = controllablePane(picked: .touch)
+    pane.show(display: studio)
+    pane.room(PictureRoom(whole: CGSize(width: 820, height: 1180)))
+    pane.draw(.studio(.controlling))
+    #expect(pane.input.touchMode == .touch)
+    pane.room(PictureRoom(whole: CGSize(width: 1180, height: 820)))
+    #expect(pane.input.touchMode == .touch)
   }
 
   @Test("the person's pick for the Mac wins over the room")

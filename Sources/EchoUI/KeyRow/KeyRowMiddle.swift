@@ -51,6 +51,7 @@ struct KeyRowMiddle: View {
     .frame(width: view)
     .padding(KeyRowLayout.padding)
     .glassCard(radius: corner)
+    .modifier(KeyRowGlassMark(id: .middle))
     .onAppear(perform: appear)
   }
 

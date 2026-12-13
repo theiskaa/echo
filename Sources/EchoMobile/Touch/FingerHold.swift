@@ -17,11 +17,11 @@ nonisolated struct FingerHold {
     return !holds
   }
 
-  /// Control started or stopped, or the way fingers point changed. What the fingers had under way is cut short whatever
-  /// this says.
+  /// Control started or stopped, or the way fingers point changed, as when the device turns. What the fingers had
+  /// under way is cut short whatever this says.
   ///
   /// - Parameter fingersDown: Whether any finger is on the stage, which holds the gestures off until it lifts.
-  mutating func controlChanged(fingersDown: Bool) {
+  mutating func switched(fingersDown: Bool) {
     holds = holds || fingersDown
   }
 

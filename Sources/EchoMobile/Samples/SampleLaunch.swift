@@ -8,7 +8,8 @@
   /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, `-screen white` or `-screen
   /// black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's screen that
   /// shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the sample's
-  /// picture, controlling a Mac that isn't there, fingers pointing so, or only watching it with `-watch YES`; with
+  /// picture, controlling a Mac that isn't there, fingers pointing so, or as the room says with `-stage
+  /// automatically`, or only watching it with `-watch YES`; with
   /// `-frames YES` pictures keep landing on it as from a stream, and with `-caret YES` focus goes into a stand-in text
   /// field on it whose caret moves as the person types, and with `-zoomToType NO` too, the stage doesn't zoom to type
   /// or follow it, as with Zoom to Type off; with `-lesson YES` the trackpad's lesson runs on it, and with `-left YES`
@@ -30,7 +31,7 @@
     let screen: String?
     /// The size in pixels of a Mac's screen of the shape asked for; nil for the sample's own.
     let shape: CGSize?
-    /// How fingers point on a live stage over the picture, "touch" or "trackpad"; nil for no stage.
+    /// How fingers point on a live stage over the picture, "touch", "trackpad" or "automatically"; nil for no stage.
     let stage: String?
     /// Whether the live stage only watches the Mac, rather than controls it.
     let watch: Bool

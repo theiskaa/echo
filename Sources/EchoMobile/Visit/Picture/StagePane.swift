@@ -176,7 +176,7 @@ final class StagePane {
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
   /// the on-screen keyboard's marks stand by.
   @ObservationIgnored private(set) var place: CGPoint?
-  // How fingers point on a Mac the person never picked a way for, worked out once a visit.
+  // How fingers point on a Mac the person never picked a way for, worked out once a visit for each way up.
   @ObservationIgnored private var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
   // shows.
@@ -423,6 +423,7 @@ final class StagePane {
         report.hold(.fitting)
       }
       restand()
+      settlePointing()
     }
     self.display = display.id
     if other {
@@ -579,12 +580,14 @@ final class StagePane {
   }
 
   // How fingers point, once the person controls the Mac and the room is known: their pick for the Mac, else the way
-  // they chose in Settings, else what the room said as control first started in the visit.
+  // they chose in Settings, else what the room said as control first started in the visit with the room that way up.
   private func settlePointing() {
-    guard input.controlling, let room = room?.whole, room.width > 0, room.height > 0 else {
+    guard input.controlling, let room, room.whole.width > 0, room.whole.height > 0 else {
       return
     }
-    pick(pointing.mode(room: room, picked: picked(), preferred: preferred()))
+    if let mode = pointing.mode(room: room, display: shape, picked: picked(), preferred: preferred()) {
+      pick(mode)
+    }
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear
