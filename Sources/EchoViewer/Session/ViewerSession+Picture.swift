@@ -19,7 +19,7 @@ extension ViewerSession {
       let frame = try await link.video.receive()
       let received = HostTime.now()
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
-      arrivals.arrived(at: HostTime.now())
+      framesArrived.add(1, ordering: .relaxed)
       let record = FrameRecord(frame, received: received)
       measure.arrived(frame, at: received, bytes: record.bytes)
       if frame.flags.contains(.keyFrame) {
@@ -52,8 +52,6 @@ extension ViewerSession {
       let newest = FrameBacklog.draws(behind: waiting, undrawn: lastDrawn.map { now - $0 })
       if newest {
         lastDrawn = now
-      } else {
-        arrivals.skipped()
       }
       if FrameBacklog.overruns(waiting), !askedKey, asks.withLock({ $0.decodes }) {
         askedKey = true
@@ -193,9 +191,6 @@ extension ViewerSession {
     let summary = stats.summary(at: HostTime.now())
     if let summary, summary.framesPerSecond > 0 {
       Log.picture.notice("Shown: \(summary.logLine, privacy: .public)")
-    }
-    if let line = arrivals.line() {
-      Log.picture.notice("Arrived: \(line, privacy: .public)")
     }
     if let line = measure.line(at: HostTime.now()) {
       Log.picture.notice("Measured: \(line, privacy: .public)")

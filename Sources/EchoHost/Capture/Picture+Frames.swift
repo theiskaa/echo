@@ -83,11 +83,7 @@ extension Picture {
     case .sent(var frame):
       frame.notes = line.notes(started: started, at: frame.encodedAt)
       emit(frame)
-      let lines = line.tallied(frame, as: request, started: started)
-      if let sent = lines.sent {
-        Log.picture.notice("Sent: \(sent, privacy: .public)")
-      }
-      if let spacing = lines.spacing {
+      if let spacing = line.tallied(frame, as: request) {
         Log.picture.notice("Spacing: \(spacing, privacy: .public)")
       }
     }

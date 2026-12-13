@@ -23,9 +23,9 @@ struct KeyRepeatAskTests {
       clock: ManualClock(),
       copied: { _ in },
       keyRepeat: { heard.record($0) },
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
   }
 

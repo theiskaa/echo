@@ -334,9 +334,9 @@ struct ViewerSessionTests {
       focus: focus,
       refused: refused,
       transfers: transfers,
+      dial: dial,
       awake: awake,
-      report: report,
-      dial: dial
+      report: report
     )
   }
 }

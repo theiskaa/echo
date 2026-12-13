@@ -20,4 +20,6 @@ struct FrameNotes: Sendable {
   var usualRoundTrip: UInt64?
   /// Bytes sent and not yet acknowledged, this frame's among them.
   var inFlight = 0
+  /// New pictures the capture brought, a count that only grows.
+  var captures = 0
 }

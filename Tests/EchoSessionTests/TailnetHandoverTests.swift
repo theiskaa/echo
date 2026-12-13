@@ -22,9 +22,9 @@ struct TailnetHandoverTests {
       clock: ManualClock(),
       copied: { _ in },
       tailnetMacs: tailnetMacs,
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
   }
 

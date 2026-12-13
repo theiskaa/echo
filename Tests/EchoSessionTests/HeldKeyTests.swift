@@ -72,9 +72,9 @@ struct HeldKeyTests {
       clock: ManualClock(),
       copied: { _ in },
       keyRepeat: { heard.record($0) },
+      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed },
       awake: .activities,
-      report: { _ in },
-      dial: { _, _, _, _, _ async throws(LinkError) in throw .closed }
+      report: { _ in }
     )
     // Welcomed again once let in, as a shared Mac of this build is, so the viewer asks how keys repeat there.
     try await host.welcomeAgain(as: "work")
