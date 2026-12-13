@@ -52,6 +52,7 @@
         lift: pane?.lift,
         skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },
+        keyboard: { pane?.input.toggleKeyboard() },
         mode: { mode in
           controlling = mode == .controlling
           if let pane {
