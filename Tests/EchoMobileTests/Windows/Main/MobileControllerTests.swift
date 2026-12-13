@@ -482,7 +482,7 @@ struct MobileControllerTests {
   func pairedAgainStaysChosen() async throws {
     let (controller, host, close) = try await pairAgain()
     defer { close() }
-    controller.send(.main(.viewer(.codesMatch)))
+    await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     await eventually { controller.state.home.everyMac.map(\.name) == ["Work", "Studio"] }
     #expect(controller.state.selected == .mac("Studio.local"))
@@ -1538,8 +1538,7 @@ struct MobileControllerTests {
     await eventually { controller.state.home.everyMac.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.pairByHand()
-    await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
-    controller.send(.main(.viewer(.codesMatch)))
+    await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     await eventually { controller.state.home.menu.macs["Studio.local"] != nil }
     return (controller, host, close)

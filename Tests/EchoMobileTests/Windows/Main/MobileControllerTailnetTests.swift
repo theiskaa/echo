@@ -118,8 +118,8 @@ struct MobileControllerTailnetTests {
     let atRoute = PairedMac(name: "Studio", address: "100.64.0.2", key: studio.key, mayConnectHere: false)
     let controller = try await controller(paired: [work, atRoute])
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.last?.status == MacWords.cantReach }
-    #expect(controller.state.home.everyMac.map(\.status) == [MacWords.cantReach, MacWords.cantReach])
+    // Each row reads what its own look found, and the two looks end in either order.
+    await eventually { controller.state.home.everyMac.map(\.status) == [MacWords.cantReach, MacWords.cantReach] }
   }
 
   @Test("a Mac paired just now hands over its tailnet's Macs, kept and listed with Pair while the visit goes on")
@@ -143,8 +143,7 @@ struct MobileControllerTailnetTests {
     await eventually { controller.state.home.everyMac.count == 2 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.pairByHand()
-    await eventually { controller.stage?.visit.shown?.chrome.message?.action?.event == .codesMatch }
-    controller.send(.main(.viewer(.codesMatch)))
+    await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
     try await host.welcomeAgain()
     // An ask that never comes holds the test until the suite's time limit cancels the read, which fails it here.
