@@ -55,11 +55,12 @@ public struct TransferReport: Equatable, Sendable {
     self.hold = hold
   }
 
-  /// Whether cancelling still changes anything: once every byte is handed over, the other Mac is placing them.
+  /// Whether cancelling still changes anything: once every byte is handed over, the other Mac is placing them. Files
+  /// that are all empty have no byte to hand over, and stay cancellable while they are offered and sent.
   public var isCancellable: Bool {
     switch stage {
     case .reading: true
-    case .sending(let sent, let total), .paused(let sent, let total): sent < total
+    case .sending(let sent, let total), .paused(let sent, let total): sent < total || total == 0
     case .ended: false
     }
   }

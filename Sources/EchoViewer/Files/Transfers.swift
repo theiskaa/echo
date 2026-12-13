@@ -15,9 +15,15 @@ public actor Transfers {
   // its streams, within milliseconds, so this only bounds the wait when the other Mac ended the stream alone.
   static let linkEnding = Duration.milliseconds(500)
 
+  // A transfer taken from the start again, as one the other Mac no longer held, goes from the start this many times at
+  // most on one session, so a Mac that keeps taking it and losing it can't make it go for ever.
+  static let restarts = 1
+
   let source: FileSource
   let report: @Sendable (TransferReport) -> Void
   let pause: @Sendable (Duration) async throws -> Void
+  // Waits out how long the other Mac may say nothing about a transfer.
+  let quiet: @Sendable (Duration) async throws -> Void
   let pacing = SidePacing()
   let queue = Mutex(TransferQueue())
 
@@ -32,7 +38,8 @@ public actor Transfers {
     clock: any Clock<Duration> = ContinuousClock(),
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
-    self.init(source: source, pause: { try await clock.sleep(for: $0) }, report: report)
+    let sleep: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
+    self.init(source: source, pause: sleep, quiet: sleep, report: report)
   }
 
   /// Creates the visit's transfers, none yet, with the wait given on its own.
@@ -40,14 +47,19 @@ public actor Transfers {
   /// - Parameters:
   ///   - source: Where dropped files are read.
   ///   - pause: Waits between pieces at the pace.
+  ///   - quiet: Waits out how long the other Mac may say nothing; on the system's clock unless said.
   ///   - report: Told every change of the transfer under way, on no particular thread.
   init(
     source: FileSource,
     pause: @escaping @Sendable (Duration) async throws -> Void,
+    quiet: @escaping @Sendable (Duration) async throws -> Void = { duration in
+      try await ContinuousClock.continuous.sleep(for: duration)
+    },
     report: @escaping @Sendable (TransferReport) -> Void
   ) {
     self.source = source
     self.pause = pause
+    self.quiet = quiet
     self.report = report
   }
 
@@ -222,9 +234,12 @@ public actor Transfers {
       resuming: resuming,
       sessionEnding: Task.isCancelled || linkEnded
     )
-    // A cancel the link cut short still ends it: nothing cancelled goes again.
+    // A cancel the link cut short still ends it: nothing cancelled goes again; nor does one already sent from the start
+    // again as often as it may be.
     if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
       next = .end(.failed(.cancelled))
+    } else if next == .sendAgain, job.restarts >= Self.restarts {
+      next = .end(.dropped)
     }
     job.shown = shown
     switch next {
@@ -234,11 +249,13 @@ public actor Transfers {
       job.drop.finished()
     case .keep(let resumes):
       job.cut = resumes ? job.cut : nil
+      job.restarts = 0
       keep(job, &shown)
     case .resumeNow:
       await run(job, on: link, again: true)
     case .sendAgain:
       job.cut = nil
+      job.restarts += 1
       await run(job, on: link, again: true)
     }
   }

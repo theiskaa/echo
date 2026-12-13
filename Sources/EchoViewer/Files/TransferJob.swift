@@ -19,6 +19,8 @@ struct TransferJob {
   var cut: Cut?
   /// Where it had got to on the card, carried across sessions.
   var shown: TransferReport?
+  /// How many times it went from the start again on this session, as the other Mac no longer held it.
+  var restarts = 0
 
   /// A job not yet begun.
   ///

@@ -62,6 +62,9 @@ package final class VisitInput {
   package func input(_ message: InputMessage) {
     guard case .letGo = message else {
       sentSinceLetGo = true
+      if Self.movesOn(message) {
+        late.drop()
+      }
       if waiting == nil {
         send(message)
       } else {
@@ -121,7 +124,11 @@ package final class VisitInput {
       waiting = nil
       for next in held {
         switch next {
-        case .input(let message): send(message)
+        case .input(let message):
+          if Self.movesOn(message) {
+            late.drop()
+          }
+          send(message)
         case .paste(let other) where step == .paste: send(.key(other))
         case .paste(let other) where step == .late: late.press(other)
         case .paste: break
@@ -191,6 +198,17 @@ package final class VisitInput {
         late.wentLate()
       }
       return step
+    }
+  }
+
+  // Whether the person moved on from a ⌘V waiting for a late paste: a press there, which may move the focus, or another
+  // key, which the paste would land after. A release, a move, a scroll or a modifier, as the ⌘ of another ⌘V, moves
+  // nothing on.
+  private static func movesOn(_ message: InputMessage) -> Bool {
+    switch message {
+    case .click(let click): click.down
+    case .key(let key): key.down && !KeyCode.isModifier(key.code)
+    default: false
     }
   }
 

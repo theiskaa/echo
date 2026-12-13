@@ -8,6 +8,8 @@ import Synchronization
 final class InputGate: Sendable {
   // Internal, not private, so a test can see that posting holds it.
   let state: Mutex<(allowed: Bool, withdrawn: Bool, locked: Bool, waiting: Bool, stops: Int)>
+  // Told once each time input stops being taken, by their tokens, as a fetch waiting on the viewer is.
+  private let stopping = Mutex<(next: Int, told: [Int: @Sendable () -> Void])>((0, [:]))
 
   /// Creates the gate.
   ///
@@ -38,10 +40,13 @@ final class InputGate: Sendable {
   ///
   /// - Parameter locked: Whether it is locked.
   func lock(_ locked: Bool) {
-    state.withLock { state in
-      state.stops += locked && !state.locked ? 1 : 0
+    let stopped = state.withLock { state in
+      let stopped = locked && !state.locked
+      state.stops += stopped ? 1 : 0
       state.locked = locked
+      return stopped
     }
+    told(if: stopped)
   }
 
   /// Whether input is posted.
@@ -55,14 +60,16 @@ final class InputGate: Sendable {
   ///   - allowed: Whether input is posted.
   ///   - letGo: Lets go of everything posted, run as it goes from allowed to not, before any input after it.
   func set(_ allowed: Bool, letGo: () -> Void = {}) {
-    state.withLock { state in
+    let stopped = state.withLock { state in
       let stopping = !allowed && state.allowed
       state.stops += stopping ? 1 : 0
       state.allowed = allowed
       if stopping {
         letGo()
       }
+      return stopping
     }
+    told(if: stopped)
   }
 
   /// Posts input only while it is posted, under the gate's lock, so it never lands after the let go that shut it.
@@ -85,9 +92,40 @@ final class InputGate: Sendable {
 
   /// Withdraws it for the rest of the session: nothing more is posted, whatever Accessibility says.
   func withdraw() {
-    state.withLock { state in
-      state.stops += state.withdrawn ? 0 : 1
+    let stopped = state.withLock { state in
+      let stopped = !state.withdrawn
+      state.stops += stopped ? 1 : 0
       state.withdrawn = true
+      return stopped
+    }
+    told(if: stopped)
+  }
+
+  /// Calls `stopped` each time input stops being taken from now, until ``forget(_:)``.
+  ///
+  /// - Parameter stopped: Called off the gate's lock, on no particular thread.
+  /// - Returns: What ``forget(_:)`` takes.
+  func whenStopped(_ stopped: @escaping @Sendable () -> Void) -> Int {
+    stopping.withLock { stopping in
+      stopping.next += 1
+      stopping.told[stopping.next] = stopped
+      return stopping.next
+    }
+  }
+
+  /// Stops calling what ``whenStopped(_:)`` was given.
+  ///
+  /// - Parameter token: What it returned.
+  func forget(_ token: Int) {
+    _ = stopping.withLock { $0.told.removeValue(forKey: token) }
+  }
+
+  private func told(if stopped: Bool) {
+    guard stopped else {
+      return
+    }
+    for stopped in stopping.withLock({ Array($0.told.values) }) {
+      stopped()
     }
   }
 }

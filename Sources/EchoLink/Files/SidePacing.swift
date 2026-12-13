@@ -50,11 +50,13 @@ public final class SidePacing: Sendable {
   ///   - pause: Waits between pieces; the clock's sleep outside tests.
   ///   - cancelled: Whether the person cancelled the transfer, which ends a wait.
   ///   - now: The time since the transfer began, on the clock `pause` sleeps on; the system's unless said.
+  ///   - quiet: Waits out how long the receiver may say nothing; on the system's clock unless said.
   /// - Returns: The pace the transfer is sent at.
   public func begin(
     pause: @escaping @Sendable (Duration) async throws -> Void,
     cancelled: @escaping @Sendable () -> Bool,
-    now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
+    now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed(),
+    quiet: @escaping @Sendable (Duration) async throws -> Void = { try await ContinuousClock.continuous.sleep(for: $0) }
   ) -> FileSending.Pace {
     state.withLock { state in
       state.run = Run(began: .now, cuts: state.pace.cuts, trace: PaceTrace(cuts: state.pace.cuts))
@@ -80,7 +82,8 @@ public final class SidePacing: Sendable {
       unread: { self.state.withLock { $0.pace.unread } },
       cancelled: cancelled,
       rate: { self.state.withLock { $0.pace.bytesPerSecond } },
-      now: now
+      now: now,
+      quiet: quiet
     )
   }
 

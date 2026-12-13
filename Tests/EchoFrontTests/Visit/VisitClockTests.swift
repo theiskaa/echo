@@ -70,9 +70,9 @@ struct VisitClockTests {
     let (_, visit, studioMac) = try await studioShown(by: mac, over: link)
     let transfers = try #require(visit.files?.transfers)
     async let step = transfers.paste(picture: Data([1, 2, 3]), named: "Picture.png")
-    // The Mac is offered the picture and says nothing; the paste waits beside the session.
+    // The Mac is offered the picture and says nothing; the paste and the offer's own limit wait beside the session.
     _ = try #require(await streams.next())
-    await eventually { clock.sleeping == ManualClock.sessionWaits + 1 }
+    await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
     await clock.pass(PasteHold.patience, answeredBy: studioMac)
     #expect(await step == .late)
     visit.disconnect()

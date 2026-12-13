@@ -78,6 +78,22 @@ struct TransferQueueTests {
     }
   }
 
+  @Test("empty files offered and waiting for their answer can be cancelled, as nothing of them is placed yet")
+  func emptyCancels() {
+    var queue = TransferQueue()
+    _ = queue.serve(wake: {})
+    _ = queue.add(Self.drop("empty.txt"))
+    var shown = queue.next()?.report ?? TransferReport(name: "", count: 0, stage: .reading)
+    queue.start(holding: nil)
+    shown.stage = .sending(sent: 0, of: 0)
+    _ = queue.show(shown)
+    guard case .underWay = queue.cancelled() else {
+      Issue.record("empty files not cancelled")
+      return
+    }
+    #expect(queue.isCancelled)
+  }
+
   @Test("a drop the link cut goes before those waiting, and cancelled while it waits, its offer is told once")
   func cutGoesFirst() throws {
     var (queue, shown) = Self.sending()

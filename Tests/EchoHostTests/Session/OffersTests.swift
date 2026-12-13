@@ -281,6 +281,46 @@ struct OffersTests {
     _ = await session
   }
 
+  @Test("a fetch held at the credit window stops when the screen locks and unlocks again before any credit comes")
+  func lockedAndUnlockedDuringFetch() async throws {
+    let big = FileTree(["/d": .folder, "/d/big": .file(.noise(4 * FileCredit.window), runs: false)])
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    hands.copies.withLock { $0 = [.files([URL(filePath: "/d/big")])] }
+    async let session: Void? = try? HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: hands.posting,
+      mayControl: true,
+      pause: ManualClock.never,
+      ended: AsyncStream { _ in },
+      told: { _ in },
+      files: big.source,
+      paceWait: { _ in }
+    )
+    try await Self.answered(on: viewer)
+    let offered = try await Self.offered(viewer)
+    let stream = try await viewer.openFileStream()
+    try await stream.send(.fetch(try #require(FileFetch(id: offered.id))))
+    guard case .offer(let offer) = try await stream.next() else {
+      Issue.record("no offer came")
+      return
+    }
+    try await stream.send(.accept)
+    // Held at the credit window while nothing is read; locked and unlocked meanwhile, so the pace sees no lock.
+    hands.lock(true)
+    while try await viewer.control.receive() != .notice(.locked) {}
+    hands.lock(false)
+    while try await viewer.control.receive() != .notice(.unlocked) {}
+    let target = FileTree()
+    let arrival = await FileReceiving.receive(offer, on: stream, into: target.store(at: "/in"))
+    #expect(arrival == .failed(.cancelled))
+    await stream.end()
+    await eventually { hands.handedBack.withLock { $0 } == 1 }
+    close()
+    _ = await session
+  }
+
   @Test("what the viewer fetched is reported for the banner, and a picture isn't")
   func reportedSent() async throws {
     let sent = Recorder<String>()

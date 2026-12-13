@@ -245,6 +245,29 @@ struct VisitInputTests {
     #expect(recorder.all == [.key(up), .key(up), .letGo(LetGo())])
   }
 
+  @Test("a press or another key while a late paste goes drops the ⌘V waiting for it, and a modifier doesn't")
+  func movedOnWhileLate() async throws {
+    let paste = try #require(Key(code: 9, down: true, modifiers: .command))
+    let up = try #require(Key(code: 9, down: false, modifiers: .command))
+    let command = try #require(Key(code: 55, down: true, modifiers: .command))
+    let typed = try #require(Key(code: 0, down: true, modifiers: []))
+    let press = try #require(Click(button: 1, down: true, count: 1, x: 10, y: 10))
+    for (after, pastes) in [(InputMessage.key(command), true), (.key(typed), false), (.click(press), false)] {
+      let recorder = Recorder<InputMessage>()
+      let clipboard = FakeClipboard()
+      let input = input(on: clipboard, ending: .late, recorder, Recorder<ClipboardCopy>())
+      clipboard.copy(Self.file)
+      input.paste(paste)
+      input.input(.key(up))
+      await eventually { recorder.all.count == 1 }
+      input.paste(paste)
+      input.input(.key(up))
+      await eventually { recorder.all.count == 2 }
+      input.input(after)
+      #expect(input.latePasteEnded(Self.onClipboard) == pastes)
+    }
+  }
+
   @Test("a newer copy pasted while a late paste goes drops the ⌘V waiting for it, which would paste the copy before")
   func newerCopyWhileLate() async throws {
     let recorder = Recorder<InputMessage>()

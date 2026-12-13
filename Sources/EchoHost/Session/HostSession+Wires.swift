@@ -15,9 +15,10 @@ extension HostSession {
     private let show: AsyncStream<Viewport>.Continuation
     // What the viewer last showed, which a picture that stopped itself starts for again once it may.
     private let shown = Mutex<Viewport?>(nil)
-    /// An element each time the viewer lets go, when what was copied here goes with it.
-    let copies: AsyncStream<Void>
-    let copy: AsyncStream<Void>.Continuation
+    /// An element each time the viewer lets go, when what was copied here goes with it: how many times input had
+    /// stopped being taken as the let go was posted.
+    let copies: AsyncStream<Int>
+    let copy: AsyncStream<Int>.Continuation
     /// What the viewer's primary button did, in order.
     let presses: AsyncStream<Press>
     let press: AsyncStream<Press>.Continuation

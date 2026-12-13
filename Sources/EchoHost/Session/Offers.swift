@@ -146,6 +146,7 @@ actor Offers {
     on stream: SideStream<FileMessage>,
     sent: @Sendable (String, Int) async -> Void
   ) async -> (held: Offered, offer: FileOffer)? {
+    let stops = gate.stops
     let refusal = OfferGate.refusal(
       for: fetch,
       standing: standing?.id,
@@ -170,19 +171,19 @@ actor Offers {
       try? await stream.send(.failed(.couldntRead))
       return nil
     }
-    let end = await send(offered, on: stream) { pace, lingering, progress in
+    let end = await send(offered, on: stream, since: stops) { pace, cancelling, lingering, progress in
       await FileSending.send(
         offered.walk,
         as: offer,
         on: stream,
         source: offered.source,
         pace: pace,
-        cancelling: { _ in },
+        cancelling: cancelling,
         lingering: lingering,
         progress: progress
       )
     }
-    await ended(offered, end, sent: sent)
+    await ended(offered, end, since: stops, sent: sent)
     return end == .cut ? (offered, offer) : nil
   }
 
@@ -204,6 +205,7 @@ actor Offers {
     on stream: SideStream<FileMessage>,
     sent: @Sendable (String, Int) async -> Void
   ) async {
+    let stops = gate.stops
     guard let (offered, ticket) = await keeper.take(viewer, offer: resume.offer) else {
       Log.files.notice("A resume was refused: nothing is held")
       try? await stream.send(.refuse(.gone))
@@ -217,28 +219,33 @@ actor Offers {
       return
     }
     Log.files.notice("A fetch resumed")
-    let end = await send(offered, on: stream) { pace, lingering, progress in
+    let end = await send(offered, on: stream, since: stops) { pace, cancelling, lingering, progress in
       await FileSending.resume(
         offered.walk,
         as: resume,
         on: stream,
         source: offered.source,
         pace: pace,
-        cancelling: { _ in },
+        cancelling: cancelling,
         lingering: lingering,
         progress: progress
       )
     }
-    await ended(offered, end, sent: sent)
+    await ended(offered, end, since: stops, sent: sent)
     await keeper.end(ticket, keeping: end == .cut ? (offered, resume.offer) : nil)
   }
 
   // What became of a fetch: landed, the banner names the files that went; a copy stopped here as the screen locked or
-  // control went is offered again once it may be. What the viewer refused or cancelled isn't offered again, a drag
-  // never is, and a copy cut short is held.
-  private func ended(_ offered: Offered, _ end: FileEnd, sent: @Sendable (String, Int) async -> Void) async {
+  // control went, since `stops`, is offered again once it may be. What the viewer refused or cancelled isn't offered
+  // again, a drag never is, and a copy cut short is held.
+  private func ended(
+    _ offered: Offered,
+    _ end: FileEnd,
+    since stops: Int,
+    sent: @Sendable (String, Int) async -> Void
+  ) async {
     guard case .landed = end else {
-      let stopped = !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+      let stopped = gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
       if end == .failed(.cancelled), stopped, offered.purpose != .dragged {
         await again()
       }
@@ -250,18 +257,23 @@ actor Offers {
   }
 
   // Sends what was offered, from its start or taken up, at the side pace, each message's bytes told to the picture as
-  // they leave.
+  // they leave. It stops once input stopped being taken since `stops`, a lock and an unlock between two pieces too,
+  // and a sender waiting on the viewer is woken for it.
   private func send(
     _ offered: Offered,
     on stream: SideStream<FileMessage>,
+    since stops: Int,
     sending: (
       _ pace: FileSending.Pace,
+      _ cancelling: (@escaping @Sendable () -> Void) -> Void,
       _ lingering: @escaping @Sendable () async -> Void,
       _ progress: @escaping @Sendable (UInt64) -> Void
     ) async -> FileEnd
   ) async -> FileEnd {
     let (pause, sideSent, gate) = (pause, sideSent, gate)
-    var pace = pacing.begin(pause: wait) { !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) }
+    var pace = pacing.begin(pause: wait) {
+      gate.stops != stops || !OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
+    }
     let paced = pace.sent
     pace.sent = { bytes in
       sideSent(bytes, HostTime.now())
@@ -269,14 +281,25 @@ actor Offers {
     }
     // The bytes of files handed to the link, and when sending was over, for the log line.
     let tally = Mutex((handed: UInt64(0), over: ContinuousClock.Instant?.none))
+    let token = Mutex<Int?>(nil)
     let end = await sending(
       pace,
+      { cancel in
+        token.withLock { $0 = gate.whenStopped(cancel) }
+        // A stop before the cancel could be handed over is passed on at once.
+        if gate.stops != stops {
+          cancel()
+        }
+      },
       {
         tally.withLock { $0.over = .now }
         try? await pause(Self.lingering)
       },
       { handed in tally.withLock { $0.handed = handed } }
     )
+    if let token = token.withLock({ $0 }) {
+      gate.forget(token)
+    }
     let (handed, over) = tally.withLock { ($0.handed, $0.over ?? .now) }
     pacing.ended(end, handed: handed, of: offered.walk.bytes, over: over)
     return end

@@ -203,6 +203,47 @@ extension TransfersTests {
     await serving.value
   }
 
+  @Test("a drop the other Mac keeps losing goes again from the start once on a session, then ends as dropped")
+  func notHeldAgain() async throws {
+    let reports = Told<TransferReport>()
+    // The other Mac answers each time, so no quiet limit ends it.
+    let transfers = Transfers(
+      source: Self.tree().source,
+      pause: { _ in },
+      quiet: ManualClock.never,
+      report: { reports.record($0) }
+    )
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    var streams = host.fileStreams()
+      .makeAsyncIterator()
+    let serving = Task { await transfers.serve(viewer) }
+    transfers.add(FileDrop(files: [URL(filePath: "/d/a.txt")], x: 1, y: 2))
+    // Each time, the shared Mac takes it, its stream ends partway, and asked to take it up, it no longer holds it.
+    for _ in 0..<2 {
+      let offered = try #require(await streams.next())
+      guard case .offer = try await offered.next() else {
+        Issue.record("no offer came")
+        return
+      }
+      try await offered.send(.accept)
+      _ = try await offered.next()
+      await offered.end()
+      let resuming = try #require(await streams.next())
+      guard case .resume = try await resuming.next() else {
+        Issue.record("no resume came")
+        return
+      }
+      try await resuming.send(.refuse(.gone))
+      try await resuming.finish()
+      await resuming.end()
+    }
+    await reports.until { Self.ended(reports)["a.txt"] != nil }
+    #expect(Self.ended(reports) == ["a.txt": .dropped])
+    close()
+    serving.cancel()
+    await serving.value
+  }
+
   @Test("a drop waiting for the connection can be cancelled, and the other Mac is told once it is back")
   func cancelledWaiting() async throws {
     let reports = Told<TransferReport>()

@@ -7,6 +7,11 @@ import Synchronization
 /// receiver says became of it. Credit and the pace count bytes on the wire; progress counts the files' own bytes. A
 /// transfer the link cut is taken up by ``resume(_:as:on:source:pace:cancelling:lingering:progress:)``.
 public enum FileSending {
+  /// The longest a sender waits on a receiver that says nothing: for its answer to the offer or the resume, for credit,
+  /// or for its last word. A receiver answers each at once, and gives credit as it writes, which at the slowest pace
+  /// takes 4 s for the whole window.
+  public static let quietLimit = Duration.seconds(30)
+
   /// How the sender keeps to the side pace.
   public struct Pace: Sendable {
     /// The next piece's size, in bytes.
@@ -23,6 +28,9 @@ public enum FileSending {
     public var rate: @Sendable () -> Int
     /// The time since the pace began, on the clock `wait` sleeps on: when each piece is due is counted on it.
     public var now: @Sendable () -> Duration
+    /// Waits out ``FileSending/quietLimit``, how long the receiver may say nothing; never thrown for the person's
+    /// cancel, which ends a wait on its own.
+    public var quiet: @Sendable (Duration) async throws -> Void
 
     /// Creates a pace from its parts.
     ///
@@ -34,6 +42,7 @@ public enum FileSending {
     ///   - cancelled: Whether the person cancelled; never unless said.
     ///   - rate: The pace's rate; the side pace's first unless said.
     ///   - now: The time since the pace began; on the system's clock unless said.
+    ///   - quiet: Waits out how long the receiver may say nothing; on the system's clock unless said.
     public init(
       piece: @escaping @Sendable () -> Int,
       sent: @escaping @Sendable (Int) -> UInt64,
@@ -41,7 +50,10 @@ public enum FileSending {
       unread: @escaping @Sendable () -> Int = { FileCredit.window },
       cancelled: @escaping @Sendable () -> Bool = { false },
       rate: @escaping @Sendable () -> Int = { SidePace().bytesPerSecond },
-      now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed()
+      now: @escaping @Sendable () -> Duration = ContinuousClock.continuous.elapsed(),
+      quiet: @escaping @Sendable (Duration) async throws -> Void = { duration in
+        try await ContinuousClock.continuous.sleep(for: duration)
+      }
     ) {
       self.piece = piece
       self.sent = sent
@@ -50,15 +62,17 @@ public enum FileSending {
       self.cancelled = cancelled
       self.rate = rate
       self.now = now
+      self.quiet = quiet
     }
   }
 
-  // What the sender hears while it sends: a message from the receiver, the end of the receiver's direction, or the
-  // person cancelling.
+  // What the sender hears while it sends: a message from the receiver, the end of the receiver's direction, the
+  // person cancelling, or a wait on the receiver that heard nothing for the quiet limit, by the count it stood at.
   enum Heard {
     case message(FileMessage)
     case ended
     case cancelled
+    case quiet(Int)
   }
 
   // Which of the transfer's tasks finished: the reader, the maker, the sender with how it ended, or the wait for the
@@ -68,6 +82,7 @@ public enum FileSending {
     case made
     case sent(FileEnd)
     case lingered
+    case watched
   }
 
   /// Sends a walk: what was dropped.
@@ -109,7 +124,7 @@ public enum FileSending {
     } catch {
       return .dropped
     }
-    switch await answer(on: stream, cancel: cancel) {
+    switch await answer(on: stream, cancel: cancel, quiet: pace.quiet) {
     case .message(.accept):
       break
     // No longer offered answers only a fetch.
@@ -117,7 +132,7 @@ public enum FileSending {
       return .refused(refusal)
     case .message(.failed(let failure)):
       return .failed(failure)
-    case .ended:
+    case .ended, .quiet:
       return .dropped
     case .cancelled:
       return .failed(.cancelled)
@@ -166,7 +181,7 @@ public enum FileSending {
     let cancel = Cancel()
     cancelling { cancel.cancel() }
     let start: FileMaking.Start
-    switch await answer(on: stream, cancel: cancel) {
+    switch await answer(on: stream, cancel: cancel, quiet: pace.quiet) {
     case .message(.held(let held)):
       guard walk.items.count == resume.offer.items, let place = FileMaking.Start(held, in: walk) else {
         return await fail(.badEntry, on: stream)
@@ -178,7 +193,7 @@ public enum FileSending {
       return .refused(refusal)
     case .message(.failed(let failure)):
       return .failed(failure)
-    case .ended:
+    case .ended, .quiet:
       return .dropped
     case .cancelled:
       return .failed(.cancelled)
@@ -196,9 +211,14 @@ public enum FileSending {
     return await run(walk, from: start, with: parts, cancel: cancel)
   }
 
-  // The receiver's answer to the offer, or the person's cancel, whichever comes first: a cancel never waits for an
-  // answer that may not come. A cancel is told to the other Mac before the read is cut, as a cut read ends the stream.
-  private static func answer(on stream: SideStream<FileMessage>, cancel: Cancel) async -> Heard {
+  // The receiver's answer to the offer, the person's cancel, or the quiet limit passing with no answer, whichever comes
+  // first: a cancel never waits for an answer that may not come. A cancel is told to the other Mac before the read is
+  // cut, as a cut read ends the stream.
+  private static func answer(
+    on stream: SideStream<FileMessage>,
+    cancel: Cancel,
+    quiet: @escaping @Sendable (Duration) async throws -> Void
+  ) async -> Heard {
     let (cancels, cancelled) = AsyncStream<Void>.makeStream()
     cancel.listen { cancelled.yield() }
     return await withTaskGroup(of: Heard?.self) { group in
@@ -212,7 +232,16 @@ public enum FileSending {
         }
         return nil
       }
-      let first = await group.next() ?? nil
+      group.addTask {
+        guard (try? await quiet(quietLimit)) != nil else {
+          return nil
+        }
+        return .quiet(0)
+      }
+      var first: Heard?
+      while first == nil, let next = await group.next() {
+        first = next
+      }
       if case .cancelled? = first {
         try? await stream.send(.failed(.cancelled))
         try? await stream.finish()
@@ -266,16 +295,22 @@ public enum FileSending {
   ) async -> FileEnd {
     let (heard, hear) = AsyncStream<Heard>.makeStream()
     cancel.listen { hear.yield(.cancelled) }
+    let watch = QuietWatch()
     return await withTaskGroup(of: Finished.self) { group in
       // The one reader of the stream from here: credit, and the receiver's last word. Never cancelled while the
       // transfer runs, as a cancelled receive ends the stream: it ends as the receiver ends its direction, which it
       // does after its last word, or once it reads a failure.
       group.addTask {
         while let message = try? await parts.stream.next() {
+          watch.heard()
           hear.yield(.message(message))
         }
         hear.yield(.ended)
         return .read
+      }
+      group.addTask {
+        await watch.watch(every: quietLimit, pause: parts.pace.quiet) { hear.yield(.quiet($0)) }
+        return .watched
       }
       // The maker packs beside the sender at utility priority: under the picture's and the input's queues, never at
       // background, where LZMA packed at a fifth of its speed.
@@ -291,6 +326,7 @@ public enum FileSending {
         var sender = Sender(
           stream: parts.stream,
           heard: heard.makeAsyncIterator(),
+          watch: watch,
           pace: parts.pace,
           progress: parts.progress,
           unreadable: parts.unreadable
@@ -323,7 +359,9 @@ public enum FileSending {
         }
       case .sent(let sent):
         end = sent
-        if !read {
+        if read {
+          group.cancelAll()
+        } else {
           group.addTask {
             await lingering()
             return .lingered
@@ -331,7 +369,7 @@ public enum FileSending {
         }
       case .lingered:
         group.cancelAll()
-      case .made:
+      case .made, .watched:
         continue
       }
     }

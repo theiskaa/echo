@@ -5,7 +5,8 @@ extension HostSession {
   /// What the viewer's primary button did, for the drag a press may begin here: down, up (or everything let go), or
   /// carried out of the picture.
   enum Press {
-    case down
+    // With how many times input had stopped being taken as it was posted.
+    case down(stops: Int)
     case up
     case draggedOut
   }
@@ -58,11 +59,12 @@ extension HostSession {
       if wires.following.withLock({ $0 }), let found = FocusLook.after(message) {
         wires.look.yield(found)
       }
+      // Each with the gate's stops as it was posted, so a lock and an unlock before its task reaches it still stop it.
       switch message {
       case .letGo:
-        wires.copy.yield()
+        wires.copy.yield(wires.gate.stops)
       case .click(let click) where click.button == Click.primary && click.down:
-        wires.press.yield(.down)
+        wires.press.yield(.down(stops: wires.gate.stops))
       case .draggedOut:
         wires.press.yield(.draggedOut)
       default:
@@ -84,8 +86,8 @@ extension HostSession {
     var press = DragPress()
     for await moment in wires.presses {
       switch moment {
-      case .down:
-        press.down(count: await looking.count(), stops: gate.stops)
+      case .down(let stops):
+        press.down(count: await looking.count(), stops: stops)
       case .up:
         press.up()
       case .draggedOut:
@@ -124,8 +126,7 @@ extension HostSession {
     let gate = wires.gate
     var saidNotAllowed = false
     var saidUnreadable = false
-    for await _ in wires.copies {
-      let stops = gate.stops
+    for await stops in wires.copies {
       // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
       let goes = { gate.stops == stops && OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) }
       guard goes(), let copy = await posting.copied(true), goes() else {

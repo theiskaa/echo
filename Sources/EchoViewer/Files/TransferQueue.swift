@@ -83,7 +83,8 @@ struct TransferQueue {
       cancelledOffer = job.cut?.offer
       return .waiting(job)
     }
-    guard current?.isCancellable == true, !isCancelled else {
+    // Once its sending is over, empty files too are being placed there.
+    guard current?.isCancellable == true, !isCancelled, over == nil else {
       return .nothing
     }
     isCancelled = true
