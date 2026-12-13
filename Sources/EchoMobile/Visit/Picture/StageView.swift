@@ -205,6 +205,12 @@
         }
         zoom(to: shown, middle: place)
       }
+      map.lifted = { [weak self] in
+        guard let self else {
+          return
+        }
+        rests(at: scroller.contentOffset)
+      }
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.stage = ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
@@ -230,7 +236,7 @@
           self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
         },
         rested: { [weak self] in
-          if self?.scroller.isDragging == true {
+          if self?.scroller.isDragging == true || self?.map.dragging == true || self?.pushed != .zero {
             self?.fingerRests()
           }
         },
@@ -612,7 +618,7 @@
       gestures.cutShort()
       heldButton = nil
       coaster.stop()
-      glider.stop()
+      endGlide()
       gliding = EdgeGlide()
       marks.hideLoupe()
       fingers = StageFingers()

@@ -32,20 +32,20 @@
       .system()
     }
 
-    // A refresh while gliding: the part shown moves by the glide's step, kept inside the picture, and the pointer,
-    // still where it rests, is over another point of the picture. At the picture's edge there is nowhere left to go,
-    // and the refreshes stop until the pointer moves again.
+    // A refresh while gliding: the part shown moves by the glide's step, kept inside the picture, and is the part
+    // wanted, and the pointer, still where it rests, is over another point of the picture. At the picture's edge there
+    // is nowhere left to go, and the glide ends until the pointer moves again.
     func glide(_ link: CADisplayLink) {
       let step = gliding.offset(over: link.targetTimestamp - link.timestamp)
       let now = scroller.contentOffset
       let next = layout?.offset(CGPoint(x: now.x + step.dx, y: now.y + step.dy), room: uncovered.size) ?? now
       guard next != now else {
-        glider.stop()
-        map.pushes(.zero)
+        endGlide()
         return
       }
       scroll(to: next, by: .hand)
       map.pushes(Self.way(step))
+      moves(to: next, heading: Self.way(step))
       guard let pointerAt else {
         return
       }
@@ -151,9 +151,19 @@
       if gliding.isGliding {
         glider.start(in: window?.windowScene)
       } else {
-        glider.stop()
-        map.pushes(.zero)
+        endGlide()
       }
+    }
+
+    /// A glide ends, at the picture's edge, as the pointer leaves the edge or lifts, or as everything stops: no edge of
+    /// the map shows a push, and where the glide moved the view the Mac is asked for what shows where it ended.
+    func endGlide() {
+      map.pushes(.zero)
+      guard glider.running else {
+        return
+      }
+      glider.stop()
+      rests(at: scroller.contentOffset)
     }
   }
 #endif

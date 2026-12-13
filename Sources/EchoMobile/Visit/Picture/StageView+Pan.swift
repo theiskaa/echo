@@ -4,7 +4,8 @@
 
   extension StageView: UIScrollViewDelegate {
     /// The picture scrolled: the ring follows what shows, the zoom hint follows a pan by hand, and the pane keeps the
-    /// middle of what shows, while no zoom moves it.
+    /// middle of what shows, while no zoom moves it. While fingers drag it, what shows is the part wanted, asked once
+    /// they rest or lift; a coast was asked for where it comes to rest as it was let go.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
       guard zooming.isIdle else {
         return
@@ -17,8 +18,10 @@
         return
       }
       pane?.scrolled(to: CGPoint(x: part.midX, y: part.midY))
-      if scroller.isDragging {
+      if scroller.isDragging, !scroller.isDecelerating {
         pane?.panMoved()
+        let speed = scroller.panGestureRecognizer.velocity(in: scroller)
+        moves(to: scroller.contentOffset, heading: Self.way(CGVector(dx: -speed.x, dy: -speed.y)))
       }
     }
 
@@ -30,6 +33,13 @@
     ) {
       // Unsafe: the scroll view hands the pointer for this call alone, and it is only read here, within it.
       rests(at: unsafe targetContentOffset.pointee)
+    }
+
+    /// A pan ended with no coast, as its finger lifted still or it was cut short: the Mac is asked for what shows.
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+      if !decelerate {
+        rests(at: scroller.contentOffset)
+      }
     }
 
     /// A pan's coast came to rest.
@@ -62,6 +72,8 @@
       scroll(to: layout.offset(CGPoint(x: now.x + push.dx, y: now.y + push.dy), room: uncovered.size), by: .hand)
       pushed = Self.way(push)
       map.pushes(pushed)
+      pane.panMoved()
+      moves(to: scroller.contentOffset, heading: pushed)
       return true
     }
 
@@ -76,7 +88,8 @@
       map.pushes(.zero)
     }
 
-    /// A finger rests during a pan, as if lifted: the Mac is asked for what shows, so a slow read sharpens as it goes.
+    /// A finger rests during a pan, a drag in the map or the pointer's push, as if lifted: the Mac is asked for what
+    /// shows, so a slow read sharpens as it goes.
     func fingerRests() {
       rests(at: scroller.contentOffset)
     }
@@ -129,6 +142,23 @@
         return
       }
       pane.shows(shownPart(layout, at: offset), pixels: layout.viewport, zoom: pane.zoomed)
+    }
+
+    /// The view moved to `offset`, by fingers, a drag in the map, the pointer's push or glide, or the caret followed,
+    /// and hasn't come to rest: what shows there is only the part wanted, which the Mac is asked for once the view
+    /// rests, or meanwhile only where what shows leaves what is drawn
+    /// (``StagePane/moves(_:pixels:zoom:heading:live:)``).
+    ///
+    /// - Parameters:
+    ///   - offset: Where the scroll view is, or goes.
+    ///   - heading: Which way the view moves, across and down, by sign.
+    ///   - live: What must show in the pictures drawn now, as the caret typed at, as shares of the display.
+    func moves(to offset: CGPoint, heading: CGPoint, live: CGRect? = nil) {
+      guard zooming.isIdle, let pane, let zoom = pane.zoomed, let layout, let part = shownPart(layout, at: offset)
+      else {
+        return
+      }
+      pane.moves(part, pixels: layout.viewport, zoom: zoom, heading: heading, live: live)
     }
   }
 #endif

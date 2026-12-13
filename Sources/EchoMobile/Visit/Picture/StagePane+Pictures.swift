@@ -16,6 +16,7 @@ extension StagePane {
   ///
   /// - Parameter started: The generation.
   func started(_ started: StreamStarted) async {
+    moving.started()
     if started.display == display {
       still.shows(started.generation)
     }
