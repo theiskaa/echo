@@ -51,7 +51,7 @@ extension Admission {
     if let invite {
       let secret = SymmetricKey(data: invite.secret)
       let proof = InviteProof.make(with: secret, mac: link.peer, viewer: link.local)
-      try await link.control.send(.pairInvite(PairInvite(proof: proof)))
+      try await say(.pairInvite(PairInvite(proof: proof)), on: link, pause: pause)
       asking()
       guard try await allowed(by: shared, on: link, pause: pause) else {
         throw .declined(shared)
@@ -59,7 +59,7 @@ extension Admission {
       return shared
     }
     let value = PairingBytes.random()
-    try await link.control.send(.pairCommit(PairCommit(commitment: PairingCode.commitment(to: value))))
+    try await say(.pairCommit(PairCommit(commitment: PairingCode.commitment(to: value))), on: link, pause: pause)
     let hostValue = try await withDeadline(answerLimit, failure: .closed, pause: pause) { () async throws(LinkError) in
       switch try await link.control.receive(longest: unpairedLongest) {
       case .pairValue(let message):
@@ -70,7 +70,7 @@ extension Admission {
         throw .garbled
       }
     }
-    try await link.control.send(.pairReveal(PairReveal(value: value)))
+    try await say(.pairReveal(PairReveal(value: value)), on: link, pause: pause)
     let code = PairingCode(host: link.peer, viewer: link.local, hostValue: hostValue, viewerValue: value)
     guard try await bothConfirm(code, confirm, on: link, timeout: .declined(shared), pause: pause) else {
       throw .declined(shared)
@@ -97,7 +97,9 @@ extension Admission {
     }
   }
 
-  // The person here and the person there decide in either order; the first no ends it.
+  // The person here and the person there decide in either order, within the one window the code stays up; the first
+  // no ends it, and so does the link ending once the other Mac said yes, which nothing else would hear while the person
+  // here still decides.
   private static func bothConfirm(
     _ code: PairingCode,
     _ confirm: @escaping @Sendable (PairingCode) async -> Bool,
@@ -105,31 +107,53 @@ extension Admission {
     timeout: LinkError,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> Bool {
-    do {
-      return try await withThrowingTaskGroup(of: Bool.self) { group in
-        group.addTask {
-          await confirm(code)
-        }
-        group.addTask {
-          try await withDeadline(decisionWindow + answerLimit, failure: timeout, pause: pause) {
-            () async throws(LinkError) in
-            guard case .pairResult(let result) = try await link.control.receive(longest: unpairedLongest) else {
-              throw .garbled
-            }
-            return result.allowed
+    try await withDeadline(decisionWindow + answerLimit, failure: timeout, pause: pause) {
+      () async throws(LinkError) in
+      do {
+        return try await withThrowingTaskGroup(of: Decision.self) { group in
+          group.addTask {
+            .here(await confirm(code))
           }
+          group.addTask {
+            guard case .pairResult(let result) = try await link.control.receive(longest: unpairedLongest) else {
+              throw LinkError.garbled
+            }
+            return .there(result.allowed)
+          }
+          defer { group.cancelAll() }
+          var yeses = 0
+          while let decision = try await group.next() {
+            switch decision {
+            case .here(false), .there(false):
+              return false
+            case .there(true):
+              // Nothing more is read once the other Mac said yes: its session's messages come next.
+              group.addTask {
+                await link.untilClosed()
+                throw LinkError.closed
+              }
+              yeses += 1
+            case .here(true):
+              yeses += 1
+            }
+            if yeses == 2 {
+              return true
+            }
+          }
+          throw LinkError.closed
         }
-        defer { group.cancelAll() }
-        for try await yes in group where !yes {
-          return false
-        }
-        return true
+      } catch let error as LinkError {
+        throw error
+      } catch {
+        throw .closed
       }
-    } catch let error as LinkError {
-      throw error
-    } catch {
-      throw .closed
     }
+  }
+
+  // One person's decision on the code: the one here, or the one at the shared Mac.
+  private enum Decision: Sendable {
+    case here(Bool)
+    case there(Bool)
   }
 
   // A Mac that doesn't know this one closes the connection or never answers; either way, it didn't let this one in.
@@ -140,7 +164,7 @@ extension Admission {
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> Welcome {
     do {
-      try await link.control.send(.hello(hello))
+      try await say(.hello(hello), on: link, pause: pause)
       return try await withDeadline(answerLimit, failure: refused, pause: pause) { () async throws(LinkError) in
         // Read at the limit for a Mac not yet trusted, as the shared Mac reads this one.
         guard case .welcome(let welcome) = try await link.control.receive(longest: unpairedLongest) else {

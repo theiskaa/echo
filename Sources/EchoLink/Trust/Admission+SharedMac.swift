@@ -29,7 +29,7 @@ extension Admission {
     do {
       first = try await nextMessage(on: link, pause: pause)
     } catch .otherVersion(let newer) {
-      try await link.control.send(.welcome(Welcome(name: name, paired: false)))
+      try await say(.welcome(Welcome(name: name, paired: false)), on: link, pause: pause)
       throw .otherVersion(newer: newer)
     }
     guard case .hello(let hello) = first else {
@@ -37,10 +37,10 @@ extension Admission {
     }
     // A Mac that gives no name is still named in the prompt, the banner and the list.
     let viewer = Self.named(hello.name)
-    try await link.control.send(.welcome(Welcome(name: name, paired: paired)))
+    try await say(.welcome(Welcome(name: name, paired: paired)), on: link, pause: pause)
     guard !paired else {
       link.cleared()
-      try await welcomeAgain(link, as: name)
+      try await welcomeAgain(link, as: name, pause: pause)
       return viewer
     }
     let request: PairingRequest
@@ -48,30 +48,34 @@ extension Admission {
     case .pairCommit(let commit):
       request = try await compared(commit, with: viewer, on: link, approval: approval, pause: pause)
     case .pairInvite(let invite):
-      request = try await scanned(invite.proof, by: viewer, on: link, approval: approval)
+      request = try await scanned(invite.proof, by: viewer, on: link, approval: approval, pause: pause)
     default:
       throw .garbled
     }
     guard try await decision(request, approval.ask, while: link) else {
-      try await link.control.send(.pairResult(PairResult(allowed: false)))
+      try await say(.pairResult(PairResult(allowed: false)), on: link, pause: pause)
       throw .declined(viewer)
     }
     do {
       try await approval.remember(viewer)
     } catch {
-      try await link.control.send(.pairResult(PairResult(allowed: false)))
+      try await say(.pairResult(PairResult(allowed: false)), on: link, pause: pause)
       throw error
     }
-    try await link.control.send(.pairResult(PairResult(allowed: true)))
-    try await welcomeAgain(link, as: name)
+    try await say(.pairResult(PairResult(allowed: true)), on: link, pause: pause)
+    try await welcomeAgain(link, as: name, pause: pause)
     return viewer
   }
 
   // Once let in, the viewer is welcomed again, as paired, which says this Mac reads the ask for its tailnet's Macs: a
   // viewer asks only after it, as a Mac from before would end the session on the ask, and a viewer from before drops
   // a welcome in its session.
-  private static func welcomeAgain(_ link: Link, as name: String) async throws(LinkError) {
-    try await link.control.send(.welcome(Welcome(name: name, paired: true)))
+  private static func welcomeAgain(
+    _ link: Link,
+    as name: String,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) {
+    try await say(.welcome(Welcome(name: name, paired: true)), on: link, pause: pause)
   }
 
   // The code's exchange: the viewer committed to its value, this Mac sends its own, and the code is made of both.
@@ -82,9 +86,9 @@ extension Admission {
     approval: Approval,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> PairingRequest {
-    try await begin(approval, with: viewer, on: link)
+    try await begin(approval, with: viewer, on: link, pause: pause)
     let value = PairingBytes.random()
-    try await link.control.send(.pairValue(PairValue(value: value)))
+    try await say(.pairValue(PairValue(value: value)), on: link, pause: pause)
     guard case .pairReveal(let reveal) = try await nextMessage(on: link, pause: pause),
       PairingCode.reveals(reveal.value, commit.commitment)
     else {
@@ -101,29 +105,40 @@ extension Admission {
     _ proof: PairingBytes,
     by viewer: String,
     on link: Link,
-    approval: Approval
+    approval: Approval,
+    pause: @escaping @Sendable (Duration) async throws -> Void
   ) async throws(LinkError) -> PairingRequest {
     if let spent = await approval.check(proof) {
-      try await turnAway(viewer, spent, on: link)
+      try await turnAway(viewer, spent, on: link, pause: pause)
     }
-    try await begin(approval, with: viewer, on: link)
+    try await begin(approval, with: viewer, on: link, pause: pause)
     if let spent = await approval.spend(proof) {
-      try await turnAway(viewer, spent, on: link)
+      try await turnAway(viewer, spent, on: link, pause: pause)
     }
     return PairingRequest(scanned: viewer)
   }
 
-  private static func begin(_ approval: Approval, with viewer: String, on link: Link) async throws(LinkError) {
+  private static func begin(
+    _ approval: Approval,
+    with viewer: String,
+    on link: Link,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) {
     guard await approval.begin() else {
-      try await link.control.send(.pairResult(PairResult(allowed: false)))
+      try await say(.pairResult(PairResult(allowed: false)), on: link, pause: pause)
       throw .declined(viewer)
     }
     // The one exchange at a time, which `begin` limited: it waits on the person, not at the door.
     link.cleared()
   }
 
-  private static func turnAway(_ viewer: String, _ spent: InviteSpent, on link: Link) async throws(LinkError) -> Never {
-    try await link.control.send(.inviteSpent(spent))
+  private static func turnAway(
+    _ viewer: String,
+    _ spent: InviteSpent,
+    on link: Link,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) -> Never {
+    try await say(.inviteSpent(spent), on: link, pause: pause)
     throw .inviteSpent(viewer, used: spent == .used)
   }
 

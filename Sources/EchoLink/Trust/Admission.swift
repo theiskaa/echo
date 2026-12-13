@@ -1,3 +1,4 @@
+import EchoWire
 import Foundation
 
 /// How a viewer gets in, on the control lane: hello and welcome, then, the first time two Macs meet, pairing. The
@@ -20,5 +21,16 @@ public enum Admission {
   static func named(_ name: String) -> String {
     name.trimmingCharacters(in: .whitespacesAndNewlines)
       .isEmpty ? unnamed : name
+  }
+
+  // Sends one admission message, given as long as an answer is: a send that never leaves ends the exchange.
+  static func say(
+    _ message: ControlMessage,
+    on link: Link,
+    pause: @escaping @Sendable (Duration) async throws -> Void
+  ) async throws(LinkError) {
+    try await withDeadline(answerLimit, failure: .closed, pause: pause) { () async throws(LinkError) in
+      try await link.control.send(message)
+    }
   }
 }

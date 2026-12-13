@@ -107,8 +107,8 @@ extension Visit {
       redraws: askRedraw
     )
     await session.show(with: sessionGate.sink(renderer))
-    async let running = Self.run(session, visit, over: standby, report: report) { [weak self] in
-      await self?.confirm(serial) ?? false
+    async let running = Self.run(session, visit, over: standby, report: report) { [weak self] code in
+      await self?.confirm(serial, code) ?? false
     }
     async let redrawn: Void = Self.redrawPlaced(session, asked: redrawAsks)
     for await update in updates {
@@ -186,7 +186,7 @@ extension Visit {
     _ visit: VisitOpened,
     over standby: Link?,
     report: AsyncStream<Update>.Continuation,
-    confirm: @escaping @Sendable () async -> Bool
+    confirm: @escaping @Sendable (PairingCode) async -> Bool
   ) async -> SessionEnd {
     defer { report.finish() }
     return await session.connect(
@@ -195,8 +195,8 @@ extension Visit {
       expecting: visit.key,
       invite: visit.invite,
       over: standby
-    ) { _ in
-      await confirm()
+    ) { code in
+      await confirm(code)
     }
   }
 

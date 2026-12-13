@@ -398,7 +398,7 @@ struct VisitTests {
     visit.connect(to: "Work.local", called: "Work", expecting: nil)
     try await mac.pairByHand()
     await eventually { visit.shown?.chrome.message?.action?.event == .codesMatch }
-    async let leftBehind = visit.confirm(1)
+    async let leftBehind = visit.confirm(1, SampleCode.code)
     await settle()
     #expect(visit.shown?.chrome.message?.action?.event == .codesMatch)
     visit.send(.codesMatch)

@@ -233,6 +233,154 @@ struct AdmissionTests {
     await hostSide
   }
 
+  @Test("once the Mac there said yes, the code's question ends with the link rather than waiting on the person here")
+  func yesThereThenLinkEnds() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    let withdrawn = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      try await Admission.enter(viewer, calling: "work", as: "Home", knowsMac: false, pause: ManualClock.never) {
+        _ in
+        let answer = await Self.untilCancelled()
+        withdrawn.withLock { $0 = true }
+        return answer
+      }
+    }
+    try await host.pairByHand()
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    close()
+    let outcome = await entered
+    #expect(throws: LinkError.closed) { try outcome.get() }
+    #expect(withdrawn.withLock { $0 })
+  }
+
+  @Test(
+    "once the Mac there said yes, the person here has the code's own window to answer, and no more",
+    .timeLimit(.minutes(1))
+  )
+  func yesThereThenNoAnswerHere() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    defer { close() }
+    let clock = ManualClock()
+    let done = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      defer { done.withLock { $0 = true } }
+      return try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        knowsMac: false,
+        pause: { try await clock.sleep(for: $0) }
+      ) { _ in await Self.untilCancelled() }
+    }
+    try await host.pairByHand()
+    try await host.control.send(.pairResult(PairResult(allowed: true)))
+    await eventually {
+      clock.advance(by: Admission.decisionWindow + Admission.answerLimit)
+      return done.withLock { $0 }
+    }
+    let outcome = await entered
+    #expect(throws: LinkError.declined("Studio")) { try outcome.get() }
+  }
+
+  @Test("a hello that never leaves ends the viewer's try once the answer's limit passes", .timeLimit(.minutes(1)))
+  func helloNeverLeaves() async {
+    let other = Link.memoryPair(viewer: viewerKey, host: hostKey).viewer
+    let stuck = LaneStream<ControlMessage>(
+      send: { _ in await Self.untilCancelledSend() },
+      receive: { _ async throws(LinkError) in throw .closed }
+    )
+    let viewer = Link(
+      local: viewerKey,
+      peer: hostKey,
+      control: stuck,
+      input: other.input,
+      video: other.video,
+      ending: Ending()
+    )
+    let clock = ManualClock()
+    let done = Mutex(false)
+    async let entered = Result { () async throws(LinkError) -> String in
+      defer { done.withLock { $0 = true } }
+      return try await Admission.enter(
+        viewer,
+        calling: "work",
+        as: "Home",
+        knowsMac: true,
+        pause: { try await clock.sleep(for: $0) }
+      ) { _ in true }
+    }
+    await eventually {
+      clock.advance(by: Admission.answerLimit)
+      return done.withLock { $0 }
+    }
+    let outcome = await entered
+    #expect(throws: LinkError.refused("work")) { try outcome.get() }
+  }
+
+  @Test(
+    "a value that never leaves ends the shared Mac's exchange once the answer's limit passes",
+    .timeLimit(.minutes(1))
+  )
+  func valueNeverLeaves() async throws {
+    let other = Link.memoryPair(viewer: viewerKey, host: hostKey).host
+    let hello = ControlMessage.hello(Hello(name: "Home"))
+      .encoded()
+    let commit = ControlMessage.pairCommit(PairCommit(commitment: PairingCode.commitment(to: .random())))
+      .encoded()
+    let value = ControlMessage.pairValue(PairValue(value: .random()))
+      .encoded()
+    let read = Mutex([hello, commit])
+    let control = LaneStream<ControlMessage>(
+      send: { message async throws(LinkError) in
+        guard message[4] != value[4] else {
+          await Self.untilCancelledSend()
+          return
+        }
+      },
+      receive: { _ async throws(LinkError) in
+        guard let next = read.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) else {
+          throw .closed
+        }
+        return (next[4], next.dropFirst(Framing.headerSize))
+      }
+    )
+    let host = Link(
+      local: hostKey,
+      peer: viewerKey,
+      control: control,
+      input: other.input,
+      video: other.video,
+      ending: Ending()
+    )
+    let clock = ManualClock()
+    let ended = Mutex(false)
+    let approval = Approval(begin: { true }, ask: { _ in true }, remember: { _ in })
+    async let admitted = Result { () async throws(LinkError) -> String in
+      defer { ended.withLock { $0 = true } }
+      return try await Admission.admit(
+        host,
+        as: "work",
+        paired: false,
+        approval: approval,
+        pause: { try await clock.sleep(for: $0) }
+      )
+    }
+    await eventually { clock.sleeping > 0 && read.withLock { $0.isEmpty } }
+    #expect(!ended.withLock { $0 })
+    await eventually {
+      clock.advance(by: Admission.answerLimit)
+      return ended.withLock { $0 }
+    }
+    let outcome = await admitted
+    #expect(throws: LinkError.closed) { try outcome.get() }
+  }
+
+  // A send that never leaves: it returns only as its caller gives up on it.
+  private static func untilCancelledSend() async {
+    let (never, _) = AsyncStream<Void>.makeStream()
+    for await _ in never {}
+  }
+
   @Test("a viewer of another version is welcomed with this version, so it can say which Mac to update")
   func otherVersion() async {
     var bytes = ControlMessage.hello(Hello(name: "Home"))

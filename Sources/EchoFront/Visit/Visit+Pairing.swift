@@ -4,19 +4,20 @@ import EchoLink
 extension Visit {
   // A visit left behind, such as one just switched from, is answered no at once: its question never takes the place of
   // the one the window shows.
-  func confirm(_ serial: Int) async -> Bool {
+  func confirm(_ serial: Int, _ code: PairingCode) async -> Bool {
     guard state.isCurrent(serial) else {
       return false
     }
-    return await question.ask()
+    return await question.ask(code)
   }
 
-  // The person said the codes match: the question open is answered, and the window shows them matched while the other
-  // Mac lets this one in.
+  // The person said the code shown matches: its question is answered, or will be as it is asked, and the window shows
+  // them matched while the other Mac lets this one in.
   func codesMatch() {
-    guard question.answer(true), state.codesMatched() else {
+    guard case .waiting(let code?, matched: false) = state.phase, state.codesMatched() else {
       return
     }
+    question.agree(to: code)
     redraw()
   }
 
