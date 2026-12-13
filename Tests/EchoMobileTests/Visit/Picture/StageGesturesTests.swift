@@ -6,7 +6,7 @@
 
   @MainActor
   struct StageGesturesTests {
-    @Test("control starting or stopping cuts a secondary click under way short, and leaves it on for the next")
+    @Test("control starting or stopping, or the way fingers point changing, cuts a secondary click under way short")
     func controlCutsClicks() {
       let gestures = StageGestures()
       let view = UIView()
@@ -18,9 +18,12 @@
       #expect(click.offs == 1)
       #expect(click.isEnabled)
       #expect(gestures.apply(.touch, controlling: true))
-      #expect(click.offs == 1)
-      #expect(gestures.apply(.touch, controlling: false))
       #expect(click.offs == 2)
+      #expect(click.isEnabled)
+      #expect(!gestures.apply(.touch, controlling: true))
+      #expect(click.offs == 2)
+      #expect(gestures.apply(.touch, controlling: false))
+      #expect(click.offs == 3)
     }
 
     @Test("the scroll view's pan is two fingers' pan of the picture only while controlling in Touch mode")

@@ -20,7 +20,7 @@ struct FingerHoldTests {
   @Test("control starting with a finger down holds the gestures off, so a touch begun while watching never clicks")
   func controlWithFingerDownHolds() {
     var hold = FingerHold()
-    hold.controlChanged(fingersDown: true)
+    hold.switched(fingersDown: true)
     #expect(!hold.takes(watches: false))
     hold.lifted()
     #expect(hold.takes(watches: false))
@@ -29,7 +29,7 @@ struct FingerHoldTests {
   @Test("control starting with no finger down holds nothing back for the next touch")
   func controlWithNoFingerHoldsNothing() {
     var hold = FingerHold()
-    hold.controlChanged(fingersDown: false)
+    hold.switched(fingersDown: false)
     #expect(hold.takes(watches: false))
   }
 }

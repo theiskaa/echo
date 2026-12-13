@@ -517,6 +517,15 @@
 
     // A hold ends: a drag's button comes up where the Mac's pointer was last sent, one finger's felt as a soft tap,
     // and its loupe and Touch mode's ring go.
+    /// A hold that pressed a button lets it up where it is, as the way fingers point or control changes: the gesture
+    /// is cut short then, and its end may reach the other way's handler, which knows nothing of the button.
+    func letGoOfHold() {
+      guard fingers.held != nil else {
+        return
+      }
+      endHold()
+    }
+
     private func endHold() {
       if let held = fingers.held {
         pane?.input.holdLifted(held, in: canvas.bounds.size)

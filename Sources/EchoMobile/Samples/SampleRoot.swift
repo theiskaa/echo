@@ -69,7 +69,7 @@
         if sample.keyboard == "other" {
           ForeignKeyboard.comesUp()
         }
-        if pane == nil, let pointing = sample.stage.flatMap(TouchMode.init(rawValue:)) {
+        if pane == nil, let pointing = stagePointing {
           let made = StageSample.pane(
             pointing: pointing,
             shape: sample.shape,
@@ -100,6 +100,23 @@
         }
       }
     }
+
+    // How fingers point on the live stage the launch asks for, nil inside for as the room says; nil for no stage.
+    private var stagePointing: TouchMode?? {
+      guard let stage = sample.stage else {
+        return nil
+      }
+      guard stage != Self.automatically else {
+        return .some(nil)
+      }
+      guard let mode = TouchMode(rawValue: stage) else {
+        return nil
+      }
+      return .some(mode)
+    }
+
+    // What the launch says for a live stage whose fingers point as the room says.
+    private static let automatically = "automatically"
 
     // Whether the live stage controls its Mac: as Watch or Control last switched the sample, or as it launched.
     private var controls: Bool {
