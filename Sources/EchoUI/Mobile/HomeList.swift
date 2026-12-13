@@ -8,10 +8,11 @@ import SwiftUI
 /// list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows,
 /// at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the home
 /// stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen
-/// while its page shows beside. A paired Mac's row, held, and the card's menu button open its menu: Rename… opens the
-/// Mac's own editor of its name and icon, Details shows its page, and Forget asks first, as in Settings; VoiceOver has
-/// the three as the row's actions. Pulling the list down looks for the Macs again. It says whether the open Mac's card
-/// is in sight, as it comes on screen and as it goes: while the list is, and the card is scrolled into it.
+/// while its page shows beside. A paired Mac's row or card, held, and the card's menu button open its menu, a row or
+/// card lifting into it in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details
+/// shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the
+/// list down looks for the Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it
+/// goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -132,6 +133,8 @@ struct HomeList<Live: View>: View {
         } send: { event in
           send(.main(event))
         }
+        .menuLift(corner: HomeLayout.cardCorner)
+        .contextMenu { menu(for: last.id, details: true) }
         .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing) {
           send(.settings(.editor($0)))
         }
@@ -236,11 +239,6 @@ struct HomeList<Live: View>: View {
     return card && !(home.macs.isEmpty && home.nearby.isEmpty) && HomeLayout.cardBeside(in: room.width)
   }
 
-  // The corner of a row lifted by its menu: the shared card's one column wide, the row's own beside the page.
-  private var liftCorner: CGFloat {
-    oneColumn ? Radius.group : HomeLayout.rowCorner
-  }
-
   // Macs: one column wide in one card with a thin line between them; with room for the list and the page each alone,
   // the chosen one lit. A tap does what the row's end says, at any width, and the info button shows the Mac's page.
   private func rows(_ macs: [HomeMacState]) -> some View {
@@ -249,13 +247,13 @@ struct HomeList<Live: View>: View {
         HomeMacRow(
           mac: mac,
           isChosen: chosen == .mac(mac.id),
-          corner: oneColumn ? 0 : HomeLayout.rowCorner
+          corner: HomeLayout.pressCorner(oneColumn: oneColumn)
         ) {
           send(.main(mac.action.event(for: mac.id)))
         } info: {
           send(.main(.select(.mac(mac.id))))
         }
-        .menuLift(corner: liftCorner)
+        .menuLift(corner: HomeLayout.pressCorner(oneColumn: oneColumn))
         .contextMenu { menu(for: mac.id, details: true) }
         .accessibilityActions { menu(for: mac.id, details: true) }
         .macEditor(home.editor, for: .mac(mac.id), at: .onRow, arrowEdge: .trailing) {
