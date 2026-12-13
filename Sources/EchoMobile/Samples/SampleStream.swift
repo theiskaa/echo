@@ -163,10 +163,9 @@
       let tag = PictureTag(generation: generation, frame: frames, qp: qp, isKey: key, isSharpening: sharpening)
       // At once, as a stream's picture lands, never with a layer's implicit fade from the picture before.
       let went = gate.passes(generation) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        pane.metalLayer.contents = image
-        CATransaction.commit()
+        CALayer.atOnce {
+          pane.metalLayer.contents = image
+        }
       }
       if went {
         pane.drawn.drew(image, tag)
