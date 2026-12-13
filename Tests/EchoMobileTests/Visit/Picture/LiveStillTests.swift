@@ -179,7 +179,8 @@ struct LiveStillTests {
     #expect(pane.still.layer.contents == nil)
     await pane.started(StreamStarted(generation: 2, display: 2, width: 2880, height: 1800))
     clock.advance(by: HomeLive.beat)
-    await eventually { clock.sleeping == 1 }
+    // The still's beat, and the new generation's wait for its first picture.
+    await eventually { clock.sleeping == 2 }
     #expect(pane.still.layer.contents == nil)
     pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)

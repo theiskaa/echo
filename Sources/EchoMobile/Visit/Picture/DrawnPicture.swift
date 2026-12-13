@@ -119,6 +119,14 @@ nonisolated final class DrawnPicture: Sendable {
     }
   }
 
+  /// Whether pictures of `generation` are still awaited and none of them has been drawn.
+  ///
+  /// - Parameter generation: The generation.
+  /// - Returns: Whether its first picture is still to come.
+  func awaitsFirst(of generation: UInt32) -> Bool {
+    kept.withLock { $0.awaited == generation && $0.counted == 0 }
+  }
+
   // Ends the wait, under the lock: what it tells.
   private static func told(_ kept: inout Kept) -> (@MainActor @Sendable () -> Void)? {
     kept.awaited = nil

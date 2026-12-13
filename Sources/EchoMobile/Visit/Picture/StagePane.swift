@@ -72,7 +72,7 @@ final class StagePane {
   @ObservationIgnored var mapAsked = false
   /// Where Echo's keyboard floats over the window, in its coordinates; nil while it is docked or down.
   @ObservationIgnored var floating: CGRect?
-  // The longest a new generation waits for the pictures that sharpen its key frame.
+  // The longest a new generation waits for its first picture, then for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
   // Counts each generation placed and each display switched to, so what a wait for pictures tells, or a timer set for
   // it, acts only while what it was for is still the latest.

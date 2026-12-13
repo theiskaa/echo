@@ -148,7 +148,8 @@ public struct PictureRenderer: @unchecked Sendable {
     return true
   }
 
-  // Keeps the picture alive until the GPU is done with it, and calls `presented` with when it reached the screen.
+  // Keeps the picture alive until the GPU is done with it, and calls `presented` once with when it reached the screen,
+  // or, where the screen never says, with when it counted as landed (``PictureLanding``).
   private func whenShown(
     _ inUse: InUse,
     commands: MTLCommandBuffer,
@@ -162,13 +163,15 @@ public struct PictureRenderer: @unchecked Sendable {
         presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
       }
     #else
+      let landing = PictureLanding(presented)
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
+        landing.finished { UInt64(CACurrentMediaTime() * 1_000_000_000) }
       }
       // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
       drawable.addPresentedHandler { drawable in
         let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
-        presented(UInt64(time * 1_000_000_000))
+        landing.land(at: UInt64(time * 1_000_000_000))
       }
     #endif
   }

@@ -29,6 +29,10 @@ extension Motion {
   /// The most a new part of the Mac's picture on iOS waits for the pictures that sharpen its key frame before it takes
   /// the place of the sharp picture before it, once its first picture is drawn.
   public static let sharpenWait = Duration.milliseconds(400)
+  /// The most a new part of the Mac's picture on iOS waits for its first picture to land before the Mac is asked for
+  /// the picture again, which it starts with a key frame: well past the time a Mac takes to answer a new part, so a
+  /// part still waiting then lost its first picture on the way, or the picture never drew.
+  public static let firstPictureWait = Duration.milliseconds(1500)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
   /// A visit switching between watching and controlling on iOS, as one move: the bar's button morphing to the other

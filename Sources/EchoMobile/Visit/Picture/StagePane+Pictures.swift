@@ -61,6 +61,20 @@ extension StagePane {
     let generation = started.generation
     let overSharp = still.map { StillSwap.isSharp(still: CGFloat($0.image.width), spans: spans) } ?? false
     placings &+= 1
+    awaitPictures(of: generation, overSharp: overSharp)
+    stage.placed()
+    return true
+  }
+
+  /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back
+  /// as one may, at most ``Motion/sharpenWait`` after the first, and the Mac is asked for the picture again while the
+  /// first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
+  ///
+  /// - Parameters:
+  ///   - generation: The generation.
+  ///   - overSharp: Whether the still that stands is about as sharp as the screen, so the first picture may wait for
+  ///     sharper ones.
+  func awaitPictures(of generation: UInt32, overSharp: Bool = false) {
     let placed = placings
     swapTimer?.cancel()
     drawn.await(generation, overSharp: overSharp) { [weak self] in
@@ -75,12 +89,31 @@ extension StagePane {
       swapTimer?.cancel()
       stage.firstDrawn()
     }
-    stage.placed()
-    return true
+    awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }
 
   // How many generations' parts are kept.
   private static let partsKept = 4
+  // How many times the Mac is asked for a part's picture again while its first picture doesn't come.
+  private static let firstPictureTries = 3
+
+  // A generation placed waits at most ``Motion/firstPictureWait`` for its first picture: with none drawn by then the
+  // Mac is asked for the picture again, which it starts with a key frame, and the wait starts over, a few times at
+  // most. The wait goes as the first picture is drawn, as another generation is placed, or as the display or the visit
+  // changes.
+  private func awaitFirstPicture(_ generation: UInt32, placed: Int, tries: Int) {
+    guard tries > 0 else {
+      return
+    }
+    swapTimer = after(Motion.firstPictureWait) { pane in
+      guard pane.placings == placed, pane.drawn.awaitsFirst(of: generation) else {
+        return
+      }
+      Log.stage.notice("No picture of generation \(generation) drew in time: asked for the picture again")
+      pane.askForPicture()
+      pane.awaitFirstPicture(generation, placed: placed, tries: tries - 1)
+    }
+  }
 
   // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
   // ``Motion/sharpenWait`` more.
