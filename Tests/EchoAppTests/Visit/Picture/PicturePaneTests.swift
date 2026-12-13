@@ -1,6 +1,7 @@
 import AppKit
 import EchoFront
 import EchoHost
+import EchoTestSupport
 import EchoWire
 import Testing
 
@@ -9,6 +10,7 @@ import Testing
 
 @MainActor
 struct PicturePaneTests {
+  private let suite: TestDefaults
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   private let wide = DisplayInfo(
     id: 1,
@@ -27,12 +29,14 @@ struct PicturePaneTests {
     pointHeight: 982
   )
 
+  init() throws {
+    suite = try TestDefaults()
+  }
+
   private func pane(_ told: @escaping (Viewport) -> Void = { _ in }) throws -> PicturePane {
-    let suite = "echo-tests-pane"
-    let defaults = try #require(UserDefaults(suiteName: suite))
     var events = PaneEvents.none
     events.resized = told
-    let pane = PicturePane.bare(Preferences(defaults), events: events)
+    let pane = PicturePane.bare(Preferences(suite.defaults), events: events)
     pane.frame = NSRect(x: 0, y: 0, width: 1084, height: 664)
     return pane
   }

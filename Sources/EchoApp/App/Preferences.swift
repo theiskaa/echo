@@ -108,10 +108,17 @@ final class Preferences {
   ///
   /// - Parameters:
   ///   - defaults: Where they are kept.
+  ///   - saved: The file macOS keeps them in, named for their domain, read only when `defaults` reads that domain as
+  ///     empty.
   ///   - macOSKeeps: The shortcuts macOS has on now, which the control shortcut kept can't be.
-  init(_ defaults: UserDefaults = .standard, macOSKeeps: Set<KeyChord> = []) {
+  init(_ defaults: UserDefaults = .standard, saved: URL? = nil, macOSKeeps: Set<KeyChord> = []) {
     self.defaults = defaults
+    let unread = Self.unread(defaults, saved: saved)
     defaults.register(defaults: [Key.newMacsControl: true, Key.systemShortcuts: true, Key.checksForUpdates: true])
+    if let unread {
+      Log.preferences.error("The saved choices couldn't be read; they are taken from their file")
+      defaults.register(defaults: unread)
+    }
     shareThisMac = defaults.bool(forKey: Key.shareThisMac)
     newMacsControl = defaults.bool(forKey: Key.newMacsControl)
     showStats = defaults.bool(forKey: Key.showStats)
@@ -133,6 +140,29 @@ final class Preferences {
     asked = Set(Permission.allCases.filter { defaults.bool(forKey: Key.asked + $0.rawValue) })
     // A mark from another version that no longer reads is dropped, as an old one is.
     guideMark = defaults.kept(forKey: Key.guideMark)
+  }
+
+  /// The file macOS keeps Echo's choices in.
+  static var savedFile: URL {
+    URL.libraryDirectory
+      .appending(path: "Preferences", directoryHint: .isDirectory)
+      .appending(path: Configuration.bundleID)
+      .appendingPathExtension("plist")
+  }
+
+  // What `saved` holds when `defaults` reads its domain, which the file is named for, as empty: macOS's preferences
+  // service can turn an app away, as it did one launch when it had run out of open files, and every choice then read
+  // as a first launch's, sharing off among them. Internal, so tests can read it.
+  static func unread(_ defaults: UserDefaults, saved: URL?) -> [String: Any]? {
+    guard
+      let saved,
+      defaults.persistentDomain(forName: saved.deletingPathExtension().lastPathComponent)?.isEmpty ?? true,
+      let kept = NSDictionary(contentsOf: saved) as? [String: Any],
+      !kept.isEmpty
+    else {
+      return nil
+    }
+    return kept
   }
 
   /// The choices now, for a presenter.

@@ -158,7 +158,11 @@ struct HostServiceTests {
     full: Ending = Ending(),
     keeping: ListKeeping = .unsaved(),
     seal: Seal = TestSeal.make(),
-    beforePosting: @escaping @Sendable () async -> Void = {}
+    beforePosting: @escaping @Sendable () async -> Void = {},
+    listen: @escaping HostService.Listen = { _, _ throws(LinkError) in
+      try? await ManualClock.never(.seconds(1))
+      throw .closed
+    }
   ) throws -> (
     HostService, PairedMacsStore, ManualClock, Recorder<HostState>
   ) {
@@ -182,10 +186,7 @@ struct HostServiceTests {
         landing: { .refusing },
         locks: { AsyncStream { $0.finish() } }
       ),
-      listen: { _, _ throws(LinkError) in
-        try? await ManualClock.never(.seconds(1))
-        throw .closed
-      },
+      listen: listen,
       full: full,
       report: { states.record($0) }
     )
