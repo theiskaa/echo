@@ -102,7 +102,7 @@ final class FocusWatch {
     if let read, read.app != app || observed {
       focus = Focus(
         window: read.window.flatMap { Region(covering: $0, on: display) },
-        caret: read.caret.flatMap { Region(covering: $0, on: display) },
+        caret: read.placedCaret.flatMap { Region(covering: $0, on: display) },
         field: read.field,
         turn: turn
       )

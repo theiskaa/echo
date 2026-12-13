@@ -23,6 +23,7 @@ struct FocusWatchTests {
     var element = 1
     var field = Focus.Field.text
     var caret: CGRect?
+    var frame = CGRect(x: 0, y: 0, width: 500, height: 250)
     var timedOut = false
 
     var source: FocusSource {
@@ -44,7 +45,7 @@ struct FocusWatchTests {
           return FocusRead(
             app: self.panel ?? app,
             element: self.element,
-            frame: CGRect(x: 0, y: 0, width: 500, height: 250),
+            frame: self.frame,
             window: CGRect(x: 0, y: 0, width: 500, height: 250),
             caret: self.caret,
             field: self.field,
@@ -146,6 +147,23 @@ struct FocusWatchTests {
     let carets = [first, second].map { Region(covering: $0, on: display) }
     #expect(told.all.map(\.caret) == [nil] + carets)
     #expect(told.all.map(\.turn) == [0, 0, 0])
+  }
+
+  @Test("a caret read off its field, as an app gives before it places it, is told at the field's top left")
+  func caretOffField() {
+    let apps = Apps()
+    apps.frame = CGRect(x: 200, y: 150, width: 300, height: 30)
+    apps.caret = .zero
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    apps.caret = CGRect(x: 260, y: 155, width: 2, height: 20)
+    apps.observed[1]?()
+    apps.caret = .zero
+    apps.field = .notText
+    apps.observed[1]?()
+    let start = Region(covering: CGRect(x: 200, y: 150, width: 1, height: 24), on: display)
+    let typed = Region(covering: CGRect(x: 260, y: 155, width: 2, height: 20), on: display)
+    #expect(told.all.map(\.caret) == [start, typed, nil])
   }
 
   @Test("a look finds a panel of another app holding the keyboard's focus over an app in front that refuses observers")
