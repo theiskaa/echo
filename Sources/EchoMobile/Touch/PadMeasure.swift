@@ -4,10 +4,11 @@ import EchoWire
 
 /// What the trackpad's strokes and coasts did, for the log of a debug build, so trials on a device can be read
 /// afterwards (`link-measure.sh`): for each stroke, how many fingers it had, what its first finger landed on, how long
-/// after a tap's lift it landed, when the drawn pointer first moved, what was decided of it and when, how far it went
-/// and when it lifted, and the gaps between the pointer's moves sent meanwhile; for each coast, its steps and the gaps
-/// between them, and what ended it. Times are counted from the stroke's landing, on the touches' clock; no key, text or
-/// place is kept. Pure.
+/// after a tap's lift it landed, when the drawn pointer first moved, what was decided of it and when, how far it went,
+/// the widest its finger wobbled at a rest, and when it lifted, and the gaps between the pointer's moves sent
+/// meanwhile; for each coast, its steps and the gaps between them, and what ended it; for each of the Mac's pointer
+/// shapes as it arrives, how long after the last move sent. Times are counted from the stroke's landing, on the
+/// touches' clock; no key, text or place is kept. Pure.
 nonisolated struct PadMeasure {
   /// What was decided of a stroke.
   enum Decision: String {
@@ -40,6 +41,7 @@ nonisolated struct PadMeasure {
   }
 
   private static let millisecond = Duration.milliseconds(1)
+  private static let tenthsInPoint: CGFloat = 10
 
   // The stroke under way, from its first finger's landing.
   private var landed: Duration?
@@ -49,8 +51,11 @@ nonisolated struct PadMeasure {
   private var firstMotion: Duration?
   private var decisions: [(Decision, Duration)] = []
   private var travel: CGFloat = 0
+  private var wobble: CGFloat = 0
   private var moves = Spread(.time)
   private var lastMove: Duration?
+  // When the pointer's last move went to the Mac, of any stroke.
+  private var lastSent: Duration?
   // When the last stroke that tapped lifted.
   private var tapLifted: Duration?
   // The coast under way, from its first step.
@@ -76,6 +81,7 @@ nonisolated struct PadMeasure {
     firstMotion = nil
     decisions = []
     travel = .zero
+    wobble = .zero
     moves = Spread(.time)
     lastMove = nil
   }
@@ -101,6 +107,32 @@ nonisolated struct PadMeasure {
       moves.add(Self.nanoseconds(time - lastMove))
     }
     lastMove = time
+    lastSent = time
+  }
+
+  /// The stroke's finger rested, wobbling this far at most.
+  ///
+  /// - Parameter distance: The widest wobble, in points on the glass.
+  mutating func rested(wobbling distance: CGFloat) {
+    guard landed != nil else {
+      return
+    }
+    wobble = max(wobble, distance)
+  }
+
+  /// The Mac's pointer took a shape: its line, which says how long after the last move sent it arrived.
+  ///
+  /// - Parameters:
+  ///   - shape: The shape.
+  ///   - time: When it arrived, on the touches' clock.
+  /// - Returns: The line.
+  func shaped(_ shape: PointerShape, at time: Duration) -> String {
+    [
+      "run=trackpad side=shape",
+      "shape=\(shape)",
+      "afterMove=\(lastSent.map { Self.milliseconds(time - $0) } ?? "-")",
+    ]
+    .joined(separator: " ")
   }
 
   /// Something was decided of the stroke.
@@ -137,6 +169,7 @@ nonisolated struct PadMeasure {
       "first=\(firstMotion.map { Self.milliseconds($0 - landed) } ?? "-")",
       "decided=\(said)",
       "travel=\(Int(travel.rounded()))",
+      "wobble=\(Self.tenths(wobble))",
       "lifted=\(Self.milliseconds(time - landed))",
       "moves=\(moves.line)",
     ]
@@ -194,6 +227,12 @@ nonisolated struct PadMeasure {
   private static func milliseconds(_ duration: Duration) -> String {
     let whole = duration / millisecond
     return String(Int(whole.rounded()))
+  }
+
+  // A distance to a tenth of a point.
+  private static func tenths(_ distance: CGFloat) -> String {
+    let scaled = distance * tenthsInPoint
+    return String(Double(scaled.rounded() / tenthsInPoint))
   }
 
   private static func nanoseconds(_ duration: Duration) -> UInt64 {

@@ -70,6 +70,7 @@ extension StageInput {
   func padLifted(_ sample: FingerSample, cancelled: Bool, in room: PadTravel) -> [PadSign] {
     var signs = overdue(at: sample.time, in: room)
     signs += carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
+    measure { $0.rested(wobbling: oneFinger.wobble) }
     let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
     if drops {
       signs += dropped(in: room.picture, at: sample.time)

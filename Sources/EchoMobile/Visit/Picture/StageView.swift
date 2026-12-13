@@ -226,7 +226,10 @@
           }
         },
         followCaret: { [weak self] in self?.follow(caret: $0) },
-        shapes: { [weak self] in self?.marks.look($0) }
+        shapes: { [weak self] shape in
+          self?.marks.look(shape)
+          self?.pane?.input.shaped(shape, at: .seconds(CACurrentMediaTime()))
+        }
       )
       follow(pane?.input)
     }

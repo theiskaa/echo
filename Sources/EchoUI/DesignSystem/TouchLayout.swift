@@ -5,6 +5,8 @@ import SwiftUI
 public enum TouchLayout {
   /// The pointer Trackpad mode draws: its symbol's size, the Mac's pointer at a size a person reads at arm's length.
   public static let cursor: CGFloat = 22
+  /// The badge a copy's or a link's pointer wears at its foot: half the pointer's size, as on the Mac's own.
+  public static let cursorBadge: CGFloat = 11
   /// The light edge round the drawn pointer, as round the Mac's own, so it shows on dark and light pictures alike.
   public static let cursorEdge: CGFloat = 1.5
   /// The ring a tap shows where it landed: a fingertip's width.

@@ -7,8 +7,9 @@ import CoreGraphics
 /// preview taken back; one that rests still for ``holdTime`` presses, the single hold. A finger that lands soon after a
 /// tap, armed for a drag, that rests still for ``rest`` is prepared instead: nothing moves or goes until it moves past
 /// ``commitDistance``, which commits the drag, and a still lift within ``tapTime`` is the tap's double click. A finger
-/// returning to a drag's grace never presses on its own. Another finger landing ends it all: a preview is taken back
-/// and nothing goes, or what went ends. Each sample counts once, at its own time. Pure.
+/// returning to a drag's grace never presses on its own. Once it moves the pointer for real, a finger that rests holds
+/// it still through its wobble (``FingerRest``). Another finger landing ends it all: a preview is taken back and
+/// nothing goes, or what went ends. Each sample counts once, at its own time. Pure.
 nonisolated struct OneFinger {
   /// What the stroke may become, as it landed.
   enum Role: Equatable {
@@ -85,6 +86,12 @@ nonisolated struct OneFinger {
   private var travel = CGPoint.zero
   private var speed: CGFloat = .zero
   private var previewed = false
+  private var rest = FingerRest()
+
+  /// The widest a resting finger wobbled in the stroke, in points on the glass, for a debug build's log.
+  var wobble: CGFloat {
+    rest.wobble
+  }
 
   /// Whether a stroke is under way.
   var isActive: Bool {
@@ -222,13 +229,15 @@ nonisolated struct OneFinger {
       previewed = true
       return [.preview(motion)] + decide(after: step, at: sample.time)
     case .moving, .pressing:
-      return [.moved(motion)]
+      return rest.moved(by: step, to: sample)
+        .map { [.moved(Motion(travel: $0, speed: speed, time: sample.time))] } ?? []
     case .prepared(let rested):
       let since = CGPoint(x: travel.x - rested.x, y: travel.y - rested.y)
       guard Self.length(since) > Self.commitDistance else {
         return []
       }
       stage = .moving
+      rest.began(at: sample)
       return [.committed(Motion(travel: since, speed: speed, time: sample.time))]
     case .over:
       return []
@@ -252,13 +261,19 @@ nonisolated struct OneFinger {
   // The stroke moves, all it travelled kept.
   private mutating func begin() -> [Step] {
     stage = .moving
+    if let last {
+      rest.began(at: last)
+    }
     return [.moveBegan(travel)]
   }
 
   // The finger rested until a decision: its next move's speed is measured from then, as a landing's is, not across
-  // the rest.
+  // the rest, and it holds still from there.
   private mutating func restarted(at time: Duration) {
     last = last.map { FingerSample(point: $0.point, time: time) }
+    if let last {
+      rest.began(at: last)
+    }
   }
 
   // A preview taken back, if there was one.
