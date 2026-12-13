@@ -66,6 +66,17 @@ struct TrackpadDragTests {
     #expect(!two.padHolds)
   }
 
+  @Test("a tap that picks an app in the Mac's switcher arms nothing")
+  func switcherPickArmsNothing() {
+    let (input, sent) = trackpad()
+    input.tapRow(.switchApps)
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    restAndMove(input)
+    #expect(!input.keys.isSwitching)
+    #expect(!input.padHolds)
+    #expect(downs(sent).isEmpty)
+  }
+
   @Test("a finger back within the grace carries the drag on with no second press, and a still tap there drops it")
   func regrip() {
     let (input, sent) = trackpad()

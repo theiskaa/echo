@@ -182,17 +182,19 @@ extension StageInput {
   }
 
   // A tap of the pad: it drops a button held, clicking nothing; else it clicks at the pointer, and one finger's
-  // primary click, not practice, arms the next touch for a drag.
+  // primary click, not practice nor a pick in the Mac's switcher, arms the next touch for a drag.
   private func padTapped(_ button: UInt8, in picture: CGSize, at time: Duration) -> [PadSign] {
     let corner = button != Click.primary
     if padDrag.tapped() == .drops {
       return dropped(in: picture, at: time) + (corner ? [.clicked(pointerPoint(in: picture), corner: true)] : [])
     }
+    // A tap that picks an app in the Mac's switcher clicks nothing, so it arms nothing either.
+    let picks = keys.isSwitching
     guard let place = tap(button, at: .zero, in: picture, time: time, corner: corner) else {
       padDrag.disarm()
       return []
     }
-    padDrag.clicked(arms: !corner && !practising, at: time)
+    padDrag.clicked(arms: !corner && !practising && !picks, at: time)
     return [.clicked(place.point, corner: corner)]
   }
 
