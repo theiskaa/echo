@@ -180,8 +180,11 @@ extension VisitState {
         requested = awaited.id
         ask = DisplayAsk(display: awaited, newSession: true, actualSize: false)
       }
-    } else if let display = watching.display, display != before?.display || before == nil {
-      // A new session, as after a reconnect, needs the size even when the window's is unchanged.
+    } else if let display = watching.display,
+      display != before?.display || before == nil || requested.map({ $0 != display.id }) == true
+    {
+      // A new session, as after a reconnect, needs the size even when the window's is unchanged; and the display a
+      // session goes on showing is asked for again where another was asked for and went before it was shown.
       requested = display.id
       ask = DisplayAsk(display: display, newSession: before?.display == nil, actualSize: scale == .actual)
     }

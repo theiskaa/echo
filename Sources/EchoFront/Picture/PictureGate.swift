@@ -7,13 +7,14 @@ import Synchronization
 /// drawable, so shutting one never stalls on a layer that holds its drawables back; a picture ready after it shut is
 /// dropped. A session's gate may also let one generation through at a time, for a front end that stands its layer
 /// over the part of the display each generation shows: a picture of any other waits, the newest kept by the playback,
-/// until the front end lets its generation through, once the layer stands where that generation shows. By default
-/// every generation goes, as on a Mac.
+/// until the front end lets its generation through, once the layer stands where that generation shows, and, where the
+/// front end says the size its pictures are drawn at, only one drawn into a drawable of that size, so none taken at
+/// the generation before's size is stretched over the new part. By default every generation goes, as on a Mac.
 package final class PictureGate: Sendable {
   private let open = Mutex(true)
   // Whether only the generation let through goes, and which that is; none at first.
   private let byGeneration: Bool
-  private let through = Mutex(UInt32?.none)
+  private let through = Mutex<(generation: UInt32, size: PictureSize?)?>(nil)
   private let outer: PictureGate?
 
   /// A gate, open until shut, and only while `outer` is open too when there is one.
@@ -32,35 +33,60 @@ package final class PictureGate: Sendable {
   /// - Parameter renderer: What draws the pictures.
   /// - Returns: The gated sink.
   package func sink(_ renderer: PictureRenderer) -> PictureSink {
-    renderer.sink { [self] generation, present in passes(generation, present) }
+    renderer.sink { [self] generation, drawable, present in passes(generation, drawable: drawable, present) }
   }
 
   /// Sends a picture to the screen if the gate, and every gate it opens within, is open, and it is of a generation
-  /// let through.
+  /// let through, drawn at that generation's size where one was said.
   ///
   /// - Parameters:
   ///   - generation: The generation the picture is of.
+  ///   - drawable: The size of the drawable it was drawn into; nil where none is known.
   ///   - present: The step that sends it.
   /// - Returns: Whether it went.
-  package nonisolated func passes(_ generation: UInt32, _ present: () -> Void) -> Bool {
+  package nonisolated func passes(_ generation: UInt32, drawable: PictureSize? = nil, _ present: () -> Void) -> Bool {
     open.withLock { isOpen in
-      guard isOpen, !byGeneration || through.withLock({ $0 == generation }) else {
+      guard isOpen, !byGeneration || through.withLock({ Self.lets($0, generation, drawable) }) else {
         return false
       }
       guard let outer else {
         present()
         return true
       }
-      return outer.passes(generation, present)
+      return outer.passes(generation, drawable: drawable, present)
     }
   }
 
+  // Whether what is let through lets a picture of `generation` go, drawn at `drawable`.
+  private static func lets(
+    _ through: (generation: UInt32, size: PictureSize?)?,
+    _ generation: UInt32,
+    _ drawable: PictureSize?
+  ) -> Bool {
+    guard let through, through.generation == generation else {
+      return false
+    }
+    guard let size = through.size, let drawable else {
+      return true
+    }
+    return size == drawable
+  }
+
   /// Lets pictures of `generation` through from now on, and none of the one before, for a gate that goes by
-  /// generation.
+  /// generation: drawn into a drawable of `size` only, where it is given.
   ///
-  /// - Parameter generation: The generation, once the layer stands where it shows.
-  package func letThrough(_ generation: UInt32) {
-    through.withLock { $0 = generation }
+  /// - Parameters:
+  ///   - generation: The generation, once the layer stands where it shows.
+  ///   - size: The size its pictures are drawn at; nil for any.
+  package func letThrough(_ generation: UInt32, size: PictureSize? = nil) {
+    through.withLock { $0 = (generation, size) }
+  }
+
+  /// Lets no generation through, the one let through until now included, until the next is let through, for a gate
+  /// that goes by generation: as another display is asked for, so no picture of the one before draws while the layer
+  /// waits for the first of the one asked for.
+  package func hold() {
+    through.withLock { $0 = nil }
   }
 
   /// Shuts the gate: nothing more reaches the screen through it.

@@ -182,8 +182,13 @@ extension Visit {
     start()
   }
 
-  // Shows the display asked for on the surface.
+  // Shows the display asked for on the surface. Another display than the one whose picture was placed holds the
+  // session's pictures until the Mac starts one the surface places, so none of the display before draws meanwhile.
   func show(_ ask: DisplayAsk) {
+    if placed?.display != ask.display.id {
+      placed = nil
+      sessionGate?.hold()
+    }
     if ask.newSession {
       front.surface.newSession()
     }

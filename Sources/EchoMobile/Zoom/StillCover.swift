@@ -9,7 +9,8 @@ import EchoWire
 /// the whole picture the moment it is made, before anything can take its place, and the whole picture shows under the
 /// layer while the layer shows a part and all through a swap, until the new generation's pictures show fully. A still
 /// that can't be made leaves the stills standing as they were. Pictures of the session before a visit carried on in
-/// cover only until the new session's first picture shows fully.
+/// cover only until the new session's first picture shows fully. As another display shows, nothing covers it and the
+/// layer hides until that display's first picture: no picture of the display before shows over it.
 nonisolated struct StillCover<Still> {
   /// How much the layer the pictures are drawn in shows.
   enum Live: Equatable {
@@ -96,6 +97,13 @@ nonisolated struct StillCover<Still> {
   /// The visit carries on in a new session: the stills standing stand until its first picture shows fully, then go.
   mutating func carryOn() {
     carried = whole != nil || before != nil
+  }
+
+  /// Lets go of every still, as another display shows, and the layer hides until the next generation's first picture
+  /// is drawn: what it holds until then is of the display before.
+  mutating func blank() {
+    forget()
+    live = .hidden
   }
 
   /// Lets go of every still, as their display or visit goes, and the layer shows.

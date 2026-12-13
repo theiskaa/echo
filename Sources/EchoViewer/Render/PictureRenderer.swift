@@ -25,17 +25,17 @@ public struct PictureRenderer: @unchecked Sendable {
   private let textures: CVMetalTextureCache
   private let nearest: MTLSamplerState
   private let smooth: MTLSamplerState
-  /// Told of each picture once it is sent to the screen, with its generation, on the render queue: for a front end that
-  /// keeps the picture last drawn. Nil, as on a Mac, for none. Given at init; settable still, for a front end that sets
-  /// it once the renderer is made.
-  public var drew: (@Sendable (CVPixelBuffer, UInt32) -> Void)?
+  /// Told of each picture once it has reached the layer, with the frame it is, on no particular thread: for a front end
+  /// that keeps the picture last drawn. Nil, as on a Mac, for none. Given at init; settable still, for a front end that
+  /// sets it once the renderer is made.
+  public var drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)?
 
   /// Creates a renderer for a layer; fails when Metal can't draw on this Mac.
   ///
   /// - Parameters:
   ///   - layer: The layer, with its device and BGRA pixel format set.
   ///   - drew: Told of each picture once it is sent to the screen, as ``drew`` is; nil for none.
-  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, UInt32) -> Void)? = nil) {
+  public init?(layer: CAMetalLayer, drew: (@Sendable (CVPixelBuffer, PictureTag) -> Void)? = nil) {
     guard let device = layer.device, let queue = device.makeCommandQueue(),
       let nearest = Self.sampler(device, .nearest), let smooth = Self.sampler(device, .linear)
     else {
@@ -72,16 +72,20 @@ public struct PictureRenderer: @unchecked Sendable {
   }
 
   /// Draws a picture and calls `presented` with the host time it reached the screen. Only the last step, sending it to
-  /// the screen, goes through `gate`, so whatever shuts the gate never waits on a drawable the layer holds back.
+  /// the screen, goes through `gate`, so whatever shuts the gate never waits on a drawable the layer holds back; the
+  /// gate is told the size of the drawable it was drawn into, which a layer resized meanwhile may not have now.
   ///
   /// - Parameters:
   ///   - picture: A decoded 4:4:4 picture.
-  ///   - gate: Runs the step that sends the picture to the screen, or doesn't, and says whether it did.
+  ///   - gate: Runs the step that sends the picture, drawn at a size in pixels, to the screen, or doesn't, and says
+  ///     whether it did.
+  ///   - landed: Told of the picture once it has reached the layer, before `presented`; nil for nothing.
   ///   - presented: Called once it is on screen, on no particular thread.
   /// - Returns: Whether it was drawn; when not, `presented` is never called.
   public func draw(
     _ picture: CVPixelBuffer,
-    through gate: (_ present: () -> Void) -> Bool,
+    through gate: (_ drawable: PictureSize, _ present: () -> Void) -> Bool,
+    landed: (@Sendable (CVPixelBuffer) -> Void)? = nil,
     presented: @escaping @Sendable (UInt64) -> Void
   ) -> Bool {
     guard let luma = texture(picture, plane: 0, format: .r8Unorm),
@@ -97,8 +101,14 @@ public struct PictureRenderer: @unchecked Sendable {
       return false
     }
     let inUse = InUse(picture: picture, planes: [luma, chroma])
-    whenShown(inUse, commands: commands, drawable: drawable, presented: presented)
-    let drawn = gate {
+    whenShown(inUse, commands: commands, drawable: drawable) { time, shown in
+      if shown {
+        landed?(inUse.picture)
+      }
+      presented(time)
+    }
+    let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
+    let drawn = gate(size) {
       commands.present(drawable)
       commands.commit()
     }
@@ -142,21 +152,23 @@ public struct PictureRenderer: @unchecked Sendable {
     _ inUse: InUse,
     commands: MTLCommandBuffer,
     drawable: CAMetalDrawable,
-    presented: @escaping @Sendable (UInt64) -> Void
+    presented: @escaping @Sendable (_ time: UInt64, _ shown: Bool) -> Void
   ) {
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
-        presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
+        presented(UInt64(CACurrentMediaTime() * 1_000_000_000), true)
       }
     #else
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
       }
+      // A drawable presented at no time was dropped, never shown.
       drawable.addPresentedHandler { drawable in
-        let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
-        presented(UInt64(time * 1_000_000_000))
+        let shown = drawable.presentedTime > 0
+        let time = shown ? drawable.presentedTime : CACurrentMediaTime()
+        presented(UInt64(time * 1_000_000_000), shown)
       }
     #endif
   }

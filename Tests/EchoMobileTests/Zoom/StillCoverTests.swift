@@ -173,6 +173,38 @@ struct StillCoverTests {
     #expect(script.cover.before == nil)
   }
 
+  @Test("across many scripted zooms and display switches, no picture of a display before ever shows on the next")
+  func switchesShowNothingOfTheDisplayBefore() {
+    var random = SeededRandom(seed: 0xD15C)
+    var script = Self.atFit()
+    var switches = 0
+    var otherSteps = 0
+    var shownAfterSwitch = 0
+    for _ in 0..<2_000 {
+      switch random.next() % 12 {
+      case 0:
+        script.switchDisplay()
+        switches += 1
+      case 1, 2, 3:
+        let part = random.next() % 3 == 0 ? nil : Self.parts[Int(random.next() % UInt64(Self.parts.count))]
+        script.start(part, fails: random.next() % 6 == 0)
+      case 4, 5, 6, 7:
+        script.draw()
+      default:
+        script.fadeEnds()
+      }
+      if script.otherDisplayCells > 0 {
+        otherSteps += 1
+      }
+      if script.display > 1, script.cover.live == .shown {
+        shownAfterSwitch += 1
+      }
+    }
+    #expect(switches > 100)
+    #expect(otherSteps == 0, "\(otherSteps) steps showed a picture of a display switched from")
+    #expect(shownAfterSwitch > 0)
+  }
+
   // A script whose first generation shows the whole display, drawn and faded in.
   private static func atFit() -> CoverScript {
     var script = CoverScript()

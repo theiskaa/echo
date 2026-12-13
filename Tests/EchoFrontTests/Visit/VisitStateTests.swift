@@ -118,6 +118,17 @@ struct VisitStateTests {
     #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: false, actualSize: false))
   }
 
+  @Test("a display asked for that goes before it is shown gives way to the one the session goes on showing")
+  func askedDisplayGoneBeforeShown() {
+    var state = VisitState()
+    _ = state.connected(watching(first))
+    _ = state.choose(display: 1)
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: false, actualSize: false))
+    #expect(state.connected(unplugged).ask == nil)
+  }
+
   @Test("a new session asks for its size even when the window's is unchanged, and 100% is shown again")
   func newSessionAsksForItsSize() {
     var state = VisitState()
