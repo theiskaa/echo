@@ -74,7 +74,7 @@
         click(Click.secondary, at: tap.location(in: canvas), ring: nil)
         return
       }
-      tapped(as: stroke(landedAt: here), at: here)
+      tapped(as: fingers.landing.stroke, at: here)
     }
 
     // One finger's tap, as the stroke it began says: a click, a right click in the pad's corner, or the pointer placed
@@ -92,11 +92,11 @@
       }
     }
 
-    // What one finger that landed at `point` of the stage does: in Trackpad mode as its spot in the room says, and in
-    // Touch mode what it does anywhere.
+    // What one finger that landed at `point` of the stage does: in Trackpad mode as its spot in the room says, with
+    // the pad as it shows then, and otherwise the slide's scroll, which as a tap clicks.
     private func stroke(landedAt point: CGPoint) -> FingerStroke {
       guard pane?.input.roomIsTrackpad == true else {
-        return .pointer(Click.primary)
+        return .scroll
       }
       return FingerStroke(spot(of: point))
     }
@@ -169,10 +169,7 @@
         touchHeld(hold.state, at: here)
         return
       }
-      if hold.state == .began, one {
-        fingers.stroke = stroke(landedAt: here)
-      }
-      if one, fingers.stroke == .place {
+      if one, fingers.landing.stroke == .place {
         placeHeld(hold.state, at: point)
         return
       }
@@ -308,18 +305,12 @@
 
     // One finger's stroke: in Trackpad mode it moves the drawn pointer, farther when fast, and landing soon after a
     // tap, drags; from the pad's strip it scrolls, and on the picture over a pad it places the pointer under it. In
-    // Touch mode it is the slide, which scrolls the Mac under it. What it does is decided as it begins, where it
-    // landed.
+    // Touch mode it is the slide, which scrolls the Mac under it. What it does was decided as it landed
+    // (``LandedStroke``).
     @objc private func pointerPanned(_ pan: UIPanGestureRecognizer) {
       let reading = PanReading(pan, in: self, travel: &fingers.pointerTravel)
       switch pan.state {
       case .began, .changed:
-        if pan.state == .began {
-          let location = pan.location(in: self)
-          let travel = pan.translation(in: self)
-          let landing = CGPoint(x: location.x - travel.x, y: location.y - travel.y)
-          fingers.stroke = gestures.kind(of: pan) == .slide ? .scroll : stroke(landedAt: landing)
-        }
         carry(fingers.gestures.pointerPanned(by: reading.travel, at: .seconds(CACurrentMediaTime())), pan, reading)
       case .ended:
         carry(fingers.gestures.pointerPanEnded(cancelled: false, at: .seconds(CACurrentMediaTime())), pan, reading)
@@ -357,7 +348,7 @@
       case .began:
         let location = pan.location(in: self)
         let landing = CGPoint(x: location.x - travel.x, y: location.y - travel.y)
-        fingers.gestures.twoBegan(rightEdge: edges.isNotificationCenter(landing))
+        fingers.gestures.twoBegan(rightEdge: edges.isNotificationCenter(landing, moving: travel))
         carry(fingers.gestures.twoMoved(by: travel), pan, reading)
       case .changed:
         carry(fingers.gestures.twoMoved(by: travel), pan, reading)
@@ -439,7 +430,7 @@
         case .pointerMoved(let travel):
           stroked(by: travel, began: false, pan, speed: speed, at: time)
         case .pointerTapped:
-          tapped(as: fingers.stroke, at: pan?.location(in: self) ?? .zero)
+          tapped(as: fingers.landing.stroke, at: pan?.location(in: self) ?? .zero)
         case .pointerEnded:
           strokeEnded(pan, velocity: reading?.velocity ?? .zero)
         case .edge(let edge):
@@ -476,7 +467,7 @@
         return
       }
       let size = canvas.bounds.size
-      switch fingers.stroke {
+      switch fingers.landing.stroke {
       case .pointer:
         let finger = fingerMove(travel, speed: speed, at: time)
         showPointer(at: began ? input.pointerPanBegan(finger, in: size) : input.pointerMoved(finger, in: size))
@@ -499,7 +490,7 @@
         return
       }
       let size = canvas.bounds.size
-      switch fingers.stroke {
+      switch fingers.landing.stroke {
       case .pointer:
         input.pointerPanEnded(in: size)
         followFinger(nil)
@@ -581,6 +572,7 @@
 
     // Every finger lifted: no button the fingers pressed stays down on the Mac, and a ring no hold took goes.
     private func allLifted() {
+      fingers.landing.lifted()
       pane?.input.fingersLifted(in: canvas.bounds.size)
       if fingers.touchHold.state == .idle {
         holdMark.cancel()
@@ -588,7 +580,8 @@
     }
 
     // A finger landed, once for each touch: a zoom settling stops where it is, a coast ends, Trackpad mode may drag,
-    // the fingers' taps are readied, and on the picture in Touch mode the hold's ring begins to fill.
+    // the fingers' taps are readied, the first decides what its stroke does with the room as it stands, and on the
+    // picture in Touch mode the hold's ring begins to fill.
     private func fingerLanded(_ touch: UITouch) {
       catchZoom()
       stopFollowing()
@@ -600,16 +593,19 @@
       }
       input.fingerLanded(at: .seconds(touch.timestamp))
       let here = touch.location(in: self)
+      fingers.landing.landed(stroke(landedAt: here))
       if input.controlling, input.touchMode == .touch, onPicture(here) {
         holdMark.filling(at: here, over: StageGesture.touchHoldTime)
       }
     }
 
-    // Whether two fingers' pan landed in Notification Center's band at the picture's right edge, as it would begin.
+    // Whether two fingers' pan landed in Notification Center's band at the picture's right edge and moves in from it,
+    // as it would begin.
     private func fromRightEdge(_ pan: UIPanGestureRecognizer) -> Bool {
       let location = pan.location(in: self)
       let travel = pan.translation(in: self)
-      return edges.isNotificationCenter(CGPoint(x: location.x - travel.x, y: location.y - travel.y))
+      let landing = CGPoint(x: location.x - travel.x, y: location.y - travel.y)
+      return edges.isNotificationCenter(landing, moving: travel)
     }
 
     // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to

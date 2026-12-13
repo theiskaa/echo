@@ -1,5 +1,4 @@
 import CoreGraphics
-import EchoWire
 
 /// What fingers on the stage have under way: which of their gestures acts, by how many are down, the button a hold
 /// pressed and the finger's way since, Touch mode's hold, what one finger's stroke does, whether the drawn pointer is
@@ -15,8 +14,8 @@ nonisolated struct StageFingers {
   var track = FingerTrack()
   /// Touch mode's hold of one finger: a right click while it rests, a drag once it moves.
   var touchHold = TouchHold()
-  /// What one finger's stroke under way does, or its hold in Trackpad mode, as decided where it landed.
-  var stroke = FingerStroke.pointer(Click.primary)
+  /// What one finger's stroke under way does, or its hold or tap, as decided when it landed.
+  var landing = LandedStroke()
   /// Whether a glide at 100% moves Trackpad mode's pointer, which a finger moves, rather than the Mac's.
   var pointerGlides = false
   /// Trackpad mode's one finger's pan's readings so far.

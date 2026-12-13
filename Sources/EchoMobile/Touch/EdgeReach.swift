@@ -6,7 +6,7 @@ import CoreGraphics
 /// keyboard, it sits on the top of what covers the picture's foot. A one-finger swipe that lands in a band and moves in
 /// from it sends the Mac's pointer to that edge of its display, at the finger's place along it, so the Mac shows its
 /// hidden Dock or menu bar; that point is also the place the picture lifts clear of a keyboard. Two fingers landing
-/// near the right edge are the Mac's Notification Center swipe. Pure.
+/// near the right edge and moving in from it are the Mac's Notification Center swipe. Pure.
 nonisolated struct EdgeReach {
   /// How far in from an edge a swipe may land and still reach it, in points: a fingertip's edge on glass that has none
   /// to feel in a window. Unmeasured.
@@ -35,7 +35,8 @@ nonisolated struct EdgeReach {
   }
 
   /// Where the Mac's pointer goes for a one-finger swipe: the display's edge on each side whose band the finger landed
-  /// in, both in a corner, at the finger's place along it, once the swipe moves in from one of them.
+  /// in, both in a corner, at the finger's place along it, once the swipe moves in from one of them, more in than
+  /// along it off a single edge.
   ///
   /// - Parameters:
   ///   - landing: Where the finger landed, in the stage's points.
@@ -51,7 +52,14 @@ nonisolated struct EdgeReach {
     let right = landing.x > uncovered.maxX - Self.band && shows(uncovered.maxX - picture.maxX, within: Self.band)
     let top = landing.y < uncovered.minY + Self.band && shows(picture.minY - uncovered.minY, within: Self.band)
     let bottom = landing.y > uncovered.maxY - Self.band && shows(uncovered.maxY - picture.maxY, within: Self.band)
-    let inward = (left && moving.x > 0) || (right && moving.x < 0) || (top && moving.y > 0) || (bottom && moving.y < 0)
+    let inAcross = (left && moving.x > 0) || (right && moving.x < 0)
+    let inDown = (top && moving.y > 0) || (bottom && moving.y < 0)
+    // Off a corner either way in will do; off one edge the move must go more in than along it, so a scroll beside a
+    // scroll bar stays the picture's.
+    let corner = (left || right) && (top || bottom)
+    let leansAcross = abs(moving.x) > abs(moving.y)
+    let leansDown = abs(moving.y) > abs(moving.x)
+    let inward = corner ? inAcross || inDown : (inAcross && leansAcross) || (inDown && leansDown)
     guard inward else {
       return nil
     }
@@ -66,13 +74,16 @@ nonisolated struct EdgeReach {
   }
 
   /// Whether two fingers whose landings' middle is here start the Mac's Notification Center swipe, rather than a
-  /// scroll: near the right edge of the part nothing covers.
+  /// scroll: near the right edge of the part nothing covers, and moving in from it more than up or down, so a scroll
+  /// beside a scroll bar at that edge stays a scroll, its first travel kept.
   ///
-  /// - Parameter middle: The middle of where they landed, in the stage's points.
+  /// - Parameters:
+  ///   - middle: The middle of where they landed, in the stage's points.
+  ///   - moving: Which way they move, as their first travel.
   /// - Returns: Whether they do.
-  func isNotificationCenter(_ middle: CGPoint) -> Bool {
+  func isNotificationCenter(_ middle: CGPoint, moving: CGPoint) -> Bool {
     uncovered.contains(middle) && middle.x >= uncovered.maxX - Self.sideReach
-      && shows(uncovered.maxX - picture.maxX, within: Self.sideReach)
+      && shows(uncovered.maxX - picture.maxX, within: Self.sideReach) && -moving.x > abs(moving.y)
   }
 
   // Whether the picture's own edge, this far inside what shows, lies within a reach of it: always at Fit.
