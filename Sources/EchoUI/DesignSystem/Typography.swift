@@ -85,7 +85,8 @@ enum Typography {
   static let lineGap: CGFloat = 1
   /// The title of the card that stands for a watched Mac's picture on iOS.
   static let homeName = Font.title3.weight(.semibold)
-  /// Echo's name beside its mark at the leading side of the home's bar on iOS (``HomeLockup``).
+  /// Echo's name beside its mark, the title of the home's bar on iOS (``HomeLockup``): the bar's own title's size and
+  /// weight.
   static let homeLockup = Font.system(HomeLayout.lockupGrowth, weight: .semibold)
   /// The app's name in About; on iOS a text style, so it grows with the person's text size.
   static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())

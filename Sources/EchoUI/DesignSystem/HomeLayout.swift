@@ -34,19 +34,19 @@ enum HomeLayout {
   /// How faded the picture's place is while the visit reconnects, and a row's tile and words for a Mac out of reach.
   static let dimmed = 0.5
 
-  /// The text style Echo's name grows with beside its mark at the bar's leading side, and the mark's height there at
-  /// the default text size: the cap height of SF Pro's title 2, 22 pt × 0.705.
-  static let lockupGrowth = Font.TextStyle.title2
-  static let lockupCapHeight: CGFloat = 15.5
+  /// The text style Echo's name grows with beside its mark, the bar's title, and the mark's height there at the
+  /// default text size: the bar's own title, the headline at 17 pt, and its cap height, 17 pt × 0.705.
+  static let lockupGrowth = Font.TextStyle.headline
+  static let lockupCapHeight: CGFloat = 12
   /// Between the mark and the name.
-  static let lockupGap = Spacing.s
-  /// The largest text size the lockup grows to: title 2 at 30 pt, as tall as the bar's own buttons hold with room to
-  /// spare, so it is never cut.
+  static let lockupGap = Spacing.xs + Spacing.xxs
+  /// The largest text size the lockup grows to, as the bar's own title stops growing: the headline at 23 pt, which
+  /// the bar's row holds with room to spare, so it is never cut.
   static let lockupLargest = DynamicTypeSize.xxxLarge
   /// How wide the list's column stands beside the page: as wide as its bar's row needs in a window, where the row also
-  /// holds the window's controls, so the lockup, Add and Settings, and the sidebar's button all stay in it. Measured on
-  /// iPadOS 27.2: the controls 72 in from the column's side, the lockup 86, Add and Settings 102, the sidebar's button
-  /// 44, and the bar's gaps and margin, 334 in all; the system's own 320 left Add and Settings in its More menu.
+  /// holds the window's controls before Settings, so the lockup stands centred clear of both ends. Measured on iPadOS
+  /// 26.5 in a window: the controls and Settings take the row's first 101 points, Add a Mac and the sidebar's button
+  /// its last 112, and the lockup between them is 63 wide.
   static let listColumn: CGFloat = 344
   /// The app's icon over what the home says while it knows no Mac.
   static let emptyIcon: CGFloat = 72
@@ -70,50 +70,6 @@ enum HomeLayout {
   static func picture(in card: CGFloat) -> CGSize {
     card >= wideCard ? picture : pictureNarrow
   }
-
-  /// How far Echo's lockup stands in from its place in the bar, so it starts where the list's column does: on a phone
-  /// held sideways and in a wide window the column stands centred, far in from the bar's leading side.
-  ///
-  /// - Parameters:
-  ///   - column: Where the list's column starts across the window.
-  ///   - place: Where the bar's place for the lockup starts across the window.
-  /// - Returns: The inset; none where the column starts before the place.
-  static func lockupInset(column: CGFloat, place: CGFloat) -> CGFloat {
-    max(.zero, column - place)
-  }
-
-  /// Whether the list's bar draws the glass under Add a Mac and Settings itself, and its own Hide Sidebar after them in
-  /// a glass of its own: on iPadOS 26, where the list beside the page stands on a card of glass and the system draws
-  /// the bar's buttons there as bare symbols far apart. From iPadOS 27 the system draws them in glass, as it does one
-  /// column wide on any version.
-  ///
-  /// - Parameter oneColumn: Whether the window is one column wide.
-  /// - Returns: True on iPadOS 26 with the list beside the page.
-  static func barDrawsGlass(oneColumn: Bool) -> Bool {
-    if #available(iOS 27, *) {
-      return false
-    }
-    return Platform.pick(mac: false, mobile: !oneColumn)
-  }
-
-  /// A button in the glass the list's bar draws itself, across and down: as the system's bar draws them on the card,
-  /// whose top is the bar's.
-  static let barButton: CGFloat = 36
-  /// Between Add a Mac and Settings' capsule and Hide Sidebar's circle, as the system stands its own apart.
-  static let barGap = Spacing.s
-  /// How far down the lockup and the bar's buttons stand where the list is a card, so they keep as far off its top as
-  /// off its side.
-  static let barDrop = Spacing.s
-  /// How far in from the bar's trailing end its glass stands where the list is a card, so Hide Sidebar ends where the
-  /// rows do.
-  static let barTrailing = Spacing.m
-  /// Where Show Sidebar stands in the page's bar while the list is hidden: at its leading end, where the system's own
-  /// stands.
-  #if os(iOS)
-    static var showListPlacement: ToolbarItemPlacement { .topBarLeading }
-  #else
-    static var showListPlacement: ToolbarItemPlacement { .navigation }
-  #endif
 
   /// Whether the home with no Mac stands its words beside its steps and buttons, rather than over them.
   ///

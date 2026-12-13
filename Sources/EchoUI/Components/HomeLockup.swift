@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Echo's mark beside its name, at the leading side of the home's bar: the mark as tall as the name's capitals and
+/// Echo's mark beside its name, the title in the middle of the home's bar: the mark as tall as the name's capitals and
 /// standing on its baseline. Both grow with the person's text size, which the bar holds at most at
 /// ``HomeLayout/lockupLargest``, so it never cuts them; past that a long press shows them larger. VoiceOver reads the
 /// two as Echo's name, the home's heading.

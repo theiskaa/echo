@@ -204,14 +204,6 @@ enum MobileWords {
   }
 
   static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
-  static let hideSidebar = String(
-    localized: "Hide Sidebar",
-    comment: "iPad: the button after the home's gear that hides the list beside the page"
-  )
-  static let showSidebar = String(
-    localized: "Show Sidebar",
-    comment: "iPad: the button at the leading end of the page's bar that brings the hidden list of Macs back"
-  )
   static let lessonMove = String(
     localized: "Slide one finger to move the pointer",
     comment: "The trackpad's lesson, its first step: the line under the moving picture of the gesture"

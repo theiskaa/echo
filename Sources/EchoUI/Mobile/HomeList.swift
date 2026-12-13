@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// The home on iOS, in the split view's list: Echo's mark beside its name at the bar's leading side, where the list's
-/// column starts, and the plus that adds a Mac and the gear that opens Settings together in one capsule at its trailing
-/// side; the Mac a visit is open to under "Open now"; the other Macs, under "All" only then; and one line that says
-/// what holding a Mac does. One column wide the rows share a card, a tap on a row does what its end shows, and the home
-/// stands on the ground of a page of lists. With room for the list and the page each row stands alone, a tap chooses it
-/// and it is drawn chosen while its page shows beside. A paired Mac's row, held, opens a menu at any width: Rename…
-/// opens the Mac's own editor of its name and icon by the row, Details shows its page, and Forget asks first, as in
-/// Settings; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs again. It says
-/// whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and the card is
-/// scrolled into it.
+/// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title, the gear that opens
+/// Settings at the bar's leading end and the plus that adds a Mac at its trailing end; the Mac a visit is open to under
+/// "Open now"; the other Macs, under "All" only then; and one line that says what holding a Mac does. One column wide
+/// the rows share a card, a tap on a row does what its end shows, and the home stands on the ground of a page of lists.
+/// With room for the list and the page each row stands alone, a tap chooses it and it is drawn chosen while its page
+/// shows beside. A paired Mac's row, held, opens a menu at any width: Rename… opens the Mac's own editor of its name
+/// and icon by the row, Details shows its page, and Forget asks first, as in Settings; VoiceOver has the three as the
+/// row's actions. Pulling the list down looks for the Macs again. It says whether the open Mac's card is in sight, as
+/// it comes on screen and as it goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -27,9 +26,6 @@ struct HomeList<Live: View>: View {
   @State private var forgetting: RememberedMac?
   // Whether the open Mac's card is scrolled into the list's sight.
   @State private var cardScrolledIn = false
-  // Where the list's column and the bar's place for the lockup start across the window.
-  @State private var columnLeading: CGFloat = 0
-  @State private var lockupLeading: CGFloat = 0
 
   var body: some View {
     GeometryReader { room in
@@ -56,11 +52,6 @@ struct HomeList<Live: View>: View {
           menuHint
         }
         .frame(maxWidth: column(in: room.size), alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-          proxy.frame(in: .global).minX
-        } action: { leading in
-          columnLeading = leading
-        }
         .padding(.horizontal, HomeLayout.inset)
         .padding(.vertical, HomeLayout.listPadding)
         .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: home.empty == nil ? .top : .center)
@@ -82,29 +73,16 @@ struct HomeList<Live: View>: View {
     // The title stays for VoiceOver and the app switcher; the bar shows the lockup in its place.
     .navigationTitle(home.title)
     .toolbarTitleDisplayMode(.inline)
-    // With the editor's role the system's bar keeps the title's place at its leading side, in any room.
-    .toolbarRole(.editor)
-    // Where the bar has its own Hide Sidebar, the system's is left out, and the page's bar has Echo's own Show Sidebar
-    // (``MobileMainView``).
-    .toolbar(removing: drawsGlass ? .sidebarToggle : nil)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        lockup
+        HomeLockup(name: home.title)
+          .dynamicTypeSize(...HomeLayout.lockupLargest)
       }
-      // On a list that is a card of glass the system draws the bar's buttons bare, so the bar draws its glass itself,
-      // with its own Hide Sidebar in place of the system's.
-      if drawsGlass {
-        ToolbarItem(placement: .primaryAction) {
-          HomeBarButtons(home: home, send: send)
-            .padding(.trailing, HomeLayout.barTrailing)
-            .offset(y: drop)
-        }
-        .sharedBackgroundVisibility(.hidden)
-      } else {
-        ToolbarItemGroup(placement: .primaryAction) {
-          Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
-          Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
-        }
+      ToolbarItem(placement: .navigation) {
+        Button(home.settings, systemImage: "gearshape") { send(.openSettings) }
+      }
+      ToolbarItem(placement: .primaryAction) {
+        Button(home.add, systemImage: "plus") { send(.main(.select(.add))) }
       }
     }
   }
@@ -124,31 +102,6 @@ struct HomeList<Live: View>: View {
       }
       .transition(entrance)
     }
-  }
-
-  // Echo's mark and name in the bar, standing in as far as the list's column does, so the two line up in any room.
-  private var lockup: some View {
-    HomeLockup(name: home.title)
-      .dynamicTypeSize(...HomeLayout.lockupLargest)
-      .padding(.leading, HomeLayout.lockupInset(column: columnLeading, place: lockupLeading))
-      .offset(y: drop)
-      // As wide as the bar's free room, so the inset moves the lockup and never the place the bar gives it.
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .onGeometryChange(for: CGFloat.self) { proxy in
-        proxy.frame(in: .global).minX
-      } action: { leading in
-        lockupLeading = leading
-      }
-  }
-
-  // Whether the bar draws the glass under its buttons itself, the list being a card of glass.
-  private var drawsGlass: Bool {
-    HomeLayout.barDrawsGlass(oneColumn: oneColumn)
-  }
-
-  // How far down the bar's lockup and buttons stand: off the card's top where the list is one.
-  private var drop: CGFloat {
-    drawsGlass ? HomeLayout.barDrop : .zero
   }
 
   // How wide the list's column may grow: wider for the home with no Mac standing its words beside its steps.
