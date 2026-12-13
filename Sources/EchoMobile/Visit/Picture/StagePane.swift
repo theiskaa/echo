@@ -58,6 +58,9 @@ final class StagePane {
   @ObservationIgnored var caret: CGRect?
   /// Whether Echo's keyboard was up over the picture while controlling, as last seen, so each change is told once.
   @ObservationIgnored var keyboardUp = false
+  /// Whether the person asked for the map back while Echo's keyboard is up; it goes again with the keyboard, the
+  /// display or the visit.
+  @ObservationIgnored var mapAsked = false
   /// Where Echo's keyboard floats over the window, in its coordinates; nil while it is docked or down.
   @ObservationIgnored var floating: CGRect?
   // The longest a new generation waits for the pictures that sharpen its key frame.
@@ -258,6 +261,7 @@ final class StagePane {
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
   /// again, at Fit, the home's still of it goes, and nothing is told until a display of the next.
   func end() {
+    mapAsked = false
     endTypingZoom()
     keep()
     zoomDisplay = nil
@@ -293,6 +297,7 @@ final class StagePane {
   /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
+    input.forgetClick()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
     input.focusStartsOver()
@@ -330,6 +335,8 @@ final class StagePane {
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     if other {
+      mapAsked = false
+      input.forgetClick()
       endTypingZoom()
       keep()
       ask.forget()

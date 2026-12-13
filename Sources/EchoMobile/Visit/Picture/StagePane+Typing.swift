@@ -90,6 +90,7 @@ extension StagePane {
     guard keyboardUp else {
       return
     }
+    mapAsked = false
     keyboardUp = false
     if fit != nil, let back = typingZoom.keyboardWent(byPerson: byPerson) {
       zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)

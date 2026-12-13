@@ -3,9 +3,11 @@ import EchoUI
 
 /// The map of the Mac's display in the corner of what shows of its picture while zoomed past Fit: the display's
 /// outline in its shape, with the part that shows outlined in it. It stays while zoomed, and goes at Fit and while
-/// Echo's keyboard is up, as the typing zoom follows the caret. A tap on it goes back to Fit; a drag in it moves the
-/// view to have the point under the finger in its middle. While Trackpad mode's pointer pushes the view along, the
-/// map's edge it pushes toward is lined in the accent. Pure.
+/// Echo's keyboard is up, as the typing zoom follows the caret, unless the person asks for it back then; while it is
+/// away for the keyboard, a small button in its place brings it back, and another takes the view back to the person's
+/// last click, moving only the view. A tap on it goes back to Fit; a drag in it moves the view to have the point under
+/// the finger in its middle. While Trackpad mode's pointer pushes the view along, the map's edge it pushes toward is
+/// lined in the accent. Pure.
 nonisolated enum ZoomMap {
   // The display's middle, as shares of it.
   private static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -15,9 +17,33 @@ nonisolated enum ZoomMap {
   /// - Parameters:
   ///   - zoomed: Whether the zoom is past Fit.
   ///   - typing: Whether Echo's keyboard is up.
+  ///   - asked: Whether the person asked for it back while the keyboard is up.
   /// - Returns: Whether it shows.
-  static func shows(zoomed: Bool, typing: Bool) -> Bool {
-    zoomed && !typing
+  static func shows(zoomed: Bool, typing: Bool, asked: Bool = false) -> Bool {
+    zoomed && (!typing || asked)
+  }
+
+  /// Whether the button that brings the map back shows: while zoomed and the map is away for Echo's keyboard.
+  ///
+  /// - Parameters:
+  ///   - zoomed: Whether the zoom is past Fit.
+  ///   - typing: Whether Echo's keyboard is up.
+  ///   - asked: Whether the person asked for the map back.
+  /// - Returns: Whether it shows.
+  static func offers(zoomed: Bool, typing: Bool, asked: Bool) -> Bool {
+    zoomed && typing && !asked
+  }
+
+  /// Whether the button that takes the view back to the person's last click shows: while zoomed with Echo's keyboard
+  /// up, once they clicked.
+  ///
+  /// - Parameters:
+  ///   - zoomed: Whether the zoom is past Fit.
+  ///   - typing: Whether Echo's keyboard is up.
+  ///   - clicked: Whether a click is known.
+  /// - Returns: Whether it shows.
+  static func offersBack(zoomed: Bool, typing: Bool, clicked: Bool) -> Bool {
+    zoomed && typing && clicked
   }
 
   /// The map's size: the display's shape, as large as fits ``ZoomHintLook/map``.

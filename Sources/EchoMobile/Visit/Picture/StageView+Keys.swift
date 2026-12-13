@@ -24,6 +24,7 @@
         keysAsked = false
         secure()
         takeKeys()
+        refreshMap()
       }
     }
 

@@ -67,6 +67,7 @@ extension StageInput {
       }
       return place
     case .goes:
+      clicked(button, at: place.point, in: picture)
       for message in pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach) {
         send(message)
       }

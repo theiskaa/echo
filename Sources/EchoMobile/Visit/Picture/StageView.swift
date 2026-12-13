@@ -28,6 +28,8 @@
     let hint = StageZoomHint()
     /// The map of the display in the corner of what shows of the picture, while zoomed past Fit.
     let map = StageZoomMap()
+    /// Show Map and Back to Last Click, in the map's place while Echo's keyboard is up.
+    let mapButtons = StageMapButtons()
     /// When the zoom hint shows.
     var hintRule = ZoomHint()
     /// The wait before the zoom hint goes, while it shows.
@@ -128,6 +130,7 @@
       addSubview(ring)
       addSubview(hint)
       addSubview(map)
+      addSubview(mapButtons)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -161,7 +164,7 @@
           return false
         }
         let point = touch.location(in: self)
-        return hint.reaches(point) || map.reaches(point)
+        return hint.reaches(point) || map.reaches(point) || mapButtons.reaches(point)
       }
       gestures.landedAside = { [weak self] in
         self?.pane?.input.controlTouched()
@@ -171,6 +174,13 @@
       }
       map.tapped = { [weak self] in
         self?.zoom(to: .fit)
+      }
+      mapButtons.showMap = { [weak self] in
+        self?.pane?.mapAsked = true
+        self?.refreshMap()
+      }
+      mapButtons.backToClick = { [weak self] in
+        self?.backToClick()
       }
       map.dragged = { [weak self] place in
         guard let self, let shown = pane?.zoom, !jump(to: place) else {

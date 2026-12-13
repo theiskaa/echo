@@ -286,6 +286,14 @@ enum MobileWords {
     }
   }
 
+  static let showMap = String(
+    localized: "Show Map",
+    comment: "VoiceOver: the button that brings back the map of the Mac's display while the keyboard is up"
+  )
+  static let backToClick = String(
+    localized: "Back to Last Click",
+    comment: "VoiceOver: the button that moves the zoomed view back to where the person last clicked, clicking nothing"
+  )
   static let actualSize = String(
     localized: "Actual size",
     comment: "The zoom hint on the Mac's picture at 100%, one of the Mac's points to a point of the screen"
