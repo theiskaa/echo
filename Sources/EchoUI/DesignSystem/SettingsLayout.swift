@@ -18,8 +18,6 @@ public enum SettingsLayout {
   static let sectionCorner: CGFloat = 8
   /// Between the sidebar's groups of sections.
   static let groupGap: CGFloat = 13
-  /// This device's tile on iOS's first page.
-  static let thisMacTile: CGFloat = 36
   /// The version at the sidebar's foot, in line with the sections' tiles.
   static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 14, trailing: sectionInset)
   /// What stands between "Settings" and the section in the title band, and the gap either side of it.
