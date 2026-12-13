@@ -28,12 +28,12 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
-    HStack(spacing: FormLook.rowGap) {
+    HStack(spacing: look.tileGap) {
       if let symbol {
         tile(symbol)
       }
       if controlMayGoUnder {
-        BesideOrUnderLayout(gap: FormLook.rowGap, spacing: Spacing.s) {
+        BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
           words
           trailing
         }
@@ -144,7 +144,7 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, on the window and on the card") {
+  #Preview("With a tile and a switch, on the window and in the Mac's Settings") {
     @Previewable @State var on = true
     let share = PreviewStates.setup.share
     VStack(spacing: 0) {

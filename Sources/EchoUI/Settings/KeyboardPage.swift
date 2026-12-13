@@ -21,7 +21,7 @@ struct KeyboardPage: View {
     KeyboardPage(state: PreviewStates.settingsKeyboard) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Palette.settingsGround)
   }
 
   #Preview("Recording after a refusal, and another shortcut, dark") {
@@ -31,7 +31,7 @@ struct KeyboardPage: View {
     }
     .padding(SettingsLayout.columnInset)
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Palette.settingsGround)
     .preferredColorScheme(.dark)
   }
 #endif

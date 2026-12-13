@@ -21,11 +21,10 @@ enum SettingsPresenter {
   static func state(session: SettingsSession, facts: SettingsFacts) -> SettingsState {
     let pages = sections.compactMap { section in
       content(of: section, editing: session.editing, facts)
-        .map { SettingsPage(section: section, title: section.title, lead: lead(section), content: $0) }
+        .map { SettingsPage(section: section, lead: lead(section), content: $0) }
     }
     return SettingsState(
       sidebar: sidebar(session, facts),
-      title: SettingsWords.title,
       sectionTitle: session.section.title,
       pages: pages,
       windowButtons: session.windowButtons,

@@ -24,14 +24,14 @@ struct MacsPage: View {
     MacsPage(state: PreviewStates.settingsMacs) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Palette.settingsGround)
   }
 
   #Preview("Each list empty, dark") {
     MacsPage(state: PreviewStates.settingsNoMacs) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Palette.settingsGround)
       .preferredColorScheme(.dark)
   }
 #endif

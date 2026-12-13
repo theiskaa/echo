@@ -2,7 +2,7 @@ import Foundation
 
 /// Settings' and Setup's words.
 enum SettingsWords {
-  static let title = String(localized: "Settings", comment: "The Settings window's title, first in its title band")
+  static let title = String(localized: "Settings", comment: "The Settings window's title")
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
   static let sharing = String(localized: "Sharing", comment: "Settings › Sharing: the group of its switches")
   static let otherSharing = String(localized: "Sharing", comment: "Settings: another Mac found that is shared")

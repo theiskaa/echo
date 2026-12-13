@@ -213,36 +213,34 @@
       let pages = [
         SettingsPage(
           section: .sharing,
-          title: "Sharing",
           lead: "Who can see and use this Mac, and what Echo needs from macOS.",
           content: .sharing(sharing)
         ),
         SettingsPage(
           section: .macs,
-          title: "Macs",
           lead: "The Macs that open this one, and the ones it opens.",
           content: .macs(macs)
         ),
         SettingsPage(
           section: .picture,
-          title: "Picture",
           lead: "How the other Mac’s screen is shown here.",
           content: .picture(settingsPicture)
         ),
         SettingsPage(
           section: .keyboard,
-          title: "Keyboard",
           lead: "Your shortcut for control, and which keys go across.",
           content: .keyboard(keyboard)
         ),
-        SettingsPage(section: .about, title: "About", lead: nil, content: .about(settingsAbout)),
+        SettingsPage(section: .about, lead: nil, content: .about(settingsAbout)),
       ]
       var shown = sidebar
       shown.selected = section
       return SettingsState(
         sidebar: shown,
-        title: "Settings",
-        sectionTitle: pages.first { $0.section == section }?.title ?? "",
+        sectionTitle: shown.sections
+          .joined()
+          .first { $0.section == section }?
+          .title ?? "",
         pages: pages,
         windowButtons: MainLayout.windowButtons
       )

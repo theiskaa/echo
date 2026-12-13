@@ -51,7 +51,7 @@ struct PermissionStatus: View {
 }
 
 #if DEBUG
-  #Preview("Each status, on the window and on the card") {
+  #Preview("Each status, on the window and in the Mac's Settings") {
     HStack(spacing: Spacing.xxl) {
       ForEach([FormLook.window, .card], id: \.self) { look in
         VStack(alignment: .trailing, spacing: Spacing.m) {

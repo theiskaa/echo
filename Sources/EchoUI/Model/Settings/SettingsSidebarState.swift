@@ -1,6 +1,6 @@
 /// Settings' sidebar: the sections in their groups, and the version at its foot.
 public struct SettingsSidebarState: Equatable, Sendable {
-  /// Beside the card or hidden.
+  /// Beside the page or hidden.
   public var mode: SidebarMode
   /// The toggle's words.
   public var toggle: SidebarToggleState

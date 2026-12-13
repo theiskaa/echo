@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Picture: how the other Mac's screen shows here, with the rows the front end has: the Mac's switch for the stats,
 /// and, on a device that saves while it shows a Mac, Save Energy with what it does under it. Its groups take the look
-/// of where the page stands: the card's in the Mac's Settings, the sheet's in Settings on iOS.
+/// of where the page stands: the Mac's Settings' own there, the sheet's in Settings on iOS.
 struct PicturePage: View {
   let state: PicturePageState
   /// The look of its groups.
@@ -30,7 +30,7 @@ struct PicturePage: View {
     PicturePage(state: PreviewStates.settingsPicture) { _ in }
       .padding(SettingsLayout.columnInset)
       .frame(width: SettingsLayout.column)
-      .background(Palette.card)
+      .background(Palette.settingsGround)
   }
 
   #Preview("Save Energy on a sheet's page, light and dark") {

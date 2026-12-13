@@ -26,7 +26,7 @@ struct NoteRow: View {
 }
 
 #if DEBUG
-  #Preview("Alone on the card, and over a button on a page, light and dark") {
+  #Preview("Alone in the Mac's Settings, and over a button on a page, light and dark") {
     let add = PreviewStates.addMacLocalNetworkOff
     LightAndDark(alignment: .top) {
       VStack(spacing: Spacing.l) {

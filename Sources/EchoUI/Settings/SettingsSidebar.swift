@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Settings' sidebar, straight on the window's ground under the window buttons: the sections as rows with their icons
-/// in their colours, in groups apart, the chosen one on a faint flat highlight, and the version quietly at the foot.
+/// in their colours, in groups apart, the chosen one on a raised pill, and the version quietly at the foot.
 /// Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
@@ -35,8 +35,7 @@ struct SettingsSidebar: View {
       isSelected: row.section == state.selected,
       height: SettingsLayout.sectionRow,
       inset: SettingsLayout.sectionInset,
-      corner: SettingsLayout.sectionCorner,
-      isRaised: false
+      corner: SettingsLayout.sectionCorner
     ) {
       send(.choose(row.section))
     } content: {
@@ -54,7 +53,7 @@ struct SettingsSidebar: View {
     LightAndDark {
       SettingsSidebar(state: PreviewStates.settingsSidebar) { _ in }
         .frame(height: SettingsLayout.size.height)
-        .background(Palette.groundRecessed)
+        .background(Palette.settingsGround)
     }
   }
 #endif

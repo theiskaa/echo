@@ -30,14 +30,14 @@ struct PermissionRow: View {
     .frame(width: SettingsLayout.setupWidth)
   }
 
-  #Preview("Turned down, with the hint, on the card, dark") {
+  #Preview("Turned down, with the hint, in the Mac's Settings, dark") {
     FormGroup(look: .card) {
       PermissionRow(row: PreviewStates.screenRecordingTurnedDown) { _ in }
       PermissionRow(row: PreviewStates.accessibilityTurnedDown) { _ in }
     }
     .padding()
     .frame(width: SettingsLayout.setupWidth)
-    .background(Palette.card)
+    .background(Palette.settingsGround)
     .preferredColorScheme(.dark)
   }
 #endif

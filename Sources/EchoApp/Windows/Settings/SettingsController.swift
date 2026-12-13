@@ -3,7 +3,7 @@ import EchoFront
 import EchoUI
 import SwiftUI
 
-/// The Settings window, in the main window's style: the sidebar and the card in one hosting view under a title band an
+/// The Settings window, in the main window's style: the sidebar and the page in one hosting view under a title band an
 /// empty unified toolbar makes, so the window buttons sit level with the sidebar's toggle and the title band's words.
 /// Made once and shown again on request. While it is open, its permissions follow macOS.
 final class SettingsController: NSObject, NSWindowDelegate {
@@ -32,7 +32,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
       defer: true
     )
     super.init()
-    // The title is for the Window menu and the app switcher; the title band says "Settings / Section".
+    // The title is for the Window menu and the app switcher; the title band says the section's name.
     window.title = SettingsWords.title
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true

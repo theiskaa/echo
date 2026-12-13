@@ -8,7 +8,6 @@ struct PillRowBody<Outline: InsettableShape>: View {
   let configuration: ButtonStyleConfiguration
   let isSelected: Bool
   let outline: Outline
-  let isRaised: Bool
   @State private var isHovered = false
   @Environment(\.hoverPaused) private var hoverPaused
 
@@ -23,11 +22,8 @@ struct PillRowBody<Outline: InsettableShape>: View {
 
   private var highlight: some View {
     ZStack {
-      if isSelected && isRaised {
+      if isSelected {
         PillSelection(outline: outline)
-      } else if isSelected {
-        outline
-          .fill(Palette.flatSelection)
       } else {
         outline
           .fill(fill)

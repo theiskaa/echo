@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// What Settings draws: the sidebar, the title band's words, and every section's page, of which the chosen one shows.
+/// What Settings draws: the sidebar, the title band's section name, and every section's page, of which the chosen one
+/// shows.
 public struct SettingsState: Equatable, Sendable {
   /// The sidebar, with the section chosen.
   public var sidebar: SettingsSidebarState
-  /// "Settings", first in the title band.
-  public var title: String
-  /// The chosen section's name, after it.
+  /// The chosen section's name, alone in the title band.
   public var sectionTitle: String
   /// Every section's page, in the sidebar's order. All are kept, so turning to another section only shows its page.
   public var pages: [SettingsPage]
@@ -21,7 +20,6 @@ public struct SettingsState: Equatable, Sendable {
   /// Creates the state.
   public init(
     sidebar: SettingsSidebarState,
-    title: String,
     sectionTitle: String,
     pages: [SettingsPage],
     windowButtons: CGPoint,
@@ -31,7 +29,6 @@ public struct SettingsState: Equatable, Sendable {
     self.pairCode = pairCode
     self.showsPairCode = showsPairCode
     self.sidebar = sidebar
-    self.title = title
     self.sectionTitle = sectionTitle
     self.pages = pages
     self.windowButtons = windowButtons

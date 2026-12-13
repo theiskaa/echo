@@ -51,6 +51,6 @@ struct ShortcutKeys: View {
       }
     }
     .padding(Spacing.xxl)
-    .background(Palette.groupOnCard)
+    .panelGround()
   }
 #endif

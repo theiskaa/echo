@@ -18,6 +18,9 @@ enum ControlLayout {
   static func controlMayGoUnder(at textSize: DynamicTypeSize) -> Bool {
     growsWithText && textSize.isAccessibilitySize
   }
+  /// Whether a row's menu of choices is drawn as its chosen one in the accent with the up and down chevrons after it,
+  /// as iOS draws its own: on the Mac, whose own menu in a row is a pop-up button. On iOS the system draws it so.
+  static let menuDrawsChoice = Platform.pick(mac: true, mobile: false)
 
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
   /// A Mac's row, as the panel and the sidebar both draw it: its height, its inset, the gap after its tile, and the

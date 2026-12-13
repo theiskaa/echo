@@ -16,13 +16,13 @@ struct SwitchRow: View {
 }
 
 #if DEBUG
-  #Preview("On and off, on the card") {
+  #Preview("On and off, in the Mac's Settings") {
     FormGroup(look: .card) {
       SwitchRow(row: PreviewStates.settingsSharing.share) { _ in }
       SwitchRow(row: PreviewStates.settingsKeyboard.systemShortcuts) { _ in }
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Palette.settingsGround)
   }
 #endif

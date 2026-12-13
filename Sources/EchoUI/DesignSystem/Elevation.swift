@@ -9,12 +9,18 @@ enum Elevation {
   case raised
   /// A picture that is a card on the page's ground: 0 6 20.
   case card
+  /// A group on the Mac's Settings' ground: 0 0.5 1.5, in light only.
+  case group
+  /// A panel of its own in Settings: a group's on the Mac, none on iOS.
+  case panel
 
   var color: Color {
     switch self {
     case .selection: Palette.selectionShadow
     case .raised: Palette.raisedShadow
     case .card: Palette.cardShadow
+    case .group: Palette.settingsGroupShadow
+    case .panel: Palette.panelShadow
     }
   }
 
@@ -23,6 +29,7 @@ enum Elevation {
     case .selection: 2
     case .raised: 14
     case .card: 10
+    case .group, .panel: 0.75
     }
   }
 
@@ -31,6 +38,7 @@ enum Elevation {
     case .selection: 1
     case .raised: 14
     case .card: 6
+    case .group, .panel: 0.5
     }
   }
 }

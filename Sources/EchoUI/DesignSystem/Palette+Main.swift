@@ -38,8 +38,6 @@ extension Palette {
   static let selectionStroke = adaptive(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.06))
   /// The selection's shadow, in light only.
   static let selectionShadow = adaptive(light: .black.withAlphaComponent(0.1), dark: .clear)
-  /// A flat selection, as Settings' sidebar marks its section with: a faint fill, with no rim and no shadow.
-  static let flatSelection = adaptive(light: .black.withAlphaComponent(0.07), dark: .white.withAlphaComponent(0.05))
   /// A sidebar row under the pointer.
   static let rowHover = adaptive(light: .black.withAlphaComponent(0.035), dark: .white.withAlphaComponent(0.035))
   /// A sidebar row or a round button while pressed.

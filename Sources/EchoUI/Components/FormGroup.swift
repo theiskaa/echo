@@ -17,21 +17,24 @@ struct FormGroup<Content: View>: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.s) {
+    VStack(alignment: .leading, spacing: look.titleGap) {
       if let title {
         titleLine(title)
           .padding(.leading, look.titleInset)
+          .padding(.top, look.titleRoom)
       }
       rows
         .environment(\.formLook, look)
-        .background(look.ground, in: RoundedRectangle(cornerRadius: Radius.group))
+        .background {
+          face
+        }
         .overlay {
           RoundedRectangle(cornerRadius: Radius.group)
-            .strokeBorder(Palette.groupStroke, lineWidth: ControlLayout.hairline)
+            .strokeBorder(look.edge, lineWidth: ControlLayout.hairline)
         }
       if let footnote {
         Text(footnote)
-          .font(Typography.caption)
+          .font(look.footnote)
           .lineSpacing(Typography.captionLeading)
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -39,6 +42,19 @@ struct FormGroup<Content: View>: View {
       }
     }
     .multilineTextAlignment(.leading)
+  }
+
+  // The group's ground, standing off the ground under it where the look lifts it.
+  @ViewBuilder private var face: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.group)
+    if let lift = look.lift {
+      shape
+        .fill(look.ground)
+        .elevation(lift)
+    } else {
+      shape
+        .fill(look.ground)
+    }
   }
 
   // The rows with lines between them, cut to the group's corners where the look says (``FormLook/clipsRows``).
@@ -126,7 +142,7 @@ struct FormGroup<Content: View>: View {
 }
 
 #if DEBUG
-  #Preview("On the window and on the card, with a title and a footnote") {
+  #Preview("On the window and on Settings' ground, with a title and a footnote") {
     let sharing = PreviewStates.settingsSharing
     HStack(spacing: 0) {
       ForEach([FormLook.window, .card], id: \.self) { look in
@@ -140,7 +156,7 @@ struct FormGroup<Content: View>: View {
         }
         .padding()
         .frame(width: SettingsLayout.setupWidth)
-        .background(look == .window ? Palette.window : Palette.card)
+        .background(look == .window ? Palette.window : Palette.settingsGround)
       }
     }
   }

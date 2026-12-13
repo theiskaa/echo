@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One of Macs' lists as a group, on the card unless told another look: a row for each Mac, as the view given draws
-/// it; what the list says when it has none; and what it means, under it. In the Mac's Settings a row is the Mac with
-/// Forget (``RememberedMacRow``); on iOS it opens the Mac's page.
+/// One of Macs' lists as a group, in the Mac's Settings' look unless told another: a row for each Mac, as the view
+/// given draws it; what the list says when it has none; and what it means, under it. In the Mac's Settings a row is
+/// the Mac with Forget (``RememberedMacRow``); on iOS it opens the Mac's page.
 struct MacList<Row: View>: View {
   let list: MacListState
   /// The look its group is drawn in.
@@ -44,6 +44,6 @@ extension MacList where Row == RememberedMacRow {
     }
     .padding()
     .frame(width: SettingsLayout.column)
-    .background(Palette.card)
+    .background(Palette.settingsGround)
   }
 #endif

@@ -1,4 +1,4 @@
-/// Sharing: This Mac's name and icon on a card of their own, the switches that share it, and its permissions.
+/// Sharing: This Mac's name and icon in a group of their own, the switches that share it, and its permissions.
 public struct SharingPageState: Equatable, Sendable {
   /// This Mac's name, as other Macs see it.
   public var name: String

@@ -7,7 +7,7 @@ import EchoUI
 struct SettingsSession: Equatable {
   /// The section shown.
   var section = SettingsSection.sharing
-  /// Beside the card or hidden.
+  /// Beside the page or hidden.
   var sidebar = SidebarMode.shown
   /// Where the window buttons end, measured by the window.
   var windowButtons = MainLayout.windowButtons
