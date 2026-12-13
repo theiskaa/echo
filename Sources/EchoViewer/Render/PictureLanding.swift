@@ -9,13 +9,22 @@ final class PictureLanding: Sendable {
   /// where a picture shown is told within one or two.
   static let wait = DispatchTimeInterval.milliseconds(100)
 
-  private let told = Mutex(false)
-  private let landed: @Sendable (UInt64) -> Void
+  // Whether the landing was told, and whether the GPU failed the picture.
+  private let state = Mutex((told: false, failed: false))
+  private let landed: @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
+  private let waits: DispatchTimeInterval
 
-  /// A landing that tells `landed` once, with the host time it counts from.
+  /// A landing that tells `landed` once, with the host time it counts from and whether the picture was drawn: not
+  /// when the GPU failed it, whose drawable holds no picture of it.
   ///
-  /// - Parameter landed: Told once, on no particular thread.
-  init(_ landed: @escaping @Sendable (UInt64) -> Void) {
+  /// - Parameters:
+  ///   - waits: How long after the GPU finished the picture it lands; ``wait`` unless said.
+  ///   - landed: Told once, on no particular thread.
+  init(
+    waits: DispatchTimeInterval = PictureLanding.wait,
+    _ landed: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
+  ) {
+    self.waits = waits
     self.landed = landed
   }
 
@@ -23,21 +32,27 @@ final class PictureLanding: Sendable {
   ///
   /// - Parameter time: When.
   func land(at time: UInt64) {
-    let first = told.withLock { told in
-      defer { told = true }
-      return !told
+    let told = state.withLock { state in
+      defer { state.told = true }
+      return state.told ? nil : !state.failed
     }
-    if first {
-      landed(time)
+    if let drawn = told {
+      landed(time, drawn)
     }
   }
 
-  /// The GPU finished the picture: it lands ``wait`` from now, at the time `now` reads then, unless the screen said
-  /// first.
+  /// The GPU finished the picture, or failed it: it lands after the wait, at the time `now` reads then, unless the
+  /// screen said first.
   ///
-  /// - Parameter now: Reads host time, in nanoseconds.
-  func finished(now: @escaping @Sendable () -> UInt64) {
-    DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + Self.wait) { [self] in
+  /// - Parameters:
+  ///   - drew: Whether the GPU drew it.
+  ///   - now: Reads host time, in nanoseconds.
+  func finished(drew: Bool, now: @escaping @Sendable () -> UInt64) {
+    if !drew {
+      state.withLock { $0.failed = true }
+    }
+    let queue = DispatchQueue.global(qos: .userInteractive)
+    queue.asyncAfter(deadline: .now() + waits) { [self] in
       land(at: now())
     }
   }

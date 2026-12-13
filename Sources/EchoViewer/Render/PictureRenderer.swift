@@ -104,8 +104,10 @@ public struct PictureRenderer: @unchecked Sendable {
     // A picture handed to the layer has landed whether or not the screen showed it: a layer kept clear until a new
     // part's picture lands is never composited, so its drawables report no time, and waiting for one would keep it
     // clear for good.
-    whenShown(inUse, commands: commands, drawable: drawable) { time in
-      landed?(inUse.picture)
+    whenShown(inUse, commands: commands, drawable: drawable) { time, drawn in
+      if drawn {
+        landed?(inUse.picture)
+      }
       presented(time)
     }
     let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
@@ -149,24 +151,24 @@ public struct PictureRenderer: @unchecked Sendable {
   }
 
   // Keeps the picture alive until the GPU is done with it, and calls `presented` once with when it reached the screen,
-  // or, where the screen never says, with when it counted as landed (``PictureLanding``).
+  // or, where the screen never says, with when it counted as landed (``PictureLanding``), and whether the GPU drew it.
   private func whenShown(
     _ inUse: InUse,
     commands: MTLCommandBuffer,
     drawable: CAMetalDrawable,
-    presented: @escaping @Sendable (_ time: UInt64) -> Void
+    presented: @escaping @Sendable (_ time: UInt64, _ drawn: Bool) -> Void
   ) {
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
-      commands.addCompletedHandler { _ in
+      commands.addCompletedHandler { commands in
         withExtendedLifetime(inUse) {}
-        presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
+        presented(UInt64(CACurrentMediaTime() * 1_000_000_000), commands.status != .error)
       }
     #else
       let landing = PictureLanding(presented)
-      commands.addCompletedHandler { _ in
+      commands.addCompletedHandler { commands in
         withExtendedLifetime(inUse) {}
-        landing.finished { UInt64(CACurrentMediaTime() * 1_000_000_000) }
+        landing.finished(drew: commands.status != .error) { UInt64(CACurrentMediaTime() * 1_000_000_000) }
       }
       // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
       drawable.addPresentedHandler { drawable in
