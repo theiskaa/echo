@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The trackpad lesson's pictures: for each gesture, where its fingers are at each moment of a loop, and the tracks
-/// they follow, with an arrow at their end. The still picture Reduce Motion shows is the loop held at the moment that
-/// says the gesture best, with its tracks. Pure.
+/// The trackpad lesson's pictures: for each gesture, where its fingers are at each moment of a loop, as soft
+/// fingertips on the pad, and the short trail each leaves behind it as it moves, as a real finger's on the pad does.
+/// The still picture Reduce Motion shows is the loop held at the moment that says the gesture best, its trail showing
+/// which way it goes. Pure.
 enum LessonFigure {
   /// How long one loop of a gesture takes, in seconds.
   static let loop = 2.6
@@ -12,19 +13,14 @@ enum LessonFigure {
   static let pressed: CGFloat = 0.84
   /// How far a tap's ring spreads, of a finger's size.
   static let ripple: CGFloat = 2.2
-  /// The width of a finger's edge, its ring's and its track's.
+  /// The width of a finger's edge and its ring's.
   static let line: CGFloat = 1.5
-  /// The dashes of a track.
-  static let dash: [CGFloat] = [5, 5]
-  /// How long a track's arrowhead is.
-  static let arrow: CGFloat = 9
-  /// How wide a track's arrowhead opens, either side of the track, in radians.
-  static let arrowOpen = Double.pi / 5
-  /// How strong a finger's face is, resting, pressed and dragging, and its track.
-  static let face = 0.22
-  static let facePressed = 0.4
-  static let faceDragging = 0.5
-  static let track = 0.35
+  /// How strong a finger's face is, resting, pressed and dragging; its edge; and its trail.
+  static let face = 0.16
+  static let facePressed = 0.32
+  static let faceDragging = 0.42
+  static let edge = 0.55
+  static let trail = 0.12
   // The two fingers' places across, of the figure's width.
   private static let pair = (0.4, 0.6)
 
@@ -85,23 +81,36 @@ enum LessonFigure {
     }
   }
 
-  /// The tracks the gesture's fingers follow, each a line ending in an arrowhead; none for a tap.
+  /// The short trail each finger leaves as it moves: from where it set off, or no farther back than a real finger's
+  /// trail reaches, to where it is; none for a tap, and none before it moves.
   ///
   /// - Parameters:
   ///   - gesture: The gesture.
+  ///   - fingers: Its fingers now, in the order ``fingers(_:at:in:)`` gives them.
   ///   - size: The figure's size, in points.
-  /// - Returns: Each track's lines, in the figure's points.
-  static func tracks(_ gesture: PadGesture, in size: CGSize) -> [[CGPoint]] {
-    switch gesture {
-    case .move:
-      [track(from: CGPoint(x: 0.22, y: 0.64), to: CGPoint(x: 0.78, y: 0.36), in: size)]
-    case .drag:
-      [track(from: CGPoint(x: 0.24, y: 0.62), to: CGPoint(x: 0.76, y: 0.38), in: size)]
-    case .scroll:
-      [pair.0, pair.1].map { track(from: CGPoint(x: $0, y: 0.7), to: CGPoint(x: $0, y: 0.3), in: size) }
-    case .click, .rightClick:
-      []
-    }
+  /// - Returns: Each trail, from its far end to the finger, in the figure's points.
+  static func trails(_ gesture: PadGesture, of fingers: [LessonFinger], in size: CGSize) -> [(CGPoint, CGPoint)] {
+    let starts: [CGPoint] =
+      switch gesture {
+      case .move: [CGPoint(x: 0.22, y: 0.64)]
+      case .drag: [CGPoint(x: 0.24, y: 0.62)]
+      case .scroll: [CGPoint(x: pair.0, y: 0.7), CGPoint(x: pair.1, y: 0.7)]
+      case .click, .rightClick: []
+      }
+    return zip(starts, fingers)
+      .compactMap { start, finger in
+        let from = point(start, in: size)
+        let length = hypot(finger.at.x - from.x, finger.at.y - from.y)
+        guard length > 0 else {
+          return nil
+        }
+        let share = min(1, TouchLayout.trailLength / length)
+        let tail = CGPoint(
+          x: finger.at.x - (finger.at.x - from.x) * share,
+          y: finger.at.y - (finger.at.y - from.y) * share
+        )
+        return (tail, finger.at)
+      }
   }
 
   /// How strong a finger's face is: resting, deeper as it presses, and strongest while it drags.
@@ -135,19 +144,6 @@ enum LessonFigure {
         clockwise: false
       )
     }
-  }
-
-  // A track from a point to a point, in the figure's share of its size, with its arrowhead: the line, then the head's
-  // two strokes back from its end.
-  private static func track(from start: CGPoint, to end: CGPoint, in size: CGSize) -> [CGPoint] {
-    let from = point(start, in: size)
-    let to = point(end, in: size)
-    let angle = atan2(Double(to.y - from.y), Double(to.x - from.x))
-    let head = { (side: Double) -> CGPoint in
-      let turned = angle + .pi + side * arrowOpen
-      return CGPoint(x: to.x + arrow * cos(turned), y: to.y + arrow * sin(turned))
-    }
-    return [from, to, head(1), to, head(-1)]
   }
 
   // A point given as shares of the figure's size, in its points.

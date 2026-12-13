@@ -49,4 +49,28 @@ struct PadPlacesTests {
     #expect(places.strip.height >= .zero)
     #expect(places.strip.maxY <= places.corner.minY)
   }
+
+  @Test("on a pad as wide as an iPad's, the corner and the strip are a quarter larger, and the groove stays inside")
+  func wide() {
+    let wide = CGRect(x: 0, y: 0, width: TouchLayout.padWide, height: 400)
+    let places = PadPlaces(pad: wide, leftHanded: false)
+    let size = TouchLayout.padCornerPlace
+    #expect(
+      places.corner.size
+        == CGSize(width: size.width * TouchLayout.padPlacesWide, height: size.height * TouchLayout.padPlacesWide)
+    )
+    #expect(places.strip.width == TouchLayout.padStrip * TouchLayout.padPlacesWide)
+    #expect(places.strip.contains(places.groove.top))
+    #expect(places.groove.foot.y < places.corner.minY)
+  }
+
+  @Test("the corner's arc runs from the pad's bottom edge to its side, inside the corner")
+  func arc() {
+    let places = PadPlaces(pad: pad, leftHanded: false)
+    let bounds = places.arc.boundingRect
+    #expect(bounds.minX >= places.corner.minX - 0.5)
+    #expect(bounds.minY >= places.corner.minY - 0.5)
+    #expect(abs(bounds.maxX - places.corner.maxX) < 0.5)
+    #expect(abs(bounds.maxY - places.corner.maxY) < 0.5)
+  }
 }

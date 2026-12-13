@@ -58,12 +58,13 @@
 
     /// The fingers' places are followed only while the room is a trackpad whose pad shows, as its lights show them;
     /// zoomed, held sideways or covered so no pad shows, or off the trackpad, nothing is worked out for them as they
-    /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes.
+    /// move, and the lights go at once. Asked again as control, the mode or the picture's place changes, and as a
+    /// finger lands.
     func watchFingers() {
       let placing = pane?.input.roomIsTrackpad == true && pad != nil
       fingerWatch?.placing = placing
       if !placing {
-        marks.light([:], dragging: false)
+        marks.pad.light([:], on: nil, dragging: false)
       }
     }
 
@@ -93,6 +94,9 @@
         place(at: point)
       case .pointer(let button) where button != Click.primary:
         click(button, at: point, ring: nil)
+        if let pad, pane?.input.controlling == true {
+          marks.pad.cornerTapped(at: here, places: padPlaces(pad), pad: pad)
+        }
         pane?.usedPlace(.corner)
       case .pointer, .scroll:
         click(Click.primary, at: point, ring: here)
@@ -111,8 +115,12 @@
     // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad, in the pad's
     // corner or strip, or on the trackpad.
     private func spot(of point: CGPoint) -> TrackpadSpot {
-      let places = pad.map { PadPlaces(pad: $0, leftHanded: pane?.padPlaces().leftHanded == true) }
-      return TrackpadSpot.of(point, picture: scroller.frame, places: places)
+      TrackpadSpot.of(point, picture: scroller.frame, places: pad.map(padPlaces))
+    }
+
+    // The places on the pad as the person has them, on the stage.
+    private func padPlaces(_ pad: CGRect) -> PadPlaces {
+      PadPlaces(pad: pad, leftHanded: pane?.padPlaces().leftHanded == true)
     }
 
     // A finger on the picture over a pad puts Trackpad mode's pointer under it, with a soft tap as it does once a
@@ -482,6 +490,9 @@
         if began {
           holdMark.cancel()
         }
+        if input.roomIsTrackpad, let pad, let finger = pan?.location(in: self) {
+          marks.pad.scrolls(at: finger, places: padPlaces(pad), pad: pad)
+        }
         let at = pan?.location(in: canvas) ?? .zero
         input.touchScroll(travel, at: at, picture: size, display: display, phase: began ? .began : .changed)
       case .place:
@@ -508,6 +519,9 @@
           coaster.start(in: window?.windowScene)
         }
         if input.roomIsTrackpad {
+          if let pad {
+            marks.pad.scrolls(at: nil, places: padPlaces(pad), pad: pad)
+          }
           pane?.usedPlace(.strip)
         }
       case .place:
@@ -558,14 +572,14 @@
       }
     }
 
-    // Each finger on the pad shows a soft light, in the accent while a hold drags; off the pad, over the picture or
-    // where no pad shows, none.
+    // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
+    // drags; off the pad, over the picture or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
       guard let input = pane?.input, input.roomIsTrackpad, let pad else {
-        marks.light([:], dragging: false)
+        marks.pad.light([:], on: nil, dragging: false)
         return
       }
-      marks.light(fingers.filter { pad.contains($0.value) }, dragging: self.fingers.held != nil)
+      marks.pad.light(fingers.filter { pad.contains($0.value) }, on: pad, dragging: self.fingers.held != nil)
     }
 
     // The pad as the room under the picture draws it, on the stage; nil where none shows.
@@ -588,6 +602,8 @@
     // readied, the first decides what its stroke does with the room as it stands, and on the picture in Touch mode the
     // hold's ring begins to fill.
     private func fingerLanded(_ touch: UITouch) {
+      // The pad is asked for as the finger lands, as the stage may have been laid out since it last was.
+      watchFingers()
       catchZoom()
       stopFollowing()
       pressFeel.prepare()

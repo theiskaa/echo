@@ -94,9 +94,9 @@ struct TrackpadLessonView: View {
     .background {
       // The card takes no touch, so a finger on it moves the pointer.
       RoundedRectangle(cornerRadius: TrackpadLessonLayout.cardCorner, style: .continuous)
-        .fill(Palette.padTop)
+        .fill(Palette.padSlab)
         .strokeBorder(Palette.padEdge, lineWidth: ControlLayout.hairline)
-        .shadow(color: Palette.padShade, radius: TrackpadLessonLayout.cardShadow)
+        .shadow(color: Palette.padCardShade, radius: TrackpadLessonLayout.cardShadow)
         .allowsHitTesting(false)
     }
     .padding(.horizontal, TrackpadLessonLayout.cardPadding)

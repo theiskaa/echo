@@ -5,19 +5,21 @@
 
   /// What the stage draws over the picture for fingers: the pointer Trackpad mode moves, in the Mac's pointer's shape;
   /// the system's magnifier over a hold; a tap's ring, growing as it fades, which with less motion asked for only
-  /// fades; and on the trackpad a soft light under each finger, which fades as it lifts.
+  /// fades; and on the trackpad what it shows under fingers (``PadMarks``).
   @MainActor
   final class StageMarks {
     /// Whether the person asked for less motion.
-    var reduceMotion = false
+    var reduceMotion = false {
+      didSet {
+        pad.reduceMotion = reduceMotion
+      }
+    }
+    /// What the trackpad under the picture shows under fingers.
+    let pad: PadMarks
     // The pointer Trackpad mode draws, in the picture's own view.
     private let pointer = CALayer()
     private var shape: PointerShape?
     private var loupe: UITextLoupeSession?
-    // A light's middle, where its gradient starts, of its size.
-    private static let middle = CGPoint(x: 0.5, y: 0.5)
-    // The light under each finger on the trackpad, by its touch.
-    private var lights: [ObjectIdentifier: CAGradientLayer] = [:]
     // The stage, which the ring and the magnifier go over.
     private weak var stage: UIView?
 
@@ -28,6 +30,7 @@
     ///   - canvas: The picture's own view.
     init(over stage: UIView, canvas: UIView) {
       self.stage = stage
+      pad = PadMarks(over: stage)
       pointer.isHidden = true
       pointer.shadowColor = UIColor(Palette.cursorEdge).cgColor
       pointer.shadowOpacity = 1
@@ -144,61 +147,6 @@
       CATransaction.begin()
       CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
       ring.add(played, forKey: nil)
-      CATransaction.commit()
-    }
-
-    /// The trackpad's lights follow the fingers on it: a finger that landed gets one, one that moved takes it along,
-    /// and one that lifted leaves its light to fade.
-    ///
-    /// - Parameters:
-    ///   - fingers: Where each finger down on the trackpad is, on the stage, by its touch; none off the trackpad.
-    ///   - dragging: Whether a finger drags, which lights them in the accent.
-    func light(_ fingers: [ObjectIdentifier: CGPoint], dragging: Bool) {
-      guard let stage, !fingers.isEmpty || !lights.isEmpty else {
-        return
-      }
-      for (finger, light) in lights where fingers[finger] == nil {
-        lights[finger] = nil
-        fade(light)
-      }
-      guard !fingers.isEmpty else {
-        return
-      }
-      let dark = stage.traitCollection.userInterfaceStyle == .dark
-      let ink: UIColor = dragging ? stage.tintColor : UIColor(Palette.contact)
-      let middle = ink.withAlphaComponent(dark ? Palette.contactDark : Palette.contactLight)
-      at {
-        for (finger, point) in fingers {
-          let light = lights[finger] ?? newLight(in: stage)
-          lights[finger] = light
-          light.colors = [middle.cgColor, middle.withAlphaComponent(.zero).cgColor]
-          light.position = point
-        }
-      }
-    }
-
-    // A finger's light, round and soft to its edge.
-    private func newLight(in stage: UIView) -> CAGradientLayer {
-      let light = CAGradientLayer()
-      light.type = .radial
-      light.startPoint = Self.middle
-      light.endPoint = CGPoint(x: 1, y: 1)
-      light.bounds = CGRect(origin: .zero, size: CGSize(width: TouchLayout.contact, height: TouchLayout.contact))
-      stage.layer.addSublayer(light)
-      return light
-    }
-
-    // A lifted finger's light fades, then goes.
-    private func fade(_ light: CALayer) {
-      let fade = CABasicAnimation(keyPath: "opacity")
-      fade.fromValue = light.opacity
-      fade.toValue = 0
-      fade.duration = TouchLayout.contactOut
-      fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      CATransaction.begin()
-      CATransaction.setCompletionBlock { light.removeFromSuperlayer() }
-      light.opacity = .zero
-      light.add(fade, forKey: nil)
       CATransaction.commit()
     }
 
