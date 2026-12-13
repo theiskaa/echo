@@ -425,6 +425,7 @@
       for step in steps {
         switch step {
         case .pointerBegan(let travel):
+          input.decided(.move, at: time)
           stroked(by: travel, began: true, pan, speed: speed, at: time)
         case .pointerMoved(let travel):
           stroked(by: travel, began: false, pan, speed: speed, at: time)
@@ -578,6 +579,7 @@
 
     // Every finger lifted: the next finger decides its stroke afresh, and a ring no hold took goes.
     private func allLifted() {
+      pane?.input.fingersLifted(at: .seconds(CACurrentMediaTime()))
       pane?.input.haptics.ended(.stage)
       fingers.landing.lifted()
       if fingers.touchHold.state == .idle {
@@ -597,9 +599,9 @@
       guard let input = pane?.input else {
         return
       }
-      input.fingerLanded(at: .seconds(touch.timestamp))
       let here = touch.location(in: self)
       fingers.landing.landed(stroke(landedAt: here))
+      input.fingerLanded(at: .seconds(touch.timestamp), stroke: fingers.landing.stroke)
       if input.controlling, input.touchMode == .touch, onPicture(here), fingers.landing.stroke != .switcher {
         holdMark.filling(at: here, over: StageGesture.touchHoldTime)
       }

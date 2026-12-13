@@ -40,6 +40,7 @@ actor InputPoster {
   private var locked = false
   private var at: CGPoint?
   private var remainder: (x: Double, y: Double) = (0, 0)
+  private var scrolls = ScrollSequences()
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -289,6 +290,9 @@ actor InputPoster {
       event = at.flatMap {
         InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
       }
+      if event != nil {
+        measured(scrolls.posted(scroll, at: elapsed()))
+      }
     case .text(let text):
       // The key it may become goes down and up at once, so nothing of it is noted as held.
       for event in InputEvents.typed(text.text, held: state.modifiers, table: table, source: source) {
@@ -304,6 +308,15 @@ actor InputPoster {
     if let event {
       send(event)
     }
+  }
+
+  // A debug build logs what its sequences of scrolls did, so a trial's can be read afterwards.
+  private func measured(_ lines: [String]) {
+    #if DEBUG
+      for line in lines {
+        Log.picture.notice("Measured: \(line, privacy: .public)")
+      }
+    #endif
   }
 
   private func release() {

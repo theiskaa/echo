@@ -27,11 +27,15 @@ extension StageInput {
   /// one, and Trackpad mode's pointer takes the finger's speed from rest. ⌘ held on the keys row is a hold from now,
   /// for a ⌘-click, so it opens no panel of the Mac's commands, and one open closes.
   ///
-  /// - Parameter time: When it landed.
-  func fingerLanded(at time: Duration) {
+  /// - Parameters:
+  ///   - time: When it landed.
+  ///   - stroke: What the stroke it lands in does.
+  func fingerLanded(at time: Duration, stroke: FingerStroke = .pointer(Click.primary)) {
     if pointer.isCoasting {
       send(pointer.endCoast())
+      measured { $0.coastEnded(.brake, at: time) }
     }
+    measure { $0.landed(stroke, at: time) }
     touch.landed(at: time)
     keys.stageTouched()
   }
@@ -74,6 +78,7 @@ extension StageInput {
       }
       return place
     case .goes:
+      decided(.tap, at: time)
       let messages = pointer.tap(button, at: place.point, in: picture, time: time, reach: touch.reach)
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
         clicked(button, at: place.point, in: picture)
@@ -104,6 +109,7 @@ extension StageInput {
     }
     if button == Click.primary {
       haptics.feel(.grab)
+      decided(.press, at: time)
     }
     return place
   }
@@ -325,6 +331,10 @@ extension StageInput {
     note(.touch)
     let point = touch.cursor.move(finger, in: picture)
     send(pointer.move(to: point, in: picture))
+    measure {
+      $0.moved(by: hypot(finger.travel.x, finger.travel.y), at: finger.time)
+      $0.sent(at: finger.time)
+    }
     let holding: TrackpadLesson.Holding =
       if !pointer.holds {
         .nothing

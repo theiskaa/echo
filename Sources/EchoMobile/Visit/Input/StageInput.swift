@@ -186,6 +186,8 @@ final class StageInput {
   /// The modifiers the Mac holds down from here: those of the last key sent, which the shared Mac gives what follows,
   /// after the remaps.
   @ObservationIgnored private(set) var macModifiers: Modifiers = []
+  /// What the trackpad's strokes and coasts did, for a debug build's log.
+  @ObservationIgnored var padMeasure = PadMeasure()
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
   @ObservationIgnored private(set) var followers: [ObjectIdentifier: StageFollower] = [:]
 
@@ -382,6 +384,9 @@ final class StageInput {
   func letGo() {
     // The keys stop first, so a held Delete ends with the let go alone, no up of its own after it.
     keys.stop()
+    if pointer.isCoasting {
+      measured { $0.coastEnded(.cut, at: elapsed()) }
+    }
     typing = typing && chrome?.controlReturns == true
     forgetTail()
     typedMayMove()

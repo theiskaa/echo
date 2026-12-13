@@ -276,6 +276,10 @@ extension StageInput {
   /// - Returns: Whether it still coasts.
   func coast(at now: Duration) -> Bool {
     send(pointer.coast(at: now))
+    measure { $0.coasted(at: now) }
+    if !pointer.isCoasting {
+      measured { $0.coastEnded(.stop, at: now) }
+    }
     return pointer.isCoasting
   }
 }
