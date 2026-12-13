@@ -411,11 +411,10 @@
         canvas.layer.sublayerTransform = CATransform3DIdentity
       }
       // The layer follows the stage at once, without the implicit animation a sublayer's changes get.
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      canvas.frame = CGRect(origin: .zero, size: layout.size)
-      pane.metalLayer.contentsScale = nativeScale
-      CATransaction.commit()
+      CALayer.atOnce {
+        canvas.frame = CGRect(origin: .zero, size: layout.size)
+        pane.metalLayer.contentsScale = nativeScale
+      }
       placeLayer()
       marks.keepSize(under: 1)
       scroller.contentSize = layout.size
@@ -492,11 +491,10 @@
         return
       }
       let layer = layout.layer(for: pane.region)
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      pane.metalLayer.frame = layer.frame
-      pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
-      CATransaction.commit()
+      CALayer.atOnce {
+        pane.metalLayer.frame = layer.frame
+        pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
+      }
       pane.stills.place({ layout.layer(for: $0).frame }, region: pane.region)
     }
 

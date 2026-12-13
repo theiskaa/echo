@@ -61,7 +61,7 @@
       self.shape = shape
       let image = UIGraphicsImageRenderer(size: symbol.size)
         .image { _ in symbol.draw(at: .zero) }
-      at {
+      CALayer.atOnce {
         pointer.contents = image.cgImage
         pointer.contentsScale = image.scale
         pointer.bounds = CGRect(origin: .zero, size: symbol.size)
@@ -73,7 +73,7 @@
     ///
     /// - Parameter point: Where its hot spot is, in the picture's own points; nil to hide it.
     func showPointer(at point: CGPoint?) {
-      at {
+      CALayer.atOnce {
         if let point {
           pointer.position = point
         }
@@ -85,7 +85,7 @@
     ///
     /// - Parameter scale: How far the picture's view is scaled; 1 for none.
     func keepSize(under scale: CGFloat) {
-      at {
+      CALayer.atOnce {
         pointer.setAffineTransform(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
       }
     }
@@ -147,14 +147,6 @@
       CATransaction.begin()
       CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
       ring.add(played, forKey: nil)
-      CATransaction.commit()
-    }
-
-    // Changes to the drawn pointer take effect at once, without the implicit animation a sublayer's changes get.
-    private func at(_ change: () -> Void) {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      change()
       CATransaction.commit()
     }
   }

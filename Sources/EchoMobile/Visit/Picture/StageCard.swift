@@ -44,10 +44,9 @@
     func place(_ frame: CGRect, clipped: CGRect) {
       ground.frame = frame
       edge.frame = frame
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      clip.frame = clipped
-      CATransaction.commit()
+      CALayer.atOnce {
+        clip.frame = clipped
+      }
       let bounds = CGRect(origin: .zero, size: frame.size)
       ground.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: MainLayout.screenRadius).cgPath
     }

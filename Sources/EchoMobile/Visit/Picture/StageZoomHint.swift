@@ -54,22 +54,21 @@
       let text = figure.sizeThatFits(CGSize(width: room.width, height: .greatestFiniteMagnitude))
       let height = max(ZoomHintLook.height, text.height + ZoomHintLook.gap)
       let width = ZoomHintLook.padding * 2 + text.width
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      frame = CGRect(
-        x: room.midX - width / 2,
-        y: room.minY + ZoomHintLook.top,
-        width: width,
-        height: height
-      )
-      layer.cornerRadius = height / 2
-      figure.frame = CGRect(
-        x: ZoomHintLook.padding,
-        y: (height - text.height) / 2,
-        width: text.width,
-        height: text.height
-      )
-      CATransaction.commit()
+      CALayer.atOnce {
+        frame = CGRect(
+          x: room.midX - width / 2,
+          y: room.minY + ZoomHintLook.top,
+          width: width,
+          height: height
+        )
+        layer.cornerRadius = height / 2
+        figure.frame = CGRect(
+          x: ZoomHintLook.padding,
+          y: (height - text.height) / 2,
+          width: text.width,
+          height: text.height
+        )
+      }
       guard !shows else {
         return
       }
