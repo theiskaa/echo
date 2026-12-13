@@ -60,9 +60,9 @@ final class StagePane {
   @ObservationIgnored var keyboardUp = false
   // The longest a new generation waits for the pictures that sharpen its key frame.
   @ObservationIgnored var swapTimer: Task<Void, Never>?
-  // The part of the display each of the last few generations showed, newest last, so a still of a picture stands where
-  // its own generation showed it.
-  @ObservationIgnored var parts: [(generation: UInt32, region: Region?)] = []
+  // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
+  // stands where its own generation showed it, and only over its own display.
+  @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []
   // When a panning finger last moved, as time since the pane was made on its clock.
   @ObservationIgnored var lastMove = Duration.zero
   // The time since the pane was made, on its clock.
@@ -252,12 +252,14 @@ final class StagePane {
     }
   }
 
-  /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows.
+  /// A visit begins, or carries on after a pause: it tells its size afresh once the Mac says which display it shows,
+  /// and the stills of the session before stand only until the new session's first picture shows fully.
   ///
   /// - Parameter input: The visit's input.
   func begin(_ input: VisitInput) {
     self.input.begin(input)
     newVisit()
+    stills.carryOn()
   }
 
   /// The visit ended: the zoom to type ends, the zoom is kept for the display shown, the picture has its whole room
@@ -331,7 +333,7 @@ final class StagePane {
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
   /// size the stage ends at is told then: the stage's last size would ask the Mac for a picture it doesn't fit. A
   /// display other than the one shown ends the zoom to type, keeps the zoom of the one before, and opens at its own
-  /// kept zoom, else at Fit, and the home's still of the one before goes.
+  /// kept zoom, else at Fit, and the home's still of the one before goes, with every still the stage stands of it.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     if other {
@@ -340,6 +342,7 @@ final class StagePane {
       ask.forget()
       region = nil
       zoomDisplay = display.id
+      parts = []
       drawn.forget()
       still.forget()
       stage.stillsGone()

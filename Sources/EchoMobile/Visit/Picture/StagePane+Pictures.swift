@@ -8,11 +8,11 @@ import QuartzCore
 extension StagePane {
   /// A new generation of the Mac's picture started: the layer stands over the part it shows before its pictures draw,
   /// at their own pixels, so each of the Mac's pixels lands where the pictures before showed it. Until its pictures
-  /// take its place, a still of the last picture before stands where that showed, and the layer waits behind it, so
-  /// it never shows the picture before at the new place: its first picture takes the place of a still magnified past
-  /// its pixels, and the pictures that sharpen its key frame that of a sharp one, for at most ``Motion/sharpenWait``
-  /// after the first (``StillSwap``). The home's still is made of this generation's pictures from now on, where it
-  /// is of the display shown.
+  /// take its place, a still of the last picture before stands where that showed, over the last picture of the whole
+  /// display, and the layer waits behind them, so it never shows the picture before at the new place: its first
+  /// picture takes the place of a still magnified past its pixels, and the pictures that sharpen its key frame that of
+  /// a sharp one, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). The home's still is made of this
+  /// generation's pictures from now on, where it is of the display shown.
   ///
   /// - Parameter started: The generation.
   func started(_ started: StreamStarted) async {
@@ -25,11 +25,14 @@ extension StagePane {
     guard visit == visits else {
       return
     }
-    // Only a still whose generation's part is known stands, where that generation showed it.
-    let part = fetched.flatMap { still in parts.last { $0.generation == still.generation } }
+    // Only a still whose generation's part is known stands, where that generation showed it, and only over its own
+    // display: a picture of the display before, drawn late, never covers the new one.
+    let part = fetched.flatMap { still in
+      parts.last { $0.generation == still.generation && $0.display == started.display }
+    }
     let still = part == nil ? nil : fetched
     let spans = stage.standStill(still?.image, part?.region)
-    parts.append((started.generation, started.region))
+    parts.append((started.generation, started.display, started.region))
     parts.removeFirst(max(.zero, parts.count - Self.partsKept))
     region = started.region
     pictures = CGSize(width: Int(started.width), height: Int(started.height))

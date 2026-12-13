@@ -1,0 +1,109 @@
+import EchoWire
+
+/// What covers the stage's picture while it changes generation and while it shows only a part of the display: the
+/// still of the part shown before, standing where it showed until the new generation's pictures take its place, the
+/// last picture of the whole display under everything, and whether the layer the pictures are drawn in shows. Pure,
+/// over any kind of still, so what shows at each step can be worked out without a screen.
+///
+/// The display stays covered whenever a picture of the whole of it was ever had: a still of the whole display becomes
+/// the whole picture the moment it is made, before anything can take its place, and the whole picture shows under the
+/// layer while the layer shows a part and all through a swap, until the new generation's pictures show fully. A still
+/// that can't be made leaves the stills standing as they were. Pictures of the session before a visit carried on in
+/// cover only until the new session's first picture shows fully.
+nonisolated struct StillCover<Still> {
+  /// How much the layer the pictures are drawn in shows.
+  enum Live: Equatable {
+    /// Hidden behind the stills, waiting for the new generation's first picture.
+    case hidden
+    /// Fading in over the stills.
+    case fading
+    /// Showing fully.
+    case shown
+  }
+
+  /// The still of a part of the display shown before the new generation, and that part.
+  private(set) var before: (still: Still, region: Region)?
+  /// The last picture of the whole display.
+  private(set) var whole: Still?
+  /// The part the pictures drawn now show, as last placed; nil for all of it.
+  private(set) var region: Region?
+  /// How much the layer shows.
+  private(set) var live = Live.shown
+  /// Counts each still stood, so a fade's end that a newer still overtook leaves that one.
+  private(set) var stood = 0
+  /// Whether the stills are of the session before the visit carried on, and go once the new session's first picture
+  /// shows fully.
+  private(set) var carried = false
+
+  /// Whether the last picture of the whole display shows, under the layer: while the layer shows a part, and until
+  /// the layer shows fully after a swap.
+  var showsWhole: Bool {
+    whole != nil && (region != nil || live != .shown)
+  }
+
+  /// A new generation started: the still of the picture before stands where it showed, a still of the whole display
+  /// as the whole picture, and the layer hides behind the stills until the new generation's first picture is drawn.
+  ///
+  /// - Parameters:
+  ///   - still: The still of the picture before; nil where none could be made, which leaves the stills as they are.
+  ///   - region: The part of the display it shows; nil for all of it.
+  mutating func stand(_ still: Still?, region: Region?) {
+    stood &+= 1
+    live = .hidden
+    guard let still else {
+      return
+    }
+    if let region {
+      before = (still, region)
+    } else {
+      // Newer than any part standing, and covering all of it.
+      whole = still
+      before = nil
+    }
+  }
+
+  /// The pictures drawn now show `region`.
+  ///
+  /// - Parameter region: The part; nil for all of the display.
+  mutating func place(_ region: Region?) {
+    self.region = region
+  }
+
+  /// The new generation's first picture is drawn: the layer fades in over the stills.
+  ///
+  /// - Returns: The still stood that the fade is for, which ``faded(_:)`` is given as it ends.
+  mutating func firstDrawn() -> Int {
+    live = .fading
+    return stood
+  }
+
+  /// A fade in ended: unless a newer still overtook it, the layer shows fully, the still before goes, and so does the
+  /// whole picture of a session before.
+  ///
+  /// - Parameter stand: The still stood that the fade was for.
+  mutating func faded(_ stand: Int) {
+    guard stand == stood else {
+      return
+    }
+    live = .shown
+    before = nil
+    if carried {
+      whole = nil
+      carried = false
+    }
+  }
+
+  /// The visit carries on in a new session: the stills standing stand until its first picture shows fully, then go.
+  mutating func carryOn() {
+    carried = whole != nil || before != nil
+  }
+
+  /// Lets go of every still, as their display or visit goes, and the layer shows.
+  mutating func forget() {
+    stood &+= 1
+    before = nil
+    whole = nil
+    carried = false
+    live = .shown
+  }
+}

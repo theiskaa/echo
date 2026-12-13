@@ -151,8 +151,9 @@ struct StagePaneTests {
     pane.stills.place({ _ in whole }, region: Region(x: 0, y: 0, width: 864, height: 558))
     pane.stills.stand(try Self.still(), region: nil, over: pane.metalLayer)
     #expect(Self.shown(in: canvas).isEmpty)
+    // Back, the newer still of the whole display stands as the whole picture, over all of it.
     pane.hide(false)
-    #expect(Self.shown(in: canvas).count == 3)
+    #expect(Self.shown(in: canvas).count == 2)
   }
 
   // The layers of the stage's picture's view in sight that hold a picture: the layer the pictures are drawn in, and

@@ -108,6 +108,58 @@ struct StagePaneZoomTests {
     #expect(stood.all == [first])
   }
 
+  @Test("a picture of the display before, drawn late, never stands as a still over the display switched to")
+  func stillOfDisplayBeforeNeverStands() async throws {
+    let (pane, _, _) = pane()
+    let stood = Recorder<Region?>()
+    pane.stage.standStill = { image, region in
+      if image != nil {
+        stood.record(region)
+      }
+      return .zero
+    }
+    let image = try #require(Self.image())
+    let part = Region(x: 100, y: 100, width: 9000, height: 9000)
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: part))
+    pane.show(display: second)
+    pane.drawn.drew(image, of: 8)
+    await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
+    pane.drawn.drew(image, of: 8)
+    await pane.started(StreamStarted(generation: 10, display: 2, width: 1920, height: 1080))
+    #expect(stood.all.isEmpty)
+  }
+
+  @Test("a still of a generation started before a display switch never stands over the display switched to")
+  func stillOfStartBeforeSwitchNeverStands() async throws {
+    let (pane, _, _) = pane()
+    let stood = Recorder<Region?>()
+    pane.stage.standStill = { image, region in
+      if image != nil {
+        stood.record(region)
+      }
+      return .zero
+    }
+    let image = try #require(Self.image())
+    pane.show(display: builtIn)
+    pane.show(display: second)
+    // A start of the display before, as the switch overtook it.
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600))
+    pane.drawn.drew(image, of: 8)
+    await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
+    #expect(stood.all.isEmpty)
+  }
+
+  @Test("a visit that carries on keeps its stills only until the new session's first picture shows fully")
+  func carriedOnVisitCarriesStills() throws {
+    let (pane, _, _) = pane()
+    #expect(!pane.stills.cover.carried)
+    let image = try #require(Self.image())
+    pane.stills.stand(image, region: nil, over: pane.metalLayer)
+    pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
+    #expect(pane.stills.cover.carried)
+  }
+
   // A picture of one pixel.
   private static func image() -> CGImage? {
     CGContext(
