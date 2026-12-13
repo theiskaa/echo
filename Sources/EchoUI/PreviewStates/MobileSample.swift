@@ -114,6 +114,12 @@
         scaled.picture?.trackpadRoom = pad.room
         scaled.picture?.lesson = pad.room ? pad.lesson : nil
         scaled.picture?.padPlaces = pad.places
+        // Over a live stage's pad the keys row stands while watching too, dimmed, as a visit's does.
+        if pad.room, scaled.picture?.watching != nil, scaled.keys == nil {
+          var row = PreviewStates.keyRow
+          row.isEnabled = false
+          scaled.keys = row
+        }
       }
       scaled.picture?.shape = scale == .fit ? fitShape : nil
       return scaled

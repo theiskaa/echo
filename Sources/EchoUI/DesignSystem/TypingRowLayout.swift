@@ -5,9 +5,8 @@ import SwiftUI
 /// circles stand inside it as the switch's segments stand inside the switch, so the switch's words, the field's words
 /// and the circles' glyphs share one centre line; as the field grows upward, everything stays on its last line. Pure.
 enum TypingRowLayout {
-  /// The widest the row stands, centred over the keys row: in a narrower room it takes the room's width, inside the
-  /// same insets as the picture and the keys row; on a wide one its words and its buttons stay near each other rather
-  /// than at the room's two ends.
+  /// The widest the row stands with no keys row under it, centred in its room, so on a wide one its words and its
+  /// buttons stay near each other rather than at the room's two ends. Over the keys row it takes the row's span.
   static let column: CGFloat = 600
   /// Between the row's pieces: the switch or Discard and the field, the words and the circles, and the two circles;
   /// the gap between the keys row's cards, and between the row and the keys row.
@@ -20,6 +19,18 @@ enum TypingRowLayout {
   static let mostLines = 4
   /// The caret's width.
   static let caret: CGFloat = 2
+
+  /// How wide the row stands over the keys row: the row's cards' span, edge to edge, so the switch's leading edge is
+  /// the first card's and the field's trailing edge the last card's, and both centre on one line, as the cards do
+  /// where they fit; the row's whole width where its middle scrolls.
+  ///
+  /// - Parameters:
+  ///   - row: The keys row's layout.
+  ///   - width: The keys row's width.
+  /// - Returns: The width.
+  static func width(over row: KeyRowFit.Layout, in width: CGFloat) -> CGFloat {
+    row.span(in: width)
+  }
 
   /// The switch's height, and the field's at one line: a segment's height, or a line of the words where that is more,
   /// with the switch's inset above and below.

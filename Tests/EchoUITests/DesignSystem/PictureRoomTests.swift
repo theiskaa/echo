@@ -140,6 +140,38 @@ struct PictureRoomTests {
     }
   }
 
+  @Test(
+    "with no keys row the strip of typed text joins the block alone, a gap under the picture, the block centred",
+    arguments: rooms.dropFirst()
+  )
+  func loneStripInTheBlock(whole: CGSize) {
+    let room = PictureRoom(whole: whole, strip: stripRoom)
+    let alone = PictureRoom(whole: whole)
+    let roomy = Self.displays.filter { room.fitted(display: $0).minY > .zero }
+    #expect(!roomy.isEmpty)
+    for display in roomy {
+      let frame = room.fitted(display: display)
+      // The strip's top, standing its lift above where it rests at the room's foot, risen as the room says.
+      let stripTop = whole.height - room.rowRise(display: display) - stripRoom
+      #expect(frame.size == alone.fitted(display: display).size)
+      #expect(stripTop - frame.maxY == PictureRoom.gap)
+      #expect(abs(frame.minY - (whole.height - (stripTop + stripRoom))) <= 1)
+    }
+  }
+
+  @Test("with a keyboard up and no keys row the strip stands in the block above it, centred in what is left")
+  func loneStripOverAKeyboard() {
+    let whole = CGSize(width: 804, height: 1096)
+    let keyboard: CGFloat = 400
+    let room = PictureRoom(whole: whole, keyboard: keyboard, strip: stripRoom)
+    let display = CGSize(width: 2560, height: 1600)
+    let frame = room.fitted(display: display)
+    let stripTop = whole.height - keyboard - room.rowRise(display: display) - stripRoom
+    #expect(!room.standsAtTop(display: display))
+    #expect(stripTop - frame.maxY == PictureRoom.gap)
+    #expect(abs(frame.minY - (whole.height - keyboard - stripTop - stripRoom)) <= 1)
+  }
+
   @Test("where the room has no height for the strip, the block stands at its top and the strip over the picture's foot")
   func stripWithoutRoom() {
     let whole = CGSize(width: 1164, height: 736)

@@ -355,13 +355,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // The strip of typed text with no keys row to stand on, as with Never: as far above Echo's own keyboard, or the
-  // room's foot, as it stands above the row.
+  // The strip of typed text with no keys row to stand on, as with Never or a hardware keyboard: as far above Echo's
+  // own keyboard, or the room's foot, as it stands above the row, and at Fit where the picture is centred in the room,
+  // ``PictureRoom/gap`` under it, the two one block, as the row stands.
   @ViewBuilder private var loneStrip: some View {
     if !showsRow, let strip {
       strip
+        .frame(maxWidth: TypingRowLayout.column)
         .padding(.bottom, keyboardReach + KeyRowLayout.lift)
+        .offset(y: -stripRise)
     }
+  }
+
+  // How far the strip with no keys row under it rises at Fit into the picture's block.
+  private var stripRise: CGFloat {
+    guard fitsRoom, restsAtFit, !showsSlot else {
+      return .zero
+    }
+    return room.rowRise(display: state.picture?.shape ?? .zero)
   }
 
   // How much of the room over the row the strip takes while it shows, with the lift under it.
