@@ -1,3 +1,4 @@
+import EchoTestSupport
 import EchoViewer
 import Testing
 
@@ -17,6 +18,20 @@ struct PictureGateTests {
     visit.shut()
     #expect(!next.passes(1) { drawn.append("after the visit") })
     #expect(drawn == ["next"])
+  }
+
+  @Test("a session's gate is open only while it and its visit's gate are, so nothing it sent lands after either shut")
+  func openWithItsVisit() {
+    let visit = PictureGate()
+    let ended = PictureGate(within: visit)
+    let next = PictureGate(within: visit)
+    let ran = Recorder<String>()
+    ended.shut()
+    ended.whileOpen { ran.record("ended") }
+    next.whileOpen { ran.record("next") }
+    visit.shut()
+    next.whileOpen { ran.record("next after its visit") }
+    #expect(ran.all == ["next"])
   }
 
   @Test("a gate that lets every generation through passes every frame, as a Mac's does")

@@ -184,6 +184,9 @@ extension Visit {
 
   // Shows the display asked for on the surface. Another display than the one whose picture was placed holds the
   // session's pictures until the Mac starts one the surface places, so none of the display before draws meanwhile.
+  // The picture the Mac sends now is offered to the surface again: the display asked for may be the one it still
+  // shows, as when the person goes to another display and back before the Mac was told, and then nothing new comes
+  // from the Mac to offer it.
   func show(_ ask: DisplayAsk) {
     if placed?.display != ask.display.id {
       placed = nil
@@ -193,6 +196,9 @@ extension Visit {
       front.surface.newSession()
     }
     front.surface.display(ask.display)
+    if placed == nil {
+      placeAgain?()
+    }
     // 100% again only while the visit still shows it: a surface that keeps a zoom for each display may have taken Fit
     // for this one as it was shown.
     if ask.actualSize, state.scale == .actual {

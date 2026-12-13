@@ -26,6 +26,19 @@ struct DrawnPictureTests {
     #expect(last.count == 3)
   }
 
+  @Test("a picture that lands after a newer one of its generation is not kept, and one of a new generation is")
+  func olderLandingNotKept() throws {
+    let drawn = DrawnPicture()
+    let older = try Self.picture()
+    let newer = try Self.picture()
+    drawn.drew(newer, PictureTag(generation: 1, frame: 2, qp: 22))
+    drawn.drew(older, PictureTag(generation: 1, frame: 1, qp: 22))
+    #expect(drawn.last().picture === newer)
+    #expect(drawn.last().count == 1)
+    drawn.drew(older, PictureTag(generation: 2, frame: 1, qp: 22))
+    #expect(drawn.last().picture === older)
+  }
+
   @Test("letting go of the picture keeps the count, so a picture drawn after is never taken for one seen before")
   func countOutlivesForgetting() throws {
     let drawn = DrawnPicture()

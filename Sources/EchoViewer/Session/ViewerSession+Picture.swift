@@ -23,17 +23,31 @@ extension ViewerSession {
     }
   }
 
-  // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn.
+  // Decodes the frames in the order they came; one with newer ones waiting is decoded, not drawn, unless the picture
+  // went undrawn too long. A backlog that runs deep asks the Mac for a key frame, once until it drains or a key frame
+  // comes.
   nonisolated func decode(
     _ frames: FrameQueue<(Frame, FrameRecord)>,
     on link: Link,
     shown: AsyncStream<(FrameRecord, UInt64, UInt64)>.Continuation
   ) async throws(LinkError) {
+    var lastDrawn: Duration?
+    var askedKey = false
     for await (frame, record) in frames {
       let waiting = frames.count
-      let newest = FrameBacklog.draws(behind: waiting)
-      if !newest {
+      let now = elapsed()
+      let newest = FrameBacklog.draws(behind: waiting, undrawn: lastDrawn.map { now - $0 })
+      if newest {
+        lastDrawn = now
+      } else {
         arrivals.skipped()
+      }
+      if FrameBacklog.overruns(waiting), !askedKey, asks.withLock({ $0.decodes }) {
+        askedKey = true
+        Log.picture.notice("Frames came faster than they decode, \(waiting) waiting: asked for a key frame")
+        try await link.control.send(.keyFrameRequest(KeyFrameRequest(generation: frame.generation)))
+      } else if waiting == 0 || frame.flags.contains(.keyFrame) {
+        askedKey = false
       }
       measure.decoding(
         received: record.received,
@@ -75,7 +89,7 @@ extension ViewerSession {
     let began = HostTime.now()
     let measure = measure
     // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
-    let decoded = await playback.present(frame, draws: draws) { decodedAt, presented in
+    let decoded = await playback.present(frame, draws: draws, drawn: drawnHere) { decodedAt, presented in
       measure.decoded(began: began, ended: decodedAt)
       shown(decodedAt, presented)
     }
@@ -84,9 +98,6 @@ extension ViewerSession {
     }
     if decoded {
       tries.decoded(isKey: isKey)
-      if draws {
-        pictureDrawn()
-      }
       if isKey, watching?.cantDecode == true {
         watching?.pictureDecoded()
         publish()
@@ -138,6 +149,15 @@ extension ViewerSession {
 
   private static func hold(_ options: ProcessInfo.ActivityOptions) -> any NSObjectProtocol {
     ProcessInfo.processInfo.beginActivity(options: options, reason: "Showing another Mac")
+  }
+
+  // What a picture the sink took tells: the session's picture is drawn, on the session. Only a picture the window's
+  // gate let through and the layer took counts, never one only meant to draw.
+  nonisolated var drawnHere: @Sendable () -> Void {
+    { [weak self] in
+      // Unstructured: the render queue tells the session, never waits for it.
+      Task { await self?.pictureDrawn() }
+    }
   }
 
   // A frame of this session reached the window: from now on it shows the picture rather than Connecting.

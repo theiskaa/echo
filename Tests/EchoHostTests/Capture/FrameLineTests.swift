@@ -1,4 +1,5 @@
 import CoreVideo
+import Foundation
 import Testing
 
 @testable import EchoHost
@@ -12,12 +13,12 @@ struct FrameLineTests {
     line.run { _, _, _ in }
   }
 
-  private static func capture() throws -> Captured {
+  private static func capture(at time: UInt64 = 0) throws -> Captured {
     var made: CVPixelBuffer?
     CVPixelBufferCreate(nil, size.width, size.height, kCVPixelFormatType_32BGRA, nil, &made)
     return Captured(
       picture: try #require(made),
-      at: 0,
+      at: time,
       changed: ChangedArea(nil, width: size.width, height: size.height)
     )
   }
@@ -42,5 +43,54 @@ struct FrameLineTests {
     let waits = halted.next(at: 0)
     #expect(Self.encodes(goes))
     #expect(!Self.encodes(waits))
+  }
+
+  @Test(
+    "a picture whose encode came back after the picture was kept is the one the next session's key frame is made of"
+  )
+  func heldBackPictureGoesNext() throws {
+    var line = FrameLine()
+    Self.running(&line)
+    _ = line.arrived(try Self.capture(at: 1), at: 1)
+    let (first, firstAsked, firstStep) = try #require(Self.encode(line.next(at: 1)))
+    _ = line.encoded(Self.frame(of: firstAsked), as: firstAsked, of: first, for: firstStep)
+    _ = line.arrived(try Self.capture(at: 2), at: 2)
+    let (second, secondAsked, secondStep) = try #require(Self.encode(line.next(at: 2)))
+    line.kept()
+    let outcome = line.encoded(Self.frame(of: secondAsked), as: secondAsked, of: second, for: secondStep)
+    #expect(Self.heldBack(outcome))
+    line.schedule.viewerShows()
+    let (_, keyAsked, _) = try #require(Self.encode(line.next(at: 3)))
+    #expect(keyAsked.key)
+    #expect(keyAsked.capturedAt == 2)
+  }
+
+  // What an encode step asks, if it is one.
+  private static func encode(
+    _ step: FrameLine.Step
+  ) -> (Captured, EncodeRequest, FrameSchedule.Step)? {
+    guard case .encode(let held, _, let request, let step) = step else {
+      return nil
+    }
+    return (held, request, step)
+  }
+
+  // The frame an encoder makes as asked.
+  private static func frame(of request: EncodeRequest) -> EncodedFrame {
+    EncodedFrame(
+      id: request.id,
+      generation: request.generation,
+      qp: request.qp,
+      isKey: request.key,
+      isSharpening: request.sharpening,
+      parameterSets: [],
+      units: Data([0, 0, 0, 1, 2]),
+      capturedAt: request.capturedAt,
+      encodedAt: request.capturedAt
+    )
+  }
+
+  private static func heldBack(_ outcome: FrameLine.Outcome) -> Bool {
+    if case .heldBack = outcome { true } else { false }
   }
 }

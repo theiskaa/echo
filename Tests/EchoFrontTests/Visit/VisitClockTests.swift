@@ -38,6 +38,24 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
+  @Test("Try Again that a Mac with no display never answers shows Try Again once more after a while, not Connecting")
+  func retryUnanswered() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    let studioMac = AnsweringMac(mac)
+    try await studioMac.letIn()
+    try await mac.control.send(.notice(.pictureFailed))
+    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    visit.send(.retryPicture)
+    await eventually { visit.shown?.chrome.message?.action?.event != .retryPicture }
+    await clock.pass(ViewerSession.retryLasts, answeredBy: studioMac)
+    await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    visit.disconnect()
+  }
+
   @Test(
     "a visit's transfers wait on its clock, so a paste the Mac doesn't take up holds its ⌘V until that clock passes",
     .enabled(if: Frame.pictureDecodes)
