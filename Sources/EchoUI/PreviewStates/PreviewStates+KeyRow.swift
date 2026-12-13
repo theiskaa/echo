@@ -18,7 +18,7 @@
     /// ⌃ held for the next key, which a phone's middle scrolls out of view: it pins to the middle's edge.
     static var keyRowPinned: KeyRowState {
       var row = keyRow(latches: [.control: .once], trayOpen: false)
-      row.middleStart = .tab
+      row.middleStart = .option
       return row
     }
 
@@ -160,8 +160,8 @@
         .map(\.key) + [.customize]
       return KeyRowState(
         caps: first + functions + more,
-        left: [.escape, .command],
-        middle: [.shift, .option, .control, .tab, .paste],
+        left: [],
+        middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
         right: [.more, .arrows, .keyboard],
         tray: tray,
         trayOpen: trayOpen

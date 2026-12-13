@@ -5,12 +5,13 @@ public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
   /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
-  /// and narrow enough that a phone's middle shows esc, tab and the four modifiers whole beside the right card. Cells
-  /// touch, so the whole cell takes the finger; the room between keys is the cell's own, round its ``highlight``.
-  static let cell: CGFloat = 38
+  /// and narrow enough that the standard row's ten keys fit whole on an upright iPhone, 377 pt across inside its
+  /// insets on the narrowest. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
+  /// own, round its ``highlight``.
+  static let cell: CGFloat = 36
   /// The round highlight under a key's face, pressed, held once, locked or held, and the joystick's well, across: a
   /// true circle inside its cell, 6 pt clear of its neighbour's.
-  static let highlight: CGFloat = 32
+  static let highlight: CGFloat = 30
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
   static let keyMost: CGFloat = 64
@@ -97,12 +98,12 @@ public enum KeyRowLayout {
   /// Between the row's three cards: the left key's, the keys', and the tools'.
   static let cardGap: CGFloat = 6
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
-  static let fade: CGFloat = 24
-  /// The least of a key a scrolling card shows cut at its edge, of a key's width: enough of its glyph to see a key
-  /// waits there, never so much it reads as whole.
-  static let cutLeast: CGFloat = 0.4
+  static let fade: CGFloat = 28
+  /// The least of a key a scrolling card shows cut at its edge, of a key's width: most of its symbol, fading to the
+  /// edge, so it reads as a key waiting there, never as a sliver, nor so much it reads as whole.
+  static let cutLeast: CGFloat = 0.6
   /// The most of a key a scrolling card shows cut at its edge, of a key's width.
-  static let cutMost: CGFloat = 0.5
+  static let cutMost: CGFloat = 0.75
   /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.

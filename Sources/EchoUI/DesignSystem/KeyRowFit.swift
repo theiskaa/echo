@@ -184,7 +184,7 @@ enum KeyRowFit {
   }
 
   // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the
-  // next cut by two fifths to a half of itself.
+  // next cut by three fifths to three quarters of itself.
   private static func scrolling(_ row: Layout, width: CGFloat) -> Layout {
     var row = row
     let sides = [row.left, row.right]

@@ -40,6 +40,18 @@ struct KeyRowChoiceTests {
     #expect(Set(object.keys) == ["version"])
   }
 
+  @Test("a row the person arranged before the standard row changed is kept as they left it")
+  func savedRowKept() throws {
+    let kept = try data([
+      "version": 1, "left": ["escape", "command"], "middle": ["shift", "option", "control", "tab", "paste"],
+      "more": ["f1"], "arrows": true,
+    ])
+    let row = KeyRowChoice(data: kept).row
+    #expect(row.left == [.escape, .command])
+    #expect(row.middle == [.shift, .option, .control, .tab, .paste])
+    #expect(row != KeyRowCatalog.standard)
+  }
+
   @Test("a field that doesn't read costs only that field")
   func fieldsReadAlone() throws {
     let kept = try data(["version": 1, "left": ["tab"], "middle": 7, "more": ["f1"], "arrows": false])

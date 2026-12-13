@@ -57,7 +57,7 @@ struct KeyRowFitTests {
     #expect(abs(sum(layout(needed)) - needed) < 0.001)
   }
 
-  @Test("at every narrower width the middle scrolls at whole cells, never squeezed, the next cut two fifths to half")
+  @Test("at every narrower width the middle scrolls at whole cells, never squeezed, the next key mostly in view")
   func neverSqueezed() {
     for keyboard in [false, true] {
       let needed = sum(layout(1000, keyboard: keyboard))
@@ -72,10 +72,10 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "with the left end free, a phone's row shows esc, tab and the four modifiers whole beside the right card",
-    arguments: [374, 386]
+    "on an upright iPhone every key of the standard row fits whole, nothing cut at an edge",
+    arguments: [377, 386, 424]
   )
-  func phoneShowsModifiers(width: Int) {
+  func phoneFits(width: Int) {
     let row = KeyRowFit.layout(
       width: CGFloat(width),
       key: key,
@@ -83,20 +83,8 @@ struct KeyRowFitTests {
       middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
       right: [.more, .arrows, .keyboard]
     )
-    #expect(row.mode == .twoCards)
-    #expect(row.whole >= 6)
-  }
-
-  @Test("at an iPhone Pro's 402 points every key of the standard row fits, nothing scrolling")
-  func proFits() {
-    let row = KeyRowFit.layout(
-      width: 402,
-      key: key,
-      left: [],
-      middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
-      right: [.more, .arrows, .keyboard]
-    )
     #expect(row.mode == .fits)
+    #expect(row.cut == .zero)
   }
 
   @Test("the left card keeps both its keys while the middle shows two whole, upright and sideways alike")
