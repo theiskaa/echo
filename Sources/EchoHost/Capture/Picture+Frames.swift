@@ -19,6 +19,10 @@ extension Picture {
       guard owner.life.halts == halts, owner.line.size?.width == width, owner.line.size?.height == height else {
         return
       }
+      // While a start is under way only the stream it starts gets here: its picture shows it runs.
+      if let starting = owner.starting {
+        owner.began(starting.id, .success(()))
+      }
       if owner.line.arrived(held, at: owner.streaming.now()) {
         owner.proceed()
       }
@@ -132,7 +136,10 @@ extension Picture {
     Task { await self.stop(running) }
   }
 
-  private func stop(_ running: Running?) async {
+  /// Stops a stream the picture let go.
+  ///
+  /// - Parameter running: The stream.
+  func stop(_ running: Running?) async {
     await running?.stream.stop()
   }
 }
