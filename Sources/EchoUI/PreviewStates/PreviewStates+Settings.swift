@@ -5,26 +5,21 @@
     static let settingsSidebar = SettingsSidebarState(
       mode: .shown,
       toggle: sidebarToggle,
-      thisMac: DeviceSummary(name: "issBook", symbol: "laptopcomputer", status: "Sharing", isLive: true),
       sections: [
-        SettingsSectionRow(section: .sharing, title: "Sharing"),
-        SettingsSectionRow(section: .macs, title: "Macs"),
-        SettingsSectionRow(section: .picture, title: "Picture"),
-        SettingsSectionRow(section: .keyboard, title: "Keyboard"),
-        SettingsSectionRow(section: .about, title: "About"),
+        [
+          SettingsSectionRow(section: .sharing, title: "Sharing"),
+          SettingsSectionRow(section: .macs, title: "Macs"),
+        ],
+        [
+          SettingsSectionRow(section: .picture, title: "Picture"),
+          SettingsSectionRow(section: .keyboard, title: "Keyboard"),
+        ],
+        [SettingsSectionRow(section: .about, title: "About")],
       ],
       selected: .sharing,
       label: "Settings sections",
       version: "Echo 0.1.0"
     )
-
-    /// This Mac not shared.
-    static var settingsSidebarNotShared: SettingsSidebarState {
-      var sidebar = settingsSidebar
-      sidebar.thisMac.status = "Not shared"
-      sidebar.thisMac.isLive = false
-      return sidebar
-    }
 
     static let settingsSharing = SharingPageState(
       name: "issBook",
@@ -267,7 +262,7 @@
       PreviewSample(name: "Sharing", state: settingsHome),
       PreviewSample(
         name: "Sharing, off",
-        state: settings(.sharing, sharing: settingsWarnings, sidebar: settingsSidebarNotShared)
+        state: settings(.sharing, sharing: settingsWarnings)
       ),
       PreviewSample(name: "Sharing, permissions off", state: settings(.sharing, sharing: settingsTurnedDown)),
       PreviewSample(name: "Macs", state: settings(.macs)),

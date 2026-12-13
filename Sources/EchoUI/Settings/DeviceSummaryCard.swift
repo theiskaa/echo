@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The device the person is at, heading Settings: its icon, its name, and the line on where it stands, after a green
-/// dot while a Mac is shared; and Edit… at its end where it has one. It draws no ground of its own: the Mac's sidebar
-/// sets it on a card, and iOS's first page in a group, as its other rows.
+/// dot where it says whether the device is shared; and Edit… at its end where it has one. It draws no ground of its
+/// own: iOS's first page sets it in a group, as its other rows.
 struct DeviceSummaryCard: View {
   let summary: DeviceSummary
-  /// Its inset: the sidebar card's, or a group's row's.
-  var inset = SettingsLayout.thisMacInset
+  /// Its inset, a group's row's.
+  let inset: EdgeInsets
   /// Receives Edit…, where the card has it.
   var edit: () -> Void = {}
 
@@ -38,19 +38,6 @@ struct DeviceSummaryCard: View {
 }
 
 #if DEBUG
-  #Preview("Shared and not, dark") {
-    VStack(spacing: Spacing.m) {
-      DeviceSummaryCard(summary: PreviewStates.settingsSidebar.thisMac)
-        .cardFace(radius: Radius.group)
-      DeviceSummaryCard(summary: PreviewStates.settingsSidebarNotShared.thisMac)
-        .cardFace(radius: Radius.group)
-    }
-    .padding(MainLayout.sidebarInset)
-    .frame(width: MainLayout.sidebarWidth)
-    .background(Palette.groundRecessed)
-    .preferredColorScheme(.dark)
-  }
-
   #Preview("This iPhone at the top of Settings on iOS, light and dark") {
     LightAndDark(alignment: .top) {
       FormGroup(look: .sheet) {

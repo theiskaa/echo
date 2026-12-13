@@ -9,16 +9,17 @@ public enum SettingsLayout {
   /// Setup's icon, and the room above it.
   static let heroIcon: CGFloat = 72
   static let heroTop: CGFloat = 40
-  /// A section's row in the sidebar, as System Settings draws its own: a 20-point tile with 5 above, below and before
-  /// it, and the highlight's corners the tile's plus that inset, so the two curves run side by side.
-  static let sectionRow: CGFloat = 30
+  /// A section's row in the sidebar: 32 high, its rows touching, a 20-point icon 5 in from its highlight's edge, 8
+  /// between the icon and the name, and the highlight's corner.
+  static let sectionRow: CGFloat = 32
   static let sectionTile: CGFloat = 20
   static let sectionInset: CGFloat = 5
-  static let sectionCorner = sectionInset + sectionTile * AppIconLayout.cornerShare
-  /// This Mac's card at the sidebar's top: its tile, its inset, its gaps, and the room above it.
+  static let sectionGap: CGFloat = 8
+  static let sectionCorner: CGFloat = 8
+  /// Between the sidebar's groups of sections.
+  static let groupGap: CGFloat = 13
+  /// This device's tile on iOS's first page.
   static let thisMacTile: CGFloat = 36
-  static let thisMacInset = EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
-  static let thisMacTop = Spacing.xs
   /// The version at the sidebar's foot, in line with the sections' tiles.
   static let footInset = EdgeInsets(top: 0, leading: sectionInset, bottom: 14, trailing: sectionInset)
   /// What stands between "Settings" and the section in the title band, and the gap either side of it.

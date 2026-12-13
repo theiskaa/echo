@@ -1,13 +1,11 @@
-/// Settings' sidebar: This Mac, the sections, and the version at its foot.
+/// Settings' sidebar: the sections in their groups, and the version at its foot.
 public struct SettingsSidebarState: Equatable, Sendable {
   /// Beside the card or hidden.
   public var mode: SidebarMode
   /// The toggle's words.
   public var toggle: SidebarToggleState
-  /// This Mac, at the top.
-  public var thisMac: DeviceSummary
-  /// The sections, in order.
-  public var sections: [SettingsSectionRow]
+  /// The sections, in their groups, in order.
+  public var sections: [[SettingsSectionRow]]
   /// The section chosen.
   public var selected: SettingsSection
   /// What VoiceOver calls the list of sections.
@@ -19,15 +17,13 @@ public struct SettingsSidebarState: Equatable, Sendable {
   public init(
     mode: SidebarMode,
     toggle: SidebarToggleState,
-    thisMac: DeviceSummary,
-    sections: [SettingsSectionRow],
+    sections: [[SettingsSectionRow]],
     selected: SettingsSection,
     label: String,
     version: String
   ) {
     self.mode = mode
     self.toggle = toggle
-    self.thisMac = thisMac
     self.sections = sections
     self.selected = selected
     self.label = label
