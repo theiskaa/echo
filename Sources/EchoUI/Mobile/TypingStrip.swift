@@ -129,6 +129,7 @@ struct TypingStrip: View {
         Text(attempt.detail)
           .font(Typography.caption)
           .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
