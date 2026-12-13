@@ -58,9 +58,9 @@ extension ViewerSession {
   }
 
   /// No picture drew here though the window asked the Mac for it again, a few times: the window says this device
-  /// can't show the picture, with Try Again, as when decoding gave up, until a key frame decodes or a picture starts.
+  /// can't show the picture, with Try Again, as when decoding gave up, until a picture draws.
   public func pictureNeverDrew() {
-    watching?.couldntDecode()
+    watching?.neverDrew()
     publish()
   }
 

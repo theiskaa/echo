@@ -82,6 +82,8 @@ final class StagePane {
   // Counts each generation placed and each display switched to or resized, so what a wait for pictures tells, or a
   // timer set for it, acts only while what it was for is still the latest.
   @ObservationIgnored var placings = 0
+  // The placing a wait for a display's start counts from, while one runs.
+  @ObservationIgnored var startAwaited: Int?
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation showed it, and only over its own display.
   @ObservationIgnored var parts: [(generation: UInt32, display: UInt32, region: Region?)] = []

@@ -23,12 +23,18 @@ extension StagePane {
   @discardableResult
   func started(_ started: StreamStarted) async -> Bool {
     // The Mac shows another display: what lands at a place waits until it shows this one, and a picture of this one on
-    // its way reveals nothing meanwhile. The wait for its start begins again.
+    // its way reveals nothing meanwhile. A wait for its start goes on as it was, as the Mac offers the display before
+    // again with whatever it tells, or begins.
     if let display, started.display != display {
       input.fence.awaitDisplay()
+      let waits = startAwaited == placings
       placings &+= 1
-      swapTimer?.cancel()
-      awaitStart()
+      if waits {
+        startAwaited = placings
+      } else {
+        swapTimer?.cancel()
+        awaitStart()
+      }
       return false
     }
     moving.started()
@@ -125,9 +131,9 @@ extension StagePane {
   ///
   /// - Parameter tries: How many times the Mac is asked again at most.
   func awaitStart(tries: Int = StagePane.firstPictureTries) {
-    let placed = placings
+    startAwaited = placings
     swapTimer = after(Motion.firstPictureWait) { pane in
-      guard pane.placings == placed else {
+      guard pane.placings == pane.startAwaited else {
         return
       }
       pane.waitedForPicture(tries: tries) {

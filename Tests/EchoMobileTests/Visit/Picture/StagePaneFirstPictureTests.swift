@@ -121,6 +121,24 @@ struct StagePaneFirstPictureTests {
     #expect(told.all.count == asked)
   }
 
+  @Test("a display switched to says no picture drew in time while the Mac offers the one before again and again")
+  func startOfferedAgainSpendsTheWait() async throws {
+    let (pane, _, lost) = pane()
+    pane.show(display: builtIn)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 8, frame: 1, qp: 22))
+    let studio = DisplayInfo(id: 2, name: "", pixelWidth: 2560, pixelHeight: 1440, pointWidth: 2560, pointHeight: 1440)
+    pane.show(display: studio)
+    pane.resize(CGSize(width: 1158, height: 752), window: CGSize(width: 386, height: 251))
+    for _ in 1...((StagePane.firstPictureTries + 1) * 2) {
+      await eventually { clock.sleeping == 1 }
+      clock.advance(by: Motion.firstPictureWait / 2)
+      await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    }
+    await eventually { lost.all.count == 1 }
+  }
+
   @Test(
     "a display switched to whose picture the Mac doesn't start asks the Mac for it again, a few times, then says so"
   )
