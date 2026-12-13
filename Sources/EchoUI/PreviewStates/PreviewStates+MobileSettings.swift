@@ -167,6 +167,12 @@
             isOn: false,
             symbol: SettingsRowSymbols.leftHand
           ),
+          dragging: MenuRowState(
+            title: "Dragging",
+            choices: ["Drops after you lift", "Drops when you tap"],
+            chosen: 0,
+            symbol: SettingsRowSymbols.dragging
+          ),
           gestures: "Gestures",
           lesson: lessonAgain
         ),

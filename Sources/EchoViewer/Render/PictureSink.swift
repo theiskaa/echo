@@ -6,13 +6,16 @@ import CoreVideo
 /// generation `stream started` says the size and part of the display of.
 public struct PictureSink: Sendable {
   /// Draws a decoded picture, of the frame its tag says, and calls its third argument with the host time it reached
-  /// the screen, on no particular thread; returns whether it was drawn, and when not, never calls it.
-  public var draw: @Sendable (CVPixelBuffer, PictureTag, @escaping @Sendable (UInt64) -> Void) -> Bool
+  /// the screen and whether the GPU drew it, on no particular thread; returns whether it was sent to be drawn, and when
+  /// not, never calls it.
+  public var draw: @Sendable (CVPixelBuffer, PictureTag, @escaping @Sendable (UInt64, Bool) -> Void) -> Bool
 
   /// Creates a sink.
   ///
-  /// - Parameter draw: Draws a picture of a frame, and says when it reached the screen.
-  public init(draw: @escaping @Sendable (CVPixelBuffer, PictureTag, @escaping @Sendable (UInt64) -> Void) -> Bool) {
+  /// - Parameter draw: Draws a picture of a frame, and says when it reached the screen and whether it was drawn.
+  public init(
+    draw: @escaping @Sendable (CVPixelBuffer, PictureTag, @escaping @Sendable (UInt64, Bool) -> Void) -> Bool
+  ) {
     self.draw = draw
   }
 }

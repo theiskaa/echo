@@ -7,18 +7,31 @@ import Foundation
 // once.
 extension ViewerSession {
   // Each frame is acknowledged the moment it arrives, so the shared Mac's window opens after a trip each way and not
-  // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it.
+  // after decoding and drawing; decoding runs in its own task, so arrival times are never held up by it. Once the
+  // decoder has stopped and the frames waiting fill up, those that follow are left out until a key frame, which is
+  // asked for once, takes their place.
   nonisolated func receive(
     _ link: Link,
     into decode: FrameQueue<(Frame, FrameRecord)>
   ) async throws(LinkError) {
+    var skipping = false
     while true {
       let frame = try await link.video.receive()
       let received = HostTime.now()
       outbox.put(.frameAck(FrameAck(id: frame.id, received: received)))
-      arrivals.arrived(at: HostTime.now())
+      framesArrived.add(1, ordering: .relaxed)
       let record = FrameRecord(frame, received: received)
       measure.arrived(frame, at: received, bytes: record.bytes)
+      if frame.flags.contains(.keyFrame) {
+        skipping = false
+      } else if skipping || FrameBacklog.full(decode.count) {
+        if !skipping, asks.withLock({ $0.decodes }) {
+          Log.picture.error("The decoder stopped with \(decode.count) frames waiting: asked for a key frame")
+          try await link.control.send(.keyFrameRequest(KeyFrameRequest(generation: frame.generation)))
+        }
+        skipping = true
+        continue
+      }
       decode.put((frame, record))
     }
   }
@@ -39,8 +52,6 @@ extension ViewerSession {
       let newest = FrameBacklog.draws(behind: waiting, undrawn: lastDrawn.map { now - $0 })
       if newest {
         lastDrawn = now
-      } else {
-        arrivals.skipped()
       }
       if FrameBacklog.overruns(waiting), !askedKey, asks.withLock({ $0.decodes }) {
         askedKey = true
@@ -152,20 +163,24 @@ extension ViewerSession {
   }
 
   // What a picture the sink took tells: the session's picture is drawn, on the session. Only a picture the window's
-  // gate let through and the layer took counts, never one only meant to draw.
-  nonisolated var drawnHere: @Sendable () -> Void {
-    { [weak self] in
+  // gate let through and the GPU drew counts, never one only meant to draw.
+  nonisolated var drawnHere: @Sendable (PictureTag) -> Void {
+    { [weak self] tag in
       // Unstructured: the render queue tells the session, never waits for it.
-      Task { await self?.pictureDrawn() }
+      Task { await self?.pictureDrawn(tag) }
     }
   }
 
-  // A frame of this session reached the window: from now on it shows the picture rather than Connecting.
-  func pictureDrawn() {
-    guard watching?.pictureShown == false else {
+  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, and input
+  // that lands at a place goes to the display it is of.
+  func pictureDrawn(_ tag: PictureTag) {
+    let stream = watching?.stream
+    let display = stream?.generation == tag.generation ? stream?.display : watching?.drawnDisplay
+    guard watching?.pictureShown == false || watching?.drawnDisplay != display else {
       return
     }
     watching?.pictureShown = true
+    watching?.drawnDisplay = display
     publish()
   }
 
@@ -176,9 +191,6 @@ extension ViewerSession {
     let summary = stats.summary(at: HostTime.now())
     if let summary, summary.framesPerSecond > 0 {
       Log.picture.notice("Shown: \(summary.logLine, privacy: .public)")
-    }
-    if let line = arrivals.line() {
-      Log.picture.notice("Arrived: \(line, privacy: .public)")
     }
     if let line = measure.line(at: HostTime.now()) {
       Log.picture.notice("Measured: \(line, privacy: .public)")

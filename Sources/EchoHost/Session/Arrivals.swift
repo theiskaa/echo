@@ -242,7 +242,7 @@ struct Arrivals {
     Log.files.notice(
       """
       Let go on \(spot?.kind ?? "no screen", privacy: .public), still there \(still, privacy: .public), \
-      controlling \(controlling, privacy: .public): \(String(describing: placement), privacy: .public)
+      controlling \(controlling, privacy: .public): \(placement.logged, privacy: .public)
       """
     )
     if placement == .post, let point {

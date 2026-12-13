@@ -70,7 +70,7 @@
         followPointer(nil)
         return
       }
-      input.move(to: hover.location(in: canvas), in: canvas.bounds.size)
+      input.move(to: pictureLocation(hover), in: canvas.bounds.size)
       followPointer(at)
     }
 
@@ -78,7 +78,7 @@
       guard let input = pane?.input else {
         return
       }
-      let point = press.location(in: canvas)
+      let point = pictureLocation(press)
       let size = canvas.bounds.size
       switch press.state {
       case .began:
@@ -106,7 +106,7 @@
         return
       }
       let button = PointerButton.wire(tap.buttonMaskRequired.rawValue)
-      let point = tap.location(in: canvas)
+      let point = pictureLocation(tap)
       let size = canvas.bounds.size
       click(button, at: point, in: size, by: .keyOrClick)
       input.release(button, at: point, in: size)

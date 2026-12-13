@@ -240,6 +240,11 @@ final class PictureView: NSView {
       super.scrollWheel(with: event)
       return
     }
+    // Where the wheel is goes first, as a gesture begins and with each step of a mouse's wheel: the other Mac scrolls
+    // what is under its pointer, which control taken by the keyboard or a new display left elsewhere.
+    if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
+      sendPointer(at: convert(event.locationInWindow, from: nil))
+    }
     send(
       .scroll(
         InputMapping.scroll(

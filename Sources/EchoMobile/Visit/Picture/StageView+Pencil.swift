@@ -48,7 +48,7 @@
 
     // At 100% a stroke near an edge glides the picture, as a finger's drag does.
     @objc private func pencilPressed(_ press: UILongPressGestureRecognizer) {
-      let point = press.location(in: canvas)
+      let point = pictureLocation(press)
       let size = canvas.bounds.size
       switch press.state {
       case .began:
@@ -74,7 +74,7 @@
       guard hover.state == .began || hover.state == .changed, onPicture(hover.location(in: self)) else {
         return
       }
-      let point = hover.location(in: canvas)
+      let point = pictureLocation(hover)
       let size = canvas.bounds.size
       pane?.input.move(to: point, in: size, by: .touch)
       showDrawnPointer(at: point, in: size)

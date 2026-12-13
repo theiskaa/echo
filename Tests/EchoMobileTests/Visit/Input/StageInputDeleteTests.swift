@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -148,7 +149,7 @@ struct StageInputDeleteTests {
   func windowResignedKeyLetsUp() throws {
     let (input, sent) = StageInput.controlling()
     _ = input.began(.test(4))
-    input.windowResignedKey()
+    input.windowResignedKey(in: CGSize(width: 400, height: 300))
     #expect(try sent.all == [.key(0x00, true), .key(0x00, false)])
   }
 

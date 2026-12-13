@@ -1,0 +1,62 @@
+import EchoLink
+import EchoTestSupport
+import EchoViewer
+import EchoWire
+import Testing
+
+@testable import EchoFront
+
+/// Input that lands at a place, as a display of the Mac's is switched to.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct VisitDisplayInputTests {
+  // The visits' waits, which pass only as a test moves it.
+  private let clock = ManualClock()
+  private let homeKey = KeyHash.sample("Home")
+  private let studioKey = KeyHash.sample("Studio")
+  private let first = DisplayInfo(id: 1, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+  private let second = DisplayInfo(id: 2, name: "", pixelWidth: 64, pixelHeight: 64, pointWidth: 32, pointHeight: 32)
+
+  @Test(
+    "a press made once another display is asked for waits for that display's picture, never landing on the one before",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func pressWaitsForTheDisplayAsked() async throws {
+    let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
+    defer { close() }
+    let studio = PairedMac(name: "Studio", address: "Studio.local", key: studioKey, mayConnectHere: false)
+    let front = try await RecordedFront.home(paired: [studio], dials: [.success(link)])
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await mac.welcome()
+    try await mac.control.send(.displays(Displays(firstOf: [first, second])))
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 1, display: 1, width: 64, height: 64)))
+    try await mac.video.send(.picture())
+    await eventually { visit.state.placesInput }
+    visit.send(.control)
+    let input = try #require(visit.input)
+    let press = try #require(Click(button: 1, down: true, count: 1, x: 10, y: 10))
+    let key = try #require(Key(code: 0, down: true, modifiers: []))
+    visit.send(.showDisplay(1))
+    input.input(.click(press))
+    input.input(.key(key))
+    // Input goes in order, so the key coming first says the press never went.
+    #expect(try await Self.next(on: mac) == "key")
+    try await mac.control.send(.streamStarted(StreamStarted(generation: 2, display: 2, width: 64, height: 64)))
+    try await mac.video.send(.picture(id: 2, generation: 2))
+    await eventually { visit.state.placesInput }
+    input.input(.click(press))
+    #expect(try await Self.next(on: mac) == "click")
+  }
+
+  // The kind of the next key or click the Mac gets, past the acknowledgements of frames and anything else.
+  private static func next(on mac: Link) async throws -> String {
+    while true {
+      switch try await mac.input.receive() {
+      case .key: return "key"
+      case .click: return "click"
+      default: continue
+      }
+    }
+  }
+}

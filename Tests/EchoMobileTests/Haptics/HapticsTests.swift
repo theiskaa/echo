@@ -78,6 +78,16 @@ struct HapticsTests {
     #expect(heard.played == [.selection, .light, .selection])
   }
 
+  @Test("a double click is felt twice, however quick")
+  func doubleClickFeltTwice() {
+    var now = Duration.zero
+    let haptics = haptics { now }
+    haptics.feel(.click)
+    now += .milliseconds(60)
+    haptics.feel(.click)
+    #expect(heard.played == [.light, .light])
+  }
+
   @Test("readying a few moments readies each haptic they play once")
   func ready() {
     let haptics = haptics { .zero }

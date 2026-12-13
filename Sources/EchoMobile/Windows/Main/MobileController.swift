@@ -305,6 +305,7 @@ final class MobileController {
           pointing: preferences.pointingDefault,
           tracking: preferences.trackingSpeed,
           leftHanded: preferences.padPlaces.leftHanded,
+          dragLock: preferences.dragLock,
           picks: preferences.pointing,
           saveEnergy: preferences.saveEnergy,
           sleepsSooner: kind.sleepsSoonerInLowPowerMode,
@@ -539,6 +540,8 @@ final class MobileController {
       preferences.trackingSpeed = TrackingSpeed(step: step)
     case .leftHanded(let on):
       preferences.padPlaces.leftHanded = on
+    case .dragging(let place):
+      preferences.dragLock = MobileSettingsPresenter.dragLock(place)
     case .toggleControl:
       uncoverToControl()
       stage?.pane.input.toggleFromMenu()

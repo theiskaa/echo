@@ -34,6 +34,11 @@ struct InputState: Equatable {
     }
   }
 
+  /// Every button held came up.
+  mutating func buttonsUp() {
+    buttons = []
+  }
+
   /// The keys and buttons still down, to let go of: keys first, so no modifier stays down behind a button.
   var held: (keys: [UInt16], buttons: [UInt8]) {
     (keys.sorted(), buttons.sorted())

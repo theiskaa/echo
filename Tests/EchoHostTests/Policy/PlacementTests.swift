@@ -29,4 +29,9 @@ struct PlacementTests {
     #expect(Placement.instead(of: nil) == .reveal)
     #expect(Placement.first(at: nil, now: nil, controlling: true) == .reveal)
   }
+
+  @Test("a placement is logged by its kind, never by the folder's path")
+  func loggedWithoutPath() {
+    #expect(Placement.save(Self.projects).logged == "save")
+  }
 }

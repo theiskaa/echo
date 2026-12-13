@@ -180,6 +180,18 @@ enum MobileSettingsWords {
     localized: "The pad's right-click corner is on its left.",
     comment: "Settings › Touch: under Left Hand, what it does"
   )
+  static let dragging = String(
+    localized: "Dragging",
+    comment: "Settings › Touch: the menu of when a drag on the trackpad drops"
+  )
+  static let dragDropsAfterLift = String(
+    localized: "Drops after you lift",
+    comment: "Settings › Touch › Dragging: a drag drops a moment after the finger lifts"
+  )
+  static let dragDropsOnTap = String(
+    localized: "Drops when you tap",
+    comment: "Settings › Touch › Dragging: a drag holds after the finger lifts until a tap"
+  )
   static let gestures = String(
     localized: "Gestures",
     comment: "Settings › Touch: the row that opens the gestures on the Mac's picture"

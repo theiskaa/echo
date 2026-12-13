@@ -1,0 +1,47 @@
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+struct PadMeasureTests {
+  private let landed = Duration.seconds(10)
+
+  @Test("a stroke's line says when the pointer first moved, what was decided and when, and how far it went")
+  func strokeLine() throws {
+    var measure = PadMeasure()
+    measure.landed(.pointer(Click.primary), at: landed)
+    measure.moved(by: 3, at: landed + .milliseconds(20))
+    measure.decided(.move, at: landed + .milliseconds(25))
+    measure.moved(by: 4, at: landed + .milliseconds(33))
+    let lifted = measure.lifted(at: landed + .milliseconds(120))
+    let line = try #require(lifted)
+    #expect(line.hasPrefix("run=trackpad side=pad stroke=pad fingers=1 "))
+    #expect(line.contains(" afterTap=- first=20 decided=move@25 travel=7 lifted=120 "))
+  }
+
+  @Test("a stroke after a tap says how long after the tap's lift it landed, and a second finger counts")
+  func afterTap() throws {
+    var measure = PadMeasure()
+    measure.landed(.pointer(Click.primary), at: landed)
+    measure.decided(.tap, at: landed + .milliseconds(80))
+    _ = measure.lifted(at: landed + .milliseconds(80))
+    measure.landed(.pointer(Click.primary), at: landed + .milliseconds(230))
+    measure.landed(.pointer(Click.primary), at: landed + .milliseconds(240))
+    let lifted = measure.lifted(at: landed + .milliseconds(300))
+    let line = try #require(lifted)
+    #expect(line.contains(" fingers=2 "))
+    #expect(line.contains(" afterTap=150 first=- decided=nothing@70 "))
+  }
+
+  @Test("a coast's line counts its steps and says what ended it, once")
+  func coastLine() throws {
+    var measure = PadMeasure()
+    measure.coasted(at: landed)
+    measure.coasted(at: landed + .milliseconds(16))
+    let ended = measure.coastEnded(.brake, at: landed + .milliseconds(20))
+    let line = try #require(ended)
+    #expect(line.hasPrefix("run=trackpad side=coast steps=2 span=20 ended=brake gaps=1/"))
+    let again = measure.coastEnded(.cut, at: landed + .milliseconds(30))
+    #expect(again == nil)
+  }
+}

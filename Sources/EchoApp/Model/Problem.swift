@@ -10,6 +10,8 @@ enum Problem: Equatable, CustomStringConvertible {
   case pairAgain
   /// The saved list of paired Macs was lost, so the Macs paired before must pair again.
   case listLost
+  /// The person's saved choices couldn't be read as kept at launch.
+  case choicesUnread
 
   /// The sentence Setup and Settings show.
   var description: String {
@@ -18,6 +20,7 @@ enum Problem: Equatable, CustomStringConvertible {
     case .reopenFailed: MenuWords.reopenFailed
     case .pairAgain: LinkError.keyMoved.description
     case .listLost: MenuWords.listLost
+    case .choicesUnread: MenuWords.choicesUnread
     }
   }
 }

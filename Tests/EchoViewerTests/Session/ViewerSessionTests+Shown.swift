@@ -18,9 +18,12 @@ extension ViewerSessionTests {
     let takes = Recorder<Bool>()
     // A window whose gate is held, as before the stage places its generation: every draw is tried, and none taken
     // until the gate lets it through.
-    let sink = PictureSink { _, _, _ in
+    let sink = PictureSink { _, _, landed in
       let took = takes.last == true
       draws.record(took)
+      if took {
+        landed(HostTime.now(), true)
+      }
       return took
     }
     await session.show(with: sink)

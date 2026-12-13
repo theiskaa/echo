@@ -117,12 +117,14 @@ final class PicturePane: NSView {
     return convert(card.cardFrame, to: view)
   }
 
-  /// A visit begins here: the window is left out of the picture this Mac shares before the pane shows, everything of
-  /// the last visit is forgotten, and input goes through `input`. Whoever starts a visit calls this once.
+  /// A visit begins here: the window is left out of the picture this Mac shares before the pane shows, its picture
+  /// hidden until every picture running here has left the window out, everything of the last visit is forgotten, and
+  /// input goes through `input`. Whoever starts a visit calls this once.
   ///
   /// - Parameter input: Where the visit's input goes.
   func begin(_ input: VisitInput) {
-    leftOut.leaveOut(host.window())
+    picture.metalLayer.opacity = 0
+    leaveOut()
     report.newVisit()
     display = nil
     chrome = nil
@@ -151,6 +153,21 @@ final class PicturePane: NSView {
     host.cardMoved()
     host.ended()
     leftOut.putBack()
+  }
+
+  // A visit begun before the window was made is left out as the pane gets one.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if !isHidden, picture.metalLayer.opacity == 0 {
+      leaveOut()
+    }
+  }
+
+  // The window is left out of the picture this Mac shares, and the picture shows once every picture running has.
+  private func leaveOut() {
+    leftOut.leaveOut(host.window()) { [weak self] in
+      self?.picture.metalLayer.opacity = 1
+    }
   }
 
   /// Routes input again, as the window became key or stopped being key.

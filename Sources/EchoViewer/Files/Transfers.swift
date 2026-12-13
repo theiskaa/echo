@@ -200,10 +200,10 @@ public actor Transfers {
 
   // Sends a job, from the start or taken up, and does what ``CutRule`` says once its stream ended: on this session at
   // once, or kept for the next.
-  private func run(_ job: TransferJob, on link: Link) async {
+  private func run(_ job: TransferJob, on link: Link, again: Bool = false) async {
     var job = job
     var shown = job.report
-    start(&shown, holding: job.drop.hold)
+    start(&shown, holding: job.drop.hold, again: again)
     let resuming = job.cut != nil
     let end: FileEnd
     if let cut = job.cut {
@@ -216,12 +216,16 @@ public actor Transfers {
       shown.stage = latest
     }
     let linkEnded = await Self.ended(link, after: end, pause: pause)
-    let next = CutRule.next(
+    var next = CutRule.next(
       after: end,
       resumable: job.drop.purpose == .dropped,
       resuming: resuming,
       sessionEnding: Task.isCancelled || linkEnded
     )
+    // A cancel the link cut short still ends it: nothing cancelled goes again.
+    if next != .end(end), queue.withLock({ [cut = job.cut] in $0.cancelledRun(cut: cut) }) {
+      next = .end(.failed(.cancelled))
+    }
     job.shown = shown
     switch next {
     case .end(let end):
@@ -232,10 +236,10 @@ public actor Transfers {
       job.cut = resumes ? job.cut : nil
       keep(job, &shown)
     case .resumeNow:
-      await run(job, on: link)
+      await run(job, on: link, again: true)
     case .sendAgain:
       job.cut = nil
-      await run(job, on: link)
+      await run(job, on: link, again: true)
     }
   }
 
@@ -250,8 +254,8 @@ public actor Transfers {
       }
     shown.stage = .paused(sent: sent, of: total)
     job.shown = shown
-    guard queue.withLock({ [job, shown] in $0.keep(job, shown: shown) }) else {
-      end(job, .dropped)
+    if let ended = queue.withLock({ [job, shown] in $0.keep(job, shown: shown) }) {
+      end(job, ended)
       return
     }
     report(shown)
@@ -269,8 +273,8 @@ public actor Transfers {
 
   // A new run of a transfer: nothing cancelled yet, and the paste it is, if it is one. One that had got somewhere
   // keeps its card, which says how far, until it sends again.
-  private func start(_ shown: inout TransferReport, holding: Int?) {
-    queue.withLock { $0.start(holding: holding) }
+  private func start(_ shown: inout TransferReport, holding: Int?, again: Bool) {
+    queue.withLock { $0.start(holding: holding, again: again) }
     guard case .reading = shown.stage else {
       return
     }

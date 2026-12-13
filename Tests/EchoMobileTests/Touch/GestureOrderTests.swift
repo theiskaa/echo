@@ -77,18 +77,14 @@ struct GestureOrderTests {
     #expect(StageGesture.pointerDevice.fingers == nil)
   }
 
-  @Test("the edge swipe and Trackpad mode's pointer move are never on together")
-  func modes() {
-    for mode in [TouchMode.touch, .trackpad] {
-      for controlling in [true, false] {
-        let edge = GestureOrder.isOn(.edgeSwipe, controlling: controlling, mode: mode)
-        let move = GestureOrder.isOn(.pointerMove, controlling: controlling, mode: mode)
-        #expect(!(edge && move))
-      }
+  @Test("controlling in Trackpad mode no gesture of one finger is on, its stroke decided by its own samples")
+  func trackpadOneFinger() {
+    let one = all.filter { $0.fingers == 1 && GestureOrder.isOn($0, controlling: true, mode: .trackpad) }
+    #expect(one.isEmpty)
+    for gesture in [StageGesture.tap, .hold, .edgeSwipe, .slide] {
+      #expect(GestureOrder.isOn(gesture, controlling: true, mode: .touch))
     }
-    #expect(GestureOrder.isOn(.edgeSwipe, controlling: true, mode: .touch))
-    #expect(GestureOrder.isOn(.pointerMove, controlling: true, mode: .trackpad))
-    #expect(!GestureOrder.isOn(.pictureScroll, controlling: true, mode: .trackpad))
+    #expect(GestureOrder.isOn(.tap, controlling: false, mode: .trackpad))
   }
 
   @Test("controlling in Touch mode one finger slides and two pan the picture, and neither is on in Trackpad mode")
@@ -107,12 +103,6 @@ struct GestureOrderTests {
   func twoFingersScroll() {
     #expect(GestureOrder.twoFingersScroll(.trackpad))
     #expect(!GestureOrder.twoFingersScroll(.touch))
-  }
-
-  @Test("a hold waits half a second in Touch mode, as its ring fills, and as long as a key's hold in Trackpad mode")
-  func holdTimes() {
-    #expect(StageGesture.holdTime(.touch) == .milliseconds(500))
-    #expect(StageGesture.holdTime(.trackpad) == StageGesture.holdTime)
   }
 
   @Test("while watching only the taps, the pinch, the picture's own pan, a trackpad's and the system's gestures are on")

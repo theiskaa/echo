@@ -16,8 +16,16 @@ struct ClickCountTests {
     #expect(clicks.release(primary) == 1)
     #expect(clicks.press(primary, at: CGPoint(x: 102, y: 103), time: .milliseconds(450), reach: near) == 2)
     #expect(clicks.release(primary) == 2)
-    #expect(clicks.press(primary, at: CGPoint(x: 104, y: 103), time: .milliseconds(900), reach: near) == 3)
+    #expect(clicks.press(primary, at: CGPoint(x: 101, y: 103), time: .milliseconds(900), reach: near) == 3)
     #expect(clicks.release(primary) == 3)
+  }
+
+  @Test("a row is measured from its first click, so clicks creeping toward the next target start again at one")
+  func fromFirst() {
+    var clicks = ClickCount()
+    _ = clicks.press(primary, at: here, time: .zero, reach: near)
+    #expect(clicks.press(primary, at: CGPoint(x: 103, y: 100), time: .milliseconds(200), reach: near) == 2)
+    #expect(clicks.press(primary, at: CGPoint(x: 106, y: 100), time: .milliseconds(400), reach: near) == 1)
   }
 
   @Test("a click too late or too far starts again at one")

@@ -6,7 +6,9 @@
   /// the stage's gestures and none of them waits for it. It tells each finger's landing, how far the fingers' middle
   /// moved in the window, and each lift, with the touches' own times, which is what the fingers' count is kept by
   /// (``FingerGestures``): the stage's gestures each see only their own fingers, and none says when one lifts. It
-  /// tells where each finger is as well, which the trackpad's lights follow.
+  /// tells each finger's own places with their own times, every coalesced one, and where it lifted, which Trackpad
+  /// mode's stroke on the pad is decided by (``OneFinger``), and where each finger is, which the trackpad's lights
+  /// follow.
   final class FingerWatch: UIGestureRecognizer {
     /// A finger landed, at this time.
     var landed: (Duration) -> Void = { _ in }
@@ -14,6 +16,11 @@
     var travelled: (CGPoint, Duration) -> Void = { _, _ in }
     /// A finger lifted, or its touch was cancelled, at this time.
     var lifted: (Duration) -> Void = { _ in }
+    /// A finger moved: its touch, and each of its places since the last in the watched view, at their own times.
+    var sampled: (ObjectIdentifier, [FingerSample]) -> Void = { _, _ in }
+    /// A finger lifted, or its touch was cancelled: its touch, where and when, and whether it was cancelled. Told
+    /// before its lift is counted.
+    var ended: (ObjectIdentifier, FingerSample, Bool) -> Void = { _, _, _ in }
     /// Where each finger down is now in the watched view, by its touch, told as any lands, moves or lifts while
     /// ``placing`` says.
     var placed: ([ObjectIdentifier: CGPoint]) -> Void = { _ in }
@@ -48,6 +55,8 @@
         let here = touch.location(in: nil)
         let before = touch.previousLocation(in: nil)
         moved = CGPoint(x: moved.x + here.x - before.x, y: moved.y + here.y - before.y)
+        let coalesced = event.coalescedTouches(for: touch) ?? [touch]
+        sampled(ObjectIdentifier(touch), coalesced.map(sample))
       }
       let count = CGFloat(fingers.count)
       travelled(CGPoint(x: moved.x / count, y: moved.y / count), .seconds(event.timestamp))
@@ -55,11 +64,11 @@
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-      lift(touches, at: event.timestamp)
+      lift(touches, at: event.timestamp, cancelled: false)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-      lift(touches, at: event.timestamp)
+      lift(touches, at: event.timestamp, cancelled: true)
     }
 
     // The watch was ended from outside with fingers still down, as when it is turned off: they count as lifted, so
@@ -67,23 +76,30 @@
     override func reset() {
       super.reset()
       let now = ProcessInfo.processInfo.systemUptime
-      let down = fingers.count
+      let down = fingers
       fingers.removeAll()
-      for _ in 0..<down {
+      for touch in down {
+        ended(ObjectIdentifier(touch), FingerSample(point: touch.location(in: view), time: .seconds(now)), true)
         lifted(.seconds(now))
       }
       place()
     }
 
     // Fingers lifted; with none left the watch is over, and is made ready for the next.
-    private func lift(_ touches: Set<UITouch>, at time: TimeInterval) {
+    private func lift(_ touches: Set<UITouch>, at time: TimeInterval, cancelled: Bool) {
       for touch in touches where fingers.remove(touch) != nil {
+        ended(ObjectIdentifier(touch), FingerSample(point: touch.location(in: view), time: .seconds(time)), cancelled)
         lifted(.seconds(time))
       }
       place()
       if fingers.isEmpty {
         state = .failed
       }
+    }
+
+    // One place of a finger, in the watched view, at its own time.
+    private func sample(_ touch: UITouch) -> FingerSample {
+      FingerSample(point: touch.location(in: view), time: .seconds(touch.timestamp))
     }
 
     /// Tells where the fingers down are again, though none moved, as when what their lights show changes.

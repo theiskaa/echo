@@ -28,6 +28,9 @@ nonisolated struct TouchInput {
   var cursor = TouchCursor()
   /// The Mac trackpad's system swipes, and what the last left open.
   var swipe = SystemSwipe()
+  /// Whether the Mac was told where its pointer is since the session or the display shown last changed: until it is,
+  /// it scrolls nowhere, or where the pointer was on another display.
+  var pointerTold = false
 
   /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the pointer in Trackpad mode.
   ///
@@ -52,8 +55,10 @@ nonisolated struct TouchInput {
     switch message {
     case .pointer(let moved):
       cursor.put(x: moved.x, y: moved.y)
+      pointerTold = true
     case .click(let click):
       cursor.put(x: click.x, y: click.y)
+      pointerTold = true
     default:
       break
     }

@@ -7,9 +7,9 @@ import Synchronization
 /// Posts the viewer's input on this Mac, in order, from its own task: to the session event tap only, and nothing while
 /// the screen is locked. The session decides whether this viewer may control the Mac. What it posts is tagged, and the
 /// app drops tagged events that reach Echo's own windows. A system action is carried out in its turn, by opening its
-/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. A held key's
-/// key that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a repeat
-/// only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
+/// app or posting its shortcut, and one that can't be is refused rather than typed into the app in front. Anything
+/// that waited behind something slow, as a drop, goes only if no release, lock or end came meanwhile, and a held key's
+/// repeat only if nothing newer of its key did (``WaitingRepeats``); repeats go no faster than this Mac's own
 /// (``RepeatSpacing``).
 actor InputPoster {
   private enum Order {
@@ -40,6 +40,7 @@ actor InputPoster {
   private var locked = false
   private var at: CGPoint?
   private var remainder: (x: Double, y: Double) = (0, 0)
+  private var scrolls = ScrollSequences()
 
   /// Creates the poster; fails when macOS gives no event source.
   ///
@@ -171,20 +172,27 @@ actor InputPoster {
       guard !locked else {
         return
       }
-      if case .key(let key) = message, let ticket, !goes(key, ticket) {
+      if let ticket, !goes(message, ticket) {
         return
       }
       switch message {
       case .clipboard(let text):
         await clipboard.write(text)
       case .systemAction(let request):
-        await carryOut(request.action)
+        await carryOut(request.action, ticket)
       default:
         deliver(message)
       }
     case .pace(let pace):
       spacing.pace = pace
     case .show(let display):
+      // Another display: a button held and what scrolled on the one before end there, and nothing is posted at its
+      // last point again.
+      if display != self.display {
+        releaseButtons()
+        closeScrolls()
+        at = nil
+      }
       self.display = display
     case .layout(let table):
       self.table = table
@@ -213,7 +221,8 @@ actor InputPoster {
   // Apps is opened; a shortcut macOS's list can judge goes only when it is on there, read afresh, and the others go
   // unchecked. The shortcut goes as a keyboard types it, its modifiers' own keys around it, outside what the viewer
   // holds, which the session is left with.
-  private func carryOut(_ action: SystemAction) async {
+  // A shortcut read for while a release came goes no more.
+  private func carryOut(_ action: SystemAction, _ ticket: WaitingRepeats.Ticket?) async {
     switch SystemActions.route(action) {
     case .open(let app):
       guard await opening.open(app) else {
@@ -227,6 +236,9 @@ actor InputPoster {
           return
         }
       }
+      if let ticket, locked || waiting.withLock({ $0.isStale(ticket) }) {
+        return
+      }
       if SystemActions.followsPointer(action) {
         pointerOntoShown()
       }
@@ -236,9 +248,12 @@ actor InputPoster {
     }
   }
 
-  // Whether a key goes at its turn: none that something queued after it made stale, and a repeat only no sooner than
-  // this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
-  private func goes(_ key: Key, _ ticket: WaitingRepeats.Ticket) -> Bool {
+  // Whether a message goes at its turn: none that something queued after it made stale, and a key's repeat only no
+  // sooner than this Mac's own interval after the last; the first down of a key starts the count, and its up ends it.
+  private func goes(_ message: InputMessage, _ ticket: WaitingRepeats.Ticket) -> Bool {
+    guard case .key(let key) = message else {
+      return !waiting.withLock { $0.isStale(ticket) }
+    }
     guard !waiting.withLock({ $0.isStale(ticket, of: key.code) }) else {
       return false
     }
@@ -274,20 +289,38 @@ actor InputPoster {
       let repeating = state.note(message)
       event = InputEvents.key(key, repeating: repeating, source: source)
     case .pointer(let pointer):
-      at = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds)
-      event = at.flatMap { point in
-        InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
-      }
-    case .click(let click):
-      at = PointerMap.point(x: click.x, y: click.y, on: bounds)
-      guard let point = at else {
+      // A display that went keeps the last point it had, where a held button still comes up.
+      guard let point = PointerMap.point(x: pointer.x, y: pointer.y, on: bounds) else {
         return
       }
+      at = point
+      event = InputEvents.move(to: point, buttons: pointer.buttons, modifiers: state.modifiers, source: source)
+    case .click(let click):
+      // A release whose display went comes up at the last point there, so no button stays down; one of a button not
+      // held, which came up already, goes nowhere.
+      guard click.down || state.held.buttons.contains(click.button) else {
+        return
+      }
+      let mapped = PointerMap.point(x: click.x, y: click.y, on: bounds)
+      guard let point = mapped ?? (click.down ? nil : lastPoint) else {
+        return
+      }
+      at = point
       state.note(message)
       event = InputEvents.click(click, at: point, modifiers: state.modifiers, source: source)
     case .scroll(let scroll):
+      guard scrolls.admits(scroll) else {
+        return
+      }
+      // A new sequence keeps nothing of what the last left short of a whole point.
+      if scroll.phase == .began || scroll.phase == .mayBegin {
+        remainder = (0, 0)
+      }
       event = at.flatMap {
         InputEvents.scroll(scroll, at: $0, modifiers: state.modifiers, remainder: &remainder, source: source)
+      }
+      if event != nil {
+        measured(scrolls.posted(scroll, at: elapsed()))
       }
     case .text(let text):
       // The key it may become goes down and up at once, so nothing of it is noted as held.
@@ -306,18 +339,53 @@ actor InputPoster {
     }
   }
 
+  // A debug build logs what its sequences of scrolls did, so a trial's can be read afterwards.
+  private func measured(_ lines: [String]) {
+    #if DEBUG
+      for line in lines {
+        Log.picture.notice("Measured: \(line, privacy: .public)")
+      }
+    #endif
+  }
+
+  // Every scroll sequence still open closes where it was posted, once, with nothing left over for the next.
+  private func closeScrolls() {
+    if let point = at {
+      for scroll in scrolls.closing {
+        if let event = InputEvents.scroll(scroll, at: point, modifiers: [], remainder: &remainder, source: source) {
+          send(event)
+          measured(scrolls.posted(scroll, at: elapsed()))
+        }
+      }
+    }
+    scrolls = ScrollSequences()
+    remainder = (0, 0)
+  }
+
+  // Where a held button comes up when no point of the display shown is known: the last posted, else where the pointer
+  // is now.
+  private var lastPoint: CGPoint? {
+    at ?? CGEvent(source: nil)?.location
+  }
+
   private func release() {
+    closeScrolls()
     spacing.letGo()
-    let held = state.held
-    for code in held.keys {
+    for code in state.held.keys {
       if let key = Key(code: code, down: false, modifiers: []),
         let event = InputEvents.key(key, repeating: false, source: source)
       {
         send(event)
       }
     }
-    if let point = at {
-      for button in held.buttons {
+    releaseButtons()
+    state = InputState()
+  }
+
+  // Every button held comes up where the pointer last was.
+  private func releaseButtons() {
+    if let point = lastPoint {
+      for button in state.held.buttons {
         if let click = Click(button: button, down: false, count: 1, x: 0, y: 0),
           let event = InputEvents.click(click, at: point, modifiers: [], source: source)
         {
@@ -325,6 +393,6 @@ actor InputPoster {
         }
       }
     }
-    state = InputState()
+    state.buttonsUp()
   }
 }

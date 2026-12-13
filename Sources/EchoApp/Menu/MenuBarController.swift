@@ -260,7 +260,7 @@ final class MenuBarController: NSObject {
       settle.timingFunction = .strong
       layer.add(settle, forKey: nil)
     }
-    button.alphaValue = 1
+    button.alphaValue = state == .notShared ? Motion.glyphNotShared : 1
     guard state == .connecting else {
       return
     }

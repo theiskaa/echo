@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
@@ -138,7 +139,7 @@ struct StageInputOwnershipTests {
     _ = input.began(.test(leftShift, shift))
     input.tapRow(.shift)
     _ = input.began(.test(hardwareCapsLock, shift | capsLock))
-    input.windowResignedKey()
+    input.windowResignedKey(in: CGSize(width: 400, height: 300))
     _ = input.ended(.test(leftShift))
     #expect(presses(of: KeyCode.leftShift, in: sent) == [true, false])
     #expect(presses(of: KeyCode.capsLock, in: sent) == [true, false])

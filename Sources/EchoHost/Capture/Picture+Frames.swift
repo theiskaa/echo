@@ -83,11 +83,7 @@ extension Picture {
     case .sent(var frame):
       frame.notes = line.notes(started: started, at: frame.encodedAt)
       emit(frame)
-      let lines = line.tallied(frame, as: request, started: started)
-      if let sent = lines.sent {
-        Log.picture.notice("Sent: \(sent, privacy: .public)")
-      }
-      if let spacing = lines.spacing {
+      if let spacing = line.tallied(frame, as: request) {
         Log.picture.notice("Spacing: \(spacing, privacy: .public)")
       }
     }
@@ -129,7 +125,7 @@ extension Picture {
     }
     // No picture without an encoder: halted at once, so samples still arriving go nowhere, and the stream stops,
     // as on every other way a picture fails. A new viewport from the viewer starts it again.
-    Log.picture.error("A new encoder couldn't be made; the picture stops")
+    Log.picture.error("A new encoder couldn't be made, or new ones encoded nothing; the picture stops")
     // The stream is taken now, so a start that is under way keeps the stream it is making.
     let running = change { $0.stop() }
     notify(.pictureFailed)

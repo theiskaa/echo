@@ -7,8 +7,8 @@ struct FingerHoldTests {
   func asideHolds() {
     var hold = FingerHold()
     #expect(hold.takes(watches: false))
-    let began = hold.landedAside()
-    let again = hold.landedAside()
+    let began = hold.holdOff()
+    let again = hold.holdOff()
     #expect(began)
     #expect(!again)
     #expect(!hold.takes(watches: false))

@@ -36,6 +36,8 @@ final class ViewerMeasure: Sendable {
     var present = Spread(.time)
     var glass = Spread(.time)
     var roundTrip = Spread(.time)
+    // How frames clumped as they arrived; a clump still arriving counts in the next line.
+    var clumps = Clumps()
   }
 
   private let counts = Mutex(Counts())
@@ -73,6 +75,7 @@ final class ViewerMeasure: Sendable {
       counts.repairs += frame.flags.contains(.sharpening) ? 1 : 0
       counts.bytes += bytes
       counts.largest = max(counts.largest, bytes)
+      counts.clumps.add(at: received)
       guard let offset = counts.offset else {
         counts.unaligned += 1
         return
@@ -148,13 +151,14 @@ final class ViewerMeasure: Sendable {
     let tally =
       "frames=\(counts.frames) keys=\(counts.keys) repairs=\(counts.repairs) kb=\(counts.bytes / kilobyte) "
       + "largest=\(counts.largest / kilobyte) skipped=\(counts.skipped) dropped=\(counts.dropped - counts.droppedBefore) "
-      + "unaligned=\(counts.unaligned)"
+      + "unaligned=\(counts.unaligned) clumps=\(counts.clumps.take())"
     let stages =
       "transit=\(counts.transit.line) age=\(counts.age.line) queued=\(counts.queued.line) "
       + "behind=\(counts.behind.line) decode=\(counts.decode.line) present=\(counts.present.line) "
       + "glass=\(counts.glass.line) rtt=\(counts.roundTrip.line)"
-    let kept = (offset: counts.offset, dropped: counts.dropped)
+    let kept = (offset: counts.offset, dropped: counts.dropped, clumps: counts.clumps)
     counts = Counts()
+    counts.clumps = kept.clumps
     counts.run = run
     // The next line goes on from this one, so a frame shown after it is counted, and lines stay a second long.
     counts.since = now

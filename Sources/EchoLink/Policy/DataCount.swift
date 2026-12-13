@@ -13,8 +13,6 @@ public struct DataCount: Equatable, Sendable {
     /// outside the tailnet.
     var known = true
 
-    /// An IPv4 address outside the tailnet.
-    static let lan = Route(ipv6: false, tailnet: false)
     /// A way that couldn't be read.
     static let unknown = Route(ipv6: false, tailnet: false, known: false)
 

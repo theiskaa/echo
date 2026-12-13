@@ -95,6 +95,8 @@
     var fingers = StageFingers()
     /// The watch of every finger on the stage.
     weak var fingerWatch: FingerWatch?
+    /// The one wake the pad's stroke waits on, while it waits on one.
+    var padWake: Task<Void, Never>?
     /// VoiceOver's ways to zoom, made once the visit's words are known.
     var zoomActions: [UIAccessibilityCustomAction] = []
     /// VoiceOver's ways to move the view while zoomed past Fit.
@@ -620,6 +622,7 @@
         },
         keysChanged: { [weak self] in self?.askForKeys() },
         letGo: { [weak self] in self?.stopAll() },
+        cut: { [weak self] in self?.cutGestures() },
         typedChanged: { [weak self] in
           // Unstructured: the keyboard is told once the call it may be in has returned, never inside it; it reads the
           // text as it stands then.
@@ -631,29 +634,40 @@
       input?.follow(for: self, follower)
     }
 
-    // Everything the stage has under way stops: a press, a pinch or a finger's gesture in progress is cut short, a
-    // coast or glide ends, the loupe goes, the drawn pointer hides and no edge of the map shows a push.
+    // Everything the stage has under way stops: what its gestures have under way is cut short, the drawn pointer
+    // hides and no edge of the map shows a push.
     private func stopAll() {
-      gestures.cutShort()
-      heldButton = nil
-      coaster.stop()
-      endGlide()
-      gliding = EdgeGlide()
-      marks.hideLoupe()
-      fingers = StageFingers()
+      cutGestures()
       marks.showPointer(at: nil)
       pushed = .zero
       map.pushes(.zero)
     }
 
-    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes,
-    // with a hold's button let up; the drawn pointer goes in Touch mode and while watching.
+    // A press, a pinch or a finger's gesture in progress is cut short, the pad's stroke with its wake, a coast or glide
+    // ends, and the loupe goes.
+    private func cutGestures() {
+      gestures.cutShort()
+      cutPad()
+      heldButton = nil
+      coaster.stop()
+      endGlide()
+      gliding = EdgeGlide()
+      marks.hideLoupe()
+      holdMark.fade()
+      fingers = StageFingers()
+    }
+
+    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;
+    // the drawn pointer goes in Touch mode and while watching. A change of how fingers point while controlling lets go
+    // of a button a finger holds by the way it was pressed, before the gestures change under it.
     private func apply(_ mode: TouchMode) {
       let controlling = pane?.input.controlling == true
+      if controlling, let was = gestures.mode, was != mode {
+        pane?.input.letGoOfPointer(in: canvas.bounds.size)
+      }
       guard gestures.apply(mode, controlling: controlling) else {
         return
       }
-      letGoOfHold()
       if mode == .touch || !controlling {
         marks.showPointer(at: nil)
       } else if let input = pane?.input {
@@ -700,7 +714,7 @@
 
     // The stage's own window stopped being key, as a menu's or a sheet's window of its own scene took the key.
     @objc private func windowResignedKey() {
-      pane?.input.windowResignedKey()
+      pane?.input.windowResignedKey(in: canvas.bounds.size)
     }
 
     // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,

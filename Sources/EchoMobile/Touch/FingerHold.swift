@@ -1,5 +1,6 @@
 /// Whether the stage's finger gestures hold off, so nothing a finger began goes to the Mac: from a finger landing on a
-/// control over the picture, the zoom hint or the map, while it shows or fades, and from control starting or stopping
+/// control over the picture, the zoom hint or the map, while it shows or fades, from another finger letting go of a
+/// press one held on the pad, and from control starting or stopping
 /// or the way fingers point changing with fingers down, until every finger lifts. The hold cuts short what the fingers
 /// had under way as it begins, so a gesture of two fingers with one on a control sends nothing, and a tap begun while
 /// watching never clicks once control starts. The watch of every finger still counts them, which is how the hold knows
@@ -8,10 +9,10 @@ nonisolated struct FingerHold {
   /// Whether the fingers' gestures hold off now.
   private(set) var holds = false
 
-  /// A finger landed on a control over the picture.
+  /// A finger landed on a control over the picture, or another finger let go of a press one held on the pad.
   ///
   /// - Returns: Whether the fingers' gestures under way are cut short now, as the hold begins; once only.
-  mutating func landedAside() -> Bool {
+  mutating func holdOff() -> Bool {
     defer { holds = true }
     return !holds
   }

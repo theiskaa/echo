@@ -19,9 +19,14 @@ final class StagePane {
   /// which display it shows, kept while a dropped or paused link is tried again, and nil once the visit ends.
   private(set) var shape: CGSize?
   /// How large the picture shows: Fit, or zoomed between Fit and the most, which the input asks the Mac's caret for.
+  /// A new zoom starts the clicks' row over and disarms a tap's drag, as what is under a place on the glass changed.
   private(set) var zoom = StageZoom.fit {
     didSet {
       input.zoomed = zoom != .fit
+      if zoom != oldValue {
+        input.pointer.startOver()
+        input.padDrag.disarm()
+      }
     }
   }
   /// Fit, or 100% for any zoom past Fit, as the window's controls name the two.
@@ -122,6 +127,8 @@ final class StagePane {
   @ObservationIgnored var preferred: () -> TouchMode? = { nil }
   /// Reads how fast Trackpad mode's pointer goes, as the person set it in Settings.
   @ObservationIgnored var trackingSpeed: () -> TrackingSpeed = { .standard }
+  /// Reads whether a drag on Trackpad mode's pad holds after its lift until a tap, as the person chose in Settings.
+  @ObservationIgnored var dragLock: () -> Bool = { false }
   /// Reads the pad's corner as the person has it: on which side, and whether it was used.
   @ObservationIgnored var padPlaces: () -> PadPlacesState = { PadPlacesState() }
   /// Tells that a place on the pad was used, which it then shows as nearly nothing.
@@ -327,7 +334,7 @@ final class StagePane {
   /// A new session began, which knows no size yet, and whose first focus only says where things stand.
   func newSession() {
     report.newSession()
-    input.forgetClick()
+    input.forgetPlaces()
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
     input.focusStartsOver()
@@ -379,7 +386,7 @@ final class StagePane {
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     if other {
       mapAsked = false
-      input.forgetClick()
+      input.forgetPlaces()
       endTypingZoom()
       keep()
       ask.forget()
@@ -392,6 +399,7 @@ final class StagePane {
       // Switched from a display shown, the layer holds its picture, and the Mac may still post there.
       if switches {
         stills.blank(over: metalLayer)
+        input.displaySwitched()
         input.fence.awaitDisplay()
         awaitStart()
       } else {

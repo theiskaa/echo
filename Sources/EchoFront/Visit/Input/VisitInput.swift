@@ -26,9 +26,9 @@ package final class VisitInput {
   // Counts each ⌘V read and each let go that cut one short, so a ⌘V whose wait was cut sends nothing when it ends.
   private var holds = 0
   private var late = LatePaste()
-  // This device's clipboard's change count as control was last let go, after which the other Mac's copy comes; nil
-  // before the first let go.
-  private var released: Int?
+  /// This device's clipboard's change count as control was last let go, after which the other Mac's copy comes, text,
+  /// files or a picture alike; nil before the first let go.
+  private(set) var released: Int?
   // Whether anything went since the last let go: another let go with nothing between keeps the count of the first, so
   // a copy made here between them is still newer than what the other Mac sends back.
   private var sentSinceLetGo = true
@@ -216,12 +216,21 @@ package final class VisitInput {
     return true
   }
 
-  /// Puts files or a picture brought from the shared Mac on this device's clipboard; never sent back with a ⌘V.
+  /// Puts files or a picture brought from the shared Mac on this device's clipboard; never sent back with a ⌘V. Only
+  /// when nothing was copied here since `since`, the let go they were fetched after.
   ///
-  /// - Parameter files: The files, where they are kept, or the picture's PNG bytes.
+  /// - Parameters:
+  ///   - files: The files, where they are kept, or the picture's PNG bytes.
+  ///   - since: This device's clipboard's change count as their fetch was told.
   /// - Returns: Whether they went on.
-  func write(_ files: ClipboardFiles) -> Bool {
-    clipboard.writeFiles(files)
+  func write(_ files: ClipboardFiles, since: Int) -> Bool {
+    guard since == clipboard.count(), clipboard.writeFiles(files) else {
+      return false
+    }
+    if released == since {
+      released = clipboard.count()
+    }
+    return true
   }
 
   /// This device's clipboard's change count, which tells a copy made here since.

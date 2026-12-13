@@ -114,7 +114,7 @@ extension ViewerSession {
 
   // A clock reply: the link answers, the clocks are aligned by it, and it sets the transfers' pace.
   private func replied(_ reply: ClockReply) {
-    if let line = liveness.replied(at: elapsed(), arrived: arrivals.total) {
+    if let line = liveness.replied(at: elapsed(), arrived: framesArrived.load(ordering: .relaxed)) {
       Log.viewing.notice("\(line, privacy: .public)")
       healthAsks.say(true)
     }

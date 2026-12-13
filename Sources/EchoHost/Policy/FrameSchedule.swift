@@ -260,7 +260,8 @@ struct FrameSchedule {
     pacer.sent(id, bytes: bytes, at: at)
     if sharpened {
       quality.learn(bytes: bytes, changed: sharpening.coarse?.area ?? 0, qp: qp)
-      sharpening.stepped(to: qp, at: at)
+      // Judged by when it was chosen, and so by the budget it was chosen within, not by when its encode ended.
+      sharpening.stepped(to: qp, at: lastStep ?? at)
     } else {
       let area = key ? pixels : changed
       // A key frame costs more than changes over the same area; it would teach the cost of something else.

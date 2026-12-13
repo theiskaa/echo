@@ -48,6 +48,16 @@ struct WatchingTests {
     #expect(watching.pictureProblem == nil)
   }
 
+  @Test("a picture of another display started forgets the display drawn, and one of the same keeps it")
+  func drawnDisplayForgotten() {
+    var watching = Watching(name: "work")
+    watching.drawnDisplay = 1
+    watching.pictureStarted(StreamStarted(generation: 2, display: 1, width: 10, height: 10))
+    #expect(watching.drawnDisplay == 1)
+    watching.pictureStarted(StreamStarted(generation: 3, display: 2, width: 10, height: 10))
+    #expect(watching.drawnDisplay == nil)
+  }
+
   @Test("the first display shows until another is chosen, and a started stream names the display shown")
   func displays() throws {
     var watching = Watching(name: "work")

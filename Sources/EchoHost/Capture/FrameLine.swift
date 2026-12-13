@@ -28,6 +28,9 @@ struct FrameLine {
   // Encoder failures in a row before it is made again: one can be a busy moment, three means the session broke. Not
   // measured: how many drops in a row a busy moment brings.
   static let failuresBeforeRemake = 3
+  // New encoders made in a row with no frame from any before the picture stops: one that encodes nothing however often
+  // it is made again would otherwise retry forever, even on a still screen.
+  static let remakesBeforeStop = 2
   // How soon a picture that couldn't be converted is tried again: about three frames at 60 Hz, as a conversion fails
   // only while its buffer pool is spent, which frees as the frames before it go. The one encode out holds its buffer
   // until it ends: a median 12.3 ms (p95 12.4) at 3024×1964 and 15.4 ms (p95 15.5) at 3456×2234 on an M5 Pro with
@@ -48,10 +51,12 @@ struct FrameLine {
   private var last: Captured?
   private var ids: UInt32 = 0
   private var failures = 0
+  private var remakes = 0
   // Kept for a new session since an encode was still out: until a key frame comes, what it brings is of the picture
   // before and goes nowhere, as the new viewer couldn't decode it.
   private var awaitingKey = false
-  private var tally = PictureTally()
+  // New pictures captured, for the log.
+  private var captures = 0
   // How evenly the new pictures of a viewer that caps its frames went, for the log.
   private var spacing = SpacingTally()
 
@@ -93,6 +98,7 @@ struct FrameLine {
   mutating func run(with encoder: @escaping Streaming.Encode) {
     self.encoder = encoder
     failures = 0
+    remakes = 0
   }
 
   /// The picture is kept for the same viewer's next session: nothing goes until that session says what it shows, and
@@ -113,7 +119,7 @@ struct FrameLine {
     guard held.changed.pixels > 0 || schedule.keyNext else {
       return false
     }
-    tally.captured()
+    captures += 1
     let merged = newest.map { $0.changed.union(held.changed) } ?? held.changed
     let added = merged.pixels - (newest?.changed.pixels ?? 0)
     newest = Captured(picture: held.picture, at: held.at, changed: merged)
@@ -207,6 +213,7 @@ struct FrameLine {
       return .dropped(remake: failures >= Self.failuresBeforeRemake)
     }
     failures = 0
+    remakes = 0
     // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before.
     // Its picture is still the newest the screen showed, so the key frame that viewer gets is made of it, unless a
     // newer capture came.
@@ -238,11 +245,12 @@ struct FrameLine {
   /// A new encoder takes the place of one that kept failing; its first frame decodes alone.
   ///
   /// - Parameter make: Makes an encoder of a size.
-  /// - Returns: False when none could be made, and there is no picture without one.
+  /// - Returns: False when none could be made, or those made of late brought no frame, and there is no picture.
   mutating func remakeEncoder(_ make: (StreamSize) -> Streaming.Encode?) -> Bool {
     failures = 0
+    remakes += 1
     schedule.requestKeyFrame()
-    guard let size, let encoder = make(size) else {
+    guard remakes <= Self.remakesBeforeStop, let size, let encoder = make(size) else {
       return false
     }
     self.encoder = encoder
@@ -267,48 +275,26 @@ struct FrameLine {
       resets: schedule.resets,
       roundTrip: schedule.roundTrip,
       usualRoundTrip: schedule.usualRoundTrip,
-      inFlight: schedule.inFlight(at: now)
+      inFlight: schedule.inFlight(at: now),
+      captures: captures
     )
   }
 
-  /// Counts a frame sent, for the log.
+  /// Counts a frame sent, for the log of how evenly a capped viewer's new pictures went.
   ///
   /// - Parameters:
   ///   - frame: The frame.
   ///   - request: What was asked of the encoder.
-  ///   - started: When its encode began.
-  /// - Returns: The line for the second before this frame, once a second has passed, and the line for how evenly a
-  ///   capped viewer's new pictures went that second.
-  mutating func tallied(
-    _ frame: EncodedFrame,
-    as request: EncodeRequest,
-    started: UInt64
-  ) -> (sent: String?, spacing: String?) {
-    // The second before this frame first: after a still spell it may have ended long before this frame came.
-    let sent = tally.line(
-      at: frame.encodedAt,
-      rate: schedule.linkRate,
-      delivered: schedule.delivered,
-      cuts: schedule.cuts,
-      roundTrip: schedule.roundTrip,
-      usual: schedule.usualRoundTrip,
-      size: size.map { "\($0.width)×\($0.height)" } ?? "-"
-    )
-    tally.sent(
-      bytes: frame.bytes,
-      qp: frame.qp,
-      sharpening: request.sharpening,
-      encoding: frame.encodedAt > started ? frame.encodedAt - started : 0,
-      at: frame.encodedAt
-    )
+  /// - Returns: The line for the second before this frame, once a second has passed, while the viewer caps its frames.
+  mutating func tallied(_ frame: EncodedFrame, as request: EncodeRequest) -> String? {
     guard !request.sharpening else {
-      return (sent, nil)
+      return nil
     }
     // While the viewer caps its frames, how evenly its new pictures went is logged a second at a time, the second
     // before this picture first; with no cap nothing is kept, and nothing is logged.
     guard let expected = schedule.spacing else {
       spacing = SpacingTally()
-      return (sent, nil)
+      return nil
     }
     let spaced = spacing.line(at: frame.encodedAt)
     spacing.sent(
@@ -318,6 +304,6 @@ struct FrameLine {
       gap: expected.gap,
       slack: expected.slack
     )
-    return (sent, spaced)
+    return spaced
   }
 }

@@ -57,7 +57,7 @@ struct PictureRendererTests {
     for (generation, landsKept) in [(UInt32(1), false), (2, true)] {
       keeps.record(true)
       let (shown, show) = AsyncStream<Void>.makeStream()
-      try #require(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _ in show.yield() })
+      try #require(sink.draw(picture, PictureTag(generation: generation, frame: 1, qp: 22)) { _, _ in show.yield() })
       keeps.record(landsKept)
       var landing = shown.makeAsyncIterator()
       await landing.next()

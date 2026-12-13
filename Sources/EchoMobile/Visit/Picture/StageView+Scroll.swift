@@ -74,11 +74,14 @@
       pane?.input.wheel(translation, at: point, begins: pan.state == .began, in: canvas.bounds.size)
     }
 
-    // Where a scroll is on the picture as it shows now: through the transform a zoom under way or settling shows the
-    // picture by, so a scroll over what the zoom brought into sight is on it.
-    private func pictureLocation(_ pan: UIPanGestureRecognizer) -> CGPoint {
+    /// Where a trackpad's, a mouse's or the Pencil's gesture is on the picture as it shows now: through the transform
+    /// a zoom under way or settling shows the picture by, so one over what the zoom brought into sight is on it.
+    ///
+    /// - Parameter gesture: The gesture.
+    /// - Returns: Its point, in the picture's own points.
+    func pictureLocation(_ gesture: UIGestureRecognizer) -> CGPoint {
       PinchTransform.point(
-        under: pan.location(in: canvas),
+        under: gesture.location(in: canvas),
         of: CATransform3DGetAffineTransform(canvas.layer.sublayerTransform),
         size: canvas.bounds.size
       )

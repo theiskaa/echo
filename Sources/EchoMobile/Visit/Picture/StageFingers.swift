@@ -1,8 +1,8 @@
 import CoreGraphics
 
 /// What fingers on the stage have under way: which of their gestures acts, by how many are down, the button a hold
-/// pressed and the finger's way since, Touch mode's hold, what one finger's stroke does, whether the drawn pointer is
-/// what a glide moves, and the readings of the pans that move the pointer and scroll.
+/// pressed and the finger's way since, Touch mode's hold, what one finger's stroke does and which finger leads it on
+/// the pad, whether the drawn pointer is what a glide moves, and the readings of the pans that slide and scroll.
 nonisolated struct StageFingers {
   /// Which of the fingers' gestures acts, and what it sends.
   var gestures = FingerGestures()
@@ -16,8 +16,11 @@ nonisolated struct StageFingers {
   var landing = LandedStroke()
   /// Whether a glide at 100% moves Trackpad mode's pointer, which a finger moves, rather than the Mac's.
   var pointerGlides = false
-  /// Trackpad mode's one finger's pan's readings so far.
-  var pointerTravel = PanTravel()
+  /// The finger whose stroke on Trackpad mode's pad is under way, by its touch, and where it was last on the stage.
+  var lead: ObjectIdentifier?
+  var leadPoint = CGPoint.zero
+  /// Touch mode's one finger's slide's readings so far.
+  var slideTravel = PanTravel()
   /// Two fingers' pan's readings so far.
   var twoTravel = PanTravel()
 }

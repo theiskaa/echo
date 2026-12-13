@@ -100,16 +100,19 @@ extension HostSession {
           continue
         }
         press.offered()
-        if let message = await offers.stand(drag: files) {
-          try await link.control.send(.dragOffered(message))
+        guard let message = await offers.stand(drag: files), gate.isAllowed, !gate.isLocked, posting.mayControl()
+        else {
+          await offers.withdraw()
+          continue
         }
+        try await link.control.send(.dragOffered(message))
       }
     }
   }
 
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
-  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and, for
-  /// text, again as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
+  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and again
+  /// as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going off or
   /// the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing.
   /// Each notice of a copy that can't go is said once a session.
   ///
@@ -143,9 +146,12 @@ extension HostSession {
         await offers.withdraw()
         switch Offered.look(at: copy, files: files.source) {
         case .offered(let offered):
-          if let message = await offers.stand(offered) {
-            try await link.control.send(.filesOffered(message))
+          // Asked again after the walk, which may have been long: an offer names what was copied.
+          guard let message = await offers.stand(offered), goes(), posting.mayControl() else {
+            await offers.withdraw()
+            continue
           }
+          try await link.control.send(.filesOffered(message))
         case .unreadable where !saidUnreadable:
           saidUnreadable = true
           try await say(.filesUnreadable)
