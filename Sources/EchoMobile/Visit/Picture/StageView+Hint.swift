@@ -31,9 +31,10 @@
     }
 
     /// The map in the corner shows what of the display shows with the picture's view at `scale` as if scrolled to
-    /// `offset`, standing in the top trailing corner of what shows of the picture, while zoomed past Fit and Echo's
-    /// keyboard is down, or the person asked for it back; otherwise it goes. While the keyboard is up, Show Map stands
-    /// in its place, and Back to Last Click beside it, or beside the map.
+    /// `offset`, standing in the top trailing corner of what shows of the picture, or beside the rail in its top
+    /// corner by the rail, clear of the pad's strip on the outer edge, while zoomed past Fit and Echo's keyboard is
+    /// down, or the person asked for it back; otherwise it goes. While the keyboard is up, Show Map stands in its
+    /// place, and Back to Last Click beside it, or beside the map, toward the picture's middle.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
@@ -50,13 +51,21 @@
       let zoomed = ZoomHint.pastFit(picture.width / points.width, fit: fit)
       let shown = shownFrame(scale: scale, offset: offset, in: scroller.frame)
         .intersection(uncovered)
-      let corner = CGPoint(x: shown.maxX - ZoomHintLook.mapInset, y: shown.minY + ZoomHintLook.mapInset)
       let showsMap = ZoomMap.shows(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
       let offersMap = ZoomMap.offers(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
       let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
+      let mapWidth = ZoomMap.size(display).width
+      let byRail = pane.room?.rail == .leading
+      let corner = CGPoint(
+        x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
+        y: shown.minY + ZoomHintLook.mapInset
+      )
       if offersMap || offersBack {
-        let beside = showsMap ? ZoomMap.size(display).width + ZoomHintLook.mapInset : .zero
-        mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: corner.x - beside, y: corner.y))
+        let beside = showsMap ? mapWidth + ZoomHintLook.mapInset : .zero
+        let count = CGFloat([offersMap, offersBack].filter { $0 }.count)
+        let buttons = count * ZoomHintLook.button + max(.zero, count - 1) * ZoomHintLook.mapInset
+        let trailing = byRail ? corner.x - mapWidth + beside + buttons : corner.x - beside
+        mapButtons.show(map: offersMap, back: offersBack, corner: CGPoint(x: trailing, y: corner.y))
       } else {
         mapButtons.hide()
       }

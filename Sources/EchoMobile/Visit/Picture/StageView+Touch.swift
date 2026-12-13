@@ -113,9 +113,9 @@
     }
 
     // Where a finger that landed at `point` of the stage is, in Trackpad mode: on the picture over a pad, in the pad's
-    // corner or strip, or on the trackpad.
+    // corner or strip, or on the trackpad. Beside the rail the picture is the pad, so no finger lands on it over one.
     private func spot(of point: CGPoint) -> TrackpadSpot {
-      TrackpadSpot.of(point, picture: scroller.frame, places: pad.map(padPlaces))
+      TrackpadSpot.of(point, picture: besideRail ? .null : scroller.frame, places: pad.map(padPlaces))
     }
 
     // The places on the pad as the person has them, on the stage.
@@ -583,15 +583,23 @@
     }
 
     // The pad as the room under the picture draws it, on the stage: under the picture at Fit, and where a zoom past
-    // Fit keeps it; nil where none shows.
+    // Fit keeps it; beside the rail, what shows of the picture itself; nil where none shows.
     private var pad: CGRect? {
       guard let picture = pictureFrame else {
         return nil
+      }
+      if besideRail {
+        return scroller.frame.intersection(bounds)
       }
       if let pane, let zoomed = pane.zoomed, let split = pane.padSplit(at: zoomed) {
         return split.pad
       }
       return DeckRule.frame(in: bounds.size, picture: picture, cover: pane?.room?.cover)
+    }
+
+    // Whether the picture stands beside the rail, where it is Trackpad mode's pad.
+    private var besideRail: Bool {
+      pane?.room?.rail != nil
     }
 
     // Every finger lifted: the next finger decides its stroke afresh, and a ring no hold took goes.
