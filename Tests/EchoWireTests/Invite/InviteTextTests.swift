@@ -31,7 +31,7 @@ struct InviteTextTests {
     #expect(try Invite(text: text) == invite)
   }
 
-  @Test("the longest host and an IPv6 route still fit the 213 bytes a code of version 10 at level M holds")
+  @Test("the longest host and an IPv6 route still fit in the 213 bytes a code holds")
   func fits() throws {
     let long = String(repeating: "Studio ", count: 30)
     let invite = try #require(

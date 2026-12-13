@@ -6,8 +6,8 @@ import Testing
 struct PairCodeLayoutTests {
   @Test("every code draws each module a whole number of points, the fewest that make it its least side across")
   func wholePoints() {
-    // Every side a QR code of versions 1 to 10 has.
-    for side in stride(from: 21, through: 57, by: 4) {
+    // Every side a QR code of versions 1 to 13 has.
+    for side in stride(from: 21, through: 69, by: 4) {
       let module = PairCodeLayout.module(of: side)
       #expect(module == module.rounded())
       #expect(module * CGFloat(side) >= PairCodeLayout.side)
@@ -17,7 +17,7 @@ struct PairCodeLayoutTests {
 
   @Test("the tile is one size for every code, each on whole points inside it with at least its quiet zone around")
   func oneTile() {
-    for side in stride(from: 21, through: 57, by: 4) {
+    for side in stride(from: 21, through: 69, by: 4) {
       let module = PairCodeLayout.module(of: side)
       let margin = PairCodeLayout.margin(of: side)
       #expect(margin == margin.rounded())

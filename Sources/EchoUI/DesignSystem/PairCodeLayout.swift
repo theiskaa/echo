@@ -3,7 +3,7 @@ import SwiftUI
 /// The sizes of the code a Mac shows for an iPhone or iPad to scan, and of the sheet it shows on.
 public enum PairCodeLayout {
   /// The least the code's modules take across, so a phone reads it off the screen at arm's length. Not measured
-  /// yet: the code of the longest invite has 57 modules a side, which this draws at 4 points each.
+  /// yet: the code of the longest invite has 69 modules a side, which this draws at 4 points each.
   static let side: CGFloat = 220
   /// The white margin a scanner needs on every side of a code, in modules, as the QR standard asks.
   static let quietZone = 4
@@ -11,7 +11,7 @@ public enum PairCodeLayout {
   /// The sheet's width.
   public static let width: CGFloat = 380
   /// The tile's side, the same with any code and with none, so the sheet holds its height: room for the code of every
-  /// size a QR code up to version 10 has, each with at least its quiet zone around it.
+  /// size a QR code up to version 13 has, each with at least its quiet zone around it.
   static let tile: CGFloat = 320
   static let buttonGap: CGFloat = 18
 

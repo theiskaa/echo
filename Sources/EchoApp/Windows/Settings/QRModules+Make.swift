@@ -4,15 +4,16 @@ import EchoUI
 import Foundation
 
 extension QRModules {
-  /// The QR code that holds `text`, at level M, which survives a glare or a moiré over 15% of it: its modules alone,
-  /// with no quiet zone, as the view draws its own.
+  /// The QR code that holds `text`, at level Q, which restores a quarter of it: enough for the clear circle the view
+  /// draws Echo's mark in and a glare or a moiré over a tenth of it besides. Its modules alone, with no quiet zone, as
+  /// the view draws its own.
   ///
   /// - Parameter text: What the code holds.
   /// - Returns: The code, or nil when Core Image can't make it.
   static func make(_ text: String) -> QRModules? {
     let filter = CIFilter.qrCodeGenerator()
     filter.message = Data(text.utf8)
-    filter.correctionLevel = "M"
+    filter.correctionLevel = "Q"
     // Core Image draws one pixel a module. Read from a picture of them, whose rows run from the top as the code's do.
     let context = CIContext(options: [.useSoftwareRenderer: true])
     guard let image = filter.outputImage,
