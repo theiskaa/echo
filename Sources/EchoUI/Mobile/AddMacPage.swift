@@ -16,6 +16,9 @@ struct AddMacPage: View {
   var inSheet = false
   /// How many times the person chose to type a Mac's name: each time the field for it takes the keyboard.
   var nameAsks = 0
+  /// Whether it shows the field for a Mac's name alone, as the sheet for adding a Mac does once the person chose to
+  /// type one.
+  var nameOnly = false
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
   @FocusState private var nameFocused: Bool
@@ -23,20 +26,25 @@ struct AddMacPage: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
-      if inSheet {
-        cameraNote
+      if nameOnly {
+        byName
       } else {
-        intro
+        if inSheet {
+          cameraNote
+        } else {
+          intro
+        }
+        localNetwork
+        seenAsLine
+        nearby
+        byName
+        getEcho
       }
-      localNetwork
-      seenAsLine
-      nearby
-      byName
-      getEcho
     }
     .frame(maxWidth: SheetLayout.column)
     .padding(.top, Spacing.s)
-    .padding(.bottom, Spacing.xl)
+    // The field alone stands right over the keyboard, the sheet's own margin under it.
+    .padding(.bottom, nameOnly ? .zero : Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
     // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
     // the camera's note giving way to Scan Code.
