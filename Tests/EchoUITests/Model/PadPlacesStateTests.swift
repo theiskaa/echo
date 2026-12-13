@@ -3,11 +3,10 @@ import Testing
 @testable import EchoUI
 
 struct PadPlacesStateTests {
-  @Test("using the corner or the strip marks that one used and leaves the other and the side as they were")
+  @Test("using the corner marks it used and leaves the side as it was, and the rest of the pad changes nothing")
   func using() {
     let left = PadPlacesState(leftHanded: true)
     #expect(left.using(.corner) == PadPlacesState(leftHanded: true, cornerUsed: true))
-    #expect(left.using(.strip) == PadPlacesState(leftHanded: true, stripUsed: true))
     #expect(left.using(.pad) == left)
   }
 }

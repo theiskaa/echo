@@ -34,8 +34,6 @@
     var fromRightEdge: (UIPanGestureRecognizer) -> Bool = { _ in false }
     /// A finger landed: told once for each touch.
     var landed: (UITouch) -> Void = { _ in }
-    /// Whether one finger's hold may begin, as the stroke its finger began says, asked as its wait ends.
-    var holds: () -> Bool = { true }
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
     var pencilDown = false
 
@@ -299,8 +297,6 @@
         return (controlling || command) && !beside(gestureRecognizer.location(in: gestureRecognizer.view))
       }
       switch kind(of: gestureRecognizer) {
-      case .hold:
-        return holds()
       case .pinch:
         return gestureRecognizer.numberOfTouches == StageGesture.pinch.fingers
       case .edgeSwipe:

@@ -105,6 +105,8 @@
     private(set) var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
     private var coverChanged = false
+    // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
+    private var reopens = false
     /// What it last laid out for, so a change lays it out again.
     var shown: (zoom: StageZoom, shape: CGSize?, points: CGSize?)?
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
@@ -223,6 +225,9 @@
           if let pane = self?.pane {
             pane.stills.forget(over: pane.metalLayer)
           }
+        },
+        switched: { [weak self] in
+          self?.switched() ?? false
         },
         zoom: { [weak self] zoom, middle, mover in
           self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
@@ -414,7 +419,8 @@
         points: pane.points,
         nativeScale: nativeScale
       )
-      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom
+      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || reopens
+      reopens = false
       self.layout = layout
       laidRoom = scroller.bounds.size
       // A zoom stopped as the fingers moved leaves its transform, which goes as the stage lays out again.
@@ -461,6 +467,21 @@
           pane.lookAgainAtCaret()
         }
       }
+    }
+
+    /// Another display shows: a zoom, a follow of the caret, a coast or a glide under way stops where it is, as each
+    /// was for the display before, and the stage lays out afresh about the middle kept for the new one.
+    ///
+    /// - Returns: Whether the stage lays out, as it does in a window.
+    func switched() -> Bool {
+      stopZoom()
+      stopFollowing()
+      coaster.stop()
+      glider.stop()
+      gliding = EdgeGlide()
+      reopens = true
+      setNeedsLayout()
+      return window != nil
     }
 
     /// Stands the ring and the card round what shows of the picture as it rests or scrolls.

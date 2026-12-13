@@ -18,8 +18,8 @@ extension Visit {
     case tailnetMacs(KeyHash, [TailnetMac])
   }
 
-  // One session while the visit hears it: whose it is, its own way to the picture, where its picture was placed, and
-  // how a placed picture asks to be drawn again.
+  // One session while the visit hears it: whose it is, its own way to the picture, and how a placed picture asks to be
+  // drawn again.
   private struct Hearing {
     let serial: Int
     let session: ViewerSession
@@ -27,7 +27,6 @@ extension Visit {
     // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches.
     let fetches: Fetches?
     let redraws: AsyncStream<Void>.Continuation
-    var placed: StreamStarted?
   }
 
   // Runs the visit's sessions from now, until it ends by itself or is left.
@@ -83,16 +82,23 @@ extension Visit {
     // over the picture of the one after it. Where the surface stands its layer over each generation's part of the
     // display, the gate lets a generation through only once the layer stands there.
     let sessionGate = PictureGate(within: gate, byGeneration: front.surface.started != nil)
-    defer { sessionGate.shut() }
+    self.sessionGate = sessionGate
+    placed = nil
+    defer {
+      sessionGate.shut()
+      if self.sessionGate === sessionGate {
+        self.sessionGate = nil
+      }
+    }
     let (redrawAsks, askRedraw) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    var hearing = Hearing(serial: serial, session: session, gate: sessionGate, fetches: fetches, redraws: askRedraw)
+    let hearing = Hearing(serial: serial, session: session, gate: sessionGate, fetches: fetches, redraws: askRedraw)
     await session.show(with: sessionGate.sink(renderer))
     async let running = Self.run(session, visit, over: standby, report: report) { [weak self] in
       await self?.confirm(serial) ?? false
     }
     async let redrawn: Void = Self.redrawPlaced(session, asked: redrawAsks)
     for await update in updates {
-      await hear(update, in: &hearing)
+      await hear(update, in: hearing)
     }
     // The last placement's redraw is drawn before the session's gate shuts, even once its link has ended.
     askRedraw.finish()
@@ -191,7 +197,7 @@ extension Visit {
 
   // Does what one thing a session said asks. What a session left behind says changes nothing here, but for a copy the
   // visit just left may still write.
-  private func hear(_ update: Update, in hearing: inout Hearing) async {
+  private func hear(_ update: Update, in hearing: Hearing) async {
     let isCurrent = state.isCurrent(hearing.serial)
     switch update {
     case .state(let reported):
@@ -199,7 +205,7 @@ extension Visit {
         return
       }
       apply(reported)
-      await place(reported, in: &hearing)
+      await place(reported, in: hearing)
     case .copied(let text):
       guard state.writesCopy(from: hearing.serial) else {
         return
@@ -237,16 +243,26 @@ extension Visit {
     }
   }
 
-  // A picture the Mac started is placed on the surface, once, before its generation is let through and drawn.
-  private func place(_ reported: ViewerState, in hearing: inout Hearing) async {
-    guard case .connected(let watching) = reported, let stream = watching.stream, stream != hearing.placed,
+  // A picture the Mac started is placed on the surface, once, before its generation is let through and drawn. One the
+  // surface doesn't place, of a display other than the one it shows, never goes, nor does any other until one is
+  // placed, and it is offered again if it comes again.
+  private func place(_ reported: ViewerState, in hearing: Hearing) async {
+    guard case .connected(let watching) = reported, let stream = watching.stream, stream != placed,
       let started = front.surface.started
     else {
       return
     }
-    hearing.placed = stream
-    await started(stream)
-    hearing.gate.letThrough(stream.generation)
+    placed = stream
+    guard await started(stream) else {
+      // The Mac shows another display than the surface does: none of its pictures go until it shows that one.
+      if placed == stream {
+        placed = nil
+        hearing.gate.hold()
+      }
+      return
+    }
+    let size = PictureSize(width: Int(stream.width), height: Int(stream.height))
+    hearing.gate.letThrough(stream.generation, size: size)
     hearing.redraws.yield()
   }
 

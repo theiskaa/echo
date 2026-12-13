@@ -32,33 +32,23 @@ public enum TouchLayout {
   /// The pad's corner whose tap right-clicks, as a MacBook's: a thumb's tap and a little more, so it steals no click
   /// meant for the pad. Unmeasured: checked on a device before it is called right.
   public static let padCornerPlace = CGSize(width: 64, height: 56)
-  /// How wide the strip along the pad's side is, where a stroke that starts scrolls: a thumb's edge. Unmeasured.
-  public static let padStrip: CGFloat = 28
-  /// How much larger the corner and the strip are on a pad at least ``padWide`` across, as an iPad's, whose thumb
-  /// reaches farther in.
+  /// How much larger the corner is on a pad at least ``padWide`` across, as an iPad's, whose thumb reaches farther in.
   public static let padPlacesWide: CGFloat = 1.25
-  /// How wide a pad is from which its places are larger: past any phone's pad, short of any iPad's.
+  /// How wide a pad is from which its corner is larger: past any phone's pad, short of any iPad's.
   public static let padWide: CGFloat = 560
-  /// The least height a zoom past Fit shrinks the pad to, as the picture grows over it: a phone's corner and a thumb's
-  /// stroke up the strip above it, so every place on the pad still works. Unmeasured.
+  /// The least height a zoom past Fit shrinks the pad to, as the picture grows over it: a phone's corner and two
+  /// fingers' scroll above it, so every gesture on the pad still works. Unmeasured.
   public static let padLeast: CGFloat = 120
-  /// The least height on a pad at least ``padWide`` across, as an iPad's: its corner and strip are a quarter larger,
+  /// The least height on a pad at least ``padWide`` across, as an iPad's: its corner is a quarter larger,
   /// and a pad as wide as an iPad's at a phone's least would be a thin band no hand rests a palm beside.
   public static let padLeastWide: CGFloat = 200
-  /// The width of the pad's engraved lines: the groove's two sides, the corner's arc, and its picture's line.
+  /// The width of the pad's engraved lines: the corner's arc, and its picture's line.
   public static let padLine: CGFloat = 1
-  /// How far the strip's groove stands in from the pad's top, and from the corner under it.
-  static let padGrooveTop: CGFloat = 14
-  static let padGrooveFoot: CGFloat = 8
-  /// How much of the groove at each end fades out, of its length, so it reads as cut into the pad, not drawn on it.
-  static let padGrooveFade: CGFloat = 0.12
-  /// The chevrons at the groove's ends, which say the strip scrolls until it is first used: their size.
-  static let padStripChevron: CGFloat = 8
   /// The secondary click's picture in the corner until it is first used, and how far it stands in from the corner's
   /// outer sides.
   static let padCornerMark = CGSize(width: 12, height: 18)
   static let padCornerMarkInset = CGSize(width: 14, height: 12)
-  /// How much the pad's places show until each is first used, and after: faint, then nearly nothing.
+  /// How much the pad's corner shows until it is first used, and after: faint, then nearly nothing.
   static let padPlaceNew = 1.0
   static let padPlaceUsed = 0.45
   /// The soft press under each finger on the pad: a fingertip across.
@@ -74,9 +64,7 @@ public enum TouchLayout {
   public static let trailLength: CGFloat = 140
   /// How long the trail waits after the finger's last move before it fades.
   public static let trailRest = 0.06
-  /// The thumb that rides under a finger scrolling from the strip: its size.
-  public static let stripThumb = CGSize(width: 6, height: 44)
-  /// How long the thumb stays after the strip's last scroll before it fades, and how long a corner's tap shows.
+  /// How long a corner's tap shows.
   public static let placeLinger = 0.3
   /// How far the ring a tap in the corner opens, from under the finger.
   public static let cornerRing: CGFloat = 44

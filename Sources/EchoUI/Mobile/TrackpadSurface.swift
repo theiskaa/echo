@@ -5,11 +5,11 @@ import SwiftUI
 /// nothing printed on it. With Reduce Transparency it is the flat surface alone, and with Increase Contrast its edge is
 /// stronger. It is the trackpad while the person controls in Trackpad mode, and what the watching card stands on
 /// before. A tap to click dips it for a moment, as a trackpad gives under a press; with Reduce Motion it only dims for
-/// that moment. While it is the trackpad its own places are engraved in it (``PadPlacesView``).
+/// that moment. While it is the trackpad its corner is engraved in it (``PadPlacesView``).
 struct TrackpadSurface: View {
   /// Counts the taps that clicked on it: each new one dips it.
   let presses: Int
-  /// Its corner and strip; nil while it shows none, as under the watching card.
+  /// Its corner; nil while it shows none, as under the watching card.
   var places: PadPlacesState?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency

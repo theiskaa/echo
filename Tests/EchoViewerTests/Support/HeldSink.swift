@@ -14,8 +14,8 @@ final class HeldSink: Sendable {
 
   /// The sink to draw with.
   var sink: PictureSink {
-    PictureSink { [self] _, generation, landed in
-      draws.record(generation)
+    PictureSink { [self] _, tag, landed in
+      draws.record(tag.generation)
       if held.withLock({ $0 }) {
         released.wait()
         released.signal()

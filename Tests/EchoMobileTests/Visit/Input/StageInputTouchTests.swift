@@ -496,6 +496,33 @@ struct StageInputTouchTests {
     #expect(sent.all == [try move(x, y), .scroll(scroll)])
   }
 
+  @Test("in Trackpad mode two fingers' scroll goes where the pointer is, never moving it, and coasts after a flick")
+  func trackpadScroll() {
+    let (input, sent) = StageInput.controlling()
+    input.touchMode = .trackpad
+    let display = CGSize(width: 2000, height: 1000)
+    let before = sent.all.count
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .began)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .changed)
+    input.touchScroll(.zero, at: landed, picture: picture, display: display, phase: .ended)
+    let scrolled = Array(sent.all.dropFirst(before))
+    #expect(
+      scrolled == [
+        .scroll(Scroll(dx: 0, dy: -2_000, lines: false, phase: .began, momentum: .none)),
+        .scroll(Scroll(dx: 0, dy: -2_000, lines: false, phase: .changed, momentum: .none)),
+        .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none)),
+      ]
+    )
+    #expect(input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: display, at: .zero))
+    #expect(input.coast(at: .milliseconds(20)))
+    guard case .scroll(let coasting) = sent.all.last else {
+      Issue.record("the scroll didn't coast")
+      return
+    }
+    #expect(coasting.momentum == .began)
+    #expect(coasting.dy < 0)
+  }
+
   @Test("a finger touching ends a coast, as on a Mac's trackpad")
   func touchEndsCoast() {
     let (input, sent) = StageInput.controlling()

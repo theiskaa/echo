@@ -165,10 +165,10 @@ enum MobileSettingsWords {
   }
   static let leftHanded = String(
     localized: "Left Hand",
-    comment: "Settings › Touch: the switch that puts the trackpad's right-click corner and scroll strip on its left"
+    comment: "Settings › Touch: the switch that puts the trackpad's right-click corner on its left"
   )
   static let leftHandedDetail = String(
-    localized: "The pad's right-click corner and scroll strip are on its left.",
+    localized: "The pad's right-click corner is on its left.",
     comment: "Settings › Touch: under Left Hand, what it does"
   )
   static let gestures = String(

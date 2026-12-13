@@ -29,7 +29,7 @@ struct PictureCard<Picture: View>: View {
   /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
   var cover: CGFloat?
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
-  /// Trackpad mode the picture is the pad, its corner and strip on its outer edge.
+  /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
@@ -206,7 +206,7 @@ struct PictureCard<Picture: View>: View {
     return state.shape ?? state.zoomedPad?.display
   }
 
-  // The pad's corner and strip while it is the trackpad and its lesson isn't on it.
+  // The pad's corner while it is the trackpad and its lesson isn't on it.
   private var padPlaces: PadPlacesState? {
     guard let state, state.trackpadRoom, state.lesson == nil else {
       return nil

@@ -197,8 +197,8 @@ extension StageInput {
   }
 
   /// Fingers on the glass scrolled, as far on the Mac as they moved over the picture: Touch mode's one finger, and
-  /// Trackpad mode's two or one from the pad's strip. In Touch mode the pointer goes to their middle as they begin, so
-  /// the Mac scrolls what is under them; in Trackpad mode it scrolls where the pointer is.
+  /// Trackpad mode's two. In Touch mode the pointer goes to their middle as they begin, so the Mac scrolls what is
+  /// under them; in Trackpad mode it scrolls where the pointer is.
   ///
   /// - Parameters:
   ///   - translation: Their movement since the last, in the stage's points.
