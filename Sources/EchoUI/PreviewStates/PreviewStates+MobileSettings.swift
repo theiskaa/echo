@@ -155,6 +155,12 @@
             spoken: "3 of 5",
             symbol: SettingsRowSymbols.trackingSpeed
           ),
+          leftHanded: SwitchRowState(
+            title: "Left Hand",
+            detail: "The pad's right-click corner and scroll strip are on its left.",
+            isOn: false,
+            symbol: SettingsRowSymbols.leftHand
+          ),
           gestures: "Gestures",
           lesson: lessonAgain
         ),

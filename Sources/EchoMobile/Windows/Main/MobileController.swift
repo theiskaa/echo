@@ -288,6 +288,7 @@ final class MobileController {
           keys: keysChoice,
           pointing: preferences.pointingDefault,
           tracking: preferences.trackingSpeed,
+          leftHanded: preferences.padPlaces.leftHanded,
           picks: preferences.pointing,
           saveEnergy: preferences.saveEnergy,
           sleepsSooner: kind.sleepsSoonerInLowPowerMode,
@@ -310,6 +311,7 @@ final class MobileController {
       lesson: stage?.pane.input.lesson?.step,
       lessonSteps: stage?.pane.input.lessonSteps ?? 0,
       padPresses: stage?.pane.padPresses ?? 0,
+      padPlaces: preferences.padPlaces,
       shownHeight: stage?.pane.shownHeight,
       picks: preferences.pointing
     )
@@ -505,6 +507,8 @@ final class MobileController {
       preferences.pointing[id] = MobileSettingsPresenter.macPointing(place)
     case .trackingSpeed(let step):
       preferences.trackingSpeed = TrackingSpeed(step: step)
+    case .leftHanded(let on):
+      preferences.padPlaces.leftHanded = on
     case .toggleControl:
       uncoverToControl()
       stage?.pane.input.toggleFromMenu()

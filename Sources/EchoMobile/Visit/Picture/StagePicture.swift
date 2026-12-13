@@ -17,6 +17,7 @@
 
     func updateUIView(_ view: StageHolder, context: Context) {
       view.stage.marks.reduceMotion = context.environment.accessibilityReduceMotion
+      view.stage.holdMark.reduceMotion = context.environment.accessibilityReduceMotion
       let frame = context.environment.pictureFrame
       context.animate {
         view.stage.stand(at: frame)

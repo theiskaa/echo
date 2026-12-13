@@ -1,15 +1,15 @@
 import CoreGraphics
 
-/// Which of the fingers' gestures acts on the picture, as fingers land, move and lift. Each gesture of one finger
-/// count has a recognizer of its own, and those of different counts recognize beside one another, so none fails
-/// another; which of them acts is decided here, by how many fingers are down (``FingerCount``). Until the count has
-/// settled a gesture holds what it would send: one more finger drops it, and the gesture is the larger count's; none,
-/// and it goes at once, a scroll and Trackpad mode's pointer starting with all their fingers moved meanwhile. A finger
-/// landing later takes over the same way, ending cleanly what fewer fingers had under way: a scroll with no coast,
-/// the pointer's move, a hold's drag where its finger last was. Fewer fingers never take it back: nothing of a smaller
-/// count goes until every finger has lifted, so a finger lifting early from three scrolls, coasts and pinches
-/// nothing, and no tap is read as a smaller count's. Three fingers' swipe is measured from where they were as the
-/// third landed. Pure.
+/// Which of the fingers' gestures acts on the picture, as fingers land, move and lift. Each gesture of one finger count
+/// has a recognizer of its own, and those of different counts recognize beside one another, so none fails another;
+/// which of them acts is decided here, by how many fingers are down (``FingerCount``). Until the count has settled a
+/// gesture holds what it would send: one more finger drops it, and the gesture is the larger count's; none, and it goes
+/// at once, a scroll and Trackpad mode's pointer starting with all their fingers moved meanwhile. A finger landing
+/// later takes over the same way, ending cleanly what fewer fingers had under way: a scroll with no coast, the
+/// pointer's move, a hold's drag where its finger last was, two fingers' pan of the picture. Fewer fingers never take
+/// it back: nothing of a smaller count goes until every finger has lifted, so a finger lifting early from three
+/// scrolls, coasts and pinches nothing, and no tap is read as a smaller count's. Three fingers' swipe is measured from
+/// where they were as the third landed. Pure.
 nonisolated struct FingerGestures {
   /// What goes, for the stage to carry out.
   enum Step: Equatable {
@@ -33,7 +33,7 @@ nonisolated struct FingerGestures {
     case swipeEnded
     /// A hold's drag ends where its finger last was, as another finger joined it.
     case holdEnded
-    /// The picture's own pan under one finger ends, as another joined it.
+    /// The picture's own pan under two fingers ends, as a third joined them.
     case pictureScrollEnded
   }
 
@@ -53,6 +53,11 @@ nonisolated struct FingerGestures {
   // When the first finger landed, which a tap that slid a little is timed from.
   private var firstLanded = Duration.zero
 
+  /// How many fingers are down.
+  var fingersDown: Int {
+    count.down
+  }
+
   /// A finger landed.
   ///
   /// - Parameter time: When, on the touches' clock.
@@ -69,11 +74,14 @@ nonisolated struct FingerGestures {
     return fewer.map { takeOver(from: $0) } ?? []
   }
 
-  /// A finger lifted, or its touch was cancelled.
+  /// A finger lifted, or its touch was cancelled: once every finger has, the next two decide afresh whether they pinch.
   ///
   /// - Parameter time: When, on the touches' clock.
   mutating func lifted(at time: Duration) {
     count.lifted(at: time)
+    if count.down == .zero {
+      pan.pinchEnded()
+    }
   }
 
   /// The fingers moved.
@@ -267,6 +275,11 @@ nonisolated struct FingerGestures {
     return count.standing(of: 2) == .acts && pan.pinched(scale)
   }
 
+  /// Two fingers began to pan the picture: they pan it to their lift, and their spread zooms nothing.
+  mutating func picturePanned() {
+    pan.panned()
+  }
+
   /// The pinch ended.
   mutating func pinchEnded() {
     pan.pinchEnded()
@@ -317,10 +330,10 @@ nonisolated struct FingerGestures {
       }
       pointerHeld = .zero
       edge = nil
-      steps.append(.pictureScrollEnded)
     case 2:
       steps += pan.thirdFinger()
         .map(Step.two)
+      steps.append(.pictureScrollEnded)
     default:
       if swipes {
         swipes = false

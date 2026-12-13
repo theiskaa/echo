@@ -22,13 +22,25 @@ nonisolated enum GestureWords {
     localized: "Touch and hold, then move, to drag",
     comment: "Help › Gestures: a hold on the Mac's picture presses, and moving drags"
   )
+  static let slide = String(
+    localized: "In Touch mode, slide one finger to scroll",
+    comment: "Help › Gestures: one finger sliding on the Mac's picture in Touch mode scrolls the Mac"
+  )
+  static let holdStill = String(
+    localized: "In Touch mode, touch and hold, then lift, for a right click",
+    comment: "Help › Gestures: a finger held still on the Mac's picture in Touch mode right-clicks as it lifts"
+  )
   static let scroll = String(
-    localized: "Two fingers to scroll",
-    comment: "Help › Gestures: two fingers moving on the Mac's picture"
+    localized: "In Trackpad mode, two fingers to scroll, or one along the pad's edge",
+    comment: "Help › Gestures: two fingers moving in Trackpad mode, or one in the strip along the pad's side"
   )
   static let rightClick = String(
-    localized: "Two-finger tap for a right click",
-    comment: "Help › Gestures: a tap of two fingers on the Mac's picture"
+    localized: "Two-finger tap for a right click, or in Trackpad mode a tap in the pad's corner",
+    comment: "Help › Gestures: a tap of two fingers on the Mac's picture, or of one in the trackpad's corner"
+  )
+  static let pan = String(
+    localized: "In Touch mode, two fingers move a zoomed picture",
+    comment: "Help › Gestures: two fingers moving on the Mac's picture zoomed past Fit in Touch mode"
   )
   static let pinch = String(
     localized: "Pinch to zoom the picture",
@@ -52,7 +64,7 @@ nonisolated enum GestureWords {
   )
   static let trackpad = String(
     localized: """
-      In Trackpad mode, a finger on or around the picture moves the pointer; \
+      In Trackpad mode, a finger on the pad moves the pointer and a touch on the picture puts it there; \
       tap, then touch and move, to drag
       """,
     comment: "Help › Gestures: how one finger points in Trackpad mode, which the View menu's Use Trackpad picks"

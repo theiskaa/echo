@@ -78,11 +78,16 @@
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
-    /// The firm tap one finger's hold gives as its button goes down, made ready as a finger lands.
+    /// The firm tap one finger's hold gives as its button goes down and it grabs, made ready as a finger lands.
     private(set) lazy var pressFeel = UIImpactFeedbackGenerator(style: .rigid, view: self)
-    /// The light tap a tap to click gives in Trackpad mode, and a pinch as it reaches Fit or the closest zoom, made
-    /// ready as a finger lands.
+    /// The light tap a tap to click gives in Trackpad mode, Touch mode's hold as its ring fills, and a pinch as it
+    /// reaches Fit or the closest zoom, made ready as a finger lands.
     private(set) lazy var tapFeel = UIImpactFeedbackGenerator(style: .light, view: self)
+    /// The soft tap a finger's drag gives as it drops, and a finger on the picture as it places Trackpad mode's
+    /// pointer, made ready as a finger lands.
+    private(set) lazy var dropFeel = UIImpactFeedbackGenerator(style: .soft, view: self)
+    /// The ring a Touch mode hold fills under the finger, and the word under it.
+    let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.
     var fingers = StageFingers()
     /// The watch of every finger on the stage.
@@ -91,6 +96,11 @@
     var zoomActions: [UIAccessibilityCustomAction] = []
     /// VoiceOver's ways to move the view while zoomed past Fit.
     private(set) lazy var moveActions = viewMoves()
+    /// VoiceOver's Right Click at the pointer while the person controls the Mac.
+    private(set) lazy var rightClickAction = UIAccessibilityCustomAction(name: MobileWords.rightClickAction) {
+      [weak self] _ in
+      self?.rightClickAtPointer() ?? false
+    }
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
@@ -126,6 +136,7 @@
       addSubview(scroller)
       addSubview(card.edge)
       addSubview(ring)
+      addSubview(holdMark)
       addSubview(hint)
       addSubview(map)
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
@@ -495,8 +506,8 @@
     }
 
     /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls
-    /// the pointer's and two fingers' are then, only to one finger in Touch mode, and not while the Pencil is down.
-    /// While controlling it takes a finger alone, so a trackpad's or wheel's scroll goes to the Mac.
+    /// the pointer's and fingers' are then, only to two fingers in Touch mode, and not while the Pencil is down.
+    /// While controlling it takes fingers alone, so a trackpad's or wheel's scroll goes to the Mac.
     func scrollsItself() {
       let zoomed = pane.map { StageRules.zoomed($0.zoom, shape: $0.shape) } ?? false
       let controlling = pane?.input.controlling == true
@@ -510,7 +521,9 @@
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
-      pan.maximumNumberOfTouches = controlling ? 1 : .max
+      let fingers = StageRules.panFingers(controlling: controlling)
+      pan.minimumNumberOfTouches = fingers.lowerBound
+      pan.maximumNumberOfTouches = fingers.upperBound
     }
 
     // Where the keyboard's marks stand before the person worked anywhere on the picture, as a share of it: the middle

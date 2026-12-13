@@ -9,17 +9,24 @@ import EchoUI
 nonisolated enum GestureOrder {
   // Each gesture that waits for another to fail, and the one it waits for: a tap for the hold, so a lift before it
   // fails the hold at once and the tap isn't delayed; three fingers' tap for their swipe, so a swipe that stalls
-  // doesn't look a word up; the scroll view's pan for the edge swipe, which fails at once outside the bands.
+  // doesn't look a word up; the scroll view's pan and Touch mode's slide for the edge swipe, which fails at once
+  // outside the bands; and two fingers' pan of the picture for their swipe from the right edge, which in Touch mode
+  // fails at once outside its band.
   private static let waiting: [StageGesture: StageGesture] = [
     .tap: .hold,
     .twoFingerTap: .twoFingerHold,
     .threeFingerTap: .threeFingerSwipe,
     .pictureScroll: .edgeSwipe,
+    .slide: .edgeSwipe,
+    .picturePan: .twoFingerScroll,
   ]
+  // The pairs of one finger count that recognize together: two fingers' scroll and the picture's pan each beside the
+  // pinch, as the fingers' travel and spread decide between them (``TwoFingerPan``).
+  private static let pairs: [Set<StageGesture>] = [[.twoFingerScroll, .pinch], [.picturePan, .pinch]]
 
   /// Whether two gestures recognize together: a trackpad's or mouse's beside any, the system's beside any, fingers'
-  /// of different counts, as the count decides which of them acts, and the two-finger scroll beside the pinch, as
-  /// ``TwoFingerPan`` decides between those.
+  /// of different counts, as the count decides which of them acts, and two fingers' scroll and the picture's pan under
+  /// two fingers beside the pinch, as ``TwoFingerPan`` decides between those.
   ///
   /// - Parameters:
   ///   - gesture: One gesture.
@@ -30,7 +37,7 @@ nonisolated enum GestureOrder {
     guard pair.isDisjoint(with: [.pointerDevice, .system]) else {
       return true
     }
-    return gesture.fingers != other.fingers || pair == [.twoFingerScroll, .pinch]
+    return gesture.fingers != other.fingers || pairs.contains(pair)
   }
 
   /// Whether a gesture waits for another to fail before it recognizes. While watching the tap, whose hint can afford
@@ -45,10 +52,10 @@ nonisolated enum GestureOrder {
     waiting[gesture] == other || gesture == .tap && other == .doubleTap && !controlling
   }
 
-  /// Whether a gesture is on. While watching only what acts here: the tap that shows the hint, the pinch, and the pan
-  /// of the picture at 100%. While controlling, every finger gesture, but one finger's swipe in from an edge is Touch
-  /// mode's and its moving the pointer Trackpad mode's, so the two are never on together, and the picture's own pan is
-  /// Touch mode's.
+  /// Whether a gesture is on. While watching only what acts here: the tap that shows the hint, the pinch, and one
+  /// finger's pan of the picture at 100%. While controlling, every finger gesture, but one finger's swipe in from an
+  /// edge and its slide are Touch mode's and its moving the pointer Trackpad mode's, so they are never on together,
+  /// and the picture's pan under two fingers is Touch mode's.
   ///
   /// - Parameters:
   ///   - gesture: The gesture.
@@ -59,8 +66,8 @@ nonisolated enum GestureOrder {
     switch gesture {
     case .tap, .pinch, .pointerDevice, .system: true
     case .doubleTap: !controlling
-    case .pictureScroll: !controlling || mode == .touch
-    case .edgeSwipe: controlling && mode == .touch
+    case .pictureScroll: !controlling
+    case .edgeSwipe, .slide, .picturePan: controlling && mode == .touch
     case .pointerMove: controlling && mode == .trackpad
     case .hold, .twoFingerTap, .twoFingerHold, .twoFingerScroll, .threeFingerTap, .threeFingerSwipe: controlling
     }
@@ -78,6 +85,15 @@ nonisolated enum GestureOrder {
   /// - Returns: Whether it does.
   static func reachesBeside(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
     [.pinch, .doubleTap, .system].contains(gesture) || controlling && mode == .trackpad
+  }
+
+  /// Whether two fingers moving scroll the Mac: in Trackpad mode, as on a Mac's trackpad. In Touch mode one finger
+  /// scrolls and two pan the zoomed picture, so their pan of the Mac's begins only as a swipe in from the right edge.
+  ///
+  /// - Parameter mode: How fingers point.
+  /// - Returns: Whether they do.
+  static func twoFingersScroll(_ mode: TouchMode) -> Bool {
+    mode == .trackpad
   }
 
   /// Whether a gesture of the stage takes a touch that landed on a control over the picture, the zoom hint or the

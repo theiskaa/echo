@@ -114,7 +114,7 @@ struct FingerGesturesTests {
     var gestures = FingerGestures()
     let down = CGPoint(x: 0, y: 14)
     _ = gestures.landed(at: after(0))
-    #expect(gestures.landed(at: after(10)) == [.pictureScrollEnded])
+    #expect(gestures.landed(at: after(10)).isEmpty)
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: down, at: after(26))
     #expect(gestures.twoMoved(by: down).isEmpty)
@@ -168,7 +168,7 @@ struct FingerGesturesTests {
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: down, at: after(60))
     #expect(gestures.twoMoved(by: down) == [.two(.scroll(down, .began))])
-    #expect(gestures.landed(at: after(200)) == [.two(.scroll(.zero, .ended))])
+    #expect(gestures.landed(at: after(200)) == [.two(.scroll(.zero, .ended)), .pictureScrollEnded])
     gestures.travelled(by: left, at: after(216))
     #expect(gestures.twoMoved(by: left).isEmpty)
     #expect(gestures.threeMoved().isEmpty)
@@ -215,7 +215,7 @@ struct FingerGesturesTests {
       gestures.pointerPanned(by: down, at: after(52)) == [.pointerBegan(CGPoint(x: 0, y: 24 - StageGesture.tapSlack))]
     )
     #expect(gestures.pointerPanned(by: down, at: after(52)) == [.pointerMoved(down)])
-    #expect(gestures.landed(at: after(300)) == [.pointerEnded, .pictureScrollEnded])
+    #expect(gestures.landed(at: after(300)) == [.pointerEnded])
     gestures.twoBegan(rightEdge: false)
     gestures.travelled(by: down, at: after(316))
     #expect(gestures.pointerPanned(by: down, at: after(316)).isEmpty)
@@ -231,7 +231,7 @@ struct FingerGesturesTests {
     _ = gestures.landed(at: after(0))
     gestures.travelled(by: left, at: after(10))
     #expect(gestures.pointerPanned(by: left, at: after(10)).isEmpty)
-    #expect(gestures.landed(at: after(17)) == [.pictureScrollEnded])
+    #expect(gestures.landed(at: after(17)).isEmpty)
     gestures.travelled(by: left, at: after(100))
     #expect(gestures.pointerPanned(by: left, at: after(100)).isEmpty)
     gestures.lifted(at: after(200))
@@ -313,13 +313,39 @@ struct FingerGesturesTests {
     #expect(gestures.edgeSwipeMoved(cancelled: false).isEmpty)
   }
 
+  @Test("a third finger ends two fingers' pan of the picture, and a second never ends anything of one's")
+  func picturePanEnds() {
+    var gestures = FingerGestures()
+    #expect(gestures.landed(at: after(0)).isEmpty)
+    #expect(gestures.landed(at: after(10)).isEmpty)
+    #expect(gestures.landed(at: after(400)) == [.pictureScrollEnded])
+  }
+
+  @Test("two fingers that pan the picture before they spread zoom nothing until every finger lifts")
+  func picturePanNeverPinches() {
+    var gestures = FingerGestures()
+    _ = gestures.landed(at: after(0))
+    _ = gestures.landed(at: after(0))
+    gestures.travelled(by: left, at: after(80))
+    gestures.picturePanned()
+    let pinches = gestures.pinched(1.4, controlling: true)
+    #expect(!pinches)
+    gestures.lifted(at: after(300))
+    gestures.lifted(at: after(300))
+    _ = gestures.landed(at: after(1_000))
+    _ = gestures.landed(at: after(1_000))
+    gestures.travelled(by: .zero, at: after(1_080))
+    let later = gestures.pinched(1.4, controlling: true)
+    #expect(later)
+  }
+
   @Test("a finger landing beside a hold's drag lets its button up, and a hold of fewer than were down never presses")
   func holds() {
     var gestures = FingerGestures()
     _ = gestures.landed(at: after(0))
     let pressed = gestures.holdPressed(1)
     #expect(pressed)
-    #expect(gestures.landed(at: after(600)) == [.holdEnded, .pictureScrollEnded])
+    #expect(gestures.landed(at: after(600)) == [.holdEnded])
     let late = gestures.holdPressed(1)
     #expect(!late)
   }

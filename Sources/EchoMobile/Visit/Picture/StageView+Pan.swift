@@ -110,8 +110,12 @@
       move == .zero ? .zero : move < .zero ? -1 : 1
     }
 
-    /// A finger begins to pan the picture: the view is the person's, and the caret isn't followed until they type.
+    /// Fingers begin to pan the picture: the view is the person's, the caret isn't followed until they type, and two
+    /// fingers that pan it while the person controls the Mac pinch nothing until they lift.
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+      if pane?.input.controlling == true {
+        fingers.gestures.picturePanned()
+      }
       stopFollowing()
       pane?.movedByHand(to: nil)
     }

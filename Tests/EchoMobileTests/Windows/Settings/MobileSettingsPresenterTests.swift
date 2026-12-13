@@ -159,6 +159,14 @@ struct MobileSettingsPresenterTests {
     #expect(fastest.trackingSpeed == slider)
   }
 
+  @Test("Left Hand is off until the person turns it on, and then says the pad's places stand on its left")
+  func leftHanded() {
+    #expect(!settings().touch.leftHanded.isOn)
+    let left = MobileSettingsPresenter.touch(.trackpad, tracking: .standard, leftHanded: true, here: .iPhone)
+    #expect(left.leftHanded.isOn)
+    #expect(left.leftHanded.title == "Left Hand")
+  }
+
   @Test("Touch opens the gestures Help › Gestures lists")
   func gestures() {
     #expect(settings().touch.gestures == "Gestures")

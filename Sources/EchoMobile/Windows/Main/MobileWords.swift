@@ -331,6 +331,14 @@ enum MobileWords {
   // A hundred percent.
   private static let whole: CGFloat = 100
 
+  static let rightClickAction = String(
+    localized: "Right Click",
+    comment: "VoiceOver: an action on the Mac's picture while the person controls it that right-clicks at the pointer"
+  )
+  static let holdRightClick = String(
+    localized: "Right-click",
+    comment: "Under a finger held still on the Mac's picture in Touch mode: what lifting it will do"
+  )
   static let moveViewUp = String(
     localized: "Move View Up",
     comment: "VoiceOver: an action on the zoomed Mac's picture that shows the part above what shows"

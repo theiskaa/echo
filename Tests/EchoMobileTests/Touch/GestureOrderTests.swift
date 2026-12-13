@@ -6,7 +6,7 @@ struct GestureOrderTests {
   private let all = StageGesture.allCases
 
   @Test(
-    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view for the edge"
+    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view and the slide for the edge, two fingers' pan of the picture for their swipe"
   )
   func waits() {
     let waiting = all.flatMap { gesture in
@@ -14,20 +14,21 @@ struct GestureOrderTests {
         .map { [gesture, $0] }
     }
     let expected: Set<[StageGesture]> = [
-      [.tap, .hold], [.pictureScroll, .edgeSwipe], [.twoFingerTap, .twoFingerHold],
-      [.threeFingerTap, .threeFingerSwipe],
+      [.tap, .hold], [.pictureScroll, .edgeSwipe], [.slide, .edgeSwipe], [.twoFingerTap, .twoFingerHold],
+      [.picturePan, .twoFingerScroll], [.threeFingerTap, .threeFingerSwipe],
     ]
     #expect(Set(waiting) == expected)
   }
 
   @Test(
-    "fingers' gestures of different counts recognize together, so none fails another, and of one count only the scroll and the pinch"
+    "fingers' gestures of different counts recognize together, so none fails another, and of one count only the scroll or the picture's pan and the pinch"
   )
   func together() {
     let fingers = all.filter { $0.fingers != nil }
     for gesture in fingers {
       for other in fingers where gesture != other {
-        let sameCountTogether = Set([gesture, other]) == [.twoFingerScroll, .pinch]
+        let pair = Set([gesture, other])
+        let sameCountTogether = pair == [.twoFingerScroll, .pinch] || pair == [.picturePan, .pinch]
         let expected = gesture.fingers != other.fingers || sameCountTogether
         #expect(GestureOrder.together(gesture, other) == expected)
         #expect(GestureOrder.together(gesture, other) == GestureOrder.together(other, gesture))
@@ -88,6 +89,30 @@ struct GestureOrderTests {
     #expect(GestureOrder.isOn(.edgeSwipe, controlling: true, mode: .touch))
     #expect(GestureOrder.isOn(.pointerMove, controlling: true, mode: .trackpad))
     #expect(!GestureOrder.isOn(.pictureScroll, controlling: true, mode: .trackpad))
+  }
+
+  @Test("controlling in Touch mode one finger slides and two pan the picture, and neither is on in Trackpad mode")
+  func touchModel() {
+    for gesture in [StageGesture.slide, .picturePan] {
+      #expect(GestureOrder.isOn(gesture, controlling: true, mode: .touch))
+      #expect(!GestureOrder.isOn(gesture, controlling: true, mode: .trackpad))
+      #expect(!GestureOrder.isOn(gesture, controlling: false, mode: .touch))
+    }
+    #expect(!GestureOrder.isOn(.pictureScroll, controlling: true, mode: .touch))
+    #expect(StageGesture.slide.fingers == 1)
+    #expect(StageGesture.picturePan.fingers == 2)
+  }
+
+  @Test("two fingers scroll the Mac only in Trackpad mode")
+  func twoFingersScroll() {
+    #expect(GestureOrder.twoFingersScroll(.trackpad))
+    #expect(!GestureOrder.twoFingersScroll(.touch))
+  }
+
+  @Test("a hold waits half a second in Touch mode, as its ring fills, and as long as a key's hold in Trackpad mode")
+  func holdTimes() {
+    #expect(StageGesture.holdTime(.touch) == .milliseconds(500))
+    #expect(StageGesture.holdTime(.trackpad) == StageGesture.holdTime)
   }
 
   @Test("while watching only the taps, the pinch, the picture's own pan, a trackpad's and the system's gestures are on")

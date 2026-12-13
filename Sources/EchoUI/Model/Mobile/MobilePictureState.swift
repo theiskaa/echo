@@ -35,6 +35,8 @@ public struct MobilePictureState: Equatable, Sendable {
   public var watching: WatchingCardState?
   /// Counts the taps that clicked on the trackpad: each new one dips the pad under the picture.
   public var padPresses = 0
+  /// The pad's corner and strip as the person has them: on which side, and which were used.
+  public var padPlaces = PadPlacesState()
   /// Counts the person's own switches between watching and controlling: each new one is felt.
   public var switches = 0
   /// How tall the picture shows on the stage while zoomed past Fit, where that is shorter than its room, as the stage

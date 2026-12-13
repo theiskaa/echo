@@ -23,6 +23,10 @@ extension Palette {
   /// The accent on the pad, for Skip and the lesson's dots: the system's blue, a step deeper in light and lighter in
   /// dark, so it too stands at least 4.5 to 1 against the pad.
   static let padLink = adaptive(light: PlatformColor(hex: 0x0058B9), dark: PlatformColor(hex: 0x5AAEFF))
+  /// The pad's places, its right-click corner and its scroll strip: a soft step darker than the pad, and the strip's
+  /// line and chevrons.
+  static let padPlace = adaptive(light: .black.withAlphaComponent(0.05), dark: .white.withAlphaComponent(0.06))
+  static let padPlaceLine = adaptive(light: .black.withAlphaComponent(0.14), dark: .white.withAlphaComponent(0.2))
   /// The light under a finger on the pad; under one that drags it takes the accent.
   public static let contact = Color.white
   /// How strong a finger's light is at its middle in light.

@@ -32,6 +32,20 @@ public enum TouchLayout {
   /// How strong the tap a tap to click gives is, of a light impact's: a touch under the hold's, which presses a button
   /// down and keeps it.
   public static let tapFeel: CGFloat = 0.7
+  /// The pad's corner whose tap right-clicks, as a MacBook's: a thumb's tap and a little more, so it steals no click
+  /// meant for the pad. Unmeasured: checked on a device before it is called right.
+  public static let padCornerPlace = CGSize(width: 64, height: 56)
+  /// How wide the strip along the pad's side is, where a stroke that starts scrolls: a thumb's edge. Unmeasured.
+  public static let padStrip: CGFloat = 36
+  /// How far the strip's drawn line stands in from its outer edge, and how wide the line is: a capsule of the strip's
+  /// middle, standing off the pad's side and the corner above it.
+  static let padStripInset: CGFloat = 8
+  static let padStripLine: CGFloat = 10
+  /// The chevrons at the strip's ends, which say it scrolls: their size.
+  static let padStripChevron: CGFloat = 9
+  /// How much the pad's places show until each is first used, and after: faint, then nearly nothing.
+  static let padPlaceNew = 1.0
+  static let padPlaceUsed = 0.35
   /// The soft light under each finger on the pad: a fingertip and a little more across.
   public static let contact: CGFloat = 56
   /// How long a finger's light takes to fade once it lifts.

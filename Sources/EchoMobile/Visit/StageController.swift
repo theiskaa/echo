@@ -155,6 +155,13 @@ final class StageController {
     }
     pane.haptics = { [playsHaptics = seams.playsHaptics()] in playsHaptics && preferences.haptics }
     pane.trackingSpeed = { preferences.trackingSpeed }
+    pane.padPlaces = { preferences.padPlaces }
+    pane.usedPlace = { place in
+      let used = preferences.padPlaces.using(place)
+      if used != preferences.padPlaces {
+        preferences.padPlaces = used
+      }
+    }
     pane.typeAt(CGFloat(preferences.typingZoom)) {
       preferences.typingZoom = Double($0)
     }

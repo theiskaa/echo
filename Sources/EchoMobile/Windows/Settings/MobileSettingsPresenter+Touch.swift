@@ -5,7 +5,7 @@ import EchoUI
 /// first, then Touch and Automatically, each with its way to point drawn on it, Automatically with both; and the row
 /// that opens the gestures; and Tracking Speed, a slider of five steps from the slowest. A paired Mac's page has the
 /// same choice for that Mac alone, as a menu, its first choice Default, which follows this one, then Trackpad and
-/// Touch.
+/// Touch. Under Tracking Speed, Left Hand stands the pad's corner and strip on its left.
 extension MobileSettingsPresenter {
   /// Pointing's choices in Settings › Touch, in their order: Trackpad, Touch, and Automatically, which leaves it to
   /// the window.
@@ -15,14 +15,20 @@ extension MobileSettingsPresenter {
   private static let macPointings: [TouchMode?] = [nil, .trackpad, .touch]
 
   /// Settings' Touch, with a line under the choices for each: what Automatically picks on this device, what Touch and
-  /// Trackpad do, and where one Mac's way is set; and Tracking Speed's slider.
+  /// Trackpad do, and where one Mac's way is set; Tracking Speed's slider, and Left Hand.
   ///
   /// - Parameters:
   ///   - pointing: How the person chose that fingers point on a Mac with no pick; nil for Automatically.
   ///   - tracking: How fast the person set Trackpad mode's pointer to go.
+  ///   - leftHanded: Whether the pad's corner and strip stand on its left.
   ///   - here: The device it runs on, whose window Automatically goes by.
   /// - Returns: What it draws.
-  static func touch(_ pointing: TouchMode?, tracking: TrackingSpeed, here: Here) -> MobileTouchSettingsState {
+  static func touch(
+    _ pointing: TouchMode?,
+    tracking: TrackingSpeed,
+    leftHanded: Bool = false,
+    here: Here
+  ) -> MobileTouchSettingsState {
     MobileTouchSettingsState(
       pointingTitle: MobileSettingsWords.pointing,
       pointing: PointingTilesState(
@@ -44,6 +50,12 @@ extension MobileSettingsPresenter {
         step: tracking.rawValue,
         spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count),
         symbol: SettingsRowSymbols.trackingSpeed
+      ),
+      leftHanded: SwitchRowState(
+        title: MobileSettingsWords.leftHanded,
+        detail: MobileSettingsWords.leftHandedDetail,
+        isOn: leftHanded,
+        symbol: SettingsRowSymbols.leftHand
       ),
       gestures: MobileSettingsWords.gestures,
       lesson: GestureListPresenter.lessonAgain

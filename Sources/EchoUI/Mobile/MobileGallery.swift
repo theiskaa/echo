@@ -47,9 +47,9 @@
     private let presses: Int
     // How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
     private let shownHeight: CGFloat?
-    // What the live stage's trackpad shows: whether its room is one, its lesson and the steps passed; nil for the
-    // sample's own.
-    private let pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int)?
+    // What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its places; nil
+    // for the sample's own.
+    private let pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)?
     // Skips the live stage's lesson.
     private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
@@ -88,8 +88,8 @@
     ///   - scale: The live stage's scale.
     ///   - presses: How many taps clicked on the live stage's trackpad, each of which dips the pad.
     ///   - shownHeight: How tall the live stage shows its picture while zoomed past Fit; nil at Fit.
-    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson and the steps passed; nil for
-    ///     the sample's own.
+    ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, the steps passed and its
+    ///     places; nil for the sample's own.
     ///   - skip: Skips the live stage's lesson.
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
@@ -108,7 +108,7 @@
       scale: ViewerScale = .fit,
       presses: Int = 0,
       shownHeight: CGFloat? = nil,
-      pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int)? = nil,
+      pad: (room: Bool, lesson: TrackpadLessonState?, steps: Int, places: PadPlacesState)? = nil,
       skip: @escaping () -> Void = {},
       ask: @escaping (ViewerScale) -> Void = { _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },

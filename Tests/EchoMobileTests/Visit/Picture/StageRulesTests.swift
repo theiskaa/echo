@@ -12,7 +12,7 @@ struct StageRulesTests {
   }
 
   @Test(
-    "zoomed, the scroll view scrolls itself while watching, and to one finger in Touch mode while the pointer glides it"
+    "zoomed, the scroll view scrolls itself while watching, and to two fingers in Touch mode while the pointer glides it"
   )
   func scrollOrGlide() {
     #expect(StageRules.scrollsItself(zoomed: true, controlling: false, mode: .trackpad))
@@ -28,5 +28,11 @@ struct StageRulesTests {
   func palmScrollsNothing() {
     #expect(!StageRules.scrollsItself(zoomed: true, controlling: true, pencilDown: true))
     #expect(StageRules.scrollsItself(zoomed: true, controlling: false, pencilDown: true))
+  }
+
+  @Test("any fingers pan the picture while watching, and two alone while controlling, as one is the Mac's")
+  func panFingers() {
+    #expect(StageRules.panFingers(controlling: false) == 1...Int.max)
+    #expect(StageRules.panFingers(controlling: true) == 2...2)
   }
 }

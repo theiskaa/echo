@@ -7,14 +7,15 @@
   /// for the scrolls; keeps them, turns the fingers' on and off as control and how fingers point say, and answers for
   /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
   /// is the system's. The scrolls begin only while the person controls the Mac, or with ⌘ held to zoom, the pinch only
-  /// as two fingers and the edge swipe only from its band. A finger's landing is told once for each touch, and a let go
-  /// cuts every one short. What lands in the room around the picture reaches none of them, but a finger's as
-  /// ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of them takes. The
-  /// watch of every finger runs beside them all, as the system's do. A finger on a control over the picture, and
-  /// control starting or stopping with fingers down, hold every finger's gesture off until all lift (``FingerHold``),
-  /// and control starting or stopping cuts short what the fingers had under way, a tap waiting on a double tap
-  /// included, and a click of the secondary or middle button pressed before. A Pencil's or a pointer's touch on a
-  /// control over the picture reaches none of them.
+  /// as two fingers, the edge swipe only from its band, and in Touch mode two fingers' pan of the Mac only from
+  /// Notification Center's band. One finger's hold waits as long as the mode says. A finger's landing is told once for
+  /// each touch, and a let go cuts every one short. What lands in the room around the picture reaches none of them, but
+  /// a finger's as ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of
+  /// them takes. The watch of every finger runs beside them all, as the system's do. A finger on a control over the
+  /// picture, and control starting or stopping with fingers down, hold every finger's gesture off until all lift
+  /// (``FingerHold``), and control starting or stopping cuts short what the fingers had under way, a tap waiting on a
+  /// double tap included, and a click of the secondary or middle button pressed before. A Pencil's or a pointer's touch
+  /// on a control over the picture reaches none of them.
   @MainActor
   final class StageGestures: NSObject, UIGestureRecognizerDelegate {
     /// A finger's touches alone.
@@ -29,6 +30,8 @@
     var landedAside: () -> Void = {}
     /// Where the Mac's pointer goes for a swipe in from an edge, as its pan would begin; nil outside the bands.
     var edge: (UIPanGestureRecognizer) -> CGPoint? = { _ in nil }
+    /// Whether two fingers' pan landed in Notification Center's band at the picture's right edge, as it would begin.
+    var fromRightEdge: (UIPanGestureRecognizer) -> Bool = { _ in false }
     /// A finger landed: told once for each touch.
     var landed: (UITouch) -> Void = { _ in }
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
@@ -40,6 +43,10 @@
     private var cut: [UIGestureRecognizer] = []
     // The fingers' gestures, on only as control and the mode say.
     private var fingers: [UIGestureRecognizer] = []
+    // One finger's hold, whose wait is the mode's.
+    private weak var oneHold: UILongPressGestureRecognizer?
+    // The scroll view's own pan, one finger's while watching and two fingers' while controlling.
+    private weak var picturePan: UIGestureRecognizer?
     // The trackpad's and wheel's scrolls, which are the Mac's while the person controls it.
     private var scrolls: Set<ObjectIdentifier> = []
     // The primary button's press, held from down to up, which takes no other button's.
@@ -56,16 +63,20 @@
     // they first are, when the person only watches.
     private var applied: (mode: TouchMode, controlling: Bool)?
 
-    /// What a gesture does: one the stage made or knows, else the system's.
+    /// What a gesture does: one the stage made or knows, else the system's. The scroll view's own pan is two fingers'
+    /// pan of the picture while the person controls the Mac in Touch mode, and one finger's otherwise.
     ///
     /// - Returns: What it does.
     func kind(of gesture: UIGestureRecognizer) -> StageGesture {
-      kinds[ObjectIdentifier(gesture)] ?? .system
+      if gesture === picturePan {
+        return applied?.controlling == true && applied?.mode == .touch ? .picturePan : .pictureScroll
+      }
+      return kinds[ObjectIdentifier(gesture)] ?? .system
     }
 
     /// The scroll view's own pan, which the stage's gestures are ordered against.
     func know(picturePan pan: UIGestureRecognizer) {
-      kinds[ObjectIdentifier(pan)] = .pictureScroll
+      picturePan = pan
     }
 
     /// A finger gesture, made for what it does, on `view`.
@@ -97,9 +108,13 @@
         hold.minimumPressDuration = StageGesture.holdTime / .seconds(1)
         hold.allowableMovement = StageGesture.holdSlack
         gesture = hold
+        if kind == .hold {
+          oneHold = hold
+        }
       case .pinch:
         gesture = UIPinchGestureRecognizer(target: target, action: action)
-      case .edgeSwipe, .pointerMove, .pictureScroll, .twoFingerScroll, .threeFingerSwipe, .pointerDevice, .system:
+      case .edgeSwipe, .pointerMove, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
+        .pointerDevice, .system:
         let pan = UIPanGestureRecognizer(target: target, action: action)
         pan.minimumNumberOfTouches = count
         pan.maximumNumberOfTouches = count
@@ -198,6 +213,7 @@
           gesture.isEnabled = on
         }
       }
+      oneHold?.minimumPressDuration = StageGesture.holdTime(mode) / .seconds(1)
       return true
     }
 
@@ -288,6 +304,11 @@
           return false
         }
         return edge(pan) != nil
+      case .twoFingerScroll where !GestureOrder.twoFingersScroll(applied?.mode ?? .touch):
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+          return false
+        }
+        return fromRightEdge(pan)
       default:
         return true
       }

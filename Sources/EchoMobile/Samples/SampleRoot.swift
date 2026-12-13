@@ -20,6 +20,8 @@
     @State private var cardInSight = false
     // Whether the sample's visit controls its Mac now, as it opened and as Watch or Control switched it since.
     @State private var controlling: Bool?
+    // The live stage's pad's places: on the side the launch asks, and which were used since.
+    @State private var places = PadPlacesState()
 
     var body: some View {
       MobileGallery(
@@ -42,7 +44,7 @@
         pad: pane.map { pane in
           let input = pane.input
           let lesson = input.lesson?.step.map { TrackpadLessonPresenter.state($0, mac: StageSample.mac) }
-          return (room: input.roomIsTrackpad, lesson: lesson, steps: input.lessonSteps)
+          return (room: input.roomIsTrackpad, lesson: lesson, steps: input.lessonSteps, places: places)
         },
         skip: { pane?.input.skipLesson() },
         ask: { pane?.ask($0) },
@@ -73,6 +75,14 @@
             caret: sample.caret
           )
           pane = made
+          let side = PadPlacesState(leftHanded: sample.left)
+          places = side
+          made.padPlaces = { side }
+          made.usedPlace = { [weak made] place in
+            let used = places.using(place)
+            places = used
+            made?.padPlaces = { used }
+          }
           if sample.lesson {
             made.input.startLesson()
           }
