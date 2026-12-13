@@ -137,13 +137,22 @@ nonisolated enum KeyRowPresenter {
       case (.moved, nil): KeyRowWords.typedMoved(mac)
       case (nil, nil): nil
       }
+    let line = typed.line && typed.keyboardUp
+    let moved = typed.note == .moved
+    let modes = TypingStripModes(
+      label: KeyRowWords.typingMode,
+      live: KeyRowWords.live,
+      line: KeyRowWords.line,
+      lineOn: typed.line,
+      canSwitch: !typed.drafts
+    )
     return TypingStripState(
       waiting: shown(typed.beforeComposing),
       composing: typed.composing,
       after: shown(typed.afterComposing),
       note: note,
-      send: typed.note == .moved ? KeyRowWords.sendHere : KeyRowWords.send,
-      sendAndReturn: typed.note == .moved ? KeyRowWords.sendHereAndReturn : KeyRowWords.sendAndReturn,
+      send: sendWords(line: line, moved: moved).send,
+      sendAndReturn: sendWords(line: line, moved: moved).andReturn,
       clear: KeyRowWords.clear,
       canSend: typed.sends && sending,
       attempts: typed.attempts.map { attempt in
@@ -154,8 +163,20 @@ nonisolated enum KeyRowPresenter {
       },
       edit: KeyRowWords.edit,
       discard: KeyRowWords.discard,
-      canEdit: typed.edits
+      canEdit: typed.edits,
+      modes: typed.keyboardUp ? modes : nil,
+      placeholder: line ? KeyRowWords.linePlaceholder(mac) : ""
     )
+  }
+
+  // What the strip's two sends say: Send or Insert, Here once where the text goes may have changed.
+  private static func sendWords(line: Bool, moved: Bool) -> (send: String, andReturn: String) {
+    switch (line, moved) {
+    case (true, true): (KeyRowWords.insertHere, KeyRowWords.insertHereAndReturn)
+    case (true, false): (KeyRowWords.insert, KeyRowWords.insertAndReturn)
+    case (false, true): (KeyRowWords.sendHere, KeyRowWords.sendHereAndReturn)
+    case (false, false): (KeyRowWords.send, KeyRowWords.sendAndReturn)
+    }
   }
 
   // The strip's text with the keys it holds made visible on one line: a line break as ↵, a tab as ⇥.

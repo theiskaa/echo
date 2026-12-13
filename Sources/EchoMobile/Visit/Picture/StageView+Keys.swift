@@ -27,13 +27,16 @@
       }
     }
 
-    // The keyboard is for a password field, or no longer: one already up is laid out again with the new setting.
+    // The keyboard is for a password field, or no longer, or for Line, or no longer: one already up is laid out again
+    // with the new settings.
     private func secure() {
       let secret = pane?.input.secret == true
-      guard typer.isSecureTextEntry != secret else {
+      let line = pane?.input.line == true
+      guard typer.isSecureTextEntry != secret || typer.line != line else {
         return
       }
       typer.isSecureTextEntry = secret
+      typer.line = line
       if typer.isFirstResponder {
         typer.reloadInputViews()
       }

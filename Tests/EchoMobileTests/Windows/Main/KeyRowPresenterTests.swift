@@ -235,4 +235,33 @@ struct KeyRowPresenterTests {
     let strip = KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: false)
     #expect(strip?.canSend == false)
   }
+
+  @Test("in Line the strip shows with the keyboard up, says Insert and Insert and Return, and a placeholder")
+  func lineWords() throws {
+    var typed = shown("")
+    typed.line = true
+    typed.keyboardUp = true
+    let empty = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(empty.line)
+    #expect(empty.showsTyped)
+    #expect(empty.placeholder == KeyRowWords.linePlaceholder("Studio"))
+    #expect(empty.send == KeyRowWords.insert)
+    #expect(empty.sendAndReturn == KeyRowWords.insertAndReturn)
+    #expect(!empty.canSend)
+    #expect(empty.modes?.canSwitch == true)
+    typed.waiting = "hello"
+    typed.note = .moved
+    let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true))
+    #expect(moved.send == KeyRowWords.insertHere)
+    #expect(moved.sendAndReturn == KeyRowWords.insertHereAndReturn)
+    #expect(moved.modes?.canSwitch == false)
+  }
+
+  @Test("with the keyboard down nothing offers Live or Line, and the strip shows only for what waits")
+  func noModesWithoutKeyboard() {
+    var typed = shown("")
+    typed.line = true
+    #expect(KeyRowPresenter.strip(typed, mac: "Studio", trayOpen: false, sending: true) == nil)
+    #expect(KeyRowPresenter.strip(shown("hi"), mac: "Studio", trayOpen: false, sending: true)?.modes == nil)
+  }
 }

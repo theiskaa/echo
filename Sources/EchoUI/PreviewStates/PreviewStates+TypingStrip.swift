@@ -3,7 +3,40 @@
     /// The strip of typed text: dictation waiting, an input method composing inside it, text kept through a pause, and
     /// text with a line break that can't go until it is removed.
     static var typingStrips: [TypingStripState] {
-      [stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts]
+      [
+        stripWaiting, stripComposing, stripPaused, stripLineBreak, stripMoved, stripHidden, stripAttempts, stripLive,
+        stripLine, stripLineEmpty,
+      ]
+    }
+
+    /// Live typing with the keyboard up and nothing waiting: only the choice of Live or Line shows.
+    static var stripLive: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.modes = modes(line: false, canSwitch: true)
+      return strip
+    }
+
+    /// A line written in Line, ready to insert, with or without Return.
+    static var stripLine: TypingStripState {
+      var strip = strip("Thanks, I'll look at it tomorrow morning", composing: "", note: nil, canSend: true)
+      strip.modes = modes(line: true, canSwitch: false)
+      strip.send = "Insert"
+      strip.sendAndReturn = "Insert and Return"
+      strip.placeholder = "Write a line for Studio"
+      return strip
+    }
+
+    /// Line on with nothing written yet.
+    static var stripLineEmpty: TypingStripState {
+      var strip = stripLine
+      strip.waiting = ""
+      strip.canSend = false
+      strip.modes = modes(line: true, canSwitch: true)
+      return strip
+    }
+
+    private static func modes(line: Bool, canSwitch: Bool) -> TypingStripModes {
+      TypingStripModes(label: "Typing", live: "Live", line: "Line", lineOn: line, canSwitch: canSwitch)
     }
 
     /// Dictation waiting.

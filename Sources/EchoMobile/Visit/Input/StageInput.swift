@@ -40,12 +40,34 @@ final class StageInput {
       }
       if !typing {
         keyboardWent()
+      } else if buffer.unsent.isEmpty, buffer.marked == nil {
+        line = lineKept()
       }
+      showTyped()
       for follower in followers.values {
         follower.keysChanged()
       }
     }
   }
+  /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
+  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert.
+  @ObservationIgnored var line = false {
+    didSet {
+      guard line != oldValue else {
+        return
+      }
+      hold.line = line
+      forgetTail()
+      showTyped()
+      for follower in followers.values {
+        follower.keysChanged()
+      }
+    }
+  }
+  /// Whether Line was last chosen for the visit's Mac, read as the keyboard comes.
+  @ObservationIgnored var lineKept: () -> Bool = { false }
+  // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
+  @ObservationIgnored var lineKeys: Set<Int> = []
   /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
   /// nothing, and nothing typed is kept here.
   @ObservationIgnored var secret = false {
@@ -213,6 +235,10 @@ final class StageInput {
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
     note(.keyOrClick)
+    if line, typing, LinePress.edits(press) {
+      lineKeys.insert(press.usage)
+      return true
+    }
     forgetTail()
     let outcome = keys.began(press)
     if outcome == .toggle {
@@ -225,7 +251,10 @@ final class StageInput {
   ///
   /// - Returns: Whether it goes on to the system.
   func ended(_ press: KeyPress) -> Bool {
-    keys.ended(press) == .passOn
+    guard lineKeys.remove(press.usage) == nil else {
+      return true
+    }
+    return keys.ended(press) == .passOn
   }
 
   /// Takes control or gives it back, as the menu's item does: once for each press of the shortcut, however often the
@@ -260,6 +289,7 @@ final class StageInput {
     self.chrome = chrome
     route()
     pauseTyping(chrome.dimmed)
+    showTyped()
   }
 
   /// Whether something is over the picture, as the list of Macs, Settings or the saving mark's card.
@@ -346,8 +376,15 @@ final class StageInput {
   }
 
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
-  /// of that ⌘V alone.
+  /// of that ⌘V alone; in Line it is written into the line instead.
   func paste() {
+    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it.
+    if line, typing {
+      if case .success(let copy) = clipboard.pastingFromRow() {
+        type(copy.text)
+      }
+      return
+    }
     guard let pasted = keys.paste(), let visit else {
       return
     }

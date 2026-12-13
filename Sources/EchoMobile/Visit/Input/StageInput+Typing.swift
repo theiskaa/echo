@@ -27,13 +27,23 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
+    // In Line the keyboard's Return inserts the line, with no Return on the Mac.
+    if hold.line, !buffer.secret, buffer.marked == nil, text.count == 1, let character = text.first,
+      TextSending.key(character) == KeyCode.returnKey
+    {
+      sendTyped(returning: false)
+      return
+    }
     logged("insertText", typed: text) {
       go(buffer.insert(text))
     }
   }
 
-  /// Delete from the keyboard.
+  /// Delete from the keyboard; in Line, only ever on the line, never on the Mac.
   func typeDelete() {
+    guard !hold.line || buffer.secret || !buffer.unsent.isEmpty else {
+      return
+    }
     logged("deleteBackward") {
       go(buffer.deleteBackward())
     }
@@ -114,7 +124,7 @@ extension StageInput {
       hold.moved = false
     }
     plainly(deletes: 0, returning ? text + "\n" : text)
-    if returning {
+    if returning || hold.line {
       _ = buffer.forgetTail()
     }
     tellTyped()
@@ -281,7 +291,7 @@ extension StageInput {
 
   /// What the strip shows, said only as it changes.
   func showTyped() {
-    let shown = TypingShown(buffer, hold)
+    let shown = TypingShown(buffer, hold, keyboardUp: typing && controlling)
     if shown != typed {
       typed = shown
     }

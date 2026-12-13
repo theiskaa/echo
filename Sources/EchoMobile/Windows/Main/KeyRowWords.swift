@@ -268,6 +268,42 @@ nonisolated enum KeyRowWords {
     localized: "Clear",
     comment: "Typing strip: empties the text waiting there, sending nothing"
   )
+  static let typingMode = String(localized: "Typing", comment: "Typing strip, VoiceOver: the choice of Live or Line")
+  static let live = String(
+    localized: "Live",
+    comment: "Typing strip: each key goes to the Mac as it is typed"
+  )
+  static let line = String(
+    localized: "Line",
+    comment: "Typing strip: a line is written on this device, with corrections, and inserted on the Mac when asked"
+  )
+  static let insert = String(
+    localized: "Insert",
+    comment: "Typing strip, Line: puts the line in on the Mac, with no Return"
+  )
+  static let insertAndReturn = String(
+    localized: "Insert and Return",
+    comment: "Typing strip, Line: puts the line in on the Mac, then presses Return"
+  )
+  static let insertHere = String(
+    localized: "Insert Here",
+    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, which may have changed"
+  )
+  static let insertHereAndReturn = String(
+    localized: "Insert Here and Return",
+    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, then presses Return"
+  )
+
+  /// What the line says while nothing is written in it.
+  ///
+  /// - Parameter name: The Mac's name.
+  /// - Returns: The words.
+  static func linePlaceholder(_ name: String) -> String {
+    String(
+      localized: "Write a line for \(name)",
+      comment: "Typing strip, Line: shown while nothing is written yet; the name is the Mac's"
+    )
+  }
   static let typingPaused = String(
     localized: "The picture is paused. What you type waits here.",
     comment: "Typing strip: the note while the picture is paused, so typed text waits there rather than being lost"

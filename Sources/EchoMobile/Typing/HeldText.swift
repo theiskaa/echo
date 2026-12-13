@@ -1,5 +1,5 @@
-/// When typed text waits in the strip rather than going: while the picture is paused, while the person dictates, and
-/// once where it goes may have changed. Send waits while paused and never goes by itself once the picture is back. What
+/// When typed text waits in the strip rather than going: while the picture is paused, while the person dictates or
+/// writes a line in Line, and once where it goes may have changed. Send waits while paused and never goes by itself once the picture is back. What
 /// the strip sent just before a pause was seen may have been dropped there as late, so each such send is kept apart from
 /// what is typed, as an attempt with whether Return was asked for, to look at, edit again or discard; none ever goes
 /// again by itself. A pause never empties the strip; only Clear, a discard and the end of the visit do, and nothing of
@@ -29,6 +29,8 @@ nonisolated struct HeldText {
   private(set) var paused = false
   /// Whether the person dictates, whose words wait until Send.
   var dictating = false
+  /// Whether the person writes a line here, in Line, which waits until Insert.
+  var line = false
   /// Whether where the waiting text goes on the Mac may have changed since it was typed, as the Mac's focus moved, the
   /// person clicked, control stopped or the picture paused: it never goes by itself, and the strip says so until it is
   /// sent or cleared. Anything typed then waits with it.
@@ -40,7 +42,7 @@ nonisolated struct HeldText {
 
   /// Whether committed text waits instead of going.
   var holds: Bool {
-    stops || moved
+    stops || moved || line
   }
 
   /// Whether nothing typed goes now, as the picture is paused or the person dictates: what is typed into a password

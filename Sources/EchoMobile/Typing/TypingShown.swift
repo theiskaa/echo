@@ -13,19 +13,26 @@ nonisolated struct TypingShown: Equatable {
   var secret = false
   /// The sends that may not have reached the Mac, oldest first.
   var attempts: [HeldText.Attempt] = []
+  /// Whether the person writes a line here, in Line.
+  var line = false
+  /// Whether Echo's keyboard is up while controlling, when Live · Line shows.
+  var keyboardUp = false
 
   /// What the strip shows of `buffer` and `hold`.
   ///
   /// - Parameters:
   ///   - buffer: The text the keyboard reads and writes.
   ///   - hold: When text waits.
-  init(_ buffer: TypingBuffer, _ hold: HeldText) {
+  ///   - keyboardUp: Whether Echo's keyboard is up while controlling.
+  init(_ buffer: TypingBuffer, _ hold: HeldText, keyboardUp: Bool = false) {
     waiting = buffer.waiting
     composing = buffer.marked.map(buffer.text(in:)) ?? ""
     afterComposing = buffer.marked.map { buffer.text(in: $0.upperBound..<buffer.length) } ?? ""
     note = hold.note
     secret = buffer.secret
     attempts = hold.attempts
+    line = hold.line
+    self.keyboardUp = keyboardUp
   }
 
   /// Nothing typed.
@@ -41,9 +48,10 @@ nonisolated struct TypingShown: Equatable {
     String(waiting.utf16.dropLast(afterComposing.utf16.count)) ?? waiting
   }
 
-  /// Whether the strip shows: only while something typed waits here, or a send may not have reached the Mac.
+  /// Whether the strip shows: while something typed waits here, a send may not have reached the Mac, or Echo's
+  /// keyboard is up, with Live · Line.
   var shows: Bool {
-    drafts || !attempts.isEmpty
+    drafts || !attempts.isEmpty || keyboardUp
   }
 
   /// Whether something typed waits here: text, or a word being chosen.

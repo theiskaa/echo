@@ -145,6 +145,9 @@ final class StageController {
       visit?.shown.flatMap { preferences.pointing[$0.choiceID] }
     }
     pane.preferred = { preferences.pointingDefault }
+    pane.input.lineKept = { [weak visit] in
+      visit?.shown.map { preferences.lines.contains($0.choiceID) } ?? false
+    }
     pane.keptZoom = { [weak visit] display in
       visit?.shown.flatMap { preferences.zooms[$0.choiceID]?[String(display)] }
     }
@@ -328,8 +331,8 @@ final class StageController {
     }
   }
 
-  /// What the person does on the strip of typed text: Send, Send and Return, Clear, or Edit or Discard on a send that
-  /// may not have reached the Mac.
+  /// What the person does on the strip of typed text: Send, Send and Return, Clear, Edit or Discard on a send that
+  /// may not have reached the Mac, or Live or Line, kept for the visit's Mac.
   ///
   /// - Parameter event: What they did.
   func strip(_ event: TypingStripEvent) {
@@ -344,6 +347,15 @@ final class StageController {
       pane.input.editAttempt(index)
     case .discardAttempt(let index):
       pane.input.discardAttempt(index)
+    case .line(let line):
+      pane.input.line = line
+      if let shown = visit.shown {
+        if line {
+          preferences.lines.insert(shown.choiceID)
+        } else {
+          preferences.lines.remove(shown.choiceID)
+        }
+      }
     }
   }
 

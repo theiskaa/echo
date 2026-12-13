@@ -264,7 +264,7 @@ struct StageInputTypingTests {
     #expect(typed().isEmpty)
     input.sendTyped(returning: true)
     #expect(try typed() == [text("hi"), .key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)])
-    #expect(!input.typed.shows)
+    #expect(!input.typed.drafts)
   }
 
   // Dictates `words`, which wait in the strip.
