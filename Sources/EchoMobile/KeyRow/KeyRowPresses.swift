@@ -203,16 +203,16 @@ nonisolated struct KeyRowPresses {
     return downs(from: before, held: held) + ups(from: before, held: held)
   }
 
-  /// The row's Paste: ⌘V with the latched modifiers, as ⌥ and ⇧ latched give ⌥⇧⌘V, Switch Apps' ⌘ going up first.
-  /// V's up goes with the latched modifiers, as no key here comes up to send it; after it, ``use(held:)``.
+  /// The row's Paste: a plain ⌘V, whatever is latched or held, as a key named Paste pastes and never pastes in another
+  /// way, Switch Apps' ⌘ going up first. V's up goes with the modifiers left down, as no key here comes up to send it,
+  /// and a modifier held once stays for the next key.
   ///
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys before it, V's down and V's up.
   mutating func paste(held: Modifiers) -> (before: [Key], down: Key, up: Key)? {
     let before = interrupt(held: held)
-    let modifiers = modifiers.union(held)
-    guard let down = Key(code: KeyCode.v, down: true, modifiers: modifiers.union(.command)),
-      let up = Key(code: KeyCode.v, down: false, modifiers: modifiers)
+    guard let down = Key(code: KeyCode.v, down: true, modifiers: .command),
+      let up = Key(code: KeyCode.v, down: false, modifiers: modifiers.union(held))
     else {
       return nil
     }

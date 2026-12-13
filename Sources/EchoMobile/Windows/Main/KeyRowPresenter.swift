@@ -72,6 +72,22 @@ nonisolated enum KeyRowPresenter {
 
   /// The tip about pasting without being asked.
   static let pasteTip = KeyRowTip(words: KeyRowWords.pasteTip, open: KeyRowWords.openSettings)
+  /// The tip when the row's Paste sent nothing: why, and, unless the person can allow the read in Settings, the button
+  /// that pastes what the Mac's own clipboard holds instead.
+  ///
+  /// - Parameters:
+  ///   - miss: Why nothing went.
+  ///   - here: This device.
+  ///   - mac: The Mac's name.
+  /// - Returns: The tip.
+  static func pasteMissedTip(_ miss: PasteMiss, here: Here, mac: String) -> KeyRowTip {
+    let words = KeyRowWords.pasteMissed(miss, here: here)
+    guard miss != .unreadable else {
+      return KeyRowTip(words: words, open: KeyRowWords.openSettings)
+    }
+    return KeyRowTip(words: words, open: KeyRowWords.pasteFrom(mac), action: .pasteMacCopy)
+  }
+
   /// The tip that says the middle's keys scroll, where Reduce Motion stops their slide.
   static let scrollTip = KeyRowTip(words: KeyRowWords.scrollTip, open: nil)
 

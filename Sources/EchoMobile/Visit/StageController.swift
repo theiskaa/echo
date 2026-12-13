@@ -289,8 +289,9 @@ final class StageController {
   }
 
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was
-  /// copied here as the finger first lifts and sends it, the first time showing the tip about pasting without being
-  /// asked, once ever, and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where
+  /// copied here as the finger first lifts and sends it, the first time it pastes showing the tip about pasting without
+  /// being asked, once ever, and when nothing of it may go, the tip saying why, whose button may paste the Mac's own
+  /// copy instead; and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where
   /// the middle rests and how the row laid out are kept for the visit, and the middle's showing that it scrolls is
   /// counted, once ever, with the tip that says so where it didn't slide. Every other key goes to the stage's input.
   ///
@@ -307,6 +308,9 @@ final class StageController {
       pasteFromRow()
     case .openSystemSettings:
       pane.hideRowTip()
+    case .pasteMacCopy:
+      pane.hideRowTip()
+      pane.input.pasteMacCopy()
     case .middleStart(let key):
       pane.middleRests(at: key)
       if pane.rowTip == KeyRowPresenter.scrollTip {
@@ -347,9 +351,20 @@ final class StageController {
     }
   }
 
-  // The row's Paste, and the tip about pasting without being asked the first time it is used, once ever.
+  // The row's Paste: when nothing went, the tip saying why; the first time it pasted, the tip about pasting without
+  // being asked, once ever.
   private func pasteFromRow() {
-    pane.input.pasteFromRow()
+    switch pane.input.pasteFromRow() {
+    case .missed(let miss):
+      pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+      return
+    case .watching:
+      return
+    case .pasted:
+      if pane.rowTip?.action == .pasteMacCopy {
+        pane.hideRowTip()
+      }
+    }
     guard preferences.pasteTips == .zero else {
       return
     }

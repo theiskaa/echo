@@ -5,6 +5,7 @@
       changeCount: { 0 },
       isPrivate: { false },
       hasText: { false },
+      items: { 0 },
       text: { nil },
       put: { _ in }
     )

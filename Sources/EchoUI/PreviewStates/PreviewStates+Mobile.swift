@@ -69,6 +69,7 @@
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
         PreviewSample(name: heldKeys, state: mobileKeys(keyRow)),
         PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
+        PreviewSample(name: "keys-paste-missed", state: mobileKeys(keyRowPasteMissed)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
         PreviewSample(name: "keys-paused", state: mobileKeysPaused),

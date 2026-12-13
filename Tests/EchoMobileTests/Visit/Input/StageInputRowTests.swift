@@ -19,75 +19,171 @@ struct StageInputRowTests {
   private let leftShift = 0xE1
   private let leftCommand = 0xE3
 
-  // Input over a visit Studio lets this device control, whose messages are kept, with `text` copied here; the reads of
-  // it, which iOS may ask the person to allow, are counted, and come back with nothing where the person refused.
+  // A clipboard under test, whose copy can change between taps: what is on it, its change count, whether it is
+  // private, and the reads of it, which iOS may ask the person to allow, coming back with nothing where they refused.
+  private final class Board {
+    var text: String?
+    var count = 1
+    var isPrivate = false
+    var refused = false
+    var reads = 0
+
+    init(_ text: String?) {
+      self.text = text
+    }
+
+    func copy(_ text: String) {
+      self.text = text
+      count += 1
+    }
+  }
+
+  // Input over a visit Studio lets this device control, whose messages are kept, with `text` copied here.
   private func controlling(
     clock: ManualClock = ManualClock(),
     copied text: String? = nil,
     isPrivate: Bool = false,
-    refused: Bool = false,
-    reads: Recorder<Int> = Recorder<Int>()
-  ) -> (StageInput, Recorder<InputMessage>) {
+    refused: Bool = false
+  ) -> (StageInput, Recorder<InputMessage>, Board) {
+    let board = Board(text)
+    board.isPrivate = isPrivate
+    board.refused = refused
     let pasteboard = Pasteboard(
-      changeCount: { 1 },
-      isPrivate: { isPrivate },
-      hasText: { text != nil },
+      changeCount: { board.count },
+      isPrivate: { board.isPrivate },
+      hasText: { board.text != nil },
+      items: { board.text == nil ? 0 : 1 },
       text: {
-        reads.record(1)
-        return refused ? nil : text
+        board.reads += 1
+        return board.refused ? nil : board.text
       },
       put: { _ in }
     )
     let (input, sent) = StageInput.kept(clipboard: MobileClipboard(pasteboard), clock: clock)
     input.show(.controlling)
-    return (input, sent)
+    return (input, sent, board)
   }
 
-  @Test("the row's Paste reads what was copied here and sends it, then ⌘V with the latched modifiers, then V's up")
+  @Test("the row's Paste reads what was copied here and sends it, then a plain ⌘V whatever is latched, then V's up")
   func paste() async throws {
-    let (input, sent) = controlling(copied: "hello")
-    input.tapRow(.option)
-    input.pasteFromRow()
-    await eventually { sent.all.count == 5 }
-    let text = try #require(ClipboardText("hello"))
-    #expect(
-      try sent.all == [
-        .key(KeyCode.leftOption, true, .option), .clipboard(text), .key(KeyCode.v, true, [.command, .option]),
-        .key(KeyCode.v, false, .option), .key(KeyCode.leftOption, false),
-      ]
-    )
-    #expect(input.row.latches[.option] == .off)
-  }
-
-  @Test("the row's Paste never reads a copy its app marked private, and the ⌘V pastes what the Mac holds")
-  func pastePrivate() async throws {
-    let reads = Recorder<Int>()
-    let (input, sent) = controlling(copied: "secret", isPrivate: true, reads: reads)
-    input.pasteFromRow()
-    await eventually { sent.all.count == 2 }
-    #expect(try sent.all == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
-    #expect(reads.all.isEmpty)
-  }
-
-  @Test("the row's Paste reads nothing and sends nothing when nothing was copied, and keeps the latch")
-  func pasteNothingCopied() {
-    let reads = Recorder<Int>()
-    let (input, sent) = controlling(reads: reads)
+    let (input, sent, _) = controlling(copied: "hello")
     input.tapRow(.option)
     let before = sent.all.count
-    input.pasteFromRow()
-    #expect(sent.all.count == before)
-    #expect(reads.all.isEmpty)
+    #expect(input.pasteFromRow() == .pasted)
+    await eventually { sent.all.count == before + 3 }
+    let text = try #require(ClipboardText("hello"))
+    #expect(
+      try Array(sent.all.dropFirst(before)) == [
+        .clipboard(text), .key(KeyCode.v, true, .command), .key(KeyCode.v, false, .option),
+      ]
+    )
     #expect(input.row.latches[.option] == .once)
   }
 
-  @Test("the row's Paste sends nothing when the person doesn't allow the read")
-  func pasteRefused() {
-    let reads = Recorder<Int>()
-    let (input, sent) = controlling(copied: "hello", refused: true, reads: reads)
-    input.pasteFromRow()
+  @Test("the row's Paste never reads a copy its app marked private, and sends nothing at all")
+  func pastePrivate() async throws {
+    let (input, sent, board) = controlling(copied: "secret", isPrivate: true)
+    input.tapRow(.command)
+    let before = sent.all.count
+    #expect(input.pasteFromRow() == .missed(.marked))
+    #expect(sent.all.count == before)
+    #expect(board.reads == 0)
+    #expect(input.row.latches[.command] == .once)
+  }
+
+  @Test("the row's Paste reads nothing and sends nothing when nothing was copied, and keeps the latch")
+  func pasteNothingCopied() async {
+    let (input, sent, board) = controlling()
+    input.tapRow(.option)
+    let before = sent.all.count
+    #expect(input.pasteFromRow() == .missed(.nothing))
+    #expect(sent.all.count == before)
+    #expect(board.reads == 0)
+    #expect(input.row.latches[.option] == .once)
+  }
+
+  @Test("the row's Paste sends nothing when the person doesn't allow the read, and keeps the latch")
+  func pasteRefused() async {
+    let (input, sent, board) = controlling(copied: "hello", refused: true)
+    input.tapRow(.shift)
+    let before = sent.all.count
+    #expect(input.pasteFromRow() == .missed(.unreadable))
+    #expect(sent.all.count == before)
+    #expect(board.reads == 1)
+    #expect(input.row.latches[.shift] == .once)
+  }
+
+  @Test("the row's Paste sends nothing for text over the most that goes")
+  func pasteTooLong() async {
+    let (input, sent, _) = controlling(copied: String(repeating: "a", count: ClipboardText.longest + 1))
+    #expect(input.pasteFromRow() == .missed(.tooLong))
     #expect(sent.all.isEmpty)
-    #expect(reads.all.count == 1)
+  }
+
+  @Test("two row Pastes, A then B, each send their own copy with their own V down and up")
+  func pasteTwoCopies() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    #expect(input.pasteFromRow() == .pasted)
+    board.copy("B")
+    #expect(input.pasteFromRow() == .pasted)
+    await eventually { sent.all.count == 6 }
+    let a = try #require(ClipboardText("A"))
+    let b = try #require(ClipboardText("B"))
+    #expect(
+      try sent.all == [
+        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+      ]
+    )
+  }
+
+  @Test("a row Paste of A then one refused for B sends A once, and nothing for B")
+  func pasteThenRefused() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    #expect(input.pasteFromRow() == .pasted)
+    board.copy("B")
+    board.refused = true
+    #expect(input.pasteFromRow() == .missed(.unreadable))
+    let a = try #require(ClipboardText("A"))
+    #expect(try sent.all == [.clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false)])
+  }
+
+  @Test("two ⌘Vs in a row each send the copy their own paste read, never the other's")
+  func hardwarePastesKeepTheirCopy() async throws {
+    let (input, sent, board) = controlling(copied: "A")
+    input.paste()
+    board.copy("B")
+    input.paste()
+    await eventually { sent.all.count == 6 }
+    let a = try #require(ClipboardText("A"))
+    let b = try #require(ClipboardText("B"))
+    #expect(
+      try sent.all == [
+        .clipboard(a), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+        .clipboard(b), .key(KeyCode.v, true, .command), .key(KeyCode.v, false),
+      ]
+    )
+  }
+
+  @Test("pasting from the Mac's clipboard sends a plain ⌘V and never reads this device's")
+  func pasteMacCopy() async throws {
+    let (input, sent, board) = controlling(copied: "here")
+    input.tapRow(.shift)
+    let before = sent.all.count
+    input.pasteMacCopy()
+    await eventually { sent.all.count == before + 2 }
+    #expect(try Array(sent.all.dropFirst(before)) == [.key(KeyCode.v, true, .command), .key(KeyCode.v, false, .shift)])
+    #expect(board.reads == 0)
+  }
+
+  @Test("the row's Paste does nothing while watching")
+  func pasteWatching() {
+    let (input, sent, board) = controlling(copied: "hello")
+    input.show(.watching)
+    let before = sent.all.count
+    #expect(input.pasteFromRow() == .watching)
+    #expect(sent.all.count == before)
+    #expect(board.reads == 0)
   }
 
   @Test("the menu's Paste lets V up with no ⌘ when none is held, so the next click isn't a ⌘-click")
@@ -226,7 +322,7 @@ struct StageInputRowTests {
   @Test("a held row key repeats on the stage's clock, and stops as its press is cancelled")
   func repeatsUntilCancelled() async throws {
     let clock = ManualClock()
-    let (input, sent) = controlling(clock: clock)
+    let (input, sent, _) = controlling(clock: clock)
     input.row(.press(.down), at: .zero)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
@@ -240,7 +336,7 @@ struct StageInputRowTests {
   @Test("a let go clears every latch and Switch Apps, and stops a row key repeating")
   func letGoClears() async throws {
     let clock = ManualClock()
-    let (input, sent) = controlling(clock: clock)
+    let (input, sent, _) = controlling(clock: clock)
     input.tapRow(.control)
     input.tapRow(.switchApps)
     input.row(.press(.pageDown), at: .seconds(1))
@@ -280,7 +376,7 @@ struct StageInputRowTests {
   @Test("a held esc goes once")
   func heldEscGoesOnce() async throws {
     let clock = ManualClock()
-    let (input, sent) = controlling(clock: clock)
+    let (input, sent, _) = controlling(clock: clock)
     input.row(.press(.escape), at: .zero)
     #expect(clock.sleeping == 0)
     clock.advance(by: .seconds(5))
@@ -291,7 +387,7 @@ struct StageInputRowTests {
   @Test("a held arrow repeats")
   func heldArrowRepeats() async throws {
     let clock = ManualClock()
-    let (input, sent) = controlling(clock: clock)
+    let (input, sent, _) = controlling(clock: clock)
     input.row(.press(.left), at: .zero)
     await eventually { clock.sleeping == 1 }
     clock.advance(by: KeyRepeatPace.standard.delay)
@@ -304,7 +400,7 @@ struct StageInputRowTests {
   @Test("a flick while another key repeats stops that repeat")
   func flickStopsRepeat() async throws {
     let clock = ManualClock()
-    let (input, sent) = controlling(clock: clock)
+    let (input, sent, _) = controlling(clock: clock)
     input.row(.press(.forwardDelete), at: .zero)
     await eventually { clock.sleeping == 1 }
     input.row(.press(.arrows), at: .milliseconds(100))

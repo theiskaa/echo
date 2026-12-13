@@ -337,13 +337,12 @@ final class StageInput {
   }
 
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
-  /// of the ⌘V.
+  /// of that ⌘V alone.
   func paste() {
     guard let pasted = keys.paste(), let visit else {
       return
     }
-    clipboard.pasting()
-    visit.paste(pasted.down)
+    visit.paste(clipboard.pasting(), with: pasted.down)
     noted(.key(pasted.down))
     if let up = pasted.up {
       visit.input(.key(up))
@@ -352,19 +351,42 @@ final class StageInput {
     }
   }
 
-  /// The row's Paste: what was copied here is read now, in the person's tap, which iOS may ask them to allow, and goes
-  /// to the Mac ahead of ⌘V with the latched modifiers, as the stage's own paste sends it, then V's up, then the
-  /// modifiers held once come up, each waiting behind the paste being read. When nothing was copied, or the person
-  /// didn't allow the read, nothing goes. A copy marked private is never read, and the ⌘V pastes what the Mac holds.
-  func pasteFromRow() {
-    guard let visit, controlling, clipboard.pastingFromRow(), let pasted = keys.rowPaste() else {
-      return
+  /// The row's Paste, which pastes what was copied here and nothing else: it is read now, in the person's tap, which
+  /// iOS may ask them to allow, and goes to the Mac ahead of a plain ⌘V, then V's up, whatever the row has latched.
+  /// When nothing of it may go, as nothing was copied, its app marked it private or the person didn't allow the read,
+  /// nothing at all goes, and the latches stay: the Mac's own clipboard is pasted only when the person picks it
+  /// (``pasteMacCopy()``).
+  ///
+  /// - Returns: Whether it pasted, or why not.
+  @discardableResult
+  func pasteFromRow() -> RowPaste {
+    guard let visit, controlling else {
+      return .watching
     }
-    visit.paste(pasted.down)
+    let copy: ClipboardText
+    switch clipboard.pastingFromRow() {
+    case .success(let read): copy = read
+    case .failure(let miss): return .missed(miss)
+    }
+    guard let pasted = keys.rowPaste() else {
+      return .watching
+    }
+    visit.paste(copy, with: pasted.down)
     noted(.key(pasted.down))
     visit.input(.key(pasted.up))
     noted(.key(pasted.up))
-    keys.row { $0.use(held: $1) }
+    return .pasted
+  }
+
+  /// The person picked the Mac's own clipboard: a plain ⌘V goes, then V's up, and nothing here is read.
+  func pasteMacCopy() {
+    guard let visit, controlling, let pasted = keys.rowPaste() else {
+      return
+    }
+    visit.paste(nil, with: pasted.down)
+    noted(.key(pasted.down))
+    visit.input(.key(pasted.up))
+    noted(.key(pasted.up))
   }
 
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is

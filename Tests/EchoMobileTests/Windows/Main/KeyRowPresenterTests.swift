@@ -34,6 +34,25 @@ struct KeyRowPresenterTests {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
     #expect(try cap(.paste, in: state).face == .symbol(KeyRowSymbols.paste))
     #expect(try cap(.paste, in: state).name == "Paste")
+    #expect(try cap(.paste, in: state).hint == "Pastes what you copied on this device, never the Mac's own copy")
+  }
+
+  @Test("a Paste that sent nothing says why, naming this device, and offers the Mac's own copy by name")
+  func pasteMissedTip() {
+    let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
+    #expect(phone.words == "Its app marked the copy on this iPhone private, so Echo doesn't send it.")
+    #expect(phone.open == "Paste from Studio")
+    #expect(phone.action == .pasteMacCopy)
+    let pad = KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: "Studio")
+    #expect(pad.words == "Nothing copied on this iPad to paste.")
+    #expect(pad.action == .pasteMacCopy)
+  }
+
+  @Test("a Paste whose read wasn't allowed points to Settings instead")
+  func pasteUnreadableTip() {
+    let tip = KeyRowPresenter.pasteMissedTip(.unreadable, here: .iPhone, mac: "Studio")
+    #expect(tip.open == "Open Settings")
+    #expect(tip.action == .openSystemSettings)
   }
 
   @Test("the tip about pasting stands over the row while the stage shows it")

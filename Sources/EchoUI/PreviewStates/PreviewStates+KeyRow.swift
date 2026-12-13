@@ -53,6 +53,17 @@
       return row
     }
 
+    /// The tip over the row when its Paste sent nothing, whose button pastes the Mac's own copy instead.
+    static var keyRowPasteMissed: KeyRowState {
+      var row = keyRow
+      row.tip = KeyRowTip(
+        words: "Its app marked the copy on this iPhone private, so Echo doesn't send it.",
+        open: "Paste from Studio",
+        action: .pasteMacCopy
+      )
+      return row
+    }
+
     /// ⌃ and ⌘ held once, ⌥ and ⇧ locked, so each modifier's look can be measured against the other's.
     static var keyRowLatchesA: KeyRowState {
       keyRow(latches: [.control: .once, .option: .locked, .command: .once, .shift: .locked], trayOpen: false)

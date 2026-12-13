@@ -119,6 +119,20 @@ package final class VisitInput {
     }
   }
 
+  /// Sends text read on this device for one paste, then that paste's V going down with ⌘, in order behind whatever
+  /// waits: the copy is the paste's own, read as the person pasted, so no later paste changes what this one sends.
+  ///
+  /// - Parameters:
+  ///   - copy: The text to paste; nil for the ⌘V alone, which pastes what the other Mac holds.
+  ///   - key: The V key going down, with ⌘.
+  package func paste(_ copy: ClipboardText?, with key: Key) {
+    if let copy {
+      late.drop()
+      input(.clipboard(copy))
+    }
+    input(.key(key))
+  }
+
   /// A paste that ran past its hold ended: the ⌘V pressed while it went goes now, if it put what was copied on the
   /// other Mac's clipboard, and is never sent otherwise.
   ///
