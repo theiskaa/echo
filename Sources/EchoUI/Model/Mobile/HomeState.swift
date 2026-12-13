@@ -68,12 +68,4 @@ public struct HomeState: Equatable, Sendable {
     self.editor = editor
   }
 
-  /// Whether the button floats over the list: not while the home with no Mac has the page for adding a Mac beside
-  /// it, which offers the same.
-  ///
-  /// - Parameter oneColumn: Whether the window is one column wide.
-  /// - Returns: Whether it floats.
-  public func floatsAdd(oneColumn: Bool) -> Bool {
-    add != nil && (empty == nil || oneColumn)
-  }
 }

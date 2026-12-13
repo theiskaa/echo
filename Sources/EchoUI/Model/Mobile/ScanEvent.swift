@@ -1,12 +1,13 @@
-/// What the person does to scan a Mac's code on iOS, and what the camera reads.
+/// What the person does to add a Mac on iOS, in its sheet, and what the camera reads.
 public enum ScanEvent: Equatable, Sendable {
-  /// Scan, on the page for adding a Mac: asks for the camera the first time, then opens the scan sheet.
+  /// Adds a Mac: asks for the camera the first time, then opens the sheet for adding a Mac, scanning where the camera
+  /// can.
   case open
   /// The camera read a code.
   case read(CodeText)
   /// Cancel, or the sheet put away.
   case cancel
-  /// Other ways to add a Mac, under the camera: puts the sheet away and opens the page for adding a Mac.
+  /// Other ways to add a Mac, on the home with no Mac: opens the sheet at its full height, the other ways in sight.
   case otherWays
   /// The camera couldn't start, or stopped by itself.
   case failed

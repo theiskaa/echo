@@ -1,26 +1,89 @@
 import SwiftUI
 
-/// The sheet that scans a Mac's code on iOS: a bar with its title and Cancel, the camera, and under it how to scan, or
-/// for a moment what was wrong with the last read, over the way to the page for adding a Mac by the other ways. After a
-/// read that opens a visit the sheet stays, so the person keeps looking where they scanned: the camera gives way to a
-/// tick in a green ring where the code was, over the Mac's name, and a card rises from the foot that says where the
-/// visit stands, with the sheet's one Cancel, which leaves the bar for it. It is generic over the camera's view, as
-/// ``MobileMainView`` is over the picture: the camera is the front end's. Its bar is the one Help › Gestures' sheet
-/// has.
+/// The sheet for adding a Mac on iOS: a bar with its title and Cancel, then, where the device can scan, the camera and
+/// under it how to scan, or for a moment what was wrong with the last read; and under that every other way to add a
+/// Mac, as the page for adding a Mac has them: why the camera can't scan where it can't, the Macs found nearby, a Mac
+/// by its name, and where to get Echo for the Mac. In a compact width, as on a phone, it is a sheet from the foot that
+/// opens at the height of the camera and its words, with the grabber, and drags up to the whole height; in a regular
+/// width, as on an iPad or an unfolded iPhone Duo, the system makes it a form in the middle. A swipe down puts it away
+/// as Cancel does, and the camera stops. After a read that opens a visit the sheet stays, so the person keeps looking
+/// where they scanned: the camera gives way to a tick in a green ring where the code was, over the Mac's name, and a
+/// card rises from the foot that says where the visit stands, with the sheet's one Cancel, which leaves the bar for it.
+/// It is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its
+/// bar is the one Help › Gestures' sheet has.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
-  let cancel: () -> Void
-  /// Other ways to add a Mac: puts the sheet away for the page for adding a Mac.
-  let otherWays: () -> Void
-  @ViewBuilder let camera: Camera
+  /// Whether it rises from the foot at its heights, as in a window of a compact width; in a regular width the system
+  /// makes it a form in the middle, at the one height it gives a form.
+  let rises: Bool
+  let send: (MobileEvent) -> Void
+  let camera: Camera
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // The height that shows the bar, the camera and its words whole: the sheet's first height.
+  @State private var firstHeight = ScanLayout.firstHeight
+  // The height it stands at: first the camera's, or the whole height where it shows no camera or opens there.
+  @State private var detent: PresentationDetent
+
+  init(
+    state: ScanSheetState,
+    rises: Bool = true,
+    send: @escaping (MobileEvent) -> Void,
+    @ViewBuilder camera: () -> Camera
+  ) {
+    self.state = state
+    self.rises = rises
+    self.send = send
+    self.camera = camera()
+    _detent = State(initialValue: state.camera && !state.opensLarge ? .height(ScanLayout.firstHeight) : .large)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
-      SheetBar(title: state.title, done: state.wait == nil ? state.cancel : nil, close: cancel)
+      SheetBar(title: state.title, done: state.wait == nil ? state.cancel : nil) {
+        send(.scan(.cancel))
+      }
+      ScrollView {
+        VStack(spacing: Spacing.xl) {
+          if state.camera || state.wait != nil {
+            scanner
+          }
+          AddMacPage(page: state.page, inSheet: true, send: send)
+            .opacity(state.wait == nil ? 1 : 0)
+            .accessibilityHidden(state.wait != nil)
+        }
+        .padding(.horizontal, SettingsLayout.columnInset.leading)
+        .frame(maxWidth: .infinity)
+      }
+      .scrollDisabled(state.wait != nil)
+    }
+    .coordinateSpace(.named(ScanLayout.space))
+    .overlay(alignment: .bottom) {
+      if let wait = state.wait {
+        ScanWaitCard(wait: wait) {
+          send(.scan(.cancel))
+        }
+        .transition(rising)
+      }
+    }
+    .background(Palette.page)
+    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
+    .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
+    .presentationDetents(
+      rises ? [.height(firstHeight), .large] : [.large],
+      selection: rises ? $detent : .constant(.large)
+    )
+    .presentationDragIndicator(rises ? .visible : .hidden)
+    .presentationSizing(.form)
+  }
+
+  // The camera, or after a read the tick where the code was, and under it how to scan or what was wrong with the
+  // last read; its foot sets the sheet's first height.
+  private var scanner: some View {
+    VStack(spacing: Spacing.s) {
       ZStack(alignment: .top) {
         camera
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .frame(maxWidth: .infinity)
+          .frame(height: ScanLayout.camera)
           .clipShape(RoundedRectangle(cornerRadius: Radius.group))
           .opacity(state.wait == nil ? 1 : 0)
           .accessibilityHidden(state.wait != nil)
@@ -30,31 +93,34 @@ struct ScanSheet<Camera: View>: View {
             .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))
         }
       }
-      .padding(.horizontal, SettingsLayout.columnInset.leading)
-      VStack(spacing: Spacing.xs) {
-        under
-          .font(Typography.small)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
-        Button(state.otherWays, action: otherWays)
-          .font(Typography.body)
-          .buttonStyle(.borderless)
-          .frame(minHeight: ControlLayout.pageButton)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(SettingsLayout.columnInset)
-      .opacity(state.wait == nil ? 1 : 0)
-      .accessibilityHidden(state.wait != nil)
+      under
+        .font(Typography.small)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, Spacing.s)
+        .opacity(state.wait == nil ? 1 : 0)
+        .accessibilityHidden(state.wait != nil)
     }
-    .overlay(alignment: .bottom) {
-      if let wait = state.wait {
-        ScanWaitCard(wait: wait, cancel: cancel)
-          .transition(rising)
-      }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.frame(in: .named(ScanLayout.space))
+        .maxY
+    } action: { foot in
+      settle(at: foot)
     }
-    .background(Palette.page)
-    .animation(reduceMotion ? Motion.reduced : Motion.slide, value: state.wait)
-    .animation(reduceMotion ? Motion.reduced : Motion.tickIn, value: state.wait?.scanned)
+  }
+
+  // The first height follows the foot of the camera's words, the sheet staying at it where it stood there.
+  private func settle(at foot: CGFloat) {
+    let reach = foot + Spacing.l
+    let height = reach.rounded()
+    guard height != firstHeight else {
+      return
+    }
+    let atFirst = detent == .height(firstHeight)
+    firstHeight = height
+    if atFirst {
+      detent = .height(height)
+    }
   }
 
   // The card coming up from the sheet's foot as it fades in; with Reduce Motion it only fades.
@@ -98,8 +164,7 @@ struct ScanSheet<Camera: View>: View {
   #Preview("How to scan, and what was wrong with a read") {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanSheets, id: \.name) { sample in
-        ScanSheet(state: sample.state) {
-        } otherWays: {
+        ScanSheet(state: sample.state) { _ in
         } camera: {
           ScanStandIn()
         }
@@ -111,8 +176,7 @@ struct ScanSheet<Camera: View>: View {
   #Preview("After a read, dark") {
     HStack(spacing: Spacing.l) {
       ForEach(PreviewStates.scanWaits, id: \.name) { sample in
-        ScanSheet(state: sample.state) {
-        } otherWays: {
+        ScanSheet(state: sample.state) { _ in
         } camera: {
           ScanStandIn()
         }

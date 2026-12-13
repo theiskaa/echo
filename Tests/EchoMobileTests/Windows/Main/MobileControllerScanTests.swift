@@ -65,7 +65,7 @@ struct MobileControllerScanTests {
       seams: seams
     )
     controller.enter(.active)
-    await eventually { controller.state.stage != .ground && controller.state.home.everyMac.count == paired.count }
+    await eventually { controller.state.home.add != nil && controller.state.home.everyMac.count == paired.count }
     return (controller, store)
   }
 
@@ -95,34 +95,27 @@ struct MobileControllerScanTests {
     #expect(controller.cameraRuns)
   }
 
-  @Test("a person who says no to the camera gets no sheet, and the page says where to turn the camera on")
+  @Test("a person who says no to the camera gets the sheet without it, saying where to turn the camera on")
   func deniedOnTheTap() async throws {
     let (controller, _) = try await window(camera: .test(.notAsked, answer: .denied))
     controller.send(.scan(.open))
-    await eventually {
-      guard case .add(let page) = controller.state.stage else {
-        return false
-      }
-      return page.scan?.note == MobileWords.cameraDenied
-    }
-    #expect(controller.state.scan == nil)
+    await eventually { controller.state.scan != nil }
+    #expect(controller.state.scan?.camera == false)
+    #expect(scanNote(controller) == MobileWords.cameraDenied)
     #expect(!controller.cameraRuns)
   }
 
-  // What stands in Scan's place on the page for adding a Mac, if anything does.
+  // What stands in the camera's place in the sheet for adding a Mac, if anything does.
   private func scanNote(_ controller: MobileController) -> String? {
-    guard case .add(let page) = controller.state.stage else {
-      return nil
-    }
-    return page.scan?.note
+    controller.state.scan?.page.scan?.note
   }
 
-  @Test("a camera that is allowed but can't scan opens no sheet, and the page says so with the other ways to add a Mac")
+  @Test("a camera that is allowed but can't scan opens the sheet without it, saying so over the other ways")
   func allowedButUnavailable() async throws {
     let (controller, _) = try await window(camera: .test(starts: false))
     controller.send(.scan(.open))
     await eventually { scanNote(controller) == MobileWords.cameraUnavailable }
-    #expect(controller.state.scan == nil)
+    #expect(controller.state.scan?.camera == false)
   }
 
   @Test("a camera that still can't scan isn't offered again as the scene comes back")
@@ -133,6 +126,7 @@ struct MobileControllerScanTests {
     controller.enter(.inactive)
     controller.enter(.active)
     #expect(scanNote(controller) == MobileWords.cameraUnavailable)
+    #expect(controller.state.scan?.camera == false)
   }
 
   @Test("a scanner that stopped being able to start while Echo was away isn't offered as it comes back")
@@ -145,23 +139,29 @@ struct MobileControllerScanTests {
       ask: {}
     )
     let (controller, _) = try await window(camera: camera)
-    #expect(scanNote(controller) == nil)
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan?.camera == true }
     controller.enter(.background)
     starts.withLock { $0 = false }
     controller.enter(.active)
     #expect(scanNote(controller) == MobileWords.cameraUnavailable)
+    #expect(controller.state.scan?.camera == false)
   }
 
-  @Test("a camera that fails with the sheet up closes it and says so on the page, and Scan is back once the scene is")
+  @Test("a camera that fails with the sheet up stops it there and says so, and the camera is back once the scene is")
   func cameraFails() async throws {
-    let (controller, _) = try await scanning()
+    let (controller, _) = try await window()
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
     controller.send(.scan(.failed))
-    #expect(controller.state.scan == nil)
+    #expect(controller.state.scan?.camera == false)
     #expect(!controller.cameraRuns)
     #expect(scanNote(controller) == MobileWords.cameraUnavailable)
     controller.enter(.inactive)
     controller.enter(.active)
     #expect(scanNote(controller) == nil)
+    #expect(controller.state.scan?.camera == true)
+    #expect(controller.cameraRuns)
   }
 
   @Test("a read that isn't an Echo code dials nothing, says so for a moment, and leaves the scanner open")
@@ -227,19 +227,63 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan?.wait != nil)
   }
 
-  @Test("other ways to add a Mac, under the camera, puts the sheet away and opens the page for adding a Mac")
+  @Test("other ways to add a Mac, on the home with no Mac, opens the sheet at its full height over the home")
   func otherWays() async throws {
-    let (controller, _) = try await window(paired: [studio])
-    controller.send(.main(.select(.mac("studio.local"))))
-    controller.send(.goBack)
-    controller.send(.scan(.open))
-    await eventually { controller.state.scan != nil }
-    #expect(controller.state.scan?.otherWays == "Other ways to add a Mac")
+    let (controller, _) = try await window()
     controller.send(.scan(.otherWays))
+    await eventually { controller.state.scan != nil }
+    #expect(controller.state.scan?.opensLarge == true)
+    #expect(controller.state.scan?.camera == true)
+    #expect(controller.state.scan?.title == "Add a Mac")
+    #expect(controller.state.front == .list)
+    #expect(controller.state.stage == .ground)
+    controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
     #expect(!controller.cameraRuns)
-    #expect(controller.state.selected == .add)
+  }
+
+  @Test("Scan opens the sheet at the camera's height, with every other way to add a Mac under the camera")
+  func sheetHoldsTheAddPage() async throws {
+    let (controller, _) = try await window(paired: [studio])
+    controller.send(.typed("studio.example"))
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    let sheet = try #require(controller.state.scan)
+    #expect(!sheet.opensLarge)
+    #expect(sheet.camera)
+    #expect(sheet.page.typed == "studio.example")
+    #expect(sheet.page.canPairTyped)
+    #expect(sheet.page.link != nil)
+    #expect(controller.cameraRuns)
+  }
+
+  @Test("with the camera denied the sheet still opens, saying why in the camera's place, with Open Settings")
+  func deniedSheet() async throws {
+    let (controller, _) = try await window(camera: .test(.denied))
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    let sheet = try #require(controller.state.scan)
+    #expect(!sheet.camera)
+    #expect(sheet.page.scan?.note != nil)
+    #expect(sheet.page.scan?.openSettings != nil)
+    #expect(!controller.cameraRuns)
+  }
+
+  @Test("a Mac typed in the sheet puts it away for the visit, whose page shows the code, and its Cancel lands home")
+  func typedGivesWay() async throws {
+    let (controller, _) = try await window(hold: .seconds(60))
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    controller.send(.typed("studio.example"))
+    controller.send(.pairTyped)
+    #expect(controller.state.scan == nil)
+    #expect(!controller.cameraRuns)
     #expect(controller.state.front == .page)
+    #expect(controller.state.selected == .add)
+    controller.send(.main(.viewer(.leave)))
+    await eventually { controller.stage?.visit.shown == nil }
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected == nil)
   }
 
   @Test("a code read once the sheet is down opens nothing")
@@ -296,8 +340,8 @@ struct MobileControllerScanTests {
     #expect(dials.all == [Dialled(address: "studio.local", key: studioKey)])
   }
 
-  @Test("a scan's visit cancelled before its Mac lets this device in comes back to the page for adding a Mac")
-  func cancelLandsOnAdd() async throws {
+  @Test("a scan's visit cancelled before its Mac lets this device in comes back to the home")
+  func cancelLandsHome() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     defer { close() }
     let work = PairedMac(name: "Work", address: "work.local", key: .sample("Work"), mayConnectHere: false)
@@ -306,8 +350,8 @@ struct MobileControllerScanTests {
     try #require(await host.saysHello())
     controller.send(.main(.viewer(.leave)))
     #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected != .add)
   }
 
   @Test(
@@ -332,7 +376,7 @@ struct MobileControllerScanTests {
     await eventually { controller.state.scan == nil }
   }
 
-  @Test("Cancel on the waiting sheet withdraws the request and comes back to the page for adding a Mac")
+  @Test("Cancel on the waiting sheet withdraws the request and comes back to the home")
   func cancelWithdraws() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studioKey)
     defer { close() }
@@ -343,8 +387,8 @@ struct MobileControllerScanTests {
     controller.send(.scan(.cancel))
     #expect(controller.state.scan == nil)
     #expect(controller.stage?.visit.shown == nil)
-    #expect(controller.state.front == .page)
-    #expect(controller.state.selected == .add)
+    #expect(controller.state.front == .list)
+    #expect(controller.state.selected != .add)
   }
 
   @Test("an ending closes the waiting sheet and shows on the page")

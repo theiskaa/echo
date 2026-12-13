@@ -8,7 +8,7 @@ nonisolated enum GlanceStep: Equatable, Sendable {
   case drop
   /// The visit under way comes in front; nothing is dialed.
   case show
-  /// The page for adding a Mac comes in front.
+  /// The home comes in front, under the sheet for adding a Mac.
   case add
   /// The home comes in front; nothing is opened.
   case home

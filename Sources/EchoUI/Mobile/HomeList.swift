@@ -88,7 +88,7 @@ struct HomeList<Live: View>: View {
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: .zero) {
-        if let add = home.add, home.floatsAdd(oneColumn: oneColumn) {
+        if let add = home.add {
           HomeAddButton(add: add, labelled: home.addLabelled, send: send)
             .dynamicTypeSize(...HomeLayout.lockupLargest)
             .padding(.trailing, HomeLayout.addTrailing(side: addSide, in: room.size, clear: reserved(in: room)))
@@ -218,7 +218,7 @@ struct HomeList<Live: View>: View {
 
   // The height the floating button takes at the foot of the list's room, with its lift; zero while it doesn't float.
   private var floating: CGFloat {
-    home.floatsAdd(oneColumn: oneColumn) ? addSide + HomeLayout.addLift : .zero
+    home.add == nil ? .zero : addSide + HomeLayout.addLift
   }
 
   // How wide the list's column may grow: wider for the card beside the other Macs, and for the home with no Mac

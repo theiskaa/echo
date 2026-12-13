@@ -11,12 +11,19 @@ import SwiftUI
 /// leads to Setup, and the Macs it finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
+  /// Whether it stands in the sheet for adding a Mac, under the camera: there the sheet's bar has the title and the
+  /// camera is Scan Code, so its top says only why the camera can't scan, where it can't.
+  var inSheet = false
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
-      intro
+      if inSheet {
+        cameraNote
+      } else {
+        intro
+      }
       localNetwork
       seenAsLine
       nearby
@@ -48,6 +55,22 @@ struct AddMacPage: View {
     }
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
+  }
+
+  // In the sheet, where the camera can't scan: the other ways to add a Mac, and why, with Open Settings where the
+  // person can turn it on.
+  @ViewBuilder private var cameraNote: some View {
+    if let scan = page.scan, scan.note != nil {
+      VStack(spacing: Spacing.m) {
+        Text(scan.line)
+          .font(Typography.body)
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+        scanCode(scan)
+      }
+      .frame(maxWidth: .infinity)
+    }
   }
 
   // Scan Code, as wide as the column; or in its place why Echo can't use the camera, with Open Settings where the

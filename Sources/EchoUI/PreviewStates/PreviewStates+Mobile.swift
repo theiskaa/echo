@@ -44,6 +44,7 @@
         PreviewSample(name: "scan", state: mobileScanning(scanSheets[0].state)),
         PreviewSample(name: "scan-not-echo", state: mobileScanning(scanSheets[1].state)),
         PreviewSample(name: "scan-newer", state: mobileScanning(scanSheets[2].state)),
+        PreviewSample(name: "scan-denied", state: mobileScanning(scanSheetDenied)),
         PreviewSample(name: "scanned-connecting", state: mobileScanning(scanWaits[0].state)),
         PreviewSample(name: "scanned-allow", state: mobileScanning(scanWaits[1].state)),
         PreviewSample(name: "scan-connecting", state: mobileScannedConnecting),

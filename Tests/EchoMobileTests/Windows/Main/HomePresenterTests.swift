@@ -287,7 +287,7 @@ struct HomePresenterTests {
     #expect(shown.add == HomeAction(title: "Scan Code", symbol: "qrcode.viewfinder", event: .scan(.open)))
     #expect(shown.addLabelled)
     #expect(empty.other?.title == "Other ways to add a Mac")
-    #expect(empty.other?.event == .main(.select(.add)))
+    #expect(empty.other?.event == .scan(.otherWays))
     #expect(shown.looking == nil)
   }
 
@@ -314,20 +314,12 @@ struct HomePresenterTests {
     #expect(home([], hasPaired: false, camera: nil).empty?.note == nil)
   }
 
-  @Test("add a Mac floats at the list's foot with the scan symbol and scans where the device can, else opens its page")
+  @Test("add a Mac floats at the list's foot with the scan symbol and opens the sheet for adding a Mac, camera or none")
   func addFloats() throws {
-    let cameras: [(CameraAccess?, MobileEvent)] = [
-      (.notAsked, .scan(.open)),
-      (.allowed, .scan(.open)),
-      (.denied, .main(.select(.add))),
-      (.restricted, .main(.select(.add))),
-      (.unavailable, .main(.select(.add))),
-      (nil, .main(.select(.add))),
-    ]
-    for (camera, event) in cameras {
+    for camera: CameraAccess? in [.notAsked, .allowed, .denied, .restricted, .unavailable, nil] {
       let shown = home([studio], camera: camera)
       let add = try #require(shown.add)
-      #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: event))
+      #expect(add == HomeAction(title: "Add a Mac", symbol: "qrcode.viewfinder", event: .scan(.open)))
       #expect(!shown.addLabelled)
     }
     #expect(home([], looking: true).add != nil)
@@ -335,16 +327,11 @@ struct HomePresenterTests {
     #expect(home([], read: false).add == nil)
   }
 
-  @Test("the button floats one column wide, and beside the page unless the home has no Mac, whose page is beside it")
+  @Test("the button floats at any width once the Macs are read, also on the home with no Mac")
   func floatsAdd() {
-    let some = home([studio])
-    #expect(some.floatsAdd(oneColumn: true))
-    #expect(some.floatsAdd(oneColumn: false))
-    let none = home([], hasPaired: false)
-    #expect(none.floatsAdd(oneColumn: true))
-    #expect(!none.floatsAdd(oneColumn: false))
-    let unread = home([], read: false)
-    #expect(!unread.floatsAdd(oneColumn: true))
+    #expect(home([studio]).add != nil)
+    #expect(home([], hasPaired: false).add != nil)
+    #expect(home([], read: false).add == nil)
   }
 
   @Test("no button of the home that adds a Mac shows a plus")
@@ -369,7 +356,7 @@ struct HomePresenterTests {
       let empty = try #require(home([], hasPaired: false, camera: camera).empty)
       #expect(empty.note == note)
       #expect(empty.openSettings == openSettings)
-      #expect(home([], hasPaired: false, camera: camera).add?.event == .main(.select(.add)))
+      #expect(home([], hasPaired: false, camera: camera).add?.event == .scan(.open))
     }
     #expect(home([], hasPaired: false, camera: .allowed).empty?.note == nil)
   }

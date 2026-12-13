@@ -22,4 +22,10 @@ enum ScanLayout {
   static let deviceCorner: CGFloat = 16
   static let deviceIcon: CGFloat = 26
   static let dot: CGFloat = 5
+  /// The camera in the sheet for adding a Mac, as tall as it stands at the sheet's first height.
+  static let camera: CGFloat = 320
+  /// The sheet's first height before the camera and its words have been measured.
+  static let firstHeight: CGFloat = 480
+  /// The sheet's own space, where the foot of the camera's words is measured.
+  nonisolated static let space = "scan sheet"
 }

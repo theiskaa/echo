@@ -291,7 +291,7 @@
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
         ],
-        other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .main(.select(.add)))
+        other: HomeAction(title: "Other ways to add a Mac", symbol: nil, event: .scan(.otherWays))
       )
     }
 
@@ -330,12 +330,12 @@
       atHome(mobileOpening)
     }
 
-    /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: beside it, the
-    /// page for adding a Mac offers Scan Code.
+    /// The home with no Mac yet, while a look is under way or once it ended, on a device that can scan: Scan Code at
+    /// its foot opens the sheet for adding a Mac, and beside it nothing is chosen.
     static func mobileHomeNone(looking: Bool) -> MobileMainState {
-      var page = addMacNone
-      page.scan = addMacScanOffer
-      var state = atHome(mobileAdd(page))
+      var state = atHome(mobileAdd(addMacNone))
+      state.selected = nil
+      state.stage = .ground
       state.home.looking = looking ? "Looking for your Macs…" : nil
       state.home.empty = looking ? nil : homeEmpty
       if !looking {
@@ -345,15 +345,14 @@
       return state
     }
 
-    /// The home with no Mac once the person said no to the camera: why, with Open Settings, on the home and on the page
-    /// beside it.
+    /// The home with no Mac once the person said no to the camera: why, with Open Settings, and Add a Mac at its foot,
+    /// which opens the sheet with the other ways.
     static var mobileHomeNoneCameraDenied: MobileMainState {
-      var page = addMacScanDenied
-      page.groups = []
-      page.scan?.line = "Type your Mac's Tailscale name below."
-      var state = atHome(mobileAdd(page))
+      var state = atHome(mobileAdd(addMacNone))
+      state.selected = nil
+      state.stage = .ground
       state.home.empty = homeEmptyCameraDenied
-      state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .main(.select(.add)))
+      state.home.add = HomeAction(title: "Add a Mac", symbol: nil, event: .scan(.open))
       state.home.addLabelled = true
       return state
     }

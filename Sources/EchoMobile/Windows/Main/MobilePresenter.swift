@@ -11,9 +11,9 @@ import Foundation
 /// its own: how to reach it away from its network, over the button that adds it by its Tailscale name. A look that
 /// found Local Network off for Echo says so, with Open Settings; one that found no Mac on this network, or only Macs
 /// already paired, shows no section for them. A visit to a Mac no look lists, or one opened by the name typed or
-/// begun by a scan, shows on the page for adding a Mac. That page opens with Scan Code where the device can scan,
-/// and says in the button's place why Echo can't use the camera; the scan sheet is up as ``ScanSheetRule`` says,
-/// and says under its camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
+/// begun by a scan, shows on the page for adding a Mac. The sheet for adding a Mac, up as ``ScanSheetRule`` says,
+/// holds that page's ways under the camera where the device can scan, or why Echo can't use the camera in its place,
+/// says under the camera how to scan or what was wrong with the last read, then waits on the Mac just scanned. A
 /// visit's picture takes the shown display's shape, under what the Mac's window draws over its own, and has the whole
 /// window from its first picture until the visit ends, also while a lock or a reconnect stands in its place: the list
 /// of Macs is away until the person brings it back. Add a Mac or another Mac's page chosen meanwhile shows in its
@@ -118,9 +118,10 @@ enum MobilePresenter {
     let rows = macs.map { MacRowPresenter.row($0, look: looks.look(of: $0), opening: opening, visiting: visiting) }
     let remembered = remembered(macs, paired: paired, looks: looks, here: facts.here)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
-    // it to another page; with no Mac to choose, the page for adding one shows, chosen in the sidebar. It is chosen too
-    // while the choice is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by:
-    // that visit shows there, not on the first Mac's page.
+    // it to another page; with no Mac to choose nothing is chosen and the page is bare, as a Mac is added in its sheet.
+    // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
+    // is the Mac of a visit no look lists, as once Pair Again forgot the key its row was listed by: that visit shows
+    // there, not on the first Mac's page.
     let steppedAside = visit?.isSteppedAside(aside, chosen: chosen, in: macs) == true
     let isOnStage = visit?.onStage == true && !steppedAside
     let onStage = isOnStage ? visitRow.map(SidebarItem.mac) : nil
@@ -129,7 +130,7 @@ enum MobilePresenter {
     // Until the paired Macs are read, as when iOS made the window again, no row is chosen: the first page shown is
     // the one the person chose.
     let reading = hasKey && !pairedRead
-    let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs)) ?? .add
+    let selected = reading ? nil : onStage ?? (choseUnlisted ? .add : Chosen.row(chosen, in: macs))
     var bar: HeaderState?
     var visitStage: MobileStageState?
     // A visit to a Mac no look lists, or one opened by the name typed or begun by a scan, shows where it was asked
@@ -139,6 +140,24 @@ enum MobilePresenter {
       (bar, visitStage) = Self.shown(page.0, page.1)
       bar?.controls?.between = between
     }
+    let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
+    let seenAs = naming.map { typed in
+      let name = MacName.chosen(typed, own: ownName) ?? ownName
+      return SeenAsState(
+        sentence: MobileWords.yourMacSees(name, here: facts.here),
+        name: name.inSentence,
+        change: MobileWords.change
+      )
+    }
+    let adding = addPage(
+      unpaired,
+      routes: facts.routes,
+      seenAs: seenAs,
+      camera: scan.camera,
+      localNetwork: localNetworkOff ? MobileWords.localNetworkOff : nil,
+      typed: typed,
+      here: facts.here
+    )
     let stage: MobileStageState
     if !hasKey {
       stage = .message(ViewerMessage(title: MobileWords.cantStart, body: MobileWords.keyUnreadable(facts.here)))
@@ -186,27 +205,10 @@ enum MobilePresenter {
         shown.links = MacLinksState(rename: MobileWords.rename, forget: MacWords.forget, mac: known)
       }
       stage = .mac(shown)
+    } else if selected == .add {
+      stage = .add(adding)
     } else {
-      let unpaired = rows.filter { row in macs.contains { $0.id == row.id && $0.pairedKey == nil } }
-      let seenAs = naming.map { typed in
-        let name = MacName.chosen(typed, own: ownName) ?? ownName
-        return SeenAsState(
-          sentence: MobileWords.yourMacSees(name, here: facts.here),
-          name: name.inSentence,
-          change: MobileWords.change
-        )
-      }
-      stage = .add(
-        addPage(
-          unpaired,
-          routes: facts.routes,
-          seenAs: seenAs,
-          camera: scan.camera,
-          localNetwork: localNetworkOff ? MobileWords.localNetworkOff : nil,
-          typed: typed,
-          here: facts.here
-        )
-      )
+      stage = .ground
     }
     return MobileMainState(
       home: HomePresenter.state(
@@ -255,7 +257,7 @@ enum MobilePresenter {
       windowItems: visit == nil ? nil : windowItems,
       gestures: gestures,
       savingCard: savingOpen && bar?.saving != nil ? visit?.chrome.savingCard : nil,
-      scan: scan.isUp ? scanSheet(scan, visit: visit, here: facts.here) : nil,
+      scan: scan.isUp ? scanSheet(scan, page: adding, visit: visit, here: facts.here) : nil,
       scanReads: scan.reads
     )
   }
@@ -272,11 +274,16 @@ enum MobilePresenter {
     }
   }
 
-  // The scan sheet: under its camera how to scan, or what was wrong with the last read, and the way to the page for
-  // adding a Mac; and, while it waits on the Mac
-  // just scanned, what was scanned and where that Mac's visit stands: connecting until the Mac has the code's proof,
-  // then waiting for Allow there.
-  private static func scanSheet(_ scan: ScanFacts, visit: VisitShown?, here: Here) -> ScanSheetState {
+  // The sheet for adding a Mac: the camera where it can scan, under it how to scan, or what was wrong with the last
+  // read, then the other ways, as the page for adding a Mac has them; and, while it waits on the Mac just scanned, what
+  // was scanned and where that Mac's visit stands: connecting until the Mac has the code's proof, then waiting for
+  // Allow there.
+  private static func scanSheet(
+    _ scan: ScanFacts,
+    page: AddMacPageState,
+    visit: VisitShown?,
+    here: Here
+  ) -> ScanSheetState {
     let note = scanNote(scan.refused)
     let under = note.map(ScanUnder.note) ?? .aim(MobileWords.scanAim(here))
     let wait = scan.waitsFor.map { name in
@@ -292,10 +299,12 @@ enum MobilePresenter {
       )
     }
     return ScanSheetState(
-      title: MobileWords.scanTitle,
+      title: MacWords.addMacTitle,
       cancel: MobileWords.cancel,
+      camera: scan.showsCamera,
       under: under,
-      otherWays: HomeWords.otherWays,
+      page: page,
+      opensLarge: scan.opensLarge,
       wait: wait
     )
   }

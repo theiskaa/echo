@@ -35,19 +35,28 @@
       ]
     }
 
-    /// The scan sheet as it opens.
+    /// The sheet for adding a Mac as it opens: the camera, and under it the other ways.
     static var scanSheet: ScanSheetState {
       ScanSheetState(
-        title: "Scan the Code",
+        title: "Add a Mac",
         cancel: "Cancel",
+        camera: true,
         under: .aim(
           """
           On your Mac, choose Pair iPhone or iPad in Echo's menu, then point this \(SampleDevice.current.name) at the \
           code.
           """
         ),
-        otherWays: "Other ways to add a Mac"
+        page: addMacScan
       )
+    }
+
+    /// The sheet once the person said no to the camera: why, with Open Settings, over the other ways.
+    static var scanSheetDenied: ScanSheetState {
+      var sheet = scanSheet
+      sheet.camera = false
+      sheet.page = addMacScanDenied
+      return sheet
     }
 
     static var scanSheets: [PreviewSample<ScanSheetState>] {
@@ -59,12 +68,15 @@
         PreviewSample(name: "How to scan", state: scanSheet),
         PreviewSample(name: "Not an Echo code", state: notEcho),
         PreviewSample(name: "A newer Echo's code", state: newer),
+        PreviewSample(name: "The camera denied", state: scanSheetDenied),
       ]
     }
 
-    /// The scan sheet over the page for adding a Mac.
+    /// The sheet for adding a Mac over the home.
     static func mobileScanning(_ sheet: ScanSheetState) -> MobileMainState {
-      var state = mobileAdd(addMacScan)
+      var state = atHome(mobileHome)
+      state.selected = nil
+      state.stage = .ground
       state.scan = sheet
       return state
     }

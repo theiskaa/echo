@@ -12,7 +12,7 @@ struct ScanSheetRuleTests {
   private var scanning: ScanSheetRule {
     var rule = ScanSheetRule()
     rule.scene(active: true)
-    rule.scan()
+    rule.open(camera: true)
     return rule
   }
 
@@ -145,4 +145,17 @@ struct ScanSheetRuleTests {
     rule.scene(active: true)
     #expect(rule.cameraRuns)
   }
+
+  @Test("where the camera can't scan the sheet goes up without it, and no read counts")
+  func upWithoutCamera() {
+    var rule = ScanSheetRule()
+    rule.scene(active: true)
+    rule.open(camera: false)
+    #expect(rule.isUp)
+    #expect(!rule.showsCamera)
+    #expect(!rule.cameraRuns)
+    rule.read(pair)
+    #expect(!rule.waits)
+  }
+
 }

@@ -104,19 +104,18 @@ enum HomePresenter {
     facts.lastOpened[mac.choiceID] ?? facts.lastOpened[mac.id]
   }
 
-  // The button at the list's foot: it scans a Mac's code where the device can scan; where it can't, it opens the page
-  // for adding a Mac, which says why the camera can't and offers the other ways. With its words, on the home with no
-  // Mac, it says which of the two it does; its symbol, scanning's, shows only where it scans.
+  // The button at the list's foot, which opens the sheet for adding a Mac: scanning a Mac's code where the device can
+  // scan, and where it can't saying why over the other ways. With its words, on the home with no Mac, it says which of
+  // the two it is; its symbol, scanning's, shows with them only where it scans.
   private static func add(camera: CameraAccess?, labelled: Bool) -> HomeAction {
     let scans = scans(camera)
-    let event: MobileEvent = scans ? .scan(.open) : .main(.select(.add))
     guard labelled else {
-      return HomeAction(title: MacWords.addMacTitle, symbol: "qrcode.viewfinder", event: event)
+      return HomeAction(title: MacWords.addMacTitle, symbol: "qrcode.viewfinder", event: .scan(.open))
     }
     return HomeAction(
       title: scans ? MobileWords.scanCode : MacWords.addMacTitle,
       symbol: scans ? "qrcode.viewfinder" : nil,
-      event: event
+      event: .scan(.open)
     )
   }
 
@@ -125,7 +124,7 @@ enum HomePresenter {
     camera == .notAsked || camera == .allowed
   }
 
-  // What the home says with no Mac: what to do on the Mac in two steps, then the way to the page for adding a Mac,
+  // What the home says with no Mac: what to do on the Mac in two steps, then the other ways to add a Mac, in its sheet,
   // the floating button being Scan Code; or, where the device can't scan, that button being Add a Mac, why the camera
   // can't where it has one, with Open Settings where the person said no and can say yes there.
   private static func empty(here: Here, camera: CameraAccess?) -> HomeEmptyState {
@@ -134,7 +133,7 @@ enum HomePresenter {
       title: HomeWords.firstMac,
       detail: HomeWords.firstMacDetail(here),
       steps: [HomeWords.turnOnSharing, HomeWords.pair(scans: canScan)],
-      other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .main(.select(.add))) : nil,
+      other: canScan ? HomeAction(title: HomeWords.otherWays, symbol: nil, event: .scan(.otherWays)) : nil,
       note: camera.flatMap { MobileWords.cameraNote($0, here: here) },
       openSettings: camera == .denied ? MobileWords.openSettings : nil
     )

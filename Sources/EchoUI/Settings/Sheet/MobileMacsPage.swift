@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Macs in Settings on iOS: the paired Macs in the Mac's own list (``MacList``), each with its icon, its name and its
 /// address, opening a page of its own, or what the list says with none; why the last Forget failed under them, should
-/// it have; and Add a Mac… on a group of its own, which closes Settings on the page for adding a Mac. A Mac forgotten
-/// leaves in one soft step.
+/// it have; and Add a Mac… on a group of its own, which closes Settings and opens the sheet for adding a Mac. A Mac
+/// forgotten leaves in one soft step.
 struct MobileMacsPage: View {
   let state: MobileMacsSettingsState
   let title: String
