@@ -80,6 +80,7 @@
             slow: sample.slow
           )
           pane = made
+          made.zoomsToType = sample.zoomsToType
           let side = PadPlacesState(leftHanded: sample.left)
           places = side
           made.padPlaces = { side }

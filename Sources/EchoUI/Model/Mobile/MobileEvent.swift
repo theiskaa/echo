@@ -46,6 +46,8 @@ public enum MobileEvent: Equatable, Sendable {
   case showKeys(Int)
   /// Whether the keys row's keys play haptics.
   case haptics(Bool)
+  /// Whether the picture zooms in on where the person types as Echo's keyboard comes up: Zoom to Type's switch.
+  case zoomToType(Bool)
   /// Opens Customize Keys, from a menu.
   case customizeKeys
   /// What the person does in Customize Keys.

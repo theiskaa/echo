@@ -37,6 +37,15 @@ extension StagePane {
     }
   }
 
+  /// Zoom to Type was turned off: a zoom to type that holds ends as if the keyboard were put away, back to the zoom and
+  /// the middle from before unless the person zoomed or panned meanwhile, and the caret is no longer followed. The
+  /// keyboard stays as it is.
+  func zoomToTypeOff() {
+    if fit != nil, let back = typingZoom.keyboardWent(byPerson: true) {
+      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
+    }
+  }
+
   /// Follows the input for the zoom to type and the caret: Echo's keyboard coming or going over the picture while
   /// controlling, and each key typed.
   func followTyping() {
@@ -65,9 +74,11 @@ extension StagePane {
   }
 
   /// The caret the view keeps in sight now: the last the Mac told, while zoomed and the person types without their
-  /// hand pausing it (``CaretFollow``); nil otherwise, as for an app that tells none or a caret off its field's window.
+  /// hand pausing it (``CaretFollow``); nil otherwise, as for an app that tells none, a caret off its field's window,
+  /// or with Zoom to Type off.
   var followedCaret: CGRect? {
-    guard let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp) else {
+    guard zoomsToType, let caret, zoom != .fit, caretFollow.follows(at: input.elapsed(), keyboardUp: keyboardUp)
+    else {
       return nil
     }
     return caret
@@ -116,7 +127,8 @@ extension StagePane {
     }
   }
 
-  // Echo's keyboard came over the picture while controlling, and the zoom to type begins, or went by the person.
+  // Echo's keyboard came over the picture while controlling, and the zoom to type begins unless Zoom to Type is off,
+  // or went by the person.
   private func keyboardChanged() {
     guard input.typing, input.controlling else {
       keyboardWent(byPerson: true)
@@ -126,7 +138,7 @@ extension StagePane {
       return
     }
     keyboardUp = true
-    guard let fit else {
+    guard zoomsToType, let fit else {
       return
     }
     let anchor = TypingZoom.anchor(caret: caret, click: place, pointer: input.pointerPoint(in: Self.unit))

@@ -230,6 +230,12 @@ final class StageController {
         preferences.trackpadLessonDone = true
       }
     }
+    // Zoom to Type, turned off in Settings, ends a zoom to type that holds at once.
+    follow { [preferences] in
+      preferences.zoomsToType
+    } apply: { [weak pane] on in
+      pane?.zoomsToType = on
+    }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     follow { [preferences] in
       preferences.saveEnergy

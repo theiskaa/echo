@@ -95,6 +95,12 @@
             Automatically shows esc, tab, ⌃ ⌥ ⌘ ⇧ and the arrows when you touch the screen or type on it, and hides \
             them when you use a keyboard or trackpad. Tap ⌃ ⌥ ⌘ or ⇧ for the next key, twice to lock it.
             """,
+          zoomToType: SwitchRowState(
+            title: "Zoom to Type",
+            detail: "As the keyboard comes up, the picture zooms in on where you type and follows it.",
+            isOn: true,
+            symbol: SettingsRowSymbols.zoomToType
+          ),
           hardwareKeyboard: "Hardware Keyboard",
           shortcut: ShortcutCardState(
             keys: ["⌘", "/"],

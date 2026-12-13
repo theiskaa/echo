@@ -7,6 +7,8 @@ public enum SettingsRowSymbols {
   public static let showKeys = "keyboard"
   /// The keys' haptics, on Keyboard.
   public static let haptics = "iphone.radiowaves.left.and.right"
+  /// Zoom to Type, on Keyboard.
+  public static let zoomToType = "text.magnifyingglass"
   /// ⌥Tab and ⌥Space as ⌘Tab and ⌘Space, on Keyboard.
   public static let remaps = "command"
   /// ⌘. as Esc, on Keyboard.
