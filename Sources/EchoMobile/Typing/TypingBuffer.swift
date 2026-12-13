@@ -186,8 +186,9 @@ nonisolated struct TypingBuffer: Equatable {
     let fixed = string + String(decoding: units[min(range.upperBound, units.count)...], as: UTF16.self)
     tail = String(decoding: units[..<start], as: UTF16.self)
     shift(by: start - units.count)
-    // A fix that would press Return or Tab partway, or lose a character, waits to be looked at, as typed text does.
-    guard !keeps, !Self.waits(fixed) else {
+    // A fix that would press Return or Tab, or lose a character, waits to be looked at: even a lone line break, which
+    // the keyboard put in place of what was sent and the person never typed as Return.
+    guard !keeps, TextSending.problem(fixed) == nil else {
       put(fixed, at: tailLength)
       return [.fix(deletes: deletes, text: "")]
     }

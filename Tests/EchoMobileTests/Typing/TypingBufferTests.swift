@@ -324,6 +324,15 @@ struct TypingBufferTests {
     #expect(buffer.waiting == "a\nb")
   }
 
+  @Test("a keyboard fix that puts a lone line break in place of sent text waits too, and presses no Return")
+  func replaceTailWithLoneBreakWaits() {
+    var buffer = TypingBuffer()
+    _ = buffer.insert("abc")
+    #expect(buffer.replace(2..<3, with: "\n") == [.fix(deletes: 1, text: "")])
+    #expect(buffer.tail == "ab")
+    #expect(buffer.waiting == "\n")
+  }
+
   @Test("Delete in a password field goes to the Mac and leaves a line waiting here as it is")
   func secretDeleteKeepsWaiting() {
     var buffer = TypingBuffer()

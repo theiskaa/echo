@@ -67,9 +67,13 @@ struct KeyRow<Strip: View>: View {
                 if state.trayOpen {
                   let lines = KeyRowFit.tray(state.tray, cells: KeyRowFit.trayColumns(width: width, key: scaled))
                   let cell = KeyRowFit.trayCell(width: width, key: scaled, lines: lines)
-                  let most = above - stripHeight - KeyRowLayout.lift * 2
-                  KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine), most: most) { each, height in
-                    key(each, width: cell, height: height, marked: false)
+                  let under = strip == nil ? .zero : stripHeight + KeyRowLayout.lift
+                  let most = above - under - KeyRowLayout.lift
+                  KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine), most: most, send: send) {
+                    each,
+                    height,
+                    waiting in
+                    key(each, width: cell, height: height, marked: false, waiting: waiting)
                   }
                   .frame(maxWidth: .infinity)
                   .transition(trayMotion)
@@ -132,12 +136,18 @@ struct KeyRow<Strip: View>: View {
     .modifier(KeyRowGlassMark(id: id))
   }
 
-  // A key on a card, or, given a line's height, in More's tray.
-  @ViewBuilder private func key(_ key: KeyRowKey, width: CGFloat, height: CGFloat? = nil, marked: Bool) -> some View {
+  // A key on a card, or, given a line's height, in More's tray, telling its touch where `waiting` is given.
+  @ViewBuilder private func key(
+    _ key: KeyRowKey,
+    width: CGFloat,
+    height: CGFloat? = nil,
+    marked: Bool,
+    waiting: KeyRowWaiting? = nil
+  ) -> some View {
     if let cap = state.caps([key])
       .first
     {
-      face(cap, width: width, trayLine: height)
+      face(cap, width: width, trayLine: height, waiting: waiting)
         .opacity(arrowsHeld && key != .arrows ? KeyRowLayout.dimmedWhileHeld : 1)
         .overlay(alignment: .topTrailing) {
           if key == .more, marked {
@@ -151,7 +161,12 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  @ViewBuilder private func face(_ cap: KeyRowCap, width: CGFloat, trayLine: CGFloat?) -> some View {
+  @ViewBuilder private func face(
+    _ cap: KeyRowCap,
+    width: CGFloat,
+    trayLine: CGFloat?,
+    waiting: KeyRowWaiting?
+  ) -> some View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(
@@ -167,6 +182,7 @@ struct KeyRow<Strip: View>: View {
         width: width,
         height: trayLine ?? side,
         inTray: trayLine != nil,
+        waiting: waiting,
         send: send
       )
     }

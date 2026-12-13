@@ -578,6 +578,17 @@ struct StageInputTouchTests {
     #expect(counts == [1, 1])
   }
 
+  @Test("Look Up while a display is awaited looks nowhere, as it would look on the display the Mac still shows")
+  func fencedLookUpWaits() {
+    let (input, sent) = StageInput.controlling()
+    input.fence.awaitDisplay()
+    input.lookUp(at: landed, in: picture)
+    #expect(sent.all.isEmpty)
+    input.fence.displayShown()
+    input.lookUp(at: landed, in: picture)
+    #expect(sent.all.contains { if case .systemAction = $0 { true } else { false } })
+  }
+
   @Test("losing the key window lets a held button up where the pointer is, and the next tap clicks once")
   func windowLossReleasesButtons() throws {
     let (input, sent) = StageInput.controlling()

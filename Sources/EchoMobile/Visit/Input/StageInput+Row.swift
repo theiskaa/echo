@@ -21,8 +21,8 @@ extension StageInput {
       toggleKeyboard()
     case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
       lineRowKeys.remove(key)
-    case .slide where lineRowKeys.contains(.arrows):
-      // The joystick's press went into the line, so none of its arrows goes to the Mac.
+    case .slide where lineRowKeys.contains(.arrows) || (typing && lineWaits):
+      // The joystick's press went into the line, or a line began under it, so none of its arrows goes to the Mac.
       break
     case .press(let key), .activate(let key):
       // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
@@ -34,7 +34,8 @@ extension StageInput {
         break
       }
       forgetTail()
-      if key == .switchApps {
+      // Switch Apps and Spotlight take the Mac's focus elsewhere, so a line waiting never goes there by itself.
+      if key == .switchApps || key == .spotlight {
         typedMayMove()
       }
       if let action = KeyRowPresses.action(key) {

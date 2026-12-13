@@ -181,6 +181,17 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "ls")
   }
 
+  @Test("the arrows' joystick held before a line began sends no arrow once the line waits")
+  func joystickHeldBeforeTheLine() {
+    let (input, sent) = writing()
+    input.row(.press(.arrows), at: .zero)
+    input.type("l")
+    input.row(.slide(CGSize(width: 80, height: 0)), at: .milliseconds(50))
+    input.row(.lift(.arrows), at: .milliseconds(100))
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "l")
+  }
+
   @Test("a key activated while a line waits leaves nothing behind, so its next press once the line is gone goes whole")
   func activateLeavesNoPress() throws {
     let (input, sent) = writing()
@@ -222,6 +233,21 @@ struct StageInputLineTests {
     let (input, sent) = writing()
     input.type("ls")
     input.sendCommand(KeyCode.space)
+    let before = sent().count
+    input.type("\n")
+    #expect(sent().count == before)
+    #expect(input.typed.waiting == "ls")
+  }
+
+  @Test(
+    "More's Spotlight, pressed or activated, moves a waiting line too, so Return no longer inserts it",
+    arguments: [KeyRowEvent.press(.spotlight), .activate(.spotlight)]
+  )
+  func rowSpotlightMovesTheLine(_ event: KeyRowEvent) {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.row(event, at: .zero)
+    input.row(.lift(.spotlight), at: .zero)
     let before = sent().count
     input.type("\n")
     #expect(sent().count == before)
