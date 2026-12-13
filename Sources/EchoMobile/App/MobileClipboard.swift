@@ -50,7 +50,8 @@ final class MobileClipboard {
 
   /// The person pasted with ⌘V or the system's Paste: what was copied since the last copy the input read or wrote is
   /// read now, inside their paste, to go ahead of that ⌘V alone. A private copy, or one with no text, is never read,
-  /// and the ⌘V pastes what the Mac holds.
+  /// and the ⌘V pastes what the Mac holds. A copy counts as read only once its text was read, and is the one checked:
+  /// a read that failed leaves it for the next ⌘V, and one copied while it read is not sent.
   ///
   /// - Returns: The text to send ahead of the ⌘V; nil when nothing new goes.
   func pasting() -> ClipboardText? {
@@ -58,15 +59,13 @@ final class MobileClipboard {
       return nil
     }
     let count = pasteboard.changeCount()
-    guard count != current.seen else {
+    guard count != current.seen, !pasteboard.isPrivate(), let text = pasteboard.text(),
+      pasteboard.changeCount() == count
+    else {
       return nil
     }
     current.seen = count
-    guard !pasteboard.isPrivate() else {
-      return nil
-    }
-    return pasteboard.text()
-      .flatMap(ClipboardText.init)
+    return ClipboardText(text)
   }
 
   /// The person pasted with the keys row's Paste, which pastes what was copied here and nothing else: it is read now,

@@ -32,6 +32,9 @@ public struct TypingStripState: Equatable, Sendable {
   /// Where the caret stands, in characters into the field's text (``waiting`` before the composition, ``composing``,
   /// then ``after``), while the keyboard writes into it; nil while it doesn't.
   public var caret: Int?
+  /// Whether the row hides what is typed while keeping its room, as the scene went to the background, so the snapshot
+  /// the system keeps of the app never holds it.
+  public var veiled = false
 
   /// Whether anything waits in the field: text, or a word being chosen.
   public var hasText: Bool {

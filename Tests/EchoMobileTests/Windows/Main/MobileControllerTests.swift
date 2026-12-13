@@ -1021,6 +1021,23 @@ struct MobileControllerTests {
   }
 
   @Test(
+    "in the background the typing row hides what waits, keeping its room, and shows it again on the way back",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func backgroundVeilsTyping() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let input = try #require(controller.stage?.pane.input)
+    input.dictating(true)
+    input.type("hello")
+    controller.enter(.background)
+    #expect(controller.state.strip?.veiled == true)
+    #expect(controller.state.strip?.waiting == "hello")
+    controller.enter(.inactive)
+    #expect(controller.state.strip?.veiled == false)
+  }
+
+  @Test(
     "a press on the picture puts away the list of Macs over it, and leaves Settings open where it covers the picture",
     .enabled(if: Frame.pictureDecodes)
   )

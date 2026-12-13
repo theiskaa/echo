@@ -49,6 +49,26 @@ struct MobileClipboardTests {
     #expect(board.reads == 1)
   }
 
+  @Test("a ⌘V whose read failed leaves the copy for the next ⌘V")
+  func failedReadKeepsCopy() {
+    let (clipboard, board) = made()
+    _ = clipboard.reader()
+    board.refuses = true
+    #expect(clipboard.pasting() == nil)
+    board.refuses = false
+    #expect(clipboard.pasting() == ClipboardText("copied here"))
+  }
+
+  @Test("a ⌘V sends nothing copied while it read, and leaves the new copy for the next ⌘V")
+  func pasteChanged() {
+    let (clipboard, board) = made()
+    _ = clipboard.reader()
+    board.copiesWhileRead = true
+    #expect(clipboard.pasting() == nil)
+    board.copiesWhileRead = false
+    #expect(clipboard.pasting() == ClipboardText("copied here"))
+  }
+
   @Test("the row's Paste reads what was copied here, even a copy already sent, and gives it back each time")
   func rowPasteReads() throws {
     let (clipboard, board) = made()

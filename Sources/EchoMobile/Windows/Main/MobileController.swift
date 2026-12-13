@@ -91,6 +91,8 @@ final class MobileController {
   // Whether the scene is active, as a look that nobody asked for starts only then, and a still of the visit's
   // picture is made for the home's card only then.
   private var isActive = false
+  // Whether the scene is in the background, where the typing row hides what is typed before the system's snapshot.
+  private var inBackground = false
   // What the visit knew its Mac by when it was opened or last changed: while the choice is still that Mac, it is the
   // visit's.
   @ObservationIgnored private var visited: String?
@@ -361,6 +363,7 @@ final class MobileController {
   /// - Parameter phase: The phase it is in now.
   func enter(_ phase: ScenePhase) {
     isActive = phase == .active
+    inBackground = phase == .background
     scanSheet.scene(active: isActive)
     if isActive {
       readCamera()
@@ -1250,7 +1253,9 @@ final class MobileController {
       return nil
     }
     let mac = visit?.shown?.chrome.name ?? ""
-    return KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
+    var strip = KeyRowPresenter.strip(input.typed, mac: mac, trayOpen: input.row.trayOpen, sending: input.controlling)
+    strip?.veiled = inBackground
+    return strip
   }
 
   // Whether the list of Macs, a page chosen in its place, Settings or Help › Gestures is over a visit's picture, so
