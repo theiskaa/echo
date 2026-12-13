@@ -2,10 +2,16 @@ import SwiftUI
 
 /// The keys row's sizes. Only iOS draws the row, so each is iOS's alone, chosen to be right at a phone's width too.
 public enum KeyRowLayout {
-  /// A key's cell at the default text size, across and down: the touch minimum. Where the keys don't all fit, a cell
-  /// narrows across to ``packedKey`` of it and keeps this height. Cells touch, with no gap between them, as the keys of
-  /// the system's own keyboard bar do, so the whole cell takes the finger.
+  /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
+  /// and narrow enough that the standard row's ten keys fit whole on an upright iPhone, 377 pt across inside its
+  /// insets on the narrowest. Cells touch, so the whole cell takes the finger; the room between keys is the cell's
+  /// own, round its ``highlight``.
+  static let cell: CGFloat = 36
+  /// The round highlight under a key's face, pressed, held once, locked or held, and the joystick's well, across: a
+  /// true circle inside its cell, 6 pt clear of its neighbour's.
+  static let highlight: CGFloat = 30
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still
   /// holds More, Esc and the modifiers.
   static let keyMost: CGFloat = 64
@@ -15,30 +21,27 @@ public enum KeyRowLayout {
   static let largestText = DynamicTypeSize.accessibility1
   /// Inside the row's glass, around its cells.
   static let padding: CGFloat = 2
-  /// The line between two groups of keys, as between Esc and Tab and the modifiers: on their shared edge, taking no
-  /// room.
-  static let hairline: CGFloat = 1
-  /// How tall the line between two groups stands, of a cell's height.
-  static let hairlineShare: CGFloat = 0.5
-  /// How far in from a key's sides its word sets, on one line: just inside its fill.
-  static let wordInset: CGFloat = fillInset + 1
+  /// How far in from a key's highlight its word sets, so no word is wider than the key's circle.
+  static let wordInset: CGFloat = 2
   /// The least a key's word shrinks to, of its size, so no word is ever cut: the person's longest shortcut, four
-  /// modifiers and a key such as F12, needs a third of its size on a packed key.
+  /// modifiers and a key such as F12, needs a third of its size.
   static let wordLeastScale: CGFloat = 0.3
-  /// The ring round a modifier held for the next key, in the accent, so once differs from locked in kind as well as
-  /// in hue.
-  static let onceRing: CGFloat = 2
-  /// How far a key's fill, pressed, held once, locked or held, stands in from its cell all round, so a line of the
-  /// row's glass shows round it, also at the row's round ends; the cell the finger touches keeps its whole size.
+  /// How far a tile's fill in More's tray stands in from its cell all round, so a line of the tray's glass shows round
+  /// it; the cell the finger touches keeps its whole size.
   static let fillInset: CGFloat = 4
+  /// A tile's corner in More's tray.
+  static let tileCorner: CGFloat = 12
   /// The bar under a locked modifier's glyph, as a Caps Lock key's light: its width and height.
   static let lockBar = CGSize(width: 12, height: 2)
   /// Between a locked modifier's glyph and its bar, which stand centred in the fill as one.
-  static let lockBarGap: CGFloat = 3
-  /// A glyph's size on a key at the default text size, as its text style sets it, which the key reads its ink at.
-  static let glyphSize: CGFloat = 20
-  /// A word's size on a key at the default text size, as its text style sets it.
-  static let wordSize: CGFloat = 13
+  static let lockBarGap: CGFloat = 2
+  /// A face's size on a key at the default text size, symbol or word, as its text style grows it: one size and one
+  /// weight for every key.
+  static let glyphSize: CGFloat = 17
+  /// The box every symbol stands centred in, so their optical middles line up whatever their shapes.
+  static let glyphBox: CGFloat = 22
+  /// A word's size on a key at the default text size, on the symbols' middle line.
+  static let wordSize: CGFloat = 15
   /// The dot on More while a modifier in its tray is held or locked.
   static let moreDot: CGFloat = 6
   /// How far in from More's top trailing corner the dot sits.
@@ -52,8 +55,19 @@ public enum KeyRowLayout {
   /// Where across the row a callout or the dial stands centred over its key, as shares of the row's width: nearer an
   /// end, it lines up with the key's outer side, so it stays on the screen.
   static let popupCentred: ClosedRange<CGFloat> = 0.25...0.75
-  /// More's tray's corners: a callout's, round its padding.
-  static let trayCorner = calloutCorner + padding
+  /// More's tray's corners: a tile's, round its padding.
+  static let trayCorner = tileCorner + padding
+  /// The least a cell of More's tray takes across, of a key's height: room for a name of two short lines under its
+  /// symbol, as "Mission Control", so a phone's tray holds four across.
+  static let trayCellLeast: CGFloat = 2
+  /// The most a cell of More's tray takes across, of a key's height, where the row is wide.
+  static let trayCellMost: CGFloat = 2.25
+  /// The most cells across a line of More's tray, so on a wide row it stays a tray, not a strip.
+  static let trayColumnsMost = 8
+  /// A line of More's tray with names in it, down, of a key's height: a symbol over a name of up to two lines.
+  static let trayLine: CGFloat = 1.4
+  /// Between a symbol in More's tray and its name under it.
+  static let trayNameGap: CGFloat = 2
   /// How big More's tray is as it starts to open, and as it has closed, of its size.
   static let trayScale: CGFloat = 0.92
   /// The arrows' dial over their joystick while a finger holds it, of the key's size: 132 pt at the default text size,
@@ -66,6 +80,9 @@ public enum KeyRowLayout {
   /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
   /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
   static let dialLeastScale: CGFloat = 2
+  /// How far a finger slides on the arrows' joystick for its knob to reach the rim, where a haptic marks the edge:
+  /// three times the slide that presses an arrow, so the knob shows the arrow going well before it stops.
+  static let knobReach: CGFloat = 18
   /// The least room left between the dial and the top of the row's room.
   static let dialMargin = Spacing.s
   /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A
@@ -81,21 +98,15 @@ public enum KeyRowLayout {
   static let pageBar = CGSize(width: 0.42, height: 0.077)
   /// Where the two bars cross the up arrow's shaft, down its symbol's frame: below the arrowhead, which ends at 0.45.
   static let pageBars: ClosedRange<CGFloat> = 0.6...0.76
-  /// Between the row's cards where its keys don't fit on one, the picture showing between them: narrow, so the room
-  /// goes to the keys.
+  /// Between the row's three cards: the left key's, the keys', and the tools'.
   static let cardGap: CGFloat = 6
-  /// The least a key's cell takes across where the keys don't all fit at a key's width and pack closer, of a key's
-  /// width: a three-letter word such as "esc" or "tab" fits on it at its full size at every text size, and a longer
-  /// one, such as "space" or a shortcut, shrinks to fit (``wordLeastScale``). The cell keeps a key's height, and cells
-  /// still touch, so a finger has the whole of it.
-  static let packedKey: CGFloat = 0.75
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
-  static let fade: CGFloat = 24
-  /// The least of a key a scrolling card shows cut at its edge, of a key's width: enough of its glyph to see a key
-  /// waits there, never so much it reads as whole. The glyphs are 13 to 16 pt wide in a 44 pt cell.
-  static let cutLeast: CGFloat = 0.4
+  static let fade: CGFloat = 28
+  /// The least of a key a scrolling card shows cut at its edge, of a key's width: most of its symbol, fading to the
+  /// edge, so it reads as a key waiting there, never as a sliver, nor so much it reads as whole.
+  static let cutLeast: CGFloat = 0.6
   /// The most of a key a scrolling card shows cut at its edge, of a key's width.
-  static let cutMost: CGFloat = 0.5
+  static let cutMost: CGFloat = 0.75
   /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.

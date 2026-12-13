@@ -36,6 +36,23 @@ struct KeyRowPresenterTests {
     #expect(try cap(.paste, in: state).name == "Paste")
   }
 
+  @Test("every key Apple draws a symbol for shows it, with words only for the F-keys")
+  func oneSetOfSymbols() {
+    let expected: [KeyRowKey: String] = [
+      .escape: KeyRowSymbols.escape, .tab: KeyRowSymbols.tab, .space: KeyRowSymbols.space,
+      .returnKey: KeyRowSymbols.returnKey, .delete: KeyRowSymbols.delete, .forwardDelete: KeyRowSymbols.forwardDelete,
+      .control: KeyRowSymbols.control, .option: KeyRowSymbols.option, .shift: KeyRowSymbols.shift,
+      .command: KeyRowSymbols.command, .paste: KeyRowSymbols.paste, .home: KeyRowSymbols.home,
+      .end: KeyRowSymbols.end,
+    ]
+    for (key, symbol) in expected {
+      #expect(KeyRowPresenter.cap(key, shortcuts: []).face == .symbol(symbol))
+    }
+    #expect(KeyRowPresenter.cap(.function(5), shortcuts: []).face == .word("F5"))
+    #expect(KeyRowSymbols.home == "arrow.up.to.line")
+    #expect(KeyRowSymbols.end == "arrow.down.to.line")
+  }
+
   @Test("the tip about pasting stands over the row while the stage shows it")
   func pasteTip() {
     #expect(KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true).tip == nil)
@@ -80,11 +97,11 @@ struct KeyRowPresenterTests {
     #expect(!state.isEnabled)
   }
 
-  @Test("the standard row has esc and ⌘ on the left, modifiers, tab and Paste in the middle, Keyboard last")
+  @Test("the standard row leaves the left end free, esc, tab, ⌃ ⌥ ⇧ ⌘ and Paste in the middle, Keyboard last")
   func standardParts() {
     let state = KeyRowPresenter.state(KeyRowPresses.Shown(), isEnabled: true)
-    #expect(state.left == [.escape, .command])
-    #expect(state.middle == [.shift, .option, .control, .tab, .paste])
+    #expect(state.left.isEmpty)
+    #expect(state.middle == [.escape, .tab, .control, .option, .shift, .command, .paste])
     #expect(state.right == [.more, .arrows, .keyboard])
   }
 

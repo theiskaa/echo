@@ -19,22 +19,25 @@ struct KeyRowEditingTests {
 
   @Test("the left card takes two keys at most")
   func leftFull() {
-    #expect(KeyRowEditing.apply(.place(.tab, .left), to: standard) == standard)
-    let one = KeyRowEditing.apply(.place(.command, .middle), to: standard)
+    let escape = KeyRowEditing.apply(.place(.escape, .left), to: standard)
+    let two = KeyRowEditing.apply(.place(.command, .left), to: escape)
+    #expect(two.row.left == [.escape, .command])
+    #expect(KeyRowEditing.apply(.place(.tab, .left), to: two) == two)
+    let one = KeyRowEditing.apply(.place(.command, .middle), to: two)
     #expect(KeyRowEditing.apply(.place(.tab, .left), to: one).row.left == [.escape, .tab])
   }
 
   @Test("keys dragged move within their part")
   func reorder() {
     let moved = KeyRowEditing.apply(.reorder(.middle, IndexSet(integer: 0), 3), to: standard)
-    #expect(moved.row.middle == [.option, .control, .shift, .tab, .paste])
+    #expect(moved.row.middle == [.tab, .control, .escape, .option, .shift, .command, .paste])
   }
 
   @Test("a key steps up or down its part, and not past either end")
   func step() {
-    let down = KeyRowEditing.apply(.step(.shift, 1), to: standard)
-    #expect(down.row.middle.prefix(2) == [.option, .shift])
-    #expect(KeyRowEditing.apply(.step(.shift, -1), to: standard) == standard)
+    let down = KeyRowEditing.apply(.step(.escape, 1), to: standard)
+    #expect(down.row.middle.prefix(2) == [.tab, .escape])
+    #expect(KeyRowEditing.apply(.step(.escape, -1), to: standard) == standard)
   }
 
   @Test("a key removed goes back to Add Keys")

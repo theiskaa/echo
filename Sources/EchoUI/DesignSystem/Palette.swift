@@ -73,8 +73,6 @@ public enum Palette {
   static let keyCapFill = HierarchicalShapeStyle.quaternary
   /// A key of the keys row while a finger presses it.
   static let keyPressed = HierarchicalShapeStyle.tertiary
-  /// The line between two groups of the keys row's keys.
-  static let keyRowLine = HierarchicalShapeStyle.tertiary
   /// A control's small drop shadow, its strength set where it is used.
   static let shadow = Color.black
   private static let ink = PlatformColor(hex: 0x161618)

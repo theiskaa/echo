@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The middle of the keys row where its keys don't all show: a card of the side cards' glass whose keys, packed at the
-/// layout's pitch, scroll sideways and rest on whole keys, its cut keys faded, its latches pinned (``KeyRowPins``) and
-/// its presses waiting (``KeyRowTouch``).
+/// The middle of the keys row where its keys don't all show: a card of the side cards' glass whose keys, each one
+/// cell wide as on the other cards, scroll sideways and rest on whole keys, its cut keys faded, its latches pinned
+/// (``KeyRowPins``) and its presses waiting (``KeyRowTouch``).
 struct KeyRowMiddle: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
@@ -117,7 +117,7 @@ struct KeyRowMiddle: View {
   @ViewBuilder private func chevron(_ symbol: String, room: CGFloat) -> some View {
     if contrast == .increased, room > .zero {
       Image(systemName: symbol)
-        .font(Typography.rowKeyWord)
+        .font(Typography.rowEdgeMark)
         .foregroundStyle(.secondary)
         .frame(width: room)
         .allowsHitTesting(false)
@@ -184,9 +184,9 @@ struct KeyRowMiddle: View {
     (CGFloat(layout.whole) + layout.cut) * pitch
   }
 
-  // A key's width in it.
+  // A key's width in it: a cell, as on every card.
   private var pitch: CGFloat {
-    layout.pitch
+    layout.cell
   }
 
   // A key cut at an edge comes whole into view: one after the part in view becomes its last whole key, one before

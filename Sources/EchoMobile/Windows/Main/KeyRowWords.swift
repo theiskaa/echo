@@ -1,18 +1,8 @@
 import EchoUI
 import Foundation
 
-/// The keys row's words: what its keys show, and what VoiceOver reads for them. Glyphs, as ⌘ and ⌦, aren't words.
+/// The keys row's words: what its keys show, and what VoiceOver reads for them. Symbols, as ⌘ and ⌦, aren't words.
 nonisolated enum KeyRowWords {
-  static let escFace = String(
-    localized: "esc",
-    comment: "Keys row: the face of the Escape key, as a Mac prints it"
-  )
-  static let tabFace = String(
-    localized: "tab",
-    comment: "Keys row: the face of the Tab key, as a Mac prints it"
-  )
-  static let spaceFace = String(localized: "space", comment: "Keys row: the face of the Space key")
-  static let returnFace = String(localized: "return", comment: "Keys row: the face of the Return key")
   static let space = String(localized: "Space", comment: "Keys row, VoiceOver: the Space key")
   static let returnKey = String(localized: "Return", comment: "Keys row, VoiceOver: the Return key")
   static let delete = String(localized: "Delete", comment: "Keys row, VoiceOver: the ⌫ key, which deletes back")

@@ -37,6 +37,10 @@ public enum Motion {
   /// A segmented choice's highlight gliding to the chosen segment, as Watch to Control or Fit to 100%: a spring with a
   /// touch of give, long enough to see it travel. The input itself changes at once, only the highlight moves.
   static let segmentSlide = Animation.spring(duration: 0.35, bounce: 0.12)
+  /// The arrows' joystick's knob following a finger: a quick spring that keeps up and never jumps.
+  static let knobFollow = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.86)
+  /// The knob going back to the middle as the finger lifts: a spring with a little give, as a real stick's.
+  static let knobReturn = Animation.spring(duration: 0.3, bounce: 0.3)
   /// The control ring going out; it comes in at once with the control it shows on a Mac, and on a spring on iOS
   /// (``modeChange``).
   static let ringOut = strong(ringOutDuration)

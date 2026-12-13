@@ -11,12 +11,14 @@ import SwiftUI
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
-  /// Its width: a key's, or less where the row packs its keys closer.
+  /// Its width: a key's cell, or a cell of More's tray.
   let width: CGFloat
-  /// Its height: a key's.
+  /// Its height: a key's, or a line of More's tray.
   let height: CGFloat
   /// Whether its presses and locks play haptics.
   let haptics: Bool
+  /// Whether it stands in More's tray: on a tile, its name under its face.
+  var inTray = false
   /// Where it tells its touch, in a middle that scrolls; nil where it presses as the finger lands.
   var waiting: KeyRowWaiting?
   /// How long a finger stays on it, in a middle that scrolls, before it counts as held.
@@ -26,7 +28,8 @@ struct KeyRowKeyFace: View {
   // Whether a finger is on it, as its button says, in a middle that scrolls.
   @State private var waitPressed = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphSize = KeyRowLayout.glyphSize
-  @ScaledMetric(relativeTo: Typography.rowKeyWordStyle) private var wordSize = KeyRowLayout.wordSize
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var glyphBox = KeyRowLayout.glyphBox
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.keyInk) private var keyInk
 
   var body: some View {
@@ -52,13 +55,13 @@ struct KeyRowKeyFace: View {
       }
   }
 
-  // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word, a glyph or
-  // a symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
+  // What the Large Content Viewer shows under a long press at large text sizes: the face where it is a word or a
+  // symbol; More as its name with its ellipsis; a drawn face as its name beside the plain arrow it is drawn on.
   @ViewBuilder private var largeContent: some View {
     switch cap.face {
     case .more: Label(cap.name, systemImage: KeyRowSymbols.more)
     case .pageArrow(let up): Label(cap.name, systemImage: up ? KeyRowSymbols.up : KeyRowSymbols.down)
-    case .word, .glyph, .symbol, .arrows: KeyRowGlyph(face: cap.face)
+    case .word, .symbol, .arrows: KeyRowGlyph(face: cap.face)
     }
   }
 
@@ -96,9 +99,34 @@ struct KeyRowKeyFace: View {
   }
 
   private var filled: some View {
-    face
+    named
       .frame(width: width, height: height)
-      .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn)
+      .keyRowFill(latch: cap.latch, pressed: touched || cap.isOn, circle: inTray ? nil : circle)
+  }
+
+  // The face, and in More's tray its name under it where the face doesn't say it already, as F5's does.
+  @ViewBuilder private var named: some View {
+    if inTray {
+      VStack(spacing: KeyRowLayout.trayNameGap) {
+        face
+          .frame(height: glyphBox)
+        if let name = cap.calloutName {
+          Text(name)
+            .font(Typography.rowTrayName)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(KeyRowLayout.wordLeastScale)
+            .padding(.horizontal, KeyRowLayout.fillInset)
+        }
+      }
+    } else {
+      face
+    }
+  }
+
+  // The round highlight's width: as the key's height grows, so does it.
+  private var circle: CGFloat {
+    KeyRowFit.highlight(key: height)
   }
 
   // Whether a finger is on it now.
@@ -106,14 +134,14 @@ struct KeyRowKeyFace: View {
     pressed || waitPressed
   }
 
-  // The glyph with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's
+  // The face with its ink at the middle, and, locked, the bar under it, the two moved up together by half the bar's
   // room so they stand centred as one.
   private var face: some View {
     let ink = ink
     let locked = cap.latch == .locked
     let lift = locked ? (KeyRowLayout.lockBarGap + KeyRowLayout.lockBar.height) / 2 : .zero
     return ZStack {
-      KeyRowGlyph(face: cap.face)
+      KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
       Capsule()
         .fill(Palette.onAccent)
@@ -123,11 +151,15 @@ struct KeyRowKeyFace: View {
     }
   }
 
+  // The most a word takes across: the key's circle inside its inset, or a tray's tile.
+  private var wordWidth: CGFloat {
+    (inTray ? width : circle) - KeyRowLayout.wordInset * 2
+  }
+
   // Where the face's ink stands in its line; a symbol's is drawn centred already.
   private var ink: KeyInk {
     switch cap.face {
     case .word(let word): keyInk(word, wordSize)
-    case .glyph(let glyph): keyInk(glyph, glyphSize)
     case .symbol, .pageArrow, .arrows, .more: KeyInk(offset: .zero, height: glyphSize)
     }
   }
@@ -154,7 +186,7 @@ struct KeyRowKeyFace: View {
       ) { cap in
         KeyRowKeyFace(
           cap: cap,
-          width: KeyRowFit.key(KeyRowLayout.key),
+          width: KeyRowFit.cell(KeyRowLayout.key),
           height: KeyRowFit.key(KeyRowLayout.key),
           haptics: false
         ) { _ in }

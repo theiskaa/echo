@@ -13,7 +13,7 @@ struct KeyRowEditorPresenterTests {
   func parts() {
     let editor = state()
     #expect(editor.parts.map(\.part) == [.left, .middle, .more])
-    #expect(editor.parts[0].rows.map(\.key) == [.escape, .command])
+    #expect(editor.parts[0].rows.isEmpty)
     #expect(editor.parts[1].rows.map(\.key) == KeyRowCatalog.standard.middle)
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "More"])
   }
@@ -29,9 +29,16 @@ struct KeyRowEditorPresenterTests {
 
   @Test("Move to Left is off while the left card holds two keys")
   func leftFull() throws {
-    let shift = try #require(state().parts[1].rows.first { $0.key == .shift })
+    let row = KeyRowArrangement(left: [.escape, .command], middle: [.shift], more: [], arrows: true)
+    let shift = try #require(state(KeyRowChoice(arrangement: row)).parts[1].rows.first { $0.key == .shift })
     #expect(shift.places.map(\.title) == ["Move to Left", "Move to More"])
     #expect(shift.places.map(\.isEnabled) == [false, true])
+  }
+
+  @Test("on the standard row a key can move to the free left end")
+  func leftFree() throws {
+    let shift = try #require(state().parts[1].rows.first { $0.key == .shift })
+    #expect(shift.places.map(\.isEnabled) == [true, true])
   }
 
   @Test("Add Keys lists the keys in no part, in their groups, and ends with the person's shortcuts")
