@@ -2,10 +2,11 @@ import SwiftUI
 
 /// The four arrows as one joystick, as the keys row draws the arrows' key and its dial: a round glass well, a solid
 /// arrowhead toward each edge and a white dot at the middle, drawn from shapes at the size it is given, by its look
-/// (``JoystickLook``). The arrow going lights its arrowhead in the accent with an arc on its side, and the dot leans
-/// toward it, unless Reduce Motion is on; all settle back as it comes up. While a finger holds the key, the well takes
-/// the accent's tint, with no edge, so it never reads as a modifier held once. Increase Contrast draws every arrowhead
-/// at full strength and the well's edge clear.
+/// (``JoystickLook``). The arrow going lights its arrowhead in the accent with an arc on its side. While a finger holds
+/// it the dot is its knob, following the finger on a quick spring and stopping at the rim; with no finger it leans
+/// toward the arrow going; it springs back to the middle as the finger lifts, and stays there under Reduce Motion.
+/// While a finger holds the key, the well takes the accent's tint, with no edge, so it never reads as a modifier held
+/// once. Increase Contrast draws every arrowhead at full strength and the well's edge clear.
 struct ArrowJoystick: View {
   /// The arrow going; nil while none is.
   let lit: KeyRowKey?
@@ -13,6 +14,8 @@ struct ArrowJoystick: View {
   var look = JoystickLook.key
   /// Whether a finger holds the key.
   var held = false
+  /// The knob's lean while a finger holds it (``JoystickLook/knob(_:)``); nil while none does.
+  var knob: CGSize?
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -70,8 +73,17 @@ struct ArrowJoystick: View {
         }
         .shadow(color: Palette.shadow.opacity(JoystickLook.dotShadowInk), radius: drawnLook.dotShadow * side)
         .frame(width: drawnLook.dot * side, height: drawnLook.dot * side)
-        .offset(drawnLook.leaning(toward: litWay, side: side, moves: !reduceMotion))
+        .offset(dot(side: side))
+        .animation(knob == nil ? Motion.knobReturn : Motion.knobFollow, value: knob)
     }
+  }
+
+  // Where the dot stands: following the finger while one holds the knob, else leaning toward the arrow going.
+  private func dot(side: CGFloat) -> CGSize {
+    guard let knob else {
+      return drawnLook.leaning(toward: litWay, side: side, moves: !reduceMotion)
+    }
+    return drawnLook.following(knob, side: side, moves: !reduceMotion)
   }
 
   // The glass well: lightest a little above its middle with a hairline edge, or the accent's tint alone while held.
@@ -104,9 +116,9 @@ struct ArrowJoystick: View {
           ForEach(PreviewStates.keyRowCap(.arrows).parts, id: \.key) { arrow in
             ArrowJoystick(lit: arrow.key)
           }
-          ArrowJoystick(lit: .right, held: true)
+          ArrowJoystick(lit: .right, held: true, knob: CGSize(width: 1, height: 0))
         }
-        .frame(height: KeyRowLayout.mark)
+        .frame(height: KeyRowLayout.highlight)
         ArrowJoystick(lit: .right, look: .dial)
           .frame(width: KeyRowFit.key(KeyRowLayout.key) * KeyRowLayout.dialScale)
       }

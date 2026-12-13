@@ -175,11 +175,11 @@ struct KeyRow<Strip: View>: View {
       pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift)) {
         KeyRowCallout(cap: cap)
       }
-    case .dial(let lit):
+    case .dial(let lit, let knob):
       let above = room.frame(in: KeyRowLayout.room).minY + key.minY
       let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
       pinned(alignment: place.alignment, at: place.point) {
-        ArrowDial(lit: lit, side: place.side)
+        ArrowDial(lit: lit, knob: knob, side: place.side)
       }
     }
   }
@@ -194,7 +194,9 @@ struct KeyRow<Strip: View>: View {
 
   // A line of More's tray, taller where a key in it has its name under its face.
   private func trayLine(_ keys: [KeyRowKey]) -> CGFloat {
-    KeyRowFit.trayLine(key: scaled, named: state.caps(keys).contains { $0.calloutName != nil })
+    let named = state.caps(keys)
+      .contains { $0.calloutName != nil }
+    return KeyRowFit.trayLine(key: scaled, named: named)
   }
 
   private var trayMotion: AnyTransition {

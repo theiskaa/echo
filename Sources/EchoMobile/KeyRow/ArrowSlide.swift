@@ -8,8 +8,10 @@ import EchoUI
 /// to another arrow only once the other way leads by ``turn``, so a finger resting at the reach or on a diagonal never
 /// flickers between two. A touch that doesn't slide presses nothing. Pure.
 nonisolated struct ArrowSlide {
-  /// How far a touch slides before it presses an arrow: 8 pt, past a finger's wobble as it lands. Unmeasured.
-  private static let reach: CGFloat = 8
+  /// How far a touch slides before it presses an arrow: 6 pt, past a finger's wobble as it lands and a third of the
+  /// way to the knob's edge (``KeyRowLayout/knobReach``), so the arrow goes as soon as the knob shows it leaning.
+  /// Unmeasured.
+  private static let reach: CGFloat = 6
   /// How near where it landed a finger comes back before the arrow held is let go: half the reach, so a finger
   /// resting at the reach holds it.
   private static let release = reach / 2

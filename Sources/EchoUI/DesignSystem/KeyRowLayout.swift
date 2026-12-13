@@ -80,6 +80,9 @@ public enum KeyRowLayout {
   /// The least the dial shrinks to where the room above its key is short, of the key's size: 88 pt at the default text
   /// size, still twice the key, so its arrowheads stay as large as the key's glyphs.
   static let dialLeastScale: CGFloat = 2
+  /// How far a finger slides on the arrows' joystick for its knob to reach the rim, where a haptic marks the edge:
+  /// three times the slide that presses an arrow, so the knob shows the arrow going well before it stops.
+  static let knobReach: CGFloat = 18
   /// The least room left between the dial and the top of the row's room.
   static let dialMargin = Spacing.s
   /// The room the arrows' dial stays inside: the picture's room, under the window's bar, which would cover the dial. A

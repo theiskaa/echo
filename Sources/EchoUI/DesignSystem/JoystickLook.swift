@@ -17,6 +17,8 @@ struct JoystickLook: Equatable {
   let dot: CGFloat
   /// How far the dot leans toward the arrow going.
   let lean: CGFloat
+  /// The farthest the dot goes from the middle following a finger, as a knob does: short of the arrowheads.
+  let travel: CGFloat
   /// The ring round the dot while an arrow goes, in the accent.
   let dotRing: CGFloat
   /// The dot's shadow, which sets the white dot off a light well.
@@ -28,9 +30,9 @@ struct JoystickLook: Equatable {
   /// Whether it draws its own well, the key's glass; the dial's glass is the dial's well.
   let well: Bool
 
-  /// On the key, a well 36 pt across at the default text size inside its 44 pt cell: arrowheads 6.5 by 4.3 pt, as
-  /// small as reads as solid beside the row's 20 pt glyphs, 4.3 pt in from the edge; a dot 9.4 pt across, which leans
-  /// 1.8 pt and stays 2.9 pt clear of the arrowhead it leans toward.
+  /// On the key, a well 30 pt across at the default text size, the size of a key's highlight: arrowheads 5.4 by 3.6 pt,
+  /// as small as reads as solid beside the row's 17 pt symbols, 3.6 pt in from the edge; a dot 7.8 pt across, which
+  /// leans 1.5 pt toward the arrow going, and follows a finger 3.6 pt at most, stopping short of the arrowhead.
   static let key = JoystickLook(
     headTip: 0.12,
     headWidth: 0.18,
@@ -38,6 +40,7 @@ struct JoystickLook: Equatable {
     headInk: 0.85,
     dot: 0.26,
     lean: 0.05,
+    travel: 0.12,
     dotRing: 0.03,
     dotShadow: 0.03,
     arc: 0.44,
@@ -55,6 +58,7 @@ struct JoystickLook: Equatable {
     headInk: 0.55,
     dot: 0.27,
     lean: 0.12,
+    travel: 0.17,
     dotRing: 0.02,
     dotShadow: 0.03,
     arc: 0.44,
@@ -109,12 +113,51 @@ struct JoystickLook: Equatable {
       headInk: Self.contrastHeadInk,
       dot: dot,
       lean: lean,
+      travel: travel,
       dotRing: dotRing,
       dotShadow: dotShadow,
       arc: arc,
       arcWidth: arcWidth,
       well: well
     )
+  }
+
+  /// Where the joystick's knob stands for a finger `translation` from where it landed: the way the finger went, as far
+  /// as it went of ``KeyRowLayout/knobReach``, and at the edge from there on, so the knob follows the finger without a
+  /// jump and stops at the rim.
+  ///
+  /// - Parameter translation: How far the finger is from where it landed, across and down.
+  /// - Returns: The knob's lean, its length from none at the middle to one at the edge.
+  static func knob(_ translation: CGSize) -> CGSize {
+    let distance = hypot(translation.width, translation.height)
+    guard distance > .zero else {
+      return .zero
+    }
+    let share = min(distance, KeyRowLayout.knobReach) / distance / KeyRowLayout.knobReach
+    return CGSize(width: translation.width * share, height: translation.height * share)
+  }
+
+  /// Whether a finger `translation` from where it landed has taken the knob to the rim.
+  ///
+  /// - Parameter translation: How far the finger is from where it landed.
+  /// - Returns: Whether it has.
+  static func atEdge(_ translation: CGSize) -> Bool {
+    hypot(translation.width, translation.height) >= KeyRowLayout.knobReach
+  }
+
+  /// Where the dot stands from the well's middle while a finger holds the knob (``knob(_:)``): as far along its
+  /// ``travel`` as the knob leans; at the middle under Reduce Motion, where the lit arrowhead says which arrow goes.
+  ///
+  /// - Parameters:
+  ///   - knob: The knob's lean.
+  ///   - side: The well's width.
+  ///   - moves: Whether things may slide, false under Reduce Motion.
+  /// - Returns: How far the dot is moved.
+  func following(_ knob: CGSize, side: CGFloat, moves: Bool = true) -> CGSize {
+    guard moves else {
+      return .zero
+    }
+    return CGSize(width: knob.width * travel * side, height: knob.height * travel * side)
   }
 
   /// Where the dot stands from the well's middle: leaning toward the arrow going, or at the middle while none is, and

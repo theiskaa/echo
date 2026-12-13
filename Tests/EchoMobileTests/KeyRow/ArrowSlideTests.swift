@@ -14,11 +14,11 @@ struct ArrowSlideTests {
     #expect(joystick.lift() == nil)
   }
 
-  @Test("a slide past 8 points that stays holds its direction")
+  @Test("a slide past 6 points that stays holds its direction")
   func holds() {
     var joystick = ArrowSlide()
     #expect(joystick.slide(CGSize(width: 5, height: 0)) == (nil, nil))
-    #expect(joystick.slide(CGSize(width: 9, height: 2)) == (nil, .right))
+    #expect(joystick.slide(CGSize(width: 6.5, height: 1)) == (nil, .right))
     #expect(joystick.arrow == .right)
     #expect(joystick.slide(CGSize(width: 9, height: 20)) == (.right, .down))
   }
@@ -27,18 +27,18 @@ struct ArrowSlideTests {
   func backToTheMiddle() {
     var joystick = ArrowSlide()
     _ = joystick.slide(CGSize(width: -12, height: 0))
-    #expect(joystick.slide(CGSize(width: -3, height: 1)) == (.left, nil))
+    #expect(joystick.slide(CGSize(width: -2, height: 1)) == (.left, nil))
     #expect(joystick.lift() == nil)
   }
 
   @Test("a finger resting at the reach holds its arrow rather than flickering")
   func restsAtTheReach() {
     var joystick = ArrowSlide()
-    #expect(joystick.slide(CGSize(width: 0, height: 8.1)) == (nil, .down))
-    for height in [7.9, 8.1, 7.9, 5.0] {
+    #expect(joystick.slide(CGSize(width: 0, height: 6.1)) == (nil, .down))
+    for height in [5.9, 6.1, 5.9, 3.5] {
       #expect(joystick.slide(CGSize(width: 0, height: height)) == (nil, nil))
     }
-    #expect(joystick.slide(CGSize(width: 0, height: 3)) == (.down, nil))
+    #expect(joystick.slide(CGSize(width: 0, height: 2.5)) == (.down, nil))
   }
 
   @Test("a slide on a diagonal holds one arrow until the other way clearly leads")
