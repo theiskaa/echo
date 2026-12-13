@@ -104,6 +104,19 @@ final class StageStills {
     cover.carryOn()
   }
 
+  /// Lets go of both stills, as another display shows, and hides the layer, which holds a picture of the display
+  /// before, until the next generation's first picture is drawn.
+  ///
+  /// - Parameter picture: The layer the pictures are drawn in.
+  func blank(over picture: CALayer) {
+    cover.blank()
+    CALayer.atOnce {
+      show()
+      picture.endFadeIn()
+      picture.opacity = .zero
+    }
+  }
+
   /// Lets go of both stills, as their display or visit goes, and shows the layer.
   ///
   /// - Parameter picture: The layer the pictures are drawn in.

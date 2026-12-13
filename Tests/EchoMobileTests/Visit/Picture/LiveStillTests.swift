@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreVideo
 import EchoFront
 import EchoTestSupport
+import EchoViewer
 import EchoWire
 import QuartzCore
 import Testing
@@ -35,7 +36,7 @@ struct LiveStillTests {
     clock.advance(by: HomeLive.beat)
     await eventually { clock.sleeping == 1 }
     #expect(still.layer.contents as AnyObject? === first)
-    drawn.drew(try Self.sample(), of: 1)
+    drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)
     await eventually { still.layer.contents as AnyObject? !== first }
     #expect(still.layer.contents != nil)
@@ -73,7 +74,7 @@ struct LiveStillTests {
     still.want(.held)
     #expect(clock.sleeping == 0)
     #expect(still.beat == nil)
-    drawn.drew(try Self.sample(), of: 1)
+    drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     clock.advance(by: HomeLive.savingBeat)
     await settle()
     #expect(still.layer.contents as AnyObject? === first)
@@ -109,7 +110,7 @@ struct LiveStillTests {
     #expect(pane.still.layer.contents == nil)
     #expect(pane.metalLayer.isHidden)
     #expect(clock.sleeping == 0)
-    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)
     await settle()
     #expect(pane.still.layer.contents == nil)
@@ -171,7 +172,7 @@ struct LiveStillTests {
     let clock = ManualClock()
     let pane = try await paneShowing(clock)
     pane.show(display: Self.display(2))
-    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     await eventually { clock.sleeping == 1 }
     clock.advance(by: HomeLive.beat)
     await eventually { clock.sleeping == 1 }
@@ -180,7 +181,7 @@ struct LiveStillTests {
     clock.advance(by: HomeLive.beat)
     await eventually { clock.sleeping == 1 }
     #expect(pane.still.layer.contents == nil)
-    pane.drawn.drew(try Self.sample(), of: 2)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
     clock.advance(by: HomeLive.beat)
     await eventually { pane.still.layer.contents != nil }
   }
@@ -191,7 +192,7 @@ struct LiveStillTests {
     let pane = try await paneShowing(clock)
     pane.show(display: Self.display(2))
     await pane.started(StreamStarted(generation: 2, display: 1, width: 2880, height: 1800))
-    pane.drawn.drew(try Self.sample(), of: 2)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 2, frame: 1, qp: 22))
     await eventually { clock.sleeping == 1 }
     clock.advance(by: HomeLive.beat)
     await eventually { clock.sleeping == 1 }
@@ -203,7 +204,7 @@ struct LiveStillTests {
     let drawn = DrawnPicture()
     let still = LiveStill(of: drawn, clock: clock)
     still.shows(1)
-    drawn.drew(try Self.sample(), of: 1)
+    drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     still.fit(tile)
     return (drawn, still)
   }
@@ -214,7 +215,7 @@ struct LiveStillTests {
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: Self.display(1))
     await pane.started(StreamStarted(generation: 1, display: 1, width: 2880, height: 1800))
-    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     pane.still.fit(tile)
     pane.still.want(.fresh(every: HomeLive.beat))
     await eventually { pane.still.layer.contents != nil }
@@ -228,7 +229,7 @@ struct LiveStillTests {
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.show(display: Self.display(1))
     await pane.started(StreamStarted(generation: 1, display: 1, width: 2880, height: 1800))
-    pane.drawn.drew(try Self.sample(), of: 1)
+    pane.drawn.drew(try Self.sample(), PictureTag(generation: 1, frame: 1, qp: 22))
     pane.still.fit(tile)
     pane.still.want(.fresh(every: HomeLive.beat))
     let making = try #require(pane.still.making)

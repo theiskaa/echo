@@ -25,16 +25,7 @@ struct KeyRow<Strip: View>: View {
     .frame(height: KeyRowFit.height(key: scaled))
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
     .animation(Motion.strong(Motion.crossFade), value: arrowsHeld)
-    .overlayPreferenceValue(KeyRowPopups.self) { popups in
-      GeometryReader { room in
-        ForEach(popups.indices, id: \.self) { index in
-          popup(popups[index], in: room)
-        }
-      }
-      .allowsHitTesting(false)
-      // What the finger hides, which VoiceOver reads on the key itself.
-      .accessibilityHidden(true)
-    }
+    .modifier(KeyRowPopupLayer())
     .sensoryFeedback(.selection, trigger: beat?.count ?? .zero) { _, _ in
       state.haptics
     }
@@ -163,33 +154,6 @@ struct KeyRow<Strip: View>: View {
         send: send
       )
     }
-  }
-
-  // A pressed key's callout above it: centred over it, or, near an end of the row, lined up with the key's outer side.
-  // The arrows' dial where the window has room for it (``KeyRowLayout/dialPlace(over:row:above:)``).
-  @ViewBuilder private func popup(_ popup: KeyRowPopup, in room: GeometryProxy) -> some View {
-    let key = room[popup.anchor]
-    switch popup.kind {
-    case .callout(let cap):
-      let stand = KeyRowLayout.popupStand(over: key, row: room.size.width)
-      pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift)) {
-        KeyRowCallout(cap: cap)
-      }
-    case .dial(let lit, let knob):
-      let above = room.frame(in: KeyRowLayout.room).minY + key.minY
-      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above)
-      pinned(alignment: place.alignment, at: place.point) {
-        ArrowDial(lit: lit, knob: knob, side: place.side)
-      }
-    }
-  }
-
-  // A popup with its side `alignment` at `point`.
-  private func pinned(alignment: Alignment, at point: CGPoint, @ViewBuilder _ popup: () -> some View) -> some View {
-    Color.clear
-      .frame(width: .zero, height: .zero)
-      .overlay(alignment: alignment, content: popup)
-      .position(point)
   }
 
   // A line of More's tray, taller where a key in it has its name under its face.

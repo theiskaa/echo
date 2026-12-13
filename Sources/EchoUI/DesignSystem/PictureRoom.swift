@@ -20,6 +20,10 @@ public struct PictureRoom: Equatable, Sendable {
   public var keyboard: CGFloat
   /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
   public var strip: CGFloat
+  /// Which side of the room the rail stands beside it on, where the picture stands at the page's whole height beside
+  /// one (``StageStand``); nil while the bar and the row stand over and under it. Beside the rail, Trackpad mode's pad
+  /// is the picture itself.
+  public var rail: StageStand.Side?
 
   /// Creates the room.
   ///
@@ -28,11 +32,19 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - row: The keys row's height, as it lays out; nil while it is hidden.
   ///   - keyboard: How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
   ///   - strip: How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
-  public init(whole: CGSize, row: CGFloat? = nil, keyboard: CGFloat = 0, strip: CGFloat = 0) {
+  ///   - rail: Which side of the room the rail stands beside it on; nil for none.
+  public init(
+    whole: CGSize,
+    row: CGFloat? = nil,
+    keyboard: CGFloat = 0,
+    strip: CGFloat = 0,
+    rail: StageStand.Side? = nil
+  ) {
     self.whole = whole
     self.row = row
     self.keyboard = keyboard
     self.strip = strip
+    self.rail = rail
   }
 
   /// The room the picture fits in at Fit: the whole room, or while the keys row shows, down to ``gap`` above where the

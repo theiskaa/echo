@@ -43,7 +43,7 @@ final class PicturePaneDrawingTests {
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { _ in })
     let sink = gate.sink(renderer)
     let picture = try #require(Self.picture())
-    let drawn = sink.draw(picture, 1) { _ in }
+    let drawn = sink.draw(picture, PictureTag(generation: 1, frame: 1, qp: 22)) { _ in }
     #expect(drawn)
   }
 

@@ -124,7 +124,7 @@
         : PointingItemState(title: "Use Trackpad", symbol: KeyRowSymbols.trackpadMode)
       let pointing = sends ? other : nil
       guard !SampleDevice.current.menuBar else {
-        return WindowItemsState(keys: keys, customize: customizeKeys, pointing: pointing)
+        return WindowItemsState(keys: keys, customize: customizeKeys, pointing: pointing, back: "Back")
       }
       let studio = MacItemsState(
         name: "Studio",
@@ -141,7 +141,8 @@
         keyboardUp: keyboardUp,
         pointing: pointing,
         mac: studio,
-        ownMenu: true
+        ownMenu: true,
+        back: "Back"
       )
     }
 

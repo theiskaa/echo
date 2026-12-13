@@ -11,11 +11,20 @@
   /// on it, and fingers on it point as asked. The Mac's answers to what the stage asks of it come from a stand-in
   /// stream (``SampleStream``). What kind of message it would send, never what it carries, and the scale a pinch would
   /// pick go to the stage's log instead. Its clipboard holds nothing. What fingers do, the drawn pointer
-  /// and the loupe can then be looked at on a device or a simulator with no Mac to open.
+  /// and the loupe can then be looked at on a device or a simulator with no Mac to open. Switching, Studio has a second
+  /// display of the same size, whose grid is teal, and the stage shows each in turn as a visit would on the person's
+  /// pick, each kept at 100% about a middle of its own.
   @MainActor
   enum StageSample {
     // Studio's display, as the samples' stand-in picture has its shape.
     private static let studio = CGSize(width: 2880, height: 1800)
+    // How long the stage shows each display before switching to the other, while it switches.
+    private static let switchEvery = Duration.seconds(3)
+    // The zoom kept for each display while the stage switches: 100%, about a middle of each display's own.
+    private static let switchedZooms: [UInt32: KeptZoom] = [
+      1: KeptZoom(zoom: 1, middle: CGPoint(x: 0.25, y: 0.3)),
+      2: KeptZoom(zoom: 1, middle: CGPoint(x: 0.75, y: 0.7)),
+    ]
     /// The Mac's name.
     static let mac = "Studio"
 
@@ -27,6 +36,8 @@
     ///   - device: The kind of device it runs on.
     ///   - watching: Whether it only watches Studio rather than controls it.
     ///   - caret: Whether focus goes into a stand-in text field whose caret moves as the person types.
+    ///   - switching: Whether the stage switches between two displays of one size every few seconds.
+    ///   - slow: Whether the stand-in Mac answers three times slower.
     ///   - clock: What its timing runs on: the real clock on a device, a test's own clock in a test.
     /// - Returns: The pane.
     static func pane(
@@ -35,24 +46,28 @@
       device: DeviceKind,
       watching: Bool = false,
       caret: Bool = false,
+      switching: Bool = false,
+      slow: Bool = false,
       clock: any Clock<Duration> = ContinuousClock()
     ) -> StagePane {
       let pixels = shape ?? studio
-      let display = DisplayInfo(
-        id: 1,
-        name: "",
-        pixelWidth: UInt32(pixels.width),
-        pixelHeight: UInt32(pixels.height),
-        pointWidth: UInt32(pixels.width / 2),
-        pointHeight: UInt32(pixels.height / 2)
-      )
+      let display = Self.display(1, pixels: pixels)
       let clipboard = MobileClipboard(.empty)
       let pane = StagePane(clipboard: clipboard, choice: { KeyboardChoice() }, clock: clock)
       pane.picked = { pointing }
       pane.metalLayer.backgroundColor = nil
-      let stream = SampleStream(pane: pane, clock: clock) { size, part, mark in
-        grid(size, of: part, mark: mark)
+      let gate = PictureGate(byGeneration: true)
+      let draw: (CGSize, CGRect, CGRect?, UInt32) -> CGImage? = { size, part, mark, shown in
+        grid(size, of: part, mark: mark, teal: shown != display.id)
       }
+      let stream = SampleStream(
+        pane: pane,
+        clock: clock,
+        gate: gate,
+        slowness: slow ? 3 : 1,
+        late: switching,
+        draw: draw
+      )
       pane.events = StageEvents(
         resized: { stream.asked($0) },
         scale: { scale in
@@ -70,6 +85,11 @@
           typing.sent(message)
         }
       )
+      if switching {
+        var kept = switchedZooms
+        pane.keptZoom = { kept[$0] }
+        pane.keepZoom = { kept[$0] = $1 }
+      }
       pane.show(display: display)
       pane.input.activeChanged(true)
       pane.draw(chrome(showing: display, device: device, mode: watching ? .watching : .controlling))
@@ -78,7 +98,42 @@
       if caret, !watching {
         typing.begin()
       }
+      if switching {
+        switchDisplays(of: pane, between: [display, Self.display(2, pixels: pixels)], gate: gate, clock: clock)
+      }
       return pane
+    }
+
+    // One of Studio's displays, of the size given in pixels, at two pixels a point.
+    private static func display(_ id: UInt32, pixels: CGSize) -> DisplayInfo {
+      DisplayInfo(
+        id: id,
+        name: "",
+        pixelWidth: UInt32(pixels.width),
+        pixelHeight: UInt32(pixels.height),
+        pointWidth: UInt32(pixels.width / 2),
+        pointHeight: UInt32(pixels.height / 2)
+      )
+    }
+
+    // The stage shows each display in turn, as a visit does on the person's pick, for as long as the pane stands: the
+    // pictures of the display before are held as it is asked for.
+    private static func switchDisplays(
+      of pane: StagePane,
+      between displays: [DisplayInfo],
+      gate: PictureGate,
+      clock: any Clock<Duration>
+    ) {
+      // Unstructured: the switches go on for as long as the sample's pane stands.
+      Task { [weak pane] in
+        var shown = 0
+        while (try? await clock.sleep(for: switchEvery)) != nil, let pane {
+          shown = (shown + 1) % displays.count
+          Log.stage.notice("The sample switches to display \(displays[shown].id)")
+          gate.hold()
+          pane.show(display: displays[shown])
+        }
+      }
     }
 
     /// Watch or Control switched the sample: the pane's visit shows in `mode`, as the Mac would draw it.
@@ -96,8 +151,8 @@
 
     // A grid of numbered squares over a wash, twelve across, in the display's shape, drawn for a part of the display,
     // as shares of it, at a size in pixels, with a mark in red, as shares of the display: what a zoom and a pan show of
-    // it can be read, and where a caret is.
-    private static func grid(_ size: CGSize, of part: CGRect, mark: CGRect?) -> CGImage? {
+    // it can be read, and where a caret is. Indigo, or teal for the second display.
+    private static func grid(_ size: CGSize, of part: CGRect, mark: CGRect?, teal: Bool = false) -> CGImage? {
       guard size.width >= 1, size.height >= 1, part.width > 0, part.height > 0 else {
         return nil
       }
@@ -107,7 +162,8 @@
       format.scale = 1
       let renderer = UIGraphicsImageRenderer(size: size, format: format)
       let image = renderer.image { context in
-        UIColor.systemIndigo.setFill()
+        let wash = teal ? UIColor.systemTeal : UIColor.systemIndigo
+        wash.setFill()
         context.fill(CGRect(origin: .zero, size: size))
         context.cgContext.translateBy(x: -part.minX * whole.width, y: -part.minY * whole.height)
         let words: [NSAttributedString.Key: Any] = [

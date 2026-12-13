@@ -7,8 +7,7 @@ nonisolated enum FingerStroke: Equatable {
   /// It moves Trackpad mode's pointer, and as a tap clicks this button at it: the primary on the pad, the secondary in
   /// its corner, as a stroke that only starts there moves the pointer as anywhere on the pad.
   case pointer(UInt8)
-  /// It scrolls the Mac, coasting after a flick: at the finger in Touch mode, at the pointer from the pad's strip. As a
-  /// tap it clicks.
+  /// It scrolls the Mac under the finger in Touch mode, coasting after a flick. As a tap it clicks.
   case scroll
   /// It puts Trackpad mode's pointer under the finger, on the picture over a pad, and clicks nothing.
   case place
@@ -21,7 +20,6 @@ nonisolated enum FingerStroke: Equatable {
       switch spot {
       case .picture: .place
       case .corner: .pointer(Click.secondary)
-      case .strip: .scroll
       case .pad: .pointer(Click.primary)
       }
   }

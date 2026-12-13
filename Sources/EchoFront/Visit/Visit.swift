@@ -48,6 +48,11 @@ package final class Visit {
   @ObservationIgnored var state = VisitState()
   /// The visit's way to the picture's layer, shut as the visit ends.
   @ObservationIgnored var gate: PictureGate?
+  /// The way to the picture's layer of the session heard now, within the visit's, while one is heard.
+  @ObservationIgnored var sessionGate: PictureGate?
+  /// The picture the Mac started that the surface placed last in the session heard now, until another display is
+  /// asked for; nil for none.
+  @ObservationIgnored var placed: StreamStarted?
   /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   @ObservationIgnored var covered = false
   /// Whether the window is key, where the person reads the transfer card.

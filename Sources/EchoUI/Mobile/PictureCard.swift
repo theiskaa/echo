@@ -28,6 +28,9 @@ struct PictureCard<Picture: View>: View {
   let state: MobilePictureState?
   /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
   var cover: CGFloat?
+  /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
+  /// Trackpad mode the picture is the pad, its corner on its outer edge.
+  var besideRail = false
   /// Skips the rest of the trackpad's lesson.
   var skipLesson: () -> Void = {}
   /// Starts controlling the Mac, as Take Control on the watching card asks.
@@ -38,7 +41,7 @@ struct PictureCard<Picture: View>: View {
   var body: some View {
     GeometryReader { room in
       let split = zoomedSplit(in: room.size)
-      let frame = split?.picture ?? PictureFit.frame(display: state?.shape ?? .zero, in: room.size, top: true)
+      let frame = split?.picture ?? fitted(in: room.size)
       let deck =
         split == nil
         ? DeckRule.frame(in: room.size, picture: lifted(frame), cover: cover, zoomMoves: zoomMovesDeck)
@@ -66,9 +69,18 @@ struct PictureCard<Picture: View>: View {
               room: room.size
             )
             .transition(lessonFade)
-          } else if let watching = state?.watching {
+          } else if let watching = state?.watching, !besideRail {
             watchingCard(watching, picture: shown(lifted(frame)), deck: deck)
               .transition(switching)
+          }
+        }
+        .overlay(alignment: .topLeading) {
+          if besideRail, let places = padPlaces {
+            let pad = zoomed ? CGRect(origin: .zero, size: room.size) : lifted(frame)
+            PadPlacesView(state: places)
+              .frame(width: pad.width, height: pad.height)
+              .offset(x: pad.minX, y: pad.minY)
+              .transition(.opacity)
           }
         }
     }
@@ -209,7 +221,7 @@ struct PictureCard<Picture: View>: View {
     return state.shape ?? state.zoomedPad?.display
   }
 
-  // The pad's corner and strip while it is the trackpad and its lesson isn't on it.
+  // The pad's corner while it is the trackpad and its lesson isn't on it.
   private var padPlaces: PadPlacesState? {
     guard let state, state.trackpadRoom, state.lesson == nil else {
       return nil
@@ -219,6 +231,21 @@ struct PictureCard<Picture: View>: View {
 
   private var lift: CGFloat {
     state?.lift ?? .zero
+  }
+
+  // Where the picture stands in its room: fitted at its top, or beside the rail zoomed past Fit, across the whole room,
+  // which runs to the screen's edge then.
+  private func fitted(in room: CGSize) -> CGRect {
+    guard !(besideRail && zoomed) else {
+      return CGRect(origin: .zero, size: room)
+    }
+    return PictureFit.frame(display: state?.shape ?? .zero, in: room, top: true)
+  }
+
+  // Whether the picture rests zoomed past Fit, where it has the whole room.
+  private var zoomed: Bool {
+    let past = state?.shownHeight != nil || state?.chrome.scale == .actual
+    return past && state?.zoomMoves != true
   }
 
   private var footCover: CGFloat {

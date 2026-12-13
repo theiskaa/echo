@@ -125,9 +125,15 @@ struct HomeMacRow: View {
     LightAndDark {
       VStack(spacing: Spacing.xxs) {
         ForEach(PreviewStates.homeMacs + [PreviewStates.homeFoundNearby]) { mac in
-          HomeMacRow(mac: mac, isChosen: false, corner: 0, tap: {}, info: {})
+          HomeMacRow(mac: mac, isChosen: false, corner: HomeLayout.pressCorner(oneColumn: true), tap: {}, info: {})
         }
-        HomeMacRow(mac: PreviewStates.homeConnecting, isChosen: false, corner: 0, tap: {}, info: {})
+        HomeMacRow(
+          mac: PreviewStates.homeConnecting,
+          isChosen: false,
+          corner: HomeLayout.pressCorner(oneColumn: true),
+          tap: {},
+          info: {}
+        )
         HomeMacRow(mac: PreviewStates.homeStudio, isChosen: true, corner: HomeLayout.rowCorner, tap: {}, info: {})
       }
       .frame(width: PreviewStates.phoneWidth)

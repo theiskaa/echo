@@ -281,6 +281,10 @@ enum MobileWords {
     localized: "Show Map",
     comment: "VoiceOver: the button that brings back the map of the Mac's display while the keyboard is up"
   )
+  nonisolated static let back = String(
+    localized: "Back",
+    comment: "The button at the top of the rail beside a sideways picture that goes back to the list of Macs"
+  )
   static let backToClick = String(
     localized: "Back to Last Click",
     comment: "VoiceOver: the button that moves the zoomed view back to where the person last clicked, clicking nothing"

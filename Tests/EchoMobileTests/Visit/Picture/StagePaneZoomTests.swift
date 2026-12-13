@@ -2,6 +2,7 @@ import CoreGraphics
 import EchoFront
 import EchoTestSupport
 import EchoUI
+import EchoViewer
 import EchoWire
 import Testing
 
@@ -100,10 +101,10 @@ struct StagePaneZoomTests {
     let image = try #require(Self.image())
     let first = Region(x: 100, y: 100, width: 9000, height: 9000)
     let second = Region(x: 2000, y: 100, width: 9000, height: 9000)
-    pane.drawn.drew(image, of: 7)
+    pane.drawn.drew(image, PictureTag(generation: 7, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: first))
     #expect(stood.all.isEmpty)
-    pane.drawn.drew(image, of: 8)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 9, display: 1, width: 900, height: 600, region: second))
     #expect(stood.all == [first])
   }
@@ -123,9 +124,9 @@ struct StagePaneZoomTests {
     pane.show(display: builtIn)
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600, region: part))
     pane.show(display: second)
-    pane.drawn.drew(image, of: 8)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
-    pane.drawn.drew(image, of: 8)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 10, display: 2, width: 1920, height: 1080))
     #expect(stood.all.isEmpty)
   }
@@ -145,7 +146,7 @@ struct StagePaneZoomTests {
     pane.show(display: second)
     // A start of the display before, as the switch overtook it.
     await pane.started(StreamStarted(generation: 8, display: 1, width: 900, height: 600))
-    pane.drawn.drew(image, of: 8)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1920, height: 1080))
     #expect(stood.all.isEmpty)
   }

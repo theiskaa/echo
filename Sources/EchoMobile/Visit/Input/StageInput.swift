@@ -169,6 +169,8 @@ final class StageInput {
   @ObservationIgnored var touch = TouchInput()
   @ObservationIgnored private(set) var chrome: ViewerChromeState?
   @ObservationIgnored private(set) var covered = false
+  /// What waits while another of the Mac's displays is asked for and not yet shown.
+  @ObservationIgnored var fence = DisplayFence()
   @ObservationIgnored private var keyHolders = StageKeyHolders()
   @ObservationIgnored private var isActive = false
   // The buttons whose press only ended Switch Apps, whose releases go nowhere.
@@ -376,6 +378,7 @@ final class StageInput {
     for follower in followers.values {
       follower.letGo()
     }
+    fence.letGo()
     noted(.letGo(LetGo()))
     visit?.input(.letGo(LetGo()))
   }
@@ -597,9 +600,12 @@ final class StageInput {
     }
   }
 
-  /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer.
+  /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
+  /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``).
   func send(_ message: InputMessage?) {
-    guard controlling, let message, practice.passes(message, practising: practising) else {
+    guard controlling, let message, practice.passes(message, practising: practising),
+      let message = fence.admit(message)
+    else {
       return
     }
     switch message {

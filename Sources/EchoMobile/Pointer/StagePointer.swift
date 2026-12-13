@@ -24,7 +24,7 @@ nonisolated struct StagePointer {
   /// - Parameter button: The button's number for the wire.
   /// - Returns: Whether it alone is held.
   func holdsOnly(_ button: UInt8) -> Bool {
-    buttons == Self.held(button)
+    buttons == PointerButtons(button: button)
   }
 
   /// Whether the coast after a lift goes on: the stage's refreshes step it.
@@ -86,7 +86,7 @@ nonisolated struct StagePointer {
     }
     let (x, y) = Self.position(point, in: picture)
     let down = goesDown(button, count: count, x: x, y: y)
-    buttons.insert(Self.held(button))
+    buttons.insert(PointerButtons(button: button))
     return down
   }
 
@@ -99,7 +99,7 @@ nonisolated struct StagePointer {
   ///   - picture: The picture's size.
   /// - Returns: The release; nil for a button not held.
   mutating func release(_ button: UInt8, at point: CGPoint, in picture: CGSize) -> InputMessage? {
-    guard buttons.remove(Self.held(button)) != nil else {
+    guard buttons.remove(PointerButtons(button: button)) != nil else {
       return nil
     }
     let (x, y) = Self.position(point, in: picture)
@@ -276,14 +276,5 @@ nonisolated struct StagePointer {
   static func contains(_ point: CGPoint, _ picture: CGSize) -> Bool {
     picture.width > 0 && picture.height > 0 && point.x >= 0 && point.y >= 0 && point.x <= picture.width
       && point.y <= picture.height
-  }
-
-  // The buttons a wire button holds down: the middle and any other as the middle.
-  private static func held(_ button: UInt8) -> PointerButtons {
-    switch button {
-    case Click.primary: .left
-    case Click.secondary: .right
-    default: .other
-    }
   }
 }
