@@ -54,19 +54,56 @@ struct PlaybackTests {
   }
 
   @Test(
-    "a picture the sink takes is told drawn, and one it doesn't take is not",
+    "a picture the sink takes is told drawn once drawn, and one it doesn't take is not",
     .enabled(if: Frame.pictureDecodes)
   )
   func drawnOnlyWhenTaken() async {
     let playback = Playback(clock: ManualClock(), now: { Self.start })
     let takes = Recorder<Bool>()
-    await playback.use(PictureSink { _, _, _ in takes.last == true })
+    await playback.use(
+      PictureSink { _, _, landed in
+        guard takes.last == true else {
+          return false
+        }
+        landed(Self.start, true)
+        return true
+      }
+    )
     let drawn = Recorder<Int>()
-    let decoded = await playback.present(.picture(id: 1), draws: true, drawn: { drawn.record(1) }, shown: { _, _ in })
+    let decoded = await playback.present(
+      .picture(id: 1),
+      draws: true,
+      drawn: { _ in drawn.record(1) },
+      shown: { _, _ in }
+    )
     #expect(decoded)
     #expect(drawn.all.isEmpty)
     takes.record(true)
-    #expect(await playback.redraw { drawn.record(2) })
+    #expect(await playback.redraw { _ in drawn.record(2) })
     #expect(drawn.all == [2])
+  }
+
+  @Test(
+    "a picture the GPU failed is never told drawn, and is drawn once more while it is the newest",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func failedNotDrawn() async {
+    let playback = Playback(clock: ManualClock(), now: { Self.start })
+    let draws = Recorder<Bool>()
+    await playback.use(
+      PictureSink { _, _, landed in
+        // The GPU fails the first draw, and draws the next.
+        let drew = !draws.all.isEmpty
+        draws.record(drew)
+        landed(Self.start, drew)
+        return true
+      }
+    )
+    let drawn = Recorder<Int>()
+    _ = await playback.present(.picture(id: 1), draws: true, drawn: { _ in drawn.record(1) }, shown: { _, _ in })
+    await eventually { draws.all.count == 2 }
+    await eventually { drawn.all == [1] }
+    #expect(draws.all == [false, true])
+    #expect(drawn.all == [1])
   }
 }

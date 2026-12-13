@@ -28,6 +28,9 @@ public struct Watching: Equatable, Sendable {
   public var cantDecode = false
   /// Whether a frame of this session has been drawn, so the window shows the picture only once there is one.
   public var pictureShown = false
+  /// The display the picture last drawn is of, once one of a picture the Mac started has drawn: input that lands at a
+  /// place goes only while it is the display asked for.
+  public var drawnDisplay: UInt32?
   /// Whether the picture was asked for again, until it starts or fails again.
   public var retrying = false
   /// Whether something was copied there that macOS there wouldn't let Echo read.
@@ -92,13 +95,17 @@ public struct Watching: Equatable, Sendable {
     display = displays.list.first { $0.id == display?.id } ?? displays.list.first
   }
 
-  /// A picture started, of the display it names, so any earlier problem with it is over.
+  /// A picture started, of the display it names, so any earlier problem with it is over. One of another display than
+  /// the picture drawn last means the Mac's input goes there now, so none lands at a place until its picture draws.
   ///
   /// - Parameter started: The stream that started.
   public mutating func pictureStarted(_ started: StreamStarted) {
     pictureProblem = nil
     retrying = false
     stream = started
+    if drawnDisplay != started.display {
+      drawnDisplay = nil
+    }
     display = displays.first { $0.id == started.display } ?? display
   }
 

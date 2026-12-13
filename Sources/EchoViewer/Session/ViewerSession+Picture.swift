@@ -152,20 +152,24 @@ extension ViewerSession {
   }
 
   // What a picture the sink took tells: the session's picture is drawn, on the session. Only a picture the window's
-  // gate let through and the layer took counts, never one only meant to draw.
-  nonisolated var drawnHere: @Sendable () -> Void {
-    { [weak self] in
+  // gate let through and the GPU drew counts, never one only meant to draw.
+  nonisolated var drawnHere: @Sendable (PictureTag) -> Void {
+    { [weak self] tag in
       // Unstructured: the render queue tells the session, never waits for it.
-      Task { await self?.pictureDrawn() }
+      Task { await self?.pictureDrawn(tag) }
     }
   }
 
-  // A frame of this session reached the window: from now on it shows the picture rather than Connecting.
-  func pictureDrawn() {
-    guard watching?.pictureShown == false else {
+  // A frame of this session reached the window: from now on it shows the picture rather than Connecting, and input
+  // that lands at a place goes to the display it is of.
+  func pictureDrawn(_ tag: PictureTag) {
+    let stream = watching?.stream
+    let display = stream?.generation == tag.generation ? stream?.display : watching?.drawnDisplay
+    guard watching?.pictureShown == false || watching?.drawnDisplay != display else {
       return
     }
     watching?.pictureShown = true
+    watching?.drawnDisplay = display
     publish()
   }
 

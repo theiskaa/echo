@@ -1,5 +1,6 @@
 import EchoLink
 import EchoViewer
+import EchoWire
 
 /// A visit's files and input: made fresh for it, and let go a moment after it, so a late copy still lands.
 extension Visit {
@@ -40,7 +41,7 @@ extension Visit {
         self.session?.sendRepeat(key)
       },
       send: { [weak self] message in
-        guard let self, self.state.sends(input: made) else {
+        guard let self, self.state.sends(input: made), self.state.placesInput || !Self.lands(message) else {
           return
         }
         // The count of the let go the input keeps, so a copy made here between two let goes is still newer.
@@ -50,6 +51,16 @@ extension Visit {
         self.session?.send(message)
       }
     )
+  }
+
+  // Whether a message lands at a place on the display shown: a move, a scroll or a press. A release goes always, so
+  // nothing stays held there.
+  private static func lands(_ message: InputMessage) -> Bool {
+    switch message {
+    case .pointer, .scroll: true
+    case .click(let click): click.down
+    default: false
+    }
   }
 
   // The ended visit's files give way to fresh ones as it is opened again, its brought files kept until its last fetch

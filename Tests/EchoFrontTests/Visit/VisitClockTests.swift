@@ -38,7 +38,7 @@ struct VisitClockTests {
     visit.disconnect()
   }
 
-  @Test("Try Again that a Mac with no display never answers shows Try Again once more after a while, not Connecting")
+  @Test("Try Again, pressed once or twice, that a Mac with no display never answers shows itself again after a while")
   func retryUnanswered() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: homeKey, host: studioKey)
     defer { close() }
@@ -49,6 +49,8 @@ struct VisitClockTests {
     try await studioMac.letIn()
     try await mac.control.send(.notice(.pictureFailed))
     await eventually { visit.shown?.chrome.message?.action?.event == .retryPicture }
+    // A second press before the first was drawn is the same ask, and never sets the problem it brings back aside.
+    visit.send(.retryPicture)
     visit.send(.retryPicture)
     await eventually { visit.shown?.chrome.message?.action?.event != .retryPicture }
     await clock.pass(ViewerSession.retryLasts, answeredBy: studioMac)

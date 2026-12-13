@@ -271,12 +271,15 @@ extension Visit {
       return
     }
     placed = stream
-    guard await started(stream) else {
+    let stands = await started(stream)
+    // Another display asked for meanwhile holds the gate: this generation never opens it again.
+    guard placed == stream else {
+      return
+    }
+    guard stands else {
       // The Mac shows another display than the surface does: none of its pictures go until it shows that one.
-      if placed == stream {
-        placed = nil
-        hearing.gate.hold()
-      }
+      placed = nil
+      hearing.gate.hold()
       return
     }
     let size = PictureSize(width: Int(stream.width), height: Int(stream.height))
