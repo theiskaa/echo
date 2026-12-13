@@ -12,7 +12,10 @@ public func eventually(
   _ condition: () async -> Bool,
   sourceLocation: SourceLocation = #_sourceLocation
 ) async {
-  for _ in 0..<turns where !Task.isCancelled {
+  for _ in 0..<turns {
+    guard !Task.isCancelled else {
+      break
+    }
     if await condition() {
       return
     }

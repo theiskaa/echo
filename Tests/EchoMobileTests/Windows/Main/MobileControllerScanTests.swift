@@ -102,11 +102,13 @@ struct MobileControllerScanTests {
   @Test("a sheet put away while the person is still asked about the camera doesn't go up once they answer")
   func putAwayWhileAsked() async throws {
     let (answers, answer) = AsyncStream<Void>.makeStream()
+    let asked = Recorder<Bool>()
     let camera = ScanCamera(
       isSupported: { true },
       isAvailable: { true },
       access: { .notAsked },
       ask: {
+        asked.record(true)
         for await _ in answers {
           break
         }
@@ -114,6 +116,7 @@ struct MobileControllerScanTests {
     )
     let (controller, _) = try await window(camera: camera)
     controller.send(.scan(.open))
+    await eventually { !asked.all.isEmpty }
     controller.send(.scan(.cancel))
     answer.yield()
     await settle()
