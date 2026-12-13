@@ -208,8 +208,13 @@ struct FrameLine {
     }
     failures = 0
     // An encode begun before the picture was kept: of no use to the viewer it is now for, which has no frame before.
+    // Its picture is still the newest the screen showed, so the key frame that viewer gets is made of it, unless a
+    // newer capture came.
     if awaitingKey {
       guard frame.isKey else {
+        if !request.sharpening, newest == nil {
+          retry = held
+        }
         schedule.failed(step, changed: 0)
         return .heldBack
       }
