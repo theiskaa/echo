@@ -52,9 +52,19 @@ struct FrameSchedule {
     pacer.link.delivered
   }
 
-  /// How many times a queue or a full link has cut the rate.
+  /// How many times a queue or a full link has cut the rate; it only grows, also as the link is learned afresh.
   var cuts: Int {
-    pacer.link.cuts
+    pacer.cuts
+  }
+
+  /// How many times a cut forgot what the link delivered long before.
+  var forgotten: Int {
+    pacer.forgotten
+  }
+
+  /// How many times the link was learned afresh.
+  var resets: Int {
+    pacer.resets
   }
 
   /// The path's round trip with no queue, once measured.

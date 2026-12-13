@@ -387,4 +387,39 @@ struct LinkEstimateTests {
     link.blocked(at: 900 * Self.millisecond)
     #expect(link.bytesPerSecond == before * 3 / 4)
   }
+
+  @Test("a queue after a quiet spell forgets what the link delivered before it, so the rate climbs back only to now's")
+  func forgetsOldPeak() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    Self.steady(&link, from: 0, until: 500 * ms)
+    #expect(link.delivered == 3_000_000)
+    // Five seconds of quiet, then frames late behind others: the route is slower now.
+    let quiet = 5_500 * ms
+    for step: UInt64 in 0..<8 {
+      link.add(Self.frame(1_000, delay: 8 * Self.path, ahead: 500), at: quiet + step * 100 * ms)
+    }
+    #expect(link.cuts > 0)
+    #expect(link.forgotten == 1)
+    #expect(link.delivered == 2_025_000)
+    for step: UInt64 in 8..<40 {
+      link.add(Self.frame(1_000, delay: Self.path), at: quiet + step * 100 * ms)
+    }
+    #expect(link.carried == 2_025_000)
+  }
+
+  @Test("a queue while the link is busy forgets nothing, as what it delivered is recent")
+  func busyForgetsNothing() {
+    var link = LinkEstimate()
+    let ms = Self.millisecond
+    link.probed(oneWay: Self.path, at: 0)
+    Self.steady(&link, from: 0, until: 500 * ms)
+    for step: UInt64 in 0..<8 {
+      link.add(Self.frame(1_000, delay: 8 * Self.path, ahead: 500), at: 600 * ms + step * 100 * ms)
+    }
+    #expect(link.cuts > 0)
+    #expect(link.forgotten == 0)
+    #expect(link.delivered == 3_000_000)
+  }
 }

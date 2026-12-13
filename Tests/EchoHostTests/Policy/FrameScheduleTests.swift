@@ -364,4 +364,17 @@ struct FrameScheduleTests {
     return zip(went.dropFirst(), went)
       .map { $0 - $1 }
   }
+
+  @Test("the count of cuts never goes back as the link is learned afresh for a kept picture's next session")
+  func cutsOnlyGrow() {
+    var schedule = FrameSchedule(pixels: 1_000, captureInterval: 16_666_667)
+    schedule.blocked(at: 1_000_000_000)
+    schedule.blocked(at: 2_000_000_000)
+    #expect(schedule.cuts == 2)
+    schedule.linkChanged()
+    #expect(schedule.cuts == 2)
+    #expect(schedule.resets == 1)
+    schedule.blocked(at: 3_000_000_000)
+    #expect(schedule.cuts == 3)
+  }
 }

@@ -258,6 +258,8 @@ struct FrameLine {
       rate: schedule.linkRate,
       delivered: schedule.delivered,
       cuts: schedule.cuts,
+      forgotten: schedule.forgotten,
+      resets: schedule.resets,
       roundTrip: schedule.roundTrip,
       usualRoundTrip: schedule.usualRoundTrip,
       inFlight: schedule.inFlight(at: now)

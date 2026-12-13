@@ -10,8 +10,11 @@ struct FrameNotes: Sendable {
   var rate = 0
   /// The rate it believed the viewer received at, once timed.
   var delivered: Int?
-  /// How many times a queue or a full link had cut the rate.
+  /// How many times a queue or a full link had cut the rate, a cut had forgotten what the link delivered long before,
+  /// and the link had been learned afresh: counts that only grow.
   var cuts = 0
+  var forgotten = 0
+  var resets = 0
   /// The path's least round trip, and the one a probe usually takes, once measured.
   var roundTrip: UInt64?
   var usualRoundTrip: UInt64?

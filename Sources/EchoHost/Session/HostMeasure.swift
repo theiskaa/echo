@@ -28,6 +28,8 @@ struct HostMeasure {
   private var quantizers = Spread(.whole)
   private var first: FrameNotes?
   private var last: FrameNotes?
+  // The last frame's notes of the line before.
+  private var previous: FrameNotes?
   private var slowest = Int.max
   private var fastest = 0
   private var inFlight = 0
@@ -91,11 +93,14 @@ struct HostMeasure {
       return nil
     }
     let span = (now - min(now, since)) / 1_000_000
-    let cuts = max(0, last.cuts - first.cuts)
+    // Counted from the last frame of the line before, so nothing between two lines goes uncounted.
+    let base = previous ?? first
+    let cuts =
+      "cuts=\(last.cuts - base.cuts) forgot=\(last.forgotten - base.forgotten) resets=\(last.resets - base.resets)"
     let delivered = last.delivered.map { "\($0 / Self.kilobyte)" } ?? "-"
     let trips = "base=\(Self.milliseconds(last.roundTrip)) usual=\(Self.milliseconds(last.usualRoundTrip))"
     let link =
-      "rate=\(slowest / Self.kilobyte)-\(fastest / Self.kilobyte) delivered=\(delivered) cuts=\(cuts) \(trips) "
+      "rate=\(slowest / Self.kilobyte)-\(fastest / Self.kilobyte) delivered=\(delivered) \(cuts) \(trips) "
       + "flight=\(inFlight / Self.kilobyte)"
     let counts =
       "frames=\(frames) keys=\(keys) repairs=\(repairs) kb=\(bytes / Self.kilobyte) "
@@ -123,6 +128,7 @@ struct HostMeasure {
     age.clear()
     behind.clear()
     quantizers.clear()
+    previous = last
     first = nil
     last = nil
     slowest = .max

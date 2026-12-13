@@ -56,7 +56,7 @@ struct HostMeasureTests {
     #expect(line?.contains("wait=2/16/0:1,17:1") == true)
     #expect(line?.contains("behind=2/1/0:1,1:1") == true)
     #expect(line?.contains("qp=2/30/22:1,30:1") == true)
-    #expect(line?.contains("cuts=2 base=6 usual=23 flight=4") == true)
+    #expect(line?.contains("cuts=2 forgot=0 resets=0 base=6 usual=23 flight=4") == true)
   }
 
   @Test("each line counts afresh, and the run keeps its name")

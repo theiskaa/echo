@@ -55,6 +55,21 @@ struct Pacer {
   private var stalledFrom: UInt64?
   private(set) var link = LinkEstimate()
   private var roundTrip = RoundTrip()
+  // The cuts and forgotten peaks of estimates since learned afresh, so their counts only grow.
+  private var earlier = (cuts: 0, forgotten: 0)
+
+  /// How many times the link was learned afresh, as the frames went over to a new link.
+  private(set) var resets = 0
+
+  /// How many times a queue or a full link has cut the rate, over every estimate.
+  var cuts: Int {
+    earlier.cuts + link.cuts
+  }
+
+  /// How many times a cut forgot what the link delivered long before, over every estimate.
+  var forgotten: Int {
+    earlier.forgotten + link.forgotten
+  }
 
   /// The path's round trip with no queue, once a probe has measured it.
   var roundTripBase: UInt64? {
@@ -131,6 +146,8 @@ struct Pacer {
     out = []
     gone = []
     stalledFrom = nil
+    earlier = (earlier.cuts + link.cuts, earlier.forgotten + link.forgotten)
+    resets += 1
     link = LinkEstimate()
     roundTrip = RoundTrip()
   }
