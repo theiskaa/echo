@@ -33,6 +33,12 @@ nonisolated struct ModifierLatch {
     }
   }
 
+  /// When the finger on its key landed, while it stays alone: nil with no finger on it, or once another input made its
+  /// touch a hold.
+  var aloneSince: Duration? {
+    holds ? nil : touched
+  }
+
   /// Whether its key is down on the Mac: while a finger is on it, or latched.
   var isDown: Bool {
     touched != nil || settled != .off

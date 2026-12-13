@@ -81,4 +81,10 @@ public enum KeyRowKey: Hashable, Sendable {
   public var repeats: Bool {
     [.left, .right, .up, .down, .delete, .forwardDelete, .pageUp, .pageDown].contains(self)
   }
+
+  /// Whether a finger staying on it means it is held: a modifier, a key that repeats, and Switch Apps, held while a
+  /// slide on the pad steps the Mac's switcher.
+  public var holds: Bool {
+    isModifier || repeats || self == .switchApps
+  }
 }

@@ -90,10 +90,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .ignoresSafeArea(.keyboard)
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
-    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay.
+    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
+    // status bar hides only where the window's top keeps its room anyway, so the bar never takes its place.
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(visitHasScreen)
+      .statusBarHidden(
+        StatusBarRule.hides(visit: visitHasScreen, fillsScreen: fillsScreen, top: windowInsets.top)
+      )
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
       // trackpad down to its foot, a thumb low on it stays on it too, and going home takes a second swipe.
@@ -127,7 +130,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       rail
       stage
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // Exactly the room it is offered, never what stands in it: the rail and the picture's room are sized from the
+    // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
+    // end while a keyboard takes the page's foot, as one does going down as the device turns.
+    .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
@@ -185,10 +191,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
   // which the window's own safe area holds. The keys row's place is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
-    PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
+    PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
         state: state.picture,
-        cover: room.cover,
+        room: room,
+        fits: fitsRoom,
         besideRail: stand != nil,
         skipLesson: { send(.skipLesson) }
       ) {
@@ -199,6 +206,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .accessibilityHidden(!showsPicture)
       keyRow
     }
+    // The picture and the row under it go between the room's top and its middle as one move where the person changes
+    // the way they point; watching and controlling move them on that switch's own spring.
+    .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -216,24 +226,25 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The rail beside a picture at the page's whole height, where the page gives the picture more room that way.
   @ViewBuilder private var rail: some View {
     if let stand, let bar = state.bar {
-      ZStack(alignment: .topLeading) {
-        Color.clear
-        StageRail(
-          bar: bar,
-          items: state.windowItems,
-          keys: state.keys,
-          watching: state.picture?.watching,
-          side: stand.side,
-          trayWidth: stand.picture.width * RailLayout.trayShare,
-          keyboardUp: keyboardRoom > .zero,
-          send: send
-        )
-        .coordinateSpace(KeyRowLayout.room)
-        .frame(width: stand.rail.width, height: stand.rail.height)
-        .offset(x: stand.rail.minX, y: stand.rail.minY)
-        .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
-      }
-      .ignoresSafeArea()
+      // Over a clear room the page's size, which the rail, placed in the page's whole size, never makes larger.
+      Color.clear
+        .overlay(alignment: .topLeading) {
+          StageRail(
+            bar: bar,
+            items: state.windowItems,
+            keys: state.keys,
+            watching: state.picture?.watching,
+            side: stand.side,
+            trayWidth: stand.picture.width * RailLayout.trayShare,
+            keyboardUp: keyboardRoom > .zero,
+            send: send
+          )
+          .coordinateSpace(KeyRowLayout.room)
+          .frame(width: stand.rail.width, height: stand.rail.height)
+          .offset(x: stand.rail.minX, y: stand.rail.minY)
+          .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
+        }
+        .ignoresSafeArea()
     }
   }
 
@@ -277,7 +288,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
   }
 
+  // The stage's page. A visit's note, connecting or a message, is one page whatever it says, so connecting giving way
+  // to how it ended, and Try Again, change what it says in place (``VisitNotePage``).
   @ViewBuilder private var stage: some View {
+    if let note = state.stage.note {
+      VisitNotePage(note: note, ground: Palette.page) { send(.main(.viewer($0))) }
+        .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
+    }
     switch state.stage {
     case .mac(let page):
       PageScroll {
@@ -291,16 +308,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       // Pulling the page down looks for the Macs again, as on the home.
       .refreshable { send(.main(.lookAgain)) }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .connecting(let message):
-      PageScroll {
-        ConnectingPage(message: message) { send(.main(.viewer($0))) }
-      }
-      .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
-    case .message(let message):
-      PageScroll {
-        ViewerMessageView(message: message, ground: Palette.page) { send(.main(.viewer($0))) }
-      }
-    case .picture, .ground:
+    case .connecting, .message, .picture, .ground:
       EmptyView()
     }
   }
@@ -396,8 +404,16 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       row: showsSlot ? rowHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
-      rail: stand?.side
+      rail: stand?.side,
+      deck: state.picture?.trackpadRoom ?? false
     )
+  }
+
+  // Whether the picture rests at Fit, where the keys row's place stands under it: not once a zoom past Fit has the
+  // whole room. Fingers that zoom move only the picture, so the row's place stays where it stands till the zoom comes
+  // to rest, and goes to the room's foot, or back under the picture, on the settle's own spring.
+  private var restsAtFit: Bool {
+    state.picture?.shownHeight == nil
   }
 
   // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
@@ -426,8 +442,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.stage == .picture
   }
 
-  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator give
-  // way to it then, and only then, and the system's gestures from the top edge too while the person controls the Mac.
+  // Whether a visit's picture is in sight in a window that fills its screen: the home indicator gives way to it then,
+  // and only then, with the status bar where the window's top keeps its room anyway (``StatusBarRule``), and the
+  // system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }

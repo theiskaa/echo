@@ -53,6 +53,9 @@ package final class Visit {
   /// The picture the Mac started that the surface placed last in the session heard now, until another display is
   /// asked for; nil for none.
   @ObservationIgnored var placed: StreamStarted?
+  /// Offers the picture the Mac sends the session heard now to the surface again, while one is heard: as the display
+  /// it shows is asked for again, when nothing new may come from the Mac to offer it.
+  @ObservationIgnored var placeAgain: (() -> Void)?
   /// Whether something is over the picture, so nothing goes to the other Mac meanwhile.
   @ObservationIgnored var covered = false
   /// Whether the window is key, where the person reads the transfer card.

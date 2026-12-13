@@ -29,6 +29,10 @@ extension Motion {
   /// The most a new part of the Mac's picture on iOS waits for the pictures that sharpen its key frame before it takes
   /// the place of the sharp picture before it, once its first picture is drawn.
   public static let sharpenWait = Duration.milliseconds(400)
+  /// The most a new part of the Mac's picture on iOS waits for its first picture to land before the Mac is asked for
+  /// the picture again, which it starts with a key frame: well past the time a Mac takes to answer a new part, so a
+  /// part still waiting then lost its first picture on the way, or the picture never drew.
+  public static let firstPictureWait = Duration.milliseconds(1500)
   /// How long a finger panning the picture on iOS rests before what shows is asked of the Mac, as if it had lifted.
   public static let fingerRest = Duration.milliseconds(150)
   /// A visit switching between watching and controlling on iOS, as one move: the bar's button morphing to the other
@@ -50,6 +54,10 @@ extension Motion {
   /// Whether Watch · Control's highlight fades to the choice with Reduce Motion, as everything else the switch moves
   /// does on iOS; on the Mac it moves at once.
   static let modeSegmentFades = Platform.pick(mac: false, mobile: true)
+  /// One state giving way to the next in its place, as connecting to how it ended or a row's spinner to its info
+  /// button: the old fades out as the new fades in, and what changes size settles with them, on one move as long as a
+  /// card's reshape (``cardReshape``).
+  static let stateChange = strong(cardReshape)
   /// What every change takes under Reduce Motion: a fade, never a slide or a rise.
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.

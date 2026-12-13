@@ -1,7 +1,8 @@
 import EchoWire
 
 /// What one finger's stroke does, decided where it landed: in Trackpad mode by its spot in the room
-/// (``TrackpadSpot``), and in Touch mode a slide scrolls. A stroke that never went past a tap's slack is a tap, which
+/// (``TrackpadSpot``), and in Touch mode a slide scrolls; while Switch Apps is held, either steps the Mac's
+/// switcher. A stroke that never went past a tap's slack is a tap, which
 /// clicks as the stroke says. Pure.
 nonisolated enum FingerStroke: Equatable {
   /// It moves Trackpad mode's pointer, and as a tap clicks this button at it: the primary on the pad, the secondary in
@@ -11,6 +12,9 @@ nonisolated enum FingerStroke: Equatable {
   case scroll
   /// It puts Trackpad mode's pointer under the finger, on the picture over a pad, and clicks nothing.
   case place
+  /// It steps the Mac's switcher while the keys row's Switch Apps is held, wherever it landed, and as a tap does
+  /// nothing.
+  case switcher
 
   /// What a stroke in Trackpad mode does, by where it landed.
   ///

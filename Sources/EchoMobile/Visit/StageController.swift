@@ -230,6 +230,12 @@ final class StageController {
         preferences.trackpadLessonDone = true
       }
     }
+    // Zoom to Type, turned off in Settings, ends a zoom to type that holds at once.
+    follow { [preferences] in
+      preferences.zoomsToType
+    } apply: { [weak pane] on in
+      pane?.zoomsToType = on
+    }
     // Save Energy, turned on or off in Settings or on the mark's card, acts at once.
     follow { [preferences] in
       preferences.saveEnergy
@@ -340,14 +346,19 @@ final class StageController {
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize):
       // The window's own: it opens where the row's keys are arranged.
       break
-    case .press, .lift, .cancel, .activate, .slide, .landed:
+    case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
+      .closeCommands:
       pane.input.row(event, at: elapsed())
+      // The panel's Paste pastes what was copied here, as the row's Paste does.
+      if pane.input.keys.takePanelPaste() {
+        pasteFromRow()
+      }
     }
     pane.input.feel(event)
   }
 
-  /// What the person does on the strip of typed text: Send, Send and Return, Clear, Edit or Discard on a send that
-  /// may not have reached the Mac, or Live or Line, kept for the visit's Mac.
+  /// What the person does on the typing row: Insert, Insert and Return, Discard, Edit or Discard on a send that may
+  /// not have reached the Mac, or Live or Line, kept for the visit's Mac.
   ///
   /// - Parameter event: What they did.
   func strip(_ event: TypingStripEvent) {
@@ -356,7 +367,7 @@ final class StageController {
       pane.input.sendTyped(returning: false)
     case .sendAndReturn:
       pane.input.sendTyped(returning: true)
-    case .clear:
+    case .discard:
       pane.input.clearTyped()
     case .editAttempt(let index):
       pane.input.editAttempt(index)

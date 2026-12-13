@@ -27,6 +27,41 @@ nonisolated enum KeyRowWords {
     localized: "Swipe these keys for more.",
     comment: "Keys row: the tip, shown once, that the keys in the middle of the row scroll sideways"
   )
+  static let commands = String(
+    localized: "Commands",
+    comment: "Keys row: the title of the panel of the Mac's commands that opens over the trackpad while ⌘ is held"
+  )
+  static let closeCommands = String(
+    localized: "Close",
+    comment: "Keys row: closes the panel of the Mac's commands without choosing one"
+  )
+  static let showCommands = String(
+    localized: "Show Commands",
+    comment: "Keys row, VoiceOver: ⌘'s action that opens the panel of the Mac's commands, as holding ⌘ does"
+  )
+
+  /// A command's name on the panel of the Mac's commands, as a Mac's menus name it.
+  ///
+  /// - Parameter command: The command.
+  /// - Returns: Its name.
+  static func command(_ command: MacCommand) -> String {
+    switch command {
+    case .undo: String(localized: "Undo", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Z")
+    case .redo: String(localized: "Redo", comment: "Keys row: the Mac's command on ⌘'s panel, ⇧⌘Z")
+    case .cut: String(localized: "Cut", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘X")
+    case .copy: String(localized: "Copy", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘C")
+    case .paste: String(localized: "Paste", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘V")
+    case .selectAll: String(localized: "Select All", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘A")
+    case .find: String(localized: "Find", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘F")
+    case .save: String(localized: "Save", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘S")
+    case .newTab: String(localized: "New Tab", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘T")
+    case .closeWindow: String(localized: "Close Window", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘W")
+    case .quitApp: String(localized: "Quit App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Q")
+    case .switchApp:
+      String(localized: "Switch App", comment: "Keys row: the Mac's command on ⌘'s panel, ⌘Tab once")
+    }
+  }
+
   static let escape = String(localized: "Escape", comment: "Keys row, VoiceOver: the Escape key")
   static let tab = String(localized: "Tab", comment: "Keys row, VoiceOver: the Tab key")
   static let control = String(localized: "Control", comment: "Keys row, VoiceOver: the Control key")
@@ -222,6 +257,16 @@ nonisolated enum KeyRowWords {
         localized: "Or swipe in from the right edge with two fingers",
         comment: "Keys row, VoiceOver: the hint of Notification Center, the gesture that does the same"
       )
+    case .command:
+      String(
+        localized: "Hold to show the Mac's commands",
+        comment: "Keys row, VoiceOver: the hint of Command, which shows the Mac's commands while held"
+      )
+    case .switchApps:
+      String(
+        localized: "Hold, then slide on the trackpad to pick an app, and let go to switch",
+        comment: "Keys row, VoiceOver: the hint of Switch Apps, held while a slide steps the Mac's app switcher"
+      )
     case .paste:
       String(
         localized: "Pastes what you copied on this device, never the Mac's own copy",
@@ -241,23 +286,6 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: the value of More Keys while its tray of keys is closed"
   )
 
-  static let send = String(localized: "Send", comment: "Typing strip: sends the text waiting there to the Mac")
-  static let sendAndReturn = String(
-    localized: "Send and Return",
-    comment: "Typing strip, VoiceOver: sends the text waiting there to the Mac, then Return"
-  )
-  static let sendHere = String(
-    localized: "Send Here",
-    comment: "Typing strip: sends the text to where the Mac's focus is now, which may have changed since it was typed"
-  )
-  static let sendHereAndReturn = String(
-    localized: "Send Here and Return",
-    comment: "Typing strip, VoiceOver: sends the text to where the Mac's focus is now, then Return"
-  )
-  static let clear = String(
-    localized: "Clear",
-    comment: "Typing strip: empties the text waiting there, sending nothing"
-  )
   static let typingMode = String(localized: "Typing", comment: "Typing strip, VoiceOver: the choice of Live or Line")
   static let live = String(
     localized: "Live",
@@ -269,11 +297,11 @@ nonisolated enum KeyRowWords {
   )
   static let insert = String(
     localized: "Insert",
-    comment: "Typing strip, Line: puts the line in on the Mac, with no Return"
+    comment: "Typing row, VoiceOver: the ↑ circle, which puts the line or spoken words in on the Mac, with no Return"
   )
   static let insertAndReturn = String(
     localized: "Insert and Return",
-    comment: "Typing strip, Line: puts the line in on the Mac, then presses Return"
+    comment: "Typing row, VoiceOver: the ↩ circle, which puts the line or the spoken words in on the Mac, then Return"
   )
   static let insertHere = String(
     localized: "Insert Here",
@@ -290,7 +318,7 @@ nonisolated enum KeyRowWords {
   /// - Returns: The words.
   static func linePlaceholder(_ name: String) -> String {
     String(
-      localized: "Write a line for \(name)",
+      localized: "Line for \(name)",
       comment: "Typing strip, Line: shown while nothing is written yet; the name is the Mac's"
     )
   }
@@ -357,6 +385,6 @@ nonisolated enum KeyRowWords {
   )
   static let discard = String(
     localized: "Discard",
-    comment: "Typing strip: lets text that may not have reached the Mac go, sent nowhere"
+    comment: "Typing row: lets the words waiting there, or text that may not have reached the Mac, go, sent nowhere"
   )
 }

@@ -7,12 +7,12 @@ extension ViewerSession {
   ///
   /// - Parameter renderer: Where pictures are drawn.
   public func show(with renderer: PictureSink) async {
-    await playback.use(renderer)
+    await playback.use(renderer, drawn: drawnHere)
   }
 
   /// Draws the newest picture again, as once the front end lets its generation through to the screen.
   public nonisolated func redraw() async {
-    await playback.redraw()
+    await playback.redraw(drawn: drawnHere)
   }
 
   /// Sends the person's input to the shared Mac, in order, on the input lane with the acknowledgements, stamped with
@@ -34,9 +34,38 @@ extension ViewerSession {
   }
 
   /// The person asked for the picture again after it stopped: the window says it is connecting until the picture
-  /// starts or stops again, so the button never looks dead. The window then sends its size, which restarts it there.
+  /// starts or stops again, so the button never looks dead, and at most ``retryLasts``, after which what kept it away
+  /// shows again, as a Mac with no display to show has nothing to answer. The window then sends its size, which
+  /// restarts it there.
   public func retryPicture() {
+    let problem = watching?.pictureProblem
+    let cantDecode = watching?.cantDecode == true
     watching?.retry()
+    publish()
+    retries &+= 1
+    let retry = retries
+    // Unstructured: the wait for the Mac's answer, which acts only while it is the latest and still unanswered.
+    Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: Self.retryLasts)) != nil else {
+        return
+      }
+      await self?.retryLasted(retry, problem: problem, cantDecode: cantDecode)
+    }
+  }
+
+  // The picture asked for again had no answer in time, as from a Mac with no display to show: what kept it away shows
+  // again, with its button.
+  private func retryLasted(_ retry: Int, problem: Notice?, cantDecode: Bool) {
+    guard retry == retries, watching?.retrying == true else {
+      return
+    }
+    watching?.retrying = false
+    if let problem {
+      watching?.note(problem)
+    }
+    if cantDecode {
+      watching?.couldntDecode()
+    }
     publish()
   }
 

@@ -23,6 +23,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var middleStart: KeyRowKey?
   /// Whether the middle slides once toward its keys waiting and back as it first scrolls.
   public var nudges: Bool
+  /// The panel of the Mac's commands over the pad, while ⌘ held opened it; nil while it is closed.
+  public var panel: CommandPanelState?
 
   /// Creates the row.
   public init(
@@ -35,7 +37,8 @@ public struct KeyRowState: Equatable, Sendable {
     tip: KeyRowTip? = nil,
     isEnabled: Bool = true,
     middleStart: KeyRowKey? = nil,
-    nudges: Bool = false
+    nudges: Bool = false,
+    panel: CommandPanelState? = nil
   ) {
     self.caps = caps
     self.left = left
@@ -47,6 +50,7 @@ public struct KeyRowState: Equatable, Sendable {
     self.isEnabled = isEnabled
     self.middleStart = middleStart
     self.nudges = nudges
+    self.panel = panel
   }
 
   /// Each modifier's latch, by its key.

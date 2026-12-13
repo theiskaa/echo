@@ -2,19 +2,21 @@
   import CoreGraphics
   import Foundation
 
-  /// A debug build launched to draw one of the window's sample states in place of the app, read once from the
-  /// launch's arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names
-  /// the sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide,
-  /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, `-screen white` or
-  /// `-screen black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's
-  /// screen that shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the
-  /// sample's picture, controlling a Mac that isn't there, fingers pointing so, or only watching it with `-watch YES`;
-  /// with `-frames YES` pictures keep landing on it as from a stream, and with `-caret YES` focus goes into a stand-in
-  /// text field on it whose caret moves as the person types, with `-lesson YES` the trackpad's lesson runs on it, and
-  /// with `-left YES` its pad's corner stands on the left, with `-switch YES` the Mac it shows has two
-  /// displays of one size, each kept at 100% about its own middle, and the stage switches between them every few
-  /// seconds, and with `-slow YES` its stand-in Mac answers three times slower, as over a slow link. A narrower window
-  /// is approximate: the sample is narrowed inside the device's whole window.
+  /// A debug build launched to draw one of the window's sample states in place of the app, read once from the launch's
+  /// arguments alone, so nothing kept in the defaults can turn the app into a sample: `-sample <name>` names the
+  /// sample, `-width <points>` draws it that wide, as in a narrower window, `-compact YES` as one column wide,
+  /// `-keyboard YES` brings the keyboard up over it, or `-keyboard other` another app's, `-screen white` or `-screen
+  /// black` shows the Mac's screen all white or all black, `-shape 16:9` or `-shape 1.54` gives the Mac's screen that
+  /// shape, its width to its height, and `-stage touch` or `-stage trackpad` stands a live stage over the sample's
+  /// picture, controlling a Mac that isn't there, fingers pointing so, or only watching it with `-watch YES`; with
+  /// `-frames YES` pictures keep landing on it as from a stream, and with `-caret YES` focus goes into a stand-in text
+  /// field on it whose caret moves as the person types, and with `-zoomToType NO` too, the stage doesn't zoom to type
+  /// or follow it, as with Zoom to Type off; with `-lesson YES` the trackpad's lesson runs on it, and with `-left YES`
+  /// its pad's corner stands on the left, with `-switch YES` the Mac it shows has two displays of one size, each kept
+  /// at 100% about its own middle, and the stage switches between them every few seconds, and with `-slow YES` its
+  /// stand-in Mac answers three times slower, as over a slow link. `-pointing trackpad` or `-pointing touch` draws the
+  /// sample as fingers point so on the device, whatever its own way. A narrower window is approximate: the sample is
+  /// narrowed inside the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
     let name: String
@@ -36,6 +38,8 @@
     let frames: Bool
     /// Whether focus goes into a stand-in text field on the live stage, whose caret moves as the person types.
     let caret: Bool
+    /// Whether the live stage zooms to type and follows the caret, as with Zoom to Type on.
+    let zoomsToType: Bool
     /// Whether the trackpad's lesson runs on the live stage.
     let lesson: Bool
     /// Whether the live stage's pad has its corner on the left.
@@ -44,6 +48,8 @@
     let switching: Bool
     /// Whether the live stage's stand-in Mac answers three times slower.
     let slow: Bool
+    /// How fingers point in the sample, "trackpad" or "touch"; nil for the device's own way.
+    let pointing: String?
 
     /// The launch's sample, if it asked for one.
     static let current: SampleLaunch? = {
@@ -67,10 +73,12 @@
         watch: arguments["watch"] as? String == "YES",
         frames: arguments["frames"] as? String == "YES",
         caret: arguments["caret"] as? String == "YES",
+        zoomsToType: arguments["zoomToType"] as? String != "NO",
         lesson: arguments["lesson"] as? String == "YES",
         left: arguments["left"] as? String == "YES",
         switching: arguments["switch"] as? String == "YES",
-        slow: arguments["slow"] as? String == "YES"
+        slow: arguments["slow"] as? String == "YES",
+        pointing: arguments["pointing"] as? String
       )
     }()
 

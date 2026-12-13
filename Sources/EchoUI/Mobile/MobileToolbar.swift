@@ -79,7 +79,7 @@ struct MobileToolbar: ToolbarContent {
   // The Mac's controls as the bar's width shows Watch and Control, the window's items after them in the menu they
   // fold into.
   private func headerControls(_ controls: ViewerChromeState) -> some View {
-    HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
+    HeaderControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch, middle: layout.middle) {
       send(.main($0))
     } more: {
       if let items = windowItems {
@@ -102,17 +102,17 @@ struct MobileToolbar: ToolbarContent {
   // own rule (``HeaderTitle``), from the leading edge so the name stands where it does on every page. Given exactly
   // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
   // room first where its words are a little shorter than the name, as its dot and gap don't shrink. Beside Watch ·
-  // Control the name always stands over the state: asked for on one line, the bar gives them their room before the
-  // switch and leaves the switch out.
+  // Control as one button, and on a bar of the middle width, the name always stands over the state: asked for on one
+  // line, the bar gives them their room before the controls and leaves the controls out.
   private var title: some View {
     HStack(spacing: MainLayout.headerGap) {
       // Where the Mac stands changes softly, as between Watching and Controlling: the words before and after
       // cross-fade.
       ZStack(alignment: .leading) {
         ViewThatFits(in: .horizontal) {
-          HeaderTitle(header: bar, stacked: layout.modeSwitch == .button)
+          HeaderTitle(header: bar, stacked: layout.stacked)
             .fixedSize()
-          HeaderTitle(header: bar, stacked: layout.modeSwitch == .button)
+          HeaderTitle(header: bar, stacked: layout.stacked)
         }
         .id(bar.status)
         .transition(.opacity)

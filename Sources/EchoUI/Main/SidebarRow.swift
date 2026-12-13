@@ -10,6 +10,8 @@ struct SidebarRow<Content: View>: View {
   var inset = MainLayout.rowInset
   /// Its highlight's corners; nil for a capsule at the row's height.
   var corner: CGFloat?
+  /// Whether its selection is raised on a rim and shadow, as the main window's, or flat, as Settings'.
+  var isRaised = true
   let choose: () -> Void
   @ViewBuilder let content: Content
 
@@ -20,7 +22,7 @@ struct SidebarRow<Content: View>: View {
         .padding(.horizontal, inset)
         .controlHeight(height)
     }
-    .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline))
+    .buttonStyle(PillRowStyle(isSelected: isSelected, outline: outline, isRaised: isRaised))
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 

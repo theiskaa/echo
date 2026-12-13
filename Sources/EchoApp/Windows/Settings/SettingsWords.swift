@@ -22,8 +22,6 @@ enum SettingsWords {
     localized: "Your shortcut for control, and which keys go across.",
     comment: "Settings: under Keyboard's title"
   )
-  static let thisMacSharing = String(localized: "Sharing", comment: "Settings sidebar: this Mac is shared")
-  static let thisMacNotShared = String(localized: "Not shared", comment: "Settings sidebar: this Mac is not shared")
   static let nameDetail = String(
     localized: "Your other Macs see this name and icon.",
     comment: "Settings › Sharing: under this Mac's name"

@@ -18,6 +18,14 @@ nonisolated enum KeyRowEditorWords {
     localized: "At this width, every key fits.",
     comment: "Customize Keys: under the row's preview, where every key fits"
   )
+  static let commands = String(
+    localized: "Hold ⌘ for Commands",
+    comment: "Customize Keys: the Mac's commands the panel shows while the row's ⌘ is held"
+  )
+  static let commandsFootnote = String(
+    localized: "Hold ⌘ still to show these. Slide to one and lift, or let go and tap.",
+    comment: "Customize Keys: under the Mac's commands, how their panel opens and how one is chosen"
+  )
   static let left = String(localized: "Left", comment: "Customize Keys: the left card's keys")
   static let middle = String(localized: "Middle", comment: "Customize Keys: the middle's keys")
   static let right = String(localized: "Right", comment: "Customize Keys: the right card's keys, which stay")

@@ -56,14 +56,13 @@ struct HomeList<Live: View>: View {
             card
             others
           }
-          if let looking = home.looking {
-            LookingRow(title: looking)
-          }
           if let empty = home.empty {
             HomeEmpty(
               empty: empty,
               actions: oneColumn,
               sideBySide: HomeLayout.emptySideBySide(in: room.size),
+              looking: home.looking,
+              holdsLooking: home.nearby.isEmpty,
               send: send
             )
             .frame(minHeight: home.nearby.isEmpty ? emptyHeight(in: room.size) : 0)
@@ -88,6 +87,7 @@ struct HomeList<Live: View>: View {
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.nearby.map(\.id))
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: HomeLayout.addGap) {

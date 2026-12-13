@@ -144,6 +144,22 @@ struct HostSessionFocusTests {
     _ = await session
   }
 
+  @Test("each new picture of the display followed reads its bounds again, which its mode may have changed")
+  func boundsReadAgain() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let clock = ManualClock()
+    async let session: Void = SessionFixture.run(host, hands: hands, on: clock)
+    let region = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
+    let viewport = Viewport(display: 1, width: 1000, height: 500, region: region)
+    try await viewer.control.send(.viewport(viewport))
+    await eventually { hands.following.withLock { $0 } == [1] }
+    try await viewer.control.send(.viewport(viewport))
+    await eventually { hands.following.withLock { $0 } == [1, 1] }
+    close()
+    _ = await session
+  }
+
   @Test("the focus is followed only while the viewer may control and the screen is unlocked")
   func focusGate() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

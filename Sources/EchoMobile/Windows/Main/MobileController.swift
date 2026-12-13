@@ -65,6 +65,8 @@ final class MobileController {
   private var scanned: String?
   // Whether the sheet opened at its full height, the other ways in sight.
   private var opensLarge = false
+  // Whether the person chose, in the scan sheet, to type a Mac's name rather than scan.
+  private var typesName = false
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
 
@@ -286,6 +288,7 @@ final class MobileController {
         isUp: scanSheet.isUp,
         showsCamera: scanSheet.showsCamera,
         opensLarge: opensLarge,
+        typesName: typesName,
         refused: refused,
         waitsFor: scanSheet.waits ? scanned : nil
       ),
@@ -521,6 +524,8 @@ final class MobileController {
       preferences.showKeys = MobileSettingsPresenter.showKeys(place)
     case .haptics(let on):
       preferences.haptics = on
+    case .zoomToType(let on):
+      preferences.zoomsToType = on
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .swipeKey(let place):
@@ -612,6 +617,8 @@ final class MobileController {
       scanSheet.camera(false)
     case .scan(.otherWays):
       addMac(large: true)
+    case .scan(.typeName):
+      typesName = scanSheet.isUp
     }
   }
 
@@ -621,6 +628,7 @@ final class MobileController {
     refused = nil
     scanned = nil
     opensLarge = false
+    typesName = false
     scanSheet.close()
   }
 
@@ -649,6 +657,7 @@ final class MobileController {
   // scanner can start; if it can't, the sheet says why in the camera's place, also when the camera is allowed and
   // still can't scan. A device with no camera has the sheet without one at once.
   private func scan() {
+    typesName = false
     guard cameraAccess != nil else {
       scanSheet.open(camera: false)
       return
@@ -1153,6 +1162,7 @@ final class MobileController {
       rowHelps: rowHelps,
       haptics: preferences.haptics,
       playsHaptics: playsHaptics,
+      zoomsToType: preferences.zoomsToType,
       keyRow: preferences.keyRow,
       rowWidth: stage?.pane.rowWidth,
       shortcut: settings.shortcut,
@@ -1232,7 +1242,8 @@ final class MobileController {
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
-      hardwareKeyboard: pane.input.hardwareKeyboard
+      hardwareKeyboard: pane.input.hardwareKeyboard,
+      line: pane.input.typed.line && pane.input.typed.keyboardUp
     )
   }
 

@@ -5,7 +5,8 @@
   /// picture. A debug build launched to show a state draws this in place of the app, so every state can be looked at on
   /// a device with no Mac to open. Of what the person does it answers a few things itself, so they can be tried.
   /// Choosing a row, or the plus, puts the sample's page in front and going back puts the list there, as in a window
-  /// one column wide; a row that opens its Mac puts the page that connects to it there instead, and Show the visit.
+  /// one column wide; a row that opens its Mac puts the page that connects to it there instead, as Try Again does, and
+  /// Show the visit. The sample whose connecting fails says so a moment after it shows.
   /// The system's sidebar button shows the list or puts it away. A paired Mac's row, held, shows its menu, whose
   /// Rename… opens the sample's editor by the row, and Rename… at the foot of a Mac's page opens it there. Scan Code
   /// opens the scan sheet over the page for adding a Mac, Cancel puts it away, and Change opens Settings with the
@@ -151,6 +152,13 @@
         .environment(\.arrowsHeld, name == PreviewStates.heldKeys)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
+        // A sample whose connecting fails does so a moment after connecting shows, each time it shows.
+        .task(id: sample?.failsSoon) {
+          guard sample?.failsSoon == true, (try? await Task.sleep(for: PreviewStates.connectingLasts)) != nil else {
+            return
+          }
+          sample?.connectingFailed()
+        }
     }
 
     // One column wide when asked; a narrower window has room for two; otherwise the window's own.

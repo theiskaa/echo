@@ -7,7 +7,8 @@ import SwiftUI
 /// can't be one: it tells only a tap, not the finger landing. In a middle that scrolls it is one: there a key can't go
 /// down as the finger lands, and a button is what a scroll view lets go of as the finger starts to scroll; it tells the
 /// middle of its touch (``KeyRowWaiting``), the landing as it shows pressed, the hold once it has stayed pressed, and
-/// the lift as its action.
+/// the lift as its action. On ⌘ the finger is told as it moves, so a hold that opened the Mac's commands can slide to
+/// one, and its action shows them.
 struct KeyRowKeyFace: View {
   /// The key.
   let cap: KeyRowCap
@@ -42,6 +43,11 @@ struct KeyRowKeyFace: View {
       .accessibilityHint(cap.hint ?? "")
       .accessibilityAddTraits(cap.isToggle ? [.isButton, .isToggle] : .isButton)
       .accessibilityAction { send(.activate(cap.key)) }
+      .accessibilityActions {
+        if let commands = cap.commands {
+          Button(commands) { send(.showCommands) }
+        }
+      }
       .accessibilityShowsLargeContentViewer {
         largeContent
       }
@@ -135,6 +141,7 @@ struct KeyRowKeyFace: View {
     return ZStack {
       KeyRowGlyph(face: cap.face, wordWidth: wordWidth)
         .offset(y: ink.offset - lift)
+        .opacity(cap.quiet ? KeyRowLayout.quiet : 1)
       Capsule()
         .fill(Palette.onAccent)
         .frame(width: KeyRowLayout.lockBar.width, height: KeyRowLayout.lockBar.height)
@@ -156,13 +163,18 @@ struct KeyRowKeyFace: View {
     }
   }
 
-  // Down as the finger lands, once; up as it lifts.
+  // Down as the finger lands, once; up as it lifts. On ⌘, where the finger is, in the row's room, as it moves.
   private var press: some Gesture {
-    DragGesture(minimumDistance: .zero)
+    DragGesture(minimumDistance: .zero, coordinateSpace: KeyRowLayout.rowSpace)
       .updating($pressed) { _, pressed, _ in
         if !pressed {
           pressed = true
           send(.press(cap.key))
+        }
+      }
+      .onChanged { drag in
+        if cap.commands != nil {
+          send(.moved(cap.key, drag.location))
         }
       }
       .onEnded { _ in send(.lift(cap.key)) }

@@ -54,6 +54,10 @@ public actor HostService {
   // making codes doesn't start Tailscale each time; a session's routes and list come from an ask made after it began.
   static let routesHold = Duration.seconds(60)
   static let secretBytes = 0..<16
+  // A copy of Echo quitting holds the port until it is gone: listening is tried this many times, this far apart,
+  // before this Mac is said not to listen.
+  static let listenTries = 10
+  static let listenRetry = Duration.milliseconds(500)
 
   let identity: Identity
   // The name the next Mac to connect is welcomed with.
@@ -227,8 +231,9 @@ public actor HostService {
 
   /// Listens until cancelled; cancelling ends the session and a request still waiting.
   ///
-  /// - Throws: ``LinkError/cantListen`` when the port can't be listened on, ``LinkError/overfull`` once this Mac keeps
-  ///   too much of what connections left, ``LinkError/closed`` once cancelled.
+  /// - Throws: ``LinkError/cantListen`` when the port still can't be listened on after a few tries,
+  ///   ``LinkError/overfull`` once this Mac keeps too much of what connections left, ``LinkError/closed`` once
+  ///   cancelled.
   public func run() async throws(LinkError) {
     defer {
       answer(false)
@@ -246,7 +251,29 @@ public actor HostService {
       await self?.serve(link)
     }
     async let _: Void = filling()
-    try await listen(paired, session)
+    try await listening(paired, session)
+  }
+
+  // Listens, trying again while the port can't be listened on, as a copy of Echo quitting may hold it a moment yet.
+  private func listening(
+    _ paired: @escaping @Sendable (KeyHash) async -> Bool,
+    _ session: @escaping @Sendable (Link) async -> Void
+  ) async throws(LinkError) {
+    var tries = 1
+    while true {
+      do throws(LinkError) {
+        try await listen(paired, session)
+        return
+      } catch .cantListen where tries < Self.listenTries {
+        tries += 1
+        Log.sharing.notice("Listening again in a moment, in case a copy of Echo quitting still holds the port")
+        do {
+          try await pause(Self.listenRetry)
+        } catch {
+          throw .closed
+        }
+      }
+    }
   }
 
   // Once this Mac keeps too much the person hears it at once, though the session running goes on: no Mac more is let

@@ -3,8 +3,8 @@ import EchoFront
 
 /// The keyboard's part of Settings as it stands: the control shortcut, whether it is being recorded and what the last
 /// key typed meanwhile did, whether ⌥Tab and ⌥Space go as ⌘Tab and ⌘Space, when the keys row shows, whether its keys
-/// play haptics and whether the device plays any, and whether ⌘. goes as Esc; the keys row as the person arranged it,
-/// the width it last laid out at, and a shortcut of theirs while its form is open.
+/// play haptics and whether the device plays any, whether the picture zooms to type, and whether ⌘. goes as Esc; the
+/// keys row as the person arranged it, the width it last laid out at, and a shortcut of theirs while its form is open.
 nonisolated struct MobileKeysChoice: Equatable {
   /// The choices for the keys that go to the Mac: the control shortcut, the remaps and ⌘. as Esc.
   var keyboard = KeyboardChoice()
@@ -20,6 +20,8 @@ nonisolated struct MobileKeysChoice: Equatable {
   var haptics = true
   /// Whether the device plays haptics.
   var playsHaptics = false
+  /// Whether the picture zooms in on where the person types as Echo's keyboard comes up, and follows it.
+  var zoomsToType = true
   /// The keys row as the person arranged it, and their own shortcuts.
   var keyRow = KeyRowChoice()
   /// How wide the keys row last laid out; nil before it first showed.

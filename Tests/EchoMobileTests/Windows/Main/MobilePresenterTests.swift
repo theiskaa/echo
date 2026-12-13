@@ -689,6 +689,16 @@ struct MobilePresenterTests {
     #expect(message.secondary == nil)
   }
 
+  @Test("connecting, how it ended and connecting again are one note on the page, each saying its own")
+  func connectingAndEndingAreOneNote() throws {
+    let connecting = try #require(visiting(.connecting).stage.note)
+    let ended = try #require(visiting(.ended(.cantReach(afterDrop: false))).stage.note)
+    #expect(connecting.isBusy)
+    #expect(!ended.isBusy)
+    #expect(ended.action?.event == .again)
+    #expect(ended.title != connecting.title)
+  }
+
   @Test("once the Mac lets this device in, the bar says Disconnect")
   func letInDisconnectsInTheBar() throws {
     let letIn = VisitPhase.connected(Watching(name: "Studio"))

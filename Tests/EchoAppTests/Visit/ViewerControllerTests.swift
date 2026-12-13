@@ -7,20 +7,18 @@ import Testing
 
 @testable import EchoApp
 
-// One fixed domain, emptied after each test, one test at a time: macOS keeps a file for every domain ever named.
 @MainActor
 @Suite(.serialized)
 final class ViewerControllerTests {
-  private nonisolated static let suite = "echo-tests-viewer"
+  private let suite: TestDefaults
 
-  deinit {
-    UserDefaults(suiteName: Self.suite)?
-      .removePersistentDomain(forName: Self.suite)
+  init() throws {
+    suite = try TestDefaults()
   }
 
   @Test("the main window follows a visit through the controller, from its start to how it ended")
   func follows() async throws {
-    let preferences = Preferences(try #require(UserDefaults(suiteName: Self.suite)))
+    let preferences = Preferences(suite.defaults)
     let controller = unreachable(preferences)
     var ended: [Bool?] = []
     let following = follow {
@@ -38,7 +36,7 @@ final class ViewerControllerTests {
 
   @Test("the main window's card draws a name or control shortcut chosen meanwhile at once, and stats as chosen")
   func followsChoices() async throws {
-    let preferences = Preferences(try #require(UserDefaults(suiteName: Self.suite)))
+    let preferences = Preferences(suite.defaults)
     preferences.showStats = true
     let controller = unreachable(preferences)
     controller.visit.connect(to: "work", called: "work", expecting: nil)

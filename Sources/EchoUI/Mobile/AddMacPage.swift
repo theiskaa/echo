@@ -14,8 +14,12 @@ struct AddMacPage: View {
   /// Whether it stands in the sheet for adding a Mac, under the camera: there the sheet's bar has the title and the
   /// camera is Scan Code, so its top says only why the camera can't scan, where it can't.
   var inSheet = false
+  /// Whether the person chose to type a Mac's name, so the field for it takes the keyboard.
+  var typesName = false
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
+  @FocusState private var nameFocused: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -34,6 +38,11 @@ struct AddMacPage: View {
     .padding(.top, Spacing.s)
     .padding(.bottom, Spacing.xl)
     .animation(Motion.strong(Motion.crossFade), value: page.canPairTyped)
+    // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
+    // the camera's note giving way to Scan Code.
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
   }
 
   // Echo's icon and the title, centred, then what to do on the Mac and Scan Code, or why the camera can't scan.
@@ -142,6 +151,7 @@ struct AddMacPage: View {
           prompt: Text(page.typedPlaceholder)
         )
         .rowField()
+        .focused($nameFocused)
         .submitLabel(.go)
         .onSubmit { send(.pairTyped) }
       } trailing: {
@@ -153,6 +163,11 @@ struct AddMacPage: View {
       }
     }
     .modifier(ClearOfKeyboard())
+    .onChange(of: typesName, initial: true) { _, types in
+      if types {
+        nameFocused = true
+      }
+    }
   }
 
   // Where a Mac gets Echo, with the link to send it.

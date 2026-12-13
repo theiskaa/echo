@@ -4,9 +4,10 @@ import SwiftUI
 /// line, which takes the rail's room left and scrolls only where its keys don't all fit, as at the largest text; and
 /// at the rail's foot, under the thumb, the tools' card, the arrows' joystick and the on-screen keyboard's key. Every
 /// key takes one square cell and presses as on the row (``KeyRowKeyFace``). More's tray, or the row's tip while the
-/// tray is closed, grows from beside the keys' card over the picture's near side, its foot on More's line. While a
-/// finger holds the joystick the other keys dim; while input doesn't go to the Mac its keys, tray and tip are dimmed
-/// and take no touch.
+/// tray is closed, grows from beside the keys' card over the picture's near side, its foot on More's line; the panel
+/// of the Mac's commands opens there too while ⌘ is held (``CommandPanelView``), its commands and ⌘'s finger told in
+/// the rail's own room. While a finger holds the joystick the other keys dim; while input doesn't go to the Mac its
+/// keys, tray and tip are dimmed and take no touch.
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the tray grows toward the picture and the tools face the edge.
@@ -41,6 +42,7 @@ struct KeyRail: View {
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
+    .coordinateSpace(KeyRowLayout.rowSpace)
     .disabled(!state.isEnabled)
     .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
     .onPreferenceChange(ArrowsHeld.self) { arrowsHeld = $0 }
@@ -48,6 +50,7 @@ struct KeyRail: View {
     .modifier(KeyRowPopupLayer())
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: state.trayOpen)
+    .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
   }
 
@@ -76,11 +79,15 @@ struct KeyRail: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // More's tray while it is open, else the row's tip while there is one: beside the keys' card, toward the picture,
-  // its foot on the card's.
+  // The panel of the Mac's commands while it is open, else More's tray while it is open, else the row's tip while
+  // there is one: beside the keys' card, toward the picture, its foot on the card's.
   @ViewBuilder private var beside: some View {
     Group {
-      if state.trayOpen {
+      if let panel = state.panel {
+        CommandPanelView(state: panel, width: trayWidth, key: scaled, send: send)
+          .fixedSize()
+          .transition(trayMotion)
+      } else if state.trayOpen {
         let lines = KeyRowFit.tray(state.tray, cells: RailLayout.trayColumns)
         let cell = KeyRowFit.trayCell(width: trayWidth, key: scaled, lines: lines)
         KeyRowTray(lines: lines, cell: cell, heights: lines.map(trayLine)) { each, height in

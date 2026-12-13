@@ -110,6 +110,27 @@ struct MobilePreferencesTests {
     #expect(!again.keyboard.periodEscapes)
   }
 
+  @Test("zoom to type is on until the person turns it off, which is kept")
+  func keepsZoomToType() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    let first = MobilePreferences(defaults, kind: .iPhone)
+    #expect(first.zoomsToType)
+    first.zoomsToType = false
+    #expect(!MobilePreferences(defaults, kind: .iPhone).zoomsToType)
+  }
+
+  @Test("zoom to type is on for a device that kept its choices before there was a switch for it")
+  func zoomToTypeOnForEarlierChoices() throws {
+    let suite = try TestDefaults()
+    let defaults = suite.defaults
+    defaults.set(1.5, forKey: "typingZoom")
+    defaults.set(false, forKey: "haptics")
+    let preferences = MobilePreferences(defaults, kind: .iPad)
+    #expect(preferences.zoomsToType)
+    #expect(preferences.typingZoom == 1.5)
+  }
+
   @Test("the key that swipes on a trackpad is ⌃ until the person chooses another, and that is kept")
   func keepsSwipeKey() throws {
     let suite = try TestDefaults()

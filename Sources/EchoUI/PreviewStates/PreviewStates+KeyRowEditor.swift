@@ -91,7 +91,10 @@
           message: "Your keys and their order go back to the default. Your shortcuts stay under Add Keys.",
           confirm: "Reset",
           cancel: "Cancel"
-        )
+        ),
+        commandsTitle: "Hold ⌘ for Commands",
+        commands: commandItems.map { KeyRowEditorState.Command(item: $0, isOn: $0.command != .quitApp) },
+        commandsFootnote: "Hold ⌘ still to show these over the trackpad. Slide to one and lift, or let go and tap."
       )
     }
 

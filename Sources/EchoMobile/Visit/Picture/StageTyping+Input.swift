@@ -7,7 +7,7 @@
     }
 
     var hasText: Bool {
-      buffer.length > .zero
+      documentStart < buffer.length
     }
 
     func insertText(_ text: String) {
@@ -22,7 +22,9 @@
       guard let range = range as? TypingRange else {
         return nil
       }
-      return buffer.text(in: range.range)
+      // What comes before the text here, the Mac's own (``StageInput/keyboardStart``), reads as spaces, one a unit.
+      let before = max(.zero, min(range.range.upperBound, .zero) - range.range.lowerBound)
+      return String(repeating: " ", count: before) + buffer.text(in: range.range)
     }
 
     func replace(_ range: UITextRange, withText text: String) {
@@ -57,7 +59,7 @@
     }
 
     var beginningOfDocument: UITextPosition {
-      TypingPosition(.zero)
+      TypingPosition(documentStart)
     }
 
     var endOfDocument: UITextPosition {
@@ -76,7 +78,7 @@
         return nil
       }
       let moved = start + offset
-      let inside = 0...buffer.length
+      let inside = documentStart...buffer.length
       return inside.contains(moved) ? TypingPosition(moved) : nil
     }
 
@@ -143,6 +145,11 @@
 
     func characterRange(at point: CGPoint) -> UITextRange? {
       nil
+    }
+
+    // Where the text starts for the keyboard (``StageInput/keyboardStart``).
+    private var documentStart: Int {
+      pane?.input.keyboardStart ?? .zero
     }
 
     private func offset(_ position: UITextPosition) -> Int? {

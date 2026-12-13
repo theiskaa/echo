@@ -33,6 +33,10 @@ nonisolated struct KeyRowPresses {
     var latches: [KeyRowKey: Latch] = [:]
     /// Whether More's tray is open.
     var trayOpen = false
+    /// The commands of the panel over the pad, while it is open; nil while it is closed.
+    var commands: [MacCommand]?
+    /// The command under the finger on ⌘ that opened the panel.
+    var under: MacCommand?
   }
 
   /// The arrow going and how many have gone, which change as fast as a held arrow repeats.
@@ -50,6 +54,8 @@ nonisolated struct KeyRowPresses {
 
   /// The person's own shortcuts.
   var shortcuts: [RowShortcut] = []
+  /// The Mac's commands the panel over the pad shows while ⌘ is held, in the person's order.
+  var commands = CommandPanel.standard
 
   private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
   // The row's other keys down on the Mac, by key.
@@ -67,6 +73,19 @@ nonisolated struct KeyRowPresses {
   private var beats = 0
   // Whether a finger landed on Paste and hasn't lifted, so its first lift pastes.
   private var pasteArmed = false
+  /// The panel of the Mac's commands over the pad, while it is open.
+  private(set) var panel: CommandPanel?
+  // Where the finger on ⌘ landed, and whether since then it moved past a tap's slack or another key or the stage was
+  // touched, as only a still hold of ⌘ alone opens the panel.
+  private var commandLanding: CGPoint?
+  private var commandShared = false
+  // The command chosen on the panel and not yet run (``takeCommand()``); Paste is the row's (``takePanelPaste()``).
+  private var chosen: MacCommand?
+  private var panelPasted = false
+  /// Switch Apps held, while a finger slides on the pad to step the Mac's switcher.
+  private(set) var switcher: SwitcherSlide?
+  /// How many steps a slide on the pad has made in the Mac's switcher, each one felt.
+  private(set) var switcherSteps = 0
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
@@ -80,6 +99,8 @@ nonisolated struct KeyRowPresses {
   /// What the row draws from now.
   var shown: Shown {
     var shown = Shown(latches: latches.mapValues(\.latch), trayOpen: trayOpen)
+    shown.commands = panel?.commands
+    shown.under = panel?.under
     if isSwitching {
       shown.latches[.command] = .locked
     }
@@ -101,17 +122,28 @@ nonisolated struct KeyRowPresses {
   /// - Returns: The keys.
   mutating func press(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
     var time = time
+    if key != .command {
+      commandShared = true
+    }
     if let waiting = waiting.removeValue(forKey: key) {
       if waiting.isDown {
         return []
       }
       time = waiting.time
+    } else if key == .command {
+      // ⌘ landing now starts its hold afresh; one that waited in a scrolling middle started as it landed.
+      commandLanding = nil
+      commandShared = false
     }
     switch key {
     case .control, .option, .command, .shift:
       return press(modifier: key, at: time, held: held)
     case .switchApps:
-      return switchApps(held: held)
+      let keys = switchApps(held: held)
+      // Only while ⌘ stays down does the Mac's switcher show, for a slide to step or Q to quit in.
+      let down = modifiers.union(held)
+      switcher = down.contains(.command) ? SwitcherSlide(landed: time) : nil
+      return keys
     case .spotlight:
       return spotlight(held: held)
     case .arrows:
@@ -133,6 +165,21 @@ nonisolated struct KeyRowPresses {
   ///   - held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func lift(_ key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
+    if key == .command, var panel, panel.following {
+      let picked = panel.lift()
+      self.panel = picked == nil ? panel : nil
+      if let picked {
+        pick(picked)
+      }
+      return []
+    }
+    if key == .switchApps {
+      defer { switcher = nil }
+      guard let switcher, switcher.switches(at: time) else {
+        return []
+      }
+      return endSwitch(held: held)
+    }
     if key.isModifier {
       let before = modifiers
       latches[key]?.lift(at: time)
@@ -156,6 +203,17 @@ nonisolated struct KeyRowPresses {
     waiting[key] = nil
     if key == .paste {
       pasteArmed = false
+    }
+    if key == .command {
+      panel?.lost()
+    }
+    if key == .switchApps {
+      // After a lift the touch's end comes too, and the lift said already whether the switcher stays.
+      guard switcher != nil else {
+        return []
+      }
+      switcher = nil
+      return endSwitch(held: held)
     }
     if key.isModifier {
       let before = modifiers
@@ -271,6 +329,7 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func interrupt(held: Modifiers) -> [Key] {
+    panel = nil
     let before = modifiers
     for (key, touch) in waiting where key.isModifier && !touch.isDown {
       latches[key]?.press(at: touch.time)
@@ -289,6 +348,10 @@ nonisolated struct KeyRowPresses {
   ///   - time: When.
   mutating func landed(_ key: KeyRowKey, at time: Duration) {
     waiting[key] = (time, false)
+    if key == .command {
+      commandLanding = nil
+    }
+    commandShared = key != .command
   }
 
   /// A modifier went down on a hardware keyboard: a touch held on one of the row's is a hold. Switch Apps goes on, so a
@@ -305,6 +368,7 @@ nonisolated struct KeyRowPresses {
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func endSwitch(held: Modifiers) -> [Key] {
+    switcher = nil
     guard isSwitching else {
       return []
     }
@@ -343,6 +407,7 @@ nonisolated struct KeyRowPresses {
   /// comes up as its view goes.
   mutating func toggleTray() {
     trayOpen.toggle()
+    panel = nil
   }
 
   /// More's tray closes, as the person touched the picture or the Keyboard key.
@@ -383,6 +448,7 @@ nonisolated struct KeyRowPresses {
     }
     pasteArmed = false
     waiting = [:]
+    forgetCommands()
     return ups + self.ups(from: before, held: held)
   }
 
@@ -399,6 +465,192 @@ nonisolated struct KeyRowPresses {
     trayOpen = false
     lit = nil
     pasteArmed = false
+    forgetCommands()
+  }
+
+  /// When the panel of the Mac's commands opens if the finger on ⌘ stays as it is: ``CommandPanel/hold`` after it
+  /// landed, while it is still and alone, with no other input since, no switcher showing and no panel open; nil
+  /// otherwise.
+  var panelDue: Duration? {
+    guard panel == nil, !commandShared, !isSwitching, let since = latches[.command]?.aloneSince else {
+      return nil
+    }
+    return since + CommandPanel.hold
+  }
+
+  /// The finger on ⌘ moved: before the panel opens, past a tap's slack it is no still hold; once open, the command
+  /// under it is the one its lift picks.
+  ///
+  /// - Parameters:
+  ///   - key: The key, which only ⌘ tells.
+  ///   - point: Where the finger is, in the row's room.
+  mutating func moved(_ key: KeyRowKey, to point: CGPoint) {
+    guard key == .command else {
+      return
+    }
+    if panel?.following == true {
+      panel?.moved(to: point)
+      return
+    }
+    guard latches[.command]?.latch == .held else {
+      return
+    }
+    guard let landing = commandLanding else {
+      commandLanding = point
+      return
+    }
+    if hypot(point.x - landing.x, point.y - landing.y) > StageGesture.holdSlack {
+      commandShared = true
+    }
+  }
+
+  /// The hold on ⌘ may have lasted: once ``panelDue`` has come, the panel of the Mac's commands opens over the pad,
+  /// following the finger on ⌘, More's tray closes, and ⌘'s touch ends as a hold does, so ⌘ comes up unless latched.
+  ///
+  /// - Parameters:
+  ///   - time: Now.
+  ///   - held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func openPanel(at time: Duration, held: Modifiers) -> [Key] {
+    guard let due = panelDue, time >= due else {
+      return []
+    }
+    let before = modifiers
+    latches[.command]?.endTouch()
+    trayOpen = false
+    var opened = CommandPanel(commands: commands, following: true)
+    if let commandLanding {
+      opened.moved(to: commandLanding)
+    }
+    panel = opened
+    return ups(from: before, held: held)
+  }
+
+  /// ⌘'s action, from VoiceOver: the panel of the Mac's commands opens, for a command to be chosen on it, and More's
+  /// tray closes. ⌘'s latch stays as it is.
+  mutating func showPanel() {
+    trayOpen = false
+    panel = CommandPanel(commands: commands, following: false)
+  }
+
+  /// The panel laid out: where each of its commands stands.
+  ///
+  /// - Parameter frames: Each command's frame, in the row's room.
+  mutating func panelLaidOut(_ frames: [MacCommand: CGRect]) {
+    panel?.laidOut(frames)
+  }
+
+  /// A command on the panel was tapped: the panel closes and the command is chosen, to go next (``takeCommand()``).
+  ///
+  /// - Parameter command: The command.
+  mutating func choose(_ command: MacCommand) {
+    guard panel != nil else {
+      return
+    }
+    panel = nil
+    pick(command)
+  }
+
+  /// The panel closes with nothing chosen.
+  mutating func closePanel() {
+    panel = nil
+  }
+
+  /// Whether the panel's Paste was chosen since this was last asked, which pastes what was copied here.
+  ///
+  /// - Returns: Whether it was.
+  mutating func takePanelPaste() -> Bool {
+    defer { panelPasted = false }
+    return panelPasted
+  }
+
+  /// A finger landed on the pad or the picture: a touch held on one of the row's modifiers is a hold, so ⌘ held there
+  /// goes with a ⌘-click and never opens the panel, and an open panel closes. With Switch Apps held, its finger steps
+  /// the switcher instead, and nothing changes here.
+  mutating func stageTouched() {
+    guard switcher == nil else {
+      return
+    }
+    commandShared = true
+    panel = nil
+    holdTouches()
+  }
+
+  /// Whether the Mac's switcher shows for Switch Apps held: its finger is down and ⌘ with it, so a slide on the pad
+  /// steps it and Q quits the app picked.
+  ///
+  /// - Parameter held: The modifiers a hardware keyboard holds.
+  /// - Returns: Whether it does.
+  func switcherShows(held: Modifiers) -> Bool {
+    let down = modifiers.union(held)
+    return switcher != nil && down.contains(.command)
+  }
+
+  /// A finger on the pad slid while Switch Apps is held: the Mac's switcher steps, an app for each
+  /// ``SwitcherSlide/step`` across, on with Tab and back with ⇧Tab, ⌘ held all along. The row's own ⇧ comes up for
+  /// a step on and goes down for one back, then goes back as it was; a hardware keyboard's ⇧ decides alone.
+  ///
+  /// - Parameters:
+  ///   - across: How far it slid across since it was last told, in points: right is positive.
+  ///   - held: The modifiers a hardware keyboard holds.
+  /// - Returns: The keys.
+  mutating func slideSwitcher(by across: CGFloat, held: Modifiers) -> [Key] {
+    guard var switcher, switcherShows(held: held) else {
+      return []
+    }
+    let steps = switcher.slid(by: across)
+    self.switcher = switcher
+    guard steps != .zero else {
+      return []
+    }
+    let row = modifiers
+    let shifted = held.contains(.shift) ? row : steps > .zero ? row.subtracting(.shift) : row.union(.shift)
+    var keys = flips(from: row, to: shifted, held: held)
+    for _ in 0..<abs(steps) {
+      switcherSteps += 1
+      keys += tap(KeyCode.tab, shifted.union(held))
+    }
+    return keys + flips(from: shifted, to: row, held: held)
+  }
+
+  /// The stroke on the pad that slid ended: the next counts its steps afresh.
+  mutating func switcherStrokeEnded() {
+    switcher?.strokeEnded()
+  }
+
+  /// The command chosen on the panel since this was last asked, to go now (``run(_:held:)``).
+  ///
+  /// - Returns: The command; nil for none.
+  mutating func takeCommand() -> MacCommand? {
+    defer { chosen = nil }
+    return chosen
+  }
+
+  /// One of the Mac's commands goes with its own modifiers alone: the row's others come up and the ones it needs go
+  /// down, its letter is typed, then the row's modifiers go back as they stand once a once is used up. So ⇧ latched or
+  /// locked never turns Undo into Redo, and the Mac refuses a letter that would lock it or log out of it whatever a
+  /// hardware keyboard holds. Switch Apps ends first.
+  ///
+  /// - Parameters:
+  ///   - command: The command.
+  ///   - held: The modifiers a hardware keyboard holds.
+  /// - Returns: How it goes.
+  mutating func run(_ command: MacCommand, held: Modifiers) -> MacCommandPress {
+    let (letter, with) = MacCommandKeys.chord(command)
+    var before = interrupt(held: held)
+    let row = modifiers
+    // The row presses what the chord needs and a hardware keyboard doesn't hold.
+    let during = with.subtracting(held)
+      .union(row.intersection(with))
+    before += flips(from: row, to: during, held: held)
+    if letter == nil {
+      before += tap(KeyCode.tab, during.union(held))
+    }
+    for key in latches.keys {
+      latches[key]?.use()
+    }
+    let after = flips(from: during, to: modifiers, held: held)
+    return MacCommandPress(before: before, letter: letter.map(String.init), after: after)
   }
 
   /// Whether a key held on the row repeats: the arrows, ⌫, ⌦, Page Up and Page Down, which move through text. Esc, Tab,
@@ -462,6 +714,45 @@ nonisolated struct KeyRowPresses {
     }
   }
 
+  // A command chosen on the panel: Paste as the row's, any other to go next.
+  private mutating func pick(_ command: MacCommand) {
+    if command == .paste {
+      panelPasted = true
+    } else {
+      chosen = command
+    }
+  }
+
+  // The row's modifiers going from `before` to `after` on the Mac: the ups first, then the downs, each with the
+  // modifiers down with it.
+  private func flips(from before: Modifiers, to after: Modifiers, held: Modifiers) -> [Key] {
+    var now = before
+    var keys: [Key] = []
+    for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !after.contains(modifier.modifier) {
+      now.remove(modifier.modifier)
+      if let code = Self.code(modifier.key), let up = Key(code: code, down: false, modifiers: now.union(held)) {
+        keys.append(up)
+      }
+    }
+    for modifier in Self.rowModifiers where after.contains(modifier.modifier) && !before.contains(modifier.modifier) {
+      now.insert(modifier.modifier)
+      if let code = Self.code(modifier.key), let down = Key(code: code, down: true, modifiers: now.union(held)) {
+        keys.append(down)
+      }
+    }
+    return keys
+  }
+
+  // The panel, ⌘'s still hold, the panel's Paste and Switch Apps' slide are all forgotten.
+  private mutating func forgetCommands() {
+    panel = nil
+    commandLanding = nil
+    commandShared = false
+    chosen = nil
+    panelPasted = false
+    switcher = nil
+  }
+
   // F1 to F19's codes, by number.
   private static func function(_ number: Int) -> UInt16? {
     let row = KeyCode.functionRow + KeyCode.laterFunctionRow
@@ -518,6 +809,11 @@ nonisolated struct KeyRowPresses {
   private mutating func press(modifier key: KeyRowKey, at time: Duration, held: Modifiers) -> [Key] {
     if key == .command, isSwitching {
       return endSwitch(held: held)
+    }
+    if key == .command, panel != nil {
+      // A tap on ⌘ while the panel is open only closes it.
+      panel = nil
+      return []
     }
     let before = modifiers
     latches[key]?.press(at: time)

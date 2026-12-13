@@ -1,8 +1,9 @@
 import EchoFront
+import EchoUI
 
 /// The person's choices for the keys that go to the Mac, as Settings keeps them: the control shortcut, whether ⌥Tab
-/// and ⌥Space go as ⌘Tab and ⌘Space, whether ⌘. goes as Esc, the person's own shortcuts for the keys row, and the
-/// key that makes a trackpad's swipe the Mac's.
+/// and ⌥Space go as ⌘Tab and ⌘Space, whether ⌘. goes as Esc, the person's own shortcuts for the keys row, the Mac's
+/// commands its ⌘ shows when held, and the key that makes a trackpad's swipe the Mac's.
 nonisolated struct KeyboardChoice: Equatable, Sendable {
   /// The control shortcut.
   var shortcut = ControlShortcut.standard
@@ -12,6 +13,8 @@ nonisolated struct KeyboardChoice: Equatable, Sendable {
   var periodEscapes = true
   /// The person's own shortcuts for the keys row.
   var shortcuts: [RowShortcut] = []
+  /// The Mac's commands the panel over the pad shows while the row's ⌘ is held, in order.
+  var commands = CommandPanel.standard
   /// The key that, held, makes a trackpad's two-finger swipe the Mac trackpad's three-finger one.
   var swipeKey = SwipeKey.control
 }

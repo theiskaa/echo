@@ -110,8 +110,10 @@ enum KeyRowFit {
     CGFloat(count) * cell + KeyRowLayout.padding * 2
   }
 
-  /// The row's layout. Where its cards fit side by side, every key shows; where they don't, the middle takes the room
-  /// the side cards leave it and scrolls, whole keys and the cut of the next. Where the middle would show fewer than
+  /// The row's layout. Where its cards fit side by side, every key shows, and where the room has little to spare, as an
+  /// upright phone's, the cells share it, so the row reaches the room's edges as the picture and the typing row do;
+  /// where they don't fit, the middle takes the room the side cards leave it and scrolls, whole keys and the cut of
+  /// the next. Where the middle would show fewer than
   /// two keys whole, the left card's keys join it in the person's order.
   ///
   /// - Parameters:
@@ -135,7 +137,7 @@ enum KeyRowFit {
       cards.map { card($0.count, cell: row.cell) }
       .reduce(gaps, +)
     if needed <= width {
-      return row
+      return spread(row, spare: width - needed)
     }
     let three = scrolling(row, width: width)
     if !left.isEmpty, three.whole >= 2 {
@@ -170,21 +172,40 @@ enum KeyRowFit {
     return min(max(1, Int(fits.rounded(.down))), KeyRowLayout.trayColumnsMost)
   }
 
-  /// More's tray, line by line, in the person's order: as few lines as the tray's cells allow, the keys shared among
-  /// them so two lines differ by one key at most, the longer first. Where a line holds three cells or more, no key
-  /// stands alone; at two, an odd count leaves one.
+  /// How many cells across a line of the panel of the Mac's commands holds at the row's width: as More's tray, and
+  /// ``KeyRowLayout/panelColumnsMost`` at most.
+  ///
+  /// - Parameters:
+  ///   - width: The panel's room across, as the row's.
+  ///   - key: A key's height, as scaled.
+  /// - Returns: How many.
+  static func panelColumns(width: CGFloat, key: CGFloat) -> Int {
+    min(trayColumns(width: width, key: key), KeyRowLayout.panelColumnsMost)
+  }
+
+  /// A line of the panel of the Mac's commands, down: a symbol over a name over its keys.
+  ///
+  /// - Parameter key: A key's height, as scaled.
+  /// - Returns: Its height.
+  static func panelLine(key: CGFloat) -> CGFloat {
+    Self.key(key) * KeyRowLayout.panelLine
+  }
+
+  /// More's tray, line by line, in the person's order, or the panel of the Mac's commands: as few lines as the tray's
+  /// cells allow, the keys shared among them so two lines differ by one key at most, the longer first. Where a line
+  /// holds three cells or more, no key stands alone; at two, an odd count leaves one.
   ///
   /// - Parameters:
   ///   - keys: More's keys, in order.
   ///   - cells: The most cells a line holds, one at least.
   /// - Returns: The lines.
-  static func tray(_ keys: [KeyRowKey], cells: Int) -> [[KeyRowKey]] {
+  static func tray<Item>(_ keys: [Item], cells: Int) -> [[Item]] {
     let count = (keys.count + cells - 1) / cells
     guard count > .zero else {
       return []
     }
     let (across, longer) = keys.count.quotientAndRemainder(dividingBy: count)
-    var lines: [[KeyRowKey]] = []
+    var lines: [[Item]] = []
     var rest = keys[...]
     for line in 0..<count {
       let length = across + (line < longer ? 1 : .zero)
@@ -202,7 +223,7 @@ enum KeyRowFit {
   ///   - key: A key's height, as scaled.
   ///   - lines: Its lines (``tray(_:cells:)``), the first as long as any.
   /// - Returns: The width.
-  static func trayCell(width: CGFloat, key: CGFloat, lines: [[KeyRowKey]]) -> CGFloat {
+  static func trayCell<Item>(width: CGFloat, key: CGFloat, lines: [[Item]]) -> CGFloat {
     let shared = (width - KeyRowLayout.padding * 2) / CGFloat(max(lines.first?.count ?? 1, 1))
     return max(min(shared, Self.key(key) * KeyRowLayout.trayCellMost), cell(key))
   }
@@ -216,6 +237,18 @@ enum KeyRowFit {
   /// - Returns: Its height.
   static func trayLine(key: CGFloat, named: Bool) -> CGFloat {
     Self.key(key) * (named ? KeyRowLayout.trayLine : 1)
+  }
+
+  // The row whose cards fit with `spare` left: each cell takes its share where none grows past a key's height, which a
+  // square cell reaches; with more to spare the cells keep their width and the cards stand centred.
+  private static func spread(_ row: Layout, spare: CGFloat) -> Layout {
+    let count = CGFloat(row.keys.count)
+    guard count > .zero, spare <= (row.key - row.cell) * count else {
+      return row
+    }
+    var row = row
+    row.cell += spare / count
+    return row
   }
 
   // The row across its whole width, the middle taking what the side cards leave it: as many keys whole as leave the

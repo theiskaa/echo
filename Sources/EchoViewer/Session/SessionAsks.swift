@@ -6,6 +6,8 @@ import EchoWire
 /// picture starts capped, and the same one again isn't told twice.
 struct SessionAsks {
   private var viewport: Viewport?
+  // The last viewport the shared Mac was told in this session.
+  private var told: Viewport?
   private var cap: FrameCap?
   private var focus: Bool?
   // The cap the shared Mac holds in this session: 60 until it is told another.
@@ -27,6 +29,11 @@ struct SessionAsks {
   /// - Parameter viewport: The display and the pixels the window now shows it in.
   mutating func resize(_ viewport: Viewport) {
     self.viewport = viewport
+  }
+
+  /// The picture is asked for again: the last viewport told goes again, unless a newer one waits.
+  mutating func askAgain() {
+    viewport = viewport ?? told
   }
 
   /// At most this many new pictures a second are wanted from now on: the newest stands.
@@ -67,6 +74,7 @@ struct SessionAsks {
     }
     if let viewport {
       self.viewport = nil
+      told = viewport
       return .viewport(viewport)
     }
     return nil

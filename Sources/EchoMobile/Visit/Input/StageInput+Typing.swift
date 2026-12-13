@@ -27,6 +27,10 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
+    // Q while Switch Apps is held quits the app picked in the Mac's switcher, and is never text here.
+    if text.lowercased() == "q", keys.quitPicked() {
+      return
+    }
     // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
     if hold.line, !buffer.secret, text.count == 1, let character = text.first,
       TextSending.key(character) == KeyCode.returnKey
@@ -50,13 +54,24 @@ extension StageInput {
     }
   }
 
+  /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
+  /// standing for the Mac's own text before its caret, which was never typed here: the keyboard repeats a held Delete
+  /// only while its caret isn't at the text's start, and stops it after the first Delete otherwise, so a held Delete
+  /// would stop as soon as nothing typed here is left. At the start otherwise, and just after a Delete took the last
+  /// of the text waiting here, so that held Delete stops there.
+  var keyboardStart: Int {
+    controlling && deletesOnMac && !emptiedWaiting ? -1 : .zero
+  }
+
   /// Delete from the keyboard; in Line, only ever on the line, never on the Mac.
   func typeDelete() {
-    guard !hold.line || buffer.secret || !buffer.unsent.isEmpty else {
+    guard deletesOnMac || !buffer.unsent.isEmpty else {
       return
     }
     logged("deleteBackward") {
+      let waited = !buffer.unsent.isEmpty
       go(buffer.deleteBackward())
+      emptiedWaiting = waited && buffer.unsent.isEmpty
     }
   }
 
@@ -202,6 +217,7 @@ extension StageInput {
     focusTurn = nil
     hold = HeldText()
     buffer = TypingBuffer()
+    emptiedWaiting = false
     tellTyped()
   }
 
@@ -236,6 +252,12 @@ extension StageInput {
         plainly(deletes: deletes, text)
       }
     }
+  }
+
+  // Whether the keyboard's Delete goes on to the Mac once nothing here is left to delete: in Live, and in a password
+  // field, of which nothing is kept here.
+  private var deletesOnMac: Bool {
+    !hold.line || buffer.secret
   }
 
   // Text with nothing held on the Mac, after Switch Apps' ⌘ goes up.
@@ -281,7 +303,7 @@ extension StageInput {
   private func logged(_ call: StaticString, typed: String = "", range: Range<Int>? = nil, _ body: () -> Void) {
     #if DEBUG
       let length = typed.utf16.count
-      let hadText = buffer.length > .zero
+      let hadText = keyboardStart < buffer.length
       let reachesTail = range.map { $0.lowerBound < buffer.tail.utf16.count } ?? false
       let before = keys.deleteRun
       let at = elapsed() / .milliseconds(1)

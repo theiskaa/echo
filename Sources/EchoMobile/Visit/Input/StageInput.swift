@@ -106,6 +106,9 @@ final class StageInput {
   var typed = TypingShown()
   /// The text the on-screen keyboard reads and writes.
   @ObservationIgnored var buffer = TypingBuffer()
+  /// Whether the keyboard's last Delete took the last of the text waiting here, so a held Delete stops there and goes
+  /// on into the Mac's field, which that text may not have been typed for, only as a new press.
+  @ObservationIgnored var emptiedWaiting = false
   /// When typed text waits rather than going, which the text follows.
   @ObservationIgnored var hold = HeldText() {
     didSet {
@@ -246,8 +249,12 @@ final class StageInput {
   /// - Returns: Whether it goes on to the system.
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
-    note(.keyOrClick)
-    if line, typing, !secret, LinePress.edits(press) {
+    // While Switch Apps is held the row stays as it is, so the switcher keeps its ⌘, and a key goes to the Mac.
+    let switching = keys.holdsSwitcher
+    if !switching {
+      note(.keyOrClick)
+    }
+    if !switching, line, typing, !secret, LinePress.edits(press) {
       lineKeys.insert(press.usage)
       return true
     }

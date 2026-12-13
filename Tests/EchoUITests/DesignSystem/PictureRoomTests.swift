@@ -89,4 +89,90 @@ struct PictureRoomTests {
     #expect(room.fitting == CGSize(width: 400, height: 0))
     #expect(room.cover == .zero)
   }
+
+  // A Mac's screen at 16:10, and the picture's room on an upright iPad.
+  private let wide = CGSize(width: 2560, height: 1600)
+  private let upright = CGSize(width: 804, height: 1096)
+
+  // Where the keys row's top stands in the room, risen as the room says.
+  private func rowTop(_ room: PictureRoom, display: CGSize) -> CGFloat {
+    room.whole.height - room.keyboard - room.rowRise(display: display) - row
+  }
+
+  @Test("a picture with a deck under it stands at the top, and the row stays at the room's foot")
+  func deckAtTop() {
+    let room = PictureRoom(whole: upright, row: row, deck: true)
+    #expect(room.standsAtTop(display: wide))
+    #expect(room.fitted(display: wide) == PictureFit.frame(display: wide, in: room.fitting, top: true))
+    #expect(room.rowRise(display: wide) == .zero)
+  }
+
+  @Test("a picture with nothing under it centres with its row, the two one block a gap apart")
+  func centresWithRow() {
+    let room = PictureRoom(whole: upright, row: row)
+    let frame = room.fitted(display: wide)
+    let top = rowTop(room, display: wide)
+    #expect(!room.standsAtTop(display: wide))
+    #expect(frame.width == upright.width)
+    #expect(top - frame.maxY == PictureRoom.gap)
+    #expect(abs(frame.minY - (upright.height - top - row)) <= 1)
+    #expect(frame.minY > .zero)
+  }
+
+  @Test("with the row hidden a picture with nothing under it centres alone")
+  func centresAlone() {
+    let room = PictureRoom(whole: upright)
+    let frame = room.fitted(display: wide)
+    #expect(abs(frame.midY - upright.height / 2) <= 1)
+    #expect(room.rowRise(display: wide) == .zero)
+  }
+
+  @Test(
+    "a deck asked for stands the picture at the top only where the room has one under it",
+    arguments: displays,
+    rooms
+  )
+  func deckOnlyWithRoom(display: CGSize, whole: CGSize) {
+    let room = PictureRoom(whole: whole, row: row, deck: true)
+    let top = PictureFit.frame(display: display, in: room.fitting, top: true)
+    let hasDeck = DeckRule.frame(in: room.fitting, picture: top) != nil
+    #expect(room.standsAtTop(display: display) == hasDeck)
+  }
+
+  @Test("beside the rail the picture stands at the top, with or without a deck")
+  func besideRail() {
+    for deck in [false, true] {
+      let room = PictureRoom(whole: upright, rail: .leading, deck: deck)
+      #expect(room.standsAtTop(display: wide))
+      #expect(room.fitted(display: wide).minY == .zero)
+    }
+  }
+
+  @Test("with a keyboard up the block centres in the room above it where it fits, and stands at the top where not")
+  func keyboardUp() {
+    let bar = PictureRoom(whole: upright, row: row, keyboard: 60)
+    let frame = bar.fitted(display: wide)
+    let top = rowTop(bar, display: wide)
+    #expect(top - frame.maxY == PictureRoom.gap)
+    #expect(abs(frame.minY - (upright.height - bar.keyboard - top - row)) <= 1)
+    let phone = PictureRoom(whole: CGSize(width: 386, height: 500), row: row, keyboard: 300)
+    #expect(phone.standsAtTop(display: wide))
+    #expect(phone.fitted(display: wide).minY == .zero)
+    #expect(phone.rowRise(display: wide) == .zero)
+  }
+
+  @Test("before the display's shape is known the picture has the fitting room and the row stays at its foot")
+  func unknownShape() {
+    let room = PictureRoom(whole: upright, row: row)
+    #expect(room.fitted(display: .zero) == CGRect(origin: .zero, size: room.fitting))
+    #expect(room.rowRise(display: .zero) == .zero)
+  }
+
+  @Test("a card's room is the fitting room where the picture fits, and the whole room at 100%")
+  func cardRoom() {
+    let room = PictureRoom(whole: upright, row: row, deck: true)
+    #expect(room.card(room.fitting, fits: true).whole == upright)
+    #expect(room.card(upright, fits: false).whole == upright)
+    #expect(room.card(room.fitting, fits: true).deck)
+  }
 }

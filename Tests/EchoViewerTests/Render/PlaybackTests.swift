@@ -52,4 +52,21 @@ struct PlaybackTests {
     #expect(await playback.redraw())
     await draws.next()
   }
+
+  @Test(
+    "a picture the sink takes is told drawn, and one it doesn't take is not",
+    .enabled(if: Frame.pictureDecodes)
+  )
+  func drawnOnlyWhenTaken() async {
+    let playback = Playback(clock: ManualClock(), now: { Self.start })
+    let takes = Recorder<Bool>()
+    await playback.use(PictureSink { _, _, _ in takes.last == true })
+    let drawn = Recorder<Int>()
+    let decoded = await playback.present(.picture(id: 1), draws: true, drawn: { drawn.record(1) }, shown: { _, _ in })
+    #expect(decoded)
+    #expect(drawn.all.isEmpty)
+    takes.record(true)
+    #expect(await playback.redraw { drawn.record(2) })
+    #expect(drawn.all == [2])
+  }
 }

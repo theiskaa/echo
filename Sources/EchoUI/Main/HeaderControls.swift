@@ -14,6 +14,9 @@ struct HeaderControls<More: View>: View {
   /// How Watch and Control show: as two segments among the controls, or, folded into one menu, as one button beside it
   /// or in it.
   var modeSwitch = ModeSwitch.segments
+  /// Whether the segments stand on a bar of the middle width (``MobileBarLayout/middle``): the display as its symbol,
+  /// Watch · Control as theirs.
+  var middle = false
   let send: (MainEvent) -> Void
   /// What the folded menu holds after the controls.
   @ViewBuilder let more: More
@@ -26,7 +29,9 @@ struct HeaderControls<More: View>: View {
       menu
     } else {
       ViewThatFits(in: .horizontal) {
-        controls(iconsOnly: false, full: true)
+        if !middle {
+          controls(iconsOnly: false, full: true)
+        }
         controls(iconsOnly: true, full: true)
         controls(iconsOnly: true, full: false)
       }
@@ -87,22 +92,35 @@ struct HeaderControls<More: View>: View {
     }
   }
 
+  // The display's menu: its name beside its symbol, also where a bar would show a label's symbol alone; on a bar of the
+  // middle width its symbol alone, in a round face, still named.
   private func displayMenu(_ shown: String) -> some View {
     Menu {
       DisplayPicker(state: state, shown: shown, send: send)
     } label: {
-      // Its name always shows beside its symbol, also where a bar would show a label's symbol alone.
-      Label(shown, systemImage: "display")
-        .labelStyle(.titleAndIcon)
-        .font(Typography.callout)
-        .padding(.horizontal, Spacing.m)
-        .controlHeight(ViewerLayout.control)
-        .contentShape(ControlTouch.capsule)
+      if middle {
+        Image(systemName: Self.displaySymbol)
+          .font(.system(size: ViewerLayout.icon))
+          .frame(width: ViewerLayout.control, height: ViewerLayout.control)
+          .contentShape(ControlTouch.circle)
+          .accessibilityLabel(shown)
+      } else {
+        Label(shown, systemImage: Self.displaySymbol)
+          .labelStyle(.titleAndIcon)
+          .font(Typography.callout)
+          .padding(.horizontal, Spacing.m)
+          .controlHeight(ViewerLayout.control)
+          .contentShape(ControlTouch.capsule)
+      }
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
     .controlFace(in: .capsule)
     .fixedSize()
+  }
+
+  private static var displaySymbol: String {
+    "display"
   }
 
   private static var statsSymbol: String {
@@ -138,14 +156,16 @@ extension HeaderControls where More == EmptyView {
   ///   - state: What they draw.
   ///   - pulse: Bumped when the person clicks the picture while watching.
   ///   - modeSwitch: How Watch and Control show.
+  ///   - middle: Whether the segments stand on a bar of the middle width.
   ///   - send: Receives what the person does.
   init(
     state: ViewerChromeState,
     pulse: Int,
     modeSwitch: ModeSwitch = .segments,
+    middle: Bool = false,
     send: @escaping (MainEvent) -> Void
   ) {
-    self.init(state: state, pulse: pulse, modeSwitch: modeSwitch, send: send) {
+    self.init(state: state, pulse: pulse, modeSwitch: modeSwitch, middle: middle, send: send) {
       EmptyView()
     }
   }

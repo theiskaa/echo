@@ -337,11 +337,9 @@
       state.selected = nil
       state.stage = .ground
       state.home.looking = looking ? "Looking for your Macs…" : nil
-      state.home.empty = looking ? nil : homeEmpty
-      if !looking {
-        state.home.add = homeScanCode
-        state.home.addLabelled = true
-      }
+      state.home.empty = homeEmpty
+      state.home.add = homeScanCode
+      state.home.addLabelled = true
       return state
     }
 

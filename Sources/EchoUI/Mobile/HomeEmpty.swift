@@ -3,6 +3,8 @@ import SwiftUI
 /// The home on iOS while this device knows no Mac: the app's icon, the title and what pairing gives, then what to do on
 /// the Mac in two numbered steps, and at the foot, at the thumb, the way to the page for adding a Mac where the button
 /// floating under it scans, and over it why the camera can't scan, with Open Settings where the person can change that.
+/// Under the steps it says while a look is under way, in a place kept while no Mac is found, so a look starting or
+/// ending moves nothing.
 /// Where that page already shows beside the home it holds the buttons and says why, so they don't show here. It takes
 /// the whole height it is given, its words standing above the middle; in a low, wide room, as on a phone held sideways,
 /// its words stand beside the steps and buttons instead, so all is in sight at once.
@@ -12,6 +14,11 @@ struct HomeEmpty: View {
   let actions: Bool
   /// Whether its words stand beside its steps and buttons rather than over them.
   var sideBySide = false
+  /// That a look is under way, said under the steps; nil while none is.
+  var looking: String?
+  /// Whether the place under the steps that says a look is under way is kept: while no Mac is found nearby, so the
+  /// look starting and ending moves nothing.
+  var holdsLooking = false
   let send: (MobileEvent) -> Void
 
   var body: some View {
@@ -28,6 +35,7 @@ struct HomeEmpty: View {
         .accessibilitySortPriority(1)
         VStack(spacing: Spacing.l) {
           steps
+          lookingSlot
           if actions {
             buttons
           }
@@ -39,6 +47,7 @@ struct HomeEmpty: View {
         Spacer(minLength: .zero)
         intro
         steps
+        lookingSlot
         Spacer(minLength: .zero)
         if actions {
           VStack(spacing: Spacing.l) {
@@ -74,6 +83,18 @@ struct HomeEmpty: View {
       ForEach(Array(empty.steps.enumerated()), id: \.offset) { index, step in
         HomeStep(number: index + 1, text: step)
       }
+    }
+  }
+
+  // That a look is under way, in the place kept for it under the steps.
+  @ViewBuilder private var lookingSlot: some View {
+    if holdsLooking {
+      StateSlot(value: looking) { looking in
+        if let looking {
+          LookingRow(title: looking)
+        }
+      }
+      .frame(maxWidth: .infinity, minHeight: ControlLayout.macRow)
     }
   }
 

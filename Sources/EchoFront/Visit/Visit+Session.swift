@@ -16,6 +16,8 @@ extension Visit {
     case keyRepeat(NewestPace)
     case refused(SystemAction)
     case tailnetMacs(KeyHash, [TailnetMac])
+    // The visit offers the session's picture to the surface again.
+    case placeAgain
   }
 
   // One session while the visit hears it: whose it is, its own way to the picture, and how a placed picture asks to be
@@ -84,10 +86,12 @@ extension Visit {
     let sessionGate = PictureGate(within: gate, byGeneration: front.surface.started != nil)
     self.sessionGate = sessionGate
     placed = nil
+    placeAgain = { report.yield(.placeAgain) }
     defer {
       sessionGate.shut()
       if self.sessionGate === sessionGate {
         self.sessionGate = nil
+        placeAgain = nil
       }
     }
     let (redrawAsks, askRedraw) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -239,6 +243,10 @@ extension Visit {
       // Only the visit on screen keeps a list: a session left to finish its clipboard can't bring back one dropped.
       if isCurrent {
         front.tailnetMacs?(key, macs)
+      }
+    case .placeAgain:
+      if isCurrent, case .connected(let watching) = state.phase {
+        await place(.connected(watching), in: hearing)
       }
     }
   }

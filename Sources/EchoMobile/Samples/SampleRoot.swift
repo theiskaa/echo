@@ -80,6 +80,7 @@
             slow: sample.slow
           )
           pane = made
+          made.zoomsToType = sample.zoomsToType
           let side = PadPlacesState(leftHanded: sample.left)
           places = side
           made.padPlaces = { side }
@@ -111,12 +112,17 @@
       pane?.still.want(live.still)
     }
 
-    // The device the samples are drawn for: the one it runs on.
+    // The device the samples are drawn for: the one it runs on, with fingers pointing as the launch asks.
     private var device: SampleDevice {
-      switch kind.here {
-      case .iPhone: .iPhone
-      case .iPad, .mac: .iPad
+      let here: SampleDevice =
+        switch kind.here {
+        case .iPhone: .iPhone
+        case .iPad, .mac: .iPad
+        }
+      guard let pointing = sample.pointing.flatMap(TouchMode.init(rawValue:)) else {
+        return here
       }
+      return here.pointing(trackpad: pointing == .trackpad)
     }
 
   }

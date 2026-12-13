@@ -14,7 +14,7 @@ struct MobileMacPage: View {
   var body: some View {
     SheetPage(title: mac.name) {
       FormGroup(look: .sheet) {
-        FormRow(symbol: mac.symbol, title: mac.name) {
+        FormRow(symbol: mac.symbol, isDevice: true, title: mac.name) {
           Button(state.edit) { send(.editMac(mac.id)) }
             .buttonStyle(.capsule(.quiet, .small))
             .macEditor(state.editor, for: .mac(mac.id), at: .onPage, arrowEdge: .top) {

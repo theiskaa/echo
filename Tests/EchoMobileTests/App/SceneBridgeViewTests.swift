@@ -134,14 +134,29 @@
     @Test("Echo's keyboard floating is told where it stands each time it moves, at the same height, and gone docked")
     func floatingKeyboard() throws {
       try joined { _, window, scene in
-        let first = CGRect(x: 100, y: 200, width: 320, height: 260)
-        let moved = first.offsetBy(dx: 200, dy: 40)
+        // Inside the window at any screen's size, a phone's as an iPad's.
+        let bounds = scene.screen.bounds
+        let first = CGRect(x: bounds.minX + bounds.width / 8, y: 200, width: bounds.width / 2, height: 260)
+        let moved = first.offsetBy(dx: bounds.width / 4, dy: 40)
         floating(first, on: scene.screen)
         floating(moved, on: scene.screen)
         keyboard(UIResponder.keyboardWillChangeFrameNotification, tall: letters, on: scene.screen)
         let expected = [first, moved].map { window.convert($0, from: scene.screen.coordinateSpace) }
         #expect(floats.all == expected + [nil])
         #expect(rooms.all == [Room(height: letters, seconds: seconds)])
+      }
+    }
+
+    @Test("Echo's keyboard floating past the window's side is told only where it stands over the window")
+    func floatingPastSide() throws {
+      try joined { _, window, scene in
+        let bounds = scene.screen.bounds
+        let past = CGRect(x: bounds.maxX - bounds.width / 4, y: 200, width: bounds.width / 2, height: 260)
+        floating(past, on: scene.screen)
+        let over = window.convert(past, from: scene.screen.coordinateSpace)
+          .intersection(window.bounds)
+        #expect(floats.all == [over])
+        #expect(over.width == bounds.width / 4)
       }
     }
 

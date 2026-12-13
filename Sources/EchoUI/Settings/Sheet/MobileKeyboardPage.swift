@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Keyboard in Settings on iOS, one page for every device: the control shortcut first on the Mac's card, as the Mac's
-/// Keyboard has it; then the way to Customize Keys, when the keys row shows and whether its keys play haptics; and,
-/// under Hardware Keyboard, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and the key that makes a trackpad's
-/// swipe the Mac's. Every row has its tile, as the Mac's rows do, and each group its note under it. The card's
-/// recorder is the view given, which takes the next key typed while the card waits.
+/// Keyboard has it; then the way to Customize Keys, when the keys row shows and whether its keys play haptics; Zoom to
+/// Type, in a group of its own; and, under Hardware Keyboard, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and
+/// the key that makes a trackpad's swipe the Mac's. Every row has its tile, as the Mac's rows do, and each group its
+/// note under it. The card's recorder is the view given, which takes the next key typed while the card waits.
 struct MobileKeyboardPage<Recorder: View>: View {
   let state: MobileKeyboardSettingsState
   let title: String
@@ -26,6 +26,9 @@ struct MobileKeyboardPage<Recorder: View>: View {
         if let haptics = state.haptics {
           SwitchRow(row: haptics) { send(.haptics($0)) }
         }
+      }
+      FormGroup(look: .sheet) {
+        SwitchRow(row: state.zoomToType) { send(.zoomToType($0)) }
       }
       FormGroup(title: state.hardwareKeyboard, footnote: state.hardwareFootnote, look: .sheet) {
         SwitchRow(row: state.remaps) { send(.remaps($0)) }

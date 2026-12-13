@@ -2,13 +2,15 @@ import SwiftUI
 
 /// One row of a ``FormGroup``: a tile, a name with one line under it, and a control at the end, in the group's look.
 /// Its name is words, in the look's type, or a view that takes the row's room, such as a field to type in. Its tile is
-/// the look's, or, in a colour of its own, an icon with the symbol filled in white, as on Settings' first page on iOS.
+/// the look's, a device's round one, or a section's icon in its own look, as on Settings' first page on iOS.
 /// Where text grows, the tile grows with it, less than the words; at an accessibility size the control goes under the
 /// name where the two don't fit side by side, so neither breaks inside a word.
 struct FormRow<Name: View, Trailing: View>: View {
   var symbol: String?
-  /// The tile's colour, for an icon of its own; nil for the look's tile.
-  var tint: Color?
+  /// The icon's look, for a section's icon of its own; nil for the look's tile.
+  var icon: TileLook?
+  /// Whether the symbol is a device's, as a Mac's, which keeps a round tile where a setting's is an icon.
+  var isDevice = false
   var detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
   var dot: Color?
@@ -46,14 +48,17 @@ struct FormRow<Name: View, Trailing: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  // The look's tile, or an icon in the row's own colour with the symbol in white.
+  // A section's icon in its own look; a device's round tile at the look's side, where a setting's is an icon; or the
+  // look's tile.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
-    if let tint {
+    if let icon {
+      IconTile(symbol: symbol, look: icon, side: IconLayout.icon * tileScale)
+    } else if isDevice && look.tileShape == .icon {
       Tile(
         symbol: symbol,
-        side: IconLayout.icon * tileScale,
-        shape: .icon,
-        background: tint
+        side: look.tile * tileScale,
+        iconSize: look.tile * FormLook.deviceSymbolShare * tileScale,
+        shape: .circle
       )
     } else {
       Tile(
@@ -113,7 +118,8 @@ extension FormRow where Name == Text {
   /// A row with its name in words.
   init(
     symbol: String? = nil,
-    tint: Color? = nil,
+    icon: TileLook? = nil,
+    isDevice: Bool = false,
     title: String,
     detail: String? = nil,
     dot: Color? = nil,
@@ -121,7 +127,15 @@ extension FormRow where Name == Text {
     hint: String? = nil,
     @ViewBuilder trailing: () -> Trailing
   ) {
-    self.init(symbol: symbol, tint: tint, detail: detail, dot: dot, detailIsWarning: detailIsWarning, hint: hint) {
+    self.init(
+      symbol: symbol,
+      icon: icon,
+      isDevice: isDevice,
+      detail: detail,
+      dot: dot,
+      detailIsWarning: detailIsWarning,
+      hint: hint
+    ) {
       Text(title)
     } trailing: {
       trailing()

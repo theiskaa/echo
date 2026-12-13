@@ -29,6 +29,10 @@ public actor ViewerSession {
   static let healthEvery = 10
   // Silence is judged four times a second, against the thresholds of ``StallRule``.
   static let silenceCheck = Duration.milliseconds(250)
+  // How long the picture asked for again waits for the Mac's answer before what kept it away shows again: well past the
+  // time a Mac takes to start a picture or say it couldn't, so a Mac with nothing to answer leaves the person a button
+  // to press rather than Connecting for good.
+  package static let retryLasts = Duration.seconds(10)
 
   let identity: Identity
   let name: String
@@ -69,6 +73,8 @@ public actor ViewerSession {
   let counting = Mutex(LinkTally?.none)
   var watching: Watching?
   private var published: Watching?
+  // Counts the person's asks for the picture again, so only the latest one's wait for an answer acts.
+  var retries = 0
   var clocks = ClockAlignment()
   var stats = Stats()
   var tries = KeyFrameTries()

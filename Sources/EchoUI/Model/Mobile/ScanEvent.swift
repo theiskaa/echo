@@ -9,6 +9,9 @@ public enum ScanEvent: Equatable, Sendable {
   case cancel
   /// Other ways to add a Mac, on the home with no Mac: opens the sheet at its full height, the other ways in sight.
   case otherWays
+  /// Type Your Mac's Name, under the camera: the sheet stands at its full height with the field for a Mac's name ready
+  /// to type in.
+  case typeName
   /// The camera couldn't start, or stopped by itself.
   case failed
 }

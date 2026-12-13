@@ -87,6 +87,29 @@ struct KeyRowFitTests {
     #expect(row.cut == .zero)
   }
 
+  @Test(
+    "on an upright iPhone the standard row's cells share what is left, so it reaches its room's edges",
+    arguments: [377, 386, 424]
+  )
+  func phoneSpreads(width: Int) {
+    let row = KeyRowFit.layout(
+      width: CGFloat(width),
+      key: key,
+      left: [],
+      middle: [.escape, .tab, .control, .option, .shift, .command, .paste],
+      right: [.more, .arrows, .keyboard]
+    )
+    #expect(abs(sum(row) - CGFloat(width)) < 0.001)
+    #expect(row.cell >= cell)
+    #expect(row.cell <= row.key)
+  }
+
+  @Test("with more to spare than a key's height lets each cell take, the cells keep their width and stand centred")
+  func wideKeepsCells() {
+    #expect(layout(600).cell == cell)
+    #expect(layout(1000).cell == cell)
+  }
+
   @Test("the left card keeps both its keys while the middle shows two whole, upright and sideways alike")
   func leftKeepsItsKeys() {
     for width in [CGFloat(320), 390, 874, 1180] {
@@ -196,7 +219,7 @@ struct KeyRowFitTests {
 
   @Test("a tray of one key is one line")
   func oneKeyTray() {
-    #expect(KeyRowFit.tray([.customize], cells: 8) == [[.customize]])
+    #expect(KeyRowFit.tray([KeyRowKey.customize], cells: 8) == [[.customize]])
   }
 
   @Test("a key grows with the text up to the most a key takes, and never under the touch minimum")

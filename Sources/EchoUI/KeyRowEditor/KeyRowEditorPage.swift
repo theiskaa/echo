@@ -4,8 +4,8 @@ import SwiftUI
 /// saying whether its middle scrolls there; the left card's keys, the middle's and More's, each ready to drag into a
 /// new order or remove, with a menu that moves it to another part; More, which stays, and the switch for the arrows;
 /// the keys in no part, in their groups, each with a plus that adds it to the middle and, held, a menu of the parts it
-/// can go to; and Reset to Default, which asks first. VoiceOver moves a key up or down its part, to another part, or
-/// off the row, from the key's actions.
+/// can go to; the Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default, which
+/// asks first. VoiceOver moves a key up or down its part, to another part, or off the row, from the key's actions.
 struct KeyRowEditorPage: View {
   let state: KeyRowEditorState
   let send: (KeyRowEditorEvent) -> Void
@@ -31,6 +31,7 @@ struct KeyRowEditorPage: View {
       } footer: {
         Text(state.rightFootnote)
       }
+      commands
       keysToAdd
       Section {
         Button(state.reset, role: .destructive) { asksReset = true }
@@ -71,6 +72,33 @@ struct KeyRowEditorPage: View {
         Text(part.title)
       } footer: {
         Text(part.footnote)
+      }
+    }
+  }
+
+  // The Mac's commands, each with its switch that puts it on the panel shown while ⌘ is held or takes it off.
+  @ViewBuilder private var commands: some View {
+    if !state.commands.isEmpty {
+      Section {
+        ForEach(state.commands) { command in
+          Toggle(isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) })) {
+            Label {
+              HStack(spacing: Spacing.s) {
+                Text(command.item.name)
+                Spacer(minLength: .zero)
+                Text(command.item.keys)
+                  .foregroundStyle(.secondary)
+                  .accessibilityLabel(command.item.spoken)
+              }
+            } icon: {
+              Image(systemName: command.item.symbol)
+            }
+          }
+        }
+      } header: {
+        Text(state.commandsTitle)
+      } footer: {
+        Text(state.commandsFootnote)
       }
     }
   }

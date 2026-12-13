@@ -25,9 +25,9 @@ public struct HomeState: Equatable, Sendable {
   public var nearbyHeading: String?
   /// The Macs found nearby and never paired, in the order they were found.
   public var nearby: [HomeMacState]
-  /// "Looking for your Macs…", while no Mac is listed yet and a look is under way.
+  /// "Looking for your Macs…", while no Mac is listed yet and a look is under way, said under what to do on the Mac.
   public var looking: String?
-  /// What it says with no Mac and no look under way; nil until the paired Macs are read.
+  /// What it says with no paired Mac, also while a look is under way; nil until the paired Macs are read.
   public var empty: HomeEmptyState?
   /// The menu of each paired Mac's row.
   public var menu: MacRowMenuState

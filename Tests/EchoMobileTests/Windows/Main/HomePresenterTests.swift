@@ -323,7 +323,7 @@ struct HomePresenterTests {
       #expect(!shown.addLabelled)
     }
     #expect(home([], looking: true).add != nil)
-    #expect(home([], looking: true).addLabelled == false)
+    #expect(home([], looking: true).addLabelled == home([], looking: false).addLabelled)
     #expect(home([], read: false).add == nil)
   }
 
@@ -372,11 +372,15 @@ struct HomePresenterTests {
     }
   }
 
-  @Test("a look under way with no Mac listed says it is looking")
+  @Test("a look under way with no Mac listed says it is looking under what to do on the Mac, which stays as it ends")
   func looking() {
     let shown = home([], hasPaired: false, looking: true)
+    let ended = home([], hasPaired: false, looking: false)
     #expect(shown.looking == "Looking for your Macs…")
-    #expect(shown.empty == nil)
+    #expect(shown.empty != nil)
+    #expect(shown.empty == ended.empty)
+    #expect(shown.addLabelled == ended.addLabelled)
+    #expect(ended.looking == nil)
     #expect(home([studio], looking: true).looking == nil)
   }
 

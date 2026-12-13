@@ -5,6 +5,13 @@
     /// The person's iPad Air in landscape, in points with More Space on.
     static let iPadSize = CGSize(width: 1373, height: 954)
 
+    /// The sample whose connecting fails a moment after it shows, as a Mac that doesn't answer, and connects again on
+    /// Try Again (``connectingLasts``).
+    static let connectFails = "connect-fails"
+
+    /// How long the sample by ``connectFails`` connects before it fails.
+    static let connectingLasts = Duration.seconds(3)
+
     /// The sample whose keys row has its arrow going (``keyRowLitBeat``).
     static let litKeys = "keys-lit"
 
@@ -51,6 +58,7 @@
         PreviewSample(name: "scan-waiting", state: mobileScannedWaiting),
         PreviewSample(name: "connecting", state: mobileConnecting(connecting)),
         PreviewSample(name: "still-connecting", state: mobileConnecting(stillConnecting)),
+        PreviewSample(name: connectFails, state: mobileConnecting(connecting)),
         PreviewSample(name: "code", state: mobilePairing(mobileCompare)),
         PreviewSample(name: "waiting-for-allow", state: mobilePairing(matched)),
         PreviewSample(name: "watching", state: mobileWatching),
@@ -65,6 +73,8 @@
         PreviewSample(name: "keys", state: mobileKeys(keyRow)),
         PreviewSample(name: "keys-latched", state: mobileKeys(keyRowLatched)),
         PreviewSample(name: "keys-more", state: mobileKeys(keyRowMore)),
+        PreviewSample(name: "keys-commands", state: mobileKeys(keyRowCommands)),
+        PreviewSample(name: "keys-commands-tap", state: mobileKeys(keyRowCommandsTap)),
         PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
         PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
@@ -80,6 +90,8 @@
         PreviewSample(name: "keys-strip-attempts-more", state: mobileKeysStrip(stripAttempts, row: keyRowMore)),
         PreviewSample(name: "keys-strip-live", state: mobileKeysStrip(stripLive)),
         PreviewSample(name: "keys-strip-line", state: mobileKeysStrip(stripLine)),
+        PreviewSample(name: "keys-strip-line-long", state: mobileKeysStrip(stripLineLong)),
+        PreviewSample(name: "keys-strip-line-longer", state: mobileKeysStrip(stripLineLonger)),
         PreviewSample(name: "keys-strip-line-empty", state: mobileKeysStrip(stripLineEmpty)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
         PreviewSample(name: "keys-latches-b", state: mobileKeys(keyRowLatchesB)),
