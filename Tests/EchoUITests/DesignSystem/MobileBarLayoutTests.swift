@@ -18,4 +18,30 @@ struct MobileBarLayoutTests {
   func leaveAlone() {
     #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: false).leaveApart)
   }
+
+  @Test("a bar beside the list or on an upright iPad has the middle width, the name over the state")
+  func middle() {
+    for width: CGFloat in [500, 744, 820, 860, ViewerLayout.middleBar - 1] {
+      let layout = MobileBarLayout(width: width, oneColumn: false, controls: true)
+      #expect(layout.middle)
+      #expect(layout.stacked)
+      #expect(layout.modeSwitch == .segments)
+    }
+  }
+
+  @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
+  func wide() {
+    for width: CGFloat in [ViewerLayout.middleBar, 1180, 1366] {
+      let layout = MobileBarLayout(width: width, oneColumn: false, controls: true)
+      #expect(!layout.middle)
+      #expect(!layout.stacked)
+    }
+  }
+
+  @Test("a bar one column wide is never the middle width, and stacks its words beside one round button")
+  func oneColumn() {
+    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true).middle)
+    #expect(MobileBarLayout(width: 402, oneColumn: true, controls: true).stacked)
+    #expect(!MobileBarLayout(width: 320, oneColumn: true, controls: true).stacked)
+  }
 }
