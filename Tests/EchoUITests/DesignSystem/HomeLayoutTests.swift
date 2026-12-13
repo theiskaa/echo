@@ -60,4 +60,21 @@ struct HomeLayoutTests {
     #expect(grown == HomeLayout.tile / 2)
     #expect(HomeLayout.lineInset(tileScale: 1) > HomeLayout.tile)
   }
+
+  @Test("the card and the Macs beside it stand at least a fold's width apart, and the usual gap with no fold")
+  func besideGap() {
+    #expect(HomeLayout.besideGap(clear: []) == HomeLayout.sectionGap)
+    let fold = CGRect(x: 480, y: 0, width: 44, height: 900)
+    #expect(HomeLayout.besideGap(clear: [fold]) == 44)
+    let thin = CGRect(x: 480, y: 0, width: 8, height: 900)
+    #expect(HomeLayout.besideGap(clear: [thin]) == HomeLayout.sectionGap)
+  }
+
+  @Test("the card stands beside the other Macs from 700 points, and its button fills a card under 500")
+  func cardBeside() {
+    #expect(!HomeLayout.cardBeside(in: HomeLayout.listColumn))
+    #expect(HomeLayout.cardBeside(in: 700))
+    #expect(HomeLayout.watchFills(in: 370))
+    #expect(!HomeLayout.watchFills(in: 500))
+  }
 }

@@ -64,8 +64,7 @@
     /// nothing on the page.
     static var mobileOpening: MobileMainState {
       var state = mobileHome
-      state.home.macs = []
-      state.home.hint = nil
+      state.home = arranged(state.home, macs: [])
       state.selected = nil
       state.stage = .ground
       return state
@@ -143,6 +142,9 @@
         let mac = state.home.macs[row]
         state.home.macs[row] = homeMac(mac.id, mac.name, mac.symbol, line: line, action: action)
       }
+      if let last = state.home.last, last.id == id {
+        state.home.last = self.last(homeMac(last.id, last.name, last.symbol, line: line, action: action))
+      }
       return state
     }
 
@@ -158,7 +160,7 @@
     /// A Mac's page as iOS shows it, its row chosen.
     static func mobileMac(_ page: MobileMacPageState, in macs: [HomeMacState] = homeMacs) -> MobileMainState {
       var state = mobileHome
-      state.home.macs = macs
+      state.home = arranged(state.home, macs: macs)
       state.selected = .mac(page.page.id)
       state.stage = .mac(page)
       return state
@@ -189,7 +191,7 @@
     /// isswork's page before a look says how it is reached.
     static var mobileLooking: MobileMainState {
       let page = mobileMacPage(notAskedPage, line: "Looking…")
-      return choosing("isswork", saying: "Looking…", action: .open("Open"), in: mobileMac(page))
+      return choosing("isswork", saying: "Looking…", action: .open, in: mobileMac(page))
     }
 
     /// isswork's page while it is out of reach, with a route kept to it.
@@ -200,13 +202,13 @@
     /// The page for adding a Mac, chosen, beside the Macs a look found.
     static func mobileAdd(_ page: AddMacPageState) -> MobileMainState {
       var state = mobileHome
-      state.home.macs = page.groups.flatMap { group in
+      state.home = arranged(state.home, macs: [])
+      state.home.nearby = page.groups.flatMap { group in
         group.macs.map { mac in
-          let line = group.title == "On Tailscale" ? "Sharing · Tailscale" : "Sharing · this network"
-          return homeMac(mac.id, mac.name, mac.symbol, line: line, dot: .live, action: .page)
+          homeMac(mac.id, mac.name, mac.symbol, line: "Not paired", action: .pair("Pair", opens: false))
         }
       }
-      state.home.hint = nil
+      state.home.nearbyHeading = state.home.nearby.isEmpty ? nil : "Nearby"
       state.selected = .add
       state.stage = .add(page)
       return state
@@ -280,7 +282,7 @@
 
     /// The home's Macs with Work MacBook among them, as `row` says it stands.
     static func withWork(_ row: HomeMacState) -> [HomeMacState] {
-      [homeWork, homeStudio, row, homeAir]
+      [homeStudio, homeWork, row, homeAir]
     }
   }
 #endif

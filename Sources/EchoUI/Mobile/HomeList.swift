@@ -1,16 +1,17 @@
 import SwiftUI
 
 /// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
-/// line with the list, and the gear that opens Settings at its trailing end; the Mac a visit is open to under "Open
-/// now"; the other Macs, under "All" only then; one line that says what holding a Mac does; and Add a Mac floating at
-/// the foot of the list at its trailing side, clear of any fold or camera the display reserves there, the list
-/// scrolling under it and ending above it. One column wide the rows share a card, a tap on a row does what its end
-/// shows, and the home stands on the ground of a page of lists. With room for the list and the page each row stands
-/// alone, a tap chooses it and it is drawn chosen while its page shows beside. A paired Mac's row, held, opens a menu
-/// at any width: Rename… opens the Mac's own editor of its name and icon by the row, Details shows its page, and Forget
-/// asks first, as in Settings; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs
-/// again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and
-/// the card is scrolled into it.
+/// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
+/// is open to under "Open now", or else of the Mac opened last, with Watch; the other paired Macs under "Other Macs";
+/// the Macs found nearby under "Nearby"; and the scan button floating at the foot of the list at its trailing side,
+/// clear of any fold or camera the display reserves there, the list scrolling under it and ending above it. In a wide
+/// list the card takes the leading half and the other Macs the trailing half. A tap on a row does what its end shows,
+/// at any width, and a paired Mac's info button shows its page. One column wide the rows share a card and the home
+/// stands on the ground of a page of lists; with room for the list and the page each row stands alone, drawn chosen
+/// while its page shows beside. A paired Mac's row, held, and the card's menu button open its menu: Rename… opens the
+/// Mac's own editor of its name and icon, Details shows its page, and Forget asks first, as in Settings; VoiceOver has
+/// the three as the row's actions. Pulling the list down looks for the Macs again. It says whether the open Mac's card
+/// is in sight, as it comes on screen and as it goes: while the list is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -38,11 +39,19 @@ struct HomeList<Live: View>: View {
     GeometryReader { room in
       ScrollView {
         VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
-          openNow
-          if !home.macs.isEmpty {
-            section(home.heading) {
-              rows
+          if beside(in: room.size) {
+            HStack(alignment: .top, spacing: HomeLayout.besideGap(clear: reserved(in: room, divisionsOnly: true))) {
+              card
+                .frame(maxWidth: .infinity)
+              VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
+                others
+                nearby
+              }
+              .frame(maxWidth: .infinity)
             }
+          } else {
+            card
+            others
           }
           if let looking = home.looking {
             LookingRow(title: looking)
@@ -54,9 +63,11 @@ struct HomeList<Live: View>: View {
               sideBySide: HomeLayout.emptySideBySide(in: room.size),
               send: send
             )
-            .frame(minHeight: HomeLayout.emptyHeight(in: room.size.height, floating: floating))
+            .frame(minHeight: home.nearby.isEmpty ? emptyHeight(in: room.size) : 0)
           }
-          menuHint
+          if !beside(in: room.size) {
+            nearby
+          }
         }
         .frame(maxWidth: column(in: room.size), alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -69,10 +80,11 @@ struct HomeList<Live: View>: View {
         .frame(
           maxWidth: .infinity,
           minHeight: HomeLayout.emptyHeight(in: room.size.height, floating: floating) + HomeLayout.listPadding * 2,
-          alignment: home.empty == nil ? .top : .center
+          alignment: home.empty == nil || !home.nearby.isEmpty ? .top : .center
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.id))
+        .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
       }
       .refreshable { send(.main(.lookAgain)) }
       .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: .zero) {
@@ -109,6 +121,43 @@ struct HomeList<Live: View>: View {
     }
   }
 
+  // The card first: the Mac open here, or else the Mac opened last.
+  @ViewBuilder private var card: some View {
+    if home.openNow != nil {
+      openNow
+    } else if let last = home.last {
+      section(last.heading) {
+        LastMacCard(card: last) {
+          menu(for: last.id, details: true)
+        } send: { event in
+          send(.main(event))
+        }
+        .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .trailing) {
+          send(.settings(.editor($0)))
+        }
+      }
+      .transition(entrance)
+    }
+  }
+
+  // The other paired Macs, under their heading after a card.
+  @ViewBuilder private var others: some View {
+    if !home.macs.isEmpty {
+      section(home.heading) {
+        rows(home.macs)
+      }
+    }
+  }
+
+  // The Macs found nearby and never paired, under their heading.
+  @ViewBuilder private var nearby: some View {
+    if !home.nearby.isEmpty {
+      section(home.nearbyHeading) {
+        rows(home.nearby)
+      }
+    }
+  }
+
   // The Mac open here in its card, under its heading: its tap goes back to the visit, and it has a paired Mac's menu.
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
@@ -141,12 +190,12 @@ struct HomeList<Live: View>: View {
   }
 
   // The places the display reserves in the list's room, each with its margins, as the fold of a device partly open
-  // or a camera over the screen: only those in force now.
-  private func reserved(in room: GeometryProxy) -> [CGRect] {
+  // or a camera over the screen: only those in force now, and only the folds where `divisionsOnly` says so.
+  private func reserved(in room: GeometryProxy, divisionsOnly: Bool = false) -> [CGRect] {
     guard #available(iOS 27.1, macOS 27.1, *) else {
       return []
     }
-    let kinds: [ReservedRegion.Kind] = [.division, .occlusion]
+    let kinds: [ReservedRegion.Kind] = divisionsOnly ? [.division] : [.division, .occlusion]
     return kinds.flatMap { kind in
       room.reservedRegions(kind: kind)
         .filter(\.isActive)
@@ -162,14 +211,29 @@ struct HomeList<Live: View>: View {
     }
   }
 
+  // How tall the home with no Mac stands, so its way to the page for adding a Mac sits over the floating button.
+  private func emptyHeight(in room: CGSize) -> CGFloat {
+    HomeLayout.emptyHeight(in: room.height, floating: floating)
+  }
+
   // The height the floating button takes at the foot of the list's room, with its lift; zero while it doesn't float.
   private var floating: CGFloat {
     home.floatsAdd(oneColumn: oneColumn) ? addSide + HomeLayout.addLift : .zero
   }
 
-  // How wide the list's column may grow: wider for the home with no Mac standing its words beside its steps.
+  // How wide the list's column may grow: wider for the card beside the other Macs, and for the home with no Mac
+  // standing its words beside its steps.
   private func column(in room: CGSize) -> CGFloat {
-    home.empty != nil && HomeLayout.emptySideBySide(in: room) ? HomeLayout.emptyWideColumn : SheetLayout.column
+    if beside(in: room) {
+      return HomeLayout.besideColumn
+    }
+    return home.empty != nil && HomeLayout.emptySideBySide(in: room) ? HomeLayout.emptyWideColumn : SheetLayout.column
+  }
+
+  // Whether the card stands beside the other Macs: in a wide list, with a card and other Macs to stand beside.
+  private func beside(in room: CGSize) -> Bool {
+    let card = home.openNow != nil || home.last != nil
+    return card && !(home.macs.isEmpty && home.nearby.isEmpty) && HomeLayout.cardBeside(in: room.width)
   }
 
   // The corner of a row lifted by its menu: the shared card's one column wide, the row's own beside the page.
@@ -177,29 +241,19 @@ struct HomeList<Live: View>: View {
     oneColumn ? Radius.group : HomeLayout.rowCorner
   }
 
-  // The line under the list one column wide, saying what a row's menu holds.
-  @ViewBuilder private var menuHint: some View {
-    if oneColumn, let hint = home.hint {
-      Text(hint)
-        .font(Typography.caption)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, HomeLayout.headingInset)
-    }
-  }
-
-  // The Macs: one column wide in one card with a thin line between them, each row's end saying what its tap does;
-  // with room for the list and the page each alone, the chosen one lit.
-  private var rows: some View {
+  // Macs: one column wide in one card with a thin line between them; with room for the list and the page each alone,
+  // the chosen one lit. A tap does what the row's end says, at any width, and the info button shows the Mac's page.
+  private func rows(_ macs: [HomeMacState]) -> some View {
     VStack(spacing: oneColumn ? 0 : MainLayout.rowGap) {
-      ForEach(home.macs) { mac in
+      ForEach(macs) { mac in
         HomeMacRow(
           mac: mac,
-          action: oneColumn ? mac.action : nil,
           isChosen: chosen == .mac(mac.id),
           corner: oneColumn ? 0 : HomeLayout.rowCorner
         ) {
-          send(.main(oneColumn ? mac.action.event(for: mac.id) : .select(.mac(mac.id))))
+          send(.main(mac.action.event(for: mac.id)))
+        } info: {
+          send(.main(.select(.mac(mac.id))))
         }
         .menuLift(corner: liftCorner)
         .contextMenu { menu(for: mac.id, details: true) }
@@ -208,7 +262,7 @@ struct HomeList<Live: View>: View {
           send(.settings(.editor($0)))
         }
         .overlay(alignment: .top) {
-          if oneColumn, mac.id != home.macs.first?.id {
+          if oneColumn, mac.id != macs.first?.id {
             Divider()
               .padding(.leading, HomeLayout.lineInset(tileScale: tileScale))
           }

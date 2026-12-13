@@ -211,7 +211,7 @@ struct MobilePresenterTests {
     let editor = try #require(drawn.home.editor)
     #expect(editor.shows(.mac("Studio.local"), at: .onRow))
     #expect(editor.note == "Only this iPad uses this name.")
-    #expect(drawn.home.macs.map(\.name) == ["Garage"])
+    #expect(drawn.home.last?.name == "Garage")
     #expect(state([paired]).home.editor == nil)
   }
 
@@ -377,7 +377,7 @@ struct MobilePresenterTests {
   @Test("a Mac found on this network is listed with Pair")
   func foundMacPairs() {
     var shown = state([studio])
-    #expect(shown.home.macs.map(\.id) == ["Studio.local"])
+    #expect(shown.home.nearby.map(\.id) == ["Studio.local"])
     shown = state([studio], chosen: .add)
     guard case .add(let page) = shown.stage else {
       Issue.record("the add page didn't show")

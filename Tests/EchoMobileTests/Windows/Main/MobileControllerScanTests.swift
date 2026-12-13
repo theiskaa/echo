@@ -65,7 +65,7 @@ struct MobileControllerScanTests {
       seams: seams
     )
     controller.enter(.active)
-    await eventually { controller.state.stage != .ground && controller.state.home.macs.count == paired.count }
+    await eventually { controller.state.stage != .ground && controller.state.home.everyMac.count == paired.count }
     return (controller, store)
   }
 

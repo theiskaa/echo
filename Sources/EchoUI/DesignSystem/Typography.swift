@@ -92,6 +92,10 @@ enum Typography {
   static let homeAdd = Font.title.weight(.medium)
   /// The words of that button on the home with no Mac, "Scan Code".
   static let homeAddWords = Font.headline
+  /// The name on the card of the Mac opened last.
+  static let cardName = Font.title2.bold()
+  /// The info button at the end of a Mac's row on the home.
+  static let rowInfo = Font.title2
   /// The app's name in About; on iOS a text style, so it grows with the person's text size.
   static let aboutTitle = Platform.pick(mac: Font.system(size: 20, weight: .bold), mobile: Font.title2.bold())
 }

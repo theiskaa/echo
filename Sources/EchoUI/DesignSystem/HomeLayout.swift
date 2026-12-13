@@ -51,6 +51,24 @@ enum HomeLayout {
   /// Add a Mac, floating at the foot of the list's room at its trailing side: its side at the default text size, and
   /// how far it stands up from that foot, which is above the home indicator.
   static let addButton: CGFloat = 56
+  /// The card of the Mac opened last: its padding above and below, in from its sides as a row's content is
+  /// (``cardInset``), its corner, its tile, the tile's corner and symbol, and the
+  /// button at its corner that opens the Mac's menu.
+  static let cardPadding = Spacing.l
+  static let cardCorner: CGFloat = 28
+  static let cardTile: CGFloat = 60
+  static let cardTileCorner: CGFloat = 16
+  static let cardTileIcon: CGFloat = 32
+  static let cardMore: CGFloat = 32
+  /// The info button at the end of a Mac's row, as wide as tall, and from it to the row's end.
+  static let info: CGFloat = 44
+  static let infoInset = Spacing.xs
+  /// The widest a card's button stands as wide as the card; past it the button is as wide as its words.
+  static let watchFillsBelow: CGFloat = 500
+  /// The narrowest list in which the card stands beside the other Macs, the card taking the leading half.
+  static let cardBesideFrom: CGFloat = 700
+  /// How wide the list's column may grow with the card beside the other Macs.
+  static let besideColumn: CGFloat = 960
   static let addLift = Spacing.s
   /// From the ends of that button's capsule, where it shows its words, to them.
   static let addWordsInset = Spacing.xl
@@ -145,5 +163,33 @@ enum HomeLayout {
   /// - Returns: The line's inset from the card's leading side.
   static func lineInset(tileScale: CGFloat) -> CGFloat {
     cardInset + tile * tileScale + gap
+  }
+
+  /// Whether a card's button stands as wide as the card: in a narrow card, as on a phone held upright.
+  ///
+  /// - Parameter card: The card's width.
+  /// - Returns: Whether it fills.
+  static func watchFills(in card: CGFloat) -> Bool {
+    card < watchFillsBelow
+  }
+
+  /// Whether the card stands beside the other Macs, taking the leading half: in a wide list, as one column wide on an
+  /// iPad, on a phone held sideways, or on an open iPhone Duo; never in the sidebar.
+  ///
+  /// - Parameter room: The list's width.
+  /// - Returns: Whether it stands beside them.
+  static func cardBeside(in room: CGFloat) -> Bool {
+    room >= cardBesideFrom
+  }
+
+  /// The gap between the card and the other Macs standing beside it: wide enough to keep both clear of a fold that
+  /// divides the display, as on an iPhone Duo partly open, so nothing stands on the hinge.
+  ///
+  /// - Parameter divisions: The places the display reserves where it divides, with their margins, in the list's room.
+  /// - Returns: The gap.
+  static func besideGap(clear divisions: [CGRect]) -> CGFloat {
+    let folds = divisions.filter { $0.height > $0.width }
+    let widest = folds.map(\.width)
+    return max(sectionGap, widest.max() ?? .zero)
   }
 }
