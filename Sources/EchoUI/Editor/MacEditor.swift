@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// The editor of a Mac's name and icon, in a popover: the Mac drawn large as it will show, its name with who sees it,
-/// the icons to choose from, and Reset, Cancel and Save, one under another where text grows past their room. The
-/// name's field takes the keys as it opens; Return saves, Esc cancels. Where text grows, as on iOS, it is as wide as
-/// its icons at most and scrolls where it is taller than its room, as in a sheet with the keyboard up; one that fits
-/// stands in the room's middle.
+/// the icons to choose from where there are any (an iPhone's or iPad's own name has none), and Reset, Cancel and Save,
+/// one under another where text grows past their room. The name's field takes the keys as it opens; Return saves, Esc
+/// cancels. Where text grows, as on iOS, it is as wide as its icons at most and scrolls where it is taller than its
+/// room, as in a sheet with the keyboard up; one that fits stands in the room's middle.
 struct MacEditor: View {
   let editor: MacEditorState
   let send: (MacEditorEvent) -> Void
@@ -74,15 +74,17 @@ struct MacEditor: View {
           .multilineTextAlignment(EditorLayout.noteAlignment)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
       }
-      HStack(spacing: EditorLayout.choiceGap) {
-        ForEach(editor.choices) { choice in
-          IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {
-            send(.icon(choice.icon))
+      if !editor.choices.isEmpty {
+        HStack(spacing: EditorLayout.choiceGap) {
+          ForEach(editor.choices) { choice in
+            IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {
+              send(.icon(choice.icon))
+            }
           }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(editor.iconsLabel)
       }
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel(editor.iconsLabel)
       buttons
         .padding(.top, EditorLayout.buttonsGap)
     }

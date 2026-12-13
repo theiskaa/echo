@@ -2,13 +2,13 @@ import EchoFront
 import EchoUI
 import Foundation
 
-/// Keyboard in Settings on iOS, one page for every device: the way to Customize Keys, and Customize Keys itself with
-/// the form for a shortcut of the person's own while one is open; Show Keys, Always, Automatically or Never, and the
-/// switch for the keys' haptics where the device plays them; and the hardware keyboard's control shortcut and
-/// switches, ⌥Tab and ⌥Space and ⌘. as Esc, and Trackpad Swipes, the key that makes a trackpad's two-finger swipe the
-/// Mac's. Held keys repeat at the Mac's own pace, so there is no choice of it here. Its words name the device's own
-/// system. With Never, where the device has no menu bar, it says where the keyboard comes from, as the keys row's
-/// Keyboard key no longer shows.
+/// Keyboard in Settings on iOS, one page for every device: the control shortcut first, as on the Mac; the way to
+/// Customize Keys, and Customize Keys itself with the form for a shortcut of the person's own while one is open; Show
+/// Keys, Always, Automatically or Never, and the switch for the keys' haptics where the device plays them; and the
+/// hardware keyboard's switches, ⌥Tab and ⌥Space and ⌘. as Esc, and Trackpad Swipes, the key that makes a trackpad's
+/// two-finger swipe the Mac's. Each row has its symbol, as the Mac's rows do. Held keys repeat at the Mac's own pace,
+/// so there is no choice of it here. Its words name the device's own system. With Never, where the device has no menu
+/// bar, it says where the keyboard comes from, as the keys row's Keyboard key no longer shows.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -32,22 +32,30 @@ extension MobileSettingsPresenter {
       showKeys: MenuRowState(
         title: MobileSettingsWords.showKeys,
         choices: showKeysChoices.map(showKeysWord),
-        chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero
+        chosen: showKeysChoices.firstIndex(of: keys.showKeys) ?? .zero,
+        symbol: SettingsRowSymbols.showKeys
       ),
       haptics: keys.playsHaptics ? haptics(keys.haptics) : nil,
       keysFootnote: keysFootnote(never: keys.showKeys == .never, menuBar: menuBar),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
       shortcut: shortcut,
-      remaps: SwitchRowState(title: MobileSettingsWords.remaps, detail: nil, isOn: keys.keyboard.remaps),
+      remaps: SwitchRowState(
+        title: MobileSettingsWords.remaps,
+        detail: nil,
+        isOn: keys.keyboard.remaps,
+        symbol: SettingsRowSymbols.remaps
+      ),
       periodEscapes: SwitchRowState(
         title: MobileSettingsWords.periodEscapes,
         detail: nil,
-        isOn: keys.keyboard.periodEscapes
+        isOn: keys.keyboard.periodEscapes,
+        symbol: SettingsRowSymbols.periodEscapes
       ),
       swipeKey: MenuRowState(
         title: MobileSettingsWords.swipeKey,
         choices: SwipeKey.allCases.map(swipeKeyWord),
-        chosen: SwipeKey.allCases.firstIndex(of: keys.keyboard.swipeKey) ?? .zero
+        chosen: SwipeKey.allCases.firstIndex(of: keys.keyboard.swipeKey) ?? .zero,
+        symbol: SettingsRowSymbols.swipeKey
       ),
       hardwareFootnote: hardwareFootnote(here, swipeKey: keys.keyboard.swipeKey)
     )
@@ -106,6 +114,11 @@ extension MobileSettingsPresenter {
 
   // The switch for the keys' haptics.
   private static func haptics(_ isOn: Bool) -> SwitchRowState {
-    SwitchRowState(title: MobileSettingsWords.haptics, detail: MobileSettingsWords.hapticsDetail, isOn: isOn)
+    SwitchRowState(
+      title: MobileSettingsWords.haptics,
+      detail: MobileSettingsWords.hapticsDetail,
+      isOn: isOn,
+      symbol: SettingsRowSymbols.haptics
+    )
   }
 }

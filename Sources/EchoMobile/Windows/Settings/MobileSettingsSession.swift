@@ -2,8 +2,9 @@ import EchoFront
 import EchoUI
 
 /// What Settings keeps of its own on iOS: whether it is open, the pages open over its first page, why the last Forget
-/// failed, a paired Mac's name and icon while the person changes them, on the Mac's page in Settings or from its row
-/// in the sidebar or its page beside it, and a shortcut of the person's own while its form is open. Pure.
+/// failed, this device's name while the person changes it by its card, a paired Mac's name and icon while the person
+/// changes them, on the Mac's page in Settings or from its row in the sidebar or its page beside it, and a shortcut of
+/// the person's own while its form is open. Pure.
 nonisolated struct MobileSettingsSession: Equatable {
   /// Whether Settings is open.
   private(set) var isOpen = false
@@ -11,8 +12,8 @@ nonisolated struct MobileSettingsSession: Equatable {
   private(set) var path: [MobileSettingsPage] = []
   /// Why the last Forget failed, shown under the paired Macs until Settings closes.
   private(set) var forgetFailed: String?
-  /// A Mac's name and icon while they are changed; every place the Mac shows follows the draft until it is saved or
-  /// put back.
+  /// This device's name, or a Mac's name and icon, while they are changed; every place the device or the Mac shows
+  /// follows the draft until it is saved or put back.
   private(set) var editing: MacEdit?
   /// A shortcut of the person's own as its form stands, while the form is open.
   private(set) var shortcut: ShortcutDraft?

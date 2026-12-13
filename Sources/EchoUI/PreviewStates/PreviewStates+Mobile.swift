@@ -106,7 +106,7 @@
         PreviewSample(name: "cant-draw", state: mobileEnded(mobileCantDraw, "No picture")),
         PreviewSample(name: "cant-start", state: mobileCantStart),
         PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
-        PreviewSample(name: "settings-general", state: mobileWithSettings(mobileSettings(at: [.section(.general)]))),
+        PreviewSample(name: "settings-device", state: mobileWithSettings(mobileSettingsDeviceEditing)),
         PreviewSample(name: "settings-macs", state: mobileWithSettings(mobileSettings(at: [.section(.macs)]))),
         PreviewSample(name: "settings-empty", state: mobileWithSettings(mobileSettingsNoMacs)),
         PreviewSample(

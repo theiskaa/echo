@@ -1,7 +1,8 @@
 import EchoLink
 import EchoUI
 
-/// The editor's state, from the draft, wherever a Mac's name and icon are changed. Pure.
+/// The editor's state, from the draft, wherever a Mac's name and icon are changed. An iPhone's or an iPad's own name is
+/// changed in the same editor, drawn with its own icon and no icons to pick. Pure.
 package enum MacEditorPresenter {
   /// The editor.
   ///
@@ -12,16 +13,18 @@ package enum MacEditorPresenter {
   /// - Returns: What the editor draws.
   package static func state(_ edit: MacEdit, target: EditTarget, here: Here) -> MacEditorState {
     let look = edit.look
-    let icon = look.shownIcon(own: edit.own)
+    let own = edit.mac == .thisDevice ? here.ownIcon : nil
+    let icon = own ?? look.shownIcon(own: edit.own)
+    let offered = own == nil ? MacIcon.macs : []
     return MacEditorState(
       target: target,
       place: edit.place,
       name: edit.name,
       placeholder: edit.own,
       nameLabel: MacEditorWords.name,
-      note: edit.mac == .thisDevice ? MacEditorWords.othersSee : MacEditorWords.onlyHere(here),
+      note: edit.mac == .thisDevice ? MacEditorWords.othersSee(here) : MacEditorWords.onlyHere(here),
       icon: icon,
-      choices: MacIcon.macs.map { MacIconChoice(icon: $0, name: MacEditorWords.icon($0), isSelected: $0 == icon) },
+      choices: offered.map { MacIconChoice(icon: $0, name: MacEditorWords.icon($0), isSelected: $0 == icon) },
       iconsLabel: MacEditorWords.icon,
       reset: MacEditorWords.reset,
       canReset: !look.isEmpty,

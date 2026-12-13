@@ -31,11 +31,21 @@ package enum MacEditorWords {
   package static let cancel = String(localized: "Cancel", comment: "Name and icon editor: button")
   /// The button that keeps what shows.
   package static let save = String(localized: "Save", comment: "Name and icon editor: button")
-  /// Under this Mac's name.
-  package static let othersSee = String(
-    localized: "Other Macs see this name.",
-    comment: "Name and icon editor, for this Mac: under the name"
-  )
+  /// Under this device's name: who sees it.
+  ///
+  /// - Parameter here: The device.
+  /// - Returns: The line.
+  static func othersSee(_ here: Here) -> String {
+    switch here {
+    case .mac:
+      String(localized: "Other Macs see this name.", comment: "Name and icon editor, for this Mac: under the name")
+    case .iPad, .iPhone:
+      String(
+        localized: "Your Macs see this name.",
+        comment: "Name editor, for this iPhone or iPad, opened from Settings: under the name"
+      )
+    }
+  }
 
   /// Under another Mac's name: only the device the person is at uses it.
   ///

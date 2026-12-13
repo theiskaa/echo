@@ -251,7 +251,7 @@ final class MobileController {
   /// What the window draws.
   var state: MobileMainState {
     let paired = search.directory.paired
-    let looks = settings.editing.map { $0.shown(over: preferences.looks) } ?? preferences.looks
+    let looks = preferences.looks(showing: settings.editing)
     return MobilePresenter.state(
       macs: search.directory.listed,
       paired: paired,
@@ -280,7 +280,6 @@ final class MobileController {
       columns: columns,
       settings: settings.isOpen
         ? MobileSettingsPresenter.state(
-          name: preferences.name,
           ownName: kind.defaultName,
           paired: paired,
           looks: looks,
@@ -474,8 +473,7 @@ final class MobileController {
       closeSettings()
       showAdd()
     case .deviceName:
-      keepLook(settings.open())
-      openPages([.section(.general)])
+      editDevice()
     case .name(let text):
       preferences.name = MacName.typed(text)
     case .editMac(let id):
@@ -748,6 +746,16 @@ final class MobileController {
     }
   }
 
+  // Starts changing this device's name by its card on Settings' first page, opening Settings there first if it was
+  // closed.
+  private func editDevice() {
+    if !settings.isOpen {
+      keepLook(settings.open())
+    }
+    let own = MacLook(name: preferences.looks.thisDevice.name)
+    keepLook(settings.edit(MacEdit(.thisDevice, place: .onRow, own: kind.defaultName, look: own)))
+  }
+
   // Starts changing a paired Mac's name and icon on its page in Settings.
   private func edit(_ id: String) {
     guard let mac = search.directory.paired.first(where: { ListedMac.choiceID(key: $0.key) == id }) else {
@@ -768,9 +776,15 @@ final class MobileController {
     keepLook(settings.edit(MacEdit(.other(id: mac.choiceID), place: place, own: mac.name, look: look)))
   }
 
-  // Keeps a draft that was saved, in the looks chosen for the Macs.
+  // Keeps a draft that was saved: this device's name, or a Mac's look among those chosen for the Macs.
   private func keepLook(_ kept: MacEdit?) {
-    if let kept {
+    guard let kept else {
+      return
+    }
+    switch kept.mac {
+    case .thisDevice:
+      preferences.name = kept.look.name
+    case .other:
       preferences.macLooks = kept.shown(over: preferences.macLooks)
     }
   }

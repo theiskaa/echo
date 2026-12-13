@@ -18,7 +18,7 @@ struct MobileTouchPage: View {
         SliderRow(row: state.trackingSpeed) { send(.trackingSpeed($0)) }
       }
       FormGroup(look: .sheet) {
-        PageLink(page: MobileSettingsPage.gestures, title: state.gestures)
+        PageLink(page: MobileSettingsPage.gestures, symbol: SettingsRowSymbols.gestures, title: state.gestures)
       }
       LessonAgainGroup(state: state.lesson, look: .sheet) { send(.showLesson) }
     }

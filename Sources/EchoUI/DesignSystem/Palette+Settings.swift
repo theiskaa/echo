@@ -7,9 +7,9 @@ extension Palette {
   static let codeDark = Color.black
   /// The tile under a code's modules: white in light and in dark.
   static let codeLight = Color.white
-  /// The icons of Settings' sections where they are rows, as on iOS's first page: each section a system colour of its
+  /// The icons of Settings' sections, in the Mac's sidebar and on iOS's first page: each section a system colour of its
   /// own, which is the icon's at its foot and keeps white symbols readable in light and dark. Grey for the device's
-  /// own settings, as iOS's own Settings has it: General on iOS and Sharing on the Mac, which never show together.
+  /// own settings, as the system's own Settings has it: Sharing, on the Mac.
   static let sectionNeutral = Color.gray
   static let sectionMacs = Color.blue
   static let sectionPicture = Color.green

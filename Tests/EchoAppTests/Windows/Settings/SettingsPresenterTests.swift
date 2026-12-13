@@ -110,7 +110,7 @@ struct SettingsPresenterTests {
     #expect(picture.saveEnergyNote == nil)
   }
 
-  @Test("the sidebar says whether this Mac is shared, under the name and icon chosen for it")
+  @Test("the sidebar says whether this Mac is shared, under the name and icon chosen for it, with no Edit… of its own")
   func thisMacSummary() {
     var looks = MacLooks()
     looks.thisDevice = MacLook(name: "Studio")
@@ -118,10 +118,11 @@ struct SettingsPresenterTests {
     #expect(shared.name == "Studio")
     #expect(shared.symbol == MacIcon.macStudio.symbol)
     #expect(shared.status == SettingsWords.thisMacSharing)
-    #expect(shared.isSharing)
+    #expect(shared.isLive == true)
+    #expect(shared.edit == nil)
     let alone = state(.about, sharing: false).sidebar.thisMac
     #expect(alone.status == SettingsWords.thisMacNotShared)
-    #expect(!alone.isSharing)
+    #expect(alone.isLive == false)
   }
 
   @Test("the Macs' lists, their Forget questions and this Mac's panel use the names and icons chosen")

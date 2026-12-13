@@ -42,7 +42,8 @@ extension MobileSettingsPresenter {
         title: MobileSettingsWords.trackingSpeed,
         steps: TrackingSpeed.allCases.count,
         step: tracking.rawValue,
-        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
+        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count),
+        symbol: SettingsRowSymbols.trackingSpeed
       ),
       gestures: MobileSettingsWords.gestures,
       lesson: GestureListPresenter.lessonAgain
@@ -51,13 +52,16 @@ extension MobileSettingsPresenter {
 
   /// Pointing's menu on a paired Mac's page.
   ///
-  /// - Parameter picked: The person's pick for the Mac; nil for Default.
+  /// - Parameters:
+  ///   - picked: The person's pick for the Mac; nil for Default.
+  ///   - symbol: The row's symbol, in Settings, whose rows each have one; nil on the Mac's page beside the list.
   /// - Returns: What it draws.
-  static func pointingMenu(picked: TouchMode?) -> MenuRowState {
+  static func pointingMenu(picked: TouchMode?, symbol: String? = nil) -> MenuRowState {
     MenuRowState(
       title: MobileSettingsWords.pointing,
       choices: macPointings.map { $0.map(pointingWord) ?? MobileSettingsWords.pointingDefault },
-      chosen: macPointings.firstIndex(of: picked) ?? .zero
+      chosen: macPointings.firstIndex(of: picked) ?? .zero,
+      symbol: symbol
     )
   }
 

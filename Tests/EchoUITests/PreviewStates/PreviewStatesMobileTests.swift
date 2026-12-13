@@ -22,7 +22,7 @@ struct PreviewStatesMobileTests {
       Self.words(in: sample.state)
         .contains { $0.contains("iPhone") }
     }
-    let naming: Set = ["mac", "add-none", "code", "settings-general", "saving-warm", "cant-decode", "scan"]
+    let naming: Set = ["mac", "add-none", "code", "settings", "saving-warm", "cant-decode", "scan"]
     #expect(naming.isSubset(of: named.map(\.name)))
   }
 

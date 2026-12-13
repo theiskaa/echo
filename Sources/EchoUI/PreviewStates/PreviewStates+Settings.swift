@@ -5,7 +5,7 @@
     static let settingsSidebar = SettingsSidebarState(
       mode: .shown,
       toggle: sidebarToggle,
-      thisMac: ThisMacSummary(name: "issBook", symbol: "laptopcomputer", status: "Sharing", isSharing: true),
+      thisMac: DeviceSummary(name: "issBook", symbol: "laptopcomputer", status: "Sharing", isLive: true),
       sections: [
         SettingsSectionRow(section: .sharing, title: "Sharing"),
         SettingsSectionRow(section: .macs, title: "Macs"),
@@ -22,7 +22,7 @@
     static var settingsSidebarNotShared: SettingsSidebarState {
       var sidebar = settingsSidebar
       sidebar.thisMac.status = "Not shared"
-      sidebar.thisMac.isSharing = false
+      sidebar.thisMac.isLive = false
       return sidebar
     }
 
@@ -198,7 +198,7 @@
     static let settingsAbout = AboutPageState(
       name: "Echo",
       version: "Version 0.1.0 (77)",
-      note: "Your screen goes straight from Mac to Mac.\nEcho has no account and no servers.",
+      note: "Your Mac's screen comes straight to you.\nEcho has no account and no servers.",
       checksForUpdates: SwitchRowState(
         title: "Check for updates automatically",
         detail: "Once a day, when the window opens.",

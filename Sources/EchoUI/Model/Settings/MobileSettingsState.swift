@@ -1,5 +1,5 @@
-/// Settings on iOS: a first page with a row for each section, where it stands at its end, in groups; each section's
-/// page; and the pages open over the first.
+/// Settings on iOS: a first page with this device's card and a row for each section, where it stands at its end, in
+/// groups; each section's page; and the pages open over the first.
 public struct MobileSettingsState: Equatable, Sendable {
   /// "Settings".
   public var title: String
@@ -12,8 +12,10 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var path: [MobileSettingsPage]
   /// The first page's rows, in their groups.
   public var sections: [[SettingsSectionRow]]
-  /// General: this device's name.
-  public var general: MobileGeneralSettingsState
+  /// This device, on its card at the top of the first page, with Edit….
+  public var device: DeviceSummary
+  /// The editor of this device's name, opened from its card, while it is open.
+  public var deviceEditor: MacEditorState?
   /// Macs: the paired Macs, each with a page of its own, and the way to add one.
   public var macs: MobileMacsSettingsState
   /// Picture: Save Energy.
@@ -34,7 +36,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     closesOnEscape: Bool,
     path: [MobileSettingsPage],
     sections: [[SettingsSectionRow]],
-    general: MobileGeneralSettingsState,
+    device: DeviceSummary,
+    deviceEditor: MacEditorState?,
     macs: MobileMacsSettingsState,
     picture: PicturePageState,
     keyboard: MobileKeyboardSettingsState,
@@ -47,7 +50,8 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.closesOnEscape = closesOnEscape
     self.path = path
     self.sections = sections
-    self.general = general
+    self.device = device
+    self.deviceEditor = deviceEditor
     self.macs = macs
     self.picture = picture
     self.keyboard = keyboard
