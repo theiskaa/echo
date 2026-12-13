@@ -43,6 +43,7 @@ struct HostServiceDoorTests {
   static func service(
     on store: PairedMacsStore,
     report: @escaping @Sendable (HostState) -> Void = { _ in },
+    clock: some Clock<Duration> = ManualClock(),
     listen: @escaping HostService.Listen
   ) -> HostService {
     HostService(
@@ -51,7 +52,7 @@ struct HostServiceDoorTests {
       store: store,
       advert: nil,
       tailnet: nil,
-      clock: ManualClock(),
+      clock: clock,
       machine: HostService.Machine(
         capturing: { _ in FakeScreen().capturing },
         posting: { FakeHands().posting },
