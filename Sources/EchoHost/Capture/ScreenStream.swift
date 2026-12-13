@@ -23,8 +23,11 @@ final class ScreenStream: NSObject, SCStreamOutput {
   private let deliver: (CVPixelBuffer, UInt64, ChangedArea) -> Void
   private var reportedNoRects = false
   private let showingPointer: Bool
-  // The display's size in points, which the part captured is measured in.
-  private let points: CGSize
+  // The display, whose size in points the part captured is measured in, read as each part is asked for: its mode may
+  // change while the stream runs.
+  private let display: CGDirectDisplayID
+  // Its size in points as the stream was made, for a display no longer there to read.
+  private let pointsAtStart: CGSize
 
   /// Creates a stream, not yet started.
   ///
@@ -52,7 +55,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
     self.stream = stream
     self.stops = stops
     self.showingPointer = showingPointer
-    self.points = points
+    self.display = display.displayID
+    pointsAtStart = points
     self.deliver = deliver
     super.init()
     do {
@@ -82,6 +86,8 @@ final class ScreenStream: NSObject, SCStreamOutput {
   ///   - region: The part of the display captured; none is all of it.
   /// - Returns: Whether the stream took it.
   func resize(to size: StreamSize, region: Region?) async -> Bool {
+    let bounds = CGDisplayBounds(display).size
+    let points = bounds.width > 0 && bounds.height > 0 ? bounds : pointsAtStart
     let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
     do {
       try await stream.updateConfiguration(configuration)

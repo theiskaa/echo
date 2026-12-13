@@ -89,6 +89,19 @@ struct FocusWatchTests {
     #expect(apps.frontChanged == nil)
   }
 
+  @Test("the same display's bounds followed again tell nothing, and new bounds, as after its mode changed, are told")
+  func boundsAgain() throws {
+    let apps = Apps()
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    watch.follow(display)
+    #expect(told.all.count == 1)
+    let scaled = CGRect(x: 0, y: 0, width: 2000, height: 1000)
+    watch.follow(scaled)
+    let quarter = try #require(Region(covering: window, on: scaled))
+    #expect(told.all.last?.window == quarter)
+  }
+
   @Test("the turn goes up as another element or app has focus, never as following starts")
   func turns() {
     let apps = Apps()

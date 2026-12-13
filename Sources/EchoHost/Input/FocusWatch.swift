@@ -40,6 +40,10 @@ final class FocusWatch {
   ///
   /// - Parameter display: The display's bounds in global points; nil stops.
   func follow(_ display: CGRect?) {
+    // The same bounds again, as each new picture of the display followed reads them, change nothing.
+    guard display == nil || display != self.display || stopFronts == nil else {
+      return
+    }
     self.display = display
     guard display != nil else {
       stop()
