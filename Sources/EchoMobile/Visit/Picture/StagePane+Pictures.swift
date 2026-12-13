@@ -15,7 +15,7 @@ extension StagePane {
   /// counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
   /// shown isn't placed, and what lands at a place waits from then, nor one whose display or visit changed while the
-  /// still was made; the first of the display shown lets what lands at a place go to the Mac again. What the wait for
+  /// still was made; the first picture of one placed shows what lands at a place goes to again. What the wait for
   /// its pictures tells acts only while it is still the latest generation placed.
   ///
   /// - Parameter started: The generation.
@@ -38,9 +38,6 @@ extension StagePane {
     // generation stands on nothing.
     guard visit == visits, placing == placings else {
       return false
-    }
-    if started.display == display {
-      input.fence.displayShown()
     }
     // Only a still whose generation's part is known stands, where that generation showed it, and only over its own
     // display: a picture of the display before, drawn late, never covers the new one.
@@ -69,8 +66,8 @@ extension StagePane {
   }
 
   /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back
-  /// as one may, at most ``Motion/sharpenWait`` after the first, and the Mac is asked for the picture again while the
-  /// first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
+  /// as one may, at most ``Motion/sharpenWait`` after the first, and what lands at a place goes to the Mac again only
+  /// then, as the person sees where it lands; the Mac is asked for the picture again while the first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
   ///
   /// - Parameters:
   ///   - generation: The generation.
@@ -92,6 +89,7 @@ extension StagePane {
       }
       swapTimer?.cancel()
       stills.firstDrawn(in: metalLayer)
+      input.fence.displayShown()
     }
     awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
   }

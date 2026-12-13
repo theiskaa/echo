@@ -366,12 +366,12 @@ final class StagePane {
   /// kept zoom, else at Fit, about its kept middle even at the same size; the home's still of the one before goes,
   /// with every still the stage stands of it. What moved the view, the waits for the Mac's focus and for a
   /// generation's pictures, and the caret of the display before all stop. Switched from a display shown, the layer
-  /// hides until the new display's first picture is drawn, and what lands at a place waits until the Mac starts the
-  /// new display (``DisplayFence``), asking the Mac again while it starts none (``awaitStart(tries:)``). A new size of
-  /// the display shown lets go of the stills of its old size, which would stretch over the new, and hides the layer
-  /// until a new picture of the generation placed is drawn, not the one before drawn again, which the Mac is asked
-  /// for afresh: the stage may ask the same size of it, which it would otherwise never tell again, and the Mac may go
-  /// on with the same generation.
+  /// hides until the new display's first picture is drawn, and what lands at a place waits until then
+  /// (``DisplayFence``), asking the Mac again while it starts none (``awaitStart(tries:)``). A new size of the display
+  /// shown lets go of the stills of its old size, which would stretch over the new, and hides the layer, and what lands
+  /// at a place waits, until a new picture of the generation placed is drawn, not the one before drawn again, which
+  /// the Mac is asked for afresh: the stage may ask the same size of it, which it would otherwise never tell again, and
+  /// the Mac may go on with the same generation.
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
@@ -401,6 +401,7 @@ final class StagePane {
       let stale = now.tag.flatMap { $0.generation == placed ? $0.frame : nil }
       forgetPictures()
       stills.blank(over: metalLayer)
+      input.fence.awaitDisplay()
       if let placed {
         // The Mac may go on with the same generation, which the home's still is made of again.
         still.shows(placed)

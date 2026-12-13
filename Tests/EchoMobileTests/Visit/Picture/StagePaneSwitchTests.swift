@@ -68,7 +68,7 @@ struct StagePaneSwitchTests {
     #expect(await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752)))
   }
 
-  @Test("the pointer and presses wait from a display switch until the Mac starts the display switched to")
+  @Test("the pointer and presses wait from a display switch until the display switched to shows its first picture")
   func positionsWaitForTheDisplay() async throws {
     let sent = Recorder<InputMessage>()
     let (pane, _, _) = pane(sending: sent)
@@ -82,8 +82,32 @@ struct StagePaneSwitchTests {
     pane.input.move(to: CGPoint(x: 20, y: 20), in: picture)
     #expect(sent.all.count == 1)
     await pane.started(StreamStarted(generation: 9, display: 2, width: 1158, height: 752))
+    pane.input.move(to: CGPoint(x: 25, y: 25), in: picture)
+    #expect(sent.all.count == 1)
+    pane.drawn.drew(try #require(Self.image()), PictureTag(generation: 9, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
     pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
     #expect(sent.all.count == 2)
+  }
+
+  @Test("the pointer and presses wait from a new size of the display shown until its next picture shows")
+  func positionsWaitForANewSize() async throws {
+    let sent = Recorder<InputMessage>()
+    let (pane, _, _) = pane(sending: sent)
+    pane.input.show(.controlling)
+    pane.show(display: builtIn)
+    await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    let image = try #require(Self.image())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    let picture = CGSize(width: 386, height: 250)
+    let scaled = DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
+    pane.show(display: scaled)
+    pane.input.move(to: CGPoint(x: 10, y: 10), in: picture)
+    #expect(sent.all.isEmpty)
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 2, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
+    pane.input.move(to: CGPoint(x: 20, y: 20), in: picture)
+    #expect(sent.all.count == 1)
   }
 
   @Test("a start of another display than the one shown holds the pointer and presses again until the Mac shows it")
@@ -94,6 +118,9 @@ struct StagePaneSwitchTests {
     pane.show(display: builtIn)
     pane.show(display: twin)
     await pane.started(StreamStarted(generation: 8, display: 2, width: 1158, height: 752))
+    let image = try #require(Self.image())
+    pane.drawn.drew(image, PictureTag(generation: 8, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
     let picture = CGSize(width: 386, height: 250)
     pane.input.move(to: CGPoint(x: 10, y: 10), in: picture)
     #expect(sent.all.count == 1)
@@ -101,6 +128,8 @@ struct StagePaneSwitchTests {
     pane.input.move(to: CGPoint(x: 20, y: 20), in: picture)
     #expect(sent.all.count == 1)
     await pane.started(StreamStarted(generation: 10, display: 2, width: 1158, height: 752))
+    pane.drawn.drew(image, PictureTag(generation: 10, frame: 1, qp: 22))
+    await eventually { pane.metalLayer.opacity == 1 }
     pane.input.move(to: CGPoint(x: 30, y: 30), in: picture)
     #expect(sent.all.count == 2)
   }
