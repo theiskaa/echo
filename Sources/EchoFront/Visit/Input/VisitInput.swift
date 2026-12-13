@@ -29,6 +29,9 @@ package final class VisitInput {
   // This device's clipboard's change count as control was last let go, after which the other Mac's copy comes; nil
   // before the first let go.
   private var released: Int?
+  // Whether anything went since the last let go: another let go with nothing between keeps the count of the first, so
+  // a copy made here between them is still newer than what the other Mac sends back.
+  private var sentSinceLetGo = true
 
   /// Creates the input.
   ///
@@ -58,6 +61,7 @@ package final class VisitInput {
   /// a later session.
   package func input(_ message: InputMessage) {
     guard case .letGo = message else {
+      sentSinceLetGo = true
       if waiting == nil {
         send(message)
       } else {
@@ -70,7 +74,10 @@ package final class VisitInput {
       waiting = nil
       holds += 1
     }
-    released = clipboard.count()
+    if sentSinceLetGo {
+      released = clipboard.count()
+      sentSinceLetGo = false
+    }
     send(message)
   }
 

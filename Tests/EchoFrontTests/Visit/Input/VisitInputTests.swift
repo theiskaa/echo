@@ -43,6 +43,17 @@ struct VisitInputTests {
     #expect(clipboard.written == [first, second])
   }
 
+  @Test("a second let go with nothing between, as the visit is left, keeps a copy made here after the first")
+  func secondLetGoKeepsNewerCopy() throws {
+    let clipboard = FakeClipboard()
+    let input = VisitInput(clipboard: clipboard.seam) { _ in }
+    input.input(.letGo(LetGo()))
+    clipboard.copy(.text(try #require(ClipboardText("newer here"))))
+    input.input(.letGo(LetGo()))
+    #expect(!input.write(try #require(ClipboardText("from the Mac"))))
+    #expect(clipboard.written.isEmpty)
+  }
+
   @Test("each paste of text read here sends that text, then its own ⌘V, whatever comes after")
   func pasteText() throws {
     let recorder = Recorder<InputMessage>()

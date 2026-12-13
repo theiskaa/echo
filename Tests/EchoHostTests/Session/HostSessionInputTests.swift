@@ -272,6 +272,34 @@ struct HostSessionInputTests {
     _ = await session
   }
 
+  @Test("text read here as Accessibility goes off, before the check each second sees it, never leaves")
+  func clipboardRevokedBeforeThePoll() async throws {
+    let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    let hands = FakeHands()
+    let text = try #require(ClipboardText("read as control went"))
+    hands.copies.withLock { $0 = [.text(text)] }
+    hands.readsHeld.withLock { $0.on = true }
+    async let session: Void = SessionFixture.run(host, hands: hands)
+    try await viewer.input.send(.letGo(LetGo()))
+    await eventually { hands.readsHeld.withLock { $0.waiting.count } == 1 }
+    hands.allowed.withLock { $0 = false }
+    hands.letRead()
+    await eventually { hands.copies.withLock { $0.isEmpty } }
+    await settle()
+    try await viewer.control.send(.clockProbe(ClockProbe(id: 3, sent: 1)))
+    var heard: [ControlMessage] = []
+    while true {
+      let message = try await viewer.control.receive()
+      if case .clockReply = message {
+        break
+      }
+      heard.append(message)
+    }
+    #expect(!heard.contains(.clipboard(text)))
+    close()
+    _ = await session
+  }
+
   @Test("while the screen is locked, a let go reads nothing here, and the copy waits for one after unlocking")
   func clipboardWaitsForUnlock() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)

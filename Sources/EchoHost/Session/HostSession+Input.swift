@@ -108,9 +108,9 @@ extension HostSession {
   }
 
   /// What was copied here goes as the viewer lets go: text as it is, files or a picture as an offer the viewer may
-  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read and again after
-  /// it, so nothing read across a lock, Accessibility going off or the end from here leaves; until then a copy waits on
-  /// the clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
+  /// fetch, only while it may control this Mac and the screen isn't locked, checked before the read, after it and,
+  /// for text, again as it goes, Accessibility then asked afresh, so nothing read across a lock, Accessibility going
+  /// off or the end from here leaves; until then a copy waits on the clipboard. Any newer copy withdraws the offer standing. Each notice of a copy that can't go is said once a
   /// session.
   ///
   /// - Parameters:
@@ -123,17 +123,18 @@ extension HostSession {
     var saidUnreadable = false
     for await _ in wires.copies {
       let stops = gate.stops
-      guard OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked),
-        let copy = await posting.copied(true),
-        gate.stops == stops,
-        OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked)
-      else {
+      // Still allowed now: the gate as last seen, and Accessibility asked again, as the gate sees it only each second.
+      let goes = { gate.stops == stops && OfferGate.offers(mayControl: gate.isAllowed, locked: gate.isLocked) }
+      guard goes(), let copy = await posting.copied(true), goes() else {
         continue
       }
       // Only a copy that goes withdraws the offer standing: one macOS won't let this Mac read is still unseen.
       switch copy {
       case .text(let text):
         await offers.withdraw()
+        guard goes(), posting.mayControl() else {
+          continue
+        }
         try await link.control.send(.clipboard(text))
       case .notAllowed where !saidNotAllowed:
         saidNotAllowed = true
