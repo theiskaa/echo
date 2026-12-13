@@ -1,33 +1,34 @@
 import SwiftUI
 
 /// The Mac's picture as a card on the page's ground: in the shown display's shape, as large as fits the room it is
-/// given and at its top (``PictureFit``), so the keys row coming under it never moves it while it still fits, and over
-/// it what the Mac's window draws over its picture (``ViewerOverlay``) but the control ring, kept inside the picture's
-/// corner. The card's face, edge and shadow (``StageCardLook``) and the control ring are the stage's, drawn round what
-/// it shows of the picture, so they follow a zoom as it moves; none is drawn here. Until the display's shape is known
-/// the picture has the whole room. It is fitted again whenever its room changes. The picture rounds its own corner
-/// (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into. The control note shows as the state
-/// says, and the control hint plays at the picture's foot. Its room ends above the keys row while that shows
-/// (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the card rises as the
-/// state says, its top going under the bar, whose ground shows then; the notes and the line stand above what covers its
-/// foot. While the room is a trackpad, the room under the picture is drawn as the pad (``DeckRule``,
-/// ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks and ends above
-/// what a keyboard brings to the room's foot. Watching, the deck is gone while a zoom gives the picture the whole room,
-/// from the moment one moves it past Fit till it rests at Fit again, as the stage then shows it over the deck; a
-/// trackpad room past Fit keeps its pad, shrinking as the picture grows over it, with the fingers as they pinch
-/// (``PadRoom``, ``PadStand``). The trackpad's
-/// lesson stands on the pad where it has room, else in a card over the picture's foot (``TrackpadLessonLayout``), and
-/// each step passed is felt. While the
-/// person watches a Mac they may control, the deck holds the watching card with Take Control, or where the room has no
-/// deck, the card's pill stands at the picture's foot in the line's place: one card in one place at a time, which
-/// changes its look in place, never animated, as a zoom takes the deck away or gives it back. Watching and controlling
-/// switch as one springy move, felt once for each switch the person makes. iOS's own, as the Mac's window places its
-/// picture with an AppKit pane inside the window's card; the rule that fits it and what is over it are the Mac's.
+/// given, at its top where a deck stands under it and else with the keys row as one block in the room's middle
+/// (``PictureRoom``), and over it what the Mac's window draws over its picture (``ViewerOverlay``) but the control
+/// ring, kept inside the picture's corner. The card's face, edge and shadow (``StageCardLook``) and the control ring
+/// are the stage's, drawn round what it shows of the picture, so they follow a zoom as it moves; none is drawn here.
+/// Until the display's shape is known the picture has the whole room. It is fitted again whenever its room changes. The
+/// picture rounds its own corner (``MainLayout/screenRadius``), so nothing here masks the layer it is drawn into. The
+/// control note shows as the state says, and the control hint plays at the picture's foot. Its room ends above the keys
+/// row while that shows (``PictureRoom``), so the row covers none of it. While a keyboard covers the room's foot, the
+/// card rises as the state says, its top going under the bar, whose ground shows then; the notes and the line stand
+/// above what covers its foot. While the room is a trackpad, the room under the picture is drawn as the pad
+/// (``DeckRule``, ``TrackpadSurface``), as wide as the picture and with its corner, which dips under a tap that clicks
+/// and ends above what a keyboard brings to the room's foot. Watching, the deck is gone while a zoom gives the picture
+/// the whole room, from the moment one moves it past Fit till it rests at Fit again, as the stage then shows it over
+/// the deck; a trackpad room past Fit keeps its pad, shrinking as the picture grows over it, with the fingers as they
+/// pinch (``PadRoom``, ``PadStand``). The trackpad's lesson stands on the pad where it has room, else in a card over
+/// the picture's foot (``TrackpadLessonLayout``), and each step passed is felt. While the person watches a Mac they may
+/// control, the deck holds the watching card with Take Control, or where the room has no deck, the card's pill stands
+/// at the picture's foot in the line's place: one card in one place at a time, which changes its look in place, never
+/// animated, as a zoom takes the deck away or gives it back. Watching and controlling switch as one springy move, felt
+/// once for each switch the person makes. iOS's own, as the Mac's window places its picture with an AppKit pane inside
+/// the window's card; the rule that fits it and what is over it are the Mac's.
 struct PictureCard<Picture: View>: View {
   /// The picture's shape and what is over it; nil while no visit is under way.
   let state: MobilePictureState?
-  /// The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
-  var cover: CGFloat?
+  /// The picture's room as the window tells it, which says where the picture stands in it (``PictureRoom``).
+  var room = PictureRoom(whole: .zero)
+  /// Whether the picture fits its room, which then ends above the keys row.
+  var fits = true
   /// Whether the picture stands beside the rail (``StageStand``): the rail holds Take Control while watching, and in
   /// Trackpad mode the picture is the pad, its corner on its outer edge.
   var besideRail = false
@@ -218,13 +219,24 @@ struct PictureCard<Picture: View>: View {
     state?.lift ?? .zero
   }
 
-  // Where the picture stands in its room: fitted at its top, or beside the rail zoomed past Fit, across the whole room,
-  // which runs to the screen's edge then.
-  private func fitted(in room: CGSize) -> CGRect {
+  // Where the picture stands in its room: at its top where a deck stands under it, a keyboard leaves no room or the
+  // rail stands beside it, else with the keys row as one block in the room's middle (``PictureRoom``); beside the rail
+  // zoomed past Fit, across the whole room, which runs to the screen's edge then.
+  private func fitted(in size: CGSize) -> CGRect {
     guard !(besideRail && zoomed) else {
-      return CGRect(origin: .zero, size: room)
+      return CGRect(origin: .zero, size: size)
     }
-    return PictureFit.frame(display: state?.shape ?? .zero, in: room, top: true)
+    let display = state?.shape ?? .zero
+    let here = room.card(size, fits: fits)
+    guard here.standsAtTop(display: display) else {
+      return here.fitted(display: display)
+    }
+    return PictureFit.frame(display: display, in: size, top: true)
+  }
+
+  // The top of what stands on a keyboard at the room's foot, as a height in the room; nil while no keyboard is up.
+  private var cover: CGFloat? {
+    room.cover
   }
 
   // Whether the picture rests zoomed past Fit, where it has the whole room.

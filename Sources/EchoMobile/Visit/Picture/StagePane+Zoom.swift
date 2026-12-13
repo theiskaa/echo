@@ -12,13 +12,14 @@ extension StagePane {
     guard let room, let points, points.width > 0 else {
       return nil
     }
-    let frame = PictureFit.frame(display: points, in: room.fitting, top: true)
+    let frame = room.fitted(display: points)
     return frame.width > 0 ? frame.width / points.width : nil
   }
 
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, the
   /// whole room less what covers its foot, or the room above the trackpad where it stays (``padSplit(at:)``); at Fit,
-  /// the picture fitted at the room's top. Nil until the room and the display's shape are known.
+  /// where the room stands the picture (``PictureRoom/fitted(display:)``). Nil until the room and the display's shape
+  /// are known.
   ///
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
@@ -27,7 +28,7 @@ extension StagePane {
       return nil
     }
     guard zoom != .fit else {
-      let frame = PictureFit.frame(display: shape, in: room.fitting, top: true)
+      let frame = room.fitted(display: shape)
       return (frame, frame.size)
     }
     if case .zoomed(let value) = zoom, let stands = padStands(at: value) {

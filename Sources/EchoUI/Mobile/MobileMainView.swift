@@ -188,10 +188,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // shows over the picture moves it, and keeps clear of the screen's curved corners, its camera and the home indicator,
   // which the window's own safe area holds. The keys row is in the room, after the picture to VoiceOver.
   private var pictureRoom: some View {
-    PictureRoomLayout(fits: fitsRoom, keyboard: keyboardReach) {
+    PictureRoomLayout(fits: fitsRoom, rests: restsAtFit, room: room, display: state.picture?.shape) {
       PictureCard(
         state: state.picture,
-        cover: room.cover,
+        room: room,
+        fits: fitsRoom,
         besideRail: stand != nil,
         skipLesson: { send(.skipLesson) },
         take: { send(.main(.viewer(.control))) }
@@ -203,6 +204,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .accessibilityHidden(!showsPicture)
       keyRow
     }
+    // The picture and the row under it go between the room's top and its middle as one move where the person changes
+    // the way they point; watching and controlling move them on that switch's own spring.
+    .animation(reduceMotion ? nil : Motion.slide, value: room.deck)
     // The room the keys row's dial stays inside, under the window's bar.
     .coordinateSpace(KeyRowLayout.room)
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -386,8 +390,15 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       row: showsRow ? rowHeight : nil,
       keyboard: keyboardReach,
       strip: stripRoom,
-      rail: stand?.side
+      rail: stand?.side,
+      deck: state.picture.map { $0.trackpadRoom || $0.watching != nil } ?? false
     )
+  }
+
+  // Whether the picture rests at Fit, where the keys row stands under it: not while a zoom past Fit has the whole room
+  // or moves the picture.
+  private var restsAtFit: Bool {
+    state.picture?.shownHeight == nil && state.picture?.zoomMoves != true
   }
 
   // Whether the picture's room ends above the keys row: at Fit, and past it where the trackpad stays under the
