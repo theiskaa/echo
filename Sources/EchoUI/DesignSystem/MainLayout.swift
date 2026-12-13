@@ -56,13 +56,16 @@ public enum MainLayout {
   static let pageWidth: CGFloat = 420
   static let pageLift: CGFloat = Platform.pick(mac: 80, mobile: 114)
   static let pageGap = Spacing.m
-  /// A Mac drawn on its page, and the badge on its corner.
-  static let pageDevice = Platform.pick(mac: CGSize(width: 150, height: 112), mobile: CGSize(width: 168, height: 132))
+  /// A Mac drawn on its page, and the badge on its corner. On iOS the Mac stands on a tile, as on the home's rows and
+  /// card, grown to the page: its side, its corner and its symbol.
+  static let pageDevice = Platform.pick(mac: CGSize(width: 150, height: 112), mobile: CGSize(width: 88, height: 88))
+  static let pageTileCorner: CGFloat? = Platform.pick(mac: nil, mobile: 24)
+  static let pageTileIcon: CGFloat = 44
   static let pageBadge: CGFloat = Platform.pick(mac: 28, mobile: 34)
   static let pageBadgeIcon: CGFloat = Platform.pick(mac: 14, mobile: 18)
   static let pageBadgeRing: CGFloat = 4
-  /// Where the page's badge sits: 2 in from the Mac's right edge, 6 up from its bottom. On iOS, where the Mac is drawn
-  /// larger in a taller frame, 10 out past that edge and 14 up.
+  /// Where the page's badge sits: 2 in from the Mac's right edge, 6 up from its bottom. On iOS, where the Mac stands on
+  /// its tile, 10 out past the tile's edge and 14 up.
   static let pageBadgeOffset = Platform.pick(mac: CGSize(width: -2, height: -6), mobile: CGSize(width: 10, height: -14))
   /// How faded an offline Mac's page is drawn. Not at all on iOS, where the button that is off and the line under it
   /// are drawn to read on the page's grey ground, and the Mac in grey, the line and the button say it is offline.

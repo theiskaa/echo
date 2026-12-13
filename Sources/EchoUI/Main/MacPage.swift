@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey with its state
-/// on its corner, its name with the pencil that changes it and its icon, how it is reached or where it stands after
-/// its row's dot, what the device asks above
-/// the button that opens it, the button, a note under it, and what the device adds below. An offline Mac's page is
-/// faded.
+/// A Mac's page on the page's ground, which on the Mac is the card: the Mac drawn large, thin and grey on the Mac and
+/// on a tile as on the home's rows on iOS, with its state on its corner, its name with the pencil that changes it and
+/// its icon, how it is reached or where it stands after its row's dot, what the device asks above the button that
+/// opens it, the button, a note under it, and what the device adds below. An offline Mac's page is faded.
 struct MacPage<Above: View, Below: View>: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
@@ -15,7 +14,13 @@ struct MacPage<Above: View, Below: View>: View {
 
   var body: some View {
     VStack(spacing: MainLayout.pageGap) {
-      DeviceBadge(device: page.symbol, badge: page.badge, figure: .page, ground: Palette.page)
+      DeviceBadge(
+        device: page.symbol,
+        badge: page.badge,
+        figure: .page,
+        ground: Palette.page,
+        faded: page.isDimmed
+      )
       Text(page.name)
         .font(Typography.pageTitle)
         .accessibilityAddTraits(.isHeader)

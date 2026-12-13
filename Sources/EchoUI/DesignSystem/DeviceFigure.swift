@@ -4,6 +4,9 @@ import SwiftUI
 struct DeviceFigure: Equatable {
   /// The Mac's frame.
   let device: CGSize
+  /// The corner of the tile the Mac stands on, and its symbol's size there; nil for a Mac drawn on its own, thin.
+  var tileCorner: CGFloat?
+  var tileIcon: CGFloat = 0
   /// The badge, and its symbol.
   let badge: CGFloat
   let badgeIcon: CGFloat
@@ -23,6 +26,8 @@ struct DeviceFigure: Equatable {
   /// On a Mac's page.
   static let page = DeviceFigure(
     device: MainLayout.pageDevice,
+    tileCorner: MainLayout.pageTileCorner,
+    tileIcon: MainLayout.pageTileIcon,
     badge: MainLayout.pageBadge,
     badgeIcon: MainLayout.pageBadgeIcon,
     ring: MainLayout.pageBadgeRing,
