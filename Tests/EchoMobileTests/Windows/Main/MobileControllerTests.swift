@@ -1312,8 +1312,8 @@ struct MobileControllerTests {
     let pane = try #require(controller.stage?.pane)
     let shown = try #require(controller.stage?.visit.shown)
     pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.3, y: 0.3))
-    let preferences = MobilePreferences(suite.defaults, kind: .iPad)
-    preferences.lines.insert(shown.choiceID)
+    controller.send(.strip(.line(true)))
+    #expect(MobilePreferences(suite.defaults, kind: .iPad).lines.contains(shown.choiceID))
     controller.send(.settings(.forgetOpened(shown.choiceID)))
     await eventually { controller.state.home.everyMac.isEmpty }
     await eventually { controller.stage?.visit.shown == nil }

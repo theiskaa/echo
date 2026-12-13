@@ -678,7 +678,7 @@ final class MobileController {
     // Unstructured: waits for the person's answer about the camera the first time, then opens the sheet, unless it was
     // put away or asked for again meanwhile.
     askingCamera = Task { [weak self, camera] in
-      if camera.access() == .notAsked {
+      if !Task.isCancelled, camera.access() == .notAsked {
         await camera.ask()
       }
       guard let self, !Task.isCancelled else {

@@ -120,6 +120,23 @@ struct MobileControllerScanTests {
     #expect(controller.state.scan == nil)
   }
 
+  @Test("a sheet put away before the person is asked about the camera never asks")
+  func putAwayBeforeAsked() async throws {
+    let asked = Recorder<Bool>()
+    let camera = ScanCamera(
+      isSupported: { true },
+      isAvailable: { true },
+      access: { .notAsked },
+      ask: { asked.record(true) }
+    )
+    let (controller, _) = try await window(camera: camera)
+    controller.send(.scan(.open))
+    controller.send(.scan(.cancel))
+    await settle()
+    #expect(asked.all.isEmpty)
+    #expect(controller.state.scan == nil)
+  }
+
   @Test("a person who says no to the camera gets the sheet without it, saying where to turn the camera on")
   func deniedOnTheTap() async throws {
     let (controller, _) = try await window(camera: .test(.notAsked, answer: .denied))
