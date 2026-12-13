@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Settings' sidebar, straight on the window's ground under the window buttons: This Mac on a card, the sections as
-/// pill rows with their icons in their colours, as iOS's first page lists them, and the version quietly at the foot.
+/// rows with their icons in their colours, as iOS's first page lists them, and the version quietly at the foot.
 /// Always laid out at its whole width, so hiding it cuts it off rather than laying it out again.
 struct SettingsSidebar: View {
   let state: SettingsSidebarState
@@ -17,7 +17,8 @@ struct SettingsSidebar: View {
         SidebarRow(
           isSelected: row.section == state.selected,
           height: SettingsLayout.sectionRow,
-          inset: SettingsLayout.sectionInset
+          inset: SettingsLayout.sectionInset,
+          corner: SettingsLayout.sectionCorner
         ) {
           send(.choose(row.section))
         } content: {
