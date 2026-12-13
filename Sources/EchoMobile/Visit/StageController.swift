@@ -40,10 +40,10 @@ final class StageController {
   @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
   // Whether a visit was under way when the visit last moved on.
   @ObservationIgnored private var wasUnderWay = false
-  // The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
-  // ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
-  // as another begins.
-  @ObservationIgnored private var counted: OSSignpostIntervalState?
+  /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
+  /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
+  /// as another begins; nil while none is under way.
+  @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
   // A paused visit's link closing in the background, and the time the system gave for it.
   @ObservationIgnored private var closing: (drained: Task<Void, Never>, time: Int)?
   @ObservationIgnored private let kind: DeviceKind
@@ -270,11 +270,6 @@ final class StageController {
       endCount()
       counted = Log.signposter.beginInterval(Self.firstPicture)
     }
-  }
-
-  /// Whether a visit begun here is still on its way to its first picture, which Instruments shows as an interval.
-  var isCounting: Bool {
-    counted != nil
   }
 
   private func endCount() {

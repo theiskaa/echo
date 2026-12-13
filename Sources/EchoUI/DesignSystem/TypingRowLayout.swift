@@ -57,21 +57,4 @@ enum TypingRowLayout {
     let shown = CGFloat(min(max(lines, 1), mostLines))
     return shown * text + textPadding(text: text) * 2
   }
-
-  /// How high above the field's foot a circle's middle stands, bottom-aligned inside the field: half the single line,
-  /// the middle of the last line of words.
-  ///
-  /// - Parameter text: A line of the words' height.
-  /// - Returns: The height.
-  static func circleMiddle(text: CGFloat) -> CGFloat {
-    inset + circle(text: text) / 2
-  }
-
-  /// How high above the field's foot the last line of words has its middle.
-  ///
-  /// - Parameter text: A line of the words' height.
-  /// - Returns: The height.
-  static func lastLineMiddle(text: CGFloat) -> CGFloat {
-    textPadding(text: text) + text / 2
-  }
 }

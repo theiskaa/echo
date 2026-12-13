@@ -17,20 +17,16 @@ nonisolated struct DeleteRun: Equatable {
   }
 
   /// How long after a run's first call it ends with no other: twice the pause the keyboard is assumed to make before
-  /// its Delete repeats, about 500 ms. Provisional, to be checked on a device: a debug build logs each call's time.
+  /// its Delete repeats, about 500 ms. Provisional, to be checked on a device.
   static let firstWait = Duration.milliseconds(1_000)
   /// How long after a later call the run ends with no other: twice the gap the keyboard is assumed to leave between
-  /// repeats, about ten a second. Provisional, to be checked on a device: a debug build logs each call's time.
+  /// repeats, about ten a second. Provisional, to be checked on a device.
   static let wait = Duration.milliseconds(200)
 
   /// When the run ends with no call before it; nil while there is no run.
   private(set) var ends: Duration?
   /// How many calls the run under way, or the last, has had.
   private(set) var calls = 0
-  #if DEBUG
-    /// How many runs have begun, the one under way among them, for the debug build's log alone.
-    private(set) var runs = 0
-  #endif
 
   /// Whether a run is under way, so Delete is down on the Mac.
   var isRunning: Bool {
@@ -44,9 +40,6 @@ nonisolated struct DeleteRun: Equatable {
   mutating func call(at now: Duration) -> [Step] {
     var steps = tick(at: now)
     if ends == nil {
-      #if DEBUG
-        runs += 1
-      #endif
       calls = 0
       steps.append(.down)
     } else {
@@ -74,9 +67,6 @@ nonisolated struct DeleteRun: Equatable {
   /// - Returns: What goes to the Mac, in order.
   mutating func tap() -> [Step] {
     let steps = end()
-    #if DEBUG
-      runs += 1
-    #endif
     calls = 1
     return steps + [.down, .up]
   }

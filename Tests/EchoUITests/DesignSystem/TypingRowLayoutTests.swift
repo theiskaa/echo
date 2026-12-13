@@ -31,8 +31,7 @@ struct TypingRowLayoutTests {
       let line = TypingRowLayout.line(text: text)
       let padding = TypingRowLayout.textPadding(text: text)
       #expect(padding * 2 + text == line)
-      #expect(TypingRowLayout.lastLineMiddle(text: text) == line / 2)
-      #expect(TypingRowLayout.circleMiddle(text: text) == line / 2)
+      #expect(circleMiddle(text) == line / 2)
     }
   }
 
@@ -43,7 +42,7 @@ struct TypingRowLayoutTests {
         let field = TypingRowLayout.field(text: text, lines: count)
         let lastLineMiddle = TypingRowLayout.textPadding(text: text) + text / 2
         #expect(field == CGFloat(count) * text + TypingRowLayout.textPadding(text: text) * 2)
-        #expect(TypingRowLayout.circleMiddle(text: text) == lastLineMiddle)
+        #expect(circleMiddle(text) == lastLineMiddle)
       }
     }
   }
@@ -71,5 +70,10 @@ struct TypingRowLayoutTests {
     let keys = KeyRowFit.card(7, cell: cell) + KeyRowLayout.cardGap + KeyRowFit.card(3, cell: cell)
     #expect(TypingRowLayout.column == 600)
     #expect(TypingRowLayout.column > keys)
+  }
+
+  // How high above the field's foot a circle's middle stands, bottom-aligned inside the field.
+  private func circleMiddle(_ text: CGFloat) -> CGFloat {
+    TypingRowLayout.inset + TypingRowLayout.circle(text: text) / 2
   }
 }

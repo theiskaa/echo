@@ -61,11 +61,6 @@ public struct TypingStripState: Equatable, Sendable {
     showsField || leadsWithSwitch
   }
 
-  /// Whether what is typed now shows: text waits, a word is being chosen, a note says why none does, or Line is on.
-  public var showsTyped: Bool {
-    hasText || note != nil || line
-  }
-
   /// Whether Line is on, where the field writes a line to insert.
   public var line: Bool {
     modes?.lineOn == true

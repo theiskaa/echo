@@ -564,18 +564,7 @@ final class StageKeys {
     guard let resigned, let command else {
       return nil
     }
-    let line = SwitchHint.after(command, resigned: resigned, shown: shown)
-    #if DEBUG
-      // ⌘'s times against the resign, for measuring on a device the window the line is told by; in a debug build
-      // alone, as no key goes to the log in a build that ships.
-      let down = String(describing: command.down - resigned)
-      let up = command.up.map { String(describing: $0 - resigned) } ?? "held"
-      let told = line.map { String(describing: $0) } ?? "none"
-      Log.stage.notice(
-        "Back after a resign: ⌘ down \(down, privacy: .public), up \(up, privacy: .public), another key \(command.otherKey, privacy: .public), line \(told, privacy: .public)"
-      )
-    #endif
-    return line
+    return SwitchHint.after(command, resigned: resigned, shown: shown)
   }
 
   // Whether keys go to the Mac.

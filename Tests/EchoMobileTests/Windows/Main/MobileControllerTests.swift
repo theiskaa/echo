@@ -30,7 +30,7 @@ struct MobileControllerTests {
     ask: @escaping MacSearch.Ask = { _, _, _ in .noAnswer },
     dial: @escaping ViewerSession.Dial = { _, _, _, _, _ in throw .closed },
     signals: DeviceSignals = .cool,
-    clock: any Clock<Duration> = ContinuousClock(),
+    clock: any Clock<Duration> = ManualClock(),
     openSettings: @escaping @MainActor @Sendable () -> Void = {}
   ) async throws -> MobileController {
     let identity = Identity.sample("iPad")
@@ -484,7 +484,12 @@ struct MobileControllerTests {
     defer { close() }
     await controller.matchCodes()
     try await host.control.send(.pairResult(PairResult(allowed: true)))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Work", "Studio"] }
+    let clock = try #require(controller.clock as? ManualClock)
+    // The pairing's own waits pass on the test's clock.
+    await eventually {
+      clock.advance(by: .milliseconds(100))
+      return controller.state.home.everyMac.map(\.name) == ["Work", "Studio"]
+    }
     #expect(controller.state.selected == .mac("Studio.local"))
   }
 
@@ -1323,8 +1328,13 @@ struct MobileControllerTests {
   func forgetEndsItsVisit() async throws {
     let (controller, _, close) = try await pairFound()
     defer { close() }
+    let clock = try #require(controller.clock as? ManualClock)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Work")))))
-    await eventually { controller.state.home.everyMac.map(\.name) == ["Studio"] }
+    // The pairing's own waits pass on the test's clock.
+    await eventually {
+      clock.advance(by: .milliseconds(100))
+      return controller.state.home.everyMac.map(\.name) == ["Studio"]
+    }
     #expect(controller.stage?.visit.shown != nil)
     controller.send(.settings(.forgetOpened(ListedMac.choiceID(key: KeyHash.sample("Studio")))))
     await eventually { controller.stage?.visit.shown == nil }

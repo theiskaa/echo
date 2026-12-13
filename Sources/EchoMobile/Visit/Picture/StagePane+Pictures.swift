@@ -67,7 +67,8 @@ extension StagePane {
 
   /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back
   /// as one may, at most ``Motion/sharpenWait`` after the first, and what lands at a place goes to the Mac again only
-  /// then, as the person sees where it lands; the Mac is asked for the picture again while the first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
+  /// then, as the person sees where it lands; the Mac is asked for the picture again while the first doesn't come. It
+  /// acts only until another generation is placed, or the display or the visit changes.
   ///
   /// - Parameters:
   ///   - generation: The generation.

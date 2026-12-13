@@ -35,12 +35,6 @@ enum KeyRowFit {
     var keys: [KeyRowKey] {
       left + middle + right
     }
-
-    /// The middle's card across, its padding included: its keys in view.
-    var middleCard: CGFloat {
-      let shown = scrolls ? CGFloat(whole) + cut : CGFloat(middle.count)
-      return shown * cell + KeyRowLayout.padding * 2
-    }
   }
 
   /// A key's height at the person's text size: as scaled, but never under the touch minimum, nor over the most a key

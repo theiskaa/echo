@@ -164,7 +164,8 @@ struct StageInputLineTests {
     #expect(try sent.all.last == text("a"))
     let strip = try #require(KeyRowPresenter.strip(input.typed, mac: "Studio", trayOpen: false, sending: true))
     #expect(strip.modes?.lineOn == false)
-    #expect(!strip.showsTyped)
+    #expect(!strip.hasText)
+    #expect(strip.note == nil)
   }
 
   @Test("the arrows' joystick dragged while a line waits sends no arrow to the Mac, and leaves none down")
