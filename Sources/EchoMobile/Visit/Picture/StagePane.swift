@@ -621,9 +621,11 @@ final class StagePane {
     }
   }
 
-  // A visit begins, or begins again: it knows no display yet, and tells its size afresh.
+  // A visit begins, or begins again: it knows no display yet, and tells its size afresh. A resizing by hand whose end
+  // was never said holds it no longer.
   private func newVisit() {
     visits &+= 1
+    report.release(.resizing)
     report.newVisit()
     display = nil
   }
