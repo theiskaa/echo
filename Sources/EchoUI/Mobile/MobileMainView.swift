@@ -130,7 +130,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       rail
       stage
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // Exactly the room it is offered, never what stands in it: the rail and the picture's room are sized from the
+    // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
+    // end while a keyboard takes the page's foot, as one does going down as the device turns.
+    .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
@@ -224,24 +227,25 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The rail beside a picture at the page's whole height, where the page gives the picture more room that way.
   @ViewBuilder private var rail: some View {
     if let stand, let bar = state.bar {
-      ZStack(alignment: .topLeading) {
-        Color.clear
-        StageRail(
-          bar: bar,
-          items: state.windowItems,
-          keys: state.keys,
-          watching: state.picture?.watching,
-          side: stand.side,
-          trayWidth: stand.picture.width * RailLayout.trayShare,
-          keyboardUp: keyboardRoom > .zero,
-          send: send
-        )
-        .coordinateSpace(KeyRowLayout.room)
-        .frame(width: stand.rail.width, height: stand.rail.height)
-        .offset(x: stand.rail.minX, y: stand.rail.minY)
-        .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
-      }
-      .ignoresSafeArea()
+      // Over a clear room the page's size, which the rail, placed in the page's whole size, never makes larger.
+      Color.clear
+        .overlay(alignment: .topLeading) {
+          StageRail(
+            bar: bar,
+            items: state.windowItems,
+            keys: state.keys,
+            watching: state.picture?.watching,
+            side: stand.side,
+            trayWidth: stand.picture.width * RailLayout.trayShare,
+            keyboardUp: keyboardRoom > .zero,
+            send: send
+          )
+          .coordinateSpace(KeyRowLayout.room)
+          .frame(width: stand.rail.width, height: stand.rail.height)
+          .offset(x: stand.rail.minX, y: stand.rail.minY)
+          .animation(reduceMotion ? nil : Motion.slide, value: keyboardRoom > .zero)
+        }
+        .ignoresSafeArea()
     }
   }
 
