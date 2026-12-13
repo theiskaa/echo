@@ -18,6 +18,10 @@ extension StageInput {
     case .press(.keyboard), .activate(.keyboard):
       closeTray()
       toggleKeyboard()
+    case .press(let key) where linesRow(key), .activate(let key) where linesRow(key):
+      lineRowKeys.insert(key)
+    case .lift(let key) where lineRowKeys.contains(key), .cancel(let key) where lineRowKeys.contains(key):
+      lineRowKeys.remove(key)
     case .press(let key), .activate(let key):
       forgetTail()
       if key == .switchApps {
@@ -74,5 +78,24 @@ extension StageInput {
     if outcome == .toggle {
       events.toggle()
     }
+  }
+
+  // While a line waits in Line, the row's keys that type or edit write it, or do nothing, never reaching the Mac:
+  // Delete deletes in the line, Space types one, Return inserts it; Tab, the arrows and the other editing keys stay
+  // with it. Modifiers, More, the keyboard, Paste and the system's actions are as ever.
+  private func linesRow(_ key: KeyRowKey) -> Bool {
+    guard line, typing, !secret, !buffer.unsent.isEmpty || buffer.marked != nil else {
+      return false
+    }
+    switch key {
+    case .delete: typeDelete()
+    case .space: type(" ")
+    case .returnKey: type("\n")
+    case .escape, .tab, .left, .right, .up, .down, .arrows, .forwardDelete, .home, .end, .pageUp, .pageDown,
+      .function, .shortcut:
+      break
+    default: return false
+    }
+    return true
   }
 }

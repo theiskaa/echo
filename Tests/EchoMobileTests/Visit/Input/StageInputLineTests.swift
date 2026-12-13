@@ -95,6 +95,43 @@ struct StageInputLineTests {
     #expect(sent().isEmpty)
   }
 
+  @Test("a paste in Line counts as no paste on the Mac, so ⌘V in Live after still sends what was copied here")
+  func pasteLeavesCopyUnread() throws {
+    let (input, sent) = writing(copied: "hello")
+    input.paste()
+    input.sendTyped(returning: false)
+    input.line = false
+    input.paste()
+    #expect(sent().contains(.clipboard(try #require(ClipboardText("hello")))))
+  }
+
+  @Test("the row's Delete, Space and Return write a waiting line, and none of them reaches the Mac")
+  func rowKeysWriteTheLine() throws {
+    let (input, sent) = writing()
+    input.type("lss")
+    input.row(.press(.delete), at: .zero)
+    input.row(.lift(.delete), at: .zero)
+    input.row(.press(.space), at: .zero)
+    input.row(.lift(.space), at: .zero)
+    #expect(input.typed.waiting == "ls ")
+    #expect(sent().isEmpty)
+    input.row(.press(.returnKey), at: .zero)
+    input.row(.lift(.returnKey), at: .zero)
+    #expect(try sent() == [text("ls ")])
+  }
+
+  @Test("a line written for a field the Mac may have left goes by Return only once the person picks where")
+  func returnWaitsAfterAMove() throws {
+    let (input, sent) = writing()
+    input.type("ls")
+    input.typedMayMove()
+    input.type("\n")
+    #expect(sent().isEmpty)
+    #expect(input.typed.waiting == "ls")
+    input.sendTyped(returning: false)
+    #expect(try sent() == [text("ls")])
+  }
+
   @Test("the line waits through a pause and the picture coming back, and Live is chosen again only once it is empty")
   func pauseAndModes() throws {
     let (input, sent) = writing()

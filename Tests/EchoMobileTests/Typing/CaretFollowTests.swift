@@ -48,5 +48,7 @@ struct CaretFollowTests {
     #expect(!CaretFollow.isTyping(.key(try key(KeyCode.leftCommand, .command)), held: .command))
     #expect(!CaretFollow.isTyping(.key(try #require(Key(code: 0, down: false, modifiers: []))), held: []))
     #expect(!CaretFollow.isTyping(.text(letter), held: .command))
+    #expect(CaretFollow.isTyping(.key(try key(KeyCode.tab, [])), held: []))
+    #expect(!CaretFollow.isTyping(.key(try key(KeyCode.tab, .command)), held: .command))
   }
 }

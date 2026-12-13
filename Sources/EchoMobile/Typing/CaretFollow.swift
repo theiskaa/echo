@@ -22,10 +22,11 @@ nonisolated struct CaretFollow: Equatable {
     paused = false
   }
 
-  // The keys that move through text or edit it, which are typing whatever modifiers go with them, as ⌘← or ⌥⌫.
+  // The keys that move through text or edit it, which are typing whatever modifiers go with them, as ⌘← or ⌥⌫; not
+  // Tab, whose ⌘Tab switches apps.
   private static let textKeys: Set<UInt16> = [
     KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down, KeyCode.delete, KeyCode.forwardDelete, KeyCode.returnKey,
-    KeyCode.tab, KeyCode.home, KeyCode.end, KeyCode.pageUp, KeyCode.pageDown,
+    KeyCode.home, KeyCode.end, KeyCode.pageUp, KeyCode.pageDown,
   ]
 
   /// Whether what went to the Mac is the person typing: a character, or a key that moves through text or edits it, but

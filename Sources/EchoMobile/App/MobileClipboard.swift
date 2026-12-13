@@ -74,7 +74,9 @@ final class MobileClipboard {
   /// marked private is never read, which never asks. Whatever stops the read leaves what was read before as it was.
   ///
   /// - Returns: The text, or why none goes, when nothing of it may go to the Mac.
-  func pastingFromRow() -> Result<ClipboardText, PasteMiss> {
+  /// - Parameter marksRead: Whether it counts as read, so the next ⌘V doesn't send it again: not for a paste into
+  ///   Line's line, which sends nothing to the Mac's clipboard.
+  func pastingFromRow(marksRead: Bool = true) -> Result<ClipboardText, PasteMiss> {
     guard let current else {
       return .failure(.nothing)
     }
@@ -101,7 +103,9 @@ final class MobileClipboard {
     guard let copied = ClipboardText(text) else {
       return .failure(.tooLong)
     }
-    current.seen = count
+    if marksRead {
+      current.seen = count
+    }
     return .success(copied)
   }
 }

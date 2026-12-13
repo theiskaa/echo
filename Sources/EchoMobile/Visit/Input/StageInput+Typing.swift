@@ -27,13 +27,24 @@ extension StageInput {
     guard !(dropsDictation && hold.dictating) else {
       return
     }
-    // In Line the keyboard's Return inserts the line, with no Return on the Mac.
-    if hold.line, !buffer.secret, buffer.marked == nil, text.count == 1, let character = text.first,
+    // In Line the keyboard's Return inserts the line, with no Return on the Mac, and only where it was written for.
+    if hold.line, !buffer.secret, text.count == 1, let character = text.first,
       TextSending.key(character) == KeyCode.returnKey
     {
-      sendTyped(returning: false)
+      if buffer.marked == nil, hold.note == nil {
+        sendTyped(returning: false)
+      }
       return
     }
+    logged("insertText", typed: text) {
+      go(buffer.insert(text))
+    }
+  }
+
+  /// Text written into Line's line as it is, line breaks and all, as a paste writes it.
+  ///
+  /// - Parameter text: The text.
+  func writeLine(_ text: String) {
     logged("insertText", typed: text) {
       go(buffer.insert(text))
     }
@@ -184,6 +195,7 @@ extension StageInput {
   /// The visit ended: nothing typed waits for it.
   func endTyping() {
     typing = false
+    line = false
     secret = false
     dropsDictation = false
     focusTurn = nil

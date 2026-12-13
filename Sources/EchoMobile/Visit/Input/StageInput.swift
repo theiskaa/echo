@@ -71,6 +71,8 @@ final class StageInput {
   @ObservationIgnored var lineKept: () -> Bool = { false }
   // The hardware keys that went down into the line rather than to the Mac, so each comes up there too.
   @ObservationIgnored var lineKeys: Set<Int> = []
+  /// The row's keys that went down into the line rather than to the Mac, so each comes up there too.
+  @ObservationIgnored var lineRowKeys: Set<KeyRowKey> = []
   /// Whether the field on the Mac the keyboard types into is a password field, so the keyboard learns and keeps
   /// nothing, and nothing typed is kept here.
   @ObservationIgnored var secret = false {
@@ -238,11 +240,15 @@ final class StageInput {
   func began(_ press: KeyPress) -> Bool {
     hardwareKeyboard = true
     note(.keyOrClick)
-    if line, typing, LinePress.edits(press) {
+    if line, typing, !secret, LinePress.edits(press) {
       lineKeys.insert(press.usage)
       return true
     }
     forgetTail()
+    // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
+    if let code = HIDKeyCodes.code(press.usage), !KeyCode.isModifier(code) {
+      typedMayMove()
+    }
     let outcome = keys.began(press)
     if outcome == .toggle {
       events.toggle()
@@ -382,11 +388,10 @@ final class StageInput {
   /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes ahead
   /// of that ⌘V alone; in Line it is written into the line instead.
   func paste() {
-    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it.
-    if line, typing {
-      if case .success(let copy) = clipboard.pastingFromRow() {
-        type(copy.text)
-      }
+    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
+    // password field, where nothing waits.
+    if line, typing, !secret {
+      pasteIntoLine()
       return
     }
     guard let pasted = keys.paste(), let visit else {
@@ -414,6 +419,9 @@ final class StageInput {
     guard let visit, controlling else {
       return .watching
     }
+    if line, typing, !secret {
+      return pasteIntoLine()
+    }
     let copy: ClipboardText
     switch clipboard.pastingFromRow() {
     case .success(let read): copy = read
@@ -428,6 +436,21 @@ final class StageInput {
     visit.input(.key(pasted.up))
     noted(.key(pasted.up))
     return .pasted
+  }
+
+  /// Writes what was copied here into Line's line, line breaks and all, which never press Return; it goes only as the
+  /// person inserts it, and counts as no paste on the Mac, so the next ⌘V in Live still sends it.
+  ///
+  /// - Returns: Whether it was written, or why not.
+  @discardableResult
+  func pasteIntoLine() -> RowPaste {
+    switch clipboard.pastingFromRow(marksRead: false) {
+    case .success(let copy):
+      writeLine(copy.text)
+      return .pasted
+    case .failure(let miss):
+      return .missed(miss)
+    }
   }
 
   /// The person picked the Mac's own clipboard: a plain ⌘V goes, then V's up, and nothing here is read.
