@@ -156,6 +156,8 @@
         state.scan = device.samples { PreviewStates.scanSheet }
       case .scan(.cancel):
         state.scan = nil
+      case .scan(.typeName):
+        state.scan?.typesName = true
       case .skipLesson:
         state.picture?.lesson = nil
       case .showLesson:

@@ -246,6 +246,21 @@ struct MobileControllerScanTests {
     #expect(!controller.cameraRuns)
   }
 
+  @Test("Type Your Mac's Name under the camera asks for the name's field, until the sheet is put away")
+  func typeName() async throws {
+    let (controller, _) = try await window()
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    #expect(controller.state.scan?.typeName == "Type Your Mac's Name")
+    #expect(controller.state.scan?.typesName == false)
+    controller.send(.scan(.typeName))
+    #expect(controller.state.scan?.typesName == true)
+    controller.send(.scan(.cancel))
+    controller.send(.scan(.open))
+    await eventually { controller.state.scan != nil }
+    #expect(controller.state.scan?.typesName == false)
+  }
+
   @Test("Scan opens the sheet at the camera's height, with every other way to add a Mac under the camera")
   func sheetHoldsTheAddPage() async throws {
     let (controller, _) = try await window(paired: [studio])

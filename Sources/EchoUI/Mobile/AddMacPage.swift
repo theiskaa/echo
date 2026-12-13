@@ -14,8 +14,11 @@ struct AddMacPage: View {
   /// Whether it stands in the sheet for adding a Mac, under the camera: there the sheet's bar has the title and the
   /// camera is Scan Code, so its top says only why the camera can't scan, where it can't.
   var inSheet = false
+  /// Whether the person chose to type a Mac's name, so the field for it takes the keyboard.
+  var typesName = false
   let send: (MobileEvent) -> Void
   private let look = FormLook.page
+  @FocusState private var nameFocused: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -142,6 +145,7 @@ struct AddMacPage: View {
           prompt: Text(page.typedPlaceholder)
         )
         .rowField()
+        .focused($nameFocused)
         .submitLabel(.go)
         .onSubmit { send(.pairTyped) }
       } trailing: {
@@ -153,6 +157,11 @@ struct AddMacPage: View {
       }
     }
     .modifier(ClearOfKeyboard())
+    .onChange(of: typesName, initial: true) { _, types in
+      if types {
+        nameFocused = true
+      }
+    }
   }
 
   // Where a Mac gets Echo, with the link to send it.

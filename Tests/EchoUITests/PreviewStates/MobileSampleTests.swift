@@ -36,6 +36,15 @@ struct MobileSampleTests {
     #expect(connecting.state.stage.note?.isBusy == true)
   }
 
+  @Test("Type Your Mac's Name in the scan sheet asks for the name's field")
+  func typeName() throws {
+    var scan = try sample("scan")
+    #expect(scan.state.scan?.typeName != nil)
+    #expect(scan.state.scan?.typesName == false)
+    scan.answer(.scan(.typeName))
+    #expect(scan.state.scan?.typesName == true)
+  }
+
   @Test("the open Mac's card on the home goes back to the visit: the page in front, and the page alone")
   func showVisit() throws {
     var home = try sample("home-open")

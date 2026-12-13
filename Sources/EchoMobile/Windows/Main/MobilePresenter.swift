@@ -305,6 +305,8 @@ enum MobilePresenter {
       cancel: MobileWords.cancel,
       camera: scan.showsCamera,
       under: under,
+      typeName: scan.showsCamera ? MobileWords.typeName : nil,
+      typesName: scan.typesName,
       page: page,
       opensLarge: scan.opensLarge,
       wait: wait

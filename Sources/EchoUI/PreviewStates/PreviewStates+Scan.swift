@@ -47,6 +47,7 @@
           code.
           """
         ),
+        typeName: "Type Your Mac's Name",
         page: addMacScan
       )
     }
@@ -55,6 +56,7 @@
     static var scanSheetDenied: ScanSheetState {
       var sheet = scanSheet
       sheet.camera = false
+      sheet.typeName = nil
       sheet.page = addMacScanDenied
       return sheet
     }

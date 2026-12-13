@@ -59,6 +59,10 @@ public enum Palette {
   /// A tile's symbol: the system's label colour as a colour of its own. A symbol in SwiftUI's primary goes blank in an
   /// iOS sheet the moment the sheet starts to leave, while its words stay.
   static let label = Color(platform: .labelColor)
+  /// Quiet words as a colour of their own: the system's second label colour. SwiftUI's secondary is drawn vibrant
+  /// over a sheet's glass, so in a sheet that is glass at one height and opaque at another its words changed colour
+  /// as it was dragged between them; this stays one colour at every height.
+  static let secondaryLabel = Color(platform: .secondaryLabelColor)
   /// A window's own background, as Setup's.
   static let window = Color(platform: .windowBackgroundColor)
   /// The dimming over a paused picture.
