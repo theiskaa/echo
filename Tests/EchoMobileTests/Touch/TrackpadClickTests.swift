@@ -77,13 +77,13 @@ struct TrackpadClickTests {
     #expect(counts == [1, 1, 1, 1])
   }
 
-  @Test("a held button and a free pointer travel the same for the same samples")
-  func heldTravelsAsFree() {
-    let step = CGPoint(x: 4, y: 0)
+  @Test("a held button and a free pointer travel the same for the same samples, slow or fast", arguments: [4, 12])
+  func heldTravelsAsFree(stride: CGFloat) {
+    let step = CGPoint(x: stride, y: 0)
     let (free, _) = StageInput.controlling()
     free.touchMode = .trackpad
     let freeFrom = free.pointerPoint(in: picture)
-    slide(free, landing: .zero, steps: 20, by: step, every: .milliseconds(8))
+    slide(free, landing: .zero, steps: 8, by: step, every: .milliseconds(8))
     let freeTravel = free.pointerPoint(in: picture).x - freeFrom.x
     let (held, sent) = StageInput.controlling()
     held.touchMode = .trackpad
@@ -92,7 +92,7 @@ struct TrackpadClickTests {
     _ = held.padWoke(at: pressed, in: travel)
     let heldFrom = held.pointerPoint(in: picture)
     var at = CGPoint.zero
-    for index in 1...20 {
+    for index in 1...8 {
       at.x += step.x
       _ = held.padMoved([sample(at, at: pressed + .milliseconds(8 * index))], in: travel)
     }

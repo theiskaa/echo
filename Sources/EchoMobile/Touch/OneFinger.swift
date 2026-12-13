@@ -190,9 +190,11 @@ nonisolated struct OneFinger {
     switch role {
     case .free where elapsed >= Self.holdTime:
       stage = .pressing
+      restarted(at: time)
       return withdrawn() + [.press]
     case .armed where elapsed >= Self.rest:
       stage = .prepared(at: travel)
+      restarted(at: time)
       return withdrawn() + [.prepared]
     default:
       return []
@@ -251,6 +253,12 @@ nonisolated struct OneFinger {
   private mutating func begin() -> [Step] {
     stage = .moving
     return [.moveBegan(travel)]
+  }
+
+  // The finger rested until a decision: its next move's speed is measured from then, as a landing's is, not across
+  // the rest.
+  private mutating func restarted(at time: Duration) {
+    last = last.map { FingerSample(point: $0.point, time: time) }
   }
 
   // A preview taken back, if there was one.

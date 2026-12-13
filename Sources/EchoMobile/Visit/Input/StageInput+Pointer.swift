@@ -44,6 +44,10 @@ extension StageInput {
     let start = clickBegins(at: point, in: picture, by: input)
     switch start {
     case .goes:
+      // A button the pad's drag holds comes up before a mouse or the Pencil presses it again, so one owner lets it go.
+      if button == Click.primary, padDrag.letGo() {
+        release(button, at: point, in: picture)
+      }
       let messages = pointer.press(button, at: point, in: picture, time: time, reach: reach)
       // Only a press that went down comes up: one outside the picture sends nothing, so neither does its release.
       if messages.contains(where: { if case .click(let click) = $0 { click.down } else { false } }) {
@@ -82,9 +86,10 @@ extension StageInput {
 
   /// Another display is switched to: before what lands at a place waits for the new one, a coast under way ends where
   /// it went, so it never carries on over another display, every button held comes up, and the pad's drag and the
-  /// gestures under way end.
+  /// gestures under way end; then the places are forgotten, as the buttons' ups told the Mac of the old display's.
   func displaySwitched() {
     letGoOfPointer()
+    forgetPlaces()
   }
 
   /// A press of `button` went at `point`: a primary one, not practice, is the last click.

@@ -360,15 +360,16 @@ final class StageInput {
     releaseHeld("Stage window resigned key while taking keys: held keys come up")
   }
 
-  /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag and the tap
-  /// that armed one are forgotten, and the views following the input cut short what their gestures have under way,
-  /// though control goes on.
+  /// Every button held comes up on the Mac where the pointer is and a coast ends there, the pad's drag, the tap that
+  /// armed one and a press that only picked an app in the switcher are forgotten, and the views following the input
+  /// cut short what their gestures have under way, though control goes on.
   ///
   /// - Parameter picture: The picture's size, or any: the pointer is kept as a share of it.
   func letGoOfPointer(in picture: CGSize = CGSize(width: 1, height: 1)) {
     for button in pressed.sorted() {
       release(button, at: pointerPoint(in: picture), in: picture)
     }
+    picking = []
     if pointer.isCoasting {
       send(pointer.endCoast())
       measured { $0.coastEnded(.cut, at: elapsed()) }
@@ -659,8 +660,6 @@ final class StageInput {
   /// A message goes to the Mac, while controlling, after a held Delete's up unless it only moves the pointer, and none
   /// that lands at a place while another display is asked for and not yet shown (``DisplayFence``).
   func send(_ message: InputMessage?) {
-    // Anything going after a tap's click, a move, a key, a scroll or a press elsewhere, disarms its drag.
-    padDrag.disarm()
     guard controlling, let message, practice.passes(message, practising: practising),
       let message = fence.admit(message)
     else {
@@ -678,7 +677,16 @@ final class StageInput {
   /// the let go: Trackpad mode's pointer stays where the Mac's was sent, the system swipes forget what they left open,
   /// and the modifiers the Mac holds are kept.
   func noted(_ message: InputMessage) {
+    // Anything going after a tap's click, a move, a key, a paste, a scroll or a press elsewhere, disarms its drag.
+    padDrag.disarm()
     touch.noted(message)
+    // The Mac's pointer went somewhere while the pad's finger previews a move: a withdraw goes back to there.
+    if previewFrom != nil {
+      switch message {
+      case .pointer, .click: previewFrom = touch.cursor
+      default: break
+      }
+    }
     if CaretFollow.isTyping(message, held: macModifiers) {
       tellKeyTyped()
     }

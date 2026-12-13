@@ -74,6 +74,21 @@
       pane?.input.padCut(in: canvas.bounds.size)
     }
 
+    /// The view moved under the fingers by the map or VoiceOver: every button held comes up, and the pad's stroke and
+    /// its wake go, its drawn pointer back where the Mac has it.
+    func padViewMoved() {
+      padWake?.cancel()
+      padWake = nil
+      fingers.lead = nil
+      guard let input = pane?.input else {
+        return
+      }
+      input.viewMoved(in: canvas.bounds.size)
+      if marks.showsPointer {
+        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
+      }
+    }
+
     // The one wake the pad's stroke waits on, set again for its deadline, or none.
     private func wakePad() {
       padWake?.cancel()

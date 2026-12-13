@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoFront
 import EchoTestSupport
 import EchoUI
 import EchoWire
@@ -179,6 +180,102 @@ struct TrackpadDragTests {
       let ups = ups(sent)
       #expect(ups.count <= 2)
     }
+  }
+
+  @Test(
+    "a hold that picked an app, then a display switch and a cancelled touch, leaves the next hold's button free to come up"
+  )
+  func pickThenSwitchFreesTheButton() {
+    let (input, sent) = trackpad()
+    input.tapRow(.switchApps)
+    land(input, at: .zero)
+    _ = input.padWoke(at: OneFinger.holdTime, in: travel)
+    input.displaySwitched()
+    _ = input.padLifted(sample(.zero, at: .seconds(1)), cancelled: true, in: travel)
+    land(input, at: .seconds(2))
+    _ = input.padWoke(at: .seconds(2) + OneFinger.holdTime, in: travel)
+    _ = input.padLifted(sample(.zero, at: .seconds(3)), cancelled: false, in: travel)
+    #expect(clicks(sent, \.down) == [true, false])
+  }
+
+  @Test("a mouse pressing during a drag's grace takes the button over: the drag's comes up first, and no wake drops it")
+  func mouseTakesTheButtonOver() {
+    let (input, sent) = trackpad()
+    drag(input)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    input.press(Click.primary, at: origin, in: picture, time: .milliseconds(600), by: .keyOrClick, reach: 4)
+    #expect(!input.padHolds)
+    #expect(input.padDeadline == nil)
+    _ = input.padWoke(at: .seconds(1), in: travel)
+    #expect(clicks(sent, \.down) == [true, false, true, false, true])
+  }
+
+  @Test("a slide's lift lets up no button it never pressed, as a mouse's held one")
+  func slideReleasesNothing() {
+    let (input, sent) = trackpad()
+    input.press(Click.primary, at: origin, in: picture, time: .zero, by: .keyOrClick, reach: 4)
+    land(input, at: .seconds(1))
+    _ = input.padMoved([sample(CGPoint(x: 30, y: 0), at: .seconds(1) + .milliseconds(30))], in: travel)
+    let end = sample(CGPoint(x: 30, y: 0), at: .seconds(1) + .milliseconds(60))
+    let lifted = input.padLifted(end, cancelled: false, in: travel)
+    #expect(!lifted.contains(.released))
+    #expect(clicks(sent, \.down) == [true])
+  }
+
+  @Test("the corner carries a held drag on as the pad does: its hold presses nothing again")
+  func cornerRegrips() {
+    let (input, sent) = trackpad()
+    drag(input, locks: true)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    land(input, at: .seconds(1), stroke: .pointer(Click.secondary), locks: true)
+    _ = input.padWoke(at: .seconds(1) + OneFinger.holdTime, in: travel)
+    #expect(downs(sent).count == 2)
+    #expect(input.padHolds)
+  }
+
+  @Test("a key typed between a tap and the next touch disarms the drag")
+  func keyDisarms() {
+    let (input, sent) = trackpad()
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    input.keys.typeKey(KeyCode.escape)
+    restAndMove(input)
+    #expect(sent.all.contains { if case .key = $0 { true } else { false } })
+    #expect(!input.padHolds)
+    #expect(downs(sent).count == 1)
+  }
+
+  @Test("a let go while a returning finger previews a move leaves the drawn pointer where the button came up")
+  func letGoDuringPreviewStaysInStep() {
+    let (input, sent) = trackpad()
+    drag(input)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: .milliseconds(500)), cancelled: false, in: travel)
+    land(input, at: .milliseconds(600))
+    _ = input.padMoved([sample(CGPoint(x: 3, y: 0), at: .milliseconds(616))], in: travel)
+    input.windowResignedKey(in: picture)
+    let up = ups(sent).last
+    #expect(up?.x == Pointer.position(input.pointerPoint(in: picture).x / picture.width))
+  }
+
+  @Test("a display switched to with a drag held leaves the Mac to be told the pointer again")
+  func displaySwitchForgetsThePointer() {
+    let (input, _) = trackpad()
+    drag(input)
+    input.displaySwitched()
+    #expect(!input.touch.pointerTold)
+  }
+
+  @Test("a sample later than a decision's time is decided after it, though the wake never came")
+  func lateSamplesWaitForTheDecision() {
+    let (input, sent) = trackpad()
+    tap(input, landing: .zero, lifting: .milliseconds(60))
+    land(input, at: .milliseconds(200))
+    _ = input.padMoved([sample(CGPoint(x: 20, y: 0), at: rests + .milliseconds(10))], in: travel)
+    #expect(input.padHolds)
+    let lift = Duration.milliseconds(500)
+    _ = input.padLifted(sample(CGPoint(x: 20, y: 0), at: lift), cancelled: false, in: travel)
+    land(input, at: lift + PadDrag.grace + .milliseconds(10))
+    #expect(!input.padHolds)
+    #expect(clicks(sent, \.down) == [true, false, true, false])
   }
 
   private var travel: PadTravel {

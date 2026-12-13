@@ -51,11 +51,13 @@ nonisolated struct PadDrag {
     }
   }
 
-  /// A first finger landed on the pad.
+  /// A first finger landed on the pad, anywhere on it, so even the corner carries a held drag on.
   ///
-  /// - Parameter time: When, on the touches' clock.
+  /// - Parameters:
+  ///   - time: When, on the touches' clock.
+  ///   - arms: Whether a tap just before may arm it: its stroke is the primary button's.
   /// - Returns: What its stroke may become: carrying a held drag on, armed by a tap just before, or free.
-  mutating func landed(at time: Duration) -> OneFinger.Role {
+  mutating func landed(at time: Duration, arms: Bool = true) -> OneFinger.Role {
     defer { armedUntil = nil }
     switch held {
     case .grace(let until):
@@ -65,7 +67,7 @@ nonisolated struct PadDrag {
       held = .regrip(landed: time, graceEnds: nil, moved: false)
       return .regrip
     default:
-      return armedUntil.map { time <= $0 } == true ? .armed : .free
+      return arms && armedUntil.map { time <= $0 } == true ? .armed : .free
     }
   }
 
@@ -121,8 +123,9 @@ nonisolated struct PadDrag {
   /// - Parameters:
   ///   - locks: Whether the drag lock is on.
   ///   - time: When, on the touches' clock.
-  /// - Returns: Whether the button comes up now.
+  /// - Returns: Whether the button comes up now; never when none was held.
   mutating func lifted(locks: Bool, at time: Duration) -> Bool {
+    let was = held
     switch held {
     case .press(let moved):
       held = locks && moved ? .locked : nil
@@ -133,7 +136,7 @@ nonisolated struct PadDrag {
     case .grace, .locked, nil:
       break
     }
-    return held == nil
+    return was != nil && held == nil
   }
 
   /// The time came: a grace with no finger back ends, or a touch that came back and stayed still.

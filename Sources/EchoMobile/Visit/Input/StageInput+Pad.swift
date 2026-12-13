@@ -33,16 +33,18 @@ extension StageInput {
   ) -> [PadSign] {
     padStroke = stroke
     padLocks = locks
+    // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
+    let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time) : []
     guard case .pointer = stroke else {
       oneFinger.landed(sample, as: .free)
-      return padDrag.letGo() ? dropped(in: picture, at: sample.time) : []
+      return signs + (padDrag.letGo() ? dropped(in: picture, at: sample.time) : [])
     }
-    let role = stroke == .pointer(Click.primary) ? padDrag.landed(at: sample.time) : .free
+    let role = padDrag.landed(at: sample.time, arms: stroke == .pointer(Click.primary))
     if role == .regrip {
       decided(.regrip, at: sample.time)
     }
     oneFinger.landed(sample, as: role)
-    return []
+    return signs
   }
 
   /// The pad's finger moved.
@@ -52,10 +54,9 @@ extension StageInput {
   ///   - room: How it moves the pointer.
   /// - Returns: What the stage shows of it.
   func padMoved(_ samples: [FingerSample], in room: PadTravel) -> [PadSign] {
-    guard let time = samples.last?.time else {
-      return []
+    samples.flatMap { sample in
+      overdue(at: sample.time, in: room) + carry(oneFinger.moved([sample]), in: room, at: sample.time)
     }
-    return carry(oneFinger.moved(samples), in: room, at: time)
   }
 
   /// The pad's finger lifted, or its touch was cancelled: a drag waits out its grace or the lock, a press lets go, and
@@ -67,7 +68,8 @@ extension StageInput {
   ///   - room: How it moves the pointer.
   /// - Returns: What the stage shows of it.
   func padLifted(_ sample: FingerSample, cancelled: Bool, in room: PadTravel) -> [PadSign] {
-    var signs = carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
+    var signs = overdue(at: sample.time, in: room)
+    signs += carry(oneFinger.lifted(sample, cancelled: cancelled), in: room, at: sample.time)
     let drops = cancelled ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
     if drops {
       signs += dropped(in: room.picture, at: sample.time)
@@ -100,6 +102,19 @@ extension StageInput {
     var signs = carry(oneFinger.woke(at: time), in: room, at: time)
     if padDrag.woke(at: time) {
       signs += dropped(in: room.picture, at: time)
+    }
+    return signs
+  }
+
+  // Decisions whose time passed before a sample later than it was told, in order at their own times, so a wake that
+  // came late never lets a later sample decide in its place.
+  private func overdue(at time: Duration, in room: PadTravel) -> [PadSign] {
+    var signs: [PadSign] = []
+    while let deadline = padDeadline, deadline <= time {
+      signs += padWoke(at: deadline, in: room)
+      guard padDeadline != deadline else {
+        break
+      }
     }
     return signs
   }
@@ -162,6 +177,10 @@ extension StageInput {
       return padTapped(button, in: picture, at: time)
     case .press:
       guard let place = holdPressed(Click.primary, at: .zero, in: picture, time: time) else {
+        return []
+      }
+      // A hold that only picked an app in the Mac's switcher is done with it: nothing is held, nothing comes up.
+      guard picking.remove(Click.primary) == nil else {
         return []
       }
       padDrag.pressed()
