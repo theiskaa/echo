@@ -152,8 +152,8 @@ final class Preferences {
 
   // What `saved` holds when `defaults` reads its domain, which the file is named for, as empty: macOS's preferences
   // service can turn an app away, as it did one launch when it had run out of open files, and every choice then read
-  // as a first launch's, sharing off among them.
-  private static func unread(_ defaults: UserDefaults, saved: URL?) -> [String: Any]? {
+  // as a first launch's, sharing off among them. Internal, so tests can read it.
+  static func unread(_ defaults: UserDefaults, saved: URL?) -> [String: Any]? {
     guard
       let saved,
       defaults.persistentDomain(forName: saved.deletingPathExtension().lastPathComponent)?.isEmpty ?? true,

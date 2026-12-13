@@ -5,7 +5,6 @@ import Testing
 
 @testable import EchoApp
 
-// One fixed domain, emptied after each test, one test at a time: macOS keeps a file for every domain ever named.
 @MainActor
 @Suite(.serialized)
 final class UpdateControllerTests {
@@ -15,14 +14,10 @@ final class UpdateControllerTests {
   private let release = UpdateRelease.fixture()
   // A fixed moment: the controller reads the time only through its clock.
   private let morning = Date(timeIntervalSinceReferenceDate: 1_000_000)
-  private nonisolated static let suite = "echo-tests-updates"
+  private let suite: TestDefaults
 
-  deinit {
-    guard let defaults = UserDefaults(suiteName: Self.suite) else { return }
-    defaults.persistentDomain(forName: Self.suite)?
-      .keys
-      .forEach(defaults.removeObject)
-    defaults.removePersistentDomain(forName: Self.suite)
+  init() throws {
+    suite = try TestDefaults()
   }
 
   private func staged() throws -> StagedUpdate {
@@ -63,7 +58,7 @@ final class UpdateControllerTests {
   }
 
   private func preferences() throws -> Preferences {
-    Preferences(try #require(UserDefaults(suiteName: Self.suite)))
+    Preferences(suite.defaults)
   }
 
   // Checks, and clicks Update on the newer version offered.
