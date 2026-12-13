@@ -101,10 +101,11 @@ public struct PictureRenderer: @unchecked Sendable {
       return false
     }
     let inUse = InUse(picture: picture, planes: [luma, chroma])
-    whenShown(inUse, commands: commands, drawable: drawable) { time, shown in
-      if shown {
-        landed?(inUse.picture)
-      }
+    // A picture handed to the layer has landed whether or not the screen showed it: a layer kept clear until a new
+    // part's picture lands is never composited, so its drawables report no time, and waiting for one would keep it
+    // clear for good.
+    whenShown(inUse, commands: commands, drawable: drawable) { time in
+      landed?(inUse.picture)
       presented(time)
     }
     let size = PictureSize(width: drawable.texture.width, height: drawable.texture.height)
@@ -152,23 +153,22 @@ public struct PictureRenderer: @unchecked Sendable {
     _ inUse: InUse,
     commands: MTLCommandBuffer,
     drawable: CAMetalDrawable,
-    presented: @escaping @Sendable (_ time: UInt64, _ shown: Bool) -> Void
+    presented: @escaping @Sendable (_ time: UInt64) -> Void
   ) {
     #if targetEnvironment(simulator)
       // The simulator's drawables don't say when they reached the screen, so the time is read as the frame is done.
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
-        presented(UInt64(CACurrentMediaTime() * 1_000_000_000), true)
+        presented(UInt64(CACurrentMediaTime() * 1_000_000_000))
       }
     #else
       commands.addCompletedHandler { _ in
         withExtendedLifetime(inUse) {}
       }
-      // A drawable presented at no time was dropped, never shown.
+      // A drawable presented at no time wasn't composited, as on a clear layer: the time is read as it is let go.
       drawable.addPresentedHandler { drawable in
-        let shown = drawable.presentedTime > 0
-        let time = shown ? drawable.presentedTime : CACurrentMediaTime()
-        presented(UInt64(time * 1_000_000_000), shown)
+        let time = drawable.presentedTime > 0 ? drawable.presentedTime : CACurrentMediaTime()
+        presented(UInt64(time * 1_000_000_000))
       }
     #endif
   }
