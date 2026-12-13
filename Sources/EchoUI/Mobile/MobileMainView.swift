@@ -90,10 +90,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .ignoresSafeArea(.keyboard)
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
-    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay.
+    // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
+    // status bar hides only where the window's top keeps its room anyway, so the bar never takes its place.
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(visitHasScreen)
+      .statusBarHidden(
+        StatusBarRule.hides(visit: visitHasScreen, fillsScreen: fillsScreen, top: windowInsets.top)
+      )
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
       // trackpad down to its foot, a thumb low on it stays on it too, and going home takes a second swipe.
@@ -408,8 +411,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.stage == .picture
   }
 
-  // Whether a visit's picture is in sight in a window that fills its screen: the status bar and the home indicator give
-  // way to it then, and only then, and the system's gestures from the top edge too while the person controls the Mac.
+  // Whether a visit's picture is in sight in a window that fills its screen: the home indicator gives way to it then,
+  // and only then, with the status bar where the window's top keeps its room anyway (``StatusBarRule``), and the
+  // system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }
